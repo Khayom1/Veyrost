@@ -213,3 +213,12 @@ test("camera capability is marked as requiring HTTPS on an insecure origin", () 
   assert.equal(cameraRow.children[1].textContent, "HTTPS required");
   assert.equal(cameraRow.dataset.state, "attention");
 });
+
+test("storage reads that throw are reported as restricted", () => {
+  const harness = createHarness("en");
+  harness.windowRef.localStorage.getItem = () => {
+    throw new Error("Storage reads are blocked.");
+  };
+  const result = inspectSpatialCapabilities(harness);
+  assert.equal(result.storageAccessible, false);
+});
