@@ -40,6 +40,7 @@ document.addEventListener("click",event=>{
 });
 // Complete site localization: translate every rendered text node, not only navigation labels.
 import { dictionaries } from "./veyrost-i18n.js?v=20261112-9";
+import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
 if(!dictionaries[language])language="en";
@@ -134,12 +135,18 @@ function registerMovable(){
 }
 function restorePositions(){
   registerMovable();
-  // Layout edits are session-only: always restore the authored layout on page load.
-  movable().forEach(el=>{el.style.translate="0px 0px"});
+  let positions;
+  try{positions=readLayout(window.localStorage)}catch(_){positions=Object.create(null)}
+  movable().forEach(el=>{
+    const {x,y}=getLayoutOffset(positions,el.dataset.layoutId);
+    el.style.translate=x+"px "+y+"px";
+  });
 }
-function savePositions(){
-  // Deliberately do not persist positions. Refreshing the site restores the original layout.
-  toast("Temporary layout applied. Refresh to restore the original positions.");
+function savePositions({notify=true}={}){
+  let saved=false;
+  try{saved=saveLayout(window.localStorage,movable())}catch(_){}
+  if(notify)toast(saved?"Preference saved on this device.":"Preference changed for this session; browser storage is unavailable.");
+  return saved;
 }
 let editMode=false,drag=null;
 const editButton=$("#layout-toggle");
@@ -418,7 +425,7 @@ menuRepairButton.addEventListener("click",async()=>{
     await wait(500);
     // Reveal the real MENU only after the repair sequence is complete.
     menu.style.transition="none";menu.style.translate="0px 0px";menu.style.visibility="";
-    detachedMenuState=false;menu.dataset.detached="false";updateMenuRepairNotice();
+    detachedMenuState=false;menu.dataset.detached="false";updateMenuRepairNotice();savePositions({notify:false});
     carried.style.opacity="0";
     await wait(260);
     techA.classList.remove("is-working");techB.classList.remove("is-working");
@@ -502,6 +509,12 @@ function setEditMode(value){
   else {finishDrag();clearButtonPhysics();}
 }
 editButton?.addEventListener("click",()=>setEditMode(!editMode));
+window.addEventListener("veyrost:reset-layout",()=>{
+  drag=null;
+  setEditMode(false);
+  movable().forEach(el=>{el.style.translate="0px 0px"});
+  if(!menuIsDetached())captureMenuHomePosition();
+});
 document.addEventListener("pointerdown",event=>{
   if(!editMode||event.button!==0)return;
   if(event.target?.closest?.("#layout-toggle"))return;
