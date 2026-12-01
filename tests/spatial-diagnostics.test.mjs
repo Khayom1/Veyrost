@@ -204,3 +204,12 @@ test("missing markup leaves the page operational without diagnostics", () => {
   });
   assert.equal(result, null);
 });
+
+test("camera capability is marked as requiring HTTPS on an insecure origin", () => {
+  const harness = createHarness("en", { secure: false });
+  mountSpatialDiagnostics(harness);
+  const cameraRow = harness.nodes.get("#spatial-diagnostics-results").children[2];
+
+  assert.equal(cameraRow.children[1].textContent, "HTTPS required");
+  assert.equal(cameraRow.dataset.state, "attention");
+});
