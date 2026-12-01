@@ -105,3 +105,7 @@ test("device readiness diagnostics initialize before the optional 3D engine impo
   assert.ok(diagnostics >= 0, "diagnostics must mount during bootstrap");
   assert.ok(engineImport > diagnostics, "diagnostics must be available before Three.js startup");
 });
+
+test("device diagnostics panel clears the wrapped action row on narrow screens", () => {
+  assert.match(page, /@media\\(max-width:600px\\)\\{[^}]*\\.spatial-diagnostics\\{top:max\\(96px/);
+});
