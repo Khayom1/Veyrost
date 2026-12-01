@@ -36,6 +36,6 @@ jobs:
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
       - name: Run site regression tests
-        run: node --test tests/site-data.test.mjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs
+        run: node --test tests/site-data.test.mjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs tests/motion-preferences.test.mjs
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
