@@ -123,11 +123,12 @@ export function inspectSpatialCapabilities({
     storageAccessible = false;
   }
 
-  let reducedMotion = false;
+  let reducedMotion = null;
   try {
-    reducedMotion = windowRef?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    const preference = windowRef?.matchMedia?.("(prefers-reduced-motion: reduce)");
+    reducedMotion = typeof preference?.matches === "boolean" ? preference.matches : null;
   } catch (_) {
-    reducedMotion = false;
+    reducedMotion = null;
   }
 
   return Object.freeze({ webgl2, secureContext, cameraApi, storageAccessible, reducedMotion });
@@ -168,7 +169,11 @@ export function mountSpatialDiagnostics({
         capabilities.secureContext && capabilities.cameraApi
       ],
       [copy.labels[3], capabilities.storageAccessible ? values.accessible : values.restricted, capabilities.storageAccessible],
-      [copy.labels[4], capabilities.reducedMotion ? values.enabled : values.disabled, true]
+      [
+        copy.labels[4],
+        capabilities.reducedMotion === null ? values.unavailable : capabilities.reducedMotion ? values.enabled : values.disabled,
+        capabilities.reducedMotion === null ? "unknown" : true
+      ]
     ];
 
     list.replaceChildren();
@@ -176,7 +181,7 @@ export function mountSpatialDiagnostics({
       const item = documentRef.createElement("li");
       const name = documentRef.createElement("span");
       const result = documentRef.createElement("strong");
-      item.dataset.state = ready ? "available" : "attention";
+      item.dataset.state = ready === "unknown" ? "unknown" : ready ? "available" : "attention";
       name.textContent = label;
       result.textContent = value;
       item.append(name, result);

@@ -232,3 +232,21 @@ test("camera reports HTTPS required when insecure browsers hide mediaDevices", (
   assert.equal(cameraRow.children[1].textContent, "HTTPS required");
   assert.equal(cameraRow.dataset.state, "attention");
 });
+
+test("missing reduced-motion support is reported as unknown, not disabled", () => {
+  const harness = createHarness("en");
+  harness.windowRef.matchMedia = undefined;
+  const capabilities = inspectSpatialCapabilities(harness);
+  mountSpatialDiagnostics(harness);
+  const row = harness.nodes.get("#spatial-diagnostics-results").children[4];
+
+  assert.equal(capabilities.reducedMotion, null);
+  assert.equal(row.children[1].textContent, "Unavailable");
+  assert.equal(row.dataset.state, "unknown");
+});
+
+test("a failing reduced-motion query remains unknown", () => {
+  const harness = createHarness("en");
+  harness.windowRef.matchMedia = () => { throw new Error("Media queries are unavailable."); };
+  assert.equal(inspectSpatialCapabilities(harness).reducedMotion, null);
+});
