@@ -31,11 +31,14 @@ jobs:
           node --check --input-type=module < assets/veyrost-i18n.js
           node --check --input-type=module < assets/projects-data.js
           node --check assets/layout-storage.mjs
+          node --check spatial-fallback.mjs
+          node --check spatial-bootstrap.mjs
+          node --check spatial-page.mjs
 
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
       - name: Run site regression tests
-        run: node --test tests/site-data.test.mjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs tests/motion-preferences.test.mjs
+        run: node --test tests/site-data.test.mjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs tests/motion-preferences.test.mjs tests/spatial-fallback.test.mjs
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
