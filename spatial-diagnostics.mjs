@@ -116,7 +116,9 @@ export function inspectSpatialCapabilities({
 
   let storageAccessible = false;
   try {
-    storageAccessible = Boolean(windowRef?.localStorage);
+    const storage = windowRef?.localStorage;
+    storageAccessible = typeof storage?.getItem === "function";
+    if (storageAccessible) storage.getItem("veyrost-language");
   } catch (_) {
     storageAccessible = false;
   }
