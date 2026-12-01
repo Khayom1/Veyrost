@@ -140,16 +140,15 @@ test("portfolio counts and labels agree across localized pages", async () => {
 });
 
 test("technical robots, menu repair and reduced-motion support remain present", async () => {
-  const [siteScript, home, styles] = await Promise.all([
+  const [siteScript, styles] = await Promise.all([
     read("assets/veyrost-site.js"),
-    read("index.html"),
     read("assets/veyrost-corporate.css")
   ]);
 
   assert.match(siteScript, /techA/);
   assert.match(siteScript, /techB/);
   assert.match(siteScript, /menuRepairButton/);
-  assert.match(home, /menu-repair-notice/);
+  assert.match(siteScript, /menuRepairNotice\.id="menu-repair-notice"/);
   assert.match(styles, /prefers-reduced-motion:reduce/);
 });
 
