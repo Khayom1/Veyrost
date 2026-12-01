@@ -14,6 +14,7 @@
 .actions{pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
 button,a{font:700 10px/1 system-ui,sans-serif;letter-spacing:.1em;color:#dff8ff;text-decoration:none;background:rgba(5,20,35,.88);border:1px solid rgba(112,221,255,.35);border-radius:999px;padding:12px 15px;cursor:pointer;backdrop-filter:blur(12px)}
 button:focus-visible,a:focus-visible{outline:2px solid #8cecff;outline-offset:3px}
+button:disabled{opacity:.48;cursor:wait}
 .spatial-keyboard-nav{position:fixed;z-index:60;top:max(60px,env(safe-area-inset-top));left:10px;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .spatial-keyboard-nav:focus-within{display:flex;flex-wrap:wrap;gap:8px;width:min(420px,calc(100vw - 20px));height:auto;padding:10px;overflow:visible;clip-path:none;white-space:normal;border:1px solid rgba(112,221,255,.35);border-radius:16px;background:rgba(5,20,35,.96);box-shadow:0 10px 32px rgba(0,0,0,.4)}
 .spatial-keyboard-nav a{min-height:38px;display:inline-flex;align-items:center}
@@ -39,10 +40,10 @@ button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]
 </nav>
 <main id="spatial-world" aria-label="VEYROST three-dimensional workspace"></main>
 <header class="hud"><a class="brand" href="studio.html"><b>V</b><span>VEYROST / SPATIAL LAB</span></a>
-<div class="actions"><button id="aura-toggle" class="primary" type="button" aria-pressed="false">AURA OFF</button><button id="reset-layout" type="button">RESET</button><a href="studio.html">EXIT 3D</a></div></header>
+<div class="actions"><button id="aura-toggle" class="primary" type="button" aria-pressed="false">AURA OFF</button><button id="simulation-toggle" type="button" aria-label="Pause or resume the 3D simulation" aria-pressed="false" disabled>PAUSE</button><button id="reset-layout" type="button">RESET</button><a id="exit-3d" href="studio.html">EXIT 3D</a></div></header>
 <video id="aura-camera" autoplay muted playsinline aria-hidden="true"></video>
 <div id="aura-pointer" aria-hidden="true"><svg viewBox="0 0 24 32"><path d="M2 1 L2 27 L8 20.5 L12.4 30 L16.2 28.2 L22 18.3 Z" fill="#fff" stroke="#101827" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
-<section class="info"><h1>SPATIAL INTERFACE</h1><p>Drag panels to move them. Select a panel to adjust its depth. Activate AURA for camera-based pinch interaction. Camera processing remains on this device.</p></section>
+<section class="info"><h1 id="spatial-title">SPATIAL INTERFACE</h1><p id="spatial-help">Drag panels to move them. Select a panel to adjust its depth. Activate AURA for camera-based pinch interaction. Camera processing remains on this device.</p></section>
 <div id="spatial-status" class="status" role="status" aria-live="polite">INITIALIZING SPATIAL ENGINE…</div>
-<script type="module" src="spatial-bootstrap.mjs?v=20261201-recovery2"></script>
+<script type="module" src="spatial-bootstrap.mjs?v=20261202-controls1"></script>
 </body></html>
