@@ -53,6 +53,9 @@ const controller = new SpatialWorldController({
   onStatus: state => setStatus(state === "ready" ? "3D SPATIAL MODE ACTIVE" : state)
 });
 
+// Localize the static route before WebGL initialization can fail.
+controller.setLanguage(language);
+
 try {
   world = controller.start();
 } catch (error) {
