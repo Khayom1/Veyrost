@@ -1,4 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
+import { advanceSpatialTime, clampSpatialDelta } from "./spatial-frame.mjs";
 import "./matter-engine.js";
 import { DepthPhysicsWorld } from "./spatial-depth-physics.mjs";
 import { createProtectedControlRegistry, PROTECTED_CONTROL_STATES } from "./protected-control.mjs";
@@ -145,6 +146,7 @@ export class SpatialWorldController {
     this.activeDrag = null;
     this.pointer = { x: 0, y: 0 };
     this.lastFrame = 0;
+    this.simulationElapsed = 0;
     this.units = SPATIAL_UNITS_PER_PIXEL;
     this.storageKey = "veyrost:spatial-layout:v1";
     this.hasCustomLayout = false;
@@ -212,6 +214,7 @@ export class SpatialWorldController {
     this._bindEvents();
     this._resize();
 
+    this.simulationElapsed = 0;
     this.clock = new THREE.Clock();
     this.running = true;
     this.renderer.setAnimationLoop(this._animate);
@@ -1018,8 +1021,15 @@ export class SpatialWorldController {
 
   _animate() {
     if (!this.running || !this.renderer) return;
-    const delta = Math.min(this.clock.getDelta(), 1 / 30);
-    const elapsed = this.clock.elapsedTime;
+    // Read the clock even while paused so resuming never accumulates a large delta.
+    const delta = clampSpatialDelta(this.clock.getDelta());
+    this.simulationElapsed = advanceSpatialTime(this.simulationElapsed, delta, this.paused);
+    if (!this.paused) this._stepSimulation(delta, this.simulationElapsed);
+    // Keep rendering alive while paused so the interface remains responsive.
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  _stepSimulation(delta, elapsed) {
     this.physics.step(delta);
     if (this.depthPhysics) {
       for (const [id, depthBody] of this.depthPhysics.bodies) {
@@ -1058,7 +1068,6 @@ export class SpatialWorldController {
       ring.rotation.z = elapsed * (index % 2 ? -0.18 : 0.13) * (index + 1);
     });
     this.stars.rotation.z = Math.sin(elapsed * 0.025) * 0.025;
-    this.renderer.render(this.scene, this.camera);
   }
 
   setLanguage(language) {
