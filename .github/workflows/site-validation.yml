@@ -36,4 +36,4 @@ jobs:
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
       - name: Run site regression tests
-        run: node --test tests/site-data.test.mjs
+        run: node --test tests/site-data.test.mjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs
