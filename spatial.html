@@ -18,6 +18,7 @@ button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]
 .info{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100vw - 36px));text-align:center;pointer-events:none;text-shadow:0 2px 16px #000}
 .info h1{font-size:clamp(20px,4vw,32px);letter-spacing:.14em;margin:0 0 10px}.info p{font-size:12px;line-height:1.6;color:#91aec4;margin:0}
 .status{position:fixed;z-index:30;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 13px;border:1px solid #244b63;border-radius:999px;background:#061522e8;color:#9ddff0;font-size:10px;letter-spacing:.08em;white-space:nowrap;max-width:calc(100vw - 28px);overflow:hidden;text-overflow:ellipsis}
+.status[data-state=error]{border-color:#b65b68;color:#ffd4dc}
 #aura-camera{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
 #aura-pointer{position:fixed;z-index:40;width:24px;height:32px;left:0;top:0;visibility:hidden;pointer-events:none;transform:translate(-2px,-2px)}
 #aura-pointer svg{width:100%;height:100%}
@@ -32,5 +33,5 @@ button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]
 <div id="aura-pointer" aria-hidden="true"><svg viewBox="0 0 24 32"><path d="M2 1 L2 27 L8 20.5 L12.4 30 L16.2 28.2 L22 18.3 Z" fill="#fff" stroke="#101827" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
 <section class="info"><h1>SPATIAL INTERFACE</h1><p>Drag panels to move them. Select a panel to adjust its depth. Activate AURA for camera-based pinch interaction. Camera processing remains on this device.</p></section>
 <div id="spatial-status" class="status" role="status" aria-live="polite">INITIALIZING SPATIAL ENGINE…</div>
-<script type="module" src="spatial-page.mjs"></script>
+<script type="module" src="spatial-bootstrap.mjs?v=20261201-fallback1"></script>
 </body></html>
