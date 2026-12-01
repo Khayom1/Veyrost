@@ -222,3 +222,13 @@ test("storage reads that throw are reported as restricted", () => {
   const result = inspectSpatialCapabilities(harness);
   assert.equal(result.storageAccessible, false);
 });
+
+test("camera reports HTTPS required when insecure browsers hide mediaDevices", () => {
+  const harness = createHarness("en", { secure: false });
+  harness.navigatorRef.mediaDevices = {};
+  mountSpatialDiagnostics(harness);
+  const cameraRow = harness.nodes.get("#spatial-diagnostics-results").children[2];
+
+  assert.equal(cameraRow.children[1].textContent, "HTTPS required");
+  assert.equal(cameraRow.dataset.state, "attention");
+});

@@ -162,7 +162,11 @@ export function mountSpatialDiagnostics({
     const rows = [
       [copy.labels[0], capabilities.webgl2 ? values.available : values.unavailable, capabilities.webgl2],
       [copy.labels[1], capabilities.secureContext ? values.secure : values.insecure, capabilities.secureContext],
-      [copy.labels[2], !capabilities.cameraApi ? values.unavailable : capabilities.secureContext ? values.available : values.secureRequired, capabilities.cameraApi && capabilities.secureContext],
+      [
+        copy.labels[2],
+        !capabilities.secureContext ? values.secureRequired : capabilities.cameraApi ? values.available : values.unavailable,
+        capabilities.secureContext && capabilities.cameraApi
+      ],
       [copy.labels[3], capabilities.storageAccessible ? values.accessible : values.restricted, capabilities.storageAccessible],
       [copy.labels[4], capabilities.reducedMotion ? values.enabled : values.disabled, true]
     ];
