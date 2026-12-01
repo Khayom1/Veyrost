@@ -16,6 +16,8 @@ AURA is integrated through `assets/veyrost-site.js`. It provides a conventional 
 ## Experimental engine architecture
 
 - `spatial-world.mjs` — Three.js perspective scene, panel meshes, raycasting, and render loop.
+- `spatial-frame.mjs` — bounded physics deltas and a pause-aware simulation clock.
+- `spatial-bootstrap.mjs` / `spatial-fallback.mjs` — startup watchdog, accessible failure/retry UI, and late-load recovery.
 - `matter-engine.js` — 2D panel motion and collision response.
 - `spatial-depth-physics.mjs` — Z-axis separation and restitution impulses for overlapping X/Y projections.
 - `spatial-math.mjs` — screen/world mapping, panel layout and saved-layout validation.
@@ -34,7 +36,7 @@ The physics combination is hybrid **2.5D**: Matter owns X/Y motion and a separat
 - Versioned panel-layout validation and responsive restoration.
 - Protected HOME and AI SYSTEMS lifecycle: first pull resists, second releases, repair restores the mount.
 
-These are source-level capabilities. They do not mean the 3D engine is currently connected to the corporate website or certified on an Android device.
+These are source-level capabilities, not proof of Android device certification, cross-browser compatibility, or sustained-performance readiness.
 
 ## Integration and remaining validation
 
@@ -46,7 +48,7 @@ These are source-level capabilities. They do not mean the 3D engine is currently
 - Spatial Lab provides a focus-revealed keyboard navigation path to all six destinations and exposes its scene mount as the page's main landmark.
 - A 15-second startup watchdog exposes an accessible retry when module loading stalls; a late successful load removes the temporary fallback, while a failed startup keeps it visible.
 - The route includes reset, depth controls, repair action, and an explicit exit to Workspace.
-- Full regression CI and physical Android camera/gesture acceptance must still pass before calling this production-ready.
+- Full regression CI currently passes. Physical Android camera/gesture acceptance, cross-browser checks and sustained-performance testing remain necessary before calling this production-ready.
 
 ## Still not implemented from the Service Crew concept
 

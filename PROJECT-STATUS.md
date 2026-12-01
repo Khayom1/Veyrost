@@ -15,7 +15,7 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Matter Engine 2D | 9 | 9 | 100.00% |
 | AURA hand controller | 13 | 13 | 100.00% |
 | Main-site AURA integration | 8 | 8 | 100.00% |
-| 3D spatial engine source | 9 | 9 | 100.00% |
+| 3D spatial engine source | 12 | 12 | 100.00% |
 | Depth-axis collision physics | 6 | 6 | 100.00% |
 | Interactive depth controls | 7 | 7 | 100.00% |
 | Spatial layout persistence | 4 | 4 | 100.00% |
@@ -24,10 +24,10 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Dialogue and spatial audio | 0 | 5 | 0.00% |
 | Engineering agent system | 0 | 3 | 0.00% |
 | Validation and release | 4 | 6 | 66.67% |
-| **Total** | **76** | **94** | **80.85%** |
+| **Total** | **79** | **97** | **81.44%** |
 
-- Implemented source criteria: **76 / 94**
-- Pending criteria: **18 / 94**
+- Implemented source criteria: **79 / 97**
+- Pending criteria: **18 / 97**
 - Failed source criteria: **0**
 - Any later source edit must be validated again before merge.
 
@@ -53,7 +53,7 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 
 ## Critical integration boundary
 
-The 3D source modules are mounted on a dedicated experimental route: `spatial.html` via `spatial-page.mjs`. The Workspace page links to this route, and the normal corporate pages remain unchanged. AURA pinch, hand movement, cancellation, hand-loss and pause/resume are connected to the spatial controller. The floating 3D scene and depth HUD are available only after explicitly opening this experimental route. One explicit integration acceptance item remains pending.
+The 3D source modules are mounted on a dedicated experimental route: `spatial.html` via `spatial-page.mjs`. The Workspace page links to this route, and the normal corporate pages remain unchanged. AURA pinch, hand movement, cancellation, hand-loss and pause/resume are connected to the spatial controller. The floating 3D scene and depth HUD are available only after explicitly opening this experimental route. All 3D source-level integration criteria are now present. Physical-device acceptance remains pending under Validation.
 
 The current physics scope is hybrid **2.5D**: Matter owns X/Y movement and a separate depth solver handles Z separation. This is not a full 6-DoF rigid-body engine.
 
@@ -97,6 +97,10 @@ From the repository root, with Node.js 22:
 ```sh
 node --check aura-engine.mjs
 node --check spatial-math.mjs
+node --check spatial-frame.mjs
+node --check spatial-fallback.mjs
+node --check spatial-bootstrap.mjs
+node --check spatial-page.mjs
 node --check spatial-world.mjs
 node --test tests/*.test.cjs tests/*.test.mjs
 node scripts/project-status.mjs
