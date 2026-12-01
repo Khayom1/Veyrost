@@ -24,8 +24,8 @@ test("AURA gestures are connected to spatial pointer lifecycle", () => {
   assert.match(runtime, /endHandPress\(detail\.x, detail\.y\)/);
   assert.match(runtime, /world\.onHandMove\(x, y\)/);
   assert.match(runtime, /world\.onHandLost\(\)/);
-  assert.match(runtime, /world\.setPaused\(true\)/);
-  assert.match(runtime, /world\.setPaused\(false\)/);
+  assert.match(runtime, /setAuraPaused\(true\)/);
+  assert.match(runtime, /setAuraPaused\(false\)/);
 });
 
 test("camera activation remains explicit and is stopped on route exit", () => {
