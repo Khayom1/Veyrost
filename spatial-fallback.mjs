@@ -32,3 +32,20 @@ export function showSpatialFallback({
   retryButton.addEventListener?.("click", () => windowRef?.location?.reload?.());
   actions.append?.(retryButton);
 }
+
+export function clearSpatialFallback({ documentRef = globalThis.document } = {}) {
+  documentRef?.querySelector?.("#spatial-retry")?.remove?.();
+
+  const status = documentRef?.querySelector?.("#spatial-status");
+  if (status) {
+    status.setAttribute?.("role", "status");
+    status.setAttribute?.("aria-live", "polite");
+    status.removeAttribute?.("data-state");
+  }
+
+  const auraButton = documentRef?.querySelector?.("#aura-toggle");
+  if (auraButton) {
+    auraButton.disabled = false;
+    auraButton.removeAttribute?.("aria-describedby");
+  }
+}
