@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>https://veyrost.is-a.dev/</loc></url>
   <url><loc>https://veyrost.is-a.dev/projects.html</loc></url>
   <url><loc>https://veyrost.is-a.dev/studio.html</loc></url>
@@ -7,6 +7,18 @@
   <url><loc>https://veyrost.is-a.dev/research.html</loc></url>
   <url><loc>https://veyrost.is-a.dev/contact.html</loc></url>
   <url><loc>https://veyrost.is-a.dev/spatial.html</loc></url>
+  <url>
+    <loc>https://veyrost.is-a.dev/person.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/person.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/person-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/person.html"/>
+  </url>
+  <url>
+    <loc>https://veyrost.is-a.dev/person-ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/person.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/person-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/person.html"/>
+  </url>
   <url><loc>https://veyrost.is-a.dev/aura-lab.html</loc></url>
   <url><loc>https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html</loc></url>
   <url><loc>https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html</loc></url>
