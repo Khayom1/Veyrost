@@ -41,6 +41,7 @@ document.addEventListener("click",event=>{
 // Complete site localization: translate every rendered text node, not only navigation labels.
 import { dictionaries } from "./veyrost-i18n.js?v=20261112-9";
 import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
+import { waitForMotion } from "./motion-preferences.mjs";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
 if(!dictionaries[language])language="en";
@@ -268,7 +269,7 @@ function updateMenuRepairNotice(){
   document.documentElement.classList.toggle("veyrost-menu-detached",detached);
 }
 let menuRepairing=false;
-const wait = ms => new Promise(resolve => window.setTimeout(resolve, ms));
+const wait = waitForMotion;
 const moveTo = (el,x,y,walking=false) => {
   el.classList.toggle("is-walking",walking);
   el.style.left=x+"px"; el.style.top=y+"px";
