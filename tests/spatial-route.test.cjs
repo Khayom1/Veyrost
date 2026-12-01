@@ -93,3 +93,15 @@ test("static route copy is localized before WebGL startup can fail", () => {
   assert.ok(localization >= 0, "route must localize static controls before engine startup");
   assert.ok(startup > localization, "WebGL startup must run after static localization");
 });
+
+test("device readiness diagnostics initialize before the optional 3D engine import", () => {
+  const bootstrap = fs.readFileSync("spatial-bootstrap.mjs", "utf8");
+  assert.match(page, /id="spatial-diagnostics-toggle"/);
+  assert.match(page, /id="spatial-diagnostics"/);
+  assert.match(page, /id="spatial-diagnostics-results"/);
+  assert.match(bootstrap, /import \{ mountSpatialDiagnostics \} from "\.\/spatial-diagnostics\.mjs/);
+  const diagnostics = bootstrap.indexOf("mountSpatialDiagnostics({ documentRef, windowRef })");
+  const engineImport = bootstrap.indexOf("const pagePromise = Promise.resolve().then(loadPage)");
+  assert.ok(diagnostics >= 0, "diagnostics must mount during bootstrap");
+  assert.ok(engineImport > diagnostics, "diagnostics must be available before Three.js startup");
+});
