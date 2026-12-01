@@ -1,5 +1,6 @@
 import { AuraController } from "./aura-engine.mjs";
 import { SpatialWorldController } from "./spatial-world.mjs";
+import { showSpatialFallback } from "./spatial-fallback.mjs";
 
 const mount = document.querySelector("#spatial-world");
 const status = document.querySelector("#spatial-status");
@@ -27,16 +28,25 @@ function navigate(target) {
   if (route) window.location.assign(route);
 }
 
+const controller = new SpatialWorldController({
+  mount,
+  language: document.documentElement.lang || "en",
+  onNavigate: navigate,
+  onStatus: state => setStatus(state === "ready" ? "3D SPATIAL MODE ACTIVE" : state)
+});
+
 try {
-  world = new SpatialWorldController({
-    mount,
-    language: document.documentElement.lang || "en",
-    onNavigate: navigate,
-    onStatus: state => setStatus(state === "ready" ? "3D SPATIAL MODE ACTIVE" : state)
-  }).start();
+  world = controller.start();
 } catch (error) {
-  setStatus(error?.message || "SPATIAL ENGINE FAILED TO START");
-  auraButton.disabled = true;
+  try {
+    controller.destroy();
+  } catch (cleanupError) {
+    console.error("VEYROST spatial engine cleanup failed.", cleanupError);
+  }
+  showSpatialFallback({
+    message: "3D ENGINE COULD NOT START. CHECK WEBGL SUPPORT, THEN RETRY."
+  });
+  console.error("VEYROST spatial engine could not start.", error);
 }
 
 if (world && video && cursor && auraButton) {
