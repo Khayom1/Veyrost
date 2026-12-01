@@ -85,7 +85,7 @@ test("AURA emergency pause freezes physics and simulation time while rendering r
 
   const animate = source.slice(animateStart, stepStart);
   const step = source.slice(stepStart, languageStart);
-  assert.match(animate, /advanceSpatialTime\(this\.simulationElapsed, delta, this\.paused\)/);
+  assert.match(animate, /advanceSpatialTime\(this\.simulationElapsed, delta, this\.paused \|\| this\.reducedMotion\)/);
   assert.match(animate, /if \(!this\.paused\) this\._stepSimulation\(delta, this\.simulationElapsed\)/);
   assert.match(animate, /this\.renderer\.render\(this\.scene, this\.camera\)/);
   assert.match(step, /this\.physics\.step\(delta\)/);

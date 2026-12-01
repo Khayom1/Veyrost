@@ -37,8 +37,11 @@ test("camera activation remains explicit and is stopped on route exit", () => {
 test("Spatial Lab provides a main landmark and focus-revealed keyboard destinations", () => {
   assert.match(page, /<main id="spatial-world"/);
   assert.match(page, /<nav class="spatial-keyboard-nav" aria-label="Keyboard navigation for Spatial Lab">/);
-  for (const destination of ["index.html", "projects.html", "research.html", "matter-lab.html", "company.html", "contact.html"]) {
-    assert.match(page, new RegExp(`href="${destination.replace(".", "\\\\.")}"`));
-  }
+  assert.match(page, /href="index\.html"/);
+  assert.match(page, /href="projects\.html"/);
+  assert.match(page, /href="research\.html"/);
+  assert.match(page, /href="matter-lab\.html"/);
+  assert.match(page, /href="company\.html"/);
+  assert.match(page, /href="contact\.html"/);
   assert.match(page, /\.spatial-keyboard-nav:focus-within/);
 });

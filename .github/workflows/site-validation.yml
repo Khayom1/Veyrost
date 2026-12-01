@@ -32,6 +32,7 @@ jobs:
           node --check --input-type=module < assets/projects-data.js
           node --check assets/layout-storage.mjs
           node --check spatial-frame.mjs
+          node --check spatial-world.mjs
           node --check spatial-fallback.mjs
           node --check spatial-bootstrap.mjs
           node --check spatial-page.mjs
