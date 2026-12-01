@@ -1,4 +1,4 @@
-import { clearSpatialFallback, showSpatialFallback } from "./spatial-fallback.mjs?v=20261201-recovery2";
+import { clearSpatialFallback, showSpatialFallback } from "./spatial-fallback.mjs?v=20261202-controls1";
 
 export const SPATIAL_STARTUP_TIMEOUT_MS = 15000;
 const TIMEOUT_MESSAGE = "3D ENGINE IS TAKING TOO LONG TO LOAD. CHECK NETWORK OR WEBGL SUPPORT, THEN RETRY.";
@@ -6,7 +6,7 @@ const TIMEOUT_MESSAGE = "3D ENGINE IS TAKING TOO LONG TO LOAD. CHECK NETWORK OR 
 export async function bootstrapSpatialPage({
   documentRef = globalThis.document,
   windowRef = globalThis.window,
-  loadPage = () => import("./spatial-page.mjs?v=20261201-fallback2"),
+  loadPage = () => import("./spatial-page.mjs?v=20261202-controls1"),
   logger = globalThis.console,
   timeoutMs = SPATIAL_STARTUP_TIMEOUT_MS,
   setTimeoutRef = globalThis.setTimeout,
