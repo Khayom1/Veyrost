@@ -1,0 +1,194 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  LAYOUT_STORAGE_KEY,
+  getLayoutOffset,
+  readLayout,
+  saveLayout
+} from "../assets/layout-storage.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (relativePath) => readFile(path.join(root, relativePath), "utf8");
+
+const projectSource = await read("assets/projects-data.js");
+const projectModuleUrl = `data:text/javascript;base64,${Buffer.from(projectSource).toString("base64")}`;
+const { projects, projectGroups } = await import(projectModuleUrl);
+
+const expectedPublicRepos = [
+  "bozorcha",
+  "nektome-tj",
+  "Scancam",
+  "Veyrost",
+  "Khayom1",
+  "register",
+  "WAYLINE-RADIO",
+  "layout-fixer",
+  "NetScope",
+  "textivo",
+  "termux-toolkit",
+  "SkillGuard",
+  "VEYROST-DEVKIT",
+  "Chashma",
+  "PixelForge",
+  "VEYROST-Winter-Live",
+  "Aura",
+  "Miss-Minutes-Assistant",
+  "MiniCPM",
+  "SHAHRVAND",
+  "COC-AI-Agent",
+  "tokencage",
+  "Testgame",
+  "Gimi",
+  "MD3-Agent",
+  "OpenPhoneUse",
+  "opendroid"
+];
+
+function memoryStorage() {
+  const values = new Map();
+  return {
+    getItem(key) {
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      values.set(key, String(value));
+    },
+    removeItem(key) {
+      values.delete(key);
+    }
+  };
+}
+
+function layoutItem(id, translate) {
+  return { dataset: { layoutId: id }, style: { translate } };
+}
+
+test("portfolio inventory matches the current GitHub account snapshot", () => {
+  const publicProjects = projects.filter((project) => project.visibility !== "private");
+  const privateProjects = projects.filter((project) => project.visibility === "private");
+
+  assert.equal(publicProjects.length, 27);
+  assert.equal(privateProjects.length, 1);
+  assert.equal(projects.length, 28);
+  assert.deepEqual(
+    publicProjects.map((project) => project.repo).sort(),
+    [...expectedPublicRepos].sort()
+  );
+  assert.equal(new Set(projects.map((project) => project.id)).size, projects.length);
+  assert.equal(new Set(projects.map((project) => project.repo.toLowerCase())).size, projects.length);
+
+  for (const project of publicProjects) {
+    assert.equal(project.url, `https://github.com/Khayom1/${project.repo}`);
+    assert.ok(project.description.trim(), `${project.repo} needs a transparent summary`);
+    assert.ok(projectGroups.includes(project.group), `${project.repo} uses an unknown group`);
+  }
+
+  assert.equal(privateProjects[0].repo, "telegram-channel-mcp");
+  assert.equal(privateProjects[0].url, null);
+});
+
+test("sitemap contains only canonical-host URLs and all core pages", async () => {
+  const sitemap = await read("sitemap.xml");
+  const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  const required = [
+    "https://veyrost.is-a.dev/",
+    "https://veyrost.is-a.dev/projects.html",
+    "https://veyrost.is-a.dev/studio.html",
+    "https://veyrost.is-a.dev/company.html",
+    "https://veyrost.is-a.dev/research.html",
+    "https://veyrost.is-a.dev/contact.html",
+    "https://veyrost.is-a.dev/spatial.html",
+    "https://veyrost.is-a.dev/aura-lab.html"
+  ];
+
+  assert.ok(urls.length >= required.length);
+  assert.equal(new Set(urls).size, urls.length);
+  for (const url of urls) {
+    assert.equal(new URL(url).origin, "https://veyrost.is-a.dev");
+  }
+  for (const url of required) assert.ok(urls.includes(url), `Missing sitemap URL: ${url}`);
+  assert.doesNotMatch(sitemap, /khayom1\.github\.io/i);
+});
+
+test("robots.txt points to the canonical sitemap", async () => {
+  const robots = await read("robots.txt");
+  assert.match(robots, /^Sitemap:\s+https:\/\/veyrost\.is-a\.dev\/sitemap\.xml$/m);
+  assert.doesNotMatch(robots, /khayom1\.github\.io/i);
+});
+
+test("portfolio counts and labels agree across localized pages", async () => {
+  const [home, projectsPage, workspace, translations] = await Promise.all([
+    read("index.html"),
+    read("projects.html"),
+    read("studio.html"),
+    read("assets/veyrost-i18n.js")
+  ]);
+
+  assert.match(home, /27 public repositories/);
+  assert.match(home, /VERIFIED DIRECTORY/);
+  assert.match(home, /1 Dec 2026/);
+  assert.match(projectsPage, /27 public repositories/);
+  assert.match(projectsPage, /27 PUBLIC \+ 1 PRIVATE/);
+  assert.match(workspace, /10 REPOSITORIES/);
+  assert.match(workspace, /1 REPOSITORY/);
+  assert.doesNotMatch(translations, /19 public repositories|19 PUBLIC \+ 1 PRIVATE/i);
+});
+
+test("layout positions persist and restore across page loads", () => {
+  const storage = memoryStorage();
+  assert.equal(saveLayout(storage, [layoutItem("workspace-module", "24px -13.5px")]), true);
+
+  const restored = readLayout(storage);
+  assert.deepEqual(getLayoutOffset(restored, "workspace-module"), { x: 24, y: -13.5 });
+});
+
+test("saving a filtered layout preserves positions for hidden modules", () => {
+  const storage = memoryStorage();
+  saveLayout(storage, [
+    layoutItem("visible-card", "10px 12px"),
+    layoutItem("filtered-card", "30px 40px")
+  ]);
+  saveLayout(storage, [layoutItem("visible-card", "15px 18px")]);
+
+  const restored = readLayout(storage);
+  assert.deepEqual(getLayoutOffset(restored, "visible-card"), { x: 15, y: 18 });
+  assert.deepEqual(getLayoutOffset(restored, "filtered-card"), { x: 30, y: 40 });
+});
+
+test("layout storage rejects malformed, unsafe and reset offsets", () => {
+  const storage = memoryStorage();
+  storage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify({
+    version: 1,
+    positions: {
+      valid: { x: 2, y: -3 },
+      tooFar: { x: 10001, y: 0 },
+      wrongType: { x: "4", y: 0 },
+      "invalid id": { x: 1, y: 1 }
+    }
+  }));
+
+  const restored = readLayout(storage);
+  assert.deepEqual(getLayoutOffset(restored, "valid"), { x: 2, y: -3 });
+  assert.deepEqual(getLayoutOffset(restored, "tooFar"), { x: 0, y: 0 });
+  assert.deepEqual(getLayoutOffset(restored, "wrongType"), { x: 0, y: 0 });
+  assert.deepEqual(getLayoutOffset(restored, "invalid id"), { x: 0, y: 0 });
+
+  saveLayout(storage, [layoutItem("valid", "0px 0px")]);
+  assert.deepEqual(getLayoutOffset(readLayout(storage), "valid"), { x: 0, y: 0 });
+});
+
+test("layout storage fails closed when browser storage is unavailable", () => {
+  const storage = {
+    getItem() {
+      return null;
+    },
+    setItem() {
+      throw new Error("storage quota exceeded");
+    }
+  };
+
+  assert.equal(saveLayout(storage, [layoutItem("workspace-module", "10px 20px")]), false);
+});
