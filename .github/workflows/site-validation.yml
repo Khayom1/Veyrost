@@ -1,0 +1,39 @@
+name: VEYROST site validation
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Static site checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JavaScript module syntax
+        run: |
+          node --check --input-type=module < assets/veyrost-site.js
+          node --check --input-type=module < assets/veyrost-i18n.js
+          node --check --input-type=module < assets/projects-data.js
+          node --check assets/layout-storage.mjs
+
+      - name: Validate sitemap XML
+        run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
+
+      - name: Run site regression tests
+        run: node --test tests/site-data.test.mjs
