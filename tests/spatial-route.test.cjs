@@ -45,3 +45,23 @@ test("Spatial Lab provides a main landmark and focus-revealed keyboard destinati
   assert.match(page, /href="contact\.html"/);
   assert.match(page, /\.spatial-keyboard-nav:focus-within/);
 });
+test("Spatial Lab restores the saved language and binds localized page controls", () => {
+  const world = fs.readFileSync("spatial-world.mjs", "utf8");
+  assert.match(runtime, /localStorage\?\.getItem\("veyrost-language"\)/);
+  assert.match(runtime, /document\.documentElement\.dataset\.language = language/);
+  assert.match(page, /id="spatial-title"/);
+  assert.match(page, /id="spatial-help"/);
+  assert.match(page, /id="exit-3d"/);
+  assert.match(world, /setText\("reset-layout", copy\.reset\)/);
+  assert.match(world, /setText\("exit-3d", copy\.exit\)/);
+  assert.match(world, /copy\.auraOn[\s\S]*copy\.auraOff/);
+});
+
+test("manual pause control is wired to both the button and AURA emergency state", () => {
+  assert.match(page, /id="simulation-toggle"/);
+  assert.match(runtime, /createSpatialPauseControl/);
+  assert.match(runtime, /setAuraPaused\(state === "paused"\)/);
+  assert.match(runtime, /setAuraPaused\(true\)/);
+  assert.match(runtime, /setAuraPaused\(false\)/);
+  assert.match(runtime, /pauseControl\?\.destroy\(\)/);
+});
