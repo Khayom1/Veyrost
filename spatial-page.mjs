@@ -61,9 +61,7 @@ try {
   } catch (cleanupError) {
     console.error("VEYROST spatial engine cleanup failed.", cleanupError);
   }
-  showSpatialFallback({
-    message: "3D ENGINE COULD NOT START. CHECK WEBGL SUPPORT, THEN RETRY."
-  });
+  showSpatialFallback({ kind: "startup", language });
   console.error("VEYROST spatial engine could not start.", error);
 }
 
