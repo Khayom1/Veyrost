@@ -1,4 +1,5 @@
 import { clearSpatialFallback, showSpatialFallback } from "./spatial-fallback.mjs?v=20261202-controls1";
+import { mountSpatialDiagnostics } from "./spatial-diagnostics.mjs?v=20261202-device-check1";
 
 export const SPATIAL_STARTUP_TIMEOUT_MS = 15000;
 export async function bootstrapSpatialPage({
@@ -10,6 +11,12 @@ export async function bootstrapSpatialPage({
   setTimeoutRef = globalThis.setTimeout,
   clearTimeoutRef = globalThis.clearTimeout
 } = {}) {
+  try {
+    mountSpatialDiagnostics({ documentRef, windowRef });
+  } catch (error) {
+    logger?.warn?.("VEYROST device diagnostics could not initialize.", error);
+  }
+
   let timeoutId;
   let timedOut = false;
   const pagePromise = Promise.resolve().then(loadPage);
