@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://khayom1.github.io/Veyrost/sitemap.xml
+Sitemap: https://veyrost.is-a.dev/sitemap.xml
