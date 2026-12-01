@@ -117,9 +117,9 @@ const checks = [
   ["QA-05","Validation and release","Android physical-device camera and gesture test",null,null],
   ["QA-06","Validation and release","Cross-browser, lighting and sustained-performance validation",null,null],
 
-  ["SPA-01","Spatial Lab controls","Manual pause control exposes an accessible pressed state","spatial-pause.mjs",/aria-pressed[\\s\\S]*addEventListener\\("click"/],
-  ["SPA-02","Spatial Lab controls","Manual and AURA pause states are coordinated","spatial-pause.mjs",/manualPaused[\\s\\S]*auraPaused/],
-  ["LOC-01","Spatial Lab localization","Spatial Lab restores the saved EN/RU/TJ language preference","spatial-page.mjs",/veyrost-language[\\s\\S]*document\\.documentElement\\.dataset\\.language/]
+  ["SPA-01","Spatial Lab controls","Manual pause control exposes an accessible pressed state","spatial-pause.mjs",/aria-pressed[\s\S]*addEventListener\("click"/],
+  ["SPA-02","Spatial Lab controls","Manual and AURA pause states are coordinated","spatial-pause.mjs",/manualPaused[\s\S]*auraPaused/],
+  ["LOC-01","Spatial Lab localization","Spatial Lab restores the saved EN/RU/TJ language preference","spatial-page.mjs",/veyrost-language[\s\S]*document\.documentElement\.dataset\.language/]
 ];
 
 const groups = new Map();
