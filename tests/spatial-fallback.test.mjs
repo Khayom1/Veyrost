@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { bootstrapSpatialPage } from "../spatial-bootstrap.mjs";
 import { showSpatialFallback } from "../spatial-fallback.mjs";
 
-function createHarness() {
+function createHarness(language = "en", savedLanguage = language) {
   const nodes = new Map();
   const status = {
     textContent: "INITIALIZING SPATIAL ENGINE…",
@@ -32,6 +32,10 @@ function createHarness() {
   };
   let reloads = 0;
   const documentRef = {
+    documentElement: {
+      lang: language === "tj" ? "tg" : language,
+      dataset: { language }
+    },
     querySelector(selector) { return nodes.get(selector) ?? null; },
     createElement(tagName) {
       return {
@@ -52,7 +56,10 @@ function createHarness() {
   nodes.set("#aura-toggle", auraButton);
   nodes.set("#simulation-toggle", simulationButton);
   nodes.set(".actions", actions);
-  const windowRef = { location: { reload() { reloads += 1; } } };
+  const windowRef = {
+    location: { reload() { reloads += 1; } },
+    localStorage: { getItem() { return savedLanguage; } }
+  };
   return {
     documentRef,
     windowRef,
@@ -222,3 +229,38 @@ test("a module that loads but reports an unsuccessful engine startup is treated 
   assert.equal(harness.simulationButton.disabled, true);
 });
 
+test("fallback status and retry control are localized for Russian and Tajik", () => {
+  const cases = [
+    ["ru", "unavailable", "3D-ДВИЖОК НЕДОСТУПЕН", "ПОВТОРИТЬ 3D", "Повторить загрузку пространственного 3D-движка"],
+    ["tj", "timeout", "БОРКУНИИ МУҲАРРИКИ 3D", "3D-РО АЗ НАВ КУШО", "Боркунии муҳити фазоии 3D-ро аз нав оғоз кун"]
+  ];
+
+  for (const [language, kind, message, retryText, retryLabel] of cases) {
+    const harness = createHarness(language);
+    showSpatialFallback({ ...harness, kind });
+    assert.ok(harness.status.textContent.includes(message));
+    const retry = harness.actions.children[0];
+    assert.equal(retry.textContent, retryText);
+    assert.equal(retry.attributes.get("aria-label"), retryLabel);
+    assert.equal(harness.auraButton.disabled, true);
+    assert.equal(harness.simulationButton.disabled, true);
+  }
+});
+
+test("fallback reads the saved language before the static document language", () => {
+  const harness = createHarness("en", "ru");
+  harness.documentRef.documentElement.dataset.language = "";
+  showSpatialFallback(harness);
+  assert.ok(harness.status.textContent.includes("3D-ДВИЖОК НЕДОСТУПЕН"));
+  assert.equal(harness.actions.children[0].textContent, "ПОВТОРИТЬ 3D");
+});
+
+test("fallback uses the document language when browser storage is unavailable", () => {
+  const harness = createHarness("en");
+  harness.documentRef.documentElement.dataset.language = "";
+  harness.documentRef.documentElement.lang = "tg";
+  harness.windowRef.localStorage.getItem = () => { throw new Error("storage blocked"); };
+  showSpatialFallback(harness);
+  assert.ok(harness.status.textContent.includes("МУҲАРРИКИ 3D ДАСТРАС НЕСТ"));
+  assert.equal(harness.actions.children[0].textContent, "3D-РО АЗ НАВ КУШО");
+});
