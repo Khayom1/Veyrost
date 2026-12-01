@@ -15,7 +15,12 @@ const COPY = {
     title: "VEYROST / SPATIAL INTERFACE",
     help: "Point to a panel. Pinch and drag to move it. Release to open.",
     reset: "RESET LAYOUT",
-    exit: "AURA OFF",
+    exit: "EXIT 3D",
+    auraOn: "AURA ON",
+    auraOff: "AURA OFF",
+    pause: "PAUSE",
+    resume: "RESUME",
+    pauseLabel: "Pause or resume the 3D simulation",
     repair: "REPAIR MOUNT",
     depth: "PANEL DEPTH",
     depthHint: "Wheel or adjust to move the selected panel in depth.",
@@ -33,7 +38,12 @@ const COPY = {
     title: "VEYROST / ПРОСТРАНСТВЕННЫЙ ИНТЕРФЕЙС",
     help: "Укажите на панель. Зажмите и переместите. Отпустите, чтобы открыть.",
     reset: "СБРОСИТЬ РАСКЛАДКУ",
-    exit: "ВЫКЛЮЧИТЬ AURA",
+    exit: "ВЫЙТИ ИЗ 3D",
+    auraOn: "AURA ВКЛ",
+    auraOff: "AURA ВЫКЛ",
+    pause: "ПАУЗА",
+    resume: "ПРОДОЛЖИТЬ",
+    pauseLabel: "Приостановить или продолжить 3D-сцену",
     repair: "ВОССТАНОВИТЬ КРЕПЛЕНИЕ",
     depth: "ГЛУБИНА ПАНЕЛИ",
     depthHint: "Колесо мыши или ползунок меняют глубину выбранной панели.",
@@ -51,7 +61,12 @@ const COPY = {
     title: "VEYROST / МУҲИТИ ФАЗОӢ",
     help: "Ба панел ишора кун. Бо pinch онро ҳаракат деҳ. Барои кушодан раҳо кун.",
     reset: "БАРҚАРОРИ ЧИДАШ",
-    exit: "AURA-РО ХОМӮШ КУН",
+    exit: "БАРОМАД АЗ 3D",
+    auraOn: "AURA ФАЪОЛ",
+    auraOff: "AURA ҒАЙРИФАЪОЛ",
+    pause: "ТАВАҚҚУФ",
+    resume: "ИДОМА",
+    pauseLabel: "Таваққуф ё идомаи симулятсияи 3D",
     repair: "ПАЙВАСТКУНИРО БАРҚАРОР КУН",
     depth: "ЧУҚУРИИ ПАНЕЛ",
     depthHint: "Бо чархи муш ё лағжонак чуқурии панели интихобшударо тағйир деҳ.",
@@ -1113,14 +1128,22 @@ export class SpatialWorldController {
   setLanguage(language) {
     this.language = COPY[language] ? language : "en";
     const copy = COPY[this.language];
+    this.copy = copy;
     const setText = (id, value) => {
       const element = this.document.getElementById(id);
       if (element) element.textContent = value;
     };
     setText("spatial-title", copy.title);
     setText("spatial-help", copy.help);
-    setText("spatial-reset", copy.reset);
-    setText("spatial-exit", copy.exit);
+    setText("reset-layout", copy.reset);
+    setText("exit-3d", copy.exit);
+    const auraButton = this.document.getElementById("aura-toggle");
+    if (auraButton) auraButton.textContent = auraButton.getAttribute("aria-pressed") === "true" ? copy.auraOn : copy.auraOff;
+    const simulationButton = this.document.getElementById("simulation-toggle");
+    if (simulationButton) {
+      simulationButton.textContent = this.paused ? copy.resume : copy.pause;
+      simulationButton.setAttribute("aria-label", copy.pauseLabel);
+    }
     if (this.repairButton) this.repairButton.textContent = copy.repair;
     if (this.depthControl) {
       const title = this.depthControl.querySelector("div > span");
