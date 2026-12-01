@@ -49,6 +49,8 @@ try {
   console.error("VEYROST spatial engine could not start.", error);
 }
 
+export const spatialReady = Boolean(world);
+
 if (world && video && cursor && auraButton) {
   aura = new AuraController({
     video,
