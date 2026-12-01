@@ -1,5 +1,5 @@
 import { clearSpatialFallback, showSpatialFallback } from "./spatial-fallback.mjs?v=20261202-controls1";
-import { mountSpatialDiagnostics } from "./spatial-diagnostics.mjs?v=20261202-device-check1";
+import { mountSpatialDiagnostics } from "./spatial-diagnostics.mjs?v=20261202-device-check2";
 
 export const SPATIAL_STARTUP_TIMEOUT_MS = 15000;
 export async function bootstrapSpatialPage({
