@@ -314,8 +314,14 @@ test("AURA prevents concurrent camera startup and still stops a successful sessi
 
 test("AURA engine workflow validates direct pushes to main", () => {
   const workflow = fs.readFileSync(".github/workflows/aura-engine-tests.yml", "utf8");
-  const pushBlock = workflow.match(/^  push:\\n([\\s\\S]*?)(?=^  pull_request:)/m)?.[1] || "";
+  const pushStart = workflow.indexOf("  push:");
+  const pullStart = workflow.indexOf("  pull_request:", pushStart);
+  const pushBlock = pushStart >= 0 && pullStart > pushStart
+    ? workflow.slice(pushStart, pullStart)
+    : "";
+  const pushEntries = pushBlock.split("\n").map(line => line.trim());
 
-  assert.match(pushBlock, /^\\s*-\\s*main\\s*$/m);
-  assert.match(pushBlock, /^\\s*-\\s*'feat\\/\\*'\\s*$/m);
+  assert.ok(pushEntries.includes("- main"));
+  assert.ok(pushEntries.includes("- 'feat/*'"));
+  assert.ok(workflow.slice(pullStart).split("\n").map(line => line.trim()).includes("- main"));
 });
