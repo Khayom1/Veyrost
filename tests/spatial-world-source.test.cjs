@@ -76,3 +76,18 @@ test("depth HUD stays clear of repair action and AURA pinches bypass its canvas 
   assert.match(source, /repairButton\?\.style\.display === "block"[\s\S]*max\(132px, env\(safe-area-inset-bottom\)\)/);
   assert.match(source, /elementFromPoint[\s\S]*spatial-depth-control[\s\S]*spatial-repair-control/);
 });
+
+test("AURA emergency pause freezes physics and simulation time while rendering remains active", () => {
+  const animateStart = source.indexOf("  _animate() {");
+  const stepStart = source.indexOf("  _stepSimulation(delta, elapsed) {", animateStart);
+  const languageStart = source.indexOf("  setLanguage(language) {", stepStart);
+  assert.ok(animateStart >= 0 && stepStart > animateStart && languageStart > stepStart);
+
+  const animate = source.slice(animateStart, stepStart);
+  const step = source.slice(stepStart, languageStart);
+  assert.match(animate, /advanceSpatialTime\(this\.simulationElapsed, delta, this\.paused\)/);
+  assert.match(animate, /if \(!this\.paused\) this\._stepSimulation\(delta, this\.simulationElapsed\)/);
+  assert.match(animate, /this\.renderer\.render\(this\.scene, this\.camera\)/);
+  assert.match(step, /this\.physics\.step\(delta\)/);
+  assert.match(source, /setPaused\(paused\)[\s\S]*this\.paused = Boolean\(paused\)/);
+});
