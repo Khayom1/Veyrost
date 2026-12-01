@@ -1,5 +1,5 @@
 import { AuraController } from "./aura-engine.mjs";
-import { SpatialWorldController } from "./spatial-world.mjs?v=20261201-motion-pause1";
+import { SpatialWorldController } from "./spatial-world.mjs?v=20261202-controls1";
 import { showSpatialFallback } from "./spatial-fallback.mjs?v=20261202-controls1";
 import { createSpatialPauseControl } from "./spatial-pause.mjs?v=20261202-controls1";
 
@@ -68,6 +68,7 @@ try {
 }
 
 export const spatialReady = Boolean(world);
+if (world?.copy?.status) setStatus(world.copy.status);
 
 const pauseControl = world && simulationButton
   ? createSpatialPauseControl({ world, button: simulationButton, language, labels: world.copy })
