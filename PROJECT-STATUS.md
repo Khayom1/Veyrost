@@ -1,6 +1,6 @@
 # VEYROST — verified engineering status
 
-**Audit date:** 2026-12-01  
+**Audit date:** 2026-12-02  
 **Branch:** main  
 **Audit source:** node scripts/project-status.mjs  
 **CI:** source syntax, regression tests and source-evidence audit are required before merge.
@@ -19,15 +19,17 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Depth-axis collision physics | 6 | 6 | 100.00% |
 | Interactive depth controls | 7 | 7 | 100.00% |
 | Spatial layout persistence | 4 | 4 | 100.00% |
+| Spatial Lab controls | 2 | 2 | 100.00% |
+| Spatial Lab localization | 1 | 1 | 100.00% |
 | Protected control lifecycle | 5 | 5 | 100.00% |
 | Technician service sequence | 0 | 8 | 0.00% |
 | Dialogue and spatial audio | 0 | 5 | 0.00% |
 | Engineering agent system | 0 | 3 | 0.00% |
 | Validation and release | 4 | 6 | 66.67% |
-| **Total** | **79** | **97** | **81.44%** |
+| **Total** | **82** | **100** | **82.00%** |
 
-- Implemented source criteria: **79 / 97**
-- Pending criteria: **18 / 97**
+- Implemented source criteria: **82 / 100**
+- Pending criteria: **18 / 100**
 - Failed source criteria: **0**
 - Any later source edit must be validated again before merge.
 
@@ -53,7 +55,7 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 
 ## Critical integration boundary
 
-The 3D source modules are mounted on a dedicated experimental route: `spatial.html` via `spatial-page.mjs`. The Workspace page links to this route, and the normal corporate pages remain unchanged. AURA pinch, hand movement, cancellation, hand-loss and pause/resume are connected to the spatial controller. The floating 3D scene and depth HUD are available only after explicitly opening this experimental route. All 3D source-level integration criteria are now present. Physical-device acceptance remains pending under Validation.
+The 3D source modules are mounted on a dedicated experimental route: `spatial.html` via `spatial-page.mjs`. The Workspace page links to this route, and the normal corporate pages remain unchanged. AURA pinch, hand movement, cancellation, hand-loss and pause/resume are connected to the spatial controller. The route restores the saved EN/RU/TJ language preference, localizes its title, help and controls, and provides an accessible manual pause/resume control coordinated with AURA emergency pause. The manual pause and AURA controls are disabled while startup fallback is active. The floating 3D scene and depth HUD are available only after explicitly opening this experimental route. All 3D source-level integration criteria are now present. Physical-device acceptance remains pending under Validation.
 
 The current physics scope is hybrid **2.5D**: Matter owns X/Y movement and a separate depth solver handles Z separation. This is not a full 6-DoF rigid-body engine.
 
