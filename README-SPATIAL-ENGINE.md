@@ -47,6 +47,9 @@ These are source-level capabilities, not proof of Android device certification, 
 - The 3D scene observes `prefers-reduced-motion`, stops decorative panel/core/ring/star movement, and removes the media-query listener on disposal while preserving direct interaction physics.
 - Spatial Lab provides a focus-revealed keyboard navigation path to all six destinations and exposes its scene mount as the page's main landmark.
 - A 15-second startup watchdog exposes an accessible retry when module loading stalls; a late successful load removes the temporary fallback, while a failed startup keeps it visible.
+- The route includes a keyboard-operable pause/resume control that coordinates manual pause with AURA emergency pause; an explicit resume can clear either pause source.
+- The route restores the saved EN/RU/TJ preference from `veyrost-language` and localizes its title, help, AURA, pause, reset, exit and 3D panel labels.
+- Startup failure disables both AURA and the pause control until the retry path confirms a successful engine start.
 - The route includes reset, depth controls, repair action, and an explicit exit to Workspace.
 - Full regression CI currently passes. Physical Android camera/gesture acceptance, cross-browser checks and sustained-performance testing remain necessary before calling this production-ready.
 
