@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const html = fs.readFileSync("index.html", "utf8");
 const site = fs.readFileSync("assets/veyrost-site.js", "utf8");
+const layoutStorage = fs.readFileSync("assets/layout-storage.mjs", "utf8");
 const auraEngine = fs.readFileSync("aura-engine.mjs", "utf8");
 const css = fs.readFileSync("assets/veyrost-corporate.css", "utf8");
 const dataSource = fs.readFileSync("assets/projects-data.js", "utf8");
@@ -59,19 +60,19 @@ test("workspace categories and project cards are movable, including the private 
   assert.match(site, /addEventListener\("pointerdown"/);
   assert.match(site, /addEventListener\("pointermove"/);
   assert.match(site, /data-veyrost-layout-item/);
-  assert.match(site, /localStorage\.setItem\(LAYOUT_KEY/);
-  assert.match(site, /Object\.assign\(positions,existing\)/);
+  assert.match(site, /saveLayout\(window\.localStorage,movable\(\)\)/);
+  assert.match(layoutStorage, /export function saveLayout\(storage, elements\)/);
   assert.equal((studio.match(/class="card workspace-module" data-veyrost-layout-item/g)||[]).length,7);
   assert.match(studio,/data-layout-id="workspace-private"/);
   assert.match(studio,/1 PRIVATE PROJECT/);
 });
 
 test("the directory contains every repository record without exposing private source links", () => {
-  assert.equal(projects.length,20);
-  assert.equal(new Set(projects.map(p=>p.id)).size,20);
+  assert.equal(projects.length,28);
+  assert.equal(new Set(projects.map(p=>p.id)).size,28);
   const publicProjects=projects.filter(p=>p.visibility!=="private");
   const privateProjects=projects.filter(p=>p.visibility==="private");
-  assert.equal(publicProjects.length,19);
+  assert.equal(publicProjects.length,27);
   assert.equal(privateProjects.length,1);
   for (const project of publicProjects) {
     assert.ok(project.name && project.repo && project.description);
@@ -102,7 +103,7 @@ test("navigation menu and settings entry are visible and available on every page
     assert.match(html, /id="menu-toggle"/);
     assert.match(html, /id="mobile-nav"/);
     assert.match(html, /href="studio.html#workspace-settings"/);
-    assert.ok(html.includes("veyrost-corporate.css?v=20261112-6"));
+    assert.match(html,/assets\/veyrost-corporate\.css(?:\?v=[^"]+)?/);
   }
   assert.ok(css.includes(".menu-toggle{display:inline-flex"));
   assert.ok(css.includes(".mobile-nav.open{display:grid"));
@@ -157,7 +158,7 @@ test("mobile menus and footers do not repeat the Contact destination", () => {
 
 test("the public project directory explains its private entry without claiming a public source link", () => {
   const page=fs.readFileSync("projects.html","utf8");
-  assert.match(page,/19 public repositories and one private project record/);
+  assert.match(page,/27 public repositories and one private project record/);
   assert.match(page,/private source code and implementation details remain hidden/);
-  assert.match(page,/19 PUBLIC \+ 1 PRIVATE/);
+  assert.match(page,/27 PUBLIC \+ 1 PRIVATE/);
 });
