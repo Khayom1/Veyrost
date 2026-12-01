@@ -3,6 +3,7 @@ name: AURA engine checks
 on:
   push:
     branches:
+      - main
       - 'feat/*'
   pull_request:
     branches:

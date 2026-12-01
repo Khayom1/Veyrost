@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const apiPromise = import("../aura-engine.mjs");
 
 function hand() {
@@ -309,4 +310,12 @@ test("AURA prevents concurrent camera startup and still stops a successful sessi
   assert.equal(controller.active, false);
   assert.equal(harness.documentRef.listeners.get("visibilitychange").size, 0);
   assert.equal(harness.windowRef.listeners.get("pagehide").size, 0);
+});
+
+test("AURA engine workflow validates direct pushes to main", () => {
+  const workflow = fs.readFileSync(".github/workflows/aura-engine-tests.yml", "utf8");
+  const pushBlock = workflow.match(/^  push:\\n([\\s\\S]*?)(?=^  pull_request:)/m)?.[1] || "";
+
+  assert.match(pushBlock, /^\\s*-\\s*main\\s*$/m);
+  assert.match(pushBlock, /^\\s*-\\s*'feat\\/\\*'\\s*$/m);
 });
