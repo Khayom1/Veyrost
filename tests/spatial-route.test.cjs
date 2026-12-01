@@ -86,3 +86,10 @@ test("startup failure and watchdog timeout select localized recovery messages", 
   assert.match(runtime, /showSpatialFallback\(\{ kind: "startup", language \}\)/);
   assert.match(bootstrap, /kind: timedOutError \? "timeout" : startupFailed \? "startup" : "unavailable"/);
 });
+
+test("static route copy is localized before WebGL startup can fail", () => {
+  const localization = runtime.indexOf("controller.setLanguage(language)");
+  const startup = runtime.indexOf("world = controller.start()");
+  assert.ok(localization >= 0, "route must localize static controls before engine startup");
+  assert.ok(startup > localization, "WebGL startup must run after static localization");
+});
