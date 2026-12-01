@@ -163,3 +163,150 @@ test("pinch must be stable for two frames before a click begins", async () => {
   controller._consume({landmarks:[pinched]});
   assert.equal(events.includes("pinch-start"),true);
 });
+
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+function createAuraLifecycleHarness(getUserMedia) {
+  const createEventTarget = () => {
+    const listeners = new Map();
+    return {
+      listeners,
+      addEventListener(name, callback) {
+        const callbacks = listeners.get(name) ?? new Set();
+        callbacks.add(callback);
+        listeners.set(name, callbacks);
+      },
+      removeEventListener(name, callback) {
+        listeners.get(name)?.delete(callback);
+      },
+      dispatch(name) {
+        for (const callback of [...(listeners.get(name) ?? [])]) callback();
+      }
+    };
+  };
+  const documentRef = Object.assign(createEventTarget(), { hidden: false });
+  const windowRef = Object.assign(createEventTarget(), {
+    isSecureContext: true,
+    location: { hostname: "veyrost.is-a.dev" },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {}
+  });
+  const track = {
+    stopped: false,
+    stop() { this.stopped = true; }
+  };
+  const stream = { getTracks: () => [track] };
+  const video = {
+    muted: false,
+    playsInline: false,
+    srcObject: null,
+    async play() {},
+    pause() {}
+  };
+  const cursor = { style: {} };
+  const navigatorRef = {
+    mediaDevices: {
+      getUserMedia: getUserMedia ?? (async () => stream)
+    }
+  };
+  return { documentRef, windowRef, navigatorRef, video, cursor, stream, track };
+}
+
+test("AURA releases a late camera stream when the page becomes hidden during permission", async () => {
+  const permission = deferred();
+  const harness = createAuraLifecycleHarness(() => permission.promise);
+  const controller = new (await apiPromise).AuraController({
+    video: harness.video,
+    cursor: harness.cursor,
+    windowRef: harness.windowRef,
+    documentRef: harness.documentRef,
+    navigatorRef: harness.navigatorRef
+  });
+
+  const starting = controller.start();
+  assert.equal(controller.starting, true);
+  assert.equal(harness.documentRef.listeners.get("visibilitychange").size, 1);
+  harness.documentRef.hidden = true;
+  harness.documentRef.dispatch("visibilitychange");
+  permission.resolve(harness.stream);
+
+  assert.equal(await starting, false);
+  assert.equal(harness.track.stopped, true);
+  assert.equal(controller.stream, null);
+  assert.equal(controller.active, false);
+  assert.equal(controller.starting, false);
+  assert.equal(harness.windowRef.listeners.get("pagehide").size, 0);
+});
+
+test("AURA closes a late hand tracker when pagehide occurs during model loading", async () => {
+  const model = deferred();
+  const loading = deferred();
+  const harness = createAuraLifecycleHarness();
+  const { AuraController } = await apiPromise;
+  const controller = new AuraController({
+    video: harness.video,
+    cursor: harness.cursor,
+    windowRef: harness.windowRef,
+    documentRef: harness.documentRef,
+    navigatorRef: harness.navigatorRef
+  });
+  controller._createLandmarker = () => {
+    loading.resolve();
+    return model.promise;
+  };
+
+  const starting = controller.start();
+  await loading.promise;
+  assert.equal(controller.stream, harness.stream);
+  harness.windowRef.dispatch("pagehide");
+  const landmarker = { closed: false, close() { this.closed = true; } };
+  model.resolve(landmarker);
+
+  assert.equal(await starting, false);
+  assert.equal(harness.track.stopped, true);
+  assert.equal(landmarker.closed, true);
+  assert.equal(controller.landmarker, null);
+  assert.equal(controller.active, false);
+});
+
+test("AURA prevents concurrent camera startup and still stops a successful session cleanly", async () => {
+  const permission = deferred();
+  let requests = 0;
+  const harness = createAuraLifecycleHarness(() => {
+    requests += 1;
+    return permission.promise;
+  });
+  const { AuraController } = await apiPromise;
+  const controller = new AuraController({
+    video: harness.video,
+    cursor: harness.cursor,
+    windowRef: harness.windowRef,
+    documentRef: harness.documentRef,
+    navigatorRef: harness.navigatorRef
+  });
+  const landmarker = { closed: false, close() { this.closed = true; } };
+  controller._createLandmarker = async () => landmarker;
+
+  const first = controller.start();
+  assert.equal(await controller.start(), false);
+  assert.equal(requests, 1);
+  permission.resolve(harness.stream);
+  assert.equal(await first, true);
+  assert.equal(controller.active, true);
+  await controller.stop();
+
+  assert.equal(harness.track.stopped, true);
+  assert.equal(landmarker.closed, true);
+  assert.equal(controller.active, false);
+  assert.equal(harness.documentRef.listeners.get("visibilitychange").size, 0);
+  assert.equal(harness.windowRef.listeners.get("pagehide").size, 0);
+});

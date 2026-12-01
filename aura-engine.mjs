@@ -72,6 +72,8 @@ export class AuraController {
     this.wasmRoot = options.wasmRoot ?? AURA_CONFIG.wasmRoot;
     this.modelUrl = options.modelUrl ?? AURA_CONFIG.modelUrl;
     this.active = false;
+    this.starting = false;
+    this.startToken = 0;
     this.paused = false;
     this.stream = null;
     this.landmarker = null;
@@ -85,7 +87,7 @@ export class AuraController {
     this.smoothedPosition = null;
     this._loop = this._loop.bind(this);
     this._onVisibilityChange = () => {
-      if (this.document?.hidden && this.active) {
+      if (this.document?.hidden && (this.active || this.starting)) {
         void this.stop({ message: "Camera stopped because the page became hidden." });
       }
     };
@@ -130,6 +132,7 @@ export class AuraController {
 
   async start() {
     if (this.active) return true;
+    if (this.starting) return false;
     if (!this.video || !this.cursor) throw new Error("AURA requires a video source and a cursor element.");
     const host = this.window?.location?.hostname;
     const localHost = host === "localhost" || host === "127.0.0.1";
@@ -140,10 +143,16 @@ export class AuraController {
     if (typeof getUserMedia !== "function") {
       throw new Error("This browser does not provide camera access.");
     }
+    if (this.document?.hidden) return false;
 
+    const token = ++this.startToken;
+    this.starting = true;
+    // Observe page lifecycle before either camera permission or model loading can wait.
+    this.document?.addEventListener("visibilitychange", this._onVisibilityChange);
+    this.window?.addEventListener("pagehide", this._onPageHide);
     this._status("starting", "Requesting camera permission…");
     try {
-      this.stream = await getUserMedia.call(this.navigator.mediaDevices, {
+      const stream = await getUserMedia.call(this.navigator.mediaDevices, {
         audio: false,
         video: {
           facingMode: "user",
@@ -152,14 +161,41 @@ export class AuraController {
           frameRate: { ideal: 25, max: 30 }
         }
       });
+      if (token !== this.startToken || this.document?.hidden) {
+        try {
+          for (const track of stream?.getTracks?.() ?? []) track.stop();
+        } catch (_) {}
+        if (token === this.startToken) {
+          await this.stop({ message: "Camera stopped because the page became hidden." });
+        }
+        return false;
+      }
+
+      this.stream = stream;
       this.video.muted = true;
       this.video.playsInline = true;
-      this.video.srcObject = this.stream;
+      this.video.srcObject = stream;
       await this.video.play();
-      this._status("loading", "Loading on-device hand tracking…");
-      this.landmarker = await this._createLandmarker();
+      if (token !== this.startToken || this.document?.hidden) {
+        if (token === this.startToken) {
+          await this.stop({ message: "Camera stopped because the page became hidden." });
+        }
+        return false;
+      }
 
+      this._status("loading", "Loading on-device hand tracking…");
+      const landmarker = await this._createLandmarker();
+      if (token !== this.startToken || this.document?.hidden) {
+        try { landmarker?.close?.(); } catch (_) {}
+        if (token === this.startToken) {
+          await this.stop({ message: "Camera stopped because the page became hidden." });
+        }
+        return false;
+      }
+
+      this.landmarker = landmarker;
       this.active = true;
+      this.starting = false;
       this.paused = false;
       this.lastVideoTime = -1;
       this.lastInferenceAt = 0;
@@ -169,18 +205,22 @@ export class AuraController {
       this.lastPosition = null;
       this.smoothedPosition = null;
       this.cursor.style.visibility = "hidden";
-      this.document?.addEventListener("visibilitychange", this._onVisibilityChange);
-      this.window?.addEventListener("pagehide", this._onPageHide);
       this._status("active", "AURA is active. Camera frames are processed on this device.");
       this.rafId = this.window.requestAnimationFrame(this._loop);
       return true;
     } catch (error) {
-      await this.stop({ notify: false });
+      const cancelled = token !== this.startToken || this.document?.hidden;
+      if (token === this.startToken) {
+        await this.stop({
+          notify: cancelled,
+          message: "Camera stopped because the page became hidden."
+        });
+      }
+      if (cancelled) return false;
       this._status("error", error?.message || "AURA could not start.");
       throw error;
     }
   }
-
   _loop(timestamp) {
     if (!this.active) return;
     try {
@@ -305,6 +345,8 @@ export class AuraController {
 
   async stop(options = {}) {
     const { notify = true, message = "Camera is off. Camera tracks released." } = options;
+    this.startToken += 1;
+    this.starting = false;
     this.active = false;
     if (this.rafId !== null && this.window?.cancelAnimationFrame) {
       this.window.cancelAnimationFrame(this.rafId);
