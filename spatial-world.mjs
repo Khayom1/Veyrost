@@ -147,6 +147,12 @@ export class SpatialWorldController {
     this.pointer = { x: 0, y: 0 };
     this.lastFrame = 0;
     this.simulationElapsed = 0;
+    this.motionQuery = null;
+    this.reducedMotion = false;
+    this._onMotionPreferenceChange = event => {
+      this.reducedMotion = event.matches === true;
+      if (this.reducedMotion) this._resetDecorativeMotion();
+    };
     this.units = SPATIAL_UNITS_PER_PIXEL;
     this.storageKey = "veyrost:spatial-layout:v1";
     this.hasCustomLayout = false;
@@ -163,6 +169,7 @@ export class SpatialWorldController {
   start() {
     if (!this.mount) throw new Error("Spatial mode requires a mount element.");
     if (this.running) return this;
+    this._watchMotionPreference();
 
     const Matter = globalThis.VEYROST_MATTER;
     if (!Matter?.MatterWorld) throw new Error("Matter Engine was not loaded.");
@@ -225,6 +232,33 @@ export class SpatialWorldController {
 
   _emitStatus(name) {
     try { this.onStatus(name); } catch (_) {}
+  }
+
+  _watchMotionPreference() {
+    try {
+      this.motionQuery = this.window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
+      this.reducedMotion = this.motionQuery?.matches === true;
+      if (this.motionQuery?.addEventListener) {
+        this.motionQuery.addEventListener("change", this._onMotionPreferenceChange);
+      } else {
+        this.motionQuery?.addListener?.(this._onMotionPreferenceChange);
+      }
+    } catch (_) {
+      this.motionQuery = null;
+      this.reducedMotion = false;
+    }
+  }
+
+  _resetDecorativeMotion() {
+    for (const { group } of this.panelGroups.values()) {
+      const base = group.userData.baseRotation;
+      if (base) group.rotation.set(base.x, base.y, base.z);
+      const depth = this.depthPhysics?.get(group.userData.panelId);
+      if (depth) group.position.z = depth.z;
+    }
+    this.core?.rotation.set(0, 0, 0);
+    for (const ring of this.rings ?? []) ring.rotation.z = 0;
+    if (this.stars) this.stars.rotation.z = 0;
   }
 
   _buildEnvironment() {
@@ -394,11 +428,13 @@ export class SpatialWorldController {
       group.userData.panelId = definition.id;
       const panelIndex = layout.panels.indexOf(definition);
       group.userData.depth = [-0.22, 0.18, -0.12, 0.24, -0.18, 0.12][panelIndex] ?? 0;
-      group.rotation.set(
-        panelIndex % 2 ? -0.035 : 0.035,
-        panelIndex % 3 === 0 ? -0.055 : 0.055,
-        panelIndex % 2 ? 0.012 : -0.012
-      );
+      const baseRotation = {
+        x: panelIndex % 2 ? -0.035 : 0.035,
+        y: panelIndex % 3 === 0 ? -0.055 : 0.055,
+        z: panelIndex % 2 ? 0.012 : -0.012
+      };
+      group.rotation.set(baseRotation.x, baseRotation.y, baseRotation.z);
+      group.userData.baseRotation = baseRotation;
       this.scene.add(group);
       this.panelGroups.set(definition.id, { group, bodyMaterial, definition, hitArea });
 
@@ -1023,7 +1059,7 @@ export class SpatialWorldController {
     if (!this.running || !this.renderer) return;
     // Read the clock even while paused so resuming never accumulates a large delta.
     const delta = clampSpatialDelta(this.clock.getDelta());
-    this.simulationElapsed = advanceSpatialTime(this.simulationElapsed, delta, this.paused);
+    this.simulationElapsed = advanceSpatialTime(this.simulationElapsed, delta, this.paused || this.reducedMotion);
     if (!this.paused) this._stepSimulation(delta, this.simulationElapsed);
     // Keep rendering alive while paused so the interface remains responsive.
     this.renderer.render(this.scene, this.camera);
@@ -1054,20 +1090,24 @@ export class SpatialWorldController {
       const body = this.physics.get(id);
       this._syncPanel(body, panel);
       const index = this.layout.panels.findIndex(item => item.id === id);
-      panel.group.rotation.z = Math.sin(elapsed * 0.42 + index * 1.1) * 0.012;
       const depthBody = this.depthPhysics?.get(id);
-      if (depthBody) panel.group.position.z = depthBody.z + Math.sin(elapsed * 0.8 + index) * 0.035;
-      panel.group.rotation.x += Math.sin(elapsed * 0.31 + index) * 0.00008;
-      panel.group.rotation.y += Math.cos(elapsed * 0.27 + index * 0.7) * 0.00007;
+      if (depthBody) panel.group.position.z = depthBody.z + (this.reducedMotion ? 0 : Math.sin(elapsed * 0.8 + index) * 0.035);
+      if (!this.reducedMotion) {
+        panel.group.rotation.z = Math.sin(elapsed * 0.42 + index * 1.1) * 0.012;
+        panel.group.rotation.x += Math.sin(elapsed * 0.31 + index) * 0.00008;
+        panel.group.rotation.y += Math.cos(elapsed * 0.27 + index * 0.7) * 0.00007;
+      }
     }
     if (this.selectedId || this.hoveredId) this._refreshDepthControl();
 
-    this.core.rotation.y = elapsed * 0.24;
-    this.core.rotation.x = Math.sin(elapsed * 0.19) * 0.18;
-    this.rings.forEach((ring, index) => {
-      ring.rotation.z = elapsed * (index % 2 ? -0.18 : 0.13) * (index + 1);
-    });
-    this.stars.rotation.z = Math.sin(elapsed * 0.025) * 0.025;
+    if (!this.reducedMotion) {
+      this.core.rotation.y = elapsed * 0.24;
+      this.core.rotation.x = Math.sin(elapsed * 0.19) * 0.18;
+      this.rings.forEach((ring, index) => {
+        ring.rotation.z = elapsed * (index % 2 ? -0.18 : 0.13) * (index + 1);
+      });
+      this.stars.rotation.z = Math.sin(elapsed * 0.025) * 0.025;
+    }
   }
 
   setLanguage(language) {
@@ -1174,6 +1214,12 @@ export class SpatialWorldController {
     this.running = false;
     this.renderer?.setAnimationLoop(null);
     this.resizeObserver?.disconnect();
+    if (this.motionQuery?.removeEventListener) {
+      this.motionQuery.removeEventListener("change", this._onMotionPreferenceChange);
+    } else {
+      this.motionQuery?.removeListener?.(this._onMotionPreferenceChange);
+    }
+    this.motionQuery = null;
     this.window.removeEventListener("resize", this._resize);
     if (this.canvas) {
       this.canvas.removeEventListener("pointermove", this._pointerMove);
