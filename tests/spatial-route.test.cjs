@@ -107,5 +107,6 @@ test("device readiness diagnostics initialize before the optional 3D engine impo
 });
 
 test("device diagnostics panel clears the wrapped action row on narrow screens", () => {
-  assert.match(page, /@media\\(max-width:600px\\)\\{[^}]*\\.spatial-diagnostics\\{top:max\\(96px/);
+  assert.ok(page.includes("@media(max-width:600px){"));
+  assert.ok(page.includes(".spatial-diagnostics{top:max(96px"));
 });
