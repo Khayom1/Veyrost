@@ -65,3 +65,18 @@ test("manual pause control is wired to both the button and AURA emergency state"
   assert.match(runtime, /setAuraPaused\(false\)/);
   assert.match(runtime, /pauseControl\?\.destroy\(\)/);
 });
+
+test("keyboard navigation labels and accessible name follow EN, RU and TJ language copy", () => {
+  const world = fs.readFileSync("spatial-world.mjs", "utf8");
+  assert.match(page, /id="spatial-keyboard-nav"/);
+  for (const id of ["home", "projects", "ai-systems", "matter", "founder", "contact"]) {
+    assert.match(page, new RegExp('id="spatial-nav-' + id + '"'));
+  }
+  for (const label of [
+    "Keyboard navigation for Spatial Lab",
+    "Клавиатурная навигация по Spatial Lab",
+    "Навигатсия бо клавиатура дар Spatial Lab"
+  ]) assert.ok(world.includes(label), "missing localized navigation name: " + label);
+  assert.match(world, /keyboardNav\.setAttribute\("aria-label", copy\.navLabel\)/);
+  assert.match(world, /Object\.entries\(copy\.nav\)/);
+});
