@@ -133,7 +133,7 @@ test("portfolio counts and labels agree across localized pages", async () => {
   assert.match(home, /1 Dec 2026/);
   assert.match(projectsPage, /27 public repositories/);
   assert.match(projectsPage, /27 PUBLIC \+ 1 PRIVATE/);
-  assert.match(spatialReadme, /projects\\.html.*?27 public repositories plus one restricted private-project record/);
+  assert.ok(spatialReadme.includes("- `projects.html` — 27 public repositories plus one restricted private-project record"), "Spatial engine README inventory count must match the public project directory");
   assert.match(workspace, /10 REPOSITORIES/);
   assert.match(workspace, /1 REPOSITORY/);
   assert.match(translations, /A verified inventory snapshot of 27 public repositories/);
