@@ -41,6 +41,10 @@ These are source-level capabilities. They do not mean the 3D engine is currently
 - `spatial.html` is the dedicated, explicitly opened 3D route.
 - `studio.html` links to the route; the default corporate pages remain unchanged.
 - `spatial-page.mjs` connects AURA pinch, drag, cancel, hand-loss and pause/resume states.
+- The AURA emergency-pause gesture now freezes Matter/depth physics and the simulation clock while the renderer remains alive; resuming does not accumulate a large frame delta.
+- The 3D scene observes `prefers-reduced-motion`, stops decorative panel/core/ring/star movement, and removes the media-query listener on disposal while preserving direct interaction physics.
+- Spatial Lab provides a focus-revealed keyboard navigation path to all six destinations and exposes its scene mount as the page's main landmark.
+- A 15-second startup watchdog exposes an accessible retry when module loading stalls; a late successful load removes the temporary fallback, while a failed startup keeps it visible.
 - The route includes reset, depth controls, repair action, and an explicit exit to Workspace.
 - Full regression CI and physical Android camera/gesture acceptance must still pass before calling this production-ready.
 
