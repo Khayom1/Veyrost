@@ -80,3 +80,9 @@ test("keyboard navigation labels and accessible name follow EN, RU and TJ langua
   assert.match(world, /keyboardNav\.setAttribute\("aria-label", copy\.navLabel\)/);
   assert.match(world, /Object\.entries\(copy\.nav\)/);
 });
+
+test("startup failure and watchdog timeout select localized recovery messages", () => {
+  const bootstrap = fs.readFileSync("spatial-bootstrap.mjs", "utf8");
+  assert.match(runtime, /showSpatialFallback\(\{ kind: "startup", language \}\)/);
+  assert.match(bootstrap, /kind: timedOutError \? "timeout" : startupFailed \? "startup" : "unavailable"/);
+});
