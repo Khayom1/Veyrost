@@ -1,7 +1,7 @@
 # VEYROST — verified engineering status
 
-**Audit date:** 2026-11-11  
-**Branch:** feat/engineering-command-center  
+**Audit date:** 2026-12-01  
+**Branch:** main  
 **Audit source:** node scripts/project-status.mjs  
 **CI:** source syntax, regression tests and source-evidence audit are required before merge.
 
@@ -37,7 +37,7 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 
 - The website is a multi-page engineering portfolio, not a single-page landing page.
 - Routes include Overview, Projects, Workspace, Company, Research and Contact.
-- The inventory contains **19 public repositories and one private project record**.
+- The inventory contains **27 public repositories and one private project record**.
 - The private record has no public source URL and does not expose code or implementation details.
 - Projects can be searched and filtered by engineering domain.
 - The Workspace has seven movable category modules. Project cards and workspace cards use the same opt-in layout editor.
