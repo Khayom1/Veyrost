@@ -21,6 +21,8 @@ const COPY = {
     pause: "PAUSE",
     resume: "RESUME",
     pauseLabel: "Pause or resume the 3D simulation",
+    navLabel: "Keyboard navigation for Spatial Lab",
+    nav: { home: "HOME", projects: "PROJECTS", aiSystems: "AI SYSTEMS", matter: "MATTER LAB", founder: "FOUNDER", contact: "CONTACT" },
     repair: "REPAIR MOUNT",
     depth: "PANEL DEPTH",
     depthHint: "Wheel or adjust to move the selected panel in depth.",
@@ -44,6 +46,8 @@ const COPY = {
     pause: "ПАУЗА",
     resume: "ПРОДОЛЖИТЬ",
     pauseLabel: "Приостановить или продолжить 3D-сцену",
+    navLabel: "Клавиатурная навигация по Spatial Lab",
+    nav: { home: "ГЛАВНАЯ", projects: "ПРОЕКТЫ", aiSystems: "СИСТЕМЫ ИИ", matter: "MATTER LAB", founder: "ОСНОВАТЕЛЬ", contact: "КОНТАКТЫ" },
     repair: "ВОССТАНОВИТЬ КРЕПЛЕНИЕ",
     depth: "ГЛУБИНА ПАНЕЛИ",
     depthHint: "Колесо мыши или ползунок меняют глубину выбранной панели.",
@@ -67,6 +71,8 @@ const COPY = {
     pause: "ТАВАҚҚУФ",
     resume: "ИДОМА",
     pauseLabel: "Таваққуф ё идомаи симулятсияи 3D",
+    navLabel: "Навигатсия бо клавиатура дар Spatial Lab",
+    nav: { home: "АСОСӢ", projects: "ЛОИҲАҲО", aiSystems: "СИСТЕМАҲОИ AI", matter: "MATTER LAB", founder: "МУАССИС", contact: "ТАМОС" },
     repair: "ПАЙВАСТКУНИРО БАРҚАРОР КУН",
     depth: "ЧУҚУРИИ ПАНЕЛ",
     depthHint: "Бо чархи муш ё лағжонак чуқурии панели интихобшударо тағйир деҳ.",
@@ -1135,6 +1141,11 @@ export class SpatialWorldController {
     };
     setText("spatial-title", copy.title);
     setText("spatial-help", copy.help);
+    const keyboardNav = this.document.getElementById("spatial-keyboard-nav");
+    if (keyboardNav) keyboardNav.setAttribute("aria-label", copy.navLabel);
+    for (const [key, label] of Object.entries(copy.nav)) {
+      setText("spatial-nav-" + (key === "aiSystems" ? "ai-systems" : key), label);
+    }
     setText("reset-layout", copy.reset);
     setText("exit-3d", copy.exit);
     const auraButton = this.document.getElementById("aura-toggle");
