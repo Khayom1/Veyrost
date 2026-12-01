@@ -162,3 +162,10 @@ test("the public project directory explains its private entry without claiming a
   assert.match(page,/private source code and implementation details remain hidden/);
   assert.match(page,/27 PUBLIC \+ 1 PRIVATE/);
 });
+
+test("menu repair sequence honors the operating-system reduced-motion preference", () => {
+  assert.match(site, /import \\{ waitForMotion \\} from "\\.\\/motion-preferences\\.mjs";/);
+  assert.match(site, /const wait = waitForMotion;/);
+  const motionPreferences = fs.readFileSync("assets/motion-preferences.mjs", "utf8");
+  assert.match(motionPreferences, /prefers-reduced-motion: reduce/);
+});
