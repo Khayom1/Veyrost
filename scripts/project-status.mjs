@@ -12,7 +12,7 @@ const checks = [
   ["WEB-06","Website foundation","Corporate overview includes modular engineering categories","index.html",/Many systems\. One engineering direction[\s\S]*data-veyrost-layout-item/],
   ["WEB-07","Website foundation","Project directory has category filters and an inventory grid","projects.html",/project-filter[\s\S]*id="project-grid"/],
   ["WEB-08","Website foundation","Dedicated contact and collaboration page","contact.html",/mailto:prafessorittiloot@gmail\.com/],
-  ["WEB-09","Website foundation","Complete inventory distinguishes 19 public repositories and one private project record","projects.html",/19 public repositories and one private project record/],
+  ["WEB-09","Website foundation","Complete inventory distinguishes 27 public repositories and one private project record","projects.html",/27 public repositories and one private project record/],
   ["WEB-10","Website foundation","Private systems has its own draggable workspace category","studio.html",/data-layout-id="workspace-private"/],
   ["WEB-11","Website foundation","Private project entries are rendered as owner-only records","assets/veyrost-site.js",/OWNER ACCESS ONLY/],
 
