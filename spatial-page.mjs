@@ -1,6 +1,7 @@
 import { AuraController } from "./aura-engine.mjs";
 import { SpatialWorldController } from "./spatial-world.mjs?v=20261201-motion-pause1";
-import { showSpatialFallback } from "./spatial-fallback.mjs";
+import { showSpatialFallback } from "./spatial-fallback.mjs?v=20261202-controls1";
+import { createSpatialPauseControl } from "./spatial-pause.mjs?v=20261202-controls1";
 
 const mount = document.querySelector("#spatial-world");
 const status = document.querySelector("#spatial-status");
@@ -8,12 +9,29 @@ const auraButton = document.querySelector("#aura-toggle");
 const video = document.querySelector("#aura-camera");
 const cursor = document.querySelector("#aura-pointer");
 const resetButton = document.querySelector("#reset-layout");
+const simulationButton = document.querySelector("#simulation-toggle");
 let world;
 let aura;
 
 function setStatus(message) {
   if (status) status.textContent = String(message || "READY").toUpperCase();
 }
+
+function readPreferredLanguage() {
+  try {
+    const saved = window.localStorage?.getItem("veyrost-language");
+    if (["en", "ru", "tj"].includes(saved)) return saved;
+  } catch (_) {
+    // Restricted browser storage must not block Spatial Lab startup.
+  }
+  const documentLanguage = document.documentElement.lang || "en";
+  if (documentLanguage === "tg") return "tj";
+  return ["en", "ru"].includes(documentLanguage) ? documentLanguage : "en";
+}
+
+const language = readPreferredLanguage();
+document.documentElement.lang = language === "tj" ? "tg" : language;
+document.documentElement.dataset.language = language;
 
 function navigate(target) {
   const routes = {
@@ -30,7 +48,7 @@ function navigate(target) {
 
 const controller = new SpatialWorldController({
   mount,
-  language: document.documentElement.lang || "en",
+  language,
   onNavigate: navigate,
   onStatus: state => setStatus(state === "ready" ? "3D SPATIAL MODE ACTIVE" : state)
 });
@@ -51,6 +69,14 @@ try {
 
 export const spatialReady = Boolean(world);
 
+const pauseControl = world && simulationButton
+  ? createSpatialPauseControl({ world, button: simulationButton, language, labels: world.copy })
+  : null;
+const setAuraPaused = paused => {
+  if (pauseControl) pauseControl.setAuraPaused(paused);
+  else world?.setPaused(paused);
+};
+
 if (world && video && cursor && auraButton) {
   aura = new AuraController({
     video,
@@ -58,9 +84,9 @@ if (world && video && cursor && auraButton) {
     onStatus: (state, message) => {
       const active = state === "active" || state === "paused";
       auraButton.setAttribute("aria-pressed", String(active));
-      auraButton.textContent = active ? "AURA ON" : "AURA OFF";
+      auraButton.textContent = active ? world.copy.auraOn : world.copy.auraOff;
       auraButton.disabled = state === "starting" || state === "loading";
-      world.setPaused(state === "paused");
+      setAuraPaused(state === "paused");
       if (message) setStatus(message);
       else if (state === "off") setStatus("3D SPATIAL MODE ACTIVE");
     },
@@ -72,8 +98,8 @@ if (world && video && cursor && auraButton) {
         world.endHandPress(detail.x, detail.y);
       }
       if (["pinch-cancel", "cancel", "hand-lost"].includes(name)) world.onHandLost();
-      if (name === "emergency-pause") world.setPaused(true);
-      if (name === "resume") world.setPaused(false);
+      if (name === "emergency-pause") setAuraPaused(true);
+      if (name === "resume") setAuraPaused(false);
     },
     onCursorMove: ({ x, y }) => world.onHandMove(x, y)
   });
@@ -98,6 +124,7 @@ resetButton?.addEventListener("click", () => {
 });
 
 window.addEventListener("pagehide", () => {
+  pauseControl?.destroy();
   world?.destroy();
   void aura?.stop({ notify: false });
 }, { once: true });
