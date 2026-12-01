@@ -17,7 +17,8 @@ AURA is integrated through `assets/veyrost-site.js`. It provides a conventional 
 
 - `spatial-world.mjs` — Three.js perspective scene, panel meshes, raycasting, and render loop.
 - `spatial-frame.mjs` — bounded physics deltas and a pause-aware simulation clock.
-- `spatial-bootstrap.mjs` / `spatial-fallback.mjs` — startup watchdog, accessible failure/retry UI, and late-load recovery.\n- `spatial-diagnostics.mjs` — local WebGL 2, secure-context, camera API, storage-access and reduced-motion readiness checks.
+- `spatial-bootstrap.mjs` / `spatial-fallback.mjs` — startup watchdog, accessible failure/retry UI, and late-load recovery.
+- `spatial-diagnostics.mjs` — local WebGL 2, secure-context, camera API, storage-access and reduced-motion readiness checks.
 - `matter-engine.js` — 2D panel motion and collision response.
 - `spatial-depth-physics.mjs` — Z-axis separation and restitution impulses for overlapping X/Y projections.
 - `spatial-math.mjs` — screen/world mapping, panel layout and saved-layout validation.
@@ -50,7 +51,8 @@ These are source-level capabilities, not proof of Android device certification, 
 - The route includes a keyboard-operable pause/resume control that coordinates manual pause with AURA emergency pause; an explicit resume can clear either pause source.
 - The route restores the saved EN/RU/TJ preference from `veyrost-language` and localizes its title, help, AURA, pause, reset, exit, keyboard-navigation labels and 3D panel labels.
 - Startup failure, module-load timeout and unavailable-engine messages use the selected language; the retry button and its accessible name are localized even when the page module fails before language initialization.
-- Startup failure disables both AURA and the pause control until the retry path confirms a successful engine start.\n- The Device Check disclosure reports WebGL 2, secure-context, camera API availability, local-storage access and reduced-motion preference without requesting camera permission or sending diagnostic data off-device.
+- Startup failure disables both AURA and the pause control until the retry path confirms a successful engine start.
+- The Device Check disclosure reports WebGL 2, secure-context, camera API availability, local-storage access and reduced-motion preference without requesting camera permission or sending diagnostic data off-device.
 - The route includes reset, depth controls, repair action, and an explicit exit to Workspace.
 - Full regression CI currently passes. Physical Android camera/gesture acceptance, cross-browser checks and sustained-performance testing remain necessary before calling this production-ready.
 
