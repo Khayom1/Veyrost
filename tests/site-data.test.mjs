@@ -120,11 +120,12 @@ test("robots.txt points to the canonical sitemap", async () => {
 });
 
 test("portfolio counts and labels agree across localized pages", async () => {
-  const [home, projectsPage, workspace, translations] = await Promise.all([
+  const [home, projectsPage, workspace, translations, spatialReadme] = await Promise.all([
     read("index.html"),
     read("projects.html"),
     read("studio.html"),
-    read("assets/veyrost-i18n.js")
+    read("assets/veyrost-i18n.js"),
+    read("README-SPATIAL-ENGINE.md")
   ]);
 
   assert.match(home, /27 public repositories/);
@@ -132,6 +133,7 @@ test("portfolio counts and labels agree across localized pages", async () => {
   assert.match(home, /1 Dec 2026/);
   assert.match(projectsPage, /27 public repositories/);
   assert.match(projectsPage, /27 PUBLIC \+ 1 PRIVATE/);
+  assert.match(spatialReadme, /projects\\.html.*?27 public repositories plus one restricted private-project record/);
   assert.match(workspace, /10 REPOSITORIES/);
   assert.match(workspace, /1 REPOSITORY/);
   assert.match(translations, /A verified inventory snapshot of 27 public repositories/);
