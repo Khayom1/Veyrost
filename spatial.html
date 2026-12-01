@@ -14,6 +14,9 @@
 .actions{pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
 button,a{font:700 10px/1 system-ui,sans-serif;letter-spacing:.1em;color:#dff8ff;text-decoration:none;background:rgba(5,20,35,.88);border:1px solid rgba(112,221,255,.35);border-radius:999px;padding:12px 15px;cursor:pointer;backdrop-filter:blur(12px)}
 button:focus-visible,a:focus-visible{outline:2px solid #8cecff;outline-offset:3px}
+.spatial-keyboard-nav{position:fixed;z-index:60;top:max(60px,env(safe-area-inset-top));left:10px;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.spatial-keyboard-nav:focus-within{display:flex;flex-wrap:wrap;gap:8px;width:min(420px,calc(100vw - 20px));height:auto;padding:10px;overflow:visible;clip-path:none;white-space:normal;border:1px solid rgba(112,221,255,.35);border-radius:16px;background:rgba(5,20,35,.96);box-shadow:0 10px 32px rgba(0,0,0,.4)}
+.spatial-keyboard-nav a{min-height:38px;display:inline-flex;align-items:center}
 button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]{background:#164b55;border-color:#74eaff}
 .info{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100vw - 36px));text-align:center;pointer-events:none;text-shadow:0 2px 16px #000}
 .info h1{font-size:clamp(20px,4vw,32px);letter-spacing:.14em;margin:0 0 10px}.info p{font-size:12px;line-height:1.6;color:#91aec4;margin:0}
@@ -26,7 +29,15 @@ button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style></head>
 <body>
-<div id="spatial-world" aria-label="VEYROST three-dimensional workspace"></div>
+<nav class="spatial-keyboard-nav" aria-label="Keyboard navigation for Spatial Lab">
+<a href="index.html">HOME</a>
+<a href="projects.html">PROJECTS</a>
+<a href="research.html">AI SYSTEMS</a>
+<a href="matter-lab.html">MATTER LAB</a>
+<a href="company.html">FOUNDER</a>
+<a href="contact.html">CONTACT</a>
+</nav>
+<main id="spatial-world" aria-label="VEYROST three-dimensional workspace"></main>
 <header class="hud"><a class="brand" href="studio.html"><b>V</b><span>VEYROST / SPATIAL LAB</span></a>
 <div class="actions"><button id="aura-toggle" class="primary" type="button" aria-pressed="false">AURA OFF</button><button id="reset-layout" type="button">RESET</button><a href="studio.html">EXIT 3D</a></div></header>
 <video id="aura-camera" autoplay muted playsinline aria-hidden="true"></video>
