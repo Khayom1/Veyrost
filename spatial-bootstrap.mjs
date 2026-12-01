@@ -1,4 +1,4 @@
-import { clearSpatialFallback, showSpatialFallback } from "./spatial-fallback.mjs";
+import { clearSpatialFallback, showSpatialFallback } from "./spatial-fallback.mjs?v=20261201-recovery2";
 
 export const SPATIAL_STARTUP_TIMEOUT_MS = 15000;
 const TIMEOUT_MESSAGE = "3D ENGINE IS TAKING TOO LONG TO LOAD. CHECK NETWORK OR WEBGL SUPPORT, THEN RETRY.";

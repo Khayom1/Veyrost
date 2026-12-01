@@ -1,5 +1,5 @@
 import { AuraController } from "./aura-engine.mjs";
-import { SpatialWorldController } from "./spatial-world.mjs";
+import { SpatialWorldController } from "./spatial-world.mjs?v=20261201-motion-pause1";
 import { showSpatialFallback } from "./spatial-fallback.mjs";
 
 const mount = document.querySelector("#spatial-world");
