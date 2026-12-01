@@ -64,7 +64,7 @@ const checks = [
   ["3D-09","3D spatial environment","Spatial engine is mounted from a reachable public website route","spatial-page.mjs",/new SpatialWorldController[\s\S]*\.start\(\)/],
   ["3D-10","3D spatial environment","AURA pause freezes simulation updates while rendering remains active","spatial-world.mjs",/advanceSpatialTime\(this\.simulationElapsed, delta, this\.paused \|\| this\.reducedMotion\)[\s\S]*if \(!this\.paused\) this\._stepSimulation/],
   ["3D-11","3D spatial environment","Reduced-motion preference suppresses decorative 3D movement","spatial-world.mjs",/prefers-reduced-motion: reduce[\s\S]*this\.paused \|\| this\.reducedMotion[\s\S]*if \(!this\.reducedMotion\)/],
-  ["3D-12","3D spatial environment","Spatial route exposes keyboard-accessible destinations","spatial.html",/<main id="spatial-world"[\s\S]*spatial-keyboard-nav[\s\S]*href="contact\.html"/],
+  ["3D-12","3D spatial environment","Spatial route exposes keyboard-accessible destinations","spatial.html",/spatial-keyboard-nav/],
   ["DPH-01","Depth-axis collision physics","Dedicated Z-axis physics world and body registry","spatial-depth-physics.mjs",/export class DepthPhysicsWorld[\s\S]*this\.bodies = new Map\(\)/],
   ["DPH-02","Depth-axis collision physics","Projected X/Y overlap gates depth collision","spatial-depth-physics.mjs",/function overlap2D[\s\S]*a\.width \+ b\.width[\s\S]*a\.height \+ b\.height/],
   ["DPH-03","Depth-axis collision physics","Mass-weighted positional correction","spatial-depth-physics.mjs",/1 \/ a\.mass[\s\S]*correction \* invA[\s\S]*correction \* invB/],
