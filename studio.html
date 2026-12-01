@@ -32,7 +32,20 @@
 <section class="section" id="workspace-settings"><div class="container"><div class="section-head"><div><div class="kicker">02 / LOCAL PREFERENCES</div><h2>Workspace settings.</h2></div><p>These controls save preferences in the current browser. They do not change the public website for other visitors.</p></div>
 <div class="settings-grid"><article class="feature-panel"><h3>Motion & display</h3><div class="setting-row"><span><strong>Reduced motion</strong><br><small class="muted">Limit interface movement where supported</small></span><button class="switch" type="button" role="switch" aria-checked="false" data-local-toggle="reduced-motion"></button></div><div class="setting-row"><span><strong>Compact layout preference</strong><br><small class="muted">Saved preference for future workspace modules</small></span><button class="switch" type="button" role="switch" aria-checked="false" data-local-toggle="compact-layout"></button></div></article>
 <article class="feature-panel"><h3>Workspace data</h3><ul class="list-clean"><li>Layout: saved in local browser storage</li><li>Camera: permission requested only after AURA activation</li><li>Hand processing: browser-side MediaPipe workflow</li><li>Cloud sync: not configured</li></ul></article></div></div></section>
-<script type="module">document.getElementById("reset-layout")?.addEventListener("click",()=>{try{localStorage.removeItem("veyrost:corporate-layout:v1");document.querySelectorAll("[data-veyrost-layout-item]").forEach(el=>el.style.translate="");const t=document.getElementById("site-toast");if(t){t.textContent="Workspace layout reset.";t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}}catch(e){}});</script>
+<script type="module">
+document.getElementById("reset-layout")?.addEventListener("click",()=>{
+  let cleared=true;
+  try{localStorage.removeItem("veyrost:corporate-layout:v1")}catch(_){cleared=false}
+  window.dispatchEvent(new Event("veyrost:reset-layout"));
+  document.querySelectorAll("[data-veyrost-layout-item]").forEach(el=>el.style.translate="0px 0px");
+  const toast=document.getElementById("site-toast");
+  if(toast){
+    toast.textContent=cleared?"Workspace layout reset.":"Layout reset for this session; browser storage is unavailable.";
+    toast.classList.add("show");
+    window.setTimeout(()=>toast.classList.remove("show"),2200);
+  }
+});
+</script>
 </main><footer class="footer"><div class="container"><div class="footer-top">
 <div><a class="brand" href="index.html"><span class="brand-mark">V</span><span class="brand-name">VEYROST<span class="brand-sub">ENGINEERING GROUP</span></span></a><p class="muted" style="font-size:11px;max-width:410px;margin-top:12px">An independent technology initiative turning research, experimentation and engineering into practical digital systems.</p></div>
 <div class="footer-links"><a href="projects.html">Projects</a><a href="studio.html">Workspace</a><a href="company.html">Company</a><a href="research.html">Research</a><a href="contact.html">Contact</a><a href="https://github.com/Khayom1" target="_blank" rel="noopener">GitHub ↗</a></div>
