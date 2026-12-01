@@ -10,7 +10,7 @@ const DEFAULT_LABELS = Object.freeze({
     ariaLabel: "Приостановить или продолжить 3D-сцену"
   }),
   tj: Object.freeze({
-    pause: "ТАНАФФУС",
+    pause: "ТАВАҚҚУФ",
     resume: "ИДОМА",
     ariaLabel: "Таваққуф ё идомаи симулятсияи 3D"
   })
