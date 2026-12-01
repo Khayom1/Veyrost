@@ -19,6 +19,9 @@ export function showSpatialFallback({
     auraButton.setAttribute?.("aria-describedby", "spatial-status");
   }
 
+  const simulationButton = documentRef?.querySelector?.("#simulation-toggle");
+  if (simulationButton) simulationButton.disabled = true;
+
   const actions = documentRef?.querySelector?.(".actions");
   if (!actions || documentRef?.querySelector?.("#spatial-retry")) return;
 
@@ -48,4 +51,7 @@ export function clearSpatialFallback({ documentRef = globalThis.document } = {})
     auraButton.disabled = false;
     auraButton.removeAttribute?.("aria-describedby");
   }
+
+  const simulationButton = documentRef?.querySelector?.("#simulation-toggle");
+  if (simulationButton) simulationButton.disabled = false;
 }
