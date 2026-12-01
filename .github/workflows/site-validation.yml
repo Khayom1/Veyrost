@@ -32,6 +32,7 @@ jobs:
           node --check --input-type=module < assets/projects-data.js
           node --check assets/layout-storage.mjs
           node --check spatial-frame.mjs
+          node --check spatial-pause.mjs
           node --check spatial-world.mjs
           node --check spatial-fallback.mjs
           node --check spatial-bootstrap.mjs
@@ -41,6 +42,6 @@ jobs:
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
       - name: Run site regression tests
-        run: node --test tests/site-data.test.mjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs tests/motion-preferences.test.mjs tests/spatial-frame.test.mjs tests/spatial-world-source.test.cjs tests/spatial-route.test.cjs tests/spatial-fallback.test.mjs
+        run: node --test tests/site-data.test.mjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs tests/motion-preferences.test.mjs tests/spatial-frame.test.mjs tests/spatial-pause.test.mjs tests/spatial-world-source.test.cjs tests/spatial-route.test.cjs tests/spatial-fallback.test.mjs
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
