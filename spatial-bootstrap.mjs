@@ -1,8 +1,6 @@
 import { clearSpatialFallback, showSpatialFallback } from "./spatial-fallback.mjs?v=20261202-controls1";
 
 export const SPATIAL_STARTUP_TIMEOUT_MS = 15000;
-const TIMEOUT_MESSAGE = "3D ENGINE IS TAKING TOO LONG TO LOAD. CHECK NETWORK OR WEBGL SUPPORT, THEN RETRY.";
-
 export async function bootstrapSpatialPage({
   documentRef = globalThis.document,
   windowRef = globalThis.window,
@@ -43,10 +41,11 @@ export async function bootstrapSpatialPage({
     return true;
   } catch (error) {
     const timedOutError = error?.message?.includes("startup timed out") === true;
+    const startupFailed = error?.message?.includes("could not start") === true;
     showSpatialFallback({
       documentRef,
       windowRef,
-      message: timedOutError ? TIMEOUT_MESSAGE : undefined
+      kind: timedOutError ? "timeout" : startupFailed ? "startup" : "unavailable"
     });
     logger?.error?.("VEYROST spatial engine failed to load.", error);
     return false;
