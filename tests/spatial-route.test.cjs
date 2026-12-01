@@ -36,7 +36,7 @@ test("camera activation remains explicit and is stopped on route exit", () => {
 
 test("Spatial Lab provides a main landmark and focus-revealed keyboard destinations", () => {
   assert.match(page, /<main id="spatial-world"/);
-  assert.match(page, /<nav class="spatial-keyboard-nav" aria-label="Keyboard navigation for Spatial Lab">/);
+  assert.match(page, /<nav id="spatial-keyboard-nav" class="spatial-keyboard-nav" aria-label="Keyboard navigation for Spatial Lab">/);
   assert.match(page, /href="index\.html"/);
   assert.match(page, /href="projects\.html"/);
   assert.match(page, /href="research\.html"/);
