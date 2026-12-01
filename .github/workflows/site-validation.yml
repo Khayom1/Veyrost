@@ -37,3 +37,5 @@ jobs:
 
       - name: Run site regression tests
         run: node --test tests/site-data.test.mjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs
+      - name: Calculate source-evidence progress
+        run: node scripts/project-status.mjs
