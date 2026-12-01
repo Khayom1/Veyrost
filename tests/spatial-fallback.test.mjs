@@ -17,6 +17,12 @@ function createHarness() {
     setAttribute(name, value) { this.attributes.set(name, value); },
     removeAttribute(name) { this.attributes.delete(name); }
   };
+  const simulationButton = {
+    disabled: true,
+    attributes: new Map(),
+    setAttribute(name, value) { this.attributes.set(name, value); },
+    removeAttribute(name) { this.attributes.delete(name); }
+  };
   const actions = {
     children: [],
     append(node) {
@@ -44,6 +50,7 @@ function createHarness() {
   };
   nodes.set("#spatial-status", status);
   nodes.set("#aura-toggle", auraButton);
+  nodes.set("#simulation-toggle", simulationButton);
   nodes.set(".actions", actions);
   const windowRef = { location: { reload() { reloads += 1; } } };
   return {
@@ -51,6 +58,7 @@ function createHarness() {
     windowRef,
     status,
     auraButton,
+    simulationButton,
     actions,
     reloadCount: () => reloads
   };
@@ -84,6 +92,7 @@ test("module loading failure exposes an accessible retry and disables camera act
   assert.equal(harness.status.attributes.get("aria-live"), "assertive");
   assert.equal(harness.status.attributes.get("data-state"), "error");
   assert.equal(harness.auraButton.disabled, true);
+  assert.equal(harness.simulationButton.disabled, true);
   assert.equal(harness.auraButton.attributes.get("aria-describedby"), "spatial-status");
 
   const retry = harness.actions.children[0];
@@ -170,6 +179,7 @@ test("a late successful module load removes the temporary timeout fallback", asy
   assert.equal(harness.status.attributes.get("aria-live"), "polite");
   assert.equal(harness.status.attributes.has("data-state"), false);
   assert.equal(harness.auraButton.disabled, false);
+  assert.equal(harness.simulationButton.disabled, false);
   assert.equal(harness.auraButton.attributes.has("aria-describedby"), false);
 });
 
@@ -195,6 +205,7 @@ test("a late module that reports failed startup keeps the retry fallback visible
 
   assert.equal(harness.actions.children.length, 1);
   assert.equal(harness.auraButton.disabled, true);
+  assert.equal(harness.simulationButton.disabled, true);
 });
 
 test("a module that loads but reports an unsuccessful engine startup is treated as failure", async () => {
@@ -208,5 +219,6 @@ test("a module that loads but reports an unsuccessful engine startup is treated 
   assert.equal(loaded, false);
   assert.equal(harness.actions.children.length, 1);
   assert.equal(harness.auraButton.disabled, true);
+  assert.equal(harness.simulationButton.disabled, true);
 });
 
