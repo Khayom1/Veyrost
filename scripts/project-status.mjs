@@ -94,7 +94,7 @@ const checks = [
   ["CREW-03","Same-scene Spatial Lab Service Crew","Procedural roof ladder deploys and folds with nine rungs","3d/src/scene.js",/service-ladder-pivot[\s\S]*for\(let rung=0;rung<9;rung\+\+\)[\s\S]*ladderPivot\.rotation\.z=phase\(4,7\)\*\(1-ladderFold\)\*1\.18/],
   ["CREW-04","Same-scene Spatial Lab Service Crew","Both robots follow a bounded ladder-climb and return path","3d/src/scene.js",/climb=reducedMotion\?0:smooth\(\(t-7\)\/1\.7\)\*\(1-smooth\(\(t-8\.7\)\/2\.3\)\)[\s\S]*actor\.root\.position\.set\(x,climbOffset,z\)/],
   ["CREW-05","Same-scene Spatial Lab Service Crew","Both rigged robots hold the moving MENU control before wiring","3d/src/scene.js",/(?=[\s\S]*const tugging=detached&&t<14)(?=[\s\S]*assistant\.ikTargets=\[)(?=[\s\S]*button\.position\.copy\(menuCenter\))/],
-  ["CREW-06","Same-scene Spatial Lab Service Crew","Seven cable connectors reconnect individually after the MENU handoff","3d/src/scene.js",/const startTime=14\+i\*1\.8[\s\S]*i<7/],
+  ["CREW-06","Same-scene Spatial Lab Service Crew","Seven cable connectors reconnect individually after the MENU handoff","3d/src/scene.js",/import \{ WIRE_CONNECTIONS, wireProgress, createSequenceController \} from "\.\/sequence-contract\.mjs";[\s\S]*const wire=WIRE_CONNECTIONS\[i\][\s\S]*for\(const wire of WIRE_CONNECTIONS\)/],
   ["CREW-07","Same-scene Spatial Lab Service Crew","Same-scene controller bounds readiness and supports pause, resume, cancel and disposal","spatial-service-crew.mjs",/SERVICE_CREW_LOAD_TIMEOUT_MS[\s\S]*areServiceAssetsSettled[\s\S]*this\.runtime\.sequence\.play\(\)[\s\S]*pause\(\)[\s\S]*resume\(\)[\s\S]*cancel\(\)[\s\S]*dispose\(\)/],
   ["CREW-08","Same-scene Spatial Lab Service Crew","Physical Android/tablet/desktop acceptance of the complete same-scene workflow",null,null],
 
@@ -112,7 +112,7 @@ const checks = [
   // Standalone 3D service simulation. These checks prove source contracts, not device certification.
   ["SIM-01","3D Service Simulation","Canonical accessible route with native controls","3d/index.html",/id="scene"[\s\S]*id="service-controls"[\s\S]*id="reduced-motion"/],
   ["SIM-02","3D Service Simulation","Deterministic 46-second service sequence controller","3d/src/sequence-contract.mjs",/SEQUENCE_DURATION = SEQUENCE\.at\(-1\)\[2\][\s\S]*createSequenceController/],
-  ["SIM-03","3D Service Simulation","Seven individually timed cable connectors","3d/src/sequence-contract.mjs",/index > 6[\s\S]*index \* 1\.8[\s\S]*1\.1/],
+  ["SIM-03","3D Service Simulation","Seven individually timed cable connectors","3d/src/sequence-contract.mjs",/WIRE_CONNECTIONS = Object\.freeze\(Array\.from\(\{ length: 7 \}[\s\S]*duration: 1\.1[\s\S]*const \{ start, duration \} = WIRE_CONNECTIONS\[index\]/],
   ["SIM-04","3D Service Simulation","Robot asset contract verifies 50-joint skinned models","tests/veyrost-3d-assets.test.mjs",/skin\.joints\.length, 50/],
   ["SIM-05","3D Service Simulation","Vehicle asset contract verifies both door hinges","3d/src/scene.js",/door_left_pivot[\s\S]*door_right_pivot/],
   ["SIM-06","3D Service Simulation","Two-bone IK reports reachability and clamps target distance","3d/src/ik.mjs",/rawDistance >= minimumReach && rawDistance <= maximumReach/],
