@@ -44,7 +44,12 @@ export function createAuthHandler(options:Options){
     if(action==="refresh"){const refresh=typeof input.refresh_token==="string"?input.refresh_token:"";if(!refresh)return json({error:"refresh_token_required"},400,ch);endpoint="/auth/v1/token?grant_type=refresh_token";body={refresh_token:refresh};}
     if(action==="sign_out"){
       const access=typeof input.access_token==="string"?input.access_token:"";
-      if(access){try{await fetchImpl(base+"/auth/v1/logout",{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access},signal:AbortSignal.timeout(15_000)});}catch{}}
+      if(access){
+        try{
+          const upstream=await fetchImpl(base+"/auth/v1/logout",{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access},signal:AbortSignal.timeout(15_000)});
+          if(!upstream.ok)return json({error:"auth_sign_out_failed"},502,ch);
+        }catch{return json({error:"auth_upstream_unavailable"},502,ch);}
+      }
       return json({ok:true},200,ch);
     }
     try{

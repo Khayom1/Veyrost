@@ -71,3 +71,38 @@ Deno.test("auth keeps default origins when the explicit allowlist is blank",asyn
   assertEquals(r.status,400);
   assertEquals(await r.json(),{error:"unsupported_auth_action"});
 });
+
+
+Deno.test("sign-out succeeds only after Supabase confirms session revocation",async()=>{
+  let url="",authorization="";
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async(u,i)=>{
+    url=String(u);
+    authorization=new Headers(i?.headers).get("authorization")||"";
+    return new Response(null,{status:204});
+  }});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{
+    apikey:"anon","content-type":"application/json"
+  },body:JSON.stringify({action:"sign_out",access_token:"access.jwt"})}));
+  assertEquals(r.status,200);
+  assertEquals(await r.json(),{ok:true});
+  assertEquals(url,"https://project.supabase.co/auth/v1/logout");
+  assertEquals(authorization,"Bearer access.jwt");
+});
+
+Deno.test("sign-out reports an upstream HTTP failure instead of false success",async()=>{
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>new Response("private provider detail",{status:503})});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{
+    apikey:"anon","content-type":"application/json"
+  },body:JSON.stringify({action:"sign_out",access_token:"access.jwt"})}));
+  assertEquals(r.status,502);
+  assertEquals(await r.json(),{error:"auth_sign_out_failed"});
+});
+
+Deno.test("sign-out reports network failure when Supabase cannot be reached",async()=>{
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>{throw Error("network down");}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{
+    apikey:"anon","content-type":"application/json"
+  },body:JSON.stringify({action:"sign_out",access_token:"access.jwt"})}));
+  assertEquals(r.status,502);
+  assertEquals(await r.json(),{error:"auth_upstream_unavailable"});
+});
