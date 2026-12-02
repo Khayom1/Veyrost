@@ -282,6 +282,6 @@ test("Lab Notes expose three language links per card and wrap responsively", asy
     assert.equal((card.match(/class="arrow-link"/g) || []).length, 3);
     assert.match(card, /READ TAJIK/);
   }
-  assert.match(styles, /\.lab-note-card \.card-foot\\{[^}]*flex-wrap:wrap/);
-  assert.match(styles, /\.lab-note-links\\{[^}]*flex-wrap:wrap/);
+  assert.match(styles, /\.lab-note-card \.card-foot\{[^}]*flex-wrap:wrap/);
+  assert.match(styles, /\.lab-note-links\{[^}]*flex-wrap:wrap/);
 });
