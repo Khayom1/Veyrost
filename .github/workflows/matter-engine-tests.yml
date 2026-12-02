@@ -74,7 +74,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test Supabase Edge Functions
-        run: deno test supabase/functions/veyrost-proxy/index_test.ts supabase/functions/veyrost-auth/index_test.ts
+        run: deno test supabase/functions/_shared/request-body_test.ts supabase/functions/_shared/rate-limit_test.ts supabase/functions/veyrost-proxy/index_test.ts supabase/functions/veyrost-auth/index_test.ts
       - name: Set up Python
         uses: actions/setup-python@v5
         with:

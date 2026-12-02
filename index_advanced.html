@@ -2637,10 +2637,6 @@ required: []
 },
 
 async execute(args, ctx) {
-throw githubUserOAuthRequired();
-throw githubUserOAuthRequired();
-throw githubUserOAuthRequired();
-throw githubUserOAuthRequired();
 if (!window.VeyrostBackend.isAuthenticated()) {
 throw notConfiguredError("Аввал бо ҳисоби Supabase ворид шавед.");
 }
@@ -2887,6 +2883,7 @@ required: ["repo", "path", "content"]
 },
 
 async execute(args, ctx) {
+throw githubUserOAuthRequired();
 const repo = validateGhRepo(args.repo);
 const path = validateGhPath(args.path, false);
 
@@ -3022,6 +3019,7 @@ required: ["repo", "title"]
 },
 
 async execute(args, ctx) {
+throw githubUserOAuthRequired();
 const repo = validateGhRepo(args.repo);
 
 const title = Utils.safeText(args.title).trim();
@@ -3087,6 +3085,7 @@ required: ["name"]
 },
 
 async execute(args, ctx) {
+throw githubUserOAuthRequired();
 const name = Utils.safeText(args.name).trim();
 
 if (!name) {
@@ -3156,6 +3155,7 @@ required: ["repo", "path"]
 },
 
 async execute(args, ctx) {
+throw githubUserOAuthRequired();
 const repo = validateGhRepo(args.repo);
 const path = validateGhPath(args.path, false);
 

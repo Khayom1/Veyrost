@@ -108,3 +108,16 @@ test("GitHub private and mutation tools require user-scoped OAuth rather than th
   assert.match(html, /public-read-only/);
   assert.match(html, /per-user GitHub OAuth/);
 });
+
+test("every GitHub mutation tool is guarded before any upstream request", () => {
+  const registryStart = html.indexOf("const TOOL_REGISTRY = {");
+  for (const name of ["gh_write_file", "gh_create_issue", "gh_create_repo", "gh_delete_file"]) {
+    const start = html.indexOf(name + ": {", registryStart);
+    const next = html.indexOf("\n  gh_", start + 1);
+    const tool = html.slice(start, next < 0 ? html.length : next);
+    assert.match(tool, /async execute\(args, ctx\) \{\s*throw githubUserOAuthRequired\(\);/);
+  }
+  const reposStart = html.indexOf("gh_list_repos: {", registryStart);
+  const reposNext = html.indexOf("\n  gh_", reposStart + 1);
+  assert.match(html.slice(reposStart, reposNext), /throw githubUserOAuthRequired\(\);/);
+});

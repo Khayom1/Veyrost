@@ -39,7 +39,9 @@ test("Matter specialist checks retain backend and generator validation without d
   assert.ok(matter.includes("'supabase/**'"));
   assert.ok(matter.includes("'tests/test_generate_safety.py'"));
   assert.ok(!pullRequestBlock(matter).includes("paths:"));
-  assert.ok(matter.includes("deno test supabase/functions/veyrost-proxy/index_test.ts"));
+  assert.ok(matter.includes("supabase/functions/_shared/request-body_test.ts"));
+  assert.ok(matter.includes("supabase/functions/_shared/rate-limit_test.ts"));
+  assert.ok(matter.includes("supabase/functions/veyrost-proxy/index_test.ts"));
   assert.ok(matter.includes("python -m unittest discover -s tests"));
   assert.ok(matter.includes("tests/matter-engine.test.cjs"));
   assert.ok(!matter.includes(fullSuite));
