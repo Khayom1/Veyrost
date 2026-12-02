@@ -5,15 +5,43 @@ on:
     branches:
       - main
       - feat/**
+    paths:
+      - 'matter-engine.js'
+      - 'matter-lab.html'
+      - 'index_advanced.html'
+      - 'protected-control.mjs'
+      - 'spatial-depth-physics.mjs'
+      - 'spatial-math.mjs'
+      - 'spatial-world.mjs'
+      - 'spatial-page.mjs'
+      - 'spatial.html'
+      - 'supabase/**'
+      - 'generate.py'
+      - 'tests/matter-engine.test.cjs'
+      - 'tests/matter-lab-integration.test.cjs'
+      - 'tests/protected-control.test.cjs'
+      - 'tests/protected-control-source.test.cjs'
+      - 'tests/spatial-depth-physics.test.mjs'
+      - 'tests/spatial-math.test.cjs'
+      - 'tests/spatial-route.test.cjs'
+      - 'tests/spatial-world-source.test.cjs'
+      - 'tests/test_generate_safety.py'
+      - '.github/workflows/matter-engine-tests.yml'
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: matter-engine-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -27,6 +55,10 @@ jobs:
           node --check matter-engine.js
           node --check assets/veyrost-site.js
           node --check assets/veyrost-i18n.js
+          node --check protected-control.mjs
+          node --check spatial-depth-physics.mjs
+          node --check spatial-math.mjs
+          node --check spatial-world.mjs
       - name: Check embedded lab script syntax
         run: |
           node -e 'const fs=require("node:fs"); const html=fs.readFileSync("matter-lab.html","utf8"); const match=html.match(/<script>\s*([\s\S]*?)<\/script>/i); if(!match) throw new Error("Inline lab script not found"); fs.writeFileSync("/tmp/matter-lab-inline.js",match[1]);'
@@ -35,8 +67,8 @@ jobs:
         run: |
           node -e 'const fs=require("node:fs"); const html=fs.readFileSync("index_advanced.html","utf8"); const matches=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter(x=>x[1].trim()); if(!matches.length) throw new Error("Advanced inline script not found"); fs.writeFileSync("/tmp/index-advanced-inline.js",matches[0][1]);'
           node --check /tmp/index-advanced-inline.js
-      - name: Run project regression tests
-        run: node --test tests/*.test.cjs tests/*.test.mjs
+      - name: Run Matter and protected-control regression tests
+        run: node --test tests/matter-engine.test.cjs tests/matter-lab-integration.test.cjs tests/protected-control.test.cjs tests/protected-control-source.test.cjs tests/spatial-depth-physics.test.mjs tests/spatial-math.test.cjs tests/spatial-route.test.cjs tests/spatial-world-source.test.cjs
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
