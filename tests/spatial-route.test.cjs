@@ -85,7 +85,7 @@ test("keyboard navigation labels and accessible name follow EN, RU and TJ langua
 test("startup failure and watchdog timeout select localized recovery messages", () => {
   const bootstrap = fs.readFileSync("spatial-bootstrap.mjs", "utf8");
   assert.match(runtime, /showSpatialFallback\(\{ kind: "startup", language \}\)/);
-  assert.match(bootstrap, /kind: timedOutError \? "timeout" : startupFailed \? "startup" : "unavailable"/);
+  assert.match(bootstrap, /fallbackKind = timedOutError \? "timeout" : startupFailed \? "startup" : "unavailable"/);
 });
 
 test("static route copy is localized before WebGL startup can fail", () => {

@@ -35,9 +35,10 @@ function createHarness({language="en",storageBlocked=false}={}) {
     createElement(tag){const e=new FakeElement();e.tagName=tag;if(tag==="canvas")e.getContext=()=>null;return e;}
   };
   const values=new Map([["veyrost-language",language]]);
+  const storageStats={writes:0};
   const localStorage={
     getItem(k){if(storageBlocked)throw Error("storage blocked");return values.get(k)??null;},
-    setItem(k,v){if(storageBlocked)throw Error("storage blocked");values.set(k,v);}
+    setItem(k,v){if(storageBlocked)throw Error("storage blocked");storageStats.writes+=1;values.set(k,v);}
   };
   const listeners=new Map();
   const windowRef={
@@ -50,7 +51,7 @@ function createHarness({language="en",storageBlocked=false}={}) {
     listeners
   };
   nodes.get("#spatial-language").value=language;
-  return {nodes,actions,documentRef,windowRef,values,listeners};
+  return {nodes,select:nodes.get("#spatial-language"),actions,documentRef,windowRef,values,listeners,storageStats};
 }
 
 test("Spatial Lab selector persists EN/RU/TJ, updates document language and dispatches live changes",()=>{
@@ -80,6 +81,30 @@ test("cross-tab locale updates are applied without writing back to storage",()=>
   h.windowRef.dispatch("storage",{key:"veyrost-language",newValue:"ru"});
   assert.equal(control.language,"ru"); assert.equal(h.select.value,"ru");
   assert.equal(h.documentRef.documentElement.lang,"ru");
+  assert.equal(h.storageStats.writes,0);
+});
+
+test("removing the saved locale in another tab restores the original document locale without writing back",()=>{
+  const h=createHarness(); h.values.set("veyrost-language","ru");
+  const control=mountSpatialLanguageSelector(h);
+  assert.equal(control.language,"ru");
+  h.values.delete("veyrost-language");
+  h.windowRef.dispatch("storage",{key:"veyrost-language",oldValue:"ru",newValue:null});
+  assert.equal(control.language,"en");
+  assert.equal(h.select.value,"en");
+  assert.equal(h.documentRef.documentElement.lang,"en");
+  assert.equal(h.storageStats.writes,0);
+});
+
+test("clearing local storage in another tab restores the original document locale",()=>{
+  const h=createHarness(); h.values.set("veyrost-language","tj");
+  const control=mountSpatialLanguageSelector(h);
+  h.values.clear();
+  h.windowRef.dispatch("storage",{key:null,oldValue:null,newValue:null});
+  assert.equal(control.language,"en");
+  assert.equal(h.select.value,"en");
+  assert.equal(h.documentRef.documentElement.lang,"en");
+  assert.equal(h.storageStats.writes,0);
 });
 
 test("unsupported locales are rejected and destroy removes selector and storage listeners",()=>{

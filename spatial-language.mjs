@@ -49,6 +49,10 @@ export const SPATIAL_LANGUAGE_COPY = Object.freeze({
 const SUPPORTED = Object.freeze(["en", "ru", "tj"]);
 const isSupported = value => SUPPORTED.includes(value);
 
+function readDocumentLanguage(documentRef) {
+  return readDocumentLanguage(documentRef);
+}
+
 export function readSpatialLanguage({ documentRef = globalThis.document, windowRef = globalThis.window } = {}) {
   try {
     const saved = windowRef?.localStorage?.getItem("veyrost-language");
@@ -67,6 +71,7 @@ export function mountSpatialLanguageSelector({ documentRef = globalThis.document
   const select = documentRef?.querySelector?.("#spatial-language");
   const root = documentRef?.documentElement;
   if (!select || !root || typeof select.addEventListener !== "function") return null;
+  const fallbackLanguage = readDocumentLanguage(documentRef);
   let language = readSpatialLanguage({ documentRef, windowRef });
   let destroyed = false;
 
@@ -143,9 +148,11 @@ export function mountSpatialLanguageSelector({ documentRef = globalThis.document
 
   const onChange = () => setLanguage(select.value);
   const onStorage = event => {
-    if (event?.key === "veyrost-language" && isSupported(event.newValue)) {
-      setLanguage(event.newValue, { persist: false, notify: true });
-    }
+    if (event?.key !== "veyrost-language" && event?.key !== null) return;
+    const nextLanguage = event.key === null || !isSupported(event.newValue)
+      ? fallbackLanguage
+      : event.newValue;
+    setLanguage(nextLanguage, { persist: false, notify: true });
   };
   select.addEventListener("change", onChange);
   windowRef?.addEventListener?.("storage", onStorage);
