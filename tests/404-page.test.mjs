@@ -116,6 +116,13 @@ test("language buttons update copy, localized route mapping and saved preference
   assert.equal(fake.buttons[0].classList.contains("active"), false);
   assert.equal(values.get("veyrost-language"), "ru");
   assert.equal(fake.languageStatus.textContent, "Язык интерфейса изменён: русский.");
+
+  fake.buttons[0].trigger("click");
+  assert.equal(fake.languageStatus.textContent, "Language changed to English.");
+  fake.buttons[2].trigger("click");
+  assert.equal(fake.languageStatus.textContent, "Забон ба тоҷикӣ иваз шуд.");
+  assert.equal(controller.locale, "tj");
+  assert.equal(values.get("veyrost-language"), "tj");
 });
 
 test("storage denial does not prevent the not-found page from initializing or switching", () => {
