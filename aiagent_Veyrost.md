@@ -25,7 +25,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 |---|---|---|---|---|
 | VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 16 · PRODUCT BUILD: seven-cable diagnostics shipped; 3D/site suites, deployment smoke and Pages deployment green | 2026-12-02T09:41:48.853Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
-| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | completed | Run 3 · BUG FIXES: AUTH-002/003/004 fixed; AUTH-001, PROXY-001 and CORS-001 regression-verified; remote Supabase deployment remains external | 2026-12-02T10:04:23Z |
+| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | in_progress | Run 4 · BUG FIXES: audit stale auth responses, email input truncation and streamed proxy timeout | 2026-12-02T10:13:06Z |
 | VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | in_progress | Run 3 · C — MARKET & PRODUCT OPPORTUNITY: add Tajik Lab Notes and evidence-transparency disclosures | 2026-12-02T10:07:35.641Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
@@ -459,6 +459,25 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **External blocker:** protected GitHub `production` environment reviewers and `SUPABASE_ACCESS_TOKEN` are not verified; Supabase Edge Functions have not been deployed remotely.
 - **Next actions:** after production environment access is configured, run the protected Supabase deployment and verify sign-in, refresh, sign-out and proxy health against the live Edge Functions. Continue defect discovery in non-owned subsystems on the next run.
 
+
+### VEYROST Bug Hunter — run 4 (unknown)
+
+- **Identity:** VEYROST Bug Hunter
+- **Role:** Defect discovery, reproduction, root-cause correction and regression prevention
+- **Repository:** `Khayom1/Veyrost`
+- **Run/session ID:** unknown
+- **Start time (UTC):** 2026-12-02T10:13:06Z
+- **Status:** in_progress
+- **Selected mode:** BUG FIXES (only)
+- **Starting main HEAD:** `e1180ad0d42853df40b6f66448cd7c2aea49f382`
+- **Objective:** Continue source-first defect discovery without building features or redesigning the product. Audit backend session lifecycle and streaming reliability after revalidating Run 3's resolved auth/proxy defects.
+- **Initial evidence:** `BUGS.md` exists and records AUTH-001–004, PROXY-001 and CORS-001 as regression-tested; no active source defect is listed at Run 3 completion. Source review found three new candidates requiring regression reproduction: overlong email is silently truncated before upstream authentication; stale successful auth responses are returned to callers even when their session epoch has been superseded; the proxy clears its 60-second abort timer as soon as response headers arrive, before a streamed response body finishes.
+- **Planned verification/fix packages:** (1) reproduce and reject overlong email values without calling Supabase; (2) make superseded sign-in/sign-up/refresh responses fail closed and revoke only the superseded local session, preserving newer sessions; (3) keep proxy upstream timeout/cancellation active for the full response stream while preserving backpressure and SSE behavior; (4) add focused Deno and Node regression tests, then run full relevant CI.
+- **Files/subsystems planned:** `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `assets/veyrost-backend.js`, `tests/veyrost-backend-client.test.cjs`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `BUGS.md`, and this coordination file. No Spatial Lab, robot, mobile layout, Research/Posts/i18n/SEO or sitemap files will be changed.
+- **Ownership check:** VEYROST Global Growth run 3 is in_progress and owns Lab Notes, Research discovery/localization, `assets/veyrost-i18n.js`, `sitemap.xml`, SEO scripts/tests and article files; all are excluded. Mobile Interface Repair's registry remains stale `in_progress`, although its detailed run 11 reports completion; this run avoids its corporate mobile and Spatial Lab files. Deep Builder run 16 is completed and its 3D work is excluded. No other active owner is recorded for the auth/proxy/backend files in this run.
+- **PR audit:** PR #11 is open/draft, base `main`, head `fix/aura-pause-layout-and-spatial-loop`, 67 commits, 21 changed files, `mergeable=false` / `dirty`, no reviews, and only stale successful head checks from 2026-11-12. The current main-vs-head comparison is diverged: main contains 989 commits not in the PR branch and the PR branch contains 67 commits not in main; repository metadata says `allow_update_branch=false`. It overlaps Spatial Lab/Matter/service-crew and Mobile Interface Repair ownership. Leave open; no merge or update attempt.
+- **Validation baseline:** current main has successful site validation, Matter Engine, deployment smoke and Pages runs through Run 3; latest main HEAD `e1180ad0d42853df40b6f66448cd7c2aea49f382` has a Pages deployment success, but the latest full test workflows predate the latest coordination-only commits. Run 4 will trigger fresh exact-HEAD tests with its source changes.
+- **Next actions:** add regression tests that fail against the current source before implementing the minimal corrections; re-fetch main HEAD and ownership before every source or shared-file write.
 
 ## Completed-run history
 
