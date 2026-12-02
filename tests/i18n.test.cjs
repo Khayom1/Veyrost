@@ -91,12 +91,12 @@ test("all seven corporate pages expose locale routes or controls and load the sh
     } else {
       for (const locale of ["en","ru","tj"]) assert.match(html, new RegExp(`data-lang="${locale}"`));
     }
-    assert.match(html, /assets\\/veyrost-site\\.js/);
+    assert.ok(html.includes("assets/veyrost-site.js"));
   }
   const site = fs.readFileSync("assets/veyrost-site.js", "utf8");
-  assert.match(site, /veyrost-i18n\\.js/);
-  assert.match(site, /localStorage\\.setItem\\("veyrost-language"/);
-  assert.match(site, /new MutationObserver/);
+  assert.ok(site.includes("veyrost-i18n.js"));
+  assert.ok(site.includes('localStorage.setItem("veyrost-language"'));
+  assert.ok(site.includes("new MutationObserver"));
 });
 
 test("search controls, document metadata and accessibility labels are localized", () => {
