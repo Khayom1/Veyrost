@@ -89,6 +89,31 @@ Deno.test("sign-out succeeds only after Supabase confirms session revocation",as
   assertEquals(authorization,"Bearer access.jwt");
 });
 
+Deno.test("sign-out treats already-invalid sessions as successful global sign-out",async()=>{
+  for(const status of [401,403,404]){
+    const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>new Response(null,{status})});
+    const r=await h(new Request("https://edge.test",{method:"POST",headers:{
+      apikey:"anon","content-type":"application/json"
+    },body:JSON.stringify({action:"sign_out",access_token:"expired-or-revoked.jwt"})}));
+    assertEquals(r.status,200,"already-invalid session status "+status+" should be idempotent");
+    assertEquals(await r.json(),{ok:true});
+  }
+});
+
+Deno.test("sign-out does not follow unexpected upstream redirects",async()=>{
+  let redirectMode="";
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async(_u,i)=>{
+    redirectMode=String(i?.redirect||"");
+    return new Response(null,{status:302,headers:{location:"https://untrusted.example/collect"}});
+  }});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{
+    apikey:"anon","content-type":"application/json"
+  },body:JSON.stringify({action:"sign_out",access_token:"access.jwt"})}));
+  assertEquals(redirectMode,"manual");
+  assertEquals(r.status,502);
+  assertEquals(await r.json(),{error:"auth_sign_out_failed"});
+});
+
 Deno.test("sign-out reports an upstream HTTP failure instead of false success",async()=>{
   const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>new Response("private provider detail",{status:503})});
   const r=await h(new Request("https://edge.test",{method:"POST",headers:{
