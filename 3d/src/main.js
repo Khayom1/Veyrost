@@ -496,6 +496,13 @@ async function boot() {
 
     world = createServiceScene(THREE, new loaderModule.GLTFLoader(), notice);
     world.setReducedMotion(reducedMotion);
+    const camera = world.camera;
+    const forward = new THREE.Vector3(0, 1, 0).sub(camera.position).normalize();
+    audioEngine.setListener(
+      [camera.position.x, camera.position.y, camera.position.z],
+      [forward.x, forward.y, forward.z],
+      [camera.up.x, camera.up.y, camera.up.z]
+    );
     updateAudioUi();
     setDialogueCaption(null);
     qualitySelect.value = qualityMode;

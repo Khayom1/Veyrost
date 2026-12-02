@@ -61,6 +61,11 @@ export function createSpatialAudio(environment = {}) {
   let context = null;
   let enabled = false;
   let disposed = false;
+  let listenerConfig = Object.freeze({
+    position: Object.freeze([0, 0, 0]),
+    forward: Object.freeze([0, 0, -1]),
+    up: Object.freeze([0, 1, 0])
+  });
 
   const getVoices = () => {
     try { return speechSynthesis?.getVoices?.() ?? []; } catch { return []; }
@@ -68,6 +73,44 @@ export function createSpatialAudio(environment = {}) {
 
   function cancelSpeech() {
     try { speechSynthesis?.cancel?.(); } catch { /* Speech output is optional. */ }
+  }
+
+  function applyListener() {
+    const listener = context?.listener;
+    if (!listener) return false;
+    const time = Number.isFinite(context.currentTime) ? context.currentTime : 0;
+    const { position, forward, up } = listenerConfig;
+    if (listener.positionX && listener.positionY && listener.positionZ) {
+      setAudioParam(listener.positionX, position[0], time);
+      setAudioParam(listener.positionY, position[1], time);
+      setAudioParam(listener.positionZ, position[2], time);
+    } else if (typeof listener.setPosition === "function") {
+      listener.setPosition(...position);
+    }
+    if (listener.forwardX && listener.forwardY && listener.forwardZ &&
+        listener.upX && listener.upY && listener.upZ) {
+      setAudioParam(listener.forwardX, forward[0], time);
+      setAudioParam(listener.forwardY, forward[1], time);
+      setAudioParam(listener.forwardZ, forward[2], time);
+      setAudioParam(listener.upX, up[0], time);
+      setAudioParam(listener.upY, up[1], time);
+      setAudioParam(listener.upZ, up[2], time);
+    } else if (typeof listener.setOrientation === "function") {
+      listener.setOrientation(...forward, ...up);
+    }
+    return true;
+  }
+
+  function setListener(position, forward = [0, 0, -1], up = [0, 1, 0]) {
+    const valid = value => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+    if (!valid(position) || !valid(forward) || !valid(up)) return false;
+    listenerConfig = Object.freeze({
+      position: Object.freeze([...position]),
+      forward: Object.freeze([...forward]),
+      up: Object.freeze([...up])
+    });
+    applyListener();
+    return true;
   }
 
   function playTone(spec, position) {
@@ -128,9 +171,10 @@ export function createSpatialAudio(environment = {}) {
         try { context = new AudioContextCtor(); } catch { context = null; }
       }
     }
-    if (context?.state === "suspended") {
+    if (context && context.state !== "running" && context.state !== "closed") {
       try { await context.resume(); } catch { /* Speech or captions can still work. */ }
     }
+    applyListener();
     const spatialAvailable = Boolean(context && context.state !== "closed");
     const speechAvailable = Boolean(speechSynthesis && typeof UtteranceCtor === "function");
     enabled = spatialAvailable || speechAvailable;
@@ -187,8 +231,8 @@ export function createSpatialAudio(environment = {}) {
   }
 
   async function resume() {
-    if (!enabled || disposed || !context || context.state !== "suspended") return false;
-    try { await context.resume(); return context.state !== "closed"; } catch { return false; }
+    if (!enabled || disposed || !context || context.state === "closed" || context.state === "running") return false;
+    try { await context.resume(); return context.state === "running"; } catch { return false; }
   }
 
   async function dispose() {
@@ -211,5 +255,5 @@ export function createSpatialAudio(environment = {}) {
     });
   }
 
-  return Object.freeze({ enable, speak, playEffect, playCharacterCue, mute, pause, resume, dispose, snapshot });
+  return Object.freeze({ enable, speak, playEffect, playCharacterCue, setListener, mute, pause, resume, dispose, snapshot });
 }
