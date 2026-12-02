@@ -30,7 +30,8 @@ const en = {
   "PRINCIPLE": "PRINCIPLE",
   "Have a concrete need?": "Have a concrete need?",
   "Describe the problem.": "Describe the problem.",
-  "Limited capacity. No guarantees.": "Limited capacity. No guarantees."
+  "Limited capacity. No guarantees.": "Limited capacity. No guarantees.",
+  "Tajikistan": "Tajikistan"
 };
 const ru = {
   "Open navigation": "[RU] Открыть навигацию",
@@ -61,7 +62,8 @@ const ru = {
   "PRINCIPLE": "[RU] ПРИНЦИП",
   "Have a concrete need?": "[RU] Есть конкретная потребность?",
   "Describe the problem.": "[RU] Опишите проблему.",
-  "Limited capacity. No guarantees.": "[RU] Ограниченная ёмкость. Без гарантий."
+  "Limited capacity. No guarantees.": "[RU] Ограниченная ёмкость. Без гарантий.",
+  "Tajikistan": "[RU] Таджикистан"
 };
 const tj = {
   "Open navigation": "[TJ] Кушодани навигатсия",
@@ -92,6 +94,7 @@ const tj = {
   "PRINCIPLE": "[TJ] ПРИНЦИП",
   "Have a concrete need?": "[TJ] Эҳтиёҷи мушаххас доред?",
   "Describe the problem.": "[TJ] Масъаларо тавсиф кунед.",
-  "Limited capacity. No guarantees.": "[TJ] Иқтидори маҳдуд. Бе кафолат."
+  "Limited capacity. No guarantees.": "[TJ] Иқтидори маҳдуд. Бе кафолат.",
+  "Tajikistan": "[TJ] Тоҷикистон"
 };
 export const dictionaries = { en, ru, tj };
