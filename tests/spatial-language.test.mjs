@@ -68,9 +68,26 @@ test("Spatial Lab selector persists EN/RU/TJ, updates document language and disp
 test("saved locale wins and storage denial still permits a current-page language change",()=>{
   const h=createHarness(); h.values.set("veyrost-language","ru"); assert.equal(readSpatialLanguage(h),"ru");
   const blocked=createHarness({storageBlocked:true}); const control=mountSpatialLanguageSelector(blocked);
+  let detail;
+  blocked.windowRef.addEventListener("veyrost:languagechange",event=>detail=event.detail);
   const result=control.setLanguage("tj");
   assert.equal(result.persisted,false); assert.equal(control.language,"tj");
-  assert.equal(blocked.documentRef.documentElement.lang,"tg");
+  assert.equal(blocked.documentRef.documentElement.lang,"tg"); assert.equal(detail.persisted,false);
+});
+
+test("cross-tab locale updates are applied without writing back to storage",()=>{
+  const h=createHarness(); const control=mountSpatialLanguageSelector(h);
+  h.windowRef.dispatch("storage",{key:"veyrost-language",newValue:"ru"});
+  assert.equal(control.language,"ru"); assert.equal(h.select.value,"ru");
+  assert.equal(h.documentRef.documentElement.lang,"ru");
+});
+
+test("unsupported locales are rejected and destroy removes selector and storage listeners",()=>{
+  const h=createHarness(); const control=mountSpatialLanguageSelector(h);
+  h.select.value="fr"; assert.equal(control.setLanguage("fr"),false); assert.equal(h.select.value,"en");
+  control.destroy(); h.select.value="ru"; h.select.dispatch("change");
+  assert.equal(control.language,"en"); assert.equal(h.select.listeners.get("change").size,0);
+  assert.equal(h.listeners.get("storage").size,0);
 });
 
 test("pause labels update immediately without changing the pause state",()=>{
