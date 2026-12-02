@@ -2,7 +2,7 @@
 
 **Route:** https://veyrost.is-a.dev/3d/  
 **Status:** experimental browser simulation  
-**Scope:** a separate service sequence; the existing Spatial Lab and its protected MENU repair interaction remain unchanged.
+**Scope:** a standalone service sequence that is also launched from the Spatial Lab protected-control repair dialog; the two existing technical robots and MENU repair concept are reused.
 
 ## What the scene demonstrates
 
@@ -17,7 +17,7 @@ A deterministic 46-second sequence coordinates:
 8. Boarding and door closure.
 9. Vehicle departure.
 
-The sequence is a scripted simulation, not a physics-driven repair of the live Spatial Lab interface.
+The sequence is a scripted simulation. In Spatial Lab it is embedded in a same-origin dialog; the parent restores detached protected controls only after receiving a verified completion message. The 3D scene remains a separate iframe renderer rather than sharing the Spatial Lab canvas.
 
 ## Architecture
 
@@ -27,6 +27,8 @@ The sequence is a scripted simulation, not a physics-driven repair of the live S
 | scene.css | Responsive HUD, touch targets, safe-area and focus styles |
 | src/main.js | Three.js bootstrap, renderer lifecycle, quality, input and recovery |
 | src/scene.js | Procedural scene, robot/vehicle binding, cable and animation updates |
+| src/asset-loader.mjs | Timeout-bounded gzip/raw transport, streaming byte limits, decompression and GLTF parsing |
+| ../service-bridge.mjs | Versioned same-origin READY/COMPLETE/FAILED message contract |
 | src/sequence-contract.mjs | Timeline stages, cable progress and playback state machine |
 | src/ik.mjs | Bounded two-bone inverse-kinematics solver |
 | src/quality.mjs | Device-aware quality choice and sustained frame-time governor |
@@ -41,8 +43,8 @@ The two robot models contain 50-joint skins and Idle, Walk, Repair and Board ani
 The runtime:
 - validates the required rig bones, clips and door pivots before replacing procedural fallback meshes;
 - prefers gzip transport through DecompressionStream, then falls back to the raw GLB;
-- rejects compressed or decoded assets larger than 2 MB;
-- bounds the compressed fetch phase to 12 seconds and enables playback only after each asset has loaded or entered procedural fallback;
+- bounds declared and streamed compressed, raw and decoded payloads to 2 MB;
+- gives gzip and raw requests independent 12-second timeouts, aborts them on scene disposal and enables playback only after each asset has loaded or entered procedural fallback;
 - aborts in-flight fetches on disposal and ignores late loader callbacks;
 - keeps procedural models visible when a GLB contract is incomplete or a file cannot load.
 
@@ -56,9 +58,9 @@ The CI workflow compares generated raw GLB files and verifies that each committe
 
 ## Controls and accessibility
 
-- Run / Pause / Reset: native buttons with disabled states.
-- Space: run, pause or resume the sequence.
-- R: reset the sequence.
+- Run / Pause / Resume / Reset: native buttons with disabled states; Pause changes to Resume when the sequence is paused.
+- Space: run, pause or resume the standalone sequence.
+- R: reset the standalone sequence. Embedded repair mode hides Run and Reset and cannot replay a completed repair.
 - Quality: Auto, Cinematic, Balanced or Low Power.
 - Reduced Motion: snaps travel and cable transitions to stage boundaries while preserving the sequence.
 - A visible-on-focus skip link moves keyboard users to the control panel.
@@ -73,9 +75,10 @@ The route reuses veyrost-language and stores only quality/reduced-motion prefere
 
 - No camera or microphone permission is requested.
 - No diagnostic results, device fingerprint or interaction telemetry is sent to a backend.
+- Embedded mode uses a short-lived URL token and same-origin postMessage handshake; the parent also verifies the iframe window, origin, target and protocol version.
 - Three.js 0.180.0 is loaded from jsDelivr. If the CDN is unavailable, the route displays a recovery message and links back to Spatial Lab.
 - Automated tests validate source contracts, model structure and deterministic behavior. They do not certify sustained 30 FPS, WebGL restoration or visual fidelity on every Android phone.
-- This route is not an Android application and does not claim the technician sequence controls the separate Spatial Lab's protected MENU lifecycle.
+- This route is not an Android application. The protected MENU lifecycle is now connected at route level through a verified iframe completion gate; the simulation does not yet share the Spatial Lab renderer or a same-scene physics state machine.
 
 ## Validation
 
@@ -83,7 +86,11 @@ The route reuses veyrost-language and stores only quality/reduced-motion prefere
 node --check --input-type=module < 3d/src/main.js
 node --check --input-type=module < 3d/src/scene.js
 for file in 3d/src/*.mjs; do node --check "$file"; done
-node --test tests/veyrost-3d-*.test.mjs
+node --check --input-type=module < 3d/src/main.js
+node --check --input-type=module < 3d/src/scene.js
+node --check service-bridge.mjs
+node --check 3d/src/asset-loader.mjs
+node --test tests/veyrost-3d-*.test.mjs tests/service-bridge.test.mjs
 node --test tests/veyrost-3d-*.test.cjs
 ```
 
