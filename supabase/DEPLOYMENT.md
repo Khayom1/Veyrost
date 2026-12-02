@@ -19,7 +19,7 @@ Set provider secrets in Supabase Dashboard → Edge Functions → Secrets, or wi
 
 Supabase supplies `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEYS` automatically; the auth function reads the default publishable key and falls back to `SUPABASE_ANON_KEY` for legacy projects. The publishable key is intentionally embedded in the browser client because Supabase classifies it as safe for browser use. It is not a provider secret or service-role key.
 
-**GitHub is deliberately not an Edge Function secret.** The current proxy supports public repository reads only and never reads or forwards a shared `GITHUB_TOKEN`. If a legacy `GITHUB_TOKEN` is still configured in Supabase, leave it in place until the new proxy has deployed successfully, then remove it from Dashboard → Edge Functions → Secrets. The current source no longer reads it; do not replace it with another shared personal token.
+**GitHub is deliberately not an Edge Function secret.** The current proxy supports public repository reads only and never reads or forwards a shared `GITHUB_TOKEN`. If a legacy `GITHUB_TOKEN` is still configured in Supabase, leave it in place until the new proxy has deployed successfully, then remove it from Dashboard → Edge Functions → Secrets. The current code no longer reads it; do not replace it with another shared personal token.
 
 ## Guarded GitHub Actions deployment
 
