@@ -22,7 +22,7 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-Current confirmed outstanding findings on main `05cc7adf7bb4339c18eb77cae9f97005be0be590`:
+Current confirmed outstanding findings on main 968214126bb4722408bf224b1c63b48c9ff65268:
 
 - **I18N-009 — BLOCKED / critical:** `assets/veyrost-i18n.js` was replaced with a 55-byte placeholder comment, removing the named `dictionaries` export and all EN/RU/TJ locale data. Site Validation and AURA regressions cascade across the repository. Deep Builder Run 20 actively owns this file.
 - **I18N-008 — BLOCKED:** the homepage Open-Source Help section (05) still has no RU/TJ dictionary entries. The recent test-only change added expected keys but did not add translations; after I18N-009 is restored, revalidate this separately.
@@ -750,6 +750,23 @@ External acceptance still unverified: Supabase production Edge Function deployme
 - **Next action / ownership blocker:** Deep Builder Run 22 continuation owns `scripts/deployment-smoke.mjs` and `tests/deployment-smoke.test.mjs`. Update the existing `/3d/` mock fixture to include the transcript panel, title/list markers and versioned 3D assets, rerun the focused smoke tests and full Site Validation, then rerun live HTTP smoke.
 
 
+
+### RATE-001 — REGRESSION-TESTED — wall-clock rollback reset active rate-limit quotas
+
+- Fingerprint: Khayom1/Veyrost@90eb3aa68d47cb57a284dc5eafd2bb16e7bb5303:supabase/functions/_shared/rate-limit.ts:security-rate-limit-clock-rollback-reset.
+- Status: REGRESSION-TESTED.
+- Affected component/file: createWindowLimiter() in supabase/functions/_shared/rate-limit.ts, consumed by the auth and proxy Edge Functions.
+- Environment: Supabase Edge Function rate limiter (Deno 2.x); deterministic timestamp injection. The pre-fix source was also reproduced with Node.js 22.16.0 using built-in TypeScript stripping.
+- Exact reproduction before fix: create a limiter with windowMs 1000; call consume("user-a", 2000, 1) (allowed), call it again at 2000 (limited), then call the same identity at 1000 after a simulated wall-clock rollback. The pre-fix implementation returned allowed for the third call and reset the active quota. Exact source-matched output: ["allowed","limited","allowed"].
+- Expected: a backward wall-clock correction must not delete active identity buckets or grant a fresh quota. The same identity remains limited until a full window has elapsed on a nondecreasing time basis; expired windows must still reset and capacity must remain bounded/fail-closed.
+- Actual before fix: the rollback branch moved nextCleanupAt backwards, and cleanup/per-key expiry treated now < bucket.startedAt as expiration. The same identity therefore received a new quota immediately after rollback.
+- Severity: Medium security/reliability defect. It could temporarily bypass per-isolate auth/proxy rate limits during a host clock correction; it did not bypass authentication or authorization.
+- Root cause: the limiter treated a timestamp earlier than the bucket's start as proof that the bucket was stale instead of preserving the last observed time.
+- Fix commit/test: https://github.com/Khayom1/Veyrost/commit/968214126bb4722408bf224b1c63b48c9ff65268 clamps observed time to Math.max(observedTime, lastObservedTime) and removes rollback-based bucket deletion. The existing rollback test was replaced by "window limiter preserves active quotas when the wall clock moves backwards", covering same-identity enforcement, another identity, and exact expiry after a full monotonic window.
+- Regression evidence: post-fix source-matched Node 22.16.0 output: ["allowed","limited","limited","allowed","limited","allowed"]. Exact-main Matter Engine https://github.com/Khayom1/Veyrost/actions/runs/46933693993 passed every step, including Deno 2.x: proxy 22/22, auth 21/21, request-body 5/5, rate-limit 6/6; Node browser-auth 14/14 and Matter/protected-control 78/78. The focused rollback regression passed in Deno.
+- Next action: no further source change required. Keep the regression. Production Edge Functions were not deployed; verify the behavior only after a separately approved production release.
+
+
 ### Run 9 — VEYROST Bug Hunter (2026-12-02)
 
 - **Mode:** BUG FIXES only.
@@ -780,3 +797,22 @@ External acceptance still unverified: Supabase production Edge Function deployme
 - **Unverified:** Chromium/Firefox/WebKit interaction, 320–412px viewport matrix, phone landscape, screen reader, real Android/iOS camera/gesture and physical tablet acceptance. The web reader could not access the live host/feed endpoints; no browser/device claim is made.
 - **Next actions:** Deep Builder Run 20 must restore the complete localization dictionary and add all RU/TJ section-05 entries; Deep Builder Run 22 continuation must repair the `/3d/` mock fixture; Bug Hunter must revalidate all locale tests, AURA, Site Validation, Pages and live route smoke after those owner fixes.
 - **Completion time (UTC):** 2026-12-02T16:37:07.680Z. **Status:** completed.
+
+
+## Run 11 — VEYROST Bug Hunter (GPT-01, 2026-12-02)
+
+- Supabase operations run ID: 56fb342a-30f2-454e-b4ca-ad77affee28f; external automation/session ID: unknown.
+- Start / completion time (UTC): 2026-12-02T17:28:12.137Z / 2026-12-02T17:34:28.334319Z.
+- Mode: BUG FIXES only. Repository: Khayom1/Veyrost. Branch: main only.
+- Starting main HEAD: 2d0d70a3a69b252a19be2a0b2319eecc75693b7a. A concurrent docs-only Run 23 closure commit 1bf8470309ed15be49972fa96fb97f57af22dd52 arrived after run start and was preserved. Registration commit: 90eb3aa68d47cb57a284dc5eafd2bb16e7bb5303.
+- Confirmed bug fixed: RATE-001. Pre-fix same-identity rollback reproduction returned ["allowed","limited","allowed"]; root cause and full steps are recorded above. Source/test files changed: supabase/functions/_shared/rate-limit.ts and supabase/functions/_shared/rate-limit_test.ts. Fix commit: 968214126bb4722408bf224b1c63b48c9ff65268. Post-fix local sequence returned ["allowed","limited","limited","allowed","limited","allowed"]; Deno regression passed.
+- Exact-source-SHA CI: Matter Engine 46933693993 passed all steps: Node 14/14 browser-auth, Node 78/78 Matter/protected-control, Deno 54/54 (proxy 22, auth 21, request-body 5, rate-limit 6), plus release-contract, Edge Function type-check and Python generator steps. Pages 46933693587 built and deployed successfully.
+- Pre-existing exact-SHA blockers remain: Site Validation 46933693946 failed 12/560 (11 shared-localization-dependent failures from I18N-009/I18N-008 and one 3D transcript fixture failure SMOKE-003). Deployment Smoke 46933693955 failed 1/42 on SMOKE-003 and skipped live-route HTTP verification. These files remain owned by Deep Builder Run 20 and Run 22; Bug Hunter did not overlap them.
+- PR/customer audit: only open GitHub item is draft PR #11, base main, head 12e998701720b6766f553c187ae38bdbb9acadba, 67 commits, 21 files, no reviews/comments, non-mergeable. It remains open and untouched. Supabase work_items is empty; no customer task or lease was claimed. Repository-scoped Grok search returned no findings; veyrost_ops.integration_events contains no Grok events. No issue/comment or Supabase duplicate for RATE-001 was found.
+- Ownership: Deep Builder Run 20 owns assets/veyrost-i18n.js and project-directory/comparison; Run 22 continuation owns the 3D transcript and deployment-smoke script/tests; Run 23 is completed. Historical Deep Builder Run 14 created the limiter but is completed. No current owner was recorded for the rate-limit source/test files.
+- Supabase operations: the run was recorded as GPT-01 with automation_label Bug Hunter in the dedicated project ausqyjwouxfkbnzbyogf / private schema veyrost_ops; start heartbeat succeeded. No task claim was simulated.
+- Production deployment/configuration: no production Edge Function deployment was performed. supabase/config.toml still references the known old production ref bgfcpnlxztziigrsyuqp, distinct from the operations project; do not switch/deploy. Escalate this configuration risk to GPT-03/GPT-10 for authorized architecture/release reconciliation.
+- Unverified: live Supabase Edge Function behavior, Chromium/Firefox/WebKit interaction, responsive viewport matrix, physical Android/iOS acceptance and screen-reader acceptance. GitHub Pages success does not prove Supabase Edge Function deployment.
+- Next ranked queue: (1) revalidate I18N-009/I18N-008 after Deep Builder Run 20 restores the shared dictionary; (2) revalidate SMOKE-003 after Run 22 updates the /3d/ fixture; (3) continue independent auth/proxy/runtime defect hunting after these owner handoffs; (4) production configuration reconciliation only under explicit release approval.
+- Status: completed for this run's owned fix and regression validation. RATE-001 is regression-tested; existing localization and 3D smoke blockers remain open.
+
