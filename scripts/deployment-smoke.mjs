@@ -32,8 +32,8 @@ export function validatePublishedPage(url, html, counts) {
   const corporateRoutes = new Set(["/", "/index.html", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html"]);
   if (corporateRoutes.has(pathname)) {
     requireText("<title>");
-    requireText("assets/veyrost-corporate.css?v=20261202-motionpref1");
-    requireText("assets/veyrost-site.js?v=20261202-deepfix1");
+    requireText("assets/veyrost-corporate.css?v=20261202-mobilefix1");
+    requireText("assets/veyrost-site.js?v=20261202-mobilefix1");
     requireText('<meta name="description"');
     requireText('id="menu-toggle"');
     requireText('id="mobile-nav"');

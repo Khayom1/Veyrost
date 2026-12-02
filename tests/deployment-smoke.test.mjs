@@ -9,7 +9,7 @@ import {
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
-const corporateHead = '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261202-motionpref1"><script type="module" src="assets/veyrost-site.js?v=20261202-deepfix1"></script>';
+const corporateHead = '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261202-mobilefix1"><script type="module" src="assets/veyrost-site.js?v=20261202-mobilefix1"></script>';
 const corporateControls = '<button id="menu-toggle"></button><nav id="mobile-nav"></nav><div class="language-switch" role="group" aria-label="Interface language"><button data-lang="en" class="active" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button></div>';
 const page = (body, doctype = "<!doctype html>") => doctype + '<html lang="en"><head>' + corporateHead + '</head><body>' + corporateControls + body + '</body></html>';
 const response = (url, body, status = 200, contentType = "text/html; charset=utf-8") => ({
