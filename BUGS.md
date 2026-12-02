@@ -24,6 +24,9 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 Run 6 found and fixed AURA-003/004/005: stop now cancels an active pinch drag, emergency pause suppresses pinch/drag callbacks until open-palm resume, and ended camera tracks release the stream/tracker. All three have focused regressions and the AURA suite passed 128/128 on eda82c872ba696cdfffca8c4a168a2bdcc38daf9. AURA-001/002 and GEN-001/002 remain regression-tested. SEO-001 and I18N-001 remain resolved; I18N-002 (the company-page engineering-status label missing its Russian translation) was fixed by Global Growth commit 65376b8d26c3fb9f69e22640f6720e0ee57cd159 and the subsequent full Node suite passed. DEPLOY-001 remains WONT-FIX after no recurrence. The latest site-validation workflow still exits nonzero only at the Deep Builder-owned source-evidence gate for CREW-04 and CREW-06; all 473 Node tests pass and the AURA hand-controller evidence is 13/13. Remote Supabase production deployment and physical-device/browser acceptance remain unverified; these are not confirmed source defects.
 
+
+Run 7 current-main audit: confirmed blocked defects I18N-003 (15 untranslated Company Engineering Principles strings), I18N-004 (invalid regex prevents i18n test loading), I18N-005 (stale Research dictionary test key), SMOKE-001/002 (outdated CSS/JS cache expectations), and HELP-001 (English-only public Request Help page). HELP-002 (possible orphan route) and DEPLOY-002 (root / snapshot older than /index.html after Pages deployment) remain SUSPECTED. COORD-001 and COMMUNITY-001 are REGRESSION-TESTED. Site Validation 46895501139 on source HEAD 17c304f: 479/483 passed, 4 failed; smoke 46895501082 was still running at final inspection; 3D checks 46895501073 passed; Pages deployment 46895580911 succeeded on bd514 and current-main Pages 46895945388 was running.
+
 ## Resolved defect entries
 
 ### AUTH-001 — REGRESSION-TESTED — sign-out hid failed server-side session revocation
@@ -99,6 +102,141 @@ Run 6 found and fixed AURA-003/004/005: stop now cancels an active pinch drag, e
 - **Evidence:** source at run-start main HEAD `fc7ca357ddabcf1d877d9ff8821aa4fd7abd4f9f`; Deno tests assert comma-only configuration returns 403 and blank configuration preserves the default VEYROST origin.
 - **Fix commit/test:** [8808ac3dfdac41712dae9e85f02dcc61f4d1867c](https://github.com/Khayom1/Veyrost/commit/8808ac3dfdac41712dae9e85f02dcc61f4d1867c) fails closed on malformed explicit lists; [2e6944c4de87401929adfeca078c8cde8f8ec58c](https://github.com/Khayom1/Veyrost/commit/2e6944c4de87401929adfeca078c8cde8f8ec58c) adds blank-configuration fallback regressions. [Matter Engine checks 46852212077](https://github.com/Khayom1/Veyrost/actions/runs/46852212077) passed all 43 Deno tests.
 - **Next action:** deploy both updated Supabase Edge Functions through the protected production release workflow; remote production behavior is not yet verified.
+
+
+
+## Run 7 — 2026-12-02
+
+### I18N-003 — BLOCKED — Company Engineering Principles section lacks RU/TJ dictionary values
+
+- **Status:** BLOCKED (confirmed source defect; owner conflict).
+- **Severity:** Medium; users switching to Russian or Tajik receive English-only section copy.
+- **Affected route/component/file:** `/company.html`, section 04; `assets/veyrost-i18n.js`.
+- **Environment:** Main source at `17c304f1672e486ab07308159ccf03058dea2466`; EN/RU/TJ static site. No browser language-switch interaction was executed.
+- **Exact reproduction:** Open `company.html`, inspect `04 / ENGINEERING PRINCIPLES`, and compare its 15 visible text strings against `dictionaries.ru` and `dictionaries.tj`. None has a RU or TJ value.
+- **Expected:** The kicker, heading, introductory paragraph, six card headings and six card descriptions change to the selected locale.
+- **Actual:** All 15 section strings remain English because no RU/TJ values or translated markup are present.
+- **Root cause:** Static section markup was added without shared dictionary entries or localization bindings.
+- **Fix commit/test:** Not fixed. The shared i18n test is currently syntax-invalid (I18N-004), preventing automated detection. No fix commit exists.
+- **Next action:** Deep Builder run 20 (dictionary owner) and the unregistered Site Expander (recent `company.html` owner) must coordinate the translations and add a regression assertion. The Project Comparison module's three `compareCopy` labels were inspected separately and are present in both RU/TJ in `assets/veyrost-site.js`; they are not included in this 15-string count.
+
+### I18N-004 — BLOCKED — shared i18n test cannot parse
+
+- **Status:** BLOCKED (confirmed CI/test defect).
+- **Severity:** High for localization validation reliability.
+- **Affected route/component/file:** `tests/i18n.test.cjs:94`.
+- **Environment:** GitHub Actions Ubuntu / Node.js 22.23.5.
+- **Exact reproduction:** Run the Node test suite. Node fails to parse the regex literal `/assets\\/veyrost-site\\.js/` and reports `SyntaxError: Invalid regular expression flags`.
+- **Expected:** The test module loads and checks the shared locale runtime, page controls and persistence.
+- **Actual:** The test process exits before any assertion in this file runs.
+- **Root cause:** The slash delimiter and dot were double-escaped in a regex literal; the escaped backslash causes the slash to terminate the regex.
+- **Fix commit/test:** Not fixed. Confirmed in [Site Validation 46895501139](https://github.com/Khayom1/Veyrost/actions/runs/46895501139) and [AURA checks 46894172171](https://github.com/Khayom1/Veyrost/actions/runs/46894172171).
+- **Next action:** Global Growth run 6, which last modified this shared i18n test during Research work, must replace the regex with correct escaping or a string/includes assertion and rerun the suite.
+
+### I18N-005 — BLOCKED — Research localization test uses a shortened source key
+
+- **Status:** BLOCKED (confirmed test-contract defect; translated page copy itself is present).
+- **Severity:** Low-to-medium CI reliability defect.
+- **Affected route/component/file:** `research-ru.html`, `research-tg.html`, `assets/veyrost-i18n.js`, `tests/research-localization.test.mjs:56,72`.
+- **Environment:** GitHub Actions Ubuntu / Node 22; RU/TJ Research routes.
+- **Exact reproduction:** Run Site Validation. The test requests the dictionary key `Research at VEYROST is tied to concrete repositories and experiments.`, while the actual dictionary key includes the following sentence as part of the same full string. The lookup returns undefined.
+- **Expected:** The test key exactly matches the maintained source string or the source is deliberately split into matching entries; RU/TJ pages remain translated.
+- **Actual:** The test reports a missing RU dictionary value although the localized HTML contains translated copy.
+- **Root cause:** The test's English source key is truncated relative to the dictionary.
+- **Fix commit/test:** Not fixed. Reproduced in [Site Validation 46895501139](https://github.com/Khayom1/Veyrost/actions/runs/46895501139), test 159.
+- **Next action:** Global Growth run 6 must align the exact source key and rerun Research localization tests.
+
+### SMOKE-001 — BLOCKED — projects stylesheet cache marker is stale
+
+- **Status:** BLOCKED (confirmed CI/deployment-validator defect).
+- **Severity:** Medium; smoke validator cannot accept the current projects stylesheet reference.
+- **Affected route/component/file:** `/projects.html`; `projects.html`; `scripts/deployment-smoke.mjs:40,80`; `tests/site-data.test.mjs:281`.
+- **Environment:** GitHub Actions Ubuntu; source main and deployed public route.
+- **Exact reproduction:** Current `projects.html` references `assets/veyrost-corporate.css?v=20261202-project-compare1`; the validator expects `?v=20261202-mobilefix1`. Run [deployment smoke 46894626388](https://github.com/Khayom1/Veyrost/actions/runs/46894626388); after 20 attempts it fails on the missing `mobilefix1` marker.
+- **Expected:** The smoke/test contract checks the current route-specific asset key.
+- **Actual:** The current projects page cannot satisfy the stale hard-coded marker; the smoke job fails.
+- **Root cause:** The project page's stylesheet cache key changed for the comparison work but the smoke and site-data assertions were not synchronized.
+- **Fix commit/test:** Not fixed. The failure is confirmed in [Smoke 46894626388](https://github.com/Khayom1/Veyrost/actions/runs/46894626388) and [Site Validation 46895501139](https://github.com/Khayom1/Veyrost/actions/runs/46895501139), test 198.
+- **Next action:** Global Growth run 6 and Deep Builder run 20 must align the page and verifier; do not revert cache strings without checking deployment.
+
+### SMOKE-002 — BLOCKED — projects shared-script cache marker is stale
+
+- **Status:** BLOCKED (confirmed CI/test-contract defect).
+- **Severity:** Medium.
+- **Affected route/component/file:** `/projects.html`; `projects.html`; `scripts/deployment-smoke.mjs:41,83`; `tests/site-data.test.mjs:290`.
+- **Environment:** GitHub Actions Ubuntu / Node 22.
+- **Exact reproduction:** Current `projects.html` references `assets/veyrost-site.js?v=20261202-project-compare1`; the test still expects `?v=20261202-status-i18n1`. Run Site Validation; test 199 fails.
+- **Expected:** The test verifies the actual current shared-script reference.
+- **Actual:** The stale `status-i18n1` assertion does not match the page's `project-compare1` query.
+- **Root cause:** Cache key changed in the projects page without updating the site-data test contract.
+- **Fix commit/test:** Not fixed. [Site Validation 46895501139](https://github.com/Khayom1/Veyrost/actions/runs/46895501139), test 199.
+- **Next action:** Deep Builder run 20 and Global Growth run 6 should reconcile the route and verifier together.
+
+### HELP-001 — BLOCKED — public Request Help route has no RU/TJ localization
+
+- **Status:** BLOCKED (confirmed source-level localization defect; owner unknown).
+- **Severity:** Medium.
+- **Affected route/component/file:** `/request-help.html`; root `request-help.html`.
+- **Environment:** Public static route in an EN/RU/TJ site. Web reader could not open the route; no interactive browser acceptance.
+- **Exact reproduction:** Inspect the page source: it declares `<html lang="en">`, contains English-only copy and has no language switch or RU/TJ counterpart.
+- **Expected:** The public route provides the site's supported language controls or a clear localized route strategy.
+- **Actual:** The page is English-only and has no locale navigation.
+- **Root cause:** The standalone page was created outside the shared localization runtime.
+- **Fix commit/test:** Not fixed. Introduced in [`bb7370bc5f4ef492861735dca8ded80ff87e2b7d`](https://github.com/Khayom1/Veyrost/commit/bb7370bc5f4ef492861735dca8ded80ff87e2b7d); Community Help Agent registration/ownership payload is unavailable.
+- **Next action:** Community Help Agent must re-register and localize the route before it is considered complete.
+
+### HELP-002 — SUSPECTED — Request Help route may be orphaned
+
+- **Status:** SUSPECTED.
+- **Severity:** Low-to-medium discoverability issue if the page is intended as a public landing page.
+- **Affected route/component/file:** `/request-help.html`, `index.html`, `sitemap.xml`, deployment smoke route inventory.
+- **Environment:** Main source route inventory.
+- **Exact reproduction:** Search `sitemap.xml` (no `request-help.html`); inspect homepage CTA (it links directly to the GitHub issue template, not the page); inspect the primary navigation (no Request Help link). The route is absent from the 16-route smoke list. A complete inbound-link crawl across all HTML files was not completed.
+- **Expected:** If public/discoverable, the route has an internal link and sitemap/smoke coverage.
+- **Actual:** No homepage/nav/sitemap link or smoke route is present; full-site orphan status is not fully proven.
+- **Root cause:** Unknown; may be intentionally direct-link-only.
+- **Fix commit/test:** None.
+- **Next action:** Community Help Agent should confirm intent; if public, add inbound navigation and coordinate sitemap/smoke inclusion with Growth run 6.
+
+### DEPLOY-002 — SUSPECTED — canonical root route lags behind /index.html after Pages deployment
+
+- **Status:** SUSPECTED.
+- **Severity:** Medium if users landing on `/` receive stale homepage content.
+- **Affected route/component/file:** `/`, `/index.html`; current `index.html`; GitHub Pages/CDN routing.
+- **Environment:** Public web-reader snapshots after Pages deployment [46895580911](https://github.com/Khayom1/Veyrost/actions/runs/46895580911) on `bd514548bf637dea225d2a10ac3a91b49172a0a8`.
+- **Exact reproduction:** Open live `/index.html`: it shows `PROJECT SUPPORT ↗` and the Help Request template target. Open live root `/`: it still shows the old footer without that CTA and differs from `/index.html`.
+- **Expected:** Canonical root and `/index.html` serve the same current homepage content.
+- **Actual:** The web-reader outputs differ after a successful Pages deployment; the issue form itself could not be opened by the web navigation layer.
+- **Root cause:** Unknown; CDN/root alias caching or deployment propagation has not been separated from web-reader caching.
+- **Fix commit/test:** None; no raw HTTP headers or independent browser response were available.
+- **Next action:** Verify root and index with raw HTTP GET/HEAD, cache headers, ETag/Last-Modified and the deployed artifact before changing cache keys or redirects.
+
+
+### COORD-001 — REGRESSION-TESTED — shared coordination registry replaced by a placeholder
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** High operational-integrity defect.
+- **Affected route/component/file:** root `aiagent_Veyrost.md`; `tests/workflow-contract.test.mjs`.
+- **Environment:** GitHub main and GitHub Actions Ubuntu / Node 22.23.5.
+- **Exact reproduction:** Fetch the file at main after commit `bcbfd9efe1771c7acf07ebd67cd9be2a78b38caf`; it contained only `PLACEHOLDER_WILL_REPLACE` (24 bytes), removing the registry and history.
+- **Expected:** Complete registry, ownership and chronological handoff history remains available to every agent.
+- **Actual before fix:** The shared board was replaced by a placeholder and the workflow-contract test failed.
+- **Root cause:** The registration commit wrote placeholder content; intent is unknown and no agent is blamed.
+- **Fix commit/test:** Global Growth restored the full prior snapshot in [`90c1a0bb3778aa3dc5c51399495a6bab4243e2ac`](https://github.com/Khayom1/Veyrost/commit/90c1a0bb3778aa3dc5c51399495a6bab4243e2ac); Deep Builder later registered Run 21 in [`b8db9e10d9e6186f322e6400b169f3bea30ee3b4`](https://github.com/Khayom1/Veyrost/commit/b8db9e10d9e6186f322e6400b169f3bea30ee3b4). The coordination regression passed in [Site Validation 46894626466](https://github.com/Khayom1/Veyrost/actions/runs/46894626466) and is not among the failures in [46895501139](https://github.com/Khayom1/Veyrost/actions/runs/46895501139).
+- **Next action:** Keep every update full-file, latest-HEAD and expected-SHA guarded.
+
+### COMMUNITY-001 — REGRESSION-TESTED — community-request test used a syntax-invalid regular expression
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium CI reliability defect.
+- **Affected route/component/file:** homepage Project Support CTA; `tests/community-request-discovery.test.mjs`.
+- **Environment:** GitHub Actions Ubuntu / Node 22.23.5.
+- **Exact reproduction before fix:** Site Validation on `dc3759ed4553cb3cee85c6db7d4f96e576e4a817` failed to parse the test with `SyntaxError: Invalid regular expression flags`.
+- **Expected:** The test module parses and checks the localized issue-template CTA and its safe link attributes.
+- **Actual before fix:** The over-escaped closing-anchor regex terminated early and the remaining text was treated as invalid flags.
+- **Root cause:** Slash delimiter was double-escaped inside a regex literal.
+- **Fix commit/test:** Global Growth replaced the fragile regex with deterministic string-boundary extraction in [`cb55c76d6c3e625f8d26045d3851657b4fa6ba53`](https://github.com/Khayom1/Veyrost/commit/cb55c76d6c3e625f8d26045d3851657b4fa6ba53). The test is no longer among the four failures in [Site Validation 46895501139](https://github.com/Khayom1/Veyrost/actions/runs/46895501139).
+- **Next action:** Keep the regression and avoid ambiguous escaped delimiters in future test regexes.
 
 ## Run history
 
