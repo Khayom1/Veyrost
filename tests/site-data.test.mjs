@@ -276,12 +276,12 @@ test("research page exposes all published Lab Notes in English, Russian and Taji
 
 test("Lab Notes expose three language links per card and wrap responsively", async () => {
   const [research, styles] = await Promise.all([read("research.html"), read("assets/veyrost-corporate.css")]);
-  const cards = [...research.matchAll(/<article class="card lab-note-card"[\\s\\S]*?<\\/article>/g)].map((match) => match[0]);
+  const cards = [...research.matchAll(/<article class="card lab-note-card"[\s\S]*?<\/article>/g)].map((match) => match[0]);
   assert.equal(cards.length, 4);
   for (const card of cards) {
     assert.equal((card.match(/class="arrow-link"/g) || []).length, 3);
     assert.match(card, /READ TAJIK/);
   }
-  assert.match(styles, /\\.lab-note-card \\.card-foot\\{[^}]*flex-wrap:wrap/);
-  assert.match(styles, /\\.lab-note-links\\{[^}]*flex-wrap:wrap/);
+  assert.match(styles, /\.lab-note-card \.card-foot\\{[^}]*flex-wrap:wrap/);
+  assert.match(styles, /\.lab-note-links\\{[^}]*flex-wrap:wrap/);
 });
