@@ -35,6 +35,7 @@ applyServiceTranslations(document, language);
 canvas?.setAttribute("aria-label", translateService(language, "canvasLabel"));
 if (serviceEmbed.embedded) {
   document.body.classList.add("is-embedded");
+  document.documentElement.classList.add("is-embedded");
   document.title = translateService(language, "embedTitle") + " · VEYROST";
   const title = byId("page-title");
   const subtitle = document.querySelector(".scene-intro .subtitle");
@@ -309,6 +310,7 @@ function handleKeydown(event) {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const target = event.target;
   if (target?.matches?.("button,input,select,textarea,a,[contenteditable=true]")) return;
+  if (serviceEmbed.embedded && world?.getSnapshot()?.completed) return;
   if (event.code === "Space") {
     event.preventDefault();
     const state = world?.getSnapshot();
@@ -317,7 +319,7 @@ function handleKeydown(event) {
     else if (state.time > 0 && !state.completed) world.sequence.resume();
     else world.sequence.play();
     refreshUi();
-  } else if (event.key.toLowerCase() === "r") {
+  } else if (!serviceEmbed.embedded && event.key.toLowerCase() === "r") {
     world?.sequence.reset();
     refreshUi();
   }
