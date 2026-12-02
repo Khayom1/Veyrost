@@ -19,7 +19,10 @@ test("shared localization module exports all three dictionaries and the homepage
   for (const key of [
     "04 / PRINCIPLES",
     "Short operating principles that guide product decisions across the VEYROST ecosystem.",
-    "VIEW ALL ENGINEERING PRINCIPLES ↗"
+    "VIEW ALL ENGINEERING PRINCIPLES ↗",
+    "05 / OPEN-SOURCE HELP",
+    "Have a concrete need?",
+    "OPEN REQUEST FORM ↗"
   ]) {
     assert.ok(Object.hasOwn(dictionaries.ru, key), "missing Russian homepage Principles translation: " + key);
     assert.ok(Object.hasOwn(dictionaries.tj, key), "missing Tajik homepage Principles translation: " + key);
