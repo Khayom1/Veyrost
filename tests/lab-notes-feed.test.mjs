@@ -69,18 +69,28 @@ test("every Lab Note article advertises and visibly links to its locale-specific
     for (const [locale, route] of Object.entries(group)) {
       const config = feedByLocale[locale];
       assert.ok(config, route + ": supported feed locale");
-      const html = await readFile(resolve(ROOT, route.replace(/^\\/+/, "")), "utf8");
-      const head = html.match(/<head\\b[^>]*>[\\s\\S]*?<\\/head\\s*>/i)?.[0] || "";
-      const discoveryLinks = [...head.matchAll(/<link\\b[^>]*type=["']application\\/atom\\+xml["'][^>]*>/gi)];
-      assert.equal(discoveryLinks.length, 1, route + ": exactly one Atom autodiscovery link");
+      const html = await readFile(resolve(ROOT, route.slice(1)), "utf8");
+      const headStart = html.indexOf("<head");
+      const headEnd = html.indexOf("</head>", headStart);
+      assert.ok(headStart >= 0 && headEnd >= 0, route + ": complete head element");
+      const head = html.slice(headStart, headEnd + 7);
+      const atomTypeCount = head.split('type="application/atom+xml"').length - 1;
+      assert.equal(atomTypeCount, 1, route + ": exactly one Atom autodiscovery link");
       const expectedHead = '<link rel="alternate" type="application/atom+xml" title="' + escapeXml(config.title) + '" href="' + ORIGIN + "/" + config.file + '">';
       assert.ok(head.includes(expectedHead), route + ": matching Atom autodiscovery target");
 
-      const feedNavs = [...html.matchAll(/<nav class="article-language-links article-feed-subscribe" aria-label="([^"]+)">([\\s\\S]*?)<\\/nav>/g)];
-      assert.equal(feedNavs.length, 1, route + ": exactly one visible subscription action");
-      assert.equal(feedNavs[0][1], config.aria, route + ": localized accessible label");
+      const navMarker = '<nav class="article-language-links article-feed-subscribe" aria-label="';
+      const navCount = html.split(navMarker).length - 1;
+      assert.equal(navCount, 1, route + ": exactly one visible subscription action");
+      const navStart = html.indexOf(navMarker);
+      const navEnd = html.indexOf("</nav>", navStart);
+      assert.ok(navEnd >= 0, route + ": subscription navigation closes");
+      const feedNav = html.slice(navStart, navEnd + 6);
+      const ariaStart = navStart + navMarker.length;
+      const ariaEnd = html.indexOf('">', ariaStart);
+      assert.equal(html.slice(ariaStart, ariaEnd), config.aria, route + ": localized accessible label");
       const expectedAnchor = '<a href="../' + config.file + '" rel="alternate" type="application/atom+xml" hreflang="' + config.language + '">' + config.label + "</a>";
-      assert.ok(feedNavs[0][2].includes(expectedAnchor), route + ": matching visible locale feed link");
+      assert.ok(feedNav.includes(expectedAnchor), route + ": matching visible locale feed link");
     }
   }
 });
