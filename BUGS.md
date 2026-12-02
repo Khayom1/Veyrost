@@ -216,3 +216,16 @@ No confirmed source defect remains in the audited Supabase auth/proxy/browser-ba
 - **Root cause:** The current sitemap omits localized routes that the active SEO integrity contract still requires. The precise decision—add the published routes or revise the requirement only if those pages are intentionally excluded—belongs to the active SEO owner.
 - **Ownership/blocker:** VEYROST Global Growth run 3 is still recorded `in_progress` and owns `sitemap.xml`, `scripts/seo-integrity.mjs`, and the Lab Note localization group. Bug Hunter did not edit those owned files.
 - **Next action:** Global Growth must reconcile the required locale-page inventory with sitemap locations and reciprocal hreflang sets; Bug Hunter must rerun the exact validator and close this entry only after the site-validation workflow passes.
+
+
+### DEPLOY-001 — live Research page may be serving stale content after Pages deployment
+
+- **Status:** SUSPECTED
+- **Severity:** Medium
+- **Affected route/component/file:** `/research.html`; source `research.html`; GitHub Pages/CDN propagation.
+- **Environment:** Public web reader at `https://veyrost.is-a.dev/research.html` after Pages deployment [46860923915](https://github.com/Khayom1/Veyrost/actions/runs/46860923915) for main `0e3406786c402991eeb289a8949f72f89d0cb6dd`.
+- **Reproduction/evidence:** The current main source `research.html` states that each Lab Note is available in English, Russian and Tajik and includes a `READ TAJIK` link for all four notes. The live page reader still returned the older English/Russian-only copy and links. The homepage and Spatial Lab returned current content; deployment smoke returned HTTP 200 for `/research.html`.
+- **Expected:** The live Research page body matches the committed main source and exposes the three locale links.
+- **Actual:** The web reader showed older two-language content despite a successful Pages deployment and a successful HTTP 200 smoke check.
+- **Root cause:** Unknown. A stale crawler/CDN response is possible; the available web reader is not a raw HTTP client and this is not yet confirmed as a user-visible deployment defect.
+- **Next action:** Verify the raw uncached HTTP response and cache headers from an external runner/browser after deployment; compare the served body with the main blob. Do not change cache/version strings until stale propagation is confirmed. Revalidate after VEYROST Global Growth finishes its active Research/localization work.
