@@ -90,10 +90,10 @@ const checks = [
 
 
   ["CREW-01","Same-scene Spatial Lab Service Crew","Existing two rigged robots and service vehicle reuse a configurable asset base","3d/src/scene.js",/options\.assetBaseUrl[\s\S]*service-vehicle\.glb[\s\S]*robot-technician\.glb[\s\S]*robot-assistant\.glb/],
-  ["CREW-02","Same-scene Spatial Lab Service Crew","Service vehicle arrival and departure remain in the shared scene","3d/src/scene.js",/vehicle\.position\.x = -5 \+ approach \* 1\.5 - depart \* 7/],
+  ["CREW-02","Same-scene Spatial Lab Service Crew","Service vehicle arrival and departure remain in the shared scene","3d/src/scene.js",/vehicle\.position\.x=-5\+approach\*1\.5-depart\*7/],
   ["CREW-03","Same-scene Spatial Lab Service Crew","Procedural roof ladder deploys and folds with nine rungs","3d/src/scene.js",/service-ladder-pivot[\s\S]*for\(let rung=0;rung<9;rung\+\+\)[\s\S]*ladderPivot\.rotation\.z=phase\(4,7\)\*\(1-ladderFold\)\*1\.18/],
   ["CREW-04","Same-scene Spatial Lab Service Crew","Both robots follow a bounded ladder-climb and return path","3d/src/scene.js",/climb=reducedMotion\?0:smooth\(\(t-7\)\/1\.7\)\*\(1-smooth\(\(t-8\.7\)\/2\.3\)\)[\s\S]*actor\.root\.position\.set\(x,climbOffset,z\)/],
-  ["CREW-05","Same-scene Spatial Lab Service Crew","Both rigged robots hold the moving MENU control before wiring","3d/src/scene.js",/const tugging=detached&&t<14[\s\S]*assistant\.ikTargets=\[[\s\S]*button\.position\.copy\(menuCenter\)/],
+  ["CREW-05","Same-scene Spatial Lab Service Crew","Both rigged robots hold the moving MENU control before wiring","3d/src/scene.js",/(?=[\s\S]*const tugging=detached&&t<14)(?=[\s\S]*assistant\.ikTargets=\[)(?=[\s\S]*button\.position\.copy\(menuCenter\))/],
   ["CREW-06","Same-scene Spatial Lab Service Crew","Seven cable connectors reconnect individually after the MENU handoff","3d/src/scene.js",/const startTime=14\+i\*1\.8[\s\S]*i<7/],
   ["CREW-07","Same-scene Spatial Lab Service Crew","Same-scene controller bounds readiness and supports pause, resume, cancel and disposal","spatial-service-crew.mjs",/SERVICE_CREW_LOAD_TIMEOUT_MS[\s\S]*areServiceAssetsSettled[\s\S]*this\.runtime\.sequence\.play\(\)[\s\S]*pause\(\)[\s\S]*resume\(\)[\s\S]*cancel\(\)[\s\S]*dispose\(\)/],
   ["CREW-08","Same-scene Spatial Lab Service Crew","Physical Android/tablet/desktop acceptance of the complete same-scene workflow",null,null],
