@@ -49,6 +49,11 @@ test("spatial route exposes device diagnostics and its manual check control", ()
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/spatial.html", html, counts).length, 5);
 });
 
+test("3D service route publishes its accessible controls and return path", () => {
+  const html = page('THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" BACK TO SPATIAL LAB');
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/3d/", html, counts).length, 8);
+});
+
 test("localized founder profiles retain canonical and reciprocal language links", () => {
   for (const route of ["/person.html", "/person-ru.html"]) {
     const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="x-default"`, "<!DOCTYPE html>");

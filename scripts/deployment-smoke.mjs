@@ -45,6 +45,13 @@ export function validatePublishedPage(url, html, counts) {
     requireText("DEVICE CHECK");
     requireText("DEVICE READINESS");
     requireText("RUN CHECKS");
+  } else if (pathname === "/3d/") {
+    requireText("THE SERVICE CREW");
+    requireText('id="scene"');
+    requireText('id="service-controls"');
+    requireText('id="play"');
+    requireText('id="reduced-motion"');
+    requireText("BACK TO SPATIAL LAB");
   } else if (pathname === "/person.html" || pathname === "/person-ru.html") {
     const canonical = `href="https://veyrost.is-a.dev${pathname}"`;
     requireText('rel="canonical"');
@@ -133,6 +140,7 @@ export async function verifySite({
     "/projects.html",
     "/studio.html",
     "/spatial.html",
+    "/3d/",
     "/person.html",
     "/person-ru.html"
   ];
