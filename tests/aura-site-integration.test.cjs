@@ -169,3 +169,11 @@ test("menu repair sequence honors the operating-system reduced-motion preference
   const motionPreferences = fs.readFileSync("assets/motion-preferences.mjs", "utf8");
   assert.ok(motionPreferences.includes("prefers-reduced-motion: reduce"));
 });
+
+
+test("Escape closes an open navigation and restores focus to its trigger", () => {
+  assert.match(site, /const closeMobileMenu=\\(\\{restoreFocus=false\\}=\\{\\}\\)=>\\{/);
+  assert.match(site, /const wasOpen=Boolean\\(mobile\\?\\.classList\\.contains\\("open"\\)\\)/);
+  assert.match(site, /if\\(restoreFocus&&wasOpen\\)menu\\?\\.focus\\(\\)/);
+  assert.match(site, /if\\(event\\.key==="Escape"\\)closeMobileMenu\\(\\{restoreFocus:true\\}\\)/);
+});

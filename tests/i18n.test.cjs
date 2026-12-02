@@ -101,3 +101,15 @@ test("localized repository search resolves locale data inside its renderer", () 
   assert.match(site, /const localeDictionary=dictionaries\[language\]\|\|\{\}/);
   assert.match(site, /localeDictionary\[p\.description\]/);
 });
+
+
+test("repository search has an explicit accessible name and localized label", () => {
+  const page = fs.readFileSync("projects.html", "utf8");
+  const input = page.match(/<input\\b[^>]*id="project-search"[^>]*>/);
+  assert.ok(input, "project search input must exist");
+  assert.match(input[0], /aria-label="Search repositories, features, languages…"/);
+  assert.match(fs.readFileSync("assets/veyrost-site.js", "utf8"), /\\[placeholder,\\[title,\\[aria-label,\\[data-label\\]\\]/);
+  for (const locale of ["ru", "tj"]) {
+    assert.ok(Object.hasOwn(dictionaries[locale], "Search repositories, features, languages…"), locale + " search label translation");
+  }
+});

@@ -15,11 +15,13 @@ const toast = (message) => {
 // Shared animated navigation: one vertical dropdown across all breakpoints.
 const menu=$("#menu-toggle");
 const mobile=$("#mobile-nav");
-const closeMobileMenu=()=>{
+const closeMobileMenu=({restoreFocus=false}={})=>{
+  const wasOpen=Boolean(mobile?.classList.contains("open"));
   mobile?.classList.remove("open");
   mobile?.setAttribute("aria-hidden","true");
   menu?.setAttribute("aria-expanded","false");
   menu?.setAttribute("aria-label","Open navigation");
+  if(restoreFocus&&wasOpen)menu?.focus();
 };
 menu?.addEventListener("click",(event)=>{
   if(menu.dataset.detached==="true"||document.documentElement.classList.contains("veyrost-layout-editing")){
@@ -32,7 +34,7 @@ menu?.addEventListener("click",(event)=>{
   menu.setAttribute("aria-label",open?"Close navigation":"Open navigation");
 });
 $$("[data-close-menu]").forEach(link=>link.addEventListener("click",closeMobileMenu));
-document.addEventListener("keydown",event=>{if(event.key==="Escape")closeMobileMenu()});
+document.addEventListener("keydown",event=>{if(event.key==="Escape")closeMobileMenu({restoreFocus:true})});
 document.addEventListener("click",event=>{
   if(!mobile?.classList.contains("open"))return;
   if(event.target?.closest?.("#mobile-nav,#menu-toggle"))return;
