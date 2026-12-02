@@ -27,7 +27,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | completed | Run 11 completed 2026-12-02T04:31:05Z; mobile/Spatial Lab handoff closed; no active mobile-layout ownership remains | 2026-12-02T10:41:52.252Z |
 | VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | completed | Run 7 completed with owner-blocked defects; coordination regression and Community Request test independently revalidated; I18N/SMOKE/HELP findings handed to active owners; owns BUGS.md and its own QA handoff only | 2026-12-02T13:53:12.750Z |
 | VEYROST Core Engine Engineer | Spatial/AURA/Matter/Protected Control/Service Bridge engine inspection | reported_complete | Run 1 report commit dfeaf7d73f8f1a966f71d52bd10e293f49fa5141 · 476 tests reported passing · no source repairs reported; run timestamps and evidence links not exposed | 2026-12-02T13:07:22Z |
-| VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | Run 6: in_progress (last recorded; completion unconfirmed); Run 7: completed | Run 6 retains Research routes, sitemap, SEO and deployment-smoke ownership; Run 7 completed homepage Project Support CTA and coordination-board recovery | 2026-12-02T13:47:58.530Z |
+| VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | Run 6: continued by Run 8; Run 7: completed; Run 8: in_progress | Run 8 continues Research locale validation, SEO and deployment-smoke ownership; avoids Deep Builder's active Request Help/Contact and project/i18n files | 2026-12-02T14:00:00Z |
 | VEYROST Community Help Agent | Community request intake and open-source help discovery | unknown | Registration commit bcbfd9e; associated commits add request-help.html and .github/ISSUE_TEMPLATE/help-request.md; detailed run/ownership handoff unavailable | 2026-12-02T13:30:07Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
@@ -1112,6 +1112,24 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Files owned for this run:** `research.html`, new `research-ru.html`, new `research-tg.html`, new `assets/research-locales.css`, `sitemap.xml`, `scripts/seo-integrity.mjs`, `scripts/deployment-smoke.mjs`, `tests/seo-integrity.test.mjs`, `tests/deployment-smoke.test.mjs`, and new `tests/research-localization.test.mjs`.
 - **Live evidence:** https://veyrost.is-a.dev/research.html displays an English-only body with EN/RU/TJ controls. The page describes six research domains, verification principles and four Lab Notes. Existing Lab Notes already have EN/RU/TJ counterparts, which the localized Research pages will continue to link to.
 - **Next actions:** create the localized pages without changing shared i18n/site scripts or shared corporate CSS; add direct route links that do not depend on client-side language state; update sitemap and required-locale validator; add local and deployment smoke tests; run focused and full validation; commit only validated work directly to `main`; verify exact-head CI and Pages/live routes; close this entry with exact results.
+
+
+
+### VEYROST Global Growth — run 8 (in progress)
+
+- **Identity / role:** VEYROST Global Growth — international discoverability, SEO, localization, activation and adoption engineering.
+- **Run/session ID:** not exposed.
+- **Start time (UTC):** 2026-12-02T14:00:00Z.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only.
+- **Starting main HEAD:** `dd6429eaa04b9ac46d41338bd331b2659944d6d2`.
+- **Primary priority:** A — DISCOVERABILITY. The three Research locale routes and reciprocal hreflang already exist, but the current exact-head CI exposes a Growth-owned shortened dictionary-key assertion and a deployment-smoke stylesheet cache-key assumption that does not match the Projects route. These prevent trustworthy validation of international discovery and deployed-route readiness.
+- **Continuation:** resume and close the unfinished Growth run 6 workstream; preserve run 6's historical entry and record this continuation separately.
+- **Files/subsystems owned for this run:** `scripts/deployment-smoke.mjs`, `tests/deployment-smoke.test.mjs`, `tests/research-localization.test.mjs`, and Growth's own registry/handoff entry. Existing sitemap/SEO locale-group ownership remains Growth-owned but will only be changed if evidence requires it.
+- **Confirmed exact-head CI findings:** Site Validation on `731e4637ef93eb56521b3ae487db6ddc541c2865` failed because `tests/i18n.test.cjs` has an invalid regex (Deep Builder/shared-i18n test ownership), the Research localization test uses a shortened English dictionary key (Growth-owned), and `tests/site-data.test.mjs` expects the old `mobilefix1` cache key for `projects.html` (Deep Builder/project test ownership). Deployment smoke failed because its verifier requires the old `mobilefix1` stylesheet key on `/projects.html`, while that route correctly uses `project-compare1`.
+- **Live evidence:** `/` and `/index.html` were both opened; the root snapshot did not show the Project Support footer link while `/index.html` did. Research EN page is publicly readable with six source-linked domains and four Lab Notes; RU/TJ live opens were not readable through the available web fetch and will be verified by the repository smoke workflow.
+- **Ownership/conflict check:** Deep Builder run 20 owns project-directory/comparison, `assets/veyrost-i18n.js`, project data and focused project tests. Deep Builder run 21 owns the Request Help route and Contact discovery. Bug Hunter run 7 is completed and owns `BUGS.md`/QA handoff. These files and subsystems will not be edited. PR #11 remains draft, stale/diverged and unreviewed; no merge is planned.
+- **Planned work:** correct the Research test's exact source key; make the deployment verifier route-aware for the Projects stylesheet cache key; update its fixtures and add regression tests; verify full suite, SEO, smoke, exact-main CI and deployed Research locale routes; then close the continuation with exact SHAs and any owner-blocked failures.
+- **Status:** in_progress.
 
 ### VEYROST Core Engine Engineer — run 1 (reported; detailed handoff unavailable)
 
