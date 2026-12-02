@@ -32,11 +32,15 @@ Deno.test("window limiter fails closed at capacity and never grows beyond its ca
   if (limiter.size() !== 2) throw new Error("limiter exceeded its configured capacity");
 });
 
-Deno.test("window limiter handles a backwards clock without retaining stale buckets", () => {
+Deno.test("window limiter preserves active quotas when the wall clock moves backwards", () => {
   const limiter = createWindowLimiter({ windowMs: 1_000, maxEntries: 2 });
   if (limiter.consume("a", 2_000, 1) !== "allowed") throw new Error("initial request was rejected");
-  if (limiter.consume("b", 1_000, 1) !== "allowed") throw new Error("backwards clock prevented safe reset");
-  if (limiter.size() !== 1) throw new Error("stale bucket survived clock rollback cleanup");
+  if (limiter.consume("a", 2_000, 1) !== "limited") throw new Error("active quota was not enforced");
+  if (limiter.consume("a", 1_000, 1) !== "limited") throw new Error("clock rollback reset the active quota");
+  if (limiter.size() !== 1) throw new Error("clock rollback discarded the active identity bucket");
+  if (limiter.consume("b", 1_000, 1) !== "allowed") throw new Error("another identity could not use remaining capacity");
+  if (limiter.consume("a", 2_999, 1) !== "limited") throw new Error("quota expired before a full monotonic window elapsed");
+  if (limiter.consume("a", 3_000, 1) !== "allowed") throw new Error("quota did not reset after the monotonic window elapsed");
 });
 
 Deno.test("window limiter rejects empty identity keys", () => {

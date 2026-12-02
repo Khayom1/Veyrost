@@ -29,20 +29,21 @@ export function createWindowLimiter(options: LimiterOptions = {}) {
     const normalizedKey = typeof key === "string" ? key.trim() : "";
     if (!normalizedKey) return "capacity";
 
-    const now = Number.isFinite(timestamp) ? timestamp : Date.now();
-    if (now < lastObservedTime) nextCleanupAt = now;
+    const observedTime = Number.isFinite(timestamp) ? timestamp : Date.now();
+    // Wall-clock rollback must never erase active quotas or admit a fresh window.
+    const now = Math.max(observedTime, lastObservedTime);
     lastObservedTime = now;
 
     if (now >= nextCleanupAt) {
       for (const [candidate, bucket] of buckets) {
-        if (now < bucket.startedAt || now - bucket.startedAt >= windowMs) buckets.delete(candidate);
+        if (now - bucket.startedAt >= windowMs) buckets.delete(candidate);
       }
       nextCleanupAt = now + cleanupIntervalMs;
     }
 
     const limit = Number.isSafeInteger(maximum) && maximum > 0 ? maximum : 1;
     let bucket = buckets.get(normalizedKey);
-    if (bucket && (now < bucket.startedAt || now - bucket.startedAt >= windowMs)) {
+    if (bucket && now - bucket.startedAt >= windowMs) {
       bucket = undefined;
       buckets.delete(normalizedKey);
     }
