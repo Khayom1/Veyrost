@@ -59,6 +59,7 @@
           <button id="play" class="primary" type="button" data-i18n="run">RUN SEQUENCE</button>
           <button id="pause" type="button" data-i18n="pause" disabled>PAUSE</button>
           <button id="reset" type="button" data-i18n="reset">RESET</button>
+          <button id="audio-toggle" type="button" aria-pressed="false" data-i18n="audioEnable">ENABLE AUDIO</button>
 
           <label class="quality-control" for="quality">
             <span data-i18n="quality">RENDER QUALITY</span>
@@ -77,6 +78,8 @@
         </div>
 
         <p id="notice" class="notice" role="status" aria-live="polite">Loading service assets…</p>
+        <p id="audio-status" class="audio-status" role="status" aria-live="polite" data-i18n="audioMutedNotice">Audio is muted. Enable it to hear optional dialogue and spatial effects.</p>
+        <p id="dialogue-caption" class="dialogue-caption" role="status" aria-live="polite" data-i18n="dialogueReady">Robot dialogue captions will appear here.</p>
         <p id="error-message" class="error-message" role="alert" hidden></p>
       </section>
     </div>

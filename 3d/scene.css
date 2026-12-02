@@ -226,3 +226,37 @@ body.is-embedded .route-links{display:none}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+
+/* Audio is opt-in; captions remain visible when speech synthesis is unavailable. */
+.controls button#audio-toggle[aria-pressed="true"] {
+  border-color: rgba(117, 230, 244, .72);
+  background: rgba(22, 75, 85, .94);
+  color: #dffcff;
+}
+.audio-status {
+  margin: 7px 2px 0;
+  color: var(--muted);
+  font: 9px/1.45 ui-monospace, monospace;
+}
+.dialogue-caption {
+  min-height: 34px;
+  margin: 7px 2px 0;
+  padding: 8px 11px;
+  border-left: 2px solid var(--cyan);
+  border-radius: 7px;
+  background: rgba(9, 24, 39, .78);
+  color: #e2f1ff;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+body.is-embedded .audio-status,
+body.is-embedded .dialogue-caption {
+  margin-top: 5px;
+  font-size: 9px;
+}
+@media (max-width: 760px) {
+  .audio-status { font-size: 8px; }
+  .dialogue-caption { min-height: 32px; padding: 7px 9px; font-size: 10px; }
+}
