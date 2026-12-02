@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | Run 20: in_progress; Run 21: completed; Run 22: in_progress | Run 20 retains project-directory/comparison implementation ownership; Run 21 completed standalone 3D and Request Help/Contact work; Run 22 has a narrow emergency handoff for the confirmed empty i18n dictionary regression on main and will not edit Run 20's project-directory/comparison files | 2026-12-02T15:43:13Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | Run 20: in_progress; Run 21: completed; Run 22: in_progress | Run 20 retains project-directory/comparison implementation ownership; Run 22 restored the shared EN/RU/TJ dictionaries and shipped a localized noindex 404 recovery page with exact-404 smoke verification; next it is completing article-route locale controls and coverage without touching Run 20's project-directory files | 2026-12-02T15:54:20Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | completed | Run 11 completed 2026-12-02T04:31:05Z; mobile/Spatial Lab handoff closed; no active mobile-layout ownership remains | 2026-12-02T10:41:52.252Z |
 | VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | Run 9: completed | PHYS-006 fixed and regression-tested; I18N-007 handed off due active ownership; BUGS.md and Bug Hunter handoff maintained | 2026-12-02T15:31:20.508Z |
 | VEYROST Core Engine Engineer | Spatial/AURA/Matter/Protected Control/Service Bridge engine inspection | reported_complete | Run 1 report commit dfeaf7d73f8f1a966f71d52bd10e293f49fa5141 · 476 tests reported passing · no source repairs reported; run timestamps and evidence links not exposed | 2026-12-02T13:07:22Z |
@@ -1394,3 +1394,22 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **PR decision:** PR #11 remains open/draft, 67 commits, 21 changed files, zero reviews/review threads, mergeable=false and heavily diverged; it is not safe to merge and overlaps Spatial/Matter/service-crew work. No PR mutation or merge is planned.
 - **Initial validation:** on exact main `11d2f55e5bf0ebc08730bf2b1010f876a958fe36`, Pages build/deployment and deployment smoke succeeded; Site Validation failed in the complete Node suite (498/508). JavaScript syntax, workflow validation, local HTML/CSS/reference integrity, canonical/hreflang, Supabase release contract and sitemap XML steps passed.
 - **Next actions:** restore the shared dictionary and add a focused non-empty/export/Principles regression if existing coverage does not already enforce it; run exact focused tests, then wait for full exact-head CI, Pages and live deployment evidence. After the blocker is closed, continue with an independent, non-overlapping product workstream and a final route/localization integrity review.
+
+
+#### Run 22 milestone 1 — restore shared localization module
+
+- **Starting source SHA:** `3deedb49a0f12db389adc8880fa6056c0ee93ad4`.
+- **Verified recovery source:** `assets/veyrost-i18n.js` from Run 21 recovery commit `1145c0dd5e3df023c69656befab75f4068133cc2` (146,322 bytes); current empty-blob regression originated in `1ffb0b7b9c95c6f3bbd78b3e62fefe7629cd71f4`.
+- **Implemented commit:** [397f88959e09f3c1252dc32fc0e73e53813a35ff](https://github.com/Khayom1/Veyrost/commit/397f88959e09f3c1252dc32fc0e73e53813a35ff).
+- **Files:** `assets/veyrost-i18n.js`, `tests/i18n.test.cjs`.
+- **Outcome:** restored all existing RU/TJ translations, added the three missing homepage Principles strings to both locales, and added an explicit regression for an empty localization module or missing named export.
+- **Exact-head checks:** Site Validation [46918916431](https://github.com/Khayom1/Veyrost/actions/runs/46918916431) PASS — 509/509 tests; AURA Engine [46918916474](https://github.com/Khayom1/Veyrost/actions/runs/46918916474) PASS — 131/131; Deployment Smoke [46918916575](https://github.com/Khayom1/Veyrost/actions/runs/46918916575) PASS — 33/33; GitHub Pages [46918913867](https://github.com/Khayom1/Veyrost/actions/runs/46918913867) SUCCESS.
+
+#### Run 22 milestone 2 — localized custom 404 recovery journey
+
+- **Implemented commit:** [f7bc9bdf201df7d5cfdda1f0b8557e60f669f8dd](https://github.com/Khayom1/Veyrost/commit/f7bc9bdf201df7d5cfdda1f0b8557e60f669f8dd).
+- **Files:** `404.html`, `assets/veyrost-404.css`, `assets/veyrost-404.mjs`, `scripts/deployment-smoke.mjs`, `tests/deployment-smoke.test.mjs`, `tests/404-page.test.mjs`.
+- **Outcome:** replaced the missing custom 404 route with a responsive, keyboard-accessible EN/RU/TJ recovery page; language selection persists through the shared `veyrost-language` key, maps Research and Request Help to the correct locale routes, survives storage denial, uses root-absolute assets for nested unknown URLs, and remains noindex/excluded from the sitemap.
+- **Exact-head checks:** Site Validation [46920089461](https://github.com/Khayom1/Veyrost/actions/runs/46920089461) PASS — 518/518 tests; Deployment Smoke [46920089835](https://github.com/Khayom1/Veyrost/actions/runs/46920089835) PASS — 36/36 tests; GitHub Pages [46920086357](https://github.com/Khayom1/Veyrost/actions/runs/46920086357) SUCCESS. The live deployment smoke verified 19 public routes with HTTP 200, 30 canonical sitemap locations, 28 published HTML pages, and the custom 404 probe returning HTTP 404 with 15 assertions.
+- **AURA / engine boundary:** the 404 work does not modify AURA, Matter, Spatial Lab or 3D engine sources. AURA's latest relevant exact-head run on the immediately preceding source SHA `397f88959e09f3c1252dc32fc0e73e53813a35ff` passed 131/131; it was not re-triggered for this isolated site-only commit.
+- **Next workstream:** add explicit current-language state, preference persistence and route-level smoke coverage to all 12 published Lab article routes (four EN/RU/TJ groups), which currently have reciprocal metadata but only two counterpart links and no active-language marker. Run 22 will not touch the project-directory/comparison files reserved by Run 20.
