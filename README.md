@@ -83,7 +83,9 @@ VEYROST is an independent, early-stage technology initiative. SkillGuard and VEY
 - **Matter checks** run focused engine and protected-control tests, Supabase Edge Function tests with Deno, and Python generator safety tests. They also remain active on every pull request to `main`, while push runs are path-filtered.
 - **3D checks** validate the service simulation, regenerate the three committed GLB models deterministically, compare the generated files byte-for-byte, and verify that each compressed GLB expands to its committed raw model.
 - **Deployment smoke tests** run after main-branch pushes. They check canonical page content, first-party stylesheet/script/media responses and MIME types, same-origin redirects, all six raw/compressed 3D model transports, sitemap coverage and published HTML locations, and the public crawler policy in `robots.txt`.
-- Workflows use read-only repository permissions, cancel superseded runs on the same ref, and set explicit job timeouts. Third-party assets are not fetched by the first-party deployment verifier.
+- **Workflow validation** runs checksum-verified actionlint across every repository workflow. Official checkout, setup-node, setup-python and Deno actions use their current Node 24-compatible releases; project test runtimes remain explicitly versioned.
+- **Supabase Edge Functions production deploy** is manual-only and main-only. It requires a protected GitHub `production` environment, reviewer approval, and the `SUPABASE_ACCESS_TOKEN` environment secret. A source/config/test preflight runs before the pinned Supabase CLI deploys only `veyrost-auth` and `veyrost-proxy`. Provider keys remain in Supabase, never in GitHub Actions. See [Supabase deployment](supabase/DEPLOYMENT.md) and the [production release checklist](supabase/RELEASE-CHECKLIST.md).
+- Workflows use read-only repository permissions, cancel superseded non-production runs on the same ref, and set explicit job timeouts. The Supabase production deployment intentionally does not cancel an in-progress deployment. Third-party assets are not fetched by the first-party deployment verifier.
 
 ## Official links
 
