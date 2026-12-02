@@ -2,7 +2,7 @@
 
 **Route:** https://veyrost.is-a.dev/3d/  
 **Status:** experimental browser simulation  
-**Scope:** a standalone service sequence that is also launched from the Spatial Lab protected-control repair dialog; the two existing technical robots and MENU repair concept are reused.
+**Scope:** a standalone service sequence whose scene factory and assets are also reused by Spatial Lab's in-renderer protected-control repair flow.
 
 ## What the scene demonstrates
 
@@ -17,9 +17,19 @@ A deterministic 46-second sequence coordinates:
 8. Boarding and door closure.
 9. Vehicle departure.
 
-The sequence is a scripted simulation. In Spatial Lab it is embedded in a same-origin dialog; the parent restores detached protected controls only after receiving a verified completion message. The 3D scene remains a separate iframe renderer rather than sharing the Spatial Lab canvas.
+The sequence is a scripted simulation. Spatial Lab imports the shared scene factory and mounts the same vehicle and two rigged robots into its existing Three.js scene graph and WebGL renderer; it does not embed this page in an iframe. Spatial Lab restores detached protected controls only after the same-scene sequence completes and the parent repair preflight succeeds. The optional message bridge remains available for other hosts that explicitly embed the standalone route.
 
 ## Architecture
+
+## Spatial Lab integration
+
+- `3d/src/scene.js` exports the reusable `createServiceScene` factory. Spatial Lab dynamically imports it, passes the existing `3d/assets/` base URL and mounts the returned scene into its current `THREE.Scene`.
+- The same service vehicle, `robot-technician.glb`, `robot-assistant.glb`, animation clips and seven-cable choreography are used. Spatial Lab does not create a duplicate robot set or embed the standalone `/3d/` page.
+- `spatial-service-crew.mjs` owns the parent-scene lifecycle: asset readiness, loading/fallback states, pause/resume, cancel/restart, responsive placement and disposal. The parent enforces a 30-second readiness timeout in addition to the individual bounded asset requests.
+- A maintenance lock blocks mouse, touch and AURA manipulation while the technicians repair the detached MENU control. The parent restores protected controls only after the sequence completes and all repair records pass preflight; cancellation, timeout and runtime failure leave detached controls detached.
+- The dialog exposes localized progress and captions, keyboard focus containment, background inert state and mobile safe-area layout. Reduced-motion settings propagate into the shared scene.
+- The versioned `service-bridge.mjs` adapter remains for explicitly configured standalone embedding hosts. Spatial Lab uses direct in-process state and does not send or wait for bridge messages.
+
 
 | Path | Responsibility |
 | --- | --- |
@@ -28,7 +38,7 @@ The sequence is a scripted simulation. In Spatial Lab it is embedded in a same-o
 | src/main.js | Three.js bootstrap, renderer lifecycle, quality, input and recovery |
 | src/scene.js | Procedural scene, robot/vehicle binding, cable and animation updates |
 | src/asset-loader.mjs | Timeout-bounded gzip/raw transport, streaming byte limits, decompression and GLTF parsing |
-| ../service-bridge.mjs | Versioned same-origin READY/COMPLETE/FAILED message contract |
+| ../service-bridge.mjs | Optional versioned same-origin READY/COMPLETE/FAILED contract for explicitly configured standalone embedding; not used by Spatial Lab |
 | src/sequence-contract.mjs | Timeline stages, cable progress and playback state machine |
 | src/ik.mjs | Bounded two-bone inverse-kinematics solver |
 | src/quality.mjs | Device-aware quality choice and sustained frame-time governor |
@@ -61,7 +71,7 @@ The CI workflow compares generated raw GLB files and verifies that each committe
 
 ## Controls and accessibility
 
-- Run / Pause / Resume / Reset: native buttons with disabled states; Pause changes to Resume when the sequence is paused.
+- Run / Pause / Resume / Reset: native buttons with disabled states; Pause changes to Resume when the sequence is paused. Optional standalone embed mode hides Run and Reset; Spatial Lab uses direct scene-factory integration instead of embedding this page.
 - Space: run, pause or resume the standalone sequence.
 - R: reset the standalone sequence. Embedded repair mode hides Run and Reset and cannot replay a completed repair.
 - Quality: Auto, Cinematic, Balanced or Low Power.
@@ -86,10 +96,10 @@ The route reuses veyrost-language and stores only quality/reduced-motion prefere
 - If a matching installed voice is unavailable, captions remain available and no unrelated-language voice is substituted.
 - Web Speech output cannot be connected to the Web Audio HRTF graph; only robot signal tones and mechanical effects are spatialized.
 - No diagnostic results, device fingerprint or interaction telemetry is sent to a backend.
-- Embedded mode uses a short-lived URL token and same-origin postMessage handshake; the parent also verifies the iframe window, origin, target and protocol version.
+- The optional standalone embed adapter uses a short-lived URL token and same-origin postMessage handshake; its host verifies the iframe window, origin, target and protocol version. Spatial Lab does not use this adapter.
 - Three.js 0.180.0 is loaded from jsDelivr. If the CDN is unavailable, the route displays a recovery message and links back to Spatial Lab.
 - Automated tests validate source contracts, model structure and deterministic behavior. They do not certify sustained 30 FPS, WebGL restoration or visual fidelity on every Android phone.
-- This route is not an Android application. The protected MENU lifecycle is now connected at route level through a verified iframe completion gate; the simulation does not yet share the Spatial Lab renderer or a same-scene physics state machine.
+- This route is not an Android application. Spatial Lab reuses the scene factory and GLB assets in its own renderer, with a direct same-scene repair lifecycle; physical-device acceptance and sustained-performance testing remain outstanding.
 
 ## Validation
 
