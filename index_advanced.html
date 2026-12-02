@@ -2642,8 +2642,9 @@ throw githubUserOAuthRequired();
 throw githubUserOAuthRequired();
 throw githubUserOAuthRequired();
 if (!window.VeyrostBackend.isAuthenticated()) {
-throw githubUserOAuthRequired();
+throw notConfiguredError("Аввал бо ҳисоби Supabase ворид шавед.");
 }
+throw githubUserOAuthRequired();
 
 const r = await httpJson(
 `${GH_BASE}/user/repos?per_page=100&sort=updated`,

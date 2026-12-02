@@ -28,7 +28,13 @@ Supabase supplies SUPABASE_URL and SUPABASE_PUBLISHABLE_KEYS automatically; the 
 6. Deploy the proxy with JWT validation enabled: supabase functions deploy veyrost-proxy.
 7. Confirm both functions are deployed and test sign-up/sign-in, proxy health, DeepSeek, SiliconFlow, GitHub, Google Search and Jina Reader.
 
-veyrost-proxy validates the user role and subject again inside the handler. Its in-memory rate limit is per Edge Function isolate, so it is a best-effort abuse control, not a global quota system. Provider-side limits and Supabase platform limits remain necessary.
+veyrost-proxy validates the user role and subject again inside the handler. Request bodies are bounded while streaming (16 KiB for auth bootstrap; 1 MiB for the proxy), and each Edge Function isolate uses a bounded 10,000-identity rate-limit map with expiry cleanup. Auth allows eight requests per minute per observed client IP; the proxy defaults to 90 requests per minute per authenticated subject. These are per-isolate abuse controls, not global quotas; provider-side limits and Supabase platform limits remain necessary. When the limiter reaches its memory cap it fails closed with HTTP 503 rather than evicting active identities and silently bypassing limits.
+
+## GitHub access boundary
+
+The proxy intentionally supports **public repository reads only**. It does not read or forward a shared `GITHUB_TOKEN`, does not expose `/user/repos`, and rejects all GitHub write/delete methods. This prevents one Supabase-authenticated user from using a server-wide credential to read private repositories or mutate repositories on behalf of every other user. The advanced workspace labels these actions as unavailable until a real per-user GitHub OAuth flow is implemented.
+
+If a legacy `GITHUB_TOKEN` was previously configured in Supabase Edge Function Secrets, remove it from the Supabase Dashboard: the current code no longer reads it. Do not replace it with another shared personal token.
 
 ## Browser behavior
 

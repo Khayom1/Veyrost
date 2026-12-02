@@ -88,6 +88,9 @@ test("deployment guide documents secrets without embedding their values", () => 
   assert.match(guide, /DEEPSEEK_API_KEY/);
   assert.match(guide, /SILICONFLOW_API_KEY/);
   assert.doesNotMatch(guide, /GITHUB_TOKEN/);
+  assert.match(guide, /16 KiB/);
+  assert.match(guide, /1 MiB/);
+  assert.match(guide, /per-user GitHub OAuth/);
   assert.match(guide, /GOOGLE_API_KEY/);
   assert.match(guide, /supabase secrets set/);
   assert.doesNotMatch(guide, /sk-[A-Za-z0-9_-]{12,}/);
@@ -98,6 +101,8 @@ test("GitHub private and mutation tools require user-scoped OAuth rather than th
   assert.match(proxy, /github_user_oauth_required/);
   assert.doesNotMatch(proxy, /env\.get\("GITHUB_TOKEN"\)/);
   assert.match(html, /function githubUserOAuthRequired/);
+  assert.match(html, /throw githubUserOAuthRequired\(\);/);
+  assert.match(html, /public-read-only/);
   assert.match(html, /throw githubUserOAuthRequired\(\)/);
   assert.match(html, /public-read-only/);
   assert.match(html, /per-user GitHub OAuth/);
