@@ -73,7 +73,7 @@ VEYROST is an independent, early-stage technology initiative. SkillGuard and VEY
 
 ## Interactive engineering experiences
 
-- **[3D Service Simulation](https://veyrost.is-a.dev/3d/)** — a separate 46-second 3D service sequence with two rigged technical robots, seven cable connections, a service vehicle, mobile quality controls and EN/RU/TJ labels. It is an experimental browser experience, not an Android-certified product.
+- **[3D Service Simulation](https://veyrost.is-a.dev/3d/)** — a separate 46-second 3D service sequence with two rigged technical robots, seven cable connections, a service vehicle, mobile quality controls, localized robot dialogue, always-visible captions and opt-in spatial sound effects. Device speech voices are optional; the experience remains usable without them. It is an experimental browser experience, not an Android-certified product.
 - **[Spatial Lab](https://veyrost.is-a.dev/spatial.html)** — the existing interactive 3D workspace with AURA hand interaction and protected navigation controls. It remains a separate route and is not replaced by the service simulation.
 
 ## Official links

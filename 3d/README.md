@@ -33,6 +33,9 @@ The sequence is a scripted simulation. In Spatial Lab it is embedded in a same-o
 | src/ik.mjs | Bounded two-bone inverse-kinematics solver |
 | src/quality.mjs | Device-aware quality choice and sustained frame-time governor |
 | src/i18n.mjs | EN/RU/TJ strings and safe local language preference |
+| src/dialogue.mjs | Nine-stage localized robot dialogue, actor identity and emotion state |
+| src/audio-timeline.mjs | Deterministic mechanical and character cue schedule aligned to the service timeline |
+| src/spatial-audio.mjs | Opt-in Web Audio HRTF effects and optional device speech-synthesis adapter |
 | assets/ | Raw GLB models and gzip transport copies |
 | tools/generate_assets.py | Reproducible model generator with no third-party Python packages |
 
@@ -63,6 +66,11 @@ The CI workflow compares generated raw GLB files and verifies that each committe
 - R: reset the standalone sequence. Embedded repair mode hides Run and Reset and cannot replay a completed repair.
 - Quality: Auto, Cinematic, Balanced or Low Power.
 - Reduced Motion: snaps travel and cable transitions to stage boundaries while preserving the sequence.
+- Audio: muted by default; the native Enable Audio / Mute Audio button is the only activation path. The embedded repair can auto-start its animation without auto-starting sound.
+- Dialogue captions are always visible and use a polite live region. Each of the nine stages has EN/RU/TJ text, a speaker role and an emotion state.
+- Browser speech synthesis is optional. It is used only when the device exposes a voice matching the selected language; a missing Tajik voice does not fall back to Russian or English.
+- Character acknowledgement tones and mechanical effects use HRTF spatial panning. SpeechSynthesis output itself is not routed through Web Audio and remains non-spatial.
+- A deterministic 19-event schedule aligns vehicle, door, footstep, tool, cable and MENU sounds with the service sequence. Pause, reset, page visibility and disposal stop or reset the audio lifecycle.
 - A visible-on-focus skip link moves keyboard users to the control panel.
 - The canvas has a descriptive accessible name; stage changes use a polite status region and progress uses a native progress element.
 - Touch targets are at least 44 px and the HUD accounts for mobile safe areas.
@@ -73,7 +81,10 @@ The route reuses veyrost-language and stores only quality/reduced-motion prefere
 
 ## Privacy and limitations
 
-- No camera or microphone permission is requested.
+- No camera or microphone permission is requested. Audio playback is opt-in and uses no microphone input.
+- VEYROST does not send dialogue text to an external TTS API or require an API key. Browser SpeechSynthesis may use a system voice provider; any provider networking is controlled by the browser/OS.
+- If a matching installed voice is unavailable, captions remain available and no unrelated-language voice is substituted.
+- Web Speech output cannot be connected to the Web Audio HRTF graph; only robot signal tones and mechanical effects are spatialized.
 - No diagnostic results, device fingerprint or interaction telemetry is sent to a backend.
 - Embedded mode uses a short-lived URL token and same-origin postMessage handshake; the parent also verifies the iframe window, origin, target and protocol version.
 - Three.js 0.180.0 is loaded from jsDelivr. If the CDN is unavailable, the route displays a recovery message and links back to Spatial Lab.
