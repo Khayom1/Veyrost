@@ -23,8 +23,8 @@ function fixture() {
     'Deno.test("GitHub proxy rejects account-private listings and every mutation method");',
     'Deno.test("GitHub proxy denies sensitive repository routes even for GET");'
   ].join("\n"));
-  put("supabase/functions/_shared/request-body_test.ts", 'Deno.test("rejects oversized declared bodies"); Deno.test("cancels chunked bodies");');
-  put("supabase/functions/_shared/rate-limit_test.ts", 'Deno.test("fails closed when the active identity capacity is reached");');
+  put("supabase/functions/_shared/request-body_test.ts", 'Deno.test("bounded body reader rejects an oversized declared length"); Deno.test("bounded body reader cancels a chunked stream");');
+  put("supabase/functions/_shared/rate-limit_test.ts", 'Deno.test("window limiter fails closed at capacity and never grows beyond its cap");');
   put(".github/workflows/supabase-edge-functions.yml", [
     "name: Supabase Edge Functions production deploy",
     "on:",
