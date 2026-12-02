@@ -198,6 +198,7 @@ export class SpatialWorldController {
     this.serviceFrame = this.document?.getElementById("service-repair-frame") ?? null;
     this.serviceCloseButton = this.document?.getElementById("service-repair-close") ?? null;
     this.serviceDialogStatus = this.document?.getElementById("service-repair-status") ?? null;
+    this.serviceFrameDocument = null;
     this.serviceSession = null;
     this.serviceTimer = 0;
     this.servicePreviousFocus = null;
@@ -206,6 +207,8 @@ export class SpatialWorldController {
     this._onServiceDialogKeydown = this._onServiceDialogKeydown.bind(this);
     this._onServiceDialogFocusIn = this._onServiceDialogFocusIn.bind(this);
     this._onServiceClose = this._onServiceClose.bind(this);
+    this._onServiceFrameLoad = this._onServiceFrameLoad.bind(this);
+    this._onServiceFrameKeydown = this._onServiceFrameKeydown.bind(this);
     this.depthControl = null;
     this.depthRange = null;
     this.depthValue = null;
@@ -608,9 +611,26 @@ export class SpatialWorldController {
     this.serviceDialog.hidden = true;
     this.serviceDialog.setAttribute("aria-hidden", "true");
     this.serviceCloseButton.addEventListener("click", this._onServiceClose);
+    this.serviceFrame.addEventListener("load", this._onServiceFrameLoad);
     this.serviceDialog.addEventListener("keydown", this._onServiceDialogKeydown);
     this.document.addEventListener("focusin", this._onServiceDialogFocusIn);
     return true;
+  }
+
+  _onServiceFrameLoad() {
+    this.serviceFrameDocument?.removeEventListener("keydown", this._onServiceFrameKeydown);
+    try {
+      this.serviceFrameDocument = this.serviceFrame?.contentDocument ?? null;
+      this.serviceFrameDocument?.addEventListener("keydown", this._onServiceFrameKeydown);
+    } catch (_) {
+      this.serviceFrameDocument = null;
+    }
+  }
+
+  _onServiceFrameKeydown(event) {
+    if (event.key !== "Escape" || !this.serviceSession) return;
+    event.preventDefault();
+    this.cancelServiceRepair({ reason: "cancelled" });
   }
 
   _createServiceToken() {
@@ -655,6 +675,8 @@ export class SpatialWorldController {
 
   _closeServiceDialog({ restoreFocus = true } = {}) {
     this.window.removeEventListener("message", this._onServiceMessage);
+    this.serviceFrameDocument?.removeEventListener("keydown", this._onServiceFrameKeydown);
+    this.serviceFrameDocument = null;
     if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
     this.serviceTimer = 0;
     this._setServiceBackgroundInert(false);
@@ -1507,6 +1529,7 @@ export class SpatialWorldController {
     if (this.destroyed) return;
     this.cancelServiceRepair({ reason: "cancelled", restoreFocus: false });
     this.serviceCloseButton?.removeEventListener("click", this._onServiceClose);
+    this.serviceFrame?.removeEventListener("load", this._onServiceFrameLoad);
     this.serviceDialog?.removeEventListener("keydown", this._onServiceDialogKeydown);
     this.document.removeEventListener("focusin", this._onServiceDialogFocusIn);
     this.destroyed = true;
