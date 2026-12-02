@@ -5,7 +5,10 @@ import {
   checkPublishedRoute,
   getInventoryCounts,
   validatePublishedPage,
-  verifySite
+  verifySite,
+  extractLocalAssetUrls,
+  getCritical3DAssetUrls,
+  checkPublishedAsset
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
@@ -159,6 +162,66 @@ test("published route check permits the canonical index.html to root redirect", 
   assert.equal(result.finalUrl, finalUrl);
 });
 
+
+test("asset extraction includes first-party resources but skips navigation and third parties", () => {
+  const html = '<link rel="canonical" href="https://veyrost.is-a.dev/"><link rel="stylesheet" href="/assets/site.css"><script src="app.mjs"></script><img src="logo.svg" srcset="small.webp 1x, large.webp 2x"><video poster="poster.webp"></video><link rel="preconnect" href="https://cdn.example.com">';
+  assert.deepEqual(extractLocalAssetUrls(html, "https://veyrost.is-a.dev/projects.html"), [
+    "https://veyrost.is-a.dev/app.mjs",
+    "https://veyrost.is-a.dev/assets/site.css",
+    "https://veyrost.is-a.dev/large.webp",
+    "https://veyrost.is-a.dev/logo.svg",
+    "https://veyrost.is-a.dev/poster.webp",
+    "https://veyrost.is-a.dev/small.webp"
+  ]);
+});
+
+test("Spatial Lab and standalone 3D routes verify all raw and compressed GLB models", () => {
+  const urls = getCritical3DAssetUrls("https://veyrost.is-a.dev/spatial.html");
+  assert.equal(urls.length, 6);
+  assert.ok(urls.includes("https://veyrost.is-a.dev/3d/assets/robot-assistant.glb"));
+  assert.ok(urls.includes("https://veyrost.is-a.dev/3d/assets/robot-assistant.glb.gz"));
+  assert.deepEqual(getCritical3DAssetUrls("https://veyrost.is-a.dev/projects.html"), []);
+});
+
+test("published asset checks enforce MIME type and same-origin redirect integrity", async () => {
+  const url = "https://veyrost.is-a.dev/assets/site.css";
+  const valid = await checkPublishedAsset(url, {
+    attempts: 1,
+    fetchImpl: async () => response(url, "", 200, "text/css; charset=utf-8")
+  });
+  assert.equal(valid.contentType, "text/css");
+  await assert.rejects(checkPublishedAsset(url, {
+    attempts: 1,
+    fetchImpl: async () => response(url, "", 200, "text/html")
+  }), /Unexpected content type/);
+  await assert.rejects(checkPublishedAsset(url, {
+    attempts: 1,
+    fetchImpl: async () => response("https://evil.example/site.css", "", 200, "text/css")
+  }), /Unexpected asset redirect/);
+});
+
+test("published route verification checks its first-party CSS and JavaScript assets", async () => {
+  const url = "https://veyrost.is-a.dev/";
+  const html = page("23 public repositories VERIFIED DIRECTORY");
+  const types = new Map([
+    ["https://veyrost.is-a.dev/assets/veyrost-corporate.css?v=20261202-mobilefix1", "text/css"],
+    ["https://veyrost.is-a.dev/assets/veyrost-site.js?v=20261202-mobilefix1", "text/javascript"]
+  ]);
+  const result = await checkPublishedRoute(url, {
+    counts,
+    attempts: 1,
+    verifyAssets: true,
+    assetAttempts: 1,
+    fetchImpl: async (target, options = {}) => {
+      if (options.method === "HEAD") return response(target, "", types.has(target) ? 200 : 404, types.get(target) || "text/plain");
+      return response(target, html);
+    }
+  });
+  assert.equal(result.assets.length, 2);
+  assert.ok(result.assets.some(item => item.contentType === "text/css"));
+  assert.ok(result.assets.some(item => item.contentType === "text/javascript"));
+});
+
 test("company, research and contact pages are covered by the published-site validator", () => {
   for (const route of ["/company.html", "/research.html", "/contact.html"]) {
     const checks = validatePublishedPage("https://veyrost.is-a.dev" + route, page("<main>Corporate content</main>"), counts);
@@ -189,6 +252,7 @@ test("full deployment verification covers every corporate page and the spatial e
     baseUrl: "https://veyrost.is-a.dev",
     projects: Array.from({ length: 23 }, () => ({ visibility: "public" })).concat([{ visibility: "private" }]),
     attempts: 1,
+    verifyAssets: false,
     fetchImpl: async (url) => response(url, page(routes[new URL(url).pathname] || ""))
   });
   assert.equal(results.length, 11);

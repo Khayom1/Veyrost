@@ -90,6 +90,163 @@ export function validatePublishedPage(url, html, counts) {
   return checks;
 }
 
+function parseTagAttributes(tag) {
+  const attributes = new Map();
+  for (const match of tag.matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+    attributes.set(match[1].toLowerCase(), (match[2] ?? match[3] ?? match[4] ?? "").replace(/&amp;/gi, "&"));
+  }
+  return attributes;
+}
+
+function parseSrcset(value) {
+  return String(value || "").split(",").map((entry) => entry.trim().split(/\s+/, 1)[0]).filter(Boolean);
+}
+
+export function extractLocalAssetUrls(html, pageUrl) {
+  const page = new URL(pageUrl);
+  const source = String(html)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/(<script\b[^>]*>)[\s\S]*?<\/script\s*>/gi, "$1")
+    .replace(/(<style\b[^>]*>)[\s\S]*?<\/style\s*>/gi, "$1");
+  const urls = new Set();
+  const add = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw || /^(?:data|blob|javascript):/i.test(raw)) return;
+    let target;
+    try { target = new URL(raw, page); }
+    catch { throw new Error(page.pathname + ": invalid resource URL " + raw); }
+    if (!["http:", "https:"].includes(target.protocol) || target.origin !== page.origin) return;
+    if (target.username || target.password) throw new Error(page.pathname + ": resource URL contains credentials");
+    target.hash = "";
+    urls.add(target.toString());
+  };
+
+  for (const match of source.matchAll(/<(link|script|img|source|video|audio|iframe|object|embed|image|use|input)\b[^>]*>/gi)) {
+    const tagName = match[1].toLowerCase();
+    const attributes = parseTagAttributes(match[0]);
+    if (tagName === "link") {
+      const rel = attributes.get("rel") || "";
+      if (!/(?:stylesheet|modulepreload|preload|icon|apple-touch-icon|manifest|mask-icon)/i.test(rel)) continue;
+      add(attributes.get("href"));
+      continue;
+    }
+    const names = tagName === "video" ? ["src", "poster"] : tagName === "object" ? ["data"] : ["src"];
+    for (const name of names) add(attributes.get(name));
+    if (tagName === "image" || tagName === "use") {
+      add(attributes.get("href"));
+      add(attributes.get("xlink:href"));
+    }
+    for (const candidate of parseSrcset(attributes.get("srcset"))) add(candidate);
+  }
+  return [...urls].sort();
+}
+
+export function getCritical3DAssetUrls(pageUrl) {
+  const page = new URL(pageUrl);
+  if (!["/spatial.html", "/3d/", "/3d/index.html"].includes(page.pathname)) return [];
+  const models = ["service-vehicle", "robot-technician", "robot-assistant"];
+  return models.flatMap((name) => [
+    new URL("/3d/assets/" + name + ".glb", page.origin).toString(),
+    new URL("/3d/assets/" + name + ".glb.gz", page.origin).toString()
+  ]);
+}
+
+function expectedAssetContentType(url) {
+  const pathname = new URL(url).pathname.toLowerCase();
+  if (pathname.endsWith(".css")) return { values: ["text/css"] };
+  if (/\.(?:js|mjs)$/.test(pathname)) return { values: ["text/javascript", "application/javascript", "application/ecmascript", "text/ecmascript"] };
+  if (pathname.endsWith(".svg")) return { values: ["image/svg+xml"] };
+  if (pathname.endsWith(".glb")) return { values: ["model/gltf-binary", "application/octet-stream"] };
+  if (pathname.endsWith(".gz")) return { values: ["application/gzip", "application/octet-stream", "model/gltf-binary"] };
+  if (pathname.endsWith(".webmanifest")) return { values: ["application/manifest+json", "application/json"] };
+  if (pathname.endsWith(".json")) return { values: ["application/json"] };
+  if (pathname.endsWith(".wasm")) return { values: ["application/wasm"] };
+  if (pathname.endsWith(".xml")) return { values: ["application/xml", "text/xml"] };
+  if (pathname.endsWith(".html")) return { values: ["text/html"] };
+  if (pathname.endsWith(".txt")) return { values: ["text/plain"] };
+  if (pathname.endsWith(".pdf")) return { values: ["application/pdf"] };
+  if (pathname.endsWith(".woff2")) return { values: ["font/woff2", "application/font-woff", "application/octet-stream"] };
+  if (pathname.endsWith(".woff")) return { values: ["font/woff", "application/font-woff", "application/octet-stream"] };
+  if (pathname.endsWith(".ico")) return { values: ["image/x-icon", "image/vnd.microsoft.icon", "image/png"] };
+  if (/\.(?:png|jpe?g|gif|webp|avif)$/.test(pathname)) return { prefix: "image/" };
+  if (pathname.endsWith(".mp3")) return { values: ["audio/mpeg"] };
+  if (pathname.endsWith(".ogg")) return { values: ["audio/ogg", "video/ogg"] };
+  if (pathname.endsWith(".wav")) return { values: ["audio/wav", "audio/x-wav"] };
+  if (pathname.endsWith(".mp4")) return { values: ["video/mp4"] };
+  return null;
+}
+
+function contentTypeMatches(url, contentType) {
+  const expected = expectedAssetContentType(url);
+  if (!expected) return true;
+  if (!contentType) return false;
+  if (expected.prefix) return contentType.startsWith(expected.prefix);
+  return expected.values.includes(contentType);
+}
+
+export async function checkPublishedAsset(url, {
+  fetchImpl = fetch,
+  attempts = 3,
+  delayMs = 750,
+  wait = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms)),
+  verifyAssets = false,
+  assetAttempts = 3,
+  assetDelayMs = 750,
+  assetConcurrency = 6,
+  assetCache
+} = {}) {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      let response = await fetchImpl(url, {
+        method: "HEAD",
+        redirect: "follow",
+        headers: { accept: "*/*", "cache-control": "no-cache", pragma: "no-cache" },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (response.status === 405 || response.status === 501) {
+        response = await fetchImpl(url, {
+          method: "GET",
+          redirect: "follow",
+          headers: { accept: "*/*", range: "bytes=0-0", "cache-control": "no-cache" },
+          signal: AbortSignal.timeout(15000)
+        });
+      }
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const requested = new URL(url);
+      const finalUrl = response.url || url;
+      const resolved = new URL(finalUrl);
+      if (resolved.origin !== requested.origin || resolved.pathname !== requested.pathname || resolved.username || resolved.password) {
+        throw new Error("Unexpected asset redirect: " + resolved.origin + resolved.pathname);
+      }
+      const contentType = (response.headers?.get?.("content-type") || "").split(";", 1)[0].trim().toLowerCase();
+      if (!contentTypeMatches(url, contentType)) {
+        throw new Error("Unexpected content type: " + (contentType || "missing"));
+      }
+      if (response.headers?.get?.("content-length") === "0") throw new Error("Empty asset response");
+      try { await response.body?.cancel?.(); } catch {}
+      return { url, status: response.status, contentType };
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts) await wait(delayMs);
+    }
+  }
+  throw new Error(url + " failed after " + attempts + " attempts: " + (lastError?.message || "unknown error"));
+}
+
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  const count = Math.min(items.length, Math.max(1, limit));
+  await Promise.all(Array.from({ length: count }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await worker(items[index]);
+    }
+  }));
+  return results;
+}
+
 export async function checkPublishedRoute(url, {
   counts,
   fetchImpl = fetch,
@@ -134,11 +291,33 @@ export async function checkPublishedRoute(url, {
       }
 
       const checks = validatePublishedPage(finalUrl, html, counts);
+      let assets = [];
+      if (verifyAssets) {
+        const assetUrls = [...new Set([
+          ...extractLocalAssetUrls(html, finalUrl),
+          ...getCritical3DAssetUrls(finalUrl)
+        ])];
+        if (assetUrls.length > 80) throw new Error(requestedPath + ": asset inventory exceeds the 80-resource safety limit");
+        assets = await mapWithConcurrency(assetUrls, assetConcurrency, (assetUrl) => {
+          let pending = assetCache instanceof Map ? assetCache.get(assetUrl) : null;
+          if (!pending) {
+            pending = checkPublishedAsset(assetUrl, { fetchImpl, attempts: assetAttempts, delayMs: assetDelayMs, wait });
+            if (assetCache instanceof Map) {
+              assetCache.set(assetUrl, pending);
+              pending.catch(() => {
+                if (assetCache.get(assetUrl) === pending) assetCache.delete(assetUrl);
+              });
+            }
+          }
+          return pending;
+        });
+      }
       return {
         path: new URL(url).pathname || "/",
         status: response.status,
         finalUrl,
-        checks
+        checks,
+        assets
       };
     } catch (error) {
       lastError = error;
@@ -163,7 +342,9 @@ export async function verifySite({
   fetchImpl = fetch,
   attempts = 5,
   delayMs = 5000,
-  wait
+  wait,
+  verifyAssets = true,
+  assetConcurrency = 6
 } = {}) {
   const counts = getInventoryCounts(projects);
   const routes = [
@@ -180,13 +361,14 @@ export async function verifySite({
     "/person-ru.html"
   ];
 
+  const assetCache = new Map();
   const results = await Promise.all(routes.map((route) => checkPublishedRoute(
     new URL(route, baseUrl).toString(),
-    { counts, fetchImpl, attempts, delayMs, ...(wait ? { wait } : {}) }
+    { counts, fetchImpl, attempts, delayMs, verifyAssets, assetConcurrency, assetCache, ...(wait ? { wait } : {}) }
   )));
 
   for (const result of results) {
-    console.log(`PASS ${result.path} · HTTP ${result.status} · ${result.checks.length} assertions`);
+    console.log("PASS " + result.path + " · HTTP " + result.status + " · " + result.checks.length + " assertions · " + result.assets.length + " first-party assets");
   }
   console.log(`PASS ${results.length} public routes · ${counts.publicCount} public + ${counts.privateCount} private inventory records`);
   return results;
