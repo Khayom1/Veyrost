@@ -15,6 +15,7 @@ function createClientHarness(expiresIn = 3600) {
   let refreshCount = 0;
   let failNextSignIn = false;
   let failNextSignOut = false;
+  let failNextRefreshRequest = false;
   let refreshGate = null;
   let signOutGate = null;
   const FakeDate = class extends Date { static now() { return now; } };
@@ -30,6 +31,7 @@ function createClientHarness(expiresIn = 3600) {
       if (body.action === "refresh") {
         refreshCount += 1;
         if (refreshGate) await refreshGate;
+        if (failNextRefreshRequest) { failNextRefreshRequest = false; return Response.json({error:"refresh_unavailable"},{status:503}); }
         return Response.json({access_token:"refreshed.jwt",refresh_token:"refresh-rotated",expires_in:3600,publishable_key:PUBLIC_KEY});
       }
       if (body.action === "sign_out") {
@@ -43,7 +45,7 @@ function createClientHarness(expiresIn = 3600) {
   };
   const window = {};
   vm.runInNewContext(source, { window, fetch:fakeFetch, Headers, Response, Date:FakeDate, JSON, String, Object, Error, Number, Promise });
-  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, failNextSignOut() { failNextSignOut=true; }, setRefreshGate(value) { refreshGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
+  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, failNextSignOut() { failNextSignOut=true; }, failNextRefreshRequest() { failNextRefreshRequest=true; }, setRefreshGate(value) { refreshGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
 }
 
 test("sign-in uses public Supabase key, then proxies requests with the user JWT only", async () => {
@@ -156,6 +158,46 @@ test("sign-out waits for an in-flight refresh and revokes the rotated access tok
   assert.ok(signOutCall);
   assert.equal(JSON.parse(signOutCall.init.body).access_token,"refreshed.jwt");
   assert.equal(h.api.isAuthenticated(),false);
+});
+
+test("sign-out revokes the original session when an in-flight refresh fails", async () => {
+  const h=createClientHarness(1);
+  await h.api.signIn("user@example.com","password123");
+  h.setNow(3_000);
+  let release;
+  h.setRefreshGate(new Promise(resolve=>{release=resolve;}));
+  h.failNextRefreshRequest();
+  const pending=h.api.fetch("https://api.github.com/repos/octocat/Hello-World",{method:"GET"}).catch(error=>error);
+  await Promise.resolve();
+  const signingOut=h.api.signOut();
+  release();
+  const requestError=await pending;
+  await signingOut;
+  assert.equal(requestError.code,"auth_503");
+  const signOutCall=h.calls.find(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="sign_out");
+  assert.ok(signOutCall,"sign-out must still attempt remote revocation after refresh failure");
+  assert.equal(JSON.parse(signOutCall.init.body).access_token,"user.jwt");
+  assert.equal(h.api.isAuthenticated(),false);
+});
+
+test("sign-out during refresh revokes the old session without clearing a newer account", async () => {
+  const h=createClientHarness(1);
+  await h.api.signIn("first@example.com","password123");
+  h.setNow(3_000);
+  let release;
+  h.setRefreshGate(new Promise(resolve=>{release=resolve;}));
+  const pending=h.api.fetch("https://api.github.com/repos/octocat/Hello-World",{method:"GET"}).catch(error=>error);
+  await Promise.resolve();
+  const signingOut=h.api.signOut();
+  await h.api.signIn("second@example.com","password123");
+  assert.equal(h.api.accessToken(),"user-2.jwt");
+  release();
+  await Promise.all([pending,signingOut]);
+  const signOutCall=h.calls.find(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="sign_out");
+  assert.ok(signOutCall,"the original session must be revoked");
+  assert.equal(JSON.parse(signOutCall.init.body).access_token,"user.jwt");
+  assert.equal(h.api.accessToken(),"user-2.jwt");
+  assert.equal(h.api.isAuthenticated(),true);
 });
 
 test("a late sign-out response cannot clear a newer sign-in session", async () => {
