@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ARTICLE_LANGUAGE_GROUPS } from "../assets/article-language.mjs";
+import { LAB_NOTES_FEED_CONFIG, buildLabNotesFeeds, escapeXml } from "../scripts/generate-lab-notes-feeds.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const ORIGIN = "https://veyrost.is-a.dev";
+
+test("locale-specific Atom feeds match every published Lab Note and source metadata", async () => {
+  const generated = await buildLabNotesFeeds({ rootPath: ROOT });
+  assert.deepEqual(Object.keys(generated).sort(), ["feed-ru.xml", "feed-tg.xml", "feed.xml"]);
+  for (const locale of ["en", "ru", "tj"]) {
+    const config = LAB_NOTES_FEED_CONFIG[locale];
+    const xml = generated[config.file];
+    const committed = await readFile(resolve(ROOT, config.file), "utf8");
+    assert.equal(committed, xml, config.file + " must be regenerated from current article metadata");
+    assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+    assert.ok(xml.includes('<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="' + locale + '">'));
+    assert.ok(xml.includes("<title type=\\"text\\">" + escapeXml(config.title) + "</title>"));
+    const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(match => match[1]);
+    assert.equal(entries.length, ARTICLE_LANGUAGE_GROUPS.length, locale + " feed entry count");
+    for (const group of ARTICLE_LANGUAGE_GROUPS) {
+      const canonical = ORIGIN + group[locale];
+      assert.ok(entries.some(entry => entry.includes("<id>" + escapeXml(canonical) + "</id>")), canonical);
+      assert.ok(entries.some(entry => entry.includes('href="' + escapeXml(canonical) + '"')), canonical + " alternate link");
+    }
+  }
+});
+
+test("each Research locale advertises and visibly links to its matching Atom feed", async () => {
+  const pages = {
+    en: { path: "research.html", file: "feed.xml", label: "SUBSCRIBE TO ATOM FEED ↗" },
+    ru: { path: "research-ru.html", file: "feed-ru.xml", label: "ПОДПИСАТЬСЯ НА ЛЕНТУ ATOM ↗" },
+    tj: { path: "research-tg.html", file: "feed-tg.xml", label: "ОБУНА ШУДАН БА ЛЕНТАИ ATOM ↗" }
+  };
+  for (const [locale, page] of Object.entries(pages)) {
+    const html = await readFile(resolve(ROOT, page.path), "utf8");
+    const title = LAB_NOTES_FEED_CONFIG[locale].title;
+    const discovery = '<link rel="alternate" type="application/atom+xml" title="' + escapeXml(title) + '" href="' + ORIGIN + "/" + page.file + '">';
+    const visible = '<a class="arrow-link lab-feed-link" href="' + page.file + '" type="application/atom+xml">' + page.label + "</a>";
+    assert.ok(html.includes(discovery), page.path + " head feed discovery");
+    assert.ok(html.includes(visible), page.path + " visible feed link");
+  }
+});
+
+test("Atom feed text is XML-escaped before publication", () => {
+  const sample = "A&B <C> " + String.fromCharCode(34) + "D" + String.fromCharCode(34) + " " + String.fromCharCode(39) + "E" + String.fromCharCode(39);
+  assert.equal(escapeXml(sample), "A&amp;B &lt;C&gt; &quot;D&quot; &apos;E&apos;");
+});
+
+test("feed endpoints remain outside the HTML sitemap while staying discoverable", async () => {
+  const sitemap = await readFile(resolve(ROOT, "sitemap.xml"), "utf8");
+  for (const file of ["feed.xml", "feed-ru.xml", "feed-tg.xml"]) {
+    assert.ok(!sitemap.includes(ORIGIN + "/" + file), file + " is a syndication endpoint, not an indexable HTML route");
+  }
+});

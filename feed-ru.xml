@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="ru">
+  <id>https://veyrost.is-a.dev/feed-ru.xml</id>
+  <title type="text">Заметки лаборатории VEYROST</title>
+  <subtitle type="text">Практические заметки о промптах и проверке ИИ с ясным описанием ограничений доказательств.</subtitle>
+  <updated>2026-12-02T00:00:00Z</updated>
+  <link rel="self" type="application/atom+xml" href="https://veyrost.is-a.dev/feed-ru.xml"/>
+  <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/research-ru.html"/>
+  <author><name>VEYROST AI Lab</name></author>
+  <generator uri="https://veyrost.is-a.dev/">VEYROST Lab</generator>
+  <rights>© 2026 VEYROST</rights>
+  <entry>
+    <id>https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html</id>
+    <title type="text">Цепочка противоречий: промпт для проверки сложных решений</title>
+    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html"/>
+    <published>2026-10-07T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <author><name>VEYROST AI Lab</name></author>
+    <summary type="text">Структурированный шаблон промпта, который просит модель оспорить предложенное решение и сформулировать условный вывод. Архивный пример иллюстративен и не является воспроизводимым бенчмарком.</summary>
+  </entry>
+  <entry>
+    <id>https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html</id>
+    <title type="text">Промпт «Адвокат дьявола»: структурированная проверка рекомендаций ИИ</title>
+    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html"/>
+    <published>2026-10-07T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <author><name>VEYROST AI Lab</name></author>
+    <summary type="text">Трёхшаговый шаблон промпта для подготовки рекомендации, проверки её допущений и сбалансированного вывода. Архивный пример не подтверждает правильность ценового решения.</summary>
+  </entry>
+  <entry>
+    <id>https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html</id>
+    <title type="text">Контрфактическая состязательная самокритика: промпт, который заставляет ИИ спорить с собой</title>
+    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html"/>
+    <published>2026-10-06T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <author><name>VEYROST AI Lab</name></author>
+    <summary type="text">Шаблон промпта для подготовки рекомендации, проверки контраргумента и пересмотра ответа. Архивный пример имеет методологические ограничения и не является воспроизводимым бенчмарком.</summary>
+  </entry>
+  <entry>
+    <id>https://veyrost.is-a.dev/posts/trehfaznaya-verifikaciya-prompt-ru.html</id>
+    <title type="text">Трёхфазная верификация: промпт, который превращает ИИ в рецензента</title>
+    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/trehfaznaya-verifikaciya-prompt-ru.html"/>
+    <published>2026-10-06T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <author><name>VEYROST AI Lab</name></author>
+    <summary type="text">Трёхэтапный шаблон промпта для создания альтернативных решений, проверки шагов и поиска граничных случаев. Архивный пример не доказывает общую эффективность или корректность.</summary>
+  </entry>
+</feed>
