@@ -72,11 +72,12 @@ test("expired user JWT is refreshed before the proxy request", async () => {
   const h=createClientHarness(1);
   await h.api.signIn("user@example.com","password123");
   h.setNow(3_000);
-  await h.api.fetch("https://api.github.com/user/repos",{method:"GET"});
+  await h.api.fetch("https://api.github.com/repos/octocat/Hello-World",{method:"GET"});
   const refresh=h.calls.find(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="refresh");
   assert.ok(refresh,"refresh request should be sent");
   assert.equal(JSON.parse(refresh.init.body).refresh_token,"refresh-1");
   const proxy=h.calls.at(-1);
+  assert.equal(JSON.parse(proxy.init.body).target,"https://api.github.com/repos/octocat/Hello-World");
   assert.equal(new Headers(proxy.init.headers).get("authorization"),"Bearer refreshed.jwt");
 });
 
