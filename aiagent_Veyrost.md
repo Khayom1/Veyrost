@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 9 · BUG FIXES: localized project filters and safe links; persistent reduced-motion behavior; accessible localized navigation/language state; same-origin deployment checks; missing 3D STARTED handshake | 2026-12-02T03:12:52.093Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 9 · BUG FIXES completed: project filtering/link validation, reduced-motion, localized accessibility, redirect validation, 3D STARTED handshake, and CI regression alignment | 2026-12-02T03:37:15Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -35,8 +35,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** `05ee3466-5d3c-8324-88aa-0d5749479cff`
 - **Start time (UTC):** 2026-12-02T03:07:19Z
-- **Last updated (UTC):** 2026-12-02T03:26:41.550Z
-- **Status:** in_progress
+- **Last updated (UTC):** 2026-12-02T03:37:15Z
+- **Status:** completed
 - **Selected mode:** BUG FIXES
 - **Objective and work packages:**
   1. Fix project-directory category filtering when option labels are translated; validate repository URLs before rendering links.
@@ -49,8 +49,9 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Ownership boundary:** the initial plan avoided the Spatial Lab / 3D subsystem. CI at main `4c50272a0f5c74b8d0ef78f3fcd77fbd77212277` exposed a concrete missing `VEYROST_SERVICE_STARTED` message after the embedded repair sequence actually begins. Scope is now extended only to `3d/src/main.js` and its existing bridge regression test; `spatial-world.mjs`, `spatial-page.mjs`, `3d/src/scene.js`, and unrelated Spatial Lab files remain outside this run.
 - **PR audit at start:** PR #11 is draft, 779 commits behind current main, not mergeable, with no reviews; its available workflow runs passed. PR #12 is draft, 188 commits behind, not mergeable, with no reviews; its 3D workflow passed but AURA and Matter regression workflows failed on three stale assertions. Both remain open pending safe re-evaluation; neither is being merged.
 - **CI findings (2026-12-02T03:25Z):** site validation, AURA, and Matter workflows each ran the 299-test suite and reported 296 passed / 3 failed. Two failures are stale assertions introduced by this run's intended refactors (homepage assertion count and inline project-filter implementation). The third is a real missing STARTED bridge event in `3d/src/main.js`. Deployment smoke ran 17 tests: 16 passed; one homepage assertion count was stale. All JavaScript syntax checks and sitemap XML validation passed.
-- **Commits created on main:** 18 direct commits confirmed before this scope extension; see final chronological handoff for all SHAs.
-- **Next intended actions:** correct the two stale test assertions; emit STARTED only after the embedded sequence snapshot reports running; rerun the complete Node 22 suite and deployment smoke tests; re-check all PRs and live routes; append a completed handoff with exact SHAs and validation evidence.
+- **Commits created on main:** 25 direct commits from the starting HEAD through the verified implementation HEAD; full SHAs and purposes are listed in the completed-run handoff below.
+- **Final status:** all five planned work packages completed. The two remaining deployment-smoke assertion mismatches were corrected (homepage and index route: 14 checks each; studio route: 16 checks). All required workflows and all 11 live public routes passed. No source-code work remains in this run.
+- **Next steps for the next agent:** keep main green; reassess PR #11 and #12 only after safe synchronization/review; complete physical Android camera/gesture and sustained WebGL performance acceptance before claiming the 3D experience production-ready.
 
 ## Agent run entries and handoffs
 
@@ -103,3 +104,59 @@ This file is the shared coordination board for **all AI agents, coding assistant
 ## Completed-run history
 
 New agents should append their completed or blocked run handoffs here, preserving earlier entries. Keep the current agent registry and active ownership section synchronized with the latest confirmed status.
+
+### VEYROST Deep Builder — run 9 completed handoff (05ee3466-5d3c-8324-88aa-0d5749479cff)
+
+- **Identity / role:** VEYROST Deep Builder; autonomous project owner for Khayom1/Veyrost
+- **Run/session ID:** 05ee3466-5d3c-8324-88aa-0d5749479cff
+- **Start / completion (UTC):** 2026-12-02T03:07:19Z / 2026-12-02T03:37:15Z
+- **Selected mode:** BUG FIXES (only)
+- **Starting main HEAD:** 30090b3633f90c64fa69529c79c3b986a8615c60
+- **Verified implementation HEAD before this handoff update:** 9439750add731f2be39fc039a8811a77e1339a82
+- **Result:** 25 direct implementation/test/documentation commits on main; the 11+ target was exceeded without splitting trivial changes. The final coordination handoff is committed separately after the implementation HEAD.
+- **Completed work:**
+  1. Extracted project filtering into assets/project-directory.mjs, retaining canonical category values while labels are translated; added localized search coverage and safe HTTPS GitHub repository URL validation.
+  2. Implemented persistent reduced-motion behavior across all six corporate pages, including stored preference loading, operating-system preference handling, dynamic preference changes, CSS animation suppression, and cancellation of decorative waits.
+  3. Localized navigation open/close accessible names and language selection state; exposed language-group semantics and pressed states consistently across corporate pages.
+  4. Hardened the deployment verifier against same-host protocol downgrade and unexpected path redirects while retaining the canonical /index.html to / redirect; verified all 11 public routes.
+  5. Added the missing 3D service-bridge STARTED handshake only after the repair sequence reports that it has actually begun, distinguishing iframe readiness from sequence start.
+  6. Corrected deployment smoke-test assertion totals after the verifier gained cache-key checks: / and /index.html each require 14 assertions; /studio.html requires 16.
+- **Changed files (21):** 3d/src/main.js; assets/project-directory.mjs; assets/motion-preferences.mjs; assets/veyrost-corporate.css; assets/veyrost-i18n.js; assets/veyrost-site.js; company.html; contact.html; index.html; projects.html; research.html; studio.html; scripts/deployment-smoke.mjs; tests/aura-site-integration.test.cjs; tests/deployment-smoke.test.mjs; tests/i18n.test.cjs; tests/motion-preferences.test.mjs; tests/project-directory.test.mjs; tests/site-data.test.mjs; tests/veyrost-3d-spatial-bridge.test.cjs; aiagent_Veyrost.md.
+- **Direct commits (chronological; all confirmed on main):**
+  - [5d4173f8a722fbbdb2740572ac6b4823c35a2ff9](https://github.com/Khayom1/Veyrost/commit/5d4173f8a722fbbdb2740572ac6b4823c35a2ff9) — register run 9 in the shared handoff
+  - [908d3097ef8d827e7d2ec8382b19fb0ba2b8c587](https://github.com/Khayom1/Veyrost/commit/908d3097ef8d827e7d2ec8382b19fb0ba2b8c587) — add canonical project filtering module
+  - [e6ee68fe163d9f31cc9d003d81f479da4ee473ed](https://github.com/Khayom1/Veyrost/commit/e6ee68fe163d9f31cc9d003d81f479da4ee473ed) — preserve category keys across localization
+  - [d6a13030ea2aa30d4c15bd90b0cfbd002167acb5](https://github.com/Khayom1/Veyrost/commit/d6a13030ea2aa30d4c15bd90b0cfbd002167acb5) — validate project repository links
+  - [870bae9eb66d841d8b01e58ca4e4955acba3c423](https://github.com/Khayom1/Veyrost/commit/870bae9eb66d841d8b01e58ca4e4955acba3c423) — implement persistent reduced-motion preferences
+  - [a39fd126aafbe73b1cf77709a650f1f3e4f8503d](https://github.com/Khayom1/Veyrost/commit/a39fd126aafbe73b1cf77709a650f1f3e4f8503d) — apply saved motion preference on every corporate page
+  - [7295826e8c75b5d3872c9f2a3bb637b859f1c2bc](https://github.com/Khayom1/Veyrost/commit/7295826e8c75b5d3872c9f2a3bb637b859f1c2bc) — suppress interface animation for saved preference
+  - [68ea38db83b47b67e62ebc4a8a1ea8063719f1d6](https://github.com/Khayom1/Veyrost/commit/68ea38db83b47b67e62ebc4a8a1ea8063719f1d6) — refresh stylesheet cache key on overview and directory pages
+  - [7efe8cc3af5f3b57f96c1525d18c7fc579bf9443](https://github.com/Khayom1/Veyrost/commit/7efe8cc3af5f3b57f96c1525d18c7fc579bf9443) — refresh stylesheet cache key on company and research pages
+  - [ccaea701fc398d80b3c3b2f11331fb69af0a4aee](https://github.com/Khayom1/Veyrost/commit/ccaea701fc398d80b3c3b2f11331fb69af0a4aee) — test site-wide motion preference and stylesheet delivery
+  - [1c25406fed73ee15393c4a0185020acc140931db](https://github.com/Khayom1/Veyrost/commit/1c25406fed73ee15393c4a0185020acc140931db) — test stored and live reduced-motion behavior
+  - [9a81782322c9cb364f65c5e5eb7007123de7ee92](https://github.com/Khayom1/Veyrost/commit/9a81782322c9cb364f65c5e5eb7007123de7ee92) — localize navigation state and language selection
+  - [48b1bf3882eb2a88f69bc96683c338769990eb76](https://github.com/Khayom1/Veyrost/commit/48b1bf3882eb2a88f69bc96683c338769990eb76) — expose language controls on overview pages
+  - [b9290e7372d3a32687e8ea93c7d9f085e4f5292c](https://github.com/Khayom1/Veyrost/commit/b9290e7372d3a32687e8ea93c7d9f085e4f5292c) — test language switcher state across pages
+  - [0145c8a6308a040fd3963df87af6d5eeb500f78b](https://github.com/Khayom1/Veyrost/commit/0145c8a6308a040fd3963df87af6d5eeb500f78b) — reject unsafe deployment redirects
+  - [11ba7f6e7e595c640cc67d83e893fb6008173a56](https://github.com/Khayom1/Veyrost/commit/11ba7f6e7e595c640cc67d83e893fb6008173a56) — verify corporate controls across public routes
+  - [f736a422813153cf991f3dd634726a99f9b64e7f](https://github.com/Khayom1/Veyrost/commit/f736a422813153cf991f3dd634726a99f9b64e7f) — correct localized controls and smoke fixtures
+  - [4c50272a0f5c74b8d0ef78f3fcd77fbd77212277](https://github.com/Khayom1/Veyrost/commit/4c50272a0f5c74b8d0ef78f3fcd77fbd77212277) — align site integration tests with accessibility fixes
+  - [a34ad4a6ee4f31306d17d9d057d0d2c1c0986a0a](https://github.com/Khayom1/Veyrost/commit/a34ad4a6ee4f31306d17d9d057d0d2c1c0986a0a) — extend handoff for bridge regression evidence
+  - [67c7b9f66c6e6d8fa720715e5a8ef32a03dcf94e](https://github.com/Khayom1/Veyrost/commit/67c7b9f66c6e6d8fa720715e5a8ef32a03dcf94e) — update expectations for extracted project filtering
+  - [b3346318aef51f60b9cb76fcf1e6208de5cba940](https://github.com/Khayom1/Veyrost/commit/b3346318aef51f60b9cb76fcf1e6208de5cba940) — notify parent when robot repair actually starts
+  - [008808f6356a056d8c7ada19511a2482a42ebf89](https://github.com/Khayom1/Veyrost/commit/008808f6356a056d8c7ada19511a2482a42ebf89) — close localized project-search regression case
+  - [70ff02c1b822ff9060cceb76e4d7b9991b591ef9](https://github.com/Khayom1/Veyrost/commit/70ff02c1b822ff9060cceb76e4d7b9991b591ef9) — refresh shared script cache key after behavior changes
+  - [6faaa1667e0b1accbce214e1dc248c498545ee2e](https://github.com/Khayom1/Veyrost/commit/6faaa1667e0b1accbce214e1dc248c498545ee2e) — assert refreshed script and stylesheet delivery keys
+  - [9439750add731f2be39fc039a8811a77e1339a82](https://github.com/Khayom1/Veyrost/commit/9439750add731f2be39fc039a8811a77e1339a82) — correct corporate route assertion totals
+- **Validation (actual results):**
+  - [VEYROST site validation](https://github.com/Khayom1/Veyrost/actions/runs/46803865611): 300/300 Node tests passed; JavaScript module syntax checks passed; sitemap XML validation passed; project-status evidence check passed with 104 implemented / 122 total (85.25%), 18 pending, 0 failed.
+  - [AURA engine checks](https://github.com/Khayom1/Veyrost/actions/runs/46803865600): 300/300 regression tests passed; syntax and source-evidence checks passed.
+  - [Matter Engine checks](https://github.com/Khayom1/Veyrost/actions/runs/46803865622): 300/300 regression tests passed; Supabase Deno tests 16/16 passed; Python generator safety tests 7/7 passed.
+  - [Deployment smoke](https://github.com/Khayom1/Veyrost/actions/runs/46803865636): verifier tests 17/17 passed; all 11 live routes returned HTTP 200 — /, /index.html, /projects.html, /studio.html, /company.html, /research.html, /contact.html, /spatial.html, /3d/, /person.html, /person-ru.html. Public/private inventory check: 23 public + 1 private record.
+  - [GitHub Pages build and deployment](https://github.com/Khayom1/Veyrost/actions/runs/46803864158): build and deploy jobs succeeded.
+- **PR audit / decisions:**
+  - [PR #11](https://github.com/Khayom1/Veyrost/pull/11) — useful but blocked/stale; draft, 67 commits, 21 files, 803 commits behind current main, mergeable=false, no reviews. Its two recorded head checks passed on 2026-11-12, but those checks are stale relative to current main; no safe update-branch capability is enabled. Left open; not merged.
+  - [PR #12](https://github.com/Khayom1/Veyrost/pull/12) — useful prototype but blocked/stale; draft, 28 commits, 19 files, 212 commits behind current main, mergeable=false, no reviews. Its last recorded checks include two failures and two passes on 2026-11-13; no safe update-branch capability is enabled, and its 3d/src/main.js overlaps this run's bridge fix. Left open; not merged.
+- **Deployment / live verification:** Pages deployment succeeded. The deployment smoke workflow fetched the published canonical site after the run's implementation commit and confirmed every listed public route returned HTTP 200. A fresh web crawl also rendered the home, project directory, workspace, Spatial Lab and 3D Service Simulation pages. Actual physical Android camera/gesture acceptance, sustained WebGL frame-rate profiling, and cross-browser visual testing remain unverified.
+- **Blockers / dependencies:** PR synchronization/review remains external; device-level 3D acceptance remains outstanding. No blocker remains for the completed BUG FIXES package.
+- **Next handoff:** preserve the two existing technical robot characters and their repair interaction; keep the current bridge handshake semantics; avoid merging stale 3D branches without rebasing/reviewing and re-running current checks. Continue from the latest main and read all agent entries before taking file ownership.
