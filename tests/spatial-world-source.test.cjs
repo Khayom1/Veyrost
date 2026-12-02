@@ -115,3 +115,27 @@ test("default spatial panels are recomputed after orientation and viewport chang
   assert.match(source, /body\.x = definition\.x/);
   assert.match(source, /body\.y = definition\.y/);
 });
+
+
+test("Spatial Lab mounts the service crew into the existing Three.js scene graph", () => {
+  assert.match(source, /SpatialServiceCrew/);
+  assert.match(source, /parentScene: this\.scene/);
+  assert.match(source, /createServiceScene\(THREE, loader, notice, options\)/);
+  assert.doesNotMatch(source, /serviceFrame/);
+});
+
+test("service sequence advances only inside the existing simulation step", () => {
+  const stepStart = source.indexOf("  _stepSimulation(delta, elapsed) {");
+  const languageStart = source.indexOf("  setLanguage(language) {", stepStart);
+  assert.ok(stepStart >= 0 && languageStart > stepStart);
+  assert.match(source.slice(stepStart, languageStart), /this\._updateServiceCrew\(delta\)/);
+});
+
+test("service crew lifecycle is disposed before the parent renderer releases its scene", () => {
+  const destroyStart = source.indexOf("  destroy() {");
+  const destroyEnd = source.indexOf("this.renderer?.dispose()", destroyStart);
+  assert.ok(destroyStart >= 0 && destroyEnd > destroyStart);
+  const destroy = source.slice(destroyStart, destroyEnd);
+  assert.match(destroy, /this\.serviceCrew\?\.dispose\(\)/);
+  assert.match(destroy, /this\.serviceCrew = null/);
+});

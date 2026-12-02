@@ -228,8 +228,6 @@ export class SpatialWorldController {
     this._onServiceDialogKeydown = this._onServiceDialogKeydown.bind(this);
     this._onServiceDialogFocusIn = this._onServiceDialogFocusIn.bind(this);
     this._onServiceClose = this._onServiceClose.bind(this);
-    this._onServiceDialogFocusIn = this._onServiceDialogFocusIn.bind(this);
-    this._onServiceClose = this._onServiceClose.bind(this);
     this.depthControl = null;
     this.depthRange = null;
     this.depthValue = null;
