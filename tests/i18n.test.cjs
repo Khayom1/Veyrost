@@ -162,7 +162,7 @@ test("3D service discovery copy is translated in Russian and Tajik", () => {
 test("Research uses direct localized routes while other page switchers retain explicit toggle states", async () => {
   for (const page of pages) {
     const html = await fs.promises.readFile(page, "utf8");
-    const switcher = html.match(/<div class="language-switch(?:\\s+research-language-switch)?"[\\s\\S]*?<\\/div>/i)?.[0] || "";
+    const switcher = html.match(/<div class="language-switch(?:\s+research-language-switch)?"[\s\S]*?<\/div>/i)?.[0] || "";
     assert.ok(switcher, `${page}: missing language switcher`);
     if (page === "research.html") {
       assert.match(switcher, /class="language-switch research-language-switch"/);
