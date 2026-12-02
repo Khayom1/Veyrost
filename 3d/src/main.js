@@ -1,4 +1,5 @@
 import { createServiceScene } from "./scene.js";
+import { readServiceEmbedConfig, sendServiceBridgeMessage, SERVICE_BRIDGE_MESSAGES } from "../../service-bridge.mjs";
 import { createQualityGovernor, QUALITY_MODES } from "./quality.mjs";
 import { summarizeAssetStates } from "./asset-state.mjs";
 import {
@@ -21,14 +22,29 @@ const resetButton = byId("reset");
 const qualitySelect = byId("quality");
 const reducedMotionInput = byId("reduced-motion");
 
+const serviceEmbed = readServiceEmbedConfig(new URLSearchParams(window.location.search));
 const safeStorage = (() => {
   try { return window.localStorage; } catch (_) { return null; }
 })();
-const language = readServiceLanguage(safeStorage, document.documentElement.lang || "en");
+const language = serviceEmbed.embedded
+  ? serviceEmbed.language
+  : readServiceLanguage(safeStorage, document.documentElement.lang || "en");
 document.documentElement.lang = language === "tj" ? "tg" : language;
 document.documentElement.dataset.language = language;
 applyServiceTranslations(document, language);
 canvas?.setAttribute("aria-label", translateService(language, "canvasLabel"));
+if (serviceEmbed.embedded) {
+  document.body.classList.add("is-embedded");
+  document.title = translateService(language, "embedTitle") + " · VEYROST";
+  const title = byId("page-title");
+  const subtitle = document.querySelector(".scene-intro .subtitle");
+  const description = document.querySelector(".scene-intro .sr-only");
+  if (title) title.textContent = translateService(language, "embedTitle");
+  if (subtitle) subtitle.textContent = translateService(language, "embedSubtitle");
+  if (description) description.textContent = translateService(language, "embedDescription");
+  if (playButton) playButton.hidden = true;
+  if (resetButton) resetButton.hidden = true;
+}
 
 const storageRead = key => {
   try { return safeStorage?.getItem(key) ?? null; } catch (_) { return null; }
@@ -58,6 +74,21 @@ let contextLost = false;
 let disposed = false;
 let resizeObserver = null;
 let lastStatus = "";
+let embedAutoStarted = false;
+let completionNotified = false;
+let serviceFailureNotified = false;
+let runtimeFailed = false;
+
+function notifyServiceBridge(type, reason) {
+  if (!serviceEmbed.embedded || window.parent === window) return false;
+  return sendServiceBridgeMessage(window.parent, window.location.origin, serviceEmbed, type, reason);
+}
+
+function notifyServiceFailure(reason) {
+  if (serviceFailureNotified) return false;
+  serviceFailureNotified = notifyServiceBridge(SERVICE_BRIDGE_MESSAGES.FAILED, reason);
+  return serviceFailureNotified;
+}
 
 function setError(message) {
   if (errorMessage) {
@@ -67,7 +98,11 @@ function setError(message) {
 }
 
 function showStartupFailure(error) {
-  if (loading) loading.classList.add("is-hidden");
+  notifyServiceFailure("startup");
+  if (loading) {
+    loading.classList.add("is-hidden");
+    loading.setAttribute("aria-hidden", "true");
+  }
   setError(translateService(language, "webglError"));
   stateLabel.textContent = translateService(language, "webglError");
   notice.textContent = error?.message || translateService(language, "webglError");
@@ -76,6 +111,23 @@ function showStartupFailure(error) {
   resetButton.disabled = true;
   qualitySelect.disabled = true;
   reducedMotionInput.disabled = true;
+}
+
+function showRuntimeFailure(error) {
+  runtimeFailed = true;
+  stopLoop();
+  world?.sequence.pause();
+  const message = translateService(language, "runtimeError");
+  setError(message);
+  stateLabel.textContent = message;
+  lastStatus = message;
+  notice.textContent = error?.message || message;
+  playButton.disabled = true;
+  pauseButton.disabled = true;
+  resetButton.disabled = true;
+  qualitySelect.disabled = true;
+  reducedMotionInput.disabled = true;
+  notifyServiceFailure("runtime");
 }
 
 function getCapabilities() {
@@ -119,9 +171,13 @@ function setReducedMotion(value, persist = true) {
 
 function refreshUi() {
   if (!world) return;
-  const state = world.getSnapshot();
+  let state = world.getSnapshot();
   const assetSummary = summarizeAssetStates(state.assets);
   const assetsSettled = assetSummary.settled;
+  if (serviceEmbed.embedded && assetsSettled && !embedAutoStarted && !contextLost && !runtimeFailed) {
+    embedAutoStarted = Boolean(world.sequence.play());
+    state = world.getSnapshot();
+  }
   const label = contextLost
     ? translateService(language, "contextLost")
     : state.completed
@@ -140,17 +196,26 @@ function refreshUi() {
   progress.value = Math.round(state.progress * 100);
   progress.setAttribute("aria-valuetext", Math.round(state.progress * 100) + "%");
   playButton.disabled = state.running || !assetsSettled;
-  pauseButton.disabled = !state.running;
+  pauseButton.disabled = !assetsSettled || state.completed || (!state.running && state.time <= 0);
+  pauseButton.textContent = state.running
+    ? translateService(language, "pause")
+    : translateService(language, "resume");
   resetButton.disabled = false;
 
   const loaded = assetSummary.loaded;
   const fallback = assetSummary.fallback;
-  if (fallback > 0) notice.textContent = translateService(language, "assetFallback");
-  else if (loaded === 3) notice.textContent = translateService(language, "ready");
-  else notice.textContent = translateService(language, "loadingAssets") + " · " + loaded + "/3";
+  let noticeText;
+  if (fallback > 0) noticeText = translateService(language, "assetFallback");
+  else if (loaded === 3) noticeText = translateService(language, "ready");
+  else noticeText = translateService(language, "loadingAssets") + " · " + loaded + "/3";
+  if (serviceEmbed.embedded) noticeText += " · " + translateService(language, "embedNotice");
+  notice.textContent = noticeText;
 
   if (reducedMotion) {
     notice.textContent += " · " + translateService(language, "reducedMotionNotice");
+  }
+  if (serviceEmbed.embedded && state.completed && !completionNotified) {
+    completionNotified = notifyServiceBridge(SERVICE_BRIDGE_MESSAGES.COMPLETE);
   }
 }
 
@@ -171,25 +236,29 @@ function stopLoop() {
 }
 
 function render(now) {
-  if (!loopActive || !renderer || !world || disposed || contextLost) return;
+  if (!loopActive || !renderer || !world || disposed || contextLost || runtimeFailed) return;
   frameId = requestAnimationFrame(render);
   const delta = lastFrame ? Math.min(Math.max((now - lastFrame) / 1000, 0), 0.033) : 0;
   lastFrame = now;
-  world.update(delta);
-  renderer.render(world.scene, world.camera);
-
-  if (qualityMode === "auto" && delta > 0) {
-    const changedTier = qualityGovernor.observe(delta * 1000);
-    if (changedTier) applyTier(changedTier);
-  }
-  if (now - lastUiUpdate >= 180) {
-    refreshUi();
-    lastUiUpdate = now;
+  try {
+    world.update(delta);
+    renderer.render(world.scene, world.camera);
+    if (qualityMode === "auto" && delta > 0) {
+      const changedTier = qualityGovernor.observe(delta * 1000);
+      if (changedTier) applyTier(changedTier);
+    }
+    if (now - lastUiUpdate >= 180) {
+      refreshUi();
+      lastUiUpdate = now;
+    }
+  } catch (error) {
+    console.error("VEYROST 3D service runtime failed.", error);
+    showRuntimeFailure(error);
   }
 }
 
 function startLoop() {
-  if (loopActive || !renderer || !world || disposed || contextLost || document.hidden) return;
+  if (loopActive || !renderer || !world || disposed || contextLost || runtimeFailed || document.hidden) return;
   loopActive = true;
   lastFrame = 0;
   frameId = requestAnimationFrame(render);
@@ -208,6 +277,7 @@ function handleVisibilityChange() {
 function handleContextLost(event) {
   event.preventDefault();
   contextLost = true;
+  notifyServiceFailure("runtime");
   stopLoop();
   world?.sequence.pause();
   setError(translateService(language, "contextLost"));
@@ -217,7 +287,7 @@ function handleContextLost(event) {
 }
 
 function handleContextRestored() {
-  if (disposed) return;
+  if (disposed || runtimeFailed) return;
   contextLost = false;
   renderer?.resetState?.();
   resizeRenderer();
@@ -302,7 +372,9 @@ async function boot() {
       refreshUi();
     });
     pauseButton.addEventListener("click", () => {
-      world.sequence.pause();
+      const state = world.getSnapshot();
+      if (state.running) world.sequence.pause();
+      else if (state.time > 0 && !state.completed) world.sequence.resume();
       refreshUi();
     });
     resetButton.addEventListener("click", () => {
@@ -327,6 +399,7 @@ async function boot() {
 
     resizeRenderer();
     loading.classList.add("is-hidden");
+    loading.setAttribute("aria-hidden", "true");
     refreshUi();
     startLoop();
   } catch (error) {
