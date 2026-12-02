@@ -101,6 +101,7 @@ test("localized repository search resolves locale data inside its renderer", () 
   assert.match(site, /const localeDictionary=dictionaries\[language\]\|\|\{\}/);
   assert.ok(site.includes('import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";'));
   assert.match(site, /filterProjects\(all,\{query,group,dictionary:localeDictionary\}\)/);
+});
 
 
 test("repository search has an explicit accessible name and localized label", () => {
