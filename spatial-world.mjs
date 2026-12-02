@@ -1495,12 +1495,14 @@ export class SpatialWorldController {
       const parsed = JSON.parse(raw);
       const saved = validateSavedLayout(parsed);
       if (!saved) return;
-      const { width, height } = this._getViewportSize();
+      const { width, height } = this.viewport ?? this._getViewportSize();
       for (const item of saved) {
         const body = this.physics.get(item.id);
         if (!body || body.detached) continue;
-        body.x = Math.max(0, Math.min(this.physics.width - body.width, item.x * width));
-        body.y = Math.max(0, Math.min(this.physics.height - body.height, item.y * height));
+        const savedX = this.viewport ? item.x * width : item.x * this.window.innerWidth;
+        const savedY = this.viewport ? item.y * height : item.y * this.window.innerHeight;
+        body.x = Math.max(0, Math.min(this.physics.width - body.width, savedX));
+        body.y = Math.max(0, Math.min(this.physics.height - body.height, savedY));
         const depthBody = this.depthPhysics?.get(item.id);
         if (depthBody && Number.isFinite(item.z)) depthBody.z = item.z;
       }
