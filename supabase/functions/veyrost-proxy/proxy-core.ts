@@ -54,6 +54,7 @@ function githubRoute(path:string,method:string):boolean {
   const m=path.match(/^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/(.*))?$/);
   if(!m)return false;
   const tail=m[1]||"";
+  if(!tail)return true;
   if(/^(actions\/secrets|environments\/[^/]+\/secrets|hooks|keys|deploy-keys|codespaces|dependabot\/secrets)(\/|$)/i.test(tail))return false;
   return /^(contents|commits|issues)(\/|$)/.test(tail);
 }

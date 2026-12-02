@@ -92,3 +92,13 @@ test("deployment guide documents secrets without embedding their values", () => 
   assert.match(guide, /supabase secrets set/);
   assert.doesNotMatch(guide, /sk-[A-Za-z0-9_-]{12,}/);
 });
+
+test("GitHub private and mutation tools require user-scoped OAuth rather than the shared proxy credential", () => {
+  assert.match(proxy, /method!=="GET"/);
+  assert.match(proxy, /github_user_oauth_required/);
+  assert.doesNotMatch(proxy, /env\.get\("GITHUB_TOKEN"\)/);
+  assert.match(html, /function githubUserOAuthRequired/);
+  assert.match(html, /throw githubUserOAuthRequired\(\)/);
+  assert.match(html, /public-read-only/);
+  assert.match(html, /per-user GitHub OAuth/);
+});

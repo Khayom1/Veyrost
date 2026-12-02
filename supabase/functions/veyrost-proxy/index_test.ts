@@ -20,6 +20,8 @@ Deno.test("GitHub proxy permits public repository reads without forwarding a sha
   assertEquals(seenUrl,"https://api.github.com/repos/octocat/Hello-World/contents/README.md");
   assertEquals(seenHeaders?.has("authorization"),false);
   assertEquals(seenHeaders?.get("x-github-api-version"),"2022-11-28");
+  const repoInfo=await h(req({target:"https://api.github.com/repos/octocat/Hello-World",method:"GET"}));
+  assertEquals(repoInfo.status,200);
 });
 
 Deno.test("GitHub proxy rejects account-private listings and every mutation method",async()=>{

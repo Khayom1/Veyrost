@@ -2604,6 +2604,13 @@ error: "Drive дастрас нест"
 }
 };
 
+function githubUserOAuthRequired() {
+const err = new Error("GitHub private repositories and write/delete actions require a per-user GitHub OAuth connection. The current proxy supports public repository reads only.");
+err.code = "github_user_oauth_required";
+err.retryable = false;
+return err;
+}
+
 function notConfiguredError(msg) {
 const err = new Error(msg);
 err.code = "not_configured";
@@ -2620,7 +2627,7 @@ definition: {
 type: "function",
 function: {
 name: "gh_list_repos",
-description: "Рӯйхати репозиториҳои корбар (100 адад). Аввал инро даъват кун, то номҳои воқеии репоҳоро бибинӣ — ҳеҷ гоҳ номи репо ҳадс назан!",
+description: "Рӯйхати private/user repositories то per-user GitHub OAuth дастрас нест. Барои хондани repository-и public аз owner/name истифода бар.",
 parameters: {
 type: "object",
 properties: {},
@@ -2630,8 +2637,12 @@ required: []
 },
 
 async execute(args, ctx) {
+throw githubUserOAuthRequired();
+throw githubUserOAuthRequired();
+throw githubUserOAuthRequired();
+throw githubUserOAuthRequired();
 if (!window.VeyrostBackend.isAuthenticated()) {
-throw notConfiguredError("GitHub Token дар Settings холӣ аст.");
+throw githubUserOAuthRequired();
 }
 
 const r = await httpJson(
@@ -2860,7 +2871,7 @@ definition: {
 type: "function",
 function: {
 name: "gh_write_file",
-description: "Сохтан ё навсозии файл дар репо (commit). repo = owner/name.",
+description: "Disabled until per-user GitHub OAuth is available; shared server credentials are never used for writes.",
 parameters: {
 type: "object",
 properties: {
@@ -2996,7 +3007,7 @@ definition: {
 type: "function",
 function: {
 name: "gh_create_issue",
-description: "Сохтани issue нав дар репо (repo = owner/name).",
+description: "Disabled until per-user GitHub OAuth is available; shared server credentials are never used for issue creation.",
 parameters: {
 type: "object",
 properties: {
@@ -3061,7 +3072,7 @@ definition: {
 type: "function",
 function: {
 name: "gh_create_repo",
-description: "Сохтани репозиторийи нав. Номро корбар бояд бигӯяд, ҳадс назан.",
+description: "Disabled until per-user GitHub OAuth is available; shared server credentials are never used to create repositories.",
 parameters: {
 type: "object",
 properties: {
@@ -3130,7 +3141,7 @@ definition: {
 type: "function",
 function: {
 name: "gh_delete_file",
-description: "Нест кардани файл аз репо (commit). repo = owner/name. КОРБАР БОЯД ТАСДИҚ КУНАД.",
+description: "Disabled until per-user GitHub OAuth is available; shared server credentials are never used for deletion.",
 parameters: {
 type: "object",
 properties: {
@@ -6329,7 +6340,7 @@ const VX = (() => {
   const Integrations = {
     defaults() {
       return [
-        {id:"github",name:"GitHub",type:"oauth-or-token",capabilities:["repositories","files","issues","pulls"],status:"available"},
+        {id:"github",name:"GitHub",type:"public API",capabilities:["public repositories","files","commits","issues"],status:"public-read-only"},
         {id:"google-gmail",name:"Gmail",type:"oauth",capabilities:["read-mail","draft-mail","send-mail"],status:"requires-oauth"},
         {id:"google-drive",name:"Google Drive",type:"oauth",capabilities:["files","search"],status:"requires-oauth"},
         {id:"google-calendar",name:"Google Calendar",type:"oauth",capabilities:["events","schedule"],status:"requires-oauth"},
@@ -6767,7 +6778,7 @@ const VXUI = (() => {
   function renderIntegrations(){
     const root=el("advIntegrations"); if(!root)return;
     const items=VX.Integrations.all();
-    root.innerHTML=`<div class="advList">${items.map(i=>`<div class="advListRow"><div class="grow"><div class="title">${esc(i.name)}</div><div class="sub">${esc(i.type)} · ${(i.capabilities||[]).join(", ")}</div></div>${pill(i.status,i.status==="configured"?"ok":i.status==="requires-oauth"?"warn":"")}${i.id==="supabase"?button("Configure",`configure-supabase`):""}${i.id==="github"?pill(window.VeyrostBackend.isAuthenticated()?"SESSION":"SIGN IN",window.VeyrostBackend.isAuthenticated()?"ok":"warn"):""}</div>`).join("")}</div><div style="height:12px"></div><div class="advCard"><h4>Integration policy</h4><p>OAuth integrations are represented as connectors until a valid user-granted OAuth flow is configured. Veyrost does not pretend an OAuth connection exists when it does not.</p></div>`;
+    root.innerHTML=`<div class="advList">${items.map(i=>`<div class="advListRow"><div class="grow"><div class="title">${esc(i.name)}</div><div class="sub">${esc(i.type)} · ${(i.capabilities||[]).join(", ")}</div></div>${pill(i.status,i.status==="configured"?"ok":i.status==="requires-oauth"||i.status==="public-read-only"?"warn":"")}${i.id==="supabase"?button("Configure",`configure-supabase`):""}${i.id==="github"?pill(window.VeyrostBackend.isAuthenticated()?"PROXY SIGNED IN":"PROXY SIGN-IN REQUIRED",window.VeyrostBackend.isAuthenticated()?"ok":"warn"):""}</div>`).join("")}</div><div style="height:12px"></div><div class="advCard"><h4>Integration policy</h4><p>GitHub currently supports public repository reads only. Private repository listing and every write/delete action remain disabled until a per-user GitHub OAuth flow is implemented. A shared server token is never applied to requests from all signed-in users. Other OAuth integrations remain unavailable until a real user-granted flow exists.</p></div>`;
   }
 
   function renderFiles(){
@@ -6787,7 +6798,7 @@ const VXUI = (() => {
     const root=el("advSecurity"); if(!root)return;
     const inv=VX.SecurityCenter.secretInventory();
     const policy=VX.SecurityCenter.policy();
-    root.innerHTML=`<div class="advGrid"><div class="advCard"><h4>Secret inventory</h4><div class="advList">${inv.map(x=>`<div class="advListRow"><div class="grow"><div class="title">${esc(x.id)}</div><div class="sub">${esc(x.source)}</div></div>${pill(x.present===null?"SERVER-ONLY":x.present?"PRESENT":"NOT SET",x.present===null?"":x.present?"ok":"warn")}</div>`).join("")}</div></div><div class="advCard"><h4>Security controls</h4><div class="advList">${Object.entries(policy).map(([k,v])=>`<div class="advListRow"><div class="grow"><div class="title">${esc(k)}</div></div>${pill(v?"ENABLED":"OFF",v?"ok":"err")}</div>`).join("")}</div></div></div><div style="height:10px"></div><div class="advCard"><h4>Important</h4><p>Provider API keys and GitHub tokens are held by Supabase Edge Function Secrets. The browser receives only a user JWT in page memory and a public Supabase publishable key for authenticated proxy requests.</p></div>`;
+    root.innerHTML=`<div class="advGrid"><div class="advCard"><h4>Secret inventory</h4><div class="advList">${inv.map(x=>`<div class="advListRow"><div class="grow"><div class="title">${esc(x.id)}</div><div class="sub">${esc(x.source)}</div></div>${pill(x.present===null?"SERVER-ONLY":x.present?"PRESENT":"NOT SET",x.present===null?"":x.present?"ok":"warn")}</div>`).join("")}</div></div><div class="advCard"><h4>Security controls</h4><div class="advList">${Object.entries(policy).map(([k,v])=>`<div class="advListRow"><div class="grow"><div class="title">${esc(k)}</div></div>${pill(v?"ENABLED":"OFF",v?"ok":"err")}</div>`).join("")}</div></div></div><div style="height:10px"></div><div class="advCard"><h4>Important</h4><p>Provider API keys remain in Supabase Edge Function Secrets. GitHub requests use unauthenticated public-read endpoints only; no shared GitHub token is forwarded. Private repositories and mutations require per-user GitHub OAuth. The browser holds only the Supabase user JWT in page memory and the public publishable key.</p></div>`;
   }
 
   function renderDiagnostics(){
@@ -6869,7 +6880,7 @@ const VXUI = (() => {
     void VX.Integrations.testSupabase().then(r=>{
       if(!r.ok){toast("Proxy test failed: "+(r.error||r.status));return;}
       const c=r.configured||{};
-      const summary=["DeepSeek","SiliconFlow","GitHub","Google"].map((name,i)=>name+":"+(Object.values(c)[i]?"OK":"missing")).join(" · ");
+      const summary=["DeepSeek:"+(c.deepseek?"OK":"missing"),"SiliconFlow:"+(c.siliconflow?"OK":"missing"),"GitHub:public read-only","Google:"+(c.google?"OK":"missing")].join(" · ");
       toast("Supabase proxy OK · "+summary);
     });
     renderPage("integrations");
@@ -11316,7 +11327,7 @@ const VXPermissionKnowledge = Object.freeze([
   {
     id: "github.write.user",
     title: "GitHub write",
-    description: "Allows creating or updating repository content and requires confirmation for destructive changes.",
+    description: "Unavailable until per-user GitHub OAuth is implemented; local permission approval is not server-side authorization.",
     scope: "user",
     requiresConfirmation: true,
     modelVisible: false,
@@ -11325,7 +11336,7 @@ const VXPermissionKnowledge = Object.freeze([
   {
     id: "github.delete.user",
     title: "GitHub delete",
-    description: "Allows deleting repository content and always requires explicit confirmation.",
+    description: "Unavailable until per-user GitHub OAuth is implemented; shared server credentials are not used for deletion.",
     scope: "user",
     requiresConfirmation: true,
     modelVisible: false,
@@ -11595,7 +11606,7 @@ const VXPermissionKnowledge = Object.freeze([
   {
     id: "github.write.project",
     title: "GitHub write",
-    description: "Allows creating or updating repository content and requires confirmation for destructive changes.",
+    description: "Unavailable until per-user GitHub OAuth is implemented; local permission approval is not server-side authorization.",
     scope: "project",
     requiresConfirmation: true,
     modelVisible: false,
@@ -11604,7 +11615,7 @@ const VXPermissionKnowledge = Object.freeze([
   {
     id: "github.delete.project",
     title: "GitHub delete",
-    description: "Allows deleting repository content and always requires explicit confirmation.",
+    description: "Unavailable until per-user GitHub OAuth is implemented; shared server credentials are not used for deletion.",
     scope: "project",
     requiresConfirmation: true,
     modelVisible: false,
@@ -11874,7 +11885,7 @@ const VXPermissionKnowledge = Object.freeze([
   {
     id: "github.write.session",
     title: "GitHub write",
-    description: "Allows creating or updating repository content and requires confirmation for destructive changes.",
+    description: "Unavailable until per-user GitHub OAuth is implemented; local permission approval is not server-side authorization.",
     scope: "session",
     requiresConfirmation: true,
     modelVisible: false,
@@ -11883,7 +11894,7 @@ const VXPermissionKnowledge = Object.freeze([
   {
     id: "github.delete.session",
     title: "GitHub delete",
-    description: "Allows deleting repository content and always requires explicit confirmation.",
+    description: "Unavailable until per-user GitHub OAuth is implemented; shared server credentials are not used for deletion.",
     scope: "session",
     requiresConfirmation: true,
     modelVisible: false,
@@ -12153,7 +12164,7 @@ const VXPermissionKnowledge = Object.freeze([
   {
     id: "github.write.admin-like-review",
     title: "GitHub write",
-    description: "Allows creating or updating repository content and requires confirmation for destructive changes.",
+    description: "Unavailable until per-user GitHub OAuth is implemented; local permission approval is not server-side authorization.",
     scope: "admin-like-review",
     requiresConfirmation: true,
     modelVisible: false,
@@ -12162,7 +12173,7 @@ const VXPermissionKnowledge = Object.freeze([
   {
     id: "github.delete.admin-like-review",
     title: "GitHub delete",
-    description: "Allows deleting repository content and always requires explicit confirmation.",
+    description: "Unavailable until per-user GitHub OAuth is implemented; shared server credentials are not used for deletion.",
     scope: "admin-like-review",
     requiresConfirmation: true,
     modelVisible: false,
