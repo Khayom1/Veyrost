@@ -643,7 +643,7 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
 }
 
 // Settings switches are deliberately local preferences, not fake cloud controls.
-$("[data-local-toggle]").forEach(button=>{
+$$("[data-local-toggle]").forEach(button=>{
   const key="veyrost-setting:"+button.dataset.localToggle;
   let saved=null;
   try{saved=localStorage.getItem(key)}catch(_){}
