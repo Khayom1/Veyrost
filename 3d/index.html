@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070b13">
+  <meta name="description" content="A 3D VEYROST service sequence: two technical robots restore a detached MENU control and reconnect seven cables.">
+  <link rel="canonical" href="https://veyrost.is-a.dev/3d/">
+  <meta property="og:title" content="VEYROST · 3D Service Simulation">
+  <meta property="og:description" content="A coordinated 3D repair sequence featuring the VEYROST technical service crew.">
+  <meta property="og:type" content="website">
+  <title>3D Service Simulation · VEYROST</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="./scene.css">
+</head>
+<body>
+  <a class="skip-link" href="#service-controls">Skip to service controls</a>
+  <main id="stage" aria-labelledby="page-title">
+    <canvas id="scene" role="img" aria-label="Three-dimensional service scene with two technical robots and a service vehicle."></canvas>
+    <div class="scene-overlay">
+      <header class="topbar">
+        <a class="brand" href="../index.html" aria-label="VEYROST home">
+          <span class="brand-mark" aria-hidden="true">V</span>
+          <span data-i18n="brand">VEYROST / SERVICE SIMULATION</span>
+        </a>
+        <nav class="route-links" aria-label="Related VEYROST pages">
+          <a href="../spatial.html" data-i18n="backSpatial">BACK TO SPATIAL LAB</a>
+          <a href="../index.html" data-i18n="home">VEYROST HOME</a>
+        </nav>
+      </header>
+
+      <section class="scene-intro" aria-labelledby="page-title">
+        <p class="eyebrow">ENGINEERING / SERVICE OPERATIONS</p>
+        <h1 id="page-title" data-i18n="title">THE SERVICE CREW</h1>
+        <p class="subtitle" data-i18n="subtitle">A coordinated repair sequence</p>
+        <p class="sr-only" data-i18n="description">Two VEYROST technicians restore a detached MENU control, reconnect seven individual cables and return the service vehicle to standby.</p>
+      </section>
+
+      <section class="control-panel" id="service-controls" aria-label="Service simulation controls">
+        <div class="status-row">
+          <div class="status-copy">
+            <span class="status-indicator" aria-hidden="true"></span>
+            <span id="state" role="status" aria-live="polite">INITIALIZING 3D SERVICE UNIT</span>
+          </div>
+          <div class="progress-wrap">
+            <label for="progress" data-i18n="progress">SERVICE SEQUENCE PROGRESS</label>
+            <progress id="progress" max="100" value="0">0%</progress>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="play" class="primary" type="button" data-i18n="run">RUN SEQUENCE</button>
+          <button id="pause" type="button" data-i18n="pause" disabled>PAUSE</button>
+          <button id="reset" type="button" data-i18n="reset">RESET</button>
+
+          <label class="quality-control" for="quality">
+            <span data-i18n="quality">RENDER QUALITY</span>
+            <select id="quality">
+              <option value="auto" data-i18n="qualityAuto">AUTO</option>
+              <option value="cinematic" data-i18n="qualityCinematic">CINEMATIC</option>
+              <option value="balanced" data-i18n="qualityBalanced">BALANCED</option>
+              <option value="low" data-i18n="qualityLow">LOW POWER</option>
+            </select>
+          </label>
+
+          <label class="motion-control" for="reduced-motion">
+            <input id="reduced-motion" type="checkbox">
+            <span data-i18n="reducedMotion">REDUCED MOTION</span>
+          </label>
+        </div>
+
+        <p id="notice" class="notice" role="status" aria-live="polite">Loading service assets…</p>
+        <p id="error-message" class="error-message" role="alert" hidden></p>
+      </section>
+    </div>
+
+    <div id="loading" class="loading-screen" role="status" aria-live="polite">
+      <span class="loading-mark" aria-hidden="true">V</span>
+      <span data-i18n="loading">Preparing the 3D service environment…</span>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
