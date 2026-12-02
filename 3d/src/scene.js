@@ -1,4 +1,4 @@
-import { wireProgress, createSequenceController } from "./sequence-contract.mjs";
+import { WIRE_CONNECTIONS, wireProgress, createSequenceController } from "./sequence-contract.mjs";
 import { solvePlanarTwoBone } from "./ik.mjs";
 import { loadGltfAsset } from "./asset-loader.mjs";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -193,10 +193,11 @@ function getHandWorld(actor,side){
  }
  function updateCableMeshes(time){
   cables.forEach((c,i)=>{
-   const startTime=14+i*1.8;
+   const wire=WIRE_CONNECTIONS[i];
+   const startTime=wire.start;
    if(time<startTime){c.visible=false;c.userData.locked=false;return}
    if(c.userData.locked)return;
-   const progress=reducedMotion?(time>=startTime+1.1?1:0):wireProgress(time,i);
+   const progress=reducedMotion?(time>=startTime+wire.duration?1:0):wireProgress(time,i);
    const end=sockets[i].getWorldPosition(new T.Vector3());
    const start=getHandWorld(assistant,"r"),tip=start.clone().lerp(end,progress);
    const curve=new T.CatmullRomCurve3([start,new T.Vector3((start.x+end.x)/2,1.65,-2.0),tip]);
@@ -280,10 +281,10 @@ function getHandWorld(actor,side){
     aimArm(assistant,assistant.limbs[1],assistant.ikTargets[1].target);
    }else assistant.ikTargets=[];
   }else assistant.ikTargets=[];
-  for(let i=0;i<7;i++){
-   const active=t>=14+i*1.8&&t<15.1+i*1.8;
+  for(const wire of WIRE_CONNECTIONS){
+   const active=t>=wire.start&&t<wire.start+wire.duration;
    if(active){
-    const end=sockets[i].getWorldPosition(new T.Vector3());
+    const end=sockets[wire.index].getWorldPosition(new T.Vector3());
     assistant.ikTargets=[{side:"r",target:end.clone().add(new T.Vector3(0,.04,.08))}];
     aimArm(assistant,assistant.limbs[1],end.clone().add(new T.Vector3(0,.04,.08)));
     break;

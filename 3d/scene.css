@@ -141,6 +141,27 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #6fdce8, #b9a8f
 .notice, .error-message { margin: 10px 2px 0; color: #91a9c1; font: 10px/1.5 ui-monospace, monospace; }
 .error-message { color: #ffd1d9; }
 .error-message[hidden] { display: none; }
+.diagnostics-panel { margin-top:9px; border-top:1px solid rgba(112,221,255,.16); }
+.diagnostics-panel summary { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; cursor:pointer; list-style:none; color:#cde9f5; font:800 9px/1.4 ui-monospace,monospace; letter-spacing:.09em; }
+.diagnostics-panel summary::-webkit-details-marker { display:none; }
+.diagnostics-panel summary::after { content:"+"; flex:0 0 auto; color:var(--cyan); font-size:16px; }
+.diagnostics-panel[open] summary::after { content:"−"; }
+.diagnostics-summary { margin-left:auto; color:#8ceac7; text-align:right; }
+.diagnostics-content { padding:7px 0 2px; }
+.wire-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0; padding:0; list-style:none; }
+.wire-diagnostic { min-width:0; padding:8px; border:1px solid rgba(112,221,255,.15); border-radius:9px; background:rgba(13,25,41,.82); }
+.wire-line { display:flex; align-items:flex-start; justify-content:space-between; gap:6px; }
+.wire-name,.wire-state { min-width:0; font:800 8px/1.4 ui-monospace,monospace; overflow-wrap:anywhere; }
+.wire-name { color:#b9cce0; }
+.wire-state { color:#91a9c1; text-align:right; }
+.wire-state[data-status="connecting"] { color:#f5d58b; }
+.wire-state[data-status="connected"] { color:#8ceac7; }
+.wire-diagnostic progress { display:block; height:4px; margin-top:8px; }
+.menu-diagnostic { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:9px; padding:9px 10px; border-top:1px solid rgba(112,221,255,.16); color:#b9cce0; font:800 8px/1.4 ui-monospace,monospace; letter-spacing:.08em; }
+.menu-diagnostic strong { color:#f5d58b; text-align:right; }
+.menu-diagnostic strong[data-status="verified"] { color:#8ceac7; }
+.menu-diagnostic strong[data-status="under-repair"] { color:#f5d58b; }
+body.is-embedded .diagnostics-panel { display:none; }
 .loading-screen {
   position: absolute;
   z-index: 5;
@@ -198,6 +219,9 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #6fdce8, #b9a8f
   .quality-control select { max-width: 52%; }
   .motion-control { grid-column: 1 / -1; justify-content: flex-start; }
   .notice, .error-message { font-size: 9px; }
+  .wire-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .diagnostics-content { max-height:min(28vh,220px); overflow-y:auto; overscroll-behavior:contain; }
+  .wire-diagnostic { padding:7px; }
 }
 @media (max-width: 390px) {
   .brand { font-size: 9px; letter-spacing: .1em; }
@@ -206,6 +230,9 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #6fdce8, #b9a8f
   .controls { grid-template-columns: 1fr 1fr; }
   .scene-intro { margin-top: 2px; }
   .scene-intro h1 { font-size: 26px; }
+  .diagnostics-panel summary { gap:6px; font-size:8px; }
+  .diagnostics-summary { font-size:7px; }
+  .wire-name,.wire-state { font-size:7px; }
 }
 
 body.is-embedded .topbar{display:none}

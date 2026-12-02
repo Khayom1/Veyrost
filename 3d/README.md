@@ -78,6 +78,7 @@ The CI workflow compares generated raw GLB files and verifies that each committe
 - Reduced Motion: snaps travel and cable transitions to stage boundaries while preserving the sequence.
 - Audio: muted by default; the native Enable Audio / Mute Audio button is the only activation path. The embedded repair can auto-start its animation without auto-starting sound.
 - Dialogue captions are always visible and use a polite live region. Each of the nine stages has EN/RU/TJ text, a speaker role and an emotion state.
+- The standalone service HUD includes a collapsible, localized diagnostics panel for all seven cable connectors and the MENU control. Connection progress and MENU state are derived from the shared immutable timeline contract used by the 3D scene and sound cues; the panel sends no telemetry.
 - Browser speech synthesis is optional. It is used only when the device exposes a voice matching the selected language; a missing Tajik voice does not fall back to Russian or English.
 - Character acknowledgement tones and mechanical effects use HRTF spatial panning. The audio listener follows the Three.js camera position and viewing direction, so panning is relative to the current scene view. SpeechSynthesis output itself is not routed through Web Audio and remains non-spatial.
 - A deterministic 19-event schedule aligns vehicle, door, footstep, tool, cable and MENU sounds with the service sequence. Pause, reset, page visibility and disposal stop or reset the audio lifecycle.

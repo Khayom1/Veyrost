@@ -5,6 +5,7 @@ import { createDialogueDirector, getDialogueCue } from "./dialogue.mjs";
 import { createAudioTimeline } from "./audio-timeline.mjs";
 import { createSpatialAudio } from "./spatial-audio.mjs";
 import { summarizeAssetStates } from "./asset-state.mjs";
+import { getServiceDiagnostics } from "./service-diagnostics.mjs";
 import {
   applyServiceTranslations,
   readServiceLanguage,
@@ -27,6 +28,9 @@ const reducedMotionInput = byId("reduced-motion");
 const audioButton = byId("audio-toggle");
 const audioStatus = byId("audio-status");
 const dialogueCaption = byId("dialogue-caption");
+const wireSummary = byId("wire-summary");
+const wireRows = Array.from(document.querySelectorAll("[data-wire-index]"));
+const menuState = byId("menu-state");
 
 const serviceEmbed = readServiceEmbedConfig(new URLSearchParams(window.location.search));
 const safeStorage = (() => {
@@ -208,6 +212,32 @@ function setDialogueCaption(cue) {
   dialogueCaption.textContent = translateService(language, speakerKey) + ": " + cue.text;
 }
 
+function updateServiceDiagnostics(state) {
+  const diagnostics = getServiceDiagnostics(state?.time ?? 0, { reducedMotion });
+  if (wireSummary) wireSummary.textContent = translateService(language, "wireSummary")
+    .replace("{connected}", String(diagnostics.connectedCount));
+  const wireKeys = { pending:"wirePending", connecting:"wireConnecting", connected:"wireConnected" };
+  for (const row of wireRows) {
+    const cable = diagnostics.cables[Number(row.dataset.wireIndex)];
+    if (!cable) continue;
+    const meter = row.querySelector("[data-wire-progress]");
+    const stateNode = row.querySelector("[data-wire-state]");
+    if (meter) {
+      meter.value = Math.round(cable.progress * 100);
+      meter.setAttribute("aria-label", translateService(language, "wireProgressLabel").replace("{number}", String(cable.index)));
+    }
+    if (stateNode) {
+      stateNode.textContent = translateService(language, wireKeys[cable.status]);
+      stateNode.dataset.status = cable.status;
+    }
+  }
+  const menuKeys = { secured:"menuSecured", "under-repair":"menuUnderRepair", reinstalled:"menuReinstalled", verified:"menuVerified" };
+  if (menuState) {
+    menuState.textContent = translateService(language, menuKeys[diagnostics.menuState]);
+    menuState.dataset.status = diagnostics.menuState;
+  }
+}
+
 function processAudioState(state) {
   if (!state?.running) return;
   const cue = dialogueDirector.observe(state, language);
@@ -323,6 +353,7 @@ function refreshUi() {
   }
   progress.value = Math.round(state.progress * 100);
   progress.setAttribute("aria-valuetext", Math.round(state.progress * 100) + "%");
+  updateServiceDiagnostics(state);
   playButton.disabled = state.running || !assetsSettled;
   pauseButton.disabled = !assetsSettled || state.completed || (!state.running && state.time <= 0);
   pauseButton.textContent = state.running

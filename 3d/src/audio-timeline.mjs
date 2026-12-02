@@ -1,4 +1,5 @@
-// Deterministic sound-effect events aligned to the 46-second service sequence.
+// Deterministic sound-effect events aligned to the shared service sequence.
+import { SEQUENCE_DURATION, WIRE_CONNECTIONS } from "./sequence-contract.mjs";
 const event = (time, kind, position, detail = {}) => Object.freeze({
   time,
   kind,
@@ -13,11 +14,11 @@ export const AUDIO_EVENTS = Object.freeze([
   event(5.1, "footstep", [-3.2, 0.1, -1.8], { actor: "technician" }),
   event(7.4, "footstep", [-2.0, 0.1, -1.8], { actor: "assistant" }),
   event(11.15, "tool-ready", [-1.2, 1.0, -2.0]),
-  ...Array.from({ length: 7 }, (_, index) => event(
-    15.1 + index * 1.8,
+  ...WIRE_CONNECTIONS.map(wire => event(
+    wire.start + wire.duration,
     "wire-connect",
-    [-0.48 + index * 0.16, 1.15, -2.0],
-    { wire: index + 1 }
+    [-0.48 + wire.index * 0.16, 1.15, -2.0],
+    { wire: wire.index + 1 }
   )),
   event(31.7, "menu-lock", [1.0, 1.1, -2.0]),
   event(36.3, "footstep", [-2.2, 0.1, -1.8], { actor: "technician" }),
@@ -27,7 +28,7 @@ export const AUDIO_EVENTS = Object.freeze([
   event(44.4, "engine-departure", [-3.2, 0.5, 2.5])
 ].sort((a, b) => a.time - b.time));
 
-export const AUDIO_TIMELINE_DURATION = 46;
+export const AUDIO_TIMELINE_DURATION = SEQUENCE_DURATION;
 
 export function createAudioTimeline() {
   let previousTime = 0;

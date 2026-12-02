@@ -82,6 +82,43 @@
           </label>
         </div>
 
+        <details class="diagnostics-panel" id="diagnostics-panel">
+          <summary><span data-i18n="diagnosticsTitle">SERVICE DIAGNOSTICS</span><span class="diagnostics-summary" id="wire-summary">0 / 7 CONNECTIONS VERIFIED</span></summary>
+          <div class="diagnostics-content">
+            <ol class="wire-grid" id="wire-diagnostics" data-i18n-aria="wireListLabel">
+              <li class="wire-diagnostic" data-wire-index="0">
+                <div class="wire-line"><span class="wire-name"><span data-i18n="wireLabel">CABLE</span> 01</span><span class="wire-state" data-wire-state data-status="pending">WAITING</span></div>
+                <progress data-wire-progress max="100" value="0" aria-label="Cable 1 connection progress"></progress>
+              </li>
+              <li class="wire-diagnostic" data-wire-index="1">
+                <div class="wire-line"><span class="wire-name"><span data-i18n="wireLabel">CABLE</span> 02</span><span class="wire-state" data-wire-state data-status="pending">WAITING</span></div>
+                <progress data-wire-progress max="100" value="0" aria-label="Cable 2 connection progress"></progress>
+              </li>
+              <li class="wire-diagnostic" data-wire-index="2">
+                <div class="wire-line"><span class="wire-name"><span data-i18n="wireLabel">CABLE</span> 03</span><span class="wire-state" data-wire-state data-status="pending">WAITING</span></div>
+                <progress data-wire-progress max="100" value="0" aria-label="Cable 3 connection progress"></progress>
+              </li>
+              <li class="wire-diagnostic" data-wire-index="3">
+                <div class="wire-line"><span class="wire-name"><span data-i18n="wireLabel">CABLE</span> 04</span><span class="wire-state" data-wire-state data-status="pending">WAITING</span></div>
+                <progress data-wire-progress max="100" value="0" aria-label="Cable 4 connection progress"></progress>
+              </li>
+              <li class="wire-diagnostic" data-wire-index="4">
+                <div class="wire-line"><span class="wire-name"><span data-i18n="wireLabel">CABLE</span> 05</span><span class="wire-state" data-wire-state data-status="pending">WAITING</span></div>
+                <progress data-wire-progress max="100" value="0" aria-label="Cable 5 connection progress"></progress>
+              </li>
+              <li class="wire-diagnostic" data-wire-index="5">
+                <div class="wire-line"><span class="wire-name"><span data-i18n="wireLabel">CABLE</span> 06</span><span class="wire-state" data-wire-state data-status="pending">WAITING</span></div>
+                <progress data-wire-progress max="100" value="0" aria-label="Cable 6 connection progress"></progress>
+              </li>
+              <li class="wire-diagnostic" data-wire-index="6">
+                <div class="wire-line"><span class="wire-name"><span data-i18n="wireLabel">CABLE</span> 07</span><span class="wire-state" data-wire-state data-status="pending">WAITING</span></div>
+                <progress data-wire-progress max="100" value="0" aria-label="Cable 7 connection progress"></progress>
+              </li>
+            </ol>
+            <div class="menu-diagnostic"><span data-i18n="menuLabel">MENU CONTROL</span><strong id="menu-state" data-status="secured" data-i18n="menuSecured">SECURED</strong></div>
+          </div>
+        </details>
+
         <p id="notice" class="notice" role="status" aria-live="polite">Loading service assets…</p>
         <p id="audio-status" class="audio-status" role="status" aria-live="polite" data-i18n="audioMutedNotice">Audio is muted. Enable it to hear optional dialogue and spatial effects.</p>
         <p id="dialogue-caption" class="dialogue-caption" role="status" aria-live="polite" data-i18n="dialogueReady">Robot dialogue captions will appear here.</p>

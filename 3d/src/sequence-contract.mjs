@@ -12,6 +12,10 @@ export const SEQUENCE = Object.freeze([
 ]);
 export const SEQUENCE_DURATION = SEQUENCE.at(-1)[2];
 
+export const WIRE_CONNECTIONS = Object.freeze(Array.from({ length: 7 }, (_, index) =>
+  Object.freeze({ index, start: 14 + index * 1.8, duration: 1.1 })
+));
+
 function finiteTime(value, label = "time") {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new TypeError(`${label} must be a finite number`);
@@ -28,11 +32,11 @@ export function stageAt(time) {
 
 export function wireProgress(time, index) {
   finiteTime(time);
-  if (!Number.isInteger(index) || index < 0 || index > 6) {
-    throw new RangeError("wire index must be an integer from 0 through 6");
+  if (!Number.isInteger(index) || index < 0 || index >= WIRE_CONNECTIONS.length) {
+    throw new RangeError(`wire index must be an integer from 0 through ${WIRE_CONNECTIONS.length - 1}`);
   }
-  const start = 14 + index * 1.8;
-  const progress = (time - start) / 1.1;
+  const { start, duration } = WIRE_CONNECTIONS[index];
+  const progress = (time - start) / duration;
   if (progress >= 1 - 1e-9) return 1;
   if (progress <= 1e-9) return 0;
   return Math.max(0, Math.min(1, progress));
