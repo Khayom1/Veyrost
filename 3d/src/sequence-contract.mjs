@@ -86,7 +86,7 @@ export function createSequenceController(onChange = () => {}) {
       }
       if (!running || deltaSeconds === 0) return snapshot();
       time = Math.min(SEQUENCE_DURATION, time + Math.min(deltaSeconds, 0.1));
-      if (time >= SEQUENCE_DURATION) {
+      if (SEQUENCE_DURATION - time <= 1e-9) {
         time = SEQUENCE_DURATION;
         running = false;
         completed = true;

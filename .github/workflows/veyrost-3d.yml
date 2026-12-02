@@ -53,7 +53,7 @@ jobs:
           VEYROST_ASSET_OUTPUT=/tmp/veyrost-3d-assets python 3d/tools/generate_assets.py
           for name in service-vehicle robot-technician robot-assistant; do
             cmp "/tmp/veyrost-3d-assets/$name.glb" "3d/assets/$name.glb"
-            cmp "/tmp/veyrost-3d-assets/$name.glb.gz" "3d/assets/$name.glb.gz"
+            python -c 'import gzip,pathlib,sys; raw=pathlib.Path("3d/assets/"+sys.argv[1]+".glb").read_bytes(); packed=pathlib.Path("3d/assets/"+sys.argv[1]+".glb.gz").read_bytes(); assert gzip.decompress(packed)==raw, "gzip transport does not match committed GLB"' "$name"
           done
 
       - name: Run 3D asset, sequence, IK, quality and localization tests
