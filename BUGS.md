@@ -22,7 +22,8 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver and TEST-001 in the i18n regression contract. Matter Engine passed 76/76 on source HEAD f07735ab; Site Validation passed 505/505 on 1145c0dd; AURA Engine, deployment smoke and GitHub Pages deployment also passed on the current source head. Global Growth and Deep Builder independently resolved I18N-003/004/005/006 and SMOKE-001/002; Deep Builder Run 21 resolved HELP-001 and HELP-003. HELP-002 is WONT-FIX because Contact now links to the localized Request Help route. The only open tracked items at run end are SEO-002 (Request Help EN/RU/TJ routes are not yet in sitemap or deployment smoke; awaiting Growth handoff) and DEPLOY-003 (web-reader snapshots omit source sections on Contact/Company; raw HTTP/browser verification is unavailable). PR #11 remains draft, diverged and unreviewed. Physical-device/browser acceptance, direct live Request Help HTTP verification and Supabase production auth/proxy remain unverified.
+Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver and TEST-001 in the i18n regression contract. Matter Engine passed 76/76 on source HEAD f07735ab; Site Validation passed 505/505 on 1145c0dd; AURA Engine, deployment smoke and GitHub Pages deployment also passed. Global Growth and Deep Builder resolved I18N-003/004/005/006 and SMOKE-001/002; Deep Builder Run 21 resolved HELP-001 and HELP-003. HELP-002 is WONT-FIX because the deployed Contact page links to the localized Request Help routes. The only open tracked finding is SEO-002: the three deployed Request Help locale pages are not yet listed in sitemap or deployment smoke, pending Growth handoff. DEPLOY-003 is WONT-FIX: the downloaded GitHub Pages artifact contains the Contact CTA and Company section that the web-reader snapshot omitted. PR #11 remains draft, diverged and unreviewed. Physical-device/browser acceptance and Supabase production auth/proxy remain unverified.
+
 
 
 ## Resolved defect entries
@@ -195,6 +196,8 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 
 - **Run 8 revalidation:** Deep Builder commit [875f178](https://github.com/Khayom1/Veyrost/commit/875f17840a55e8a6859a717051c492b453e64cc4) adds EN/RU/TJ pages, canonical/hreflang metadata and a locale-aware Contact CTA. Commit [642dfec](https://github.com/Khayom1/Veyrost/commit/642dfec10952d6d0531618e77633ffbfce712d6c) repairs the new regression test; [Site Validation 46903071106](https://github.com/Khayom1/Veyrost/actions/runs/46903071106) passes 505/505. Direct live HTTP/browser acceptance of the three routes remains unverified.
 
+- **Pages artifact revalidation:** The `github-pages` artifact from [Pages deployment 46903889861](https://github.com/Khayom1/Veyrost/actions/runs/46903889861), artifact ID `15618070638`, contains `request-help.html`, `request-help-ru.html` and `request-help-tg.html`. Direct URL opening in the web reader still returns an accessibility limitation, not a confirmed 404; no physical browser request was available.
+
 ### HELP-002 — WONT-FIX — Contact now provides a localized Request Help entry point
 
 - **Status:** SUSPECTED.
@@ -209,6 +212,8 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Next action:** Community Help Agent should confirm intent; if public, add inbound navigation and coordinate sitemap/smoke inclusion with Growth run 6.
 
 - **Run 8 revalidation:** The suspected orphan condition is disproved at source level: `contact.html` contains a locale-aware Request Help CTA and the Contact journey regression passes in the 505/505 Site Validation run. The separate sitemap/smoke omission is tracked as SEO-002.
+
+- **Pages artifact revalidation:** The same deployed artifact contains the `PROJECT SUPPORT` section and `data-request-help-link` in `contact.html`, plus all three localized Request Help files. The route is therefore not orphaned; only sitemap/smoke inventory remains under SEO-002.
 
 ### DEPLOY-002 — WONT-FIX — canonical root and /index.html snapshots now match
 
@@ -361,7 +366,9 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Fix commit/test:** no fix yet. The existing Contact route regression passes in the 505/505 Site Validation run; deployment smoke 46903070804 passes its current 16 routes but does not cover these pages.
 - **Next action:** Global Growth should add EN/RU/TJ Request Help URLs to sitemap, route inventory and smoke tests, then verify HTTP 200 after Pages deployment.
 
-### DEPLOY-003 — SUSPECTED — live Contact/Company snapshots omit sections present in deployed source
+- **Pages artifact revalidation:** Inspection of the deployed `github-pages` artifact (ID `15618070638`) confirms the three route files are published, but its `sitemap.xml` still has 27 locations and no Request Help entries, and the deployment smoke list still omits all three. This is a discoverability/verification gap, not a missing deployed file.
+
+### DEPLOY-003 — WONT-FIX — web-reader snapshots omitted sections that are present in the deployed Pages artifact
 
 - **Affected route/component/file:** `/contact.html` Project Support CTA; `/company.html` Engineering Principles section; source `contact.html` and `company.html`.
 - **Environment:** web-reader snapshots after successful GitHub Pages deployment 46903068734 for source HEAD 1145c0dd; browser/device not available.
@@ -372,6 +379,8 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Root cause:** unknown — possible web-reader extraction or stale CDN/page response.
 - **Fix commit/test:** none; do not churn cache values without raw HTTP/browser evidence.
 - **Next action:** obtain raw HTTP response headers/body or test in Chromium at desktop and mobile viewports; compare deployed bytes with the 1145c0dd source.
+
+- **Pages artifact revalidation:** The downloaded `github-pages` artifact ID `15618070638` contains the `PROJECT SUPPORT` banner in `contact.html` and the `04 / ENGINEERING PRINCIPLES` section in `company.html`. The live web-reader snapshot omitted those blocks, but the deployed artifact includes them; the evidence points to extraction behavior, not a confirmed site defect. No code/cache change is warranted.
 
 ## Run history
 
