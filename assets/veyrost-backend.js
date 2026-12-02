@@ -107,8 +107,10 @@
       refreshInFlight = entry;
     }
 
+    const refreshPromise = refreshInFlight.promise;
+    let refreshed;
     try {
-      await refreshInFlight.promise;
+      refreshed = await refreshPromise;
     } catch (error) {
       if (sessionEpoch === epoch) {
         session = null;
@@ -117,7 +119,22 @@
       throw error;
     }
 
-    if (sessionEpoch !== epoch || !session || !session.accessToken) throw authError();
+    if (
+      sessionEpoch !== epoch ||
+      !session ||
+      !session.accessToken ||
+      !refreshed ||
+      typeof refreshed.access_token !== "string" ||
+      !refreshed.access_token ||
+      typeof refreshed.refresh_token !== "string" ||
+      !refreshed.refresh_token
+    ) {
+      if (sessionEpoch === epoch) {
+        session = null;
+        sessionEpoch += 1;
+      }
+      throw authError();
+    }
     return session.accessToken;
   }
 

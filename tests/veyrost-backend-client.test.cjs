@@ -16,6 +16,7 @@ function createClientHarness(expiresIn = 3600) {
   let failNextSignIn = false;
   let failNextSignOut = false;
   let failNextRefreshRequest = false;
+  let invalidNextRefreshPayload = false;
   let refreshGate = null;
   let signOutGate = null;
   const FakeDate = class extends Date { static now() { return now; } };
@@ -32,6 +33,7 @@ function createClientHarness(expiresIn = 3600) {
         refreshCount += 1;
         if (refreshGate) await refreshGate;
         if (failNextRefreshRequest) { failNextRefreshRequest = false; return Response.json({error:"refresh_unavailable"},{status:503}); }
+        if (invalidNextRefreshPayload) { invalidNextRefreshPayload = false; return Response.json({ok:true}); }
         return Response.json({access_token:"refreshed.jwt",refresh_token:"refresh-rotated",expires_in:3600,publishable_key:PUBLIC_KEY});
       }
       if (body.action === "sign_out") {
@@ -45,7 +47,7 @@ function createClientHarness(expiresIn = 3600) {
   };
   const window = {};
   vm.runInNewContext(source, { window, fetch:fakeFetch, Headers, Response, Date:FakeDate, JSON, String, Object, Error, Number, Promise });
-  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, failNextSignOut() { failNextSignOut=true; }, failNextRefreshRequest() { failNextRefreshRequest=true; }, setRefreshGate(value) { refreshGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
+  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, failNextSignOut() { failNextSignOut=true; }, failNextRefreshRequest() { failNextRefreshRequest=true; }, invalidNextRefreshPayload() { invalidNextRefreshPayload=true; }, setRefreshGate(value) { refreshGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
 }
 
 test("sign-in uses public Supabase key, then proxies requests with the user JWT only", async () => {
@@ -81,6 +83,20 @@ test("expired user JWT is refreshed before the proxy request", async () => {
   const proxy=h.calls.at(-1);
   assert.equal(JSON.parse(proxy.init.body).target,"https://api.github.com/repos/octocat/Hello-World");
   assert.equal(new Headers(proxy.init.headers).get("authorization"),"Bearer refreshed.jwt");
+});
+
+test("refresh response without a token pair clears stale session and never reaches the proxy", async () => {
+  const h=createClientHarness(1);
+  await h.api.signIn("user@example.com","password123");
+  h.setNow(3_000);
+  h.invalidNextRefreshPayload();
+  await assert.rejects(
+    ()=>h.api.fetch("https://api.github.com/repos/octocat/Hello-World",{method:"GET"}),
+    /ворид шавед/
+  );
+  assert.equal(h.api.isAuthenticated(),false);
+  assert.equal(h.api.accessToken(),"");
+  assert.equal(h.calls.some(x=>x.url.endsWith("/veyrost-proxy")),false);
 });
 
 test("sign-out clears the in-memory session", async () => {
@@ -198,6 +214,26 @@ test("sign-out during refresh revokes the old session without clearing a newer a
   assert.equal(JSON.parse(signOutCall.init.body).access_token,"user.jwt");
   assert.equal(h.api.accessToken(),"user-2.jwt");
   assert.equal(h.api.isAuthenticated(),true);
+});
+
+test("sign-out reports remote revocation failure after an in-flight refresh fails", async () => {
+  const h=createClientHarness(1);
+  await h.api.signIn("user@example.com","password123");
+  h.setNow(3_000);
+  let release;
+  h.setRefreshGate(new Promise(resolve=>{release=resolve;}));
+  h.failNextRefreshRequest();
+  h.failNextSignOut();
+  const pending=h.api.fetch("https://api.github.com/repos/octocat/Hello-World",{method:"GET"}).catch(error=>error);
+  await Promise.resolve();
+  const signingOut=h.api.signOut();
+  release();
+  await pending;
+  await assert.rejects(()=>signingOut,/auth_sign_out_failed/);
+  const signOutCall=h.calls.find(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="sign_out");
+  assert.ok(signOutCall);
+  assert.equal(JSON.parse(signOutCall.init.body).access_token,"user.jwt");
+  assert.equal(h.api.isAuthenticated(),false);
 });
 
 test("a late sign-out response cannot clear a newer sign-in session", async () => {
