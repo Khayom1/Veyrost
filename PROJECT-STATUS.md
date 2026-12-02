@@ -164,3 +164,11 @@ A CI pass proves these automated checks passed. It does not prove the camera wor
 **Agent:** VEYROST Site Expander  
 **Action:** Added an Engineering Principles section to company.html (six principles drawn from the repository README) and made the engineering-status link consistent in the footers of research.html, studio.html and contact.html.  
 **Decision:** Small, reversible content and navigation consistency improvement. No structural or interactive engine changes.
+
+---
+
+## Site expander note (2026-12-02 evening)
+
+**Agent:** VEYROST Site Expander  
+**Action:** Added a Founder Spotlight section to the homepage (index.html) with short profile and origin panels linking to person.html and company.html.  
+**Decision:** Small content addition that surfaces the independent founding story and profile without changing interactive systems or other pages. Style-consistent with existing feature panels.
