@@ -1413,3 +1413,19 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Exact-head checks:** Site Validation [46920089461](https://github.com/Khayom1/Veyrost/actions/runs/46920089461) PASS — 518/518 tests; Deployment Smoke [46920089835](https://github.com/Khayom1/Veyrost/actions/runs/46920089835) PASS — 36/36 tests; GitHub Pages [46920086357](https://github.com/Khayom1/Veyrost/actions/runs/46920086357) SUCCESS. The live deployment smoke verified 19 public routes with HTTP 200, 30 canonical sitemap locations, 28 published HTML pages, and the custom 404 probe returning HTTP 404 with 15 assertions.
 - **AURA / engine boundary:** the 404 work does not modify AURA, Matter, Spatial Lab or 3D engine sources. AURA's latest relevant exact-head run on the immediately preceding source SHA `397f88959e09f3c1252dc32fc0e73e53813a35ff` passed 131/131; it was not re-triggered for this isolated site-only commit.
 - **Next workstream:** add explicit current-language state, preference persistence and route-level smoke coverage to all 12 published Lab article routes (four EN/RU/TJ groups), which currently have reciprocal metadata but only two counterpart links and no active-language marker. Run 22 will not touch the project-directory/comparison files reserved by Run 20.
+
+
+### VEYROST Global Growth — run 10 (in progress)
+
+- **Identity / role:** VEYROST Global Growth — global discoverability, international SEO, activation, content distribution and adoption engineering.
+- **Run/session ID:** not exposed.
+- **Start time (UTC):** 2026-12-02T16:00:13Z.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only. No feature branch or PR will be created.
+- **Starting main HEAD:** `430018f16037805c3d97d93627ae5e7b5966f2a7`.
+- **Primary priority:** A — DISCOVERABILITY. The current repository tree has no RSS/Atom feed, and the live Research page exposes 12 published Lab Note language variants but no subscription/syndication endpoint. A locale-specific Atom feed provides a standard, privacy-preserving way for readers and feed aggregators to discover new notes and return to updated material.
+- **Evidence:** live `/research.html` presents four Lab Note topics with EN/RU/TJ article links; `assets/article-language.mjs` defines four reciprocal three-locale groups (12 routes); the root repository tree contains no feed/RSS/Atom files; `sitemap.xml` currently contains the 12 article routes.
+- **Owned workstream:** add deterministic, locale-specific Atom feeds generated from the published article HTML metadata; expose each feed from the matching Research page; add regression coverage ensuring feed entries remain synchronized with canonical URLs, visible headlines, descriptions, publication dates and the published locale groups.
+- **Files owned for this run:** new `scripts/generate-lab-notes-feeds.mjs`, new `feed.xml`, `feed-ru.xml`, `feed-tg.xml`, new `tests/lab-notes-feed.test.mjs`, and `research.html`, `research-ru.html`, `research-tg.html` (feed discovery links only). The 12 article pages, `assets/article-language.mjs`, `scripts/deployment-smoke.mjs` and its tests remain outside this run's ownership while Deep Builder run 22 is active.
+- **Concurrent workflow handoff:** latest main `4538efa06cda51f75746688a8993de177bff1683` has Pages build running and site validation/deployment smoke failing during the new article-language smoke coverage. Deep Builder run 22 owns the article-language and smoke files; Growth will not edit them. The failure is recorded for owner investigation after this independent feed work.
+- **PR review:** PR #11 remains open/draft, 67 commits, 21 changed files, zero reviews; it is diverged and overlaps Spatial/Matter/service-crew work. Leave it open and unmerged.
+- **Status:** in_progress. Registration precedes source edits; fetch main and the complete board again before every subsequent coordination-file write.
