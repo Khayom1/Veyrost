@@ -103,30 +103,30 @@ function renderFeed(locale, entries) {
   const entryXml = sorted.map(entry => [
     "  <entry>",
     "    <id>" + escapeXml(entry.canonical) + "</id>",
-    "    <title type=\\"text\\">" + escapeXml(entry.headline) + "</title>",
-    "    <link rel=\\"alternate\\" type=\\"text/html\\" href=\\"" + escapeXml(entry.canonical) + "\\"/>",
+    "    <title type=\"text\">" + escapeXml(entry.headline) + "</title>",
+    "    <link rel=\"alternate\" type=\"text/html\" href=\"" + escapeXml(entry.canonical) + "\"/>",
     "    <published>" + atomDate(entry.published) + "</published>",
     "    <updated>" + atomDate(entry.updated) + "</updated>",
     "    <author><name>" + escapeXml(entry.author) + "</name></author>",
-    "    <summary type=\\"text\\">" + escapeXml(entry.description) + "</summary>",
+    "    <summary type=\"text\">" + escapeXml(entry.description) + "</summary>",
     "  </entry>"
-  ].join("\\n")).join("\\n");
+  ].join("\n")).join("\n");
   return [
-    "<?xml version=\\"1.0\\" encoding=\\"UTF-8\\"?>",
-    "<feed xmlns=\\"http://www.w3.org/2005/Atom\\" xml:lang=\\"" + locale + "\\">",
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+    "<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"" + locale + "\">",
     "  <id>" + escapeXml(feedUrl) + "</id>",
-    "  <title type=\\"text\\">" + escapeXml(config.title) + "</title>",
-    "  <subtitle type=\\"text\\">" + escapeXml(config.subtitle) + "</subtitle>",
+    "  <title type=\"text\">" + escapeXml(config.title) + "</title>",
+    "  <subtitle type=\"text\">" + escapeXml(config.subtitle) + "</subtitle>",
     "  <updated>" + atomDate(updated) + "</updated>",
-    "  <link rel=\\"self\\" type=\\"application/atom+xml\\" href=\\"" + escapeXml(feedUrl) + "\\"/>",
-    "  <link rel=\\"alternate\\" type=\\"text/html\\" href=\\"" + escapeXml(SITE_ORIGIN + config.researchPath) + "\\"/>",
+    "  <link rel=\"self\" type=\"application/atom+xml\" href=\"" + escapeXml(feedUrl) + "\"/>",
+    "  <link rel=\"alternate\" type=\"text/html\" href=\"" + escapeXml(SITE_ORIGIN + config.researchPath) + "\"/>",
     "  <author><name>VEYROST AI Lab</name></author>",
-    "  <generator uri=\\"" + SITE_ORIGIN + "/\\">VEYROST Lab</generator>",
+    "  <generator uri=\"" + SITE_ORIGIN + "/\">VEYROST Lab</generator>",
     "  <rights>© 2026 VEYROST</rights>",
     entryXml,
     "</feed>",
     ""
-  ].join("\\n");
+  ].join("\n");
 }
 
 export async function buildLabNotesFeeds({ rootPath = ROOT_PATH } = {}) {

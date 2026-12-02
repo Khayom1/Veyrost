@@ -19,7 +19,7 @@ test("locale-specific Atom feeds match every published Lab Note and source metad
     assert.equal(committed, xml, config.file + " must be regenerated from current article metadata");
     assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
     assert.ok(xml.includes('<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="' + locale + '">'));
-    assert.ok(xml.includes("<title type=\\"text\\">" + escapeXml(config.title) + "</title>"));
+    assert.ok(xml.includes("<title type=\"text\">" + escapeXml(config.title) + "</title>"));
     const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(match => match[1]);
     assert.equal(entries.length, ARTICLE_LANGUAGE_GROUPS.length, locale + " feed entry count");
     for (const group of ARTICLE_LANGUAGE_GROUPS) {
