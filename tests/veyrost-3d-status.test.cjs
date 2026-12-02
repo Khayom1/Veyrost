@@ -26,7 +26,7 @@ test("dialogue and spatial audio has five independently auditable source criteri
   assert.match(report, /Dialogue and spatial audio\s*\|\s*5\s*\|\s*5/);
   assert.match(report, /109 \/ 127/);
   assert.match(report, /HRTF/);
-  assert.match(report, /Tajik TTS/);
+  assert.match(report, /Tajik.*tg/);
 });
 
 test("project status distinguishes route-level repair integration from same-scene crew work", () => {
