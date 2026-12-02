@@ -63,7 +63,7 @@ function fixture() {
     "- GOOGLE_API_KEY",
     "- GOOGLE_CX",
     "",
-    "A legacy GITHUB_TOKEN is no longer read; remove it.",
+    "The current code no longer reads it; remove the legacy GITHUB_TOKEN secret after deployment.",
     "SUPABASE_ACCESS_TOKEN is a GitHub Actions environment secret, not an Edge Function secret."
   ].join("\n"));
   put("supabase/RELEASE-CHECKLIST.md", "## Rollback\nRevert the main commit and redeploy.\n");
