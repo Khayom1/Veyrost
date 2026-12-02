@@ -54,8 +54,8 @@ export function validatePublishedPage(url, html, counts) {
   if (pathname === "/" || pathname === "/index.html") {
     requireText(`${counts.publicCount} public repositories`);
     requireText("VERIFIED DIRECTORY");
-    requireText('href="https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md"');
     requireText("PROJECT SUPPORT");
+    requireText('href="https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md"');
   } else if (pathname === "/projects.html") {
     requireText(`${counts.publicCount} public repositories`);
     requireText(`${counts.publicCount} PUBLIC + ${counts.privateCount} PRIVATE`);

@@ -123,8 +123,8 @@ test("localized founder profiles retain canonical, reciprocal hreflang and visib
 test("published route check retries a stale cached response before accepting the fresh page", async () => {
   let calls = 0;
   const url = "https://veyrost.is-a.dev/projects.html";
-  const stale = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
-  const fresh = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards);
+  const stale = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>', undefined, projectCorporateAssets);
+  const fresh = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, projectCorporateAssets);
   const result = await checkPublishedRoute(url, {
     counts,
     attempts: 2,
@@ -205,7 +205,7 @@ test("published route check rejects same-origin redirects to a different page", 
 test("published route check permits the canonical index.html to root redirect", async () => {
   const url = "https://veyrost.is-a.dev/index.html";
   const finalUrl = "https://veyrost.is-a.dev/";
-  const html = page("23 public repositories VERIFIED DIRECTORY");
+  const html = page("23 public repositories VERIFIED DIRECTORY " + supportCta);
   const result = await checkPublishedRoute(url, {
     counts,
     attempts: 1,
@@ -255,7 +255,7 @@ test("published asset checks enforce MIME type and same-origin redirect integrit
 
 test("published route verification checks its first-party CSS and JavaScript assets", async () => {
   const url = "https://veyrost.is-a.dev/";
-  const html = page("23 public repositories VERIFIED DIRECTORY");
+  const html = page("23 public repositories VERIFIED DIRECTORY " + supportCta);
   const types = new Map([
     ["https://veyrost.is-a.dev/assets/veyrost-corporate.css?v=20261202-mobilefix1", "text/css"],
     ["https://veyrost.is-a.dev/assets/veyrost-site.js?v=20261202-status-i18n1", "text/javascript"]
@@ -371,8 +371,8 @@ test("studio smoke check requires the reduced-motion preference control", () => 
 
 test("full deployment verification covers every corporate page and the spatial experiences", async () => {
   const routes = {
-    "/": "23 public repositories VERIFIED DIRECTORY",
-    "/index.html": "23 public repositories VERIFIED DIRECTORY",
+    "/": "23 public repositories VERIFIED DIRECTORY " + supportCta,
+    "/index.html": "23 public repositories VERIFIED DIRECTORY " + supportCta,
     "/projects.html": '23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards,
     "/studio.html": 'id="workspace-settings" AI Security & Interaction Private Systems data-local-toggle="reduced-motion"',
     "/company.html": '<main>Company <a href="person.html">OPEN PROFILE ↗</a><a href="https://github.com/Khayom1">GitHub ↗</a></main>',
@@ -401,7 +401,8 @@ test("full deployment verification covers every corporate page and the spatial e
         "/research-ru.html": researchPage("/research-ru.html", "ru", "ИЗУЧАТЬ."),
         "/research-tg.html": researchPage("/research-tg.html", "tg", "ФАҲМЕД.")
       };
-      return response(url, research[path] || page(routes[path] || ""));
+      const html = research[path] || (path === "/projects.html" ? page(routes[path] || "", undefined, projectCorporateAssets) : page(routes[path] || ""));
+      return response(url, html);
     }
   });
   assert.equal(results.length, 16);
