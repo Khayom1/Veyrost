@@ -20,12 +20,14 @@
 .hud{position:fixed;z-index:30;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}
 .brand,.actions{display:flex;align-items:center;gap:10px}.brand{pointer-events:auto;font-size:12px;font-weight:800;letter-spacing:.16em}.brand b{display:grid;place-items:center;width:34px;height:34px;border:1px solid #65dff4;border-radius:10px;color:#7beaff}
 .actions{pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
-button,a{font:700 10px/1 system-ui,sans-serif;letter-spacing:.1em;color:#dff8ff;text-decoration:none;background:rgba(5,20,35,.88);border:1px solid rgba(112,221,255,.35);border-radius:999px;padding:12px 15px;cursor:pointer;backdrop-filter:blur(12px)}
-button:focus-visible,a:focus-visible{outline:2px solid #8cecff;outline-offset:3px}
+button,a,select{font:700 10px/1 system-ui,sans-serif;letter-spacing:.1em;color:#dff8ff;text-decoration:none;background:rgba(5,20,35,.88);border:1px solid rgba(112,221,255,.35);border-radius:999px;padding:12px 15px;min-height:44px;cursor:pointer;backdrop-filter:blur(12px)}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #8cecff;outline-offset:3px}
+.spatial-language-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#spatial-language{min-width:72px;padding:10px 11px;cursor:pointer}
 button:disabled{opacity:.48;cursor:wait}
 .spatial-keyboard-nav{position:fixed;z-index:60;top:max(60px,env(safe-area-inset-top));left:10px;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .spatial-keyboard-nav:focus-within{display:flex;flex-wrap:wrap;gap:8px;width:min(420px,calc(100vw - 20px));height:auto;padding:10px;overflow:visible;clip-path:none;white-space:normal;border:1px solid rgba(112,221,255,.35);border-radius:16px;background:rgba(5,20,35,.96);box-shadow:0 10px 32px rgba(0,0,0,.4)}
-.spatial-keyboard-nav a{min-height:38px;display:inline-flex;align-items:center}
+.spatial-keyboard-nav a{min-height:44px;display:inline-flex;align-items:center}
 button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]{background:#164b55;border-color:#74eaff}
 .info{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100vw - 36px));text-align:center;pointer-events:none;text-shadow:0 2px 16px #000}
 .info h1{font-size:clamp(20px,4vw,32px);letter-spacing:.14em;margin:0 0 10px}.info p{font-size:12px;line-height:1.6;color:#91aec4;margin:0}
@@ -42,7 +44,7 @@ button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]
 .spatial-diagnostics li[data-state=attention] strong{color:#ffd28a}
 .spatial-diagnostics li[data-state=unknown] strong{color:#9bb7ca}
 .spatial-diagnostics .diagnostics-summary{color:#7fe3ff;font-size:10px;letter-spacing:.06em}
-.spatial-diagnostics #spatial-diagnostics-refresh{width:100%;min-height:40px}
+.spatial-diagnostics #spatial-diagnostics-refresh{width:100%;min-height:44px}
 .service-repair-dialog{position:fixed;z-index:100;inset:0;display:grid;align-items:end;justify-items:center;padding:14px max(14px,env(safe-area-inset-right)) max(78px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:rgba(1,7,15,.2);backdrop-filter:blur(3px);pointer-events:none}
 .service-repair-dialog[hidden]{display:none}
 .service-repair-panel{pointer-events:auto;display:grid;grid-template-rows:auto auto auto auto;gap:0;width:min(620px,100%);max-height:min(48dvh,390px);overflow:hidden;border:1px solid rgba(112,221,255,.42);border-radius:20px;background:rgba(5,14,26,.94);box-shadow:0 20px 64px rgba(0,0,0,.52)}
@@ -50,13 +52,13 @@ button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]
 .service-repair-heading{min-width:0}
 .service-repair-eyebrow{margin:0 0 5px;color:#78dff3;font:700 9px/1.3 ui-monospace,monospace;letter-spacing:.16em}
 .service-repair-header h2{margin:0;color:#edf8ff;font-size:clamp(13px,2vw,18px);letter-spacing:.08em}
-#service-repair-close{flex:0 0 auto;min-height:42px;border-color:rgba(255,180,94,.42);color:#ffd39b}
+#service-repair-close{flex:0 0 auto;min-height:44px;border-color:rgba(255,180,94,.42);color:#ffd39b}
 #service-repair-status{min-height:28px;margin:0;padding:9px 16px 4px;color:#9fc6d8;font:10px/1.45 ui-monospace,monospace;white-space:normal}
 #service-repair-progress{display:block;width:calc(100% - 32px);height:6px;margin:4px 16px 8px;accent-color:#65dff4}
 #service-repair-dialogue{min-height:34px;margin:0;padding:7px 16px 13px;color:#d7eefa;font:11px/1.5 system-ui,sans-serif}
 #service-repair-dialogue[data-emotion=alert]{color:#ffe0a5}
 #service-repair-dialogue[data-emotion=complete]{color:#9deacb}
-@media(max-width:680px){.service-repair-dialog{padding:0 10px max(68px,env(safe-area-inset-bottom))}.service-repair-panel{width:100%;max-height:min(44dvh,340px);border-radius:17px}.service-repair-header{padding:11px 12px}.service-repair-header h2{font-size:12px}#service-repair-close{padding:10px 11px;min-height:38px;font-size:8px}#service-repair-status{padding:8px 12px 3px;font-size:9px}#service-repair-progress{width:calc(100% - 24px);margin:4px 12px 6px}#service-repair-dialogue{padding:6px 12px 11px;font-size:10px}}
+@media(max-width:680px){.service-repair-dialog{padding:0 10px max(68px,env(safe-area-inset-bottom))}.service-repair-panel{width:100%;max-height:min(44dvh,340px);border-radius:17px}.service-repair-header{padding:11px 12px}.service-repair-header h2{font-size:12px}#service-repair-close{padding:10px 11px;min-height:44px;font-size:8px}#service-repair-status{padding:8px 12px 3px;font-size:9px}#service-repair-progress{width:calc(100% - 24px);margin:4px 12px 6px}#service-repair-dialogue{padding:6px 12px 11px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.service-repair-dialog,.service-repair-panel{scroll-behavior:auto;transition:none}}
 #aura-camera{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
 #aura-pointer{position:fixed;z-index:40;width:24px;height:32px;left:0;top:0;visibility:hidden;pointer-events:none;transform:translate(-2px,-2px)}
@@ -65,8 +67,8 @@ button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]
 .hud{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:grid;grid-template-columns:34px minmax(0,1fr);align-items:start;gap:8px}
 .brand{width:34px;min-width:34px}.brand span{display:none}
 .actions{min-width:0;max-width:none;gap:5px;justify-content:flex-end}
-button,a{min-height:34px;padding:9px 8px;font-size:8px;letter-spacing:.05em}
-.info{top:max(112px,calc(env(safe-area-inset-top) + 96px));transform:translateX(-50%);width:min(360px,calc(100vw - 24px))}
+button,a,select{min-height:44px;padding:10px 8px;font-size:8px;letter-spacing:.05em}
+.info{top:max(164px,calc(env(safe-area-inset-top) + 148px));transform:translateX(-50%);width:min(360px,calc(100vw - 24px))}
 .info h1{font-size:clamp(14px,4vw,18px);letter-spacing:.09em;margin:0 0 4px}
 .info p{font-size:10px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .status{font-size:9px;bottom:max(10px,env(safe-area-inset-bottom))}
@@ -74,8 +76,8 @@ button,a{min-height:34px;padding:9px 8px;font-size:8px;letter-spacing:.05em}
 }
 @media(max-width:600px) and (max-height:420px){
 .hud{gap:6px}.actions{gap:4px}
-button,a{min-height:30px;padding:7px 6px;font-size:7px}
-.info{top:max(76px,calc(env(safe-area-inset-top) + 68px))}
+button,a,select{min-height:44px;padding:7px 6px;font-size:7px}
+.info{top:max(182px,calc(env(safe-area-inset-top) + 168px))}
 .info h1{font-size:13px;margin:0}
 .info p{display:none}
 .status{bottom:max(6px,env(safe-area-inset-bottom));font-size:8px;padding:6px 9px}
@@ -101,7 +103,7 @@ button,a{min-height:30px;padding:7px 6px;font-size:7px}
 </nav>
 <main id="spatial-world" aria-label="VEYROST three-dimensional workspace"></main>
 <header class="hud"><a class="brand" href="studio.html"><b>V</b><span>VEYROST / SPATIAL LAB</span></a>
-<div class="actions"><button id="spatial-diagnostics-toggle" type="button" aria-controls="spatial-diagnostics" aria-expanded="false" aria-label="Open device readiness diagnostics">DEVICE CHECK</button><button id="aura-toggle" class="primary" type="button" aria-pressed="false">AURA OFF</button><button id="simulation-toggle" type="button" aria-label="Pause or resume the 3D simulation" aria-pressed="false" disabled>PAUSE</button><button id="reset-layout" type="button">RESET</button><a id="service-simulation" href="3d/" aria-label="Open the 3D service crew simulation">SERVICE CREW</a><a id="exit-3d" href="studio.html">EXIT 3D</a></div></header>
+<div class="actions"><label id="spatial-language-label" class="spatial-language-label" for="spatial-language">Language</label><select id="spatial-language" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="tj">TJ</option></select><button id="spatial-diagnostics-toggle" type="button" aria-controls="spatial-diagnostics" aria-expanded="false" aria-label="Open device readiness diagnostics">DEVICE CHECK</button><button id="aura-toggle" class="primary" type="button" aria-pressed="false">AURA OFF</button><button id="simulation-toggle" type="button" aria-label="Pause or resume the 3D simulation" aria-pressed="false" disabled>PAUSE</button><button id="reset-layout" type="button">RESET</button><a id="service-simulation" href="3d/" aria-label="Open the 3D service crew simulation">SERVICE CREW</a><a id="exit-3d" href="studio.html">EXIT 3D</a></div></header>
 <section id="spatial-diagnostics" class="spatial-diagnostics" role="region" aria-labelledby="spatial-diagnostics-title" hidden>
 <h2 id="spatial-diagnostics-title" tabindex="-1">DEVICE READINESS</h2>
 <p id="spatial-diagnostics-intro">Checks run locally. Camera permission is never requested.</p>
@@ -127,6 +129,6 @@ button,a{min-height:30px;padding:7px 6px;font-size:7px}
 <div id="aura-pointer" aria-hidden="true"><svg viewBox="0 0 24 32"><path d="M2 1 L2 27 L8 20.5 L12.4 30 L16.2 28.2 L11.7 18.8 L22 18.3 Z" fill="#fff" stroke="#101827" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
 <section class="info"><h1 id="spatial-title">SPATIAL INTERFACE</h1><p id="spatial-help">Drag panels to move them. Select a panel to adjust its depth. Activate AURA for camera-based pinch interaction. Camera processing remains on this device.</p></section>
 <div id="spatial-status" class="status" role="status" aria-live="polite">INITIALIZING SPATIAL ENGINE…</div>
-<script type="module" src="spatial-bootstrap.mjs?v=20261202-robot-dialogue2"></script>
+<script type="module" src="spatial-bootstrap.mjs?v=20261202-locale1"></script>
 </body>
 </html>

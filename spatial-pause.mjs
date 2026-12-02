@@ -20,7 +20,11 @@ export function createSpatialPauseControl({ world, button, language = "en", labe
   if (!world || typeof world.setPaused !== "function" || !button) return null;
 
   const defaults = DEFAULT_LABELS[language] || DEFAULT_LABELS.en;
-  const copy = { ...defaults, ...(labels || {}) };
+  let copy = {
+    pause: labels?.pause ?? defaults.pause,
+    resume: labels?.resume ?? defaults.resume,
+    ariaLabel: labels?.pauseLabel ?? labels?.ariaLabel ?? defaults.ariaLabel
+  };
   let manualPaused = false;
   let auraPaused = false;
   let destroyed = false;
@@ -56,6 +60,18 @@ export function createSpatialPauseControl({ world, button, language = "en", labe
       if (destroyed) return;
       auraPaused = Boolean(paused);
       render();
+    },
+    setLanguage(nextLanguage, nextLabels = {}) {
+      if (destroyed) return false;
+      const nextDefaults = DEFAULT_LABELS[nextLanguage];
+      if (!nextDefaults) return false;
+      copy = {
+        pause: nextLabels.pause ?? nextDefaults.pause,
+        resume: nextLabels.resume ?? nextDefaults.resume,
+        ariaLabel: nextLabels.pauseLabel ?? nextLabels.ariaLabel ?? nextDefaults.ariaLabel
+      };
+      render();
+      return true;
     },
     get paused() {
       return isPaused();

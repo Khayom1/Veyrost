@@ -148,13 +148,9 @@ export function mountSpatialDiagnostics({
   const refreshButton = documentRef?.querySelector?.("#spatial-diagnostics-refresh");
   if (!toggle || !panel || !heading || !intro || !summary || !list || !refreshButton) return null;
 
-  const language = resolveLanguage(documentRef, windowRef);
-  const copy = COPY[language];
+  let language = resolveLanguage(documentRef, windowRef);
+  let copy = COPY[language];
   let destroyed = false;
-
-  heading.textContent = copy.heading;
-  intro.textContent = copy.intro;
-  refreshButton.textContent = copy.refresh;
 
   function refresh() {
     if (destroyed) return null;
@@ -199,6 +195,20 @@ export function mountSpatialDiagnostics({
     if (open) heading.focus?.();
   }
 
+  function setLanguage(nextLanguage) {
+    if (destroyed || !COPY[nextLanguage]) return false;
+    language = nextLanguage;
+    copy = COPY[language];
+    heading.textContent = copy.heading;
+    intro.textContent = copy.intro;
+    refreshButton.textContent = copy.refresh;
+    toggle.setAttribute("aria-label", panel.hidden ? copy.showLabel : copy.hideLabel);
+    toggle.textContent = panel.hidden ? copy.show : copy.hide;
+    refresh();
+    return true;
+  }
+
+  const onLanguageChange = event => setLanguage(event?.detail?.language);
   const onToggle = () => setOpen(panel.hidden);
   const onRefresh = () => refresh();
   const onKeyDown = event => {
@@ -212,18 +222,21 @@ export function mountSpatialDiagnostics({
   toggle.addEventListener("click", onToggle);
   refreshButton.addEventListener("click", onRefresh);
   panel.addEventListener("keydown", onKeyDown);
-  refresh();
+  windowRef?.addEventListener?.("veyrost:languagechange", onLanguageChange);
+  setLanguage(language);
   setOpen(false);
 
   return {
     refresh,
+    setLanguage,
     get open() { return !panel.hidden; },
     destroy() {
       if (destroyed) return;
       destroyed = true;
       toggle.removeEventListener("click", onToggle);
       refreshButton.removeEventListener("click", onRefresh);
-      panel.removeEventListener("keydown", onKeyDown);
+      panel.removeEventListener("keydown", onLanguageChange);
+      windowRef?.removeEventListener?.("veyrost:languagechange", onLanguageChange);
       panel.hidden = true;
     }
   };
