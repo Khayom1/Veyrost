@@ -98,11 +98,11 @@ const checks = [
   ["CREW-07","Technician service sequence","Hand-animated cable reconnection and repair",null,null],
   ["CREW-08","Technician service sequence","Ladder folding, vehicle exit and UI restoration",null,null],
 
-  ["AUD-01","Dialogue and spatial audio","Localized character voice lines (EN/RU/TJ)",null,null],
-  ["AUD-02","Dialogue and spatial audio","Emotion and dialogue state machine",null,null],
-  ["AUD-03","Dialogue and spatial audio","Spatially positioned character audio",null,null],
-  ["AUD-04","Dialogue and spatial audio","Action-synchronized mechanical sound effects",null,null],
-  ["AUD-05","Dialogue and spatial audio","Audio mute, permission and accessibility controls",null,null],
+  ["AUD-01","Dialogue and spatial audio","Localized character dialogue and device speech-language tags (EN/RU/TJ)","3d/src/dialogue.mjs",/const CUES = Object\.freeze\(\{\s*en:[\s\S]*?ru:[\s\S]*?tj:/],
+  ["AUD-02","Dialogue and spatial audio","Stage-aware dialogue director with actor and emotion state","3d/src/dialogue.mjs",/emotion[\s\S]*createDialogueDirector[\s\S]*observe/],
+  ["AUD-03","Dialogue and spatial audio","HRTF spatial positioning for robot signal tones and mechanical sound sources","3d/src/spatial-audio.mjs",/createPanner[\s\S]*panningModel = "HRTF"[\s\S]*setPannerPosition/],
+  ["AUD-04","Dialogue and spatial audio","Timeline-synchronized vehicle, door, footstep, tool, wire and MENU repair effects","3d/src/audio-timeline.mjs",/AUDIO_EVENTS[\s\S]*wire-connect[\s\S]*engine-departure/],
+  ["AUD-05","Dialogue and spatial audio","Opt-in/mute button, accessible status and persistent dialogue captions","3d/index.html",/id="audio-toggle"[\s\S]*aria-pressed="false"[\s\S]*id="audio-status"[\s\S]*id="dialogue-caption"/],
 
   // Autonomous engineering agents requested for the VEYROST group platform.
   ["AGT-01","Engineering agent system","Repository planning and task orchestration runtime",null,null],
