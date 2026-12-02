@@ -87,7 +87,8 @@ test("deployment guide documents secrets without embedding their values", () => 
   const guide = fs.readFileSync(path.join(root, "supabase", "DEPLOYMENT.md"), "utf8");
   assert.match(guide, /DEEPSEEK_API_KEY/);
   assert.match(guide, /SILICONFLOW_API_KEY/);
-  assert.doesNotMatch(guide, /GITHUB_TOKEN/);
+  assert.match(guide, /legacy `GITHUB_TOKEN`/);
+  assert.match(guide, /current code no longer reads it/);
   assert.match(guide, /16 KiB/);
   assert.match(guide, /1 MiB/);
   assert.match(guide, /per-user GitHub OAuth/);

@@ -4,6 +4,8 @@
   const AUTH_URL = BASE + "/veyrost-auth";
   const PROXY_URL = BASE + "/veyrost-proxy";
   let session = null;
+  let sessionEpoch = 0;
+  let refreshInFlight = null;
   // Supabase publishable keys are intentionally public; provider credentials stay server-side.
   let publishableKey = "sb_publishable_EZp3LgM4zcqtFKBUkphGaQ_FmWpyOWz";
 
@@ -14,7 +16,7 @@
     return true;
   }
 
-  async function authRequest(payload) {
+  async function authRequest(payload, expectedEpoch = null) {
     if (!publishableKey) throw Object.assign(new Error("Supabase publishable key is required."), { code: "publishable_key_required" });
     const response = await fetch(AUTH_URL, {
       method: "POST",
@@ -26,7 +28,7 @@
     try { data = await response.json(); } catch (_) {}
     if (!response.ok) throw Object.assign(new Error(data.error || "Supabase authentication failed"), { code: "auth_" + response.status, status: response.status });
     if (data.publishable_key) publishableKey = data.publishable_key;
-    if (data.access_token) {
+    if (data.access_token && expectedEpoch !== null && expectedEpoch === sessionEpoch) {
       session = {
         accessToken: data.access_token,
         refreshToken: data.refresh_token || "",
@@ -37,17 +39,36 @@
   }
 
   async function signIn(email, password) {
-    return authRequest({ action: "sign_in", email, password });
+    const epoch = ++sessionEpoch;
+    session = null;
+    refreshInFlight = null;
+    return authRequest({ action: "sign_in", email, password }, epoch);
   }
   async function signUp(email, password) {
-    return authRequest({ action: "sign_up", email, password });
+    const epoch = ++sessionEpoch;
+    session = null;
+    refreshInFlight = null;
+    return authRequest({ action: "sign_up", email, password }, epoch);
   }
   async function signOut() {
+    const epoch = sessionEpoch;
+    const pending = refreshInFlight && refreshInFlight.epoch === epoch
+      ? refreshInFlight.promise
+      : null;
+    if (pending) {
+      try { await pending; } catch (_) {}
+    }
+    if (sessionEpoch !== epoch) return;
     const current = session;
-    try {
-      if (current) await authRequest({ action: "sign_out", access_token: current.accessToken });
-    } finally {
-      session = null;
+    sessionEpoch += 1;
+    session = null;
+    refreshInFlight = null;
+    if (current) {
+      try {
+        await authRequest({ action: "sign_out", access_token: current.accessToken });
+      } finally {
+        session = null;
+      }
     }
   }
   function isAuthenticated() {
@@ -60,26 +81,48 @@
     return Object.assign(new Error("Аввал бо ҳисоби Supabase ворид шавед."), { code: "not_configured", retryable: false });
   }
   async function ensureSession() {
+    const epoch = sessionEpoch;
     if (!session || !session.accessToken) throw authError();
-    if (session.expiresAt > Date.now() + 60_000) return;
-    if (!session.refreshToken) { session = null; throw authError(); }
+    if (session.expiresAt > Date.now() + 60_000) return session.accessToken;
+    if (!session.refreshToken) {
+      if (sessionEpoch === epoch) {
+        session = null;
+        sessionEpoch += 1;
+      }
+      throw authError();
+    }
+
+    if (!refreshInFlight || refreshInFlight.epoch !== epoch) {
+      const entry = { epoch, promise: null };
+      const pending = authRequest({ action: "refresh", refresh_token: session.refreshToken }, epoch);
+      entry.promise = pending.finally(() => {
+        if (refreshInFlight === entry) refreshInFlight = null;
+      });
+      refreshInFlight = entry;
+    }
+
     try {
-      const result = await authRequest({ action: "refresh", refresh_token: session.refreshToken });
-      if (!result.access_token) throw authError();
+      await refreshInFlight.promise;
     } catch (error) {
-      session = null;
+      if (sessionEpoch === epoch) {
+        session = null;
+        sessionEpoch += 1;
+      }
       throw error;
     }
+
+    if (sessionEpoch !== epoch || !session || !session.accessToken) throw authError();
+    return session.accessToken;
   }
 
   async function proxyRequest(payload, signal) {
-    await ensureSession();
+    const token = await ensureSession();
     if (!publishableKey) throw authError();
     return fetch(PROXY_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + session.accessToken,
+        "Authorization": "Bearer " + token,
         "apikey": publishableKey
       },
       body: JSON.stringify(payload),
