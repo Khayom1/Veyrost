@@ -87,3 +87,18 @@ test("standalone language selector names and page titles are localized in all su
     assert.equal(translateService(language, "languageLabel"), expected[language].languageLabel);
   }
 });
+
+
+test("robot transcript title, instructions, accessible name and cue count are localized",()=>{
+ const expected={
+  en:{title:"ROBOT DIALOGUE TRANSCRIPT",count:"{count} CUES"},
+  ru:{title:"ПОЛНАЯ РАСШИФРОВКА ДИАЛОГА РОБОТОВ",count:"{count} РЕПЛИК"},
+  tj:{title:"МАТНИ ПУРРАИ ГУФТУГӮИ РОБОТҲО",count:"{count} ҶУМЛА"}
+ };
+ for(const language of serviceLanguageCodes){
+  assert.equal(translateService(language,"transcriptTitle"),expected[language].title);
+  assert.ok(translateService(language,"transcriptHint").length>20);
+  assert.ok(translateService(language,"transcriptLabel").length>12);
+  assert.equal(translateService(language,"transcriptCount"),expected[language].count);
+ }
+});

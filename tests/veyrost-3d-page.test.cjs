@@ -79,3 +79,22 @@ test("short and landscape viewports keep the complete service overlay scroll-rea
   assert.match(css, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.route-links a\s*\{\s*min-height:\s*44px/);
   assert.match(css, /\.service-language-switch button\s*\{[\s\S]*?min-width:\s*44px;[\s\S]*?min-height:\s*44px;/);
 });
+
+
+test("robot transcript is localized, native, keyboard accessible and independently scrollable", () => {
+  assert.match(html, /<details class="transcript-panel" id="transcript-panel">/);
+  assert.match(html, /<span data-i18n="transcriptTitle">ROBOT DIALOGUE TRANSCRIPT<\/span>/);
+  assert.match(html, /<p class="transcript-hint" data-i18n="transcriptHint">/);
+  assert.match(html, /<ol class="transcript-list" id="dialogue-transcript" data-i18n-aria="transcriptLabel"><\/ol>/);
+  assert.match(main, /getDialogueScript\(language\)/);
+  assert.match(main, /getActiveDialogueCue\(state, language\)/);
+  assert.match(main, /setAttribute\("aria-current", "step"\)/);
+  assert.match(main, /removeAttribute\("aria-current"\)/);
+  assert.match(main, /dialogue\.textContent = cue\.text/);
+  assert.doesNotMatch(main, /transcriptList\.innerHTML/);
+  assert.doesNotMatch(main, /scrollIntoView/);
+  assert.match(css, /\.transcript-panel summary[\s\S]*?min-height:\s*44px/);
+  assert.match(css, /\.transcript-panel summary:focus-visible/);
+  assert.match(css, /\.transcript-list[\s\S]*?overflow-y:\s*auto/);
+  assert.match(css, /\.transcript-entry\[aria-current="step"\]/);
+});

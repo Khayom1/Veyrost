@@ -18,7 +18,7 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="./scene.css">
+  <link rel="stylesheet" href="./scene.css?v=20261202-transcript1">
 <meta property="og:url" content="https://veyrost.is-a.dev/3d/">
 <meta property="og:site_name" content="VEYROST">
 <meta name="twitter:card" content="summary">
@@ -124,6 +124,15 @@
           </div>
         </details>
 
+        <details class="transcript-panel" id="transcript-panel">
+          <summary>
+            <span data-i18n="transcriptTitle">ROBOT DIALOGUE TRANSCRIPT</span>
+            <span class="transcript-count" id="transcript-count">17 CUES</span>
+          </summary>
+          <p class="transcript-hint" data-i18n="transcriptHint">All 17 robot dialogue cues, in order. Audio is optional.</p>
+          <ol class="transcript-list" id="dialogue-transcript" data-i18n-aria="transcriptLabel"></ol>
+        </details>
+
         <p id="notice" class="notice" role="status" aria-live="polite">Loading service assets…</p>
         <p id="audio-status" class="audio-status" role="status" aria-live="polite" data-i18n="audioMutedNotice">Audio is muted. Enable it to hear optional dialogue and spatial effects.</p>
         <p id="dialogue-caption" class="dialogue-caption" role="status" aria-live="polite" data-i18n="dialogueReady">Robot dialogue captions will appear here.</p>
@@ -136,6 +145,6 @@
       <span data-i18n="loading">Preparing the 3D service environment…</span>
     </div>
   </main>
-  <script type="module" src="./src/main.js?v=20261202-robot-dialogue2"></script>
+  <script type="module" src="./src/main.js?v=20261202-transcript1"></script>
 </body>
 </html>

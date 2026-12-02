@@ -1,7 +1,7 @@
 import { WIRE_CONNECTIONS, wireProgress, createSequenceController } from "./sequence-contract.mjs";
 import { solvePlanarTwoBone } from "./ik.mjs";
 import { loadGltfAsset } from "./asset-loader.mjs";
-import { getDialogueActionAt } from "./robot-dialogue.mjs?v=20261202-robot-dialogue2";
+import { getDialogueActionAt } from "./robot-dialogue.mjs?v=20261202-transcript1";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const disposeObject = root => {

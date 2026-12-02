@@ -47,6 +47,15 @@ export function getDialogueCueAtTime(time,language="en"){
  const position=action.focus==="vehicle"?[-2.8,1.3,2.2]:action.focus==="menu"?[1,1.3,-2]:action.focus==="wire"?[-.48+(action.wireIndex??0)*.16,1.35,-2.35]:[-1.2,1.3,-2];
  return Object.freeze({...action,text:TEXT[selected][action.index],language:selected,speechLanguage:speechOf(selected),position:Object.freeze(position)});
 }
+export function getDialogueScript(language="en"){
+ const selected=languageOf(language);
+ return Object.freeze(SCRIPT.map(action=>getDialogueCueAtTime(action.at,selected)));
+}
+export function getActiveDialogueCue(snapshot,language="en"){
+ if(!snapshot||!Number.isFinite(snapshot.time))return null;
+ if(snapshot.running!==true&&snapshot.time<=0)return null;
+ return getDialogueCueAtTime(snapshot.time,language);
+}
 export function createDialogueDirector(onCue=()=>{}){
  if(typeof onCue!=="function")throw new TypeError("onCue must be a function");
  let lastId=null,lastTime=null,lastCue=null;

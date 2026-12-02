@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDialogueDirector, getDialogueActionAt, getDialogueCueAtTime } from "../3d/src/robot-dialogue.mjs";
+import { createDialogueDirector, getDialogueActionAt, getDialogueCueAtTime, getDialogueScript, getActiveDialogueCue } from "../3d/src/robot-dialogue.mjs";
 import { WIRE_CONNECTIONS } from "../3d/src/sequence-contract.mjs";
 
 const cueTimes=[0,3.4,5.3,7.4,10.8,12.4,14.2,16,17.8,19.6,21.4,23.2,25,31.2,35.7,40.4,44.2];
@@ -75,4 +75,29 @@ test("reset and backwards playback time can replay the first cue without stale s
  assert.equal(director.observe({time:.1,running:true},"tj").text,first.text);
  assert.equal(director.observe({time:7.5,running:true},"tj").id,"panel-found");
  assert.equal(director.observe({time:.1,running:true},"tj").id,"arrival");
+});
+
+
+test("localized transcript exposes all seventeen immutable cues in chronological order",()=>{
+ for(const language of ["en","ru","tj"]){
+  const script=getDialogueScript(language);
+  assert.equal(script.length,17);
+  assert.equal(Object.isFrozen(script),true);
+  assert.deepEqual(script.map(cue=>cue.at),cueTimes);
+  for(const cue of script){
+   assert.equal(Object.isFrozen(cue),true);
+   assert.equal(cue.language,language);
+   assert.ok(cue.text.length>12);
+   assert.ok(cue.stage&&cue.actor&&cue.id);
+  }
+ }
+ assert.equal(getDialogueScript("unknown")[0].language,"en");
+});
+
+test("transcript active cue follows playback, remains selected while paused and clears after reset",()=>{
+ assert.equal(getActiveDialogueCue({time:0,running:false},"en"),null);
+ assert.equal(getActiveDialogueCue({time:0,running:true},"en").id,"arrival");
+ assert.equal(getActiveDialogueCue({time:17.9,running:false},"tj").id,"wire-3");
+ assert.equal(getActiveDialogueCue({time:46,running:false},"ru").id,"departure");
+ assert.equal(getActiveDialogueCue({time:Number.NaN,running:true},"en"),null);
 });

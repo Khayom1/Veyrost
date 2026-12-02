@@ -1,7 +1,7 @@
 import { createServiceScene } from "./scene.js?v=20261202-robot-dialogue2";
 import { readServiceEmbedConfig, sendServiceBridgeMessage, SERVICE_BRIDGE_MESSAGES } from "../../service-bridge.mjs";
 import { createQualityGovernor, QUALITY_MODES } from "./quality.mjs";
-import { createDialogueDirector, getDialogueCueAtTime } from "./robot-dialogue.mjs?v=20261202-robot-dialogue2";
+import { createDialogueDirector, getDialogueCueAtTime, getDialogueScript, getActiveDialogueCue } from "./robot-dialogue.mjs?v=20261202-transcript1";
 import { createAudioTimeline } from "./audio-timeline.mjs";
 import { createSpatialAudio } from "./spatial-audio.mjs";
 import { summarizeAssetStates } from "./asset-state.mjs";
@@ -29,6 +29,9 @@ const reducedMotionInput = byId("reduced-motion");
 const audioButton = byId("audio-toggle");
 const audioStatus = byId("audio-status");
 const dialogueCaption = byId("dialogue-caption");
+const transcriptList = byId("dialogue-transcript");
+const transcriptCount = byId("transcript-count");
+let transcriptEntries = [];
 const wireSummary = byId("wire-summary");
 const wireRows = Array.from(document.querySelectorAll("[data-wire-index]"));
 const menuState = byId("menu-state");
@@ -221,6 +224,59 @@ function setDialogueCaption(cue) {
   dialogueCaption.textContent = translateService(language, speakerKey) + ": " + cue.text;
 }
 
+function formatTranscriptTime(seconds) {
+  const wholeSeconds = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(wholeSeconds / 60);
+  const remainder = wholeSeconds % 60;
+  return String(minutes).padStart(2, "0") + ":" + String(remainder).padStart(2, "0");
+}
+
+function renderDialogueTranscript() {
+  if (!transcriptList) return;
+  const fragment = document.createDocumentFragment();
+  const cues = getDialogueScript(language);
+  for (const cue of cues) {
+    const entry = document.createElement("li");
+    entry.className = "transcript-entry";
+    entry.dataset.cueId = cue.id;
+
+    const meta = document.createElement("div");
+    meta.className = "transcript-meta";
+    const timestamp = document.createElement("span");
+    timestamp.className = "transcript-time";
+    timestamp.textContent = formatTranscriptTime(cue.at);
+    const speaker = document.createElement("span");
+    speaker.className = "transcript-speaker";
+    speaker.textContent = translateService(language, cue.actor === "assistant" ? "speakerAssistant" : "speakerTechnician");
+    meta.append(timestamp, speaker);
+
+    const stageLabel = document.createElement("p");
+    stageLabel.className = "transcript-stage";
+    stageLabel.textContent = translateService(language, "stage." + cue.stage);
+    const dialogue = document.createElement("p");
+    dialogue.className = "transcript-text";
+    dialogue.textContent = cue.text;
+    entry.append(meta, stageLabel, dialogue);
+    fragment.append(entry);
+  }
+  transcriptList.replaceChildren(fragment);
+  transcriptEntries = Array.from(transcriptList.children);
+  if (transcriptCount) {
+    transcriptCount.textContent = translateService(language, "transcriptCount").replace("{count}", String(cues.length));
+  }
+}
+
+function updateDialogueTranscript(state) {
+  if (!transcriptEntries.length) return;
+  const cue = getActiveDialogueCue(state, language);
+  for (const entry of transcriptEntries) {
+    const active = entry.dataset.cueId === cue?.id;
+    const alreadyActive = entry.getAttribute("aria-current") === "step";
+    if (active && !alreadyActive) entry.setAttribute("aria-current", "step");
+    else if (!active && alreadyActive) entry.removeAttribute("aria-current");
+  }
+}
+
 function setServiceLanguage(requestedLanguage) {
   if (serviceEmbed.embedded) return language;
   const selected = normalizeServiceLanguage(requestedLanguage);
@@ -232,6 +288,7 @@ function setServiceLanguage(requestedLanguage) {
   document.documentElement.lang = language === "tj" ? "tg" : language;
   document.documentElement.dataset.language = language;
   applyServiceTranslations(document, language);
+  renderDialogueTranscript();
   document.title = translateService(language, "pageTitle") + " · VEYROST";
   canvas?.setAttribute("aria-label", translateService(language, "canvasLabel"));
   syncLanguageButtons();
@@ -257,6 +314,7 @@ function setServiceLanguage(requestedLanguage) {
 for (const button of languageButtons) {
   button.addEventListener("click", () => setServiceLanguage(button.dataset.serviceLanguage));
 }
+renderDialogueTranscript();
 
 function updateServiceDiagnostics(state) {
   const diagnostics = getServiceDiagnostics(state?.time ?? 0, { reducedMotion });
@@ -402,6 +460,7 @@ function refreshUi() {
   progress.value = Math.round(state.progress * 100);
   progress.setAttribute("aria-valuetext", Math.round(state.progress * 100) + "%");
   updateServiceDiagnostics(state);
+  updateDialogueTranscript(state);
   playButton.disabled = state.running || !assetsSettled;
   pauseButton.disabled = !assetsSettled || state.completed || (!state.running && state.time <= 0);
   pauseButton.textContent = state.running
