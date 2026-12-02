@@ -136,10 +136,11 @@ function resolveReference(sourcePath, value, baseUrl, root) {
   } catch {
     return { error: "invalid_path_encoding", raw };
   }
-  const relativePath = decodedPath.replace(/^\/+/, "");
+  let relativePath = decodedPath.replace(/^\/+/, "");
+  if (!relativePath) relativePath = "index.html";
+  else if (decodedPath.endsWith("/")) relativePath += "index.html";
   const rootPath = resolve(root);
-  let targetPath = resolve(rootPath, relativePath || "index.html");
-  if (decodedPath.endsWith("/")) targetPath = resolve(targetPath, "index.html");
+  const targetPath = resolve(rootPath, relativePath);
   const rel = relative(rootPath, targetPath);
   if (rel.startsWith("..") || isAbsolute(rel)) return { error: "path_outside_repository", raw };
   return {
