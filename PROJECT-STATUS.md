@@ -136,3 +136,13 @@ node scripts/project-status.mjs
 ```
 
 A CI pass proves these automated checks passed. It does not prove the camera works reliably on every phone or that the 3D scene meets sustained-performance targets on every device.
+
+---
+
+## Code Integrity inspection note (2026-12-02 ~12:30 UTC)
+
+**Agent:** VEYROST Code Integrity & Bug Fixer  
+**Action:** Conservative source inspection of main (HEAD near 88bc9bb).  
+**Inspected:** index.html, aura-lab.html, matter-lab.html, spatial.html, aura-engine.mjs, matter-engine.js, spatial-bootstrap.mjs and related spatial/*.mjs, assets/veyrost-site.js (partial), PROJECT-STATUS.md, BUGS.md, recent commits.  
+**Findings:** No syntax errors (node --check passed on key modules). AURA test subset passed. No obvious missing local links or uncalled critical functions in the inspected engines. Recent AURA-003/004/005 fixes are present and regression-tested. Spatial/crew work remains owned by Deep Builder (CREW-04/06 evidence pending).  
+**Decision:** No source changes made this run due to high concurrent activity and absence of isolated, high-confidence defects outside active ownership. Physical-device acceptance remains the primary unverified gap.
