@@ -1,3 +1,5 @@
+import { readBoundedRequestBody } from "../_shared/request-body.ts";
+import { createWindowLimiter } from "../_shared/rate-limit.ts";
 export type Env = { get(name: string): string | undefined };
 type HandlerOptions = { env: Env; fetchImpl?: typeof fetch; now?: () => number; maxRequestsPerMinute?: number };
 const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", "cache-control":"no-store" };
@@ -66,8 +68,9 @@ function allowedHeaders(value:unknown):Headers {
   return out;
 }
 export function createProxyHandler(options:HandlerOptions) {
-  const fetchImpl=options.fetchImpl||fetch, now=options.now||Date.now, limit=options.maxRequestsPerMinute??90;
-  const buckets=new Map<string,{start:number,count:number}>();
+  const fetchImpl=options.fetchImpl||fetch, now=options.now||Date.now;
+  const limit=Number.isSafeInteger(options.maxRequestsPerMinute)&&((options.maxRequestsPerMinute??0)>0)?options.maxRequestsPerMinute!:90;
+  const limiter=createWindowLimiter({windowMs:WINDOW_MS,maxEntries:10_000});
   return async(req:Request):Promise<Response>=>{
     const origin=req.headers.get("origin"), ch=cors(origin,options.env);
     if(req.method==="OPTIONS"){if(origin&&originAllowed(origin,options.env)===null)return json({error:"origin_not_allowed"},403);return new Response("ok",{status:200,headers:ch});}
@@ -82,12 +85,12 @@ export function createProxyHandler(options:HandlerOptions) {
     const expectedPublishableKey=projectPublishableKey(options.env);
     if(!expectedPublishableKey)return json({error:"supabase_publishable_key_unavailable"},503,ch);
     if(req.headers.get("apikey")!==expectedPublishableKey)return json({error:"invalid_publishable_key"},401,ch);
-    const bucket=buckets.get(claims.sub);
-    if(!bucket||now()-bucket.start>=WINDOW_MS)buckets.set(claims.sub,{start:now(),count:1});
-    else {bucket.count++;if(bucket.count>limit)return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});}
-    let raw="";try{raw=await req.text();}catch{return json({error:"invalid_body"},400,ch);}
-    if(new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES)return json({error:"request_too_large"},413,ch);
-    let input:Record<string,unknown>;try{input=JSON.parse(raw);}catch{return json({error:"invalid_json"},400,ch);}
+    const rate=limiter.consume(claims.sub,now(),limit);
+    if(rate==="limited")return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
+    if(rate==="capacity")return json({error:"rate_limit_capacity_reached"},503,{...ch,"retry-after":"60"});
+    const body=await readBoundedRequestBody(req,MAX_BODY_BYTES);
+    if(!body.ok)return json({error:body.reason==="too_large"?"request_too_large":"invalid_body"},body.reason==="too_large"?413:400,ch);
+    let input:Record<string,unknown>;try{input=JSON.parse(body.text);}catch{return json({error:"invalid_json"},400,ch);}
     if(!input||typeof input!=="object"||Array.isArray(input))return json({error:"invalid_payload"},400,ch);
     if(input.action==="health")return json({ok:true,authenticated:true,configured:{deepseek:!!options.env.get("DEEPSEEK_API_KEY"),siliconflow:!!options.env.get("SILICONFLOW_API_KEY"),github:!!options.env.get("GITHUB_TOKEN"),google:!!options.env.get("GOOGLE_API_KEY")&&!!options.env.get("GOOGLE_CX")}},200,ch);
     const target=typeof input.target==="string"?validHttps(input.target):null;

@@ -19,3 +19,28 @@ Deno.test("unknown hosts, private hosts and unsupported methods are blocked",asy
 Deno.test("origin allowlist is enforced",async()=>{const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:"https://veyrost.is-a.dev"}),fetchImpl:async()=>Response.json({})});const r=new Request("https://edge.test",{method:"POST",headers:{"origin":"https://evil.example","authorization":"Bearer "+token(),"content-type":"application/json","apikey":"public-key"},body:JSON.stringify({action:"health"})});assertEquals((await h(r)).status,403);});
 Deno.test("per-user rate limit resets after window",async()=>{let clock=1000;const h=createProxyHandler({env:env(),now:()=>clock,maxRequestsPerMinute:2,fetchImpl:async()=>Response.json({})});assertEquals(await (await h(req({action:"health"}))).status,200);assertEquals(await (await h(req({action:"health"}))).status,200);assertEquals(await (await h(req({action:"health"}))).status,429);clock+=60001;assertEquals(await (await h(req({action:"health"}))).status,200);});
 Deno.test("oversized request is rejected",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({})});const r=new Request("https://edge.test",{method:"POST",headers:{"authorization":"Bearer "+token(),"apikey":"public-key"},body:"x".repeat(1_000_100)});assertEquals((await h(r)).status,413);});
+
+Deno.test("proxy rejects oversized declared bodies before parsing or upstream access",async()=>{
+  let called=false;
+  const h=createProxyHandler({env:env(),fetchImpl:async()=>{called=true;return Response.json({});}});
+  const r=await h(new Request("https://edge.test/functions/v1/veyrost-proxy",{method:"POST",headers:{"authorization":"Bearer "+token(),"apikey":"public-key","content-length":"1000001"},body:"{}"}));
+  assertEquals(r.status,413);
+  assertEquals(called,false);
+});
+
+Deno.test("proxy cancels chunked bodies immediately after crossing the byte limit",async()=>{
+  let called=false,cancelled=false;
+  const h=createProxyHandler({env:env(),fetchImpl:async()=>{called=true;return Response.json({});}});
+  const body=new ReadableStream<Uint8Array>({start(c){c.enqueue(new Uint8Array(600_000));c.enqueue(new Uint8Array(600_000));},cancel(){cancelled=true;}});
+  const r=await h(new Request("https://edge.test/functions/v1/veyrost-proxy",{method:"POST",headers:{"authorization":"Bearer "+token(),"apikey":"public-key"},body}));
+  assertEquals(r.status,413);
+  assertEquals(called,false);
+  assertEquals(cancelled,true);
+});
+
+Deno.test("proxy rejects malformed UTF-8 before JSON parsing",async()=>{
+  const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({})});
+  const r=await h(new Request("https://edge.test/functions/v1/veyrost-proxy",{method:"POST",headers:{"authorization":"Bearer "+token(),"apikey":"public-key"},body:new Uint8Array([0xc3,0x28])}));
+  assertEquals(r.status,400);
+  assertEquals(await r.json(),{error:"invalid_body"});
+});
