@@ -11,7 +11,7 @@ Deno.test("rejects a missing or incorrect project publishable key",async()=>{
   assertEquals((await h(r)).status,401);
 });
 Deno.test("health works without external calls",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>{throw Error("unexpected");}});const r=await h(req({action:"health"}));assertEquals(r.status,200);assertEquals(await r.json(),{ok:true,authenticated:true,configured:{deepseek:false,siliconflow:false,github:false,google:false},capabilities:{github:"public-read-only",githubPrivateRepositories:false,githubWrites:false}});});
-Deno.test("DeepSeek secret is injected by server",async()=>{let init:RequestInit|undefined;const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),fetchImpl:async(_u,i)=>{init=i;return new Response("data: [DONE]",{headers:{"content-type":"text/event-stream"}});}});const r=await h(req({target:"https://api.deepseek.com/chat/completions",method:"POST",headers:{authorization:"Bearer attacker"},body:"{}"}));assertEquals(r.status,200);assertEquals(new Headers(init?.headers).get("authorization"),"Bearer server-secret");assertStringIncludes(r.headers.get("content-type")||"","text/event-stream");});
+Deno.test("DeepSeek secret is injected by server",async()=>{let init:RequestInit|undefined;const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),fetchImpl:async(_u,i)=>{init=i;return new Response("data: [DONE]",{headers:{"content-type":"text/event-stream"}});}});const r=await h(req({target:"https://api.deepseek.com/chat/completions",method:"POST",headers:{authorization:"Bearer attacker"},body:"{}"}));assertEquals(r.status,200);assertEquals(new Headers(init?.headers).get("authorization"),"Bearer server-secret");assertStringIncludes(r.headers.get("content-type")||"","text/event-stream");assertEquals(await r.text(),"data: [DONE]");});
 Deno.test("proxy keeps the upstream timeout active while a streamed response body is pending",async()=>{
   let signal:AbortSignal|undefined;
   const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),upstreamTimeoutMs:15,fetchImpl:async(_url,init)=>{
@@ -45,11 +45,13 @@ Deno.test("GitHub proxy permits public repository reads without forwarding a sha
   const h=createProxyHandler({env:env({GITHUB_TOKEN:"legacy-server-token"}),fetchImpl:async(u,i)=>{seenUrl=String(u);seenHeaders=new Headers(i?.headers);return Response.json({public:true});}});
   const r=await h(req({target:"https://api.github.com/repos/octocat/Hello-World/contents/README.md",method:"GET"}));
   assertEquals(r.status,200);
+  assertEquals(await r.json(),{public:true});
   assertEquals(seenUrl,"https://api.github.com/repos/octocat/Hello-World/contents/README.md");
   assertEquals(seenHeaders?.has("authorization"),false);
   assertEquals(seenHeaders?.get("x-github-api-version"),"2022-11-28");
   const repoInfo=await h(req({target:"https://api.github.com/repos/octocat/Hello-World",method:"GET"}));
   assertEquals(repoInfo.status,200);
+  assertEquals(await repoInfo.json(),{public:true});
 });
 
 Deno.test("GitHub proxy rejects account-private listings and every mutation method",async()=>{
@@ -73,7 +75,7 @@ Deno.test("GitHub proxy denies sensitive repository routes even for GET",async()
   const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({})});
   assertEquals((await h(req({target:"https://api.github.com/repos/a/b/actions/secrets",method:"GET"}))).status,403);
 });
-Deno.test("Google API key and CX are injected from environment",async()=>{let seen="";const h=createProxyHandler({env:env({GOOGLE_API_KEY:"google-secret",GOOGLE_CX:"cx-server"}),fetchImpl:async(u)=>{seen=String(u);return Response.json({items:[]});}});assertEquals((await h(req({target:"https://www.googleapis.com/customsearch/v1?key=attacker&cx=attacker&q=hi",method:"GET"}))).status,200);const u=new URL(seen);assertEquals(u.searchParams.get("key"),"google-secret");assertEquals(u.searchParams.get("cx"),"cx-server");});
+Deno.test("Google API key and CX are injected from environment",async()=>{let seen="";const h=createProxyHandler({env:env({GOOGLE_API_KEY:"google-secret",GOOGLE_CX:"cx-server"}),fetchImpl:async(u)=>{seen=String(u);return Response.json({items:[]});}});const response=await h(req({target:"https://www.googleapis.com/customsearch/v1?key=attacker&cx=attacker&q=hi",method:"GET"}));assertEquals(response.status,200);assertEquals(await response.json(),{items:[]});const u=new URL(seen);assertEquals(u.searchParams.get("key"),"google-secret");assertEquals(u.searchParams.get("cx"),"cx-server");});
 Deno.test("Jina Reader rejects private and non-HTTPS targets",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({ok:true})});for(const target of ["http://127.0.0.1/","https://localhost/","https://10.0.0.2/","https://169.254.169.254/latest/meta-data/","file:///etc/passwd"])assertEquals((await h(req({target:"https://r.jina.ai/"+target}))).status,400,target);});
 Deno.test("unknown hosts, private hosts and unsupported methods are blocked",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({})});assertEquals((await h(req({target:"https://evil.example/x"}))).status,403);assertEquals((await h(req({target:"https://192.168.1.1/x"}))).status,400);assertEquals((await h(req({target:"https://api.deepseek.com/chat/completions",method:"DELETE"}))).status,403);});
 Deno.test("origin allowlist is enforced",async()=>{const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:"https://veyrost.is-a.dev"}),fetchImpl:async()=>Response.json({})});const r=new Request("https://edge.test",{method:"POST",headers:{"origin":"https://evil.example","authorization":"Bearer "+token(),"content-type":"application/json","apikey":"public-key"},body:JSON.stringify({action:"health"})});assertEquals((await h(r)).status,403);});
@@ -131,6 +133,7 @@ Deno.test("proxy accepts the default HTTPS port when it is written explicitly",a
   const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),fetchImpl:async(u)=>{seen=String(u);return Response.json({ok:true});}});
   const r=await h(req({target:"https://api.deepseek.com:443/chat/completions",method:"POST",body:"{}"}));
   assertEquals(r.status,200);
+  assertEquals(await r.json(),{ok:true});
   assertEquals(seen,"https://api.deepseek.com/chat/completions");
 });
 
