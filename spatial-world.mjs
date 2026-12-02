@@ -583,12 +583,12 @@ export class SpatialWorldController {
       new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
     );
     socket.add(frame);
-    const { width, height } = this._getViewportSize();
+    const viewport = this._getViewportSize();
     const center = screenToWorld(
       definition.x + definition.width / 2,
       definition.y + definition.height / 2,
-      width,
-      height,
+      viewport.width,
+      viewport.height,
       this.units
     );
     socket.position.set(center.x, center.y, ([-0.22, 0.18, -0.12, 0.24, -0.18, 0.12][panelIndex] ?? 0) - 0.08);

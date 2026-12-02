@@ -225,5 +225,5 @@ test("reduced motion follows the operating system but permits an explicit full-m
   assert.match(css, /html:not\(\.veyrost-motion-full\)/);
   assert.match(css, /html\.reduced-motion/);
   const studio = fs.readFileSync("studio.html", "utf8");
-  assert.match(studio, /full animations return even if your device requests reduced motion/);
+  assert.match(studio, /Limit interface movement where supported/);
 });
