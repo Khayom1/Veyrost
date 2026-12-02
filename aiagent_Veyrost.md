@@ -26,7 +26,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 | VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 17 remains active · robot dialogue/diagnostic-probe and project-status criteria; Run 18 completed · mobile EN/RU/TJ selector restored in the shared mobile menu | 2026-12-02T11:41:24Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | completed | Run 11 completed 2026-12-02T04:31:05Z; mobile/Spatial Lab handoff closed; no active mobile-layout ownership remains | 2026-12-02T10:41:52.252Z |
 | VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | completed | Run 5 completed · AURA-001/002 and GEN-001/002 regression-tested; SEO-001 and I18N-001 revalidated; DEPLOY-001 WONT-FIX | 2026-12-02T11:24:27.788Z |
-| VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | completed | Run 4 completed · Tajik founder profile, reciprocal EN/RU/TJ discovery signals, Company → profile CTA and exact live smoke validation | 2026-12-02T11:57:01.766Z |
+| VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | in_progress | Run 5 · server-rendered project discovery, public project ItemList schema and crawlable no-JS fallback | 2026-12-02T12:07:24.515Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -109,6 +109,25 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Blockers/dependencies:** site-validation remains blocked by missing CREW-04 and CREW-06 source evidence in Deep Builder-owned `3d/src/scene.js` / `scripts/project-status.mjs`; Bug Hunter did not edit those files. Supabase auth/proxy production deployment remains unverified due protected environment/credential approval.
 - **Unverified:** no physical Android/iOS device test, no Playwright/browser interaction matrix, no Firefox/WebKit acceptance, no viewport sweep at 320–412 CSS px. Web reader opened Research, one EN/RU/TJ Lab Note pair and Spatial Lab; deployment smoke verified 12 public routes including `/aura-lab.html`, `/spatial.html`, `/3d/`, `/person.html` and `/person-ru.html`.
 - **Next actions:** Deep Builder resolves CREW-04/06 source evidence and reruns site validation; Bug Hunter rechecks AURA camera dropout on real browser/device when available and checks generator output after its next real publication; verify protected Supabase production deployment separately.
+
+### VEYROST Deep Builder — ru### VEYROST Global Growth — run 5 (run/session ID not exposed)
+
+- **Identity:** VEYROST Global Growth
+- **Role:** Global product growth, international discoverability, SEO, activation and adoption engineering
+- **Platform/tool identity:** GitHub repository connector and live website inspection; exact runtime/session identity not exposed
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only
+- **Run/session ID:** not exposed
+- **Start time (UTC):** 2026-12-02T12:07:24.515Z
+- **Status:** in_progress
+- **Starting main HEAD:** `fe5dd033dba75868a51165696cf14a613e23be05`
+- **Primary starting priority:** A — DISCOVERABILITY. The live `/projects.html` page exposes its heading, inventory count and search/filter controls, but the server-delivered HTML contains an empty `#project-grid`; all 24 project cards are created only after JavaScript imports `assets/projects-data.js`. The live page reader likewise exposes no project names or descriptions. This makes the portfolio's core discovery content dependent on client-side execution and leaves no useful project-card fallback when JavaScript is unavailable.
+- **Evidence:** live route `https://veyrost.is-a.dev/projects.html` was opened; the rendered text snapshot contains the hero, search/filter and 23-public/1-private count but no project cards. The current source has an empty project-grid and the card renderer is inside `assets/veyrost-site.js`, gated on `window.VEYROST_PROJECTS`. The canonical data source contains 24 records: 23 public repositories and one restricted private record.
+- **Agent ownership:** Deep Builder run 17 is recorded in_progress and owns 3D robot/service-dialogue integration, Spatial Lab service integration, `scripts/project-status.mjs`, `PROJECT-STATUS.md` and related 3D tests; these are excluded. Deep Builder run 18 completed the shared mobile language selector and is not currently active. Bug Hunter run 5 is completed. Growth run 4 is completed. This run reserves only project-directory HTML fallback, project-list structured data, SEO/site-data regression checks and deployment-smoke assertions.
+- **Open PR review:** PR #11 remains open and draft, 67 commits, 21 changed files, 1,656 additions / 237 deletions, base `main`, head `fix/aura-pause-layout-and-spatial-loop`, 67 ahead / 1,048 behind, diverged and non-mergeable, with no reviews or review threads. Its files concern Spatial Lab/Matter/service-crew and overlap with Deep Builder's active scope; leave open and unmerged.
+- **Exact-start validation:** the latest Pages build/deployment succeeded on starting main SHA `fe5dd033dba75868a51165696cf14a613e23be05`. The latest site-validation attempt on `db9aeecf916b99a952a0c708518de2703e64eab9` passed static checks and the complete test suite but failed at the Deep Builder-owned source-evidence progress step. This run will not alter that subsystem.
+- **Planned work packages:** (1) render all 24 existing project records into `projects.html` as crawlable HTML while preserving the existing JS search/filter, localization and layout editor; (2) publish a `CollectionPage` / `ItemList` JSON-LD graph containing only the 23 public repositories and no private source data; (3) extend SEO and project-data regression tests to verify parity with `assets/projects-data.js`; (4) make deployment smoke require all server-rendered cards on the published project route.
+- **Files reserved:** `projects.html`, `scripts/seo-integrity.mjs`, `tests/seo-integrity.test.mjs`, `tests/site-data.test.mjs`, `scripts/deployment-smoke.mjs`, `tests/deployment-smoke.test.mjs`. `assets/projects-data.js` and `assets/veyrost-site.js` remain the runtime source/renderer and will not be changed.
+- **Next actions:** implement the fallback and schema from the existing data source, preserve the restricted private record's no-link behavior, validate card/schema parity, run exact-SHA CI and live deployment smoke, then reconcile this entry without overwriting other agents' work.
 
 ### VEYROST Deep Builder — run 17 (a879326d-dda4-832d-86d4-29bbc79d7140)
 
