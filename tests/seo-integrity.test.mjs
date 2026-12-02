@@ -76,8 +76,8 @@ async function fixture(t) {
 test("published sitemap pages have exact self-canonicals and reciprocal locale annotations", async () => {
   const result = await auditSeo({ root: process.cwd() });
   assert.deepEqual(result.findings, []);
-  assert.equal(result.pageCount, 27);
-  assert.equal(result.localizedPageCount, 18);
+  assert.equal(result.pageCount, 30);
+  assert.equal(result.localizedPageCount, 21);
   assert.equal(result.profilePageCount, 3);
   assert.equal(result.projectDirectoryItemCount, 23);
   assert.equal(result.articlePageCount, 12);
@@ -133,6 +133,29 @@ test("SEO audit reports a required locale page missing from the sitemap", async 
   assert.ok(result.findings.some((finding) =>
     finding.code === "required_locale_page_missing" && finding.url === BASE + group.ru
   ));
+});
+
+test("SEO audit requires the complete Request Help EN/RU/TG group in the default locale inventory", async (t) => {
+  const root = await fixture(t);
+  const group = {
+    en: "/request-help.html",
+    ru: "/request-help-ru.html",
+    tg: "/request-help-tg.html"
+  };
+  const alternates = new Map([
+    ["en", BASE + group.en],
+    ["ru", BASE + group.ru],
+    ["tg", BASE + group.tg],
+    ["x-default", BASE + group.en]
+  ]);
+  await writeFile(join(root, "request-help.html"), htmlPage("en", group.en, alternates));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry(group.en, alternates)]));
+  const result = await auditSeo({ root });
+  for (const language of ["ru", "tg"]) {
+    assert.ok(result.findings.some((finding) =>
+      finding.code === "required_locale_page_missing" && finding.url === BASE + group[language]
+    ));
+  }
 });
 
 test("SEO audit rejects missing self-canonical links", async (t) => {

@@ -28,6 +28,34 @@ const researchPage = (route, lang, heading) => page([
   'href="research.html" href="research-ru.html" href="research-tg.html" aria-current="page"',
   'assets/research-locales.css assets/research-locales.mjs'
 ].join(' ')).replace('<html lang="en">', '<html lang="' + lang + '">');
+const requestHelpFixtures = [
+  { route: "/request-help.html", locale: "en", lang: "en", heading: "REQUEST A USEFUL BUILD.", disclaimer: "Submitting a request does not guarantee acceptance, free delivery, a completion date or ongoing support." },
+  { route: "/request-help-ru.html", locale: "ru", lang: "ru", heading: "ЗАПРОСИТЬ ПОЛЕЗНУЮ РАЗРАБОТКУ.", disclaimer: "Отправка не гарантирует принятие, бесплатное выполнение, срок завершения или дальнейшую поддержку." },
+  { route: "/request-help-tg.html", locale: "tj", lang: "tg", heading: "ДАРХОСТИ ТАҲИЯИ АБЗОРИ ФОИДАНОК.", disclaimer: "Фиристодани дархост қабули он, иҷрои ройгон, муҳлати анҷом ё дастгирии минбаъдаро кафолат намедиҳад." }
+];
+const requestHelpPaths = { en: "request-help.html", ru: "request-help-ru.html", tg: "request-help-tg.html" };
+const requestHelpPage = (route, locale, lang, heading, disclaimer) => {
+  const alternates = Object.entries(requestHelpPaths).map(([language, path]) =>
+    '<link rel="alternate" hreflang="' + language + '" href="https://veyrost.is-a.dev/' + path + '">'
+  ).join("");
+  const navigation = Object.entries(requestHelpPaths).map(([language, path]) =>
+    '<a href="' + path + '" hreflang="' + language + '" data-request-help-language="' + (language === "tg" ? "tj" : language) + '"' +
+      ((language === locale || (language === "tg" && locale === "tj")) ? ' aria-current="page"' : "") + '>' + language.toUpperCase() + '</a>'
+  ).join("");
+  return '<!doctype html><html lang="' + lang + '" data-request-help-locale="' + locale + '"><head>' +
+    '<title>Request open-source help · VEYROST</title><meta name="description" content="Request open-source help">' +
+    '<link rel="canonical" href="https://veyrost.is-a.dev' + route + '">' + alternates +
+    '<link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/request-help.html">' +
+    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261202-mobilefix1">' +
+    '<link rel="stylesheet" href="assets/request-help.css"><script type="module" src="assets/request-help-locale.mjs"></script>' +
+    '</head><body><header><div class="language-switch request-help-language-switch">' + navigation + '</div></header>' +
+    '<main><h1>' + heading + '</h1><p>' + disclaimer + '</p>' +
+    '<a href="https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md" target="_blank" rel="noopener noreferrer">OPEN</a></main></body></html>';
+};
+const requestHelpHtml = Object.fromEntries(requestHelpFixtures.map((fixture) => [
+  fixture.route,
+  requestHelpPage(fixture.route, fixture.locale, fixture.lang, fixture.heading, fixture.disclaimer)
+]));
 const projectCards = Array.from({ length: 24 }, (_, index) => `<article class="card project-card" data-layout-id="project-${index}"></article>`).join("");
 const response = (url, body, status = 200, contentType = "text/html; charset=utf-8") => ({
   ok: status >= 200 && status < 300,
@@ -117,6 +145,19 @@ test("localized founder profiles retain canonical, reciprocal hreflang and visib
   for (const route of ["/person.html", "/person-ru.html", "/person-tg.html"]) {
     const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"`, "<!DOCTYPE html>");
     assert.equal(validatePublishedPage(`https://veyrost.is-a.dev${route}`, html, counts).length, 13);
+  }
+});
+
+test("all three Request Help routes verify localized canonical navigation and safe issue-form links", () => {
+  for (const fixture of requestHelpFixtures) {
+    const checks = validatePublishedPage(
+      "https://veyrost.is-a.dev" + fixture.route,
+      requestHelpPage(fixture.route, fixture.locale, fixture.lang, fixture.heading, fixture.disclaimer),
+      counts
+    );
+    assert.ok(checks.includes("assets/request-help.css"));
+    assert.ok(checks.includes("assets/request-help-locale.mjs"));
+    assert.ok(checks.includes(fixture.disclaimer));
   }
 });
 
@@ -277,7 +318,7 @@ test("published route verification checks its first-party CSS and JavaScript ass
 
 
 test("sitemap requires unique canonical same-origin routes and verifies published HTML locations", async () => {
-  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/posts/article.html"];
+  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/posts/article.html"];
   const xml = '<urlset>' + paths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   const checked = [];
   const result = await checkPublishedSitemap({
@@ -290,12 +331,12 @@ test("sitemap requires unique canonical same-origin routes and verifies publishe
     }
   });
   assert.equal(result.count, paths.length);
-  assert.equal(result.checkedPages, 14);
-  assert.equal(checked.length, 14);
+  assert.equal(result.checkedPages, 17);
+  assert.equal(checked.length, 17);
 });
 
 test("sitemap retries while a newly published locale route is still propagating", async () => {
-  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"];
+  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html"];
   const toXml = (items) => '<urlset>' + items.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   const staleXml = toXml(paths.filter(path => path !== "/person-tg.html"));
   const currentXml = toXml(paths);
@@ -311,18 +352,19 @@ test("sitemap retries while a newly published locale route is still propagating"
     }
   });
   assert.equal(calls, 2);
-  assert.equal(result.count, 15);
+  assert.equal(result.count, 18);
   assert.ok(result.paths.includes("/person-tg.html"));
+  assert.ok(result.paths.includes("/request-help-tg.html"));
 });
 
 test("sitemap rejects duplicate and off-origin locations", async () => {
-  const duplicatePaths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/"];
+  const duplicatePaths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/"];
   const duplicate = '<urlset>' + duplicatePaths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   await assert.rejects(checkPublishedSitemap({
     verifyPages: false,
     fetchImpl: async url => response(url, duplicate, 200, "application/xml")
   }), /duplicate locations/);
-  const offOrigin = '<urlset>' + ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"].map(path => '<url><loc>' + (path === "/aura-lab.html" ? "https://evil.example/aura-lab.html" : "https://veyrost.is-a.dev" + path) + '</loc></url>').join("") + '</urlset>';
+  const offOrigin = '<urlset>' + ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html"].map(path => '<url><loc>' + (path === "/aura-lab.html" ? "https://evil.example/aura-lab.html" : "https://veyrost.is-a.dev" + path) + '</loc></url>').join("") + '</urlset>';
   await assert.rejects(checkPublishedSitemap({
     verifyPages: false,
     fetchImpl: async url => response(url, offOrigin, 200, "application/xml")
@@ -380,6 +422,9 @@ test("full deployment verification covers every corporate page and the spatial e
     "/research-ru.html": "Исследования",
     "/research-tg.html": "Таҳқиқот",
     "/contact.html": "<main>Contact</main>",
+    "/request-help.html": "",
+    "/request-help-ru.html": "",
+    "/request-help-tg.html": "",
     "/engineering-status.html": "ENGINEERING STATUS / TRANSPARENCY SOURCE EVIDENCE 121 of 127 criteria implemented. Audit date: 2 December 2026. Failed source criteria: 0. Pending: 6. 0/3 — planning, audit and guarded implementation agents are not yet present in the repository.",
     "/aura-lab.html": 'rel="canonical" href="https://veyrost.is-a.dev/aura-lab.html"',
     "/spatial.html": "DEVICE CHECK DEVICE READINESS RUN CHECKS",
@@ -401,10 +446,10 @@ test("full deployment verification covers every corporate page and the spatial e
         "/research-ru.html": researchPage("/research-ru.html", "ru", "ИЗУЧАТЬ."),
         "/research-tg.html": researchPage("/research-tg.html", "tg", "ФАҲМЕД.")
       };
-      const html = research[path] || (path === "/projects.html" ? page(routes[path] || "", undefined, projectCorporateAssets) : page(routes[path] || ""));
+      const html = research[path] || requestHelpHtml[path] || (path === "/projects.html" ? page(routes[path] || "", undefined, projectCorporateAssets) : page(routes[path] || ""));
       return response(url, html);
     }
   });
-  assert.equal(results.length, 16);
+  assert.equal(results.length, 19);
   assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
 });

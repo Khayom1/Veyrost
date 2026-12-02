@@ -35,6 +35,11 @@ export function validatePublishedPage(url, html, counts) {
     ["/research-ru.html", { lang: "ru", heading: "ИЗУЧАТЬ." }],
     ["/research-tg.html", { lang: "tg", heading: "ФАҲМЕД." }]
   ]);
+  const requestHelpRoutes = new Map([
+    ["/request-help.html", { locale: "en", lang: "en", heading: "REQUEST A USEFUL BUILD.", disclaimer: "Submitting a request does not guarantee acceptance, free delivery, a completion date or ongoing support." }],
+    ["/request-help-ru.html", { locale: "ru", lang: "ru", heading: "ЗАПРОСИТЬ ПОЛЕЗНУЮ РАЗРАБОТКУ.", disclaimer: "Отправка не гарантирует принятие, бесплатное выполнение, срок завершения или дальнейшую поддержку." }],
+    ["/request-help-tg.html", { locale: "tj", lang: "tg", heading: "ДАРХОСТИ ТАҲИЯИ АБЗОРИ ФОИДАНОК.", disclaimer: "Фиристодани дархост қабули он, иҷрои ройгон, муҳлати анҷом ё дастгирии минбаъдаро кафолат намедиҳад." }]
+  ]);
   if (corporateRoutes.has(pathname)) {
     requireText("<title>");
     const corporateAssets = pathname === "/projects.html"
@@ -102,6 +107,30 @@ export function validatePublishedPage(url, html, counts) {
     requireText('href="research-tg.html"');
     requireText('aria-current="page"');
     requireText(researchRoute.heading);
+    requireText("<main");
+  } else if (requestHelpRoutes.has(pathname)) {
+    const helpRoute = requestHelpRoutes.get(pathname);
+    requireText("<title>");
+    requireText('<meta name="description"');
+    requireText("assets/veyrost-corporate.css?v=20261202-mobilefix1");
+    requireText("assets/request-help.css");
+    requireText("assets/request-help-locale.mjs");
+    requireText(`<html lang="${helpRoute.lang}" data-request-help-locale="${helpRoute.locale}">`);
+    requireText('rel="canonical"');
+    requireText(`href="https://veyrost.is-a.dev${pathname}"`);
+    requireText('hreflang="en"');
+    requireText('hreflang="ru"');
+    requireText('hreflang="tg"');
+    requireText('hreflang="x-default"');
+    requireText('class="language-switch request-help-language-switch"');
+    requireText('href="request-help.html"');
+    requireText('href="request-help-ru.html"');
+    requireText('href="request-help-tg.html"');
+    requireText('aria-current="page"');
+    requireText('href="https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md"');
+    requireText('target="_blank" rel="noopener noreferrer"');
+    requireText(helpRoute.heading);
+    requireText(helpRoute.disclaimer);
     requireText("<main");
   } else if (pathname === "/contact.html") {
     requireText("<main");
@@ -541,6 +570,9 @@ export async function verifySite({
     "/research.html",
     "/research-ru.html",
     "/research-tg.html",
+    "/request-help.html",
+    "/request-help-ru.html",
+    "/request-help-tg.html",
     "/contact.html",
     "/engineering-status.html",
     "/aura-lab.html",
