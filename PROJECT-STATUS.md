@@ -28,10 +28,10 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Dialogue and spatial audio | 5 | 5 | 100.00% |
 | Engineering agent system | 0 | 3 | 0.00% |
 | Validation and release | 4 | 6 | 66.67% |
-| **Total** | **117** | **131** | **89.31%** |
+| **Total** | **117** | **123** | **95.12%** |
 
-- Implemented source criteria: **117 / 131**
-- Pending criteria: **14 / 131**
+- Implemented source criteria: **117 / 123**
+- Pending criteria: **6 / 123**
 - Failed source criteria: **0**
 - The one unimplemented same-scene crew criterion is physical Android/tablet/desktop acceptance; automated source checks do not substitute for device testing.
 - Any later source edit must be validated again before merge.

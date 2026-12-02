@@ -35,7 +35,7 @@ test("dialogue and spatial audio has five independently auditable source criteri
   const ids = [...projectStatus.matchAll(/\["(AUD-\d{2})"/g)].map(match => match[1]);
   assert.deepEqual(ids, ["AUD-01", "AUD-02", "AUD-03", "AUD-04", "AUD-05"]);
   assert.match(report, /Dialogue and spatial audio\s*\|\s*5\s*\|\s*5/);
-  assert.match(report, /117 \/ 131/);
+  assert.match(report, /117 \/ 123/);
   assert.match(report, /HRTF/);
   assert.match(report, /Tajik.*tg/);
 });
@@ -44,7 +44,7 @@ test("project status distinguishes the same-scene integration from the optional 
   assert.match(report, /3D Service Simulation\s*\|\s*13\s*\|\s*13/);
   assert.match(report, /Spatial Lab same-scene service integration\s*\|\s*10\s*\|\s*10/);
   assert.match(report, /Same-scene Spatial Lab Service Crew\s*\|\s*7\s*\|\s*8/);
-  assert.match(report, /117 \/ 131/);
+  assert.match(report, /117 \/ 123/);
   assert.match(report, /mounts the existing service scene directly into the Spatial Lab's current Three[.]js scene graph and WebGL renderer/);
   assert.match(report, /optional versioned same-origin message bridge/);
   assert.doesNotMatch(report, /same-origin iframe dialog/);
