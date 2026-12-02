@@ -6,14 +6,26 @@ on:
       - main
     paths:
       - "3d/**"
+      - "spatial-world.mjs"
+      - "spatial-page.mjs"
+      - "spatial.html"
+      - "protected-control.mjs"
+      - "service-bridge.mjs"
       - "tests/veyrost-3d-*"
+      - "tests/service-bridge.test.mjs"
       - ".github/workflows/veyrost-3d.yml"
   pull_request:
     branches:
       - main
     paths:
       - "3d/**"
+      - "spatial-world.mjs"
+      - "spatial-page.mjs"
+      - "spatial.html"
+      - "protected-control.mjs"
+      - "service-bridge.mjs"
       - "tests/veyrost-3d-*"
+      - "tests/service-bridge.test.mjs"
       - ".github/workflows/veyrost-3d.yml"
   workflow_dispatch:
 
@@ -40,6 +52,9 @@ jobs:
 
       - name: Check 3D module syntax
         run: |
+          node --check service-bridge.mjs
+          node --check spatial-world.mjs
+          node --check spatial-page.mjs
           node --check --input-type=module < 3d/src/main.js
           node --check --input-type=module < 3d/src/scene.js
           for file in 3d/src/*.mjs; do node --check "$file"; done
@@ -57,7 +72,7 @@ jobs:
           done
 
       - name: Run 3D asset, sequence, IK, quality and localization tests
-        run: node --test tests/veyrost-3d-*.test.mjs
+        run: node --test tests/veyrost-3d-*.test.mjs tests/service-bridge.test.mjs
 
       - name: Run 3D page and runtime tests
         run: node --test tests/veyrost-3d-*.test.cjs
