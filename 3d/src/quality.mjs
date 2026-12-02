@@ -36,12 +36,15 @@ export function createQualityGovernor({
   let slowWindows = 0;
   let fastWindows = 0;
   let samples = 0;
+  let windowTotal = 0;
+  const windowSize = 30;
 
   const resetWindow = () => {
     averageFrameMs = null;
     slowWindows = 0;
     fastWindows = 0;
     samples = 0;
+    windowTotal = 0;
   };
   const snapshot = () => Object.freeze({
     mode: selectedMode,
@@ -62,11 +65,11 @@ export function createQualityGovernor({
       if (selectedMode !== "auto" || typeof frameMs !== "number" ||
           !Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 100) return null;
 
-      averageFrameMs = averageFrameMs === null
-        ? frameMs
-        : averageFrameMs * 0.8 + frameMs * 0.2;
+      windowTotal += frameMs;
       samples += 1;
+      if (samples < windowSize) return null;
 
+      averageFrameMs = windowTotal / samples;
       if (averageFrameMs > 28) {
         slowWindows += 1;
         fastWindows = 0;
@@ -77,13 +80,15 @@ export function createQualityGovernor({
         slowWindows = 0;
         fastWindows = 0;
       }
+      samples = 0;
+      windowTotal = 0;
 
-      if (slowWindows >= 3 && rank[tier] > 0) {
+      if (slowWindows >= 2 && rank[tier] > 0) {
         tier = QUALITY_TIERS[rank[tier] - 1];
         resetWindow();
         return tier;
       }
-      if (fastWindows >= 8 && rank[tier] < 2) {
+      if (fastWindows >= 4 && rank[tier] < 2) {
         tier = QUALITY_TIERS[rank[tier] + 1];
         resetWindow();
         return tier;

@@ -40,7 +40,7 @@ test("auto governor downshifts after sustained slow frames with hysteresis", () 
     capabilities: { width: 1600, deviceMemory: 16, hardwareConcurrency: 12 }
   });
   let change = null;
-  for (let index = 0; index < 5; index += 1) change = governor.observe(45) ?? change;
+  for (let index = 0; index < 60; index += 1) change = governor.observe(45) ?? change;
   assert.equal(change, "balanced");
   assert.equal(governor.snapshot().tier, "balanced");
 });
@@ -52,7 +52,7 @@ test("auto governor recovers one tier only after sustained fast frames", () => {
     capabilities: { width: 1600, deviceMemory: 16, hardwareConcurrency: 12 }
   });
   let change = null;
-  for (let index = 0; index < 12; index += 1) change = governor.observe(10) ?? change;
+  for (let index = 0; index < 120; index += 1) change = governor.observe(10) ?? change;
   assert.equal(change, "balanced");
   assert.equal(governor.snapshot().tier, "balanced");
 });
