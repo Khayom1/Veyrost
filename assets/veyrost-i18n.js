@@ -481,6 +481,7 @@ Object.assign(tj,{
 });
 
 Object.assign(ru, {
+  "Status":"Статус",
   "3D ENGINEERING / SERVICE OPERATIONS":"3D-ИНЖЕНЕРИЯ / СЕРВИСНЫЕ ОПЕРАЦИИ",
   "Two technicians. Seven cable connections. One restored control.":"Два техника. Семь подключений кабелей. Один восстановленный элемент управления.",
   "Explore a deterministic 3D service sequence with rigged VEYROST robots, a service vehicle, responsive quality controls and a reduced-motion mode.":"Изучите детерминированную 3D-последовательность обслуживания с роботами VEYROST, сервисным автомобилем, адаптивным качеством и режимом уменьшенного движения.",
@@ -490,6 +491,7 @@ Object.assign(ru, {
   "Open the 3D service crew simulation":"Открыть 3D-симуляцию сервисной бригады"
 });
 Object.assign(tj, {
+  "Status":"Вазъият",
   "3D ENGINEERING / SERVICE OPERATIONS":"МУҲАНДИСИИ 3D / АМАЛИЁТИ ХИЗМАТРАСОНӢ",
   "Two technicians. Seven cable connections. One restored control.":"Ду техник. Ҳафт пайвасти сим. Як идоракунии барқароршуда.",
   "Explore a deterministic 3D service sequence with rigged VEYROST robots, a service vehicle, responsive quality controls and a reduced-motion mode.":"Раванди сеченакаи хизматрасониро бо роботҳои техникии VEYROST, мошини хизматрасонӣ, танзими мутобиқи сифат ва реҷаи камҳаракатӣ омӯзед.",

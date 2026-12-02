@@ -84,7 +84,7 @@ test("all six pages expose all three locales and load the shared localization mo
 
 test("search controls, document metadata and accessibility labels are localized", () => {
   for (const locale of ["ru","tj"]) {
-    for (const value of ["Search repositories, features, languages…","Filter by engineering domain","Main navigation","Open navigation","Close navigation","Interface language","VEYROST home","SOURCE LINK UNAVAILABLE","PUBLIC","PRIVATE","PUBLIC REPOSITORY","PRIVATE REPOSITORY","OWNER ACCESS ONLY","SOURCE REPOSITORY ↗","No projects match this search. Try another term or category.","23 PUBLIC + 1 PRIVATE","MOVE MODE · DRAG ANY PROJECT CARD"]) {
+    for (const value of ["Search repositories, features, languages…","Filter by engineering domain","Main navigation","Open navigation","Close navigation","Interface language","VEYROST home","SOURCE LINK UNAVAILABLE","Status","PUBLIC","PRIVATE","PUBLIC REPOSITORY","PRIVATE REPOSITORY","OWNER ACCESS ONLY","SOURCE REPOSITORY ↗","No projects match this search. Try another term or category.","23 PUBLIC + 1 PRIVATE","MOVE MODE · DRAG ANY PROJECT CARD"]) {
       assert.ok(Object.hasOwn(dictionaries[locale], value), `${locale}: missing UI translation "${value}"`);
     }
     for (const value of [
