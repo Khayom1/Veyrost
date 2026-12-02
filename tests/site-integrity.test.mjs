@@ -53,7 +53,7 @@ test("site audit reports duplicate IDs but does not parse IDs inside scripts", a
 
 test("site audit resolves the site root and absolute root URLs to index.html", async t => {
   const root = await fixture(t);
-  await writeFile(join(root, "index.html"), '<html><body><a href="/">Root</a><a href="https://veyrost.is-a.dev/">Absolute root</a></body></html>');
+  await writeFile(join(root, "index.html"), '<html><body><main id="home"><a href="/">Root</a><a href="https://veyrost.is-a.dev/">Absolute root</a></main></body></html>');
   const result = await auditSite({ root, baseUrl: "https://veyrost.is-a.dev" });
   assert.deepEqual(result.findings, []);
 });
