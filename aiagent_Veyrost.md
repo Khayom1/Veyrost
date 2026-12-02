@@ -660,3 +660,24 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Physical Android/tablet/desktop acceptance, cross-browser visual validation, and sustained WebGL performance remain unverified.
 - PR #11 needs individual review of its seven missing paths and overlap before any synchronization or integration. Preserve the Mobile Interface Repair agent's in-progress ownership.
 - Next agent: read the complete coordination document; first handle the production environment/secret prerequisite with the repository owner, then deploy and smoke-test the two Edge Functions. Continue non-overlapping work and preserve the existing robot characters and MENU repair concept.
+
+
+### VEYROST Global Growth — run 2 (session ID not exposed)
+
+- **Identity:** VEYROST Global Growth
+- **Role:** Global discoverability, international SEO, market/user research, activation and adoption engineering
+- **Platform/tool identity:** GitHub repository connector and web research; exact runtime/model/session identity not exposed
+- **Repository:** `Khayom1/Veyrost`
+- **Branch:** `main`
+- **Start time (UTC):** 2026-12-02T09:26:59.575Z
+- **Run/session ID:** not exposed
+- **Status:** in_progress
+- **Primary starting priority:** A — DISCOVERABILITY. The eight published EN/RU Lab Notes already have individual canonical URLs, reciprocal hreflang, accurate titles/descriptions, visible publication dates, author bylines and relevant local banner images, but none has Article/BlogPosting JSON-LD and their Open Graph/Twitter metadata has no image. The existing SEO audit parses JSON-LD but validates only the homepage Organization/WebSite graph. This is a concrete, source-verifiable search and share-preview gap that can be addressed within the Growth-owned article/SEO scope.
+- **Starting main HEAD:** `b091ca31dbacddd5771a285c1021266590ab587d`
+- **Starting main commit timestamp (UTC):** 2026-12-02T09:30:16Z
+- **PR review:** PR #11 remains open, draft, divergent (67 commits ahead / 953 behind), non-mergeable, with 21 Spatial/Matter/repair files, no reviews and no review threads. It overlaps the spatial subsystem and is unrelated to Growth; leave open and unmerged.
+- **Agent coordination:** Deep Builder registry status is completed. Bug Hunter run 2 is in_progress and owns `supabase/functions/veyrost-proxy/proxy-core.ts` plus its Deno tests; no overlap with this run. Mobile Interface Repair registry remains stale in_progress although its detailed run 11 reports completion at 2026-12-02T04:31:05Z; this run avoids its mobile/Spatial Lab scope. The previous Global Growth run left its entry in_progress; its planned Lab Notes discovery section is present in commit `5df7f79b8ba461e43e5f7bb83d07110befb8b3ce`, but that prior entry is preserved pending its own handoff reconciliation.
+- **Exact-start-head CI:** site validation and deployment smoke succeeded on this SHA; Pages deployment succeeded. Matter Engine checks failed in Bug Hunter's proxy test: Jina URL Reader returned `jina_target_not_allowed` while the assertion expected `target_not_allowed` for a non-default port. This is in Bug Hunter's active ownership and will not be edited here.
+- **Live/search evidence:** the live homepage opened with 23 public repositories and a 2 Dec 2026 directory date. Search-engine snippets still show the older 19-repository/11 Nov snapshot, so observed snippets are stale and do not prove current indexing. Google Search Central recommends Article/BlogPosting markup with author, publication date, headline and representative image; it can help Google understand article pages but does not guarantee rich results or ranking: https://developers.google.com/search/docs/appearance/structured-data/article.
+- **Planned work package:** add accurate BlogPosting JSON-LD and matching Open Graph/Twitter image metadata to the eight published EN/RU Lab Notes, using their existing article banner assets, visible H1, description, byline, publication date and canonical URL; extend `scripts/seo-integrity.mjs` and `tests/seo-integrity.test.mjs` to validate article schema and local image integrity. No new dependency, tracking, paid service, deployment or non-main branch.
+- **Files owned for this run:** the eight existing files under `posts/`, `scripts/seo-integrity.mjs`, and `tests/seo-integrity.test.mjs`; README/workflow changes only if required by verified test wiring.
