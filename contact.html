@@ -28,10 +28,34 @@
 <div id="edit-hint" class="move-hint" hidden></div>
 <main><section class="page-hero"><div class="container"><div class="eyebrow">CONTACT / COLLABORATION</div><h1 class="hero-title">LET'S BUILD<br><span class="gradient">SOMETHING USEFUL.</span></h1><p class="hero-copy">For project questions, technical discussion, collaboration or feedback, use one of the public contact channels below. For a specific software issue, the repository issue tracker is usually the best place to include steps and evidence.</p></div></section>
 <section class="section"><div class="container"><div class="section-head"><div><div class="kicker">01 / DIRECT CHANNELS</div><h2>Start a conversation.</h2></div><p>Contact information is linked from the public developer profile and repository documentation.</p></div><div class="card-grid">
-<article class="card" data-veyrost-layout-item data-layout-id="contact-email"><div class="card-icon">@</div><h3>Email</h3><p>For general questions, collaboration proposals and formal correspondence.</p><div class="card-foot"><span class="tag purple">DIRECT CONTACT</span><a class="arrow-link" href="mailto:prafessorittiloot@gmail.com">SEND EMAIL ↗</a></div></article>
+<article class="card" data-veyrost-layout-item data-layout-id="contact-email"><div class="card-icon">@</div><h3>Email</h3><p>For general questions, collaboration proposals and formal correspondence.</p><div class="card-foot"><span class="tag purple">DIRECT CONTACT</span><a class="arrow-link" href="mailto:prafessorittiloot@gmail.com">SEND EMAIL ↗</a><button id="copy-email" type="button" style="background:none;border:none;cursor:pointer;color:inherit;font:inherit;padding:0;margin-left:14px;opacity:0.75" aria-label="Copy email address">COPY</button></div></article>
 <article class="card" data-veyrost-layout-item data-layout-id="contact-telegram"><div class="card-icon">TG</div><h3>Telegram</h3><p>For direct messages and shorter technical discussions.</p><div class="card-foot"><span class="tag">MESSAGING</span><a class="arrow-link" href="https://t.me/PrafesrX" target="_blank" rel="noopener">OPEN TELEGRAM ↗</a></div></article>
 <article class="card" data-veyrost-layout-item data-layout-id="contact-github"><div class="card-icon">GH</div><h3>GitHub</h3><p>Browse source code, follow release history or report an issue in the relevant repository.</p><div class="card-foot"><span class="tag">OPEN DEVELOPMENT</span><a class="arrow-link" href="https://github.com/Khayom1" target="_blank" rel="noopener">OPEN PROFILE ↗</a></div></article>
 </div></div></section>
 <section class="section"><div class="container company-banner"><div><div class="kicker">PROJECT SUPPORT</div><h2>Make feedback actionable.</h2><p>When reporting a bug, include the repository, device/browser, expected behavior, actual behavior and clear reproduction steps. Do not publish passwords, tokens or private data in public issues.</p></div><div class="request-help-contact-actions"><a class="button primary" data-request-help-link href="request-help.html">REQUEST OPEN-SOURCE HELP ↗</a><a class="button secondary" href="projects.html">FIND A REPOSITORY ↗</a></div></div></section></main>
 <footer class="footer"><div class="container"><div class="footer-top"><div><a class="brand" href="index.html"><span class="brand-mark">V</span><span class="brand-name">VEYROST<span class="brand-sub">ENGINEERING GROUP</span></span></a><p class="muted" style="font-size:11px">Independent technology initiative · Tajikistan</p></div><div class="footer-links"><a href="projects.html">Projects</a><a href="studio.html">Workspace</a><a href="company.html">Company</a><a href="research.html">Research</a><a href="contact.html">Contact</a><a href="engineering-status.html">Status</a></div></div><div class="footer-bottom"><span>© 2026 VEYROST</span><span>Public channels · Open repositories</span></div></div></footer>
-<div id="site-toast" class="toast" role="status" aria-live="polite"></div><script type="module" src="assets/veyrost-site.js?v=20261202-status-i18n1"></script><script type="module" src="assets/request-help-locale.mjs"></script></body></html>
+<div id="site-toast" class="toast" role="status" aria-live="polite"></div><script type="module" src="assets/veyrost-site.js?v=20261202-status-i18n1"></script><script type="module" src="assets/request-help-locale.mjs"></script>
+<script>
+(function(){
+  const btn = document.getElementById('copy-email');
+  if (!btn) return;
+  const email = 'prafessorittiloot@gmail.com';
+  btn.addEventListener('click', function(){
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(email).then(function(){
+        const original = btn.textContent;
+        btn.textContent = 'COPIED';
+        btn.style.opacity = '1';
+        setTimeout(function(){ btn.textContent = original; btn.style.opacity = '0.75'; }, 1600);
+      }).catch(function(){
+        btn.textContent = 'FAILED';
+        setTimeout(function(){ btn.textContent = 'COPY'; }, 1600);
+      });
+    } else {
+      btn.textContent = 'UNAVAILABLE';
+      setTimeout(function(){ btn.textContent = 'COPY'; }, 1600);
+    }
+  });
+})();
+</script>
+</body></html>
