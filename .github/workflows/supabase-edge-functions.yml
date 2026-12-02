@@ -1,0 +1,75 @@
+name: Supabase Edge Functions production deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Select DEPLOY to update the production Edge Functions
+        required: true
+        type: choice
+        options:
+          - NO
+          - DEPLOY
+        default: NO
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: \${{ github.ref == 'refs/heads/main' && inputs.confirm_production == 'DEPLOY' }}
+    name: Deploy authenticated Edge Functions
+    environment:
+      name: production
+      url: https://supabase.com/dashboard/project/bgfcpnlxztziigrsyuqp/functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_PROJECT_REF: bgfcpnlxztziigrsyuqp
+    steps:
+      - name: Check out main without persisting a write token
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js for release preflight
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Verify source and deployment contract
+        run: node scripts/supabase-release-check.mjs
+
+      - name: Install the pinned Supabase CLI
+        uses: supabase/setup-cli@v3.2.0
+        with:
+          version: 3.5.0
+
+      - name: Deploy public authentication bootstrap
+        env:
+          SUPABASE_ACCESS_TOKEN: \${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN in the production environment"; exit 1; }
+          supabase functions deploy veyrost-auth --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+
+      - name: Deploy authenticated provider proxy
+        env:
+          SUPABASE_ACCESS_TOKEN: \${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN in the production environment"; exit 1; }
+          supabase functions deploy veyrost-proxy --project-ref "$SUPABASE_PROJECT_REF"
+
+      - name: Verify both functions are listed in production
+        env:
+          SUPABASE_ACCESS_TOKEN: \${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN in the production environment"; exit 1; }
+          functions="$(supabase functions list --project-ref "$SUPABASE_PROJECT_REF")"
+          printf '%s\n' "$functions"
+          printf '%s\n' "$functions" | grep -F 'veyrost-auth'
+          printf '%s\n' "$functions" | grep -F 'veyrost-proxy'
