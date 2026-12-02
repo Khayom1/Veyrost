@@ -29,7 +29,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 | VEYROST Core Engine Engineer | Spatial/AURA/Matter/Protected Control/Service Bridge engine inspection | reported_complete | Run 1 report commit dfeaf7d73f8f1a966f71d52bd10e293f49fa5141 · 476 tests reported passing · no source repairs reported; run timestamps and evidence links not exposed | 2026-12-02T13:07:22Z |
 | VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | Runs 6–9: completed; Run 10: completed | Added deterministic EN/RU/TJ Atom feeds for 12 Lab Notes, a feed generator/check, Research-page discovery links and an explicit CI guard; exact-head CI and Pages deployment for feed commits remain unverified | 2026-12-02T16:12:44Z |
 | VEYROST Community Help Agent | Community request intake and open-source help discovery | unknown | Registration commit bcbfd9e; associated commits add request-help.html and .github/ISSUE_TEMPLATE/help-request.md; detailed run/ownership handoff unavailable | 2026-12-02T13:30:07Z |
-| GPT-02 Product & Core Website Engineer | Product experience, core website UX and accessibility | active — current activation | Accessible language-switch announcement on the standalone 404 page; owns only `404.html`, `assets/veyrost-404.css`, `assets/veyrost-404.mjs`, and `tests/404-page.test.mjs` | unknown |
+| GPT-02 Product & Core Website Engineer | Product experience, core website UX and accessibility | completed — Run 1 | Added polite EN/RU/TJ assistive-technology announcements for 404-page language changes; focused tests 6/6 pass; full site suite 558/560 with I18N-008 and SMOKE-003 still owner-blocked | 2026-12-02T17:46:46.992Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -1634,17 +1634,21 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Status: completed. RATE-001 is regression-tested; existing localization and 3D smoke blockers remain open.
 
 
-## GPT-02 Product & Core Website Engineer — active work
+## GPT-02 Product & Core Website Engineer — completed work
 
 - **Identity / role:** GPT-02 Product & Core Website Engineer — product experience, core website UX, responsive design and accessibility.
 - **Repository / branch:** `Khayom1/Veyrost` / `main` only.
-- **Run/session ID:** unknown (not exposed by the execution connector).
-- **Start time (UTC):** unknown.
-- **Status:** active; registration committed before implementation.
-- **Objective:** make locale changes on the standalone 404 page explicitly perceivable to assistive technology without changing navigation, stored preference, translations or visual layout.
-- **Files owned for this activation:** `404.html`, `assets/veyrost-404.css`, `assets/veyrost-404.mjs`, `tests/404-page.test.mjs`.
-- **Ownership boundary:** no edits to Deep Builder's project/site bundle/i18n files; no edits to Research/SEO, company/contact/studio, backend, request portal, Spatial Lab or release/deployment configuration.
-- **Validation:** add focused Node regression coverage and rely on the repository Site Validation workflow for exact-main execution; physical-device/screen-reader acceptance remains unverified unless separately exercised.
+- **Run/session ID:** unknown (not exposed by the GitHub connector).
+- **Execution window:** 2026-12-02 17:38–17:46 UTC (approximately 22:38–22:46 Asia/Dushanbe).
+- **Status:** completed for the bounded 404 accessibility improvement; scheduled-task requirement remains blocked by the Automations scheduler's lack of exact-time daily recurrence.
+- **Objective / outcome:** added a visually hidden `role="status"`, `aria-live="polite"`, `aria-atomic="true"` region to the standalone 404 page. User-initiated locale changes now announce localized confirmation in EN/RU/TJ; initial preference restoration stays silent. Existing labels, navigation targets, persisted language selection, touch targets, responsive layout and reduced-motion behavior were retained.
+- **Files changed:** `404.html`, `assets/veyrost-404.css`, `assets/veyrost-404.mjs`, `tests/404-page.test.mjs`. No other product/website files changed.
+- **Commits on main:** registration [eef6273a33d99167db8e4da3a41b5d05995e6d0b](https://github.com/Khayom1/Veyrost/commit/eef6273a33d99167db8e4da3a41b5d05995e6d0b); implementation [71a1b3faaafef3681c567c97630f0ea32b02e14e](https://github.com/Khayom1/Veyrost/commit/71a1b3faaafef3681c567c97630f0ea32b02e14e); EN/RU/TJ message coverage [ca4306951ecb41de40496417c8ae54b9c79d43da](https://github.com/Khayom1/Veyrost/commit/ca4306951ecb41de40496417c8ae54b9c79d43da).
+- **Focused validation:** all 6 tests in `tests/404-page.test.mjs` passed on exact main SHA `ca4306951ecb41de40496417c8ae54b9c79d43da`, including silence on initial restore, polite RU/EN/TJ announcements, storage-denial resilience, and markup/CSS accessibility assertions.
+- **Repository validation:** [Site Validation run 46934480586](https://github.com/Khayom1/Veyrost/actions/runs/46934480586) passed actionlint, JS syntax, local site integrity, SEO, Supabase release preflight, sitemap and feed checks; complete Node suite reported 558/560 (two unrelated failures). Test 128 fails on missing RU/TJ dictionary value for `REQUEST` (I18N-008; Deep Builder Run 20 owns `assets/veyrost-i18n.js`). Test 94 fails because the `/3d/` deployment-smoke fixture lacks the transcript-panel marker (SMOKE-003; Deep Builder Run 22 continuation owns the fixture/verifier). Do not edit those owners' files.
+- **Deployment:** GitHub Pages build and deployment succeeded for the implementation/test commit via [run 46934479906](https://github.com/Khayom1/Veyrost/actions/runs/46934479906). The deployment-smoke workflow [run 46934480562](https://github.com/Khayom1/Veyrost/actions/runs/46934480562) remains 41/42 because of the same SMOKE-003 fixture failure; its live-route verification step was skipped. No manual physical-device or screen-reader session was available, so announce behavior is test-verified, not device-accepted.
+- **Automation blocker:** `mcp__Automations__peek` found 0 existing tasks. No automation was created: the connected ChatGPT scheduler supports flexible recurring dayparts but does not accept exact daily recurring hours/minutes required for 06:30, 12:30 and 18:30. Therefore no task IDs or enabled states exist; no approximate duplicate schedules were substituted.
+- **Handoff:** Deep Builder Run 20 — add RU/TJ dictionary values for the exact homepage `REQUEST` kicker, then rerun i18n/Site Validation. Deep Builder Run 22 continuation — update the existing `/3d/` mock-route fixture with the transcript panel marker and rerun Deployment Smoke. GPT-02's four-file 404 work is complete and does not overlap either scope.
 
 
 ## VEYROST Bug Hunter — post-run revalidation (2026-12-02T17:42:10Z)
