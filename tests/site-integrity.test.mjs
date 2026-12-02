@@ -38,7 +38,7 @@ test("site audit accepts valid relative, root and fragment links", async t => {
 
 test("site audit reports missing files and missing fragments with source paths", async t => {
   const root = await fixture(t);
-  await writeFile(join(root, "index.html"), '<html><body><a href="missing.html">Missing</a><a href="nested/#absent">Bad fragment</a></body></html>');
+  await writeFile(join(root, "index.html"), '<html><body><main id="home"><a href="missing.html">Missing</a><a href="nested/#absent">Bad fragment</a></main></body></html>');
   const result = await auditSite({ root });
   assert.deepEqual(result.findings.map(item => item.code).sort(), ["missing_file", "missing_fragment"]);
   assert.ok(result.findings.every(item => item.source === "index.html"));
@@ -53,7 +53,7 @@ test("site audit reports duplicate IDs but does not parse IDs inside scripts", a
 
 test("site audit follows same-origin absolute URLs and ignores external resources", async t => {
   const root = await fixture(t);
-  await writeFile(join(root, "index.html"), '<html><body><a href="https://veyrost.is-a.dev/nested/#details">Local</a><a href="https://example.com/missing">External</a></body></html>');
+  await writeFile(join(root, "index.html"), '<html><body><main id="home"><a href="https://veyrost.is-a.dev/nested/#details">Local</a><a href="https://example.com/missing">External</a></main></body></html>');
   const result = await auditSite({ root, baseUrl: "https://veyrost.is-a.dev" });
   assert.deepEqual(result.findings, []);
 });
@@ -69,7 +69,7 @@ test("site audit detects missing CSS url() resources", async t => {
 
 test("site audit ignores non-HTTP schemes and rejects invalid local URL encoding", async t => {
   const root = await fixture(t);
-  await writeFile(join(root, "index.html"), '<html><body><a href="mailto:hello@example.com">Mail</a><img src="data:image/png;base64,AA=="><a href="%E0%A4%A">Bad</a></body></html>');
+  await writeFile(join(root, "index.html"), '<html><body><main id="home"><a href="mailto:hello@example.com">Mail</a><img src="data:image/png;base64,AA=="><a href="%E0%A4%A">Bad</a></main></body></html>');
   const result = await auditSite({ root });
   assert.deepEqual(result.findings.map(item => item.code), ["invalid_path_encoding"]);
 });
