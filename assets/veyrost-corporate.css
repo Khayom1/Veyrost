@@ -562,3 +562,13 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
 @media(prefers-reduced-motion:reduce){
   .veyrost-repair-layer .veyrost-tech-person.is-walking .robot-leg{animation:none!important}
 }
+
+/* Honor the saved, per-browser reduced-motion preference on every corporate page. */
+html.reduced-motion,
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  scroll-behavior: auto !important;
+  animation: none !important;
+  transition: none !important;
+}
