@@ -34,11 +34,26 @@ class FakePanner extends FakeNode {
   }
 }
 
+class FakeListener {
+  constructor() {
+    this.positionX = new FakeParam();
+    this.positionY = new FakeParam();
+    this.positionZ = new FakeParam();
+    this.forwardX = new FakeParam();
+    this.forwardY = new FakeParam();
+    this.forwardZ = new FakeParam();
+    this.upX = new FakeParam();
+    this.upY = new FakeParam();
+    this.upZ = new FakeParam();
+  }
+}
+
 class FakeAudioContext {
   constructor() {
     this.state = "suspended";
     this.currentTime = 10;
     this.destination = {};
+    this.listener = new FakeListener();
     this.oscillators = [];
     this.panners = [];
     this.resumes = 0;
@@ -94,6 +109,30 @@ test("audio context is created only after explicit enable and spatial effects us
   assert.equal(instance.panners[0].positionZ.value, 3);
   assert.equal(instance.oscillators.length, 2);
   assert.ok(instance.oscillators.every(node => node.started === 10 && node.stopped > 10));
+});
+
+test("listener transform is stored before activation and applied in camera-relative coordinates", async () => {
+  let instance;
+  class Context extends FakeAudioContext { constructor() { super(); instance = this; } }
+  const audio = createSpatialAudio({ AudioContextCtor: Context });
+  assert.equal(audio.setListener([8, 6.2, 11], [-0.55, -0.36, -0.75], [0, 1, 0]), true);
+  assert.equal(audio.setListener([NaN, 0, 0]), false);
+  await audio.enable();
+  assert.equal(instance.listener.positionX.value, 8);
+  assert.equal(instance.listener.positionY.value, 6.2);
+  assert.equal(instance.listener.positionZ.value, 11);
+  assert.equal(instance.listener.forwardX.value, -0.55);
+  assert.equal(instance.listener.forwardY.value, -0.36);
+  assert.equal(instance.listener.forwardZ.value, -0.75);
+  assert.equal(instance.listener.upY.value, 1);
+});
+
+test("audio context can resume after a sequence pause", async () => {
+  const audio = createSpatialAudio({ AudioContextCtor: FakeAudioContext });
+  await audio.enable();
+  await audio.pause();
+  assert.equal(audio.snapshot().enabled, true);
+  assert.equal(await audio.resume(), true);
 });
 
 test("localized speech uses a matching installed device voice", async () => {

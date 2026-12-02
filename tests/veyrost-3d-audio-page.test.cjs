@@ -29,6 +29,12 @@ test("dialogue captions and audio state have separate polite status regions", ()
   assert.match(main, /setDialogueCaption\(cue\)/);
 });
 
+test("spatial listener follows the Three.js camera position and viewing direction", () => {
+  assert.match(main, /const camera = world\.camera/);
+  assert.match(main, /new THREE\.Vector3\(0, 1, 0\)\.sub\(camera\.position\)\.normalize\(\)/);
+  assert.match(main, /audioEngine\.setListener\(/);
+});
+
 test("sound events follow sequence time and respect pause, reset, visibility and disposal", () => {
   assert.match(main, /audioTimeline\.advance\(state\.time\)/);
   assert.match(main, /audioEngine\.playEffect\(event\)/);
