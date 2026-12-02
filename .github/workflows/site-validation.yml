@@ -30,6 +30,15 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validate all GitHub Actions workflows
+        env:
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --retry 3 --retry-delay 2 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o /tmp/actionlint.tar.gz
+          printf '%s  %s\n' "$ACTIONLINT_SHA256" "/tmp/actionlint.tar.gz" | sha256sum --check
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint -color .github/workflows/*.yml
+
       - name: Check JavaScript module syntax
         run: |
           node --check --input-type=module < assets/veyrost-site.js
