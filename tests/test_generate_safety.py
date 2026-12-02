@@ -33,11 +33,72 @@ class GeneratorSafetyTests(unittest.TestCase):
             "excerpt": '" onmouseover="alert(1)',
             "body_html": '<p>Safe</p><script>bad()</script>'
         }
-        page = generator.make_html("en", post, "banner-safe.jpg", "2026-11-12")
+        page = generator.make_html("en", post, "banner-safe.jpg", "2026-11-12", "safe-post-ru")
         self.assertIn("&lt;img src=x onerror=alert(1)&gt;", page)
         self.assertNotIn("<script>bad()", page)
         self.assertNotIn('onmouseover="alert(1)', page)
         self.assertIn("<p>Safe</p>", page)
+
+    def test_make_html_links_to_the_actual_opposite_language_slug(self):
+        english = {
+            "slug": "counterfactual-self-critique",
+            "title": "Counterfactual self-critique",
+            "excerpt": "English summary",
+            "body_html": "<p>English</p>"
+        }
+        russian = {
+            "slug": "kontrafakticheskiy-samokritika",
+            "title": "Контрфактическая самокритика",
+            "excerpt": "Русское описание",
+            "body_html": "<p>Русский текст</p>"
+        }
+        english_page = generator.make_html(
+            "en", english, "banner-safe.jpg", "2026-12-02", russian["slug"]
+        )
+        russian_page = generator.make_html(
+            "ru", russian, "banner-safe.jpg", "2026-12-02", english["slug"]
+        )
+        self.assertIn(
+            'href="../posts/kontrafakticheskiy-samokritika-ru.html"',
+            english_page
+        )
+        self.assertIn(
+            'href="../posts/counterfactual-self-critique-en.html"',
+            russian_page
+        )
+
+    def test_generated_output_paths_refuse_to_overwrite_existing_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "posts").mkdir()
+            (root / "posts" / "existing-en.html").write_text("keep", encoding="utf-8")
+            with self.assertRaisesRegex(FileExistsError, "existing-en.html"):
+                generator.ensure_output_paths_available(
+                    ["posts/existing-en.html", "posts/new-ru.html"], root
+                )
+            self.assertEqual(
+                (root / "posts" / "existing-en.html").read_text(encoding="utf-8"),
+                "keep"
+            )
+            generator.ensure_output_paths_available(["posts/new-ru.html"], root)
+
+    def test_update_sitemap_is_idempotent_for_existing_and_repeated_localized_urls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "sitemap.xml").write_text(
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                '  <url><loc>https://example.test/posts/sample-en.html</loc></url>\n'
+                '</urlset>',
+                encoding="utf-8"
+            )
+            with mock.patch.object(generator, "SITE_PATH", str(root)):
+                with mock.patch.object(generator, "SITE_URL", "https://example.test"):
+                    generator.update_sitemap([("sample", "en"), ("sample", "ru"), ("sample", "ru")])
+                    generator.update_sitemap([("sample", "en"), ("sample", "ru")])
+            content = (root / "sitemap.xml").read_text(encoding="utf-8")
+            self.assertEqual(content.count("<loc>https://example.test/posts/sample-en.html</loc>"), 1)
+            self.assertEqual(content.count("<loc>https://example.test/posts/sample-ru.html</loc>"), 1)
 
     def test_safe_slug_rejects_empty_and_normalizes_traversal(self):
         self.assertEqual(generator.safe_slug("../../Hello World"), "hello-world")

@@ -251,26 +251,43 @@ def publish_generated_files(paths, repo_path, message):
     )
     return True
 
-def make_html(lang, post, banner_name, date_str):
+def ensure_output_paths_available(paths, repo_path=None):
+    """Refuse to overwrite an existing generated article or banner."""
+    root = Path(repo_path or SITE_PATH).expanduser().resolve()
+    collisions = []
+    for candidate in paths:
+        target = (root / candidate).resolve()
+        try:
+            relative = target.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(f"Refusing to create a generated file outside the repository: {candidate}") from exc
+        if target.exists():
+            collisions.append(relative.as_posix())
+    if collisions:
+        raise FileExistsError("Refusing to overwrite existing generated files: " + ", ".join(collisions))
+
+
+def make_html(lang, post, banner_name, date_str, other_slug):
     title = html_stdlib.escape(str(post["title"]), quote=True)
     excerpt = html_stdlib.escape(str(post["excerpt"]), quote=True)
     body = sanitize_body_html(post["body_html"])
     banner_name = Path(str(banner_name)).name
     if not re.fullmatch(r"[A-Za-z0-9._-]+", banner_name):
         raise ValueError("Invalid banner filename.")
+    other_slug = safe_slug(other_slug)
 
     if lang == "en":
         back = "← Back to home"
         back_url = "/index.html"
         other = "Русская версия"
-        other_url = f"../posts/{post['slug']}-ru.html"
+        other_url = f"../posts/{other_slug}-ru.html"
         lang_attr = "en"
         date_label = "Verified & Published"
     else:
         back = "← На главную"
         back_url = "/index.html"
         other = "English version"
-        other_url = f"../posts/{post['slug']}-en.html"
+        other_url = f"../posts/{other_slug}-en.html"
         lang_attr = "ru"
         date_label = "Проверено и опубликовано"
 
@@ -320,16 +337,24 @@ def update_sitemap(new_posts):
     with open(sitemap_path, "r", encoding="utf-8") as f:
         content = f.read()
 
+    existing_locations = set(
+        re.findall(r"<loc>\s*([^<]+?)\s*</loc>", content, flags=re.IGNORECASE)
+    )
     new_entries = ""
     for slug, lang in new_posts:
+        location = f"{SITE_URL}/posts/{slug}-{lang}.html"
+        if location in existing_locations:
+            continue
+        existing_locations.add(location)
         new_entries += f"""  <url>
-    <loc>{SITE_URL}/posts/{slug}-{lang}.html</loc>
+    <loc>{location}</loc>
     <lastmod>{today}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>\n"""
 
-    content = content.replace("</urlset>", new_entries + "</urlset>")
+    if new_entries:
+        content = content.replace("</urlset>", new_entries + "</urlset>")
     with open(sitemap_path, "w", encoding="utf-8") as f:
         f.write(content)
 
@@ -368,10 +393,16 @@ def main():
             today = datetime.date.today().isoformat()
 
             print("🎨 Модули 5: Сохтани баннер ва файлҳои HTML...")
+            banner_name = f"banner-{en['slug'][:40]}.jpg"
+            article_paths = [
+                f"posts/{en['slug']}-en.html",
+                f"posts/{ru['slug']}-ru.html",
+            ]
+            ensure_output_paths_available(article_paths + [f"posts/{banner_name}"], SITE_PATH)
             banner_name = generate_banner(en["title"], en["slug"])
 
-            en_html = make_html("en", en, banner_name, today)
-            ru_html = make_html("ru", ru, banner_name, today)
+            en_html = make_html("en", en, banner_name, today, ru["slug"])
+            ru_html = make_html("ru", ru, banner_name, today, en["slug"])
 
             with open(os.path.join(SITE_PATH, "posts", f"{en['slug']}-en.html"), "w", encoding="utf-8") as f:
                 f.write(en_html)
@@ -383,12 +414,7 @@ def main():
 
             print("📤 Ирсол ба GitHub...")
             post_title = re.sub(r"\\s+", " ", str(en["title"])).strip()[:40]
-            generated_paths = [
-                f"posts/{en['slug']}-en.html",
-                f"posts/{ru['slug']}-ru.html",
-                f"posts/{banner_name}",
-                "sitemap.xml",
-            ]
+            generated_paths = article_paths + [f"posts/{banner_name}", "sitemap.xml"]
             published = publish_generated_files(
                 generated_paths, SITE_PATH, f"Verified Post: {post_title}"
             )
