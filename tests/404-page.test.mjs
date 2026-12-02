@@ -41,6 +41,7 @@ function fakeDocument() {
   })];
   const buttons = ["en", "ru", "tj"].map(lang => fakeElement({ lang }));
   const group = fakeElement();
+  const languageStatus = fakeElement();
   const description = fakeElement({
     descriptionEn: "Page not found on VEYROST.",
     descriptionRu: "Страница VEYROST не найдена.",
@@ -58,11 +59,12 @@ function fakeDocument() {
     },
     querySelector(selector) {
       if (selector === "[data-language-group]") return group;
+      if (selector === "[data-language-status]") return languageStatus;
       if (selector === 'meta[name="description"]') return description;
       return null;
     }
   };
-  return { documentRef, text, aria, hrefs, buttons, group, description };
+  return { documentRef, text, aria, hrefs, buttons, group, languageStatus, description };
 }
 
 test("not-found locale normalization accepts the site's Tajik code and falls back safely", () => {
@@ -93,6 +95,7 @@ test("saved locale initializes localized copy, document language, route and acce
   assert.equal(fake.buttons[2].getAttribute("aria-pressed"), "true");
   assert.equal(fake.buttons[0].getAttribute("aria-pressed"), "false");
   assert.equal(fake.buttons[2].disabled, false);
+  assert.equal(fake.languageStatus.textContent, "", "initial locale restoration must not announce a user-triggered change");
 });
 
 test("language buttons update copy, localized route mapping and saved preference", () => {
@@ -112,6 +115,7 @@ test("language buttons update copy, localized route mapping and saved preference
   assert.equal(fake.buttons[1].getAttribute("aria-pressed"), "true");
   assert.equal(fake.buttons[0].classList.contains("active"), false);
   assert.equal(values.get("veyrost-language"), "ru");
+  assert.equal(fake.languageStatus.textContent, "Язык интерфейса изменён: русский.");
 });
 
 test("storage denial does not prevent the not-found page from initializing or switching", () => {
@@ -142,6 +146,8 @@ test("404 page is localized, root-safe, noindex and excluded from the sitemap", 
   assert.match(html, /href="\/assets\/veyrost-404\.css"/);
   assert.match(html, /src="\/assets\/veyrost-404\.mjs"/);
   assert.match(html, /id="main"/);
+  assert.match(html, /data-language-status role="status" aria-live="polite" aria-atomic="true"/);
+  assert.match(await readFile(new URL("../assets/veyrost-404.css", import.meta.url), "utf8"), /\.not-found-visually-hidden/);
   for (const locale of ["en", "ru", "tj"]) assert.match(html, new RegExp('data-lang="' + locale + '"'));
   assert.match(html, /data-en="THIS ROUTE DOESN'T EXIST\."/);
   assert.match(html, /data-ru="ЭТОЙ СТРАНИЦЫ НЕТ\."/);

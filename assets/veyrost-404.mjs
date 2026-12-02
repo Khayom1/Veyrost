@@ -10,6 +10,11 @@ const LANGUAGE_LABELS = Object.freeze({
   ru: "Язык интерфейса",
   tj: "Забони интерфейс"
 });
+const LANGUAGE_STATUS = Object.freeze({
+  en: "Language changed to English.",
+  ru: "Язык интерфейса изменён: русский.",
+  tj: "Забон ба тоҷикӣ иваз шуд."
+});
 
 export function normalizeNotFoundLocale(value) {
   if (value === "tg") return "tj";
@@ -37,6 +42,7 @@ export function bindNotFoundPage({ documentRef = typeof document === "undefined"
   const hrefNodes = Array.from(documentRef.querySelectorAll?.("[data-locale-href]") || []);
   const buttons = Array.from(documentRef.querySelectorAll?.("[data-lang]") || []);
   const languageGroup = documentRef.querySelector?.("[data-language-group]");
+  const languageStatus = documentRef.querySelector?.("[data-language-status]");
   const description = documentRef.querySelector?.('meta[name="description"]');
   let current = "en";
 
@@ -85,7 +91,10 @@ export function bindNotFoundPage({ documentRef = typeof document === "undefined"
     initial = "en";
   }
   for (const button of buttons) {
-    button?.addEventListener?.("click", () => apply(button.dataset?.lang));
+    button?.addEventListener?.("click", () => {
+      const locale = apply(button.dataset?.lang);
+      if (languageStatus) languageStatus.textContent = LANGUAGE_STATUS[locale];
+    });
   }
   apply(initial);
   return {

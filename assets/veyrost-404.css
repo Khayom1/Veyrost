@@ -37,3 +37,17 @@
 @media(max-width:520px){.not-found-header{width:calc(100% - 28px);min-height:72px}.not-found-main,.not-found-destinations,.not-found-footer{width:calc(100% - 28px)}.not-found-main{padding:28px 0 30px;gap:24px}.not-found-art{min-height:205px;border-radius:20px}.not-found-art strong{font-size:clamp(104px,28vw,150px)}.not-found-copy h1{font-size:clamp(34px,10vw,48px)}.not-found-copy>p{font-size:14px;margin-top:15px}.not-found-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:21px}.not-found-action{width:100%;min-height:48px}.not-found-destinations{padding-bottom:30px}.not-found-links{grid-template-columns:minmax(0,1fr)}.not-found-footer{flex-wrap:wrap;padding-bottom:max(18px,env(safe-area-inset-bottom))}}
 @media(max-width:420px){.not-found-header{flex-wrap:wrap;padding:12px 0}.not-found-language{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.not-found-page *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+
+/* Keep polite locale announcements available to assistive technology without changing layout. */
+.not-found-visually-hidden{
+  position:absolute!important;
+  width:1px!important;
+  height:1px!important;
+  padding:0!important;
+  margin:-1px!important;
+  overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;
+  white-space:nowrap!important;
+  border:0!important
+}
