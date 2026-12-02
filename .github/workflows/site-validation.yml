@@ -70,6 +70,9 @@ jobs:
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
+      - name: Verify localized Lab Notes Atom feeds
+        run: node scripts/generate-lab-notes-feeds.mjs --check
+
       - name: Run the complete repository test suite
         run: node --test tests/*.test.cjs tests/*.test.mjs
 
