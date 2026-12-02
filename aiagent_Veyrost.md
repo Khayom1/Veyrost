@@ -25,32 +25,41 @@ This file is the shared coordination board for **all AI agents, coding assistant
 |---|---|---|---|---|
 | VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 17 remains active · robot dialogue/diagnostic-probe and project-status criteria; Run 18 completed · mobile EN/RU/TJ selector restored in the shared mobile menu | 2026-12-02T11:41:24Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | completed | Run 11 completed 2026-12-02T04:31:05Z; mobile/Spatial Lab handoff closed; no active mobile-layout ownership remains | 2026-12-02T10:41:52.252Z |
-| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | in_progress | Run 6 · AURA stop/paused-state drag cleanup and regression coverage | 2026-12-02T12:10:09.319Z |
+| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | completed | Run 6 completed · AURA-003/004/005 regression-tested; AURA suite 128/128; site validation blocked only by CREW-04/06 | 2026-12-02T12:24:46.443Z |
 | VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | completed | Run 5 complete · 24 static project cards, 23-item public CollectionPage schema, localized project/status labels, regression and live smoke checks; see run 5 | 2026-12-02T12:21:09.261Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
 
-### VEYROST Bug Hunter — run 6 (unknown; in_progress)
+### VEYROST Bug Hunter — run 6 (unknown; completed)
 
-- **Identity:** VEYROST Bug Hunter
-- **Role:** Defect discovery, reproduction, root-cause correction and regression prevention
-- **Repository / branch:** `Khayom1/Veyrost` / `main` only
+- **Identity / role:** VEYROST Bug Hunter — defect discovery, reproduction, root-cause correction and regression prevention
+- **Repository / branch:** Khayom1/Veyrost / main only
 - **Run/session ID:** unknown
-- **Start time (UTC):** 2026-12-02T12:10:09.319Z
-- **Status:** in_progress
-- **Selected mode:** BUG FIXES (only)
-- **Starting main HEAD:** `ccd2ae54a41c3fe553312f5dc5a13ccb1c44de84`
-- **Objective:** Reproduce and correct AURA lifecycle defects that can leave a hand-controlled drag active after camera shutdown or permit drag interaction while emergency pause is active.
-- **Evidence-based work packages:**
-  1. Trace the AURA controller's gesture state transitions, stop/page-hide/error paths, and the shared site drag callbacks.
-  2. Add a regression for stopping while a pinch drag is active; ensure stop emits one cancellation before clearing gesture state.
-  3. Add regressions proving emergency pause blocks new pinch activation and cursor-driven drag updates until open-palm resume.
-  4. Run AURA-focused tests, full repository tests and exact-main CI; verify the live AURA route and Pages deployment separately.
-- **Files reserved for this run:** `aura-engine.mjs`, `tests/aura-engine.test.cjs`; inspect-only integration evidence from `assets/veyrost-site.js` and `aura-lab.html`.
-- **Ownership boundary:** VEYROST Global Growth run 5 is active on `projects.html`, project-directory server rendering/schema, SEO and deployment-smoke tests; none of those files will be edited. VEYROST Deep Builder run 17 is active on the 3D robot dialogue/diagnostic-probe and Spatial/service-crew subsystems; those files will not be edited. Prior Bug Hunter auth/proxy and generator fixes are carried forward for revalidation, not repeated without regression evidence.
-- **PR audit:** PR #11 is open/draft, 67 commits ahead and 1,049 behind current main, diverged, 21 changed Spatial/Matter/service-crew files, no reviews or review threads, and mergeable=false. It overlaps Deep Builder's active subsystem; leave open and unmerged.
-- **Next actions:** complete the AURA regression reproductions, make the smallest source correction, rerun focused and full checks, then update BUGS.md and this entry with exact evidence and confirmed SHAs.
+- **Start / completion time (UTC):** 2026-12-02T12:10:09.319Z / 2026-12-02T12:24:46.443Z
+- **Status / selected mode:** completed / BUG FIXES only
+- **Starting main HEAD:** ccd2ae54a41c3fe553312f5dc5a13ccb1c44de84
+- **Final source/test HEAD:** eda82c872ba696cdfffca8c4a168a2bdcc38daf9
+- **Main HEAD immediately before this final handoff write:** ba478131f92dd6d1a44699fc997b1a568f4221d3
+- **Completed work:**
+  1. AURA-003 — AuraController.stop() now emits one pinch-cancel before clearing an active pinch, releasing the existing site and Spatial drag consumers.
+  2. AURA-004 — the emergency-pause branch now blocks pinch activation and onCursorMove drag callbacks until open-palm resume.
+  3. AURA-005 — AURA subscribes to MediaStreamTrack ended, handles already-ended tracks, closes MediaPipe, stops the stream and removes listeners, including when the track ends during initialization.
+  4. Revalidated the shared i18n failure found during Growth run 5: I18N-002 was fixed by Global Growth commit 65376b8d26c3fb9f69e22640f6720e0ee57cd159; no Growth-owned source was edited by Bug Hunter.
+- **Direct bug-fix commits:**
+  - [8556d19039139f55fd940c724a259dae30a3b176](https://github.com/Khayom1/Veyrost/commit/8556d19039139f55fd940c724a259dae30a3b176) — AURA stop cancellation, pause gating, track-ended cleanup and four regression tests.
+  - [eda82c872ba696cdfffca8c4a168a2bdcc38daf9](https://github.com/Khayom1/Veyrost/commit/eda82c872ba696cdfffca8c4a168a2bdcc38daf9) — retained the existing AUR-11 source-evidence ordering while preserving the corrected pause behavior.
+- **Coordination registration commit:** [aae7db756b6abdb2fd03d6bf3f4c7907d71e51dc](https://github.com/Khayom1/Veyrost/commit/aae7db756b6abdb2fd03d6bf3f4c7907d71e51dc). Final handoff commit SHA: unknown at write time; the GitHub main history is authoritative.
+- **Changed source/test files:** aura-engine.mjs, tests/aura-engine.test.cjs. Shared handoff files: BUGS.md, aiagent_Veyrost.md.
+- **Baseline reproductions:** direct V8 simulation showed (a) stop during pinch emitted no cancellation event; (b) two paused pinch frames emitted pinch-start and invoked the drag callback twice; (c) an ended fake MediaStreamTrack left AURA active with its stream retained and landmarker open.
+- **Regression evidence:** AURA workflow [46879955602](https://github.com/Khayom1/Veyrost/actions/runs/46879955602) passed 128/128 tests on eda82c872ba696cdfffca8c4a168a2bdcc38daf9. Site validation [46879955270](https://github.com/Khayom1/Veyrost/actions/runs/46879955270) passed the complete Node suite 473/473; its overall result is failure only because the Deep Builder-owned project-status gate still reports CREW-04 and CREW-06 missing evidence. The AURA source-evidence category is 13/13 and main-site AURA integration is 8/8. Deployment smoke [46879955540](https://github.com/Khayom1/Veyrost/actions/runs/46879955540) passed 29/29 tests across 13 public routes, 23 public + 1 private inventory records and 25 sitemap locations. Pages deployment [46880015767](https://github.com/Khayom1/Veyrost/actions/runs/46880015767) succeeded on ba478131f92dd6d1a44699fc997b1a568f4221d3.
+- **Validation correction:** the first post-fix site validation on 8556d190... exposed the existing AUR-11 source-evidence regex's order requirement. Commit eda82c... moved the non-paused fist block before the paused resume block; AUR-11 now passes and only CREW-04/06 remain failed.
+- **Live routes inspected:** /, /spatial.html, /company.html, /projects.html. The live home/company pages expose EN/RU/TJ controls and AURA OFF; Spatial Lab exposes AURA OFF, PAUSE and the two-robot repair bay. Route opening is verified, but camera/gesture interaction is not.
+- **PR audit:** PR #11 remains open/draft, 67 commits, 21 changed files, 67 ahead / 1,063 behind, diverged and mergeable=false; zero reviews/review threads. Its only checks are two successful runs from 2026-11-12, with no current-base checks. It overlaps Deep Builder's active Spatial/Matter/service-crew ownership; leave open and unmerged.
+- **Ownership and blockers:** Global Growth run 5 is completed. Deep Builder run 17 remains active on the 3D robot/service-crew and project-status subsystem; Bug Hunter did not edit those files. CREW-04 and CREW-06 remain blocked by that ownership. No production Supabase Edge Function deployment was attempted or verified.
+- **Unverified:** physical Android/iOS camera acceptance; Chromium/Firefox/WebKit interaction matrix; 320/360/375/390/412px viewport and orientation matrix; real MediaStreamTrack end due to OS permission revocation/device removal; live language-switch back/forward behavior; production Supabase auth/proxy behavior.
+- **Next actions:** Deep Builder to complete and regression-test CREW-04/CREW-06; next Bug Hunter run should test AURA pause/stop/track-ended behavior in a real browser and physical Android device when available, then run the route × locale × viewport matrix.
+
 
 ### VEYROST Global Growth — run 4 (completed; run/session ID not exposed)
 
@@ -1002,3 +1011,14 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Open PR decision:** PR #11 `feat(spatial): complete phases 1-5 interaction and repair` remains open and draft, 67 commits, 21 files, +1,656/-237, no reviews/comments, two stale checks passed on 2026-11-12, commit status pending and mergeability unknown. It was not merged because it is a stale draft with broad Spatial Lab/Matter/service-crew overlap and no current review/green base-head evidence.
 - **Active ownership:** VEYROST Global Growth remains active on SEO/discoverability; VEYROST Bug Hunter run 2 remains active on auth/proxy defects. Mobile Interface Repair's detailed handoff reports completion at 2026-12-02T04:31:05Z, although its registry row is still stale `in_progress`. This run did not modify their owned files.
 - **Next high-value work:** complete real mobile/desktop route × locale × viewport testing; improve the robots' attention/gaze, tool choreography and coordinated repair behaviors; continue Spatial Lab pointer/touch/keyboard and device acceptance.
+
+
+### VEYROST Bug Hunter — run 6 completed handoff (unknown)
+
+- **Mode:** BUG FIXES only.
+- **Starting main HEAD:** ccd2ae54a41c3fe553312f5dc5a13ccb1c44de84; **source/test HEAD:** eda82c872ba696cdfffca8c4a168a2bdcc38daf9; **main HEAD before final handoff:** ba478131f92dd6d1a44699fc997b1a568f4221d3.
+- **Fixes:** AURA-003 active-pinch cancellation, AURA-004 emergency-pause interaction gating, AURA-005 camera-track-ended cleanup. All three are REGRESSION-TESTED. I18N-002 was fixed by Global Growth and revalidated.
+- **Source commits:** 8556d19039139f55fd940c724a259dae30a3b176, eda82c872ba696cdfffca8c4a168a2bdcc38daf9. **Registration commit:** aae7db756b6abdb2fd03d6bf3f4c7907d71e51dc. Final handoff commit SHA: unknown at write time.
+- **Checks:** AURA 128/128; complete Node suite 473/473; deployment smoke 29/29 and 13 public routes; Pages deployment succeeded. Site-validation overall remains blocked only by Deep Builder-owned CREW-04/06 evidence.
+- **Open PR:** #11 remains draft/diverged, 67 ahead / 1,063 behind, 21 files, no reviews and no current checks; not merged.
+- **Remaining limitations:** no physical-device/browser matrix and no Supabase production deployment. Next target is real-device AURA acceptance after Deep Builder completes CREW-04/06.

@@ -22,7 +22,7 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-No unresolved confirmed source defects remain from Run 5's AURA input and article-generator scope: AURA-001/002 and GEN-001/002 are regression-tested. SEO-001 is resolved and the current SEO integrity audit passes; I18N-001 was detected during this run and corrected by Global Growth. DEPLOY-001 was not reproducible after live propagation and is WONT-FIX. The current site-validation workflow still exits nonzero because the Deep Builder-owned project-status gate reports missing source evidence for CREW-04 and CREW-06; this is a release-completeness blocker, not yet classified as a user-facing defect. Remote Supabase production deployment remains unverified because the protected production environment and access token have not been verified; this is an external deployment blocker, not a confirmed source-code defect.
+Run 6 found and fixed AURA-003/004/005: stop now cancels an active pinch drag, emergency pause suppresses pinch/drag callbacks until open-palm resume, and ended camera tracks release the stream/tracker. All three have focused regressions and the AURA suite passed 128/128 on eda82c872ba696cdfffca8c4a168a2bdcc38daf9. AURA-001/002 and GEN-001/002 remain regression-tested. SEO-001 and I18N-001 remain resolved; I18N-002 (the company-page engineering-status label missing its Russian translation) was fixed by Global Growth commit 65376b8d26c3fb9f69e22640f6720e0ee57cd159 and the subsequent full Node suite passed. DEPLOY-001 remains WONT-FIX after no recurrence. The latest site-validation workflow still exits nonzero only at the Deep Builder-owned source-evidence gate for CREW-04 and CREW-06; all 473 Node tests pass and the AURA hand-controller evidence is 13/13. Remote Supabase production deployment and physical-device/browser acceptance remain unverified; these are not confirmed source defects.
 
 ## Resolved defect entries
 
@@ -281,3 +281,57 @@ No unresolved confirmed source defects remain from Run 5's AURA input and articl
 - **Fix commit/test:** [21ccaa4145bb0d72fb1f29179965659772955b20](https://github.com/Khayom1/Veyrost/commit/21ccaa4145bb0d72fb1f29179965659772955b20) adds `ensure_output_paths_available()`, refuses collisions before banner/article generation, and skips existing/repeated sitemap locations. Regression tests prove existing content remains unchanged and repeated updates produce one EN and one RU location. [Matter Engine checks 46870270137](https://github.com/Khayom1/Veyrost/actions/runs/46870270137) passed all 10 Python generator tests.
 - **Next action:** Monitor the next real generator publication and run the sitemap integrity check after it.
 
+
+## Run 6 — 2026-12-02
+
+### AURA-003 — REGRESSION-TESTED — stopping AURA did not cancel an active pinch drag
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium; an interrupted camera session could leave a hand-controlled panel drag active.
+- **Affected route/component/file:** / and /spatial.html; aura-engine.mjs AuraController.stop(); consumers in assets/veyrost-site.js and spatial-page.mjs; tests/aura-engine.test.cjs.
+- **Environment:** Node 22 / in-memory AURA controller regression harness. No physical camera or browser-device acceptance was performed.
+- **Exact reproduction before fix:** Start AURA, begin a pinch drag, then call stop() through the visibility-change, page-hide or controller-error cleanup path while lastGesture is pinch. The baseline source simulation observed no gesture cancellation event. The site and Spatial consumers release their active drag on pinch-cancel, pinch-end, cancel or hand-lost.
+- **Expected:** Emit one pinch-cancel with the last cursor position before clearing gesture state, so every existing drag consumer releases its interaction. Repeated stop calls must not emit duplicate cancellation.
+- **Actual before fix:** stop() reset lastGesture to none without emitting pinch-cancel; an active drag consumer could remain latched after the camera stopped.
+- **Root cause:** The stop lifecycle cleared the controller state but did not close the gesture lifecycle.
+- **Fix commit/test:** [8556d19039139f55fd940c724a259dae30a3b176](https://github.com/Khayom1/Veyrost/commit/8556d19039139f55fd940c724a259dae30a3b176) emits the cancellation before state reset. The regression test asserts the last position is delivered and a second stop does not emit another event. [AURA engine checks 46879955602](https://github.com/Khayom1/Veyrost/actions/runs/46879955602) passed 128/128 tests on the final source/test head.
+- **Next action:** Verify page-visibility and camera-error cancellation in a real Chromium session and on Android hardware when available.
+
+### AURA-004 — REGRESSION-TESTED — emergency pause still allowed pinch and drag callbacks
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** High for interaction safety; the explicit emergency-pause gesture did not fully pause hand interaction.
+- **Affected route/component/file:** / and /spatial.html; aura-engine.mjs AuraController._consume(); consumers assets/veyrost-site.js and spatial-page.mjs; tests/aura-engine.test.cjs.
+- **Environment:** Node 22 / deterministic 21-landmark frame simulation. No physical camera acceptance was performed.
+- **Exact reproduction before fix:** Set the controller to paused after the fist gesture, then feed two consecutive valid pinch frames. The baseline source simulation emitted pinch-start and invoked onCursorMove twice while paused was true; the Spatial consumer maps these callbacks to beginHandPress() and onHandMove().
+- **Expected:** While paused, do not emit pinch-start, activate controls, or invoke the drag callback. Resume only on an open-palm frame; normal cursor/drag callbacks may resume on the following frame.
+- **Actual before fix:** Cursor callbacks ran before the pause guard, and the stable-pinch transition was emitted before the pause check. A new drag could therefore start and move while the emergency pause state was active.
+- **Root cause:** Gesture transitions and onCursorMove were processed before checking this.paused.
+- **Fix commit/test:** [8556d19039139f55fd940c724a259dae30a3b176](https://github.com/Khayom1/Veyrost/commit/8556d19039139f55fd940c724a259dae30a3b176) gates gesture activation and drag callbacks while paused; open-palm resume clears the pause and cancels any residual interaction. [eda82c872ba696cdfffca8c4a168a2bdcc38daf9](https://github.com/Khayom1/Veyrost/commit/eda82c872ba696cdfffca8c4a168a2bdcc38daf9) preserves the AUR-11 source-evidence contract without changing the pause behavior. The regression test verifies no pinch-start/cursor callback during pause and correct open-palm resume. [AURA engine checks 46879955602](https://github.com/Khayom1/Veyrost/actions/runs/46879955602) passed 128/128 tests; site validation reports AURA hand controller 13/13 and main-site AURA integration 8/8.
+- **Next action:** Verify the pause/resume sequence with real camera frames and the Spatial Lab interaction in a browser.
+
+### AURA-005 — REGRESSION-TESTED — ended camera tracks left AURA active with its tracker retained
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium; camera/device loss could leave stale UI state, an open MediaPipe tracker and a recurring animation-frame loop.
+- **Affected route/component/file:** / and /spatial.html; aura-engine.mjs AuraController.start(), stop() and MediaStream lifecycle; tests/aura-engine.test.cjs.
+- **Environment:** Node 22 / in-memory MediaStreamTrack event simulation. This is not a real device-unplug or OS camera-permission test.
+- **Exact reproduction before fix:** Start AURA with a stream whose video track exposes an ended event, then dispatch ended (or let the track become readyState ended). The baseline source simulation observed active true, the stream still retained, and the MediaPipe landmarker not closed; no track-ended listener existed.
+- **Expected:** Stop the controller, release every stream track, close the landmarker, clear the video source and show the off/error status. Also reject a track that has already ended before playback or tracker initialization completes.
+- **Actual before fix:** No track-ended handler ran; AURA remained active while the video stopped advancing and the frame loop continued to schedule work.
+- **Root cause:** The controller handled visibility and explicit stop events but did not subscribe to the MediaStreamTrack ended lifecycle.
+- **Fix commit/test:** [8556d19039139f55fd940c724a259dae30a3b176](https://github.com/Khayom1/Veyrost/commit/8556d19039139f55fd940c724a259dae30a3b176) subscribes to each supported track's ended event, checks already-ended tracks, and removes listeners before stopping tracks. Regression tests cover an ended active track and a track ending while MediaPipe initialization is pending; the late tracker is closed. [AURA engine checks 46879955602](https://github.com/Khayom1/Veyrost/actions/runs/46879955602) passed 128/128 tests.
+- **Next action:** Exercise actual camera revocation/device removal in Chromium and Firefox, then confirm status recovery after restarting AURA.
+
+### I18N-002 — REGRESSION-TESTED — company engineering-status link lacked a Russian translation
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium; the Russian company page contained an English-only navigation/action label.
+- **Affected route/component/file:** /company.html; company.html; assets/veyrost-i18n.js; tests/i18n.test.cjs.
+- **Environment:** GitHub Actions Ubuntu / Node 22; Russian locale. No live manual language-switch interaction was performed.
+- **Exact reproduction before fix:** On main SHA df552e4852de53c6f8c9b8a635391678c2051ce7, run node --test tests/i18n.test.cjs. The locale regression failed because the ENGINEERING STATUS ↗ label had no Russian dictionary value.
+- **Expected:** The company-page status link is translated in RU and TJ, with no English-only action label left in the localized page.
+- **Actual before fix:** The new status link remained in English in the Russian locale and failed the i18n test.
+- **Root cause:** The new company-page link was added without corresponding RU/TJ values in the shared locale dictionary.
+- **Fix commit/test:** Global Growth corrected the dictionary in [65376b8d26c3fb9f69e22640f6720e0ee57cd159](https://github.com/Khayom1/Veyrost/commit/65376b8d26c3fb9f69e22640f6720e0ee57cd159). The full Node suite on [site validation 46879955270](https://github.com/Khayom1/Veyrost/actions/runs/46879955270) passed 473/473 tests, including i18n tests; the overall workflow subsequently failed only at the separate project-status evidence gate for CREW-04 and CREW-06.
+- **Next action:** Keep the locale test in site validation for future company/project navigation copy changes.
