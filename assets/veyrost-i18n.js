@@ -480,4 +480,23 @@ Object.assign(tj,{
   "Android autonomous-agent project covering planning, local model management and device-control workflows. The repository README credits JMAN730/opendroid as the upstream project.":"Лоиҳаи агенти худкори Android, ки банақшагирӣ, идоракунии моделҳои маҳаллӣ ва равандҳои идоракунии дастгоҳро фаро мегирад. README-и репозиторӣ JMAN730/opendroid-ро ҳамчун лоиҳаи манбаъ нишон медиҳад.",
 });
 
+Object.assign(ru, {
+  "3D ENGINEERING / SERVICE OPERATIONS":"3D-ИНЖЕНЕРИЯ / СЕРВИСНЫЕ ОПЕРАЦИИ",
+  "Two technicians. Seven cable connections. One restored control.":"Два техника. Семь подключений кабелей. Один восстановленный элемент управления.",
+  "Explore a deterministic 3D service sequence with rigged VEYROST robots, a service vehicle, responsive quality controls and a reduced-motion mode.":"Изучите детерминированную 3D-последовательность обслуживания с роботами VEYROST, сервисным автомобилем, адаптивным качеством и режимом уменьшенного движения.",
+  "OPEN 3D SERVICE SIMULATION ↗":"ОТКРЫТЬ 3D-СИМУЛЯЦИЮ ОБСЛУЖИВАНИЯ ↗",
+  "OPEN SERVICE SIMULATION ↗":"ОТКРЫТЬ СИМУЛЯЦИЮ ОБСЛУЖИВАНИЯ ↗",
+  "SERVICE CREW":"СЕРВИСНАЯ БРИГАДА",
+  "Open the 3D service crew simulation":"Открыть 3D-симуляцию сервисной бригады"
+});
+Object.assign(tj, {
+  "3D ENGINEERING / SERVICE OPERATIONS":"МУҲАНДИСИИ 3D / АМАЛИЁТИ ХИЗМАТРАСОНӢ",
+  "Two technicians. Seven cable connections. One restored control.":"Ду техник. Ҳафт пайвасти сим. Як идоракунии барқароршуда.",
+  "Explore a deterministic 3D service sequence with rigged VEYROST robots, a service vehicle, responsive quality controls and a reduced-motion mode.":"Раванди сеченакаи хизматрасониро бо роботҳои техникии VEYROST, мошини хизматрасонӣ, танзими мутобиқи сифат ва реҷаи камҳаракатӣ омӯзед.",
+  "OPEN 3D SERVICE SIMULATION ↗":"КУШОДАНИ СИМУЛЯТСИЯИ 3D-И ХИЗМАТРАСОНӢ ↗",
+  "OPEN SERVICE SIMULATION ↗":"КУШОДАНИ СИМУЛЯТСИЯИ ХИЗМАТРАСОНӢ ↗",
+  "SERVICE CREW":"ДАСТАИ ТЕХНИКӢ",
+  "Open the 3D service crew simulation":"Кушодани симулятсияи сеченакаи дастаи техникӣ"
+});
+
 export const dictionaries = { en, ru, tj };

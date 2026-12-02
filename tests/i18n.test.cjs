@@ -113,3 +113,19 @@ test("repository search has an explicit accessible name and localized label", ()
     assert.ok(Object.hasOwn(dictionaries[locale], "Search repositories, features, languages…"), locale + " search label translation");
   }
 });
+
+test("3D service discovery copy is translated in Russian and Tajik", () => {
+  const { ru, tj } = dictionaries;
+  const keys = [
+    "3D ENGINEERING / SERVICE OPERATIONS",
+    "Two technicians. Seven cable connections. One restored control.",
+    "Explore a deterministic 3D service sequence with rigged VEYROST robots, a service vehicle, responsive quality controls and a reduced-motion mode.",
+    "OPEN 3D SERVICE SIMULATION ↗",
+    "OPEN SERVICE SIMULATION ↗",
+    "SERVICE CREW"
+  ];
+  for (const key of keys) {
+    assert.ok(ru[key], "missing Russian translation for " + key);
+    assert.ok(tj[key], "missing Tajik translation for " + key);
+  }
+});
