@@ -10,6 +10,16 @@ const dictionaries = new Function(source.replace(
 ))();
 const pages = ["index.html","projects.html","company.html","contact.html","research.html","studio.html"];
 const ignored = new Set(["VEYROST","EN","RU","TJ","01","02","03","04","05","06","07","19","TG","GH","AI","CV","NET","QA","DATA","LAB","V"]);
+const projectDataSource = fs.readFileSync("assets/projects-data.js", "utf8");
+const { projects: projectRecords } = new Function(projectDataSource
+  .replace("export const projects =", "const projects =")
+  .replace("export const projectGroups =", "const projectGroups =") + "\nreturn { projects };"
+)();
+const invariantProjectText = new Set(projectRecords.flatMap((project) => [
+  project.name,
+  project.repo,
+  project.language
+]).filter((value) => typeof value === "string"));
 
 function visibleText(html) {
   return html
@@ -24,7 +34,7 @@ test("every visible static page text has Russian and Tajik translations", () => 
     const html = fs.readFileSync(page, "utf8");
     for (const [, raw] of visibleText(html).map(x => [null, x.slice(1,-1)])) {
       const text = raw.replace(/\s+/g, " ").trim();
-      if (text.length < 2 || ignored.has(text)) continue;
+      if (text.length < 2 || ignored.has(text) || invariantProjectText.has(text)) continue;
       for (const locale of ["ru","tj"]) {
         assert.ok(
           Object.hasOwn(dictionaries[locale], text) || Object.hasOwn(dictionaries.en, text),
