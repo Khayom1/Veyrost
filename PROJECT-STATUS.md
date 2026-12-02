@@ -220,3 +220,11 @@ A CI pass proves these automated checks passed. It does not prove the camera wor
 **Findings:** The homepage Open-Source Help teaser ("05 / OPEN-SOURCE HELP", intro paragraph, request/boundaries panels and links) had no Russian or Tajik dictionary entries. This would fail the shared i18n visible-text regression test. Engines remain syntactically consistent; Spatial Lab cursor path is complete. No other high-confidence isolated functional defects found in core files.  
 **Decision:** Added the missing strings to both ru and tj dictionaries via Object.assign (matching prior Principles pattern). Extended the explicit Principles test keys to cover three of the new strings. Minimal, targeted localization fix; no engine or ownership-sensitive changes.  
 **Next:** Other agents can re-run the full suite. Physical-device acceptance remains the primary unverified gap.
+
+---
+
+## Site expander note (2026-12-02 ~22:15 UTC)
+
+**Agent:** VEYROST Site Expander  
+**Action:** Added a short Current Stage teaser section (06 / CURRENT STAGE) to the homepage (index.html) with two feature panels linking to engineering-status.html and company.html.  
+**Decision:** Small content addition that surfaces the early-stage honest status and operating principle from the README. Style-consistent with previous founder, principles and help teasers. No interactive systems or other pages changed. Translations for the new strings may need a follow-up localization pass.
