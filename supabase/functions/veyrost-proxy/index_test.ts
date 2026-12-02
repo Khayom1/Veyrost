@@ -81,19 +81,19 @@ Deno.test("proxy rejects malformed UTF-8 before JSON parsing",async()=>{
 Deno.test("proxy rejects non-default ports on every allowlisted upstream",async()=>{
   let calls=0;
   const h=createProxyHandler({env:env(),fetchImpl:async()=>{calls++;return Response.json({});}});
-  const cases:[string,string][]=[
+  const cases:[string,string,string?][]=[
     ["https://api.deepseek.com:8443/chat/completions","POST"],
     ["https://api.siliconflow.com:8443/v1/chat/completions","POST"],
     ["https://api.github.com:8443/repos/octocat/Hello-World","GET"],
     ["https://www.googleapis.com:8443/customsearch/v1","GET"],
     ["https://s.jina.ai:8443/search","GET"],
     ["https://r.jina.ai:8443/https://example.com","GET"],
-    ["https://r.jina.ai/https://example.com:8443","GET"]
+    ["https://r.jina.ai/https://example.com:8443","GET","jina_target_not_allowed"]
   ];
-  for(const [target,method] of cases){
+  for(const [target,method,expectedError="target_not_allowed"] of cases){
     const r=await h(req({target,method}));
     assertEquals(r.status,400,target);
-    assertEquals(await r.json(),{error:"target_not_allowed"},target);
+    assertEquals(await r.json(),{error:expectedError},target);
   }
   assertEquals(calls,0,"non-default ports must be rejected before upstream fetch");
 });
