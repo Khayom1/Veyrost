@@ -114,7 +114,7 @@ export function createSpatialAudio(environment = {}) {
   }
 
   function playTone(spec, position) {
-    if (!enabled || !context || context.state === "closed" || disposed) return false;
+    if (!enabled || !context || context.state !== "running" || disposed) return false;
     let oscillator;
     let envelope;
     let panner;
@@ -175,7 +175,7 @@ export function createSpatialAudio(environment = {}) {
       try { await context.resume(); } catch { /* Speech or captions can still work. */ }
     }
     applyListener();
-    const spatialAvailable = Boolean(context && context.state !== "closed");
+    const spatialAvailable = Boolean(context && context.state === "running");
     const speechAvailable = Boolean(speechSynthesis && typeof UtteranceCtor === "function");
     enabled = spatialAvailable || speechAvailable;
     return Object.freeze({ enabled, spatialAvailable, speechAvailable });
@@ -249,7 +249,7 @@ export function createSpatialAudio(environment = {}) {
   function snapshot() {
     return Object.freeze({
       enabled,
-      spatialAvailable: Boolean(context && context.state !== "closed"),
+      spatialAvailable: Boolean(context && context.state === "running"),
       speechAvailable: Boolean(speechSynthesis && typeof UtteranceCtor === "function"),
       disposed
     });

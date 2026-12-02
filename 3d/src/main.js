@@ -496,6 +496,7 @@ async function boot() {
 
     world = createServiceScene(THREE, new loaderModule.GLTFLoader(), notice);
     world.setReducedMotion(reducedMotion);
+    audioButton.disabled = false;
     const camera = world.camera;
     const forward = new THREE.Vector3(0, 1, 0).sub(camera.position).normalize();
     audioEngine.setListener(

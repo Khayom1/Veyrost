@@ -168,6 +168,15 @@ test("mute cancels speech, suspends effects and prevents further output", async 
   assert.equal(audio.playEffect({ kind: "wire-connect", position: [0, 1, 0] }), false);
 });
 
+test("a suspended audio context is not reported as spatial playback when resume is denied", async () => {
+  class LockedContext extends FakeAudioContext {
+    async resume() { this.resumes += 1; this.state = "suspended"; }
+  }
+  const audio = createSpatialAudio({ AudioContextCtor: LockedContext });
+  assert.deepEqual(await audio.enable(), { enabled: false, spatialAvailable: false, speechAvailable: false });
+  assert.equal(audio.playEffect({ kind: "footstep", position: [0, 0, 0] }), false);
+});
+
 test("speech-only browsers remain usable when Web Audio is unavailable", async () => {
   const speech = createSpeech([{ lang: "en-US" }]);
   const audio = createSpatialAudio({ AudioContextCtor: null, speechSynthesis: speech, SpeechSynthesisUtteranceCtor: FakeUtterance });
