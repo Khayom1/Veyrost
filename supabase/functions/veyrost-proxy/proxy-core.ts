@@ -35,7 +35,7 @@ function blockedHost(hostname:string):boolean {
   return false;
 }
 function validHttps(value:string):URL|null {
-  try { const u=new URL(value); return u.protocol==="https:"&&!u.username&&!u.password&&!blockedHost(u.hostname)?u:null; }
+  try { const u=new URL(value); return u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&!blockedHost(u.hostname)?u:null; }
   catch { return null; }
 }
 function originAllowed(origin:string|null,env:Env):string|null {
