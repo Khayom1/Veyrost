@@ -52,14 +52,22 @@
   }
   async function signOut() {
     const epoch = sessionEpoch;
+    const originalSession = session;
     const pending = refreshInFlight && refreshInFlight.epoch === epoch
       ? refreshInFlight.promise
       : null;
     if (pending) {
       try { await pending; } catch (_) {}
     }
-    if (sessionEpoch !== epoch) return;
-    const current = session;
+    if (sessionEpoch !== epoch) {
+      // A failed refresh or account switch may advance the epoch while sign-out waits.
+      // Revoke the session that initiated this sign-out without touching any newer session.
+      if (originalSession) {
+        await authRequest({ action: "sign_out", access_token: originalSession.accessToken });
+      }
+      return;
+    }
+    const current = session || originalSession;
     sessionEpoch += 1;
     session = null;
     refreshInFlight = null;
