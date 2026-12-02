@@ -25,7 +25,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 |---|---|---|---|---|
 | VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 15 · PROJECT IMPROVEMENT: guarded Supabase Edge Function release, 26-check preflight, Node 24 Actions migration and workflow validation | 2026-12-02T08:26:12Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
-| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | in_progress | Run 2 · BUG FIXES: reject non-default ports on allowlisted proxy upstreams; audit independent auth/proxy defects | 2026-12-02T09:25:18.636Z |
+| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | in_progress | Run 2 · BUG FIXES: proxy port allowlist bypass fixed; malformed CORS allowlist bypass confirmed and under correction | 2026-12-02T09:27:46.859Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -398,7 +398,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T09:25:18.636Z
-- **Last updated (UTC):** 2026-12-02T09:25:18.636Z
+- **Last updated (UTC):** 2026-12-02T09:27:46.859Z
 - **Status:** in_progress
 - **Selected mode:** BUG FIXES (only)
 - **Objective:** independently audit non-owned production proxy/auth code and fix reproducible security or runtime defects only; no feature work or redesign.
@@ -407,10 +407,11 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository structure:** no root `package.json`; Node tests are standalone `node:test` files, Edge Functions use Deno tests, and six GitHub Actions workflows are present.
 - **Open PR audit:** GitHub returned no open PRs at run start.
 - **Ownership review:** Global Growth remains in_progress and owns corporate content/SEO/localized article pages, sitemap, SEO audit/test and the site-validation workflow. Mobile Interface Repair's detailed run 11 is completed although the registry row remains stale in_progress; its previously touched corporate/mobile/Spatial Lab files are excluded. Deep Builder run 14/15 are completed. This run is confined to the Supabase proxy implementation and its Deno regression tests.
-- **Confirmed source finding:** `supabase/functions/veyrost-proxy/proxy-core.ts` validates HTTPS and hostname but does not reject a non-default URL port. The subsequent host/path allowlist therefore accepts targets such as `https://api.deepseek.com:8443/chat/completions` and forwards requests to that alternate port. This bypasses the intended exact upstream-host boundary.
-- **Planned work package:** reject non-default HTTPS ports in the shared target validator; add Deno regression cases for every supported upstream host and ensure no upstream fetch occurs; run focused Deno tests and all relevant repository CI.
-- **Files/subsystems under investigation or planned:** `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `BUGS.md`, and this coordination entry. No active owner overlap identified.
-- **Next actions:** record the confirmed defect, implement the smallest shared validation fix and regression tests, verify main before every write, then update the defect ledger and handoff with actual CI results.
+- **Confirmed source finding PROXY-001:** `validHttps()` accepted non-default ports on allowlisted upstream hostnames, allowing egress to an alternate service port. Fixed in [ec9a3eb68caa3e917bddb190845884fa35c23d13](https://github.com/Khayom1/Veyrost/commit/ec9a3eb68caa3e917bddb190845884fa35c23d13) by rejecting non-empty `URL.port`; regression tests cover all six allowlisted hosts, nested Jina URLs and explicit port 443. Relevant CI is running.
+- **Confirmed source finding CORS-001:** `auth-core.ts` and `proxy-core.ts` treated a non-empty malformed `VEYROST_ALLOWED_ORIGINS` value that parses to zero origins (for example `,`) as wildcard CORS. This defeats the configured origin boundary.
+- **Planned correction:** preserve default origins only when the environment setting is absent/blank; fail closed for a non-empty malformed list; add auth and proxy Deno tests asserting 403 and zero upstream/auth calls.
+- **Files/subsystems under investigation or planned:** `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `BUGS.md`, and this coordination entry. No active owner overlap identified.
+- **Next actions:** implement CORS fail-closed handling, run focused Deno tests and all relevant CI, then update the defect register and final handoff with exact evidence.
 
 
 ## Completed-run history
