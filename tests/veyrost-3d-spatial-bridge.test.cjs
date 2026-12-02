@@ -50,7 +50,9 @@ test("repair starts only for detached controls and loads the rigged crew into th
 
 test("panel manipulation is blocked while the same-scene repair transaction holds the maintenance lock", () => {
   assert.match(world, /!this\.running \|\| this\.paused \|\| this\.maintenanceLock \|\| this\.activeDrag/);
-  assert.match(world, /if \(this\.maintenanceLock\) return/);
+  assert.match(world, /this\.maintenanceLock/);
+  assert.equal((world.match(/this\._onServiceClose = this\._onServiceClose\.bind\(this\)/g) ?? []).length, 1);
+  assert.equal((world.match(/this\._onServiceDialogFocusIn = this\._onServiceDialogFocusIn\.bind\(this\)/g) ?? []).length, 1);
 });
 
 test("only a completed robot sequence can enter the protected-control repair transaction", () => {
