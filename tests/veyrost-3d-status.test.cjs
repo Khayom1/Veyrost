@@ -45,7 +45,7 @@ test("project status distinguishes the same-scene integration from the optional 
   assert.match(report, /Spatial Lab same-scene service integration\s*\|\s*10\s*\|\s*10/);
   assert.match(report, /Same-scene Spatial Lab Service Crew\s*\|\s*7\s*\|\s*8/);
   assert.match(report, /117 \/ 131/);
-  assert.match(report, /mounts the existing service scene directly into the Spatial Lab's current Three\\.js scene graph and WebGL renderer/);
+  assert.match(report, /mounts the existing service scene directly into the Spatial Lab's current Three[.]js scene graph and WebGL renderer/);
   assert.match(report, /optional versioned same-origin message bridge/);
   assert.doesNotMatch(report, /same-origin iframe dialog/);
 });
