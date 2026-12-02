@@ -81,7 +81,7 @@ test("service bridge rejects messages from the wrong origin, iframe, token or ta
 test("embedded mode reads the explicit session and starts only after all assets settle", () => {
   assert.match(serviceMain, /readServiceEmbedConfig\(new URLSearchParams\(window\.location\.search\)\)/);
   assert.match(serviceMain, /assetsSettled && !embedAutoStarted/);
-  assert.match(serviceMain, /embedAutoStarted = Boolean\(world\.sequence\.play\(\)\)/);
+  assert.match(serviceMain, /world\.sequence\.play\(\);\s*embedAutoStarted = true/);
   assert.match(serviceMain, /playButton\.hidden = true/);
   assert.match(serviceMain, /resetButton\.hidden = true/);
 });

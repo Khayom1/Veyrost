@@ -176,7 +176,8 @@ function refreshUi() {
   const assetSummary = summarizeAssetStates(state.assets);
   const assetsSettled = assetSummary.settled;
   if (serviceEmbed.embedded && assetsSettled && !embedAutoStarted && !contextLost && !runtimeFailed) {
-    embedAutoStarted = Boolean(world.sequence.play());
+    world.sequence.play();
+    embedAutoStarted = true;
     state = world.getSnapshot();
   }
   const label = contextLost
