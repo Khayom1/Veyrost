@@ -12,6 +12,7 @@ import {
   getCritical3DAssetUrls,
   checkPublishedAsset,
   checkPublishedSitemap,
+  checkPublishedFeeds,
   checkPublishedRobots
 } from "../scripts/deployment-smoke.mjs";
 
@@ -55,14 +56,24 @@ const articlePage = ({ locale, path, group }) => {
     '<nav class="article-language-links" aria-label="' + labels[locale] + '">' + links + '</nav>' +
     '<script type="module" src="../assets/article-language.mjs"></script></body></html>';
 };
-const researchPage = (route, lang, heading) => page([
-  '<main>' + heading + '</main>',
-  'rel="canonical" href="https://veyrost.is-a.dev' + route + '"',
-  'hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default"',
-  'class="language-switch research-language-switch"',
-  'href="research.html" href="research-ru.html" href="research-tg.html" aria-current="page"',
-  'assets/research-locales.css assets/research-locales.mjs'
-].join(' ')).replace('<html lang="en">', '<html lang="' + lang + '">');
+const researchFeedFixtures = {
+  "/research.html": { file: "feed.xml", title: "VEYROST Lab Notes" },
+  "/research-ru.html": { file: "feed-ru.xml", title: "Заметки лаборатории VEYROST" },
+  "/research-tg.html": { file: "feed-tg.xml", title: "Қайдҳои лабораторияи VEYROST" }
+};
+const researchPage = (route, lang, heading) => {
+  const feed = researchFeedFixtures[route];
+  return page([
+    '<main>' + heading + '</main>',
+    'rel="canonical" href="https://veyrost.is-a.dev' + route + '"',
+    'hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default"',
+    'class="language-switch research-language-switch"',
+    'href="research.html" href="research-ru.html" href="research-tg.html" aria-current="page"',
+    '<link rel="alternate" type="application/atom+xml" title="' + feed.title + '" href="https://veyrost.is-a.dev/' + feed.file + '">',
+    '<a class="arrow-link lab-feed-link" href="' + feed.file + '" type="application/atom+xml">SUBSCRIBE</a>',
+    'assets/research-locales.css assets/research-locales.mjs'
+  ].join(' ')).replace('<html lang="en">', '<html lang="' + lang + '">');
+};
 const requestHelpFixtures = [
   { route: "/request-help.html", locale: "en", lang: "en", heading: "REQUEST A USEFUL BUILD.", disclaimer: "Submitting a request does not guarantee acceptance, free delivery, a completion date or ongoing support." },
   { route: "/request-help-ru.html", locale: "ru", lang: "ru", heading: "ЗАПРОСИТЬ ПОЛЕЗНУЮ РАЗРАБОТКУ.", disclaimer: "Отправка не гарантирует принятие, бесплатное выполнение, срок завершения или дальнейшую поддержку." },
@@ -99,6 +110,29 @@ const response = (url, body, status = 200, contentType = "text/html; charset=utf
   headers: { get: (name) => name === "content-type" ? contentType : null },
   text: async () => body
 });
+
+const atomFeedFixtures = [
+  { path: "/feed.xml", locale: "en", language: "en", researchPath: "/research.html", entries: ["/posts/alpha-en.html", "/posts/beta-en.html"] },
+  { path: "/feed-ru.xml", locale: "ru", language: "ru", researchPath: "/research-ru.html", entries: ["/posts/alpha-ru.html", "/posts/beta-ru.html"] },
+  { path: "/feed-tg.xml", locale: "tj", language: "tg", researchPath: "/research-tg.html", entries: ["/posts/alpha-tg.html", "/posts/beta-tg.html"] }
+];
+const atomFeedXml = (feed) => {
+  const feedUrl = "https://veyrost.is-a.dev" + feed.path;
+  const researchUrl = "https://veyrost.is-a.dev" + feed.researchPath;
+  const entries = feed.entries.map((path, index) => {
+    const articleUrl = "https://veyrost.is-a.dev" + path;
+    return '<entry><id>' + articleUrl + '</id><title type="text">Lab note ' + (index + 1) + '</title>' +
+      '<link rel="alternate" type="text/html" href="' + articleUrl + '"/>' +
+      '<published>2026-10-07T00:00:00Z</published><updated>2026-12-02T00:00:00Z</updated>' +
+      '<author><name>VEYROST AI Lab</name></author><summary type="text">Verified summary ' + (index + 1) + '</summary></entry>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="' + feed.language + '">' +
+    '<id>' + feedUrl + '</id><title type="text">Test feed</title><updated>2026-12-02T00:00:00Z</updated>' +
+    '<link rel="self" type="application/atom+xml" href="' + feedUrl + '"/>' +
+    '<link rel="alternate" type="text/html" href="' + researchUrl + '"/>' +
+    '<author><name>VEYROST AI Lab</name></author>' + entries + '</feed>';
+};
 
 test("inventory counts distinguish public and restricted project records", () => {
   assert.deepEqual(getInventoryCounts([
@@ -521,6 +555,8 @@ test("full deployment verification covers every corporate page and the spatial e
     fetchImpl: async (url) => {
       const path = new URL(url).pathname;
       if (path === "/__veyrost_404_probe__") return response(url, notFoundHtml, 404);
+      const feed = atomFeedFixtures.find(entry => entry.path === path);
+      if (feed) return response(url, atomFeedXml(feed), 200, "application/xml; charset=utf-8");
       const article = articleEntries.find(entry => entry.path === path);
       if (article) return response(url, articlePage(article));
       const research = {
@@ -534,4 +570,76 @@ test("full deployment verification covers every corporate page and the spatial e
   });
   assert.equal(results.length, 31);
   assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
+});
+
+
+test("published Atom feeds verify EN/RU/TJ locale, canonical links and every article entry", async () => {
+  const requested = [];
+  const result = await checkPublishedFeeds({
+    attempts: 1,
+    fetchImpl: async (url, options = {}) => {
+      const path = new URL(url).pathname;
+      const feed = atomFeedFixtures.find(item => item.path === path);
+      assert.ok(feed, "unexpected feed request " + path);
+      assert.ok(options.headers.accept.includes("application/atom+xml"));
+      requested.push(path);
+      return response(url, atomFeedXml(feed), 200, "application/xml; charset=utf-8");
+    }
+  });
+  assert.deepEqual(requested.sort(), atomFeedFixtures.map(feed => feed.path).sort());
+  assert.deepEqual(result.feeds.map(feed => feed.locale).sort(), ["en", "ru", "tj"]);
+  assert.equal(result.entries, 6);
+  assert.ok(result.feeds.every(feed => feed.entries === 2 && feed.contentType === "application/xml"));
+});
+
+test("published Atom feed verifier retries transient 404 propagation for every locale", async () => {
+  const calls = new Map();
+  const result = await checkPublishedFeeds({
+    attempts: 2,
+    delayMs: 0,
+    wait: async () => {},
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      const feed = atomFeedFixtures.find(item => item.path === path);
+      const count = (calls.get(path) || 0) + 1;
+      calls.set(path, count);
+      return count === 1
+        ? response(url, "", 404, "text/html")
+        : response(url, atomFeedXml(feed), 200, "application/atom+xml; charset=utf-8");
+    }
+  });
+  assert.equal(result.entries, 6);
+  assert.deepEqual([...calls.values()].sort(), [2, 2, 2]);
+});
+
+test("published Atom feed verifier rejects wrong locale, duplicate IDs, bad MIME and off-origin redirects", async () => {
+  const wrongLanguage = { ...atomFeedFixtures[0], language: "ru" };
+  await assert.rejects(checkPublishedFeeds({
+    attempts: 1,
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      const feed = atomFeedFixtures.find(item => item.path === path);
+      return response(url, atomFeedXml(path === "/feed.xml" ? wrongLanguage : feed), 200, "application/xml");
+    }
+  }), /Atom feed language mismatch/);
+
+  const duplicate = { ...atomFeedFixtures[0], entries: [atomFeedFixtures[0].entries[0], atomFeedFixtures[0].entries[0]] };
+  await assert.rejects(checkPublishedFeeds({
+    attempts: 1,
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      const feed = atomFeedFixtures.find(item => item.path === path);
+      return response(url, atomFeedXml(path === "/feed.xml" ? duplicate : feed), 200, "application/xml");
+    }
+  }), /duplicate article entry ID/);
+
+  await assert.rejects(checkPublishedFeeds({
+    attempts: 1,
+    fetchImpl: async url => response(url, atomFeedXml(atomFeedFixtures[0]), 200, "text/html")
+  }), /unexpected Atom feed content type/);
+
+  await assert.rejects(checkPublishedFeeds({
+    attempts: 1,
+    fetchImpl: async url => response("https://evil.example" + new URL(url).pathname, atomFeedXml(atomFeedFixtures[0]), 200, "application/xml")
+  }), /redirected outside its canonical same-origin path/);
 });

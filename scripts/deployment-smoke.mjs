@@ -8,6 +8,12 @@ for (const group of ARTICLE_LANGUAGE_GROUPS) {
   for (const [locale, path] of Object.entries(group)) articleRoutes.set(path, { locale, group });
 }
 
+const publishedFeeds = Object.freeze([
+  Object.freeze({ path: "/feed.xml", locale: "en", language: "en", researchPath: "/research.html" }),
+  Object.freeze({ path: "/feed-ru.xml", locale: "ru", language: "ru", researchPath: "/research-ru.html" }),
+  Object.freeze({ path: "/feed-tg.xml", locale: "tj", language: "tg", researchPath: "/research-tg.html" })
+]);
+
 export function getInventoryCounts(projects) {
   if (!Array.isArray(projects)) throw new TypeError("Project inventory must be an array");
   const privateCount = projects.filter((project) => project?.visibility === "private").length;
@@ -37,9 +43,9 @@ export function validatePublishedPage(url, html, counts) {
 
   const corporateRoutes = new Set(["/", "/index.html", "/projects.html", "/studio.html", "/company.html", "/contact.html", "/engineering-status.html"]);
   const researchRoutes = new Map([
-    ["/research.html", { lang: "en", heading: "UNDERSTAND." }],
-    ["/research-ru.html", { lang: "ru", heading: "ИЗУЧАТЬ." }],
-    ["/research-tg.html", { lang: "tg", heading: "ФАҲМЕД." }]
+    ["/research.html", { lang: "en", heading: "UNDERSTAND.", feedPath: "/feed.xml", feedFile: "feed.xml", feedTitle: "VEYROST Lab Notes" }],
+    ["/research-ru.html", { lang: "ru", heading: "ИЗУЧАТЬ.", feedPath: "/feed-ru.xml", feedFile: "feed-ru.xml", feedTitle: "Заметки лаборатории VEYROST" }],
+    ["/research-tg.html", { lang: "tg", heading: "ФАҲМЕД.", feedPath: "/feed-tg.xml", feedFile: "feed-tg.xml", feedTitle: "Қайдҳои лабораторияи VEYROST" }]
   ]);
   const requestHelpRoutes = new Map([
     ["/request-help.html", { locale: "en", lang: "en", heading: "REQUEST A USEFUL BUILD.", disclaimer: "Submitting a request does not guarantee acceptance, free delivery, a completion date or ongoing support." }],
@@ -113,6 +119,8 @@ export function validatePublishedPage(url, html, counts) {
     requireText('href="research-tg.html"');
     requireText('aria-current="page"');
     requireText(researchRoute.heading);
+    requireText('<link rel="alternate" type="application/atom+xml" title="' + researchRoute.feedTitle + '" href="https://veyrost.is-a.dev' + researchRoute.feedPath + '">');
+    requireText('<a class="arrow-link lab-feed-link" href="' + researchRoute.feedFile + '" type="application/atom+xml">');
     requireText("<main");
   } else if (requestHelpRoutes.has(pathname)) {
     const helpRoute = requestHelpRoutes.get(pathname);
@@ -433,6 +441,171 @@ export async function checkPublishedSitemap(options = {}) {
   throw lastError;
 }
 
+
+
+function validAtomDate(value) {
+  const text = String(value || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(text)) return false;
+  const timestamp = Date.parse(text);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === text;
+}
+
+async function checkPublishedFeedOnce({ baseUrl, feed, fetchImpl }) {
+  const origin = new URL(baseUrl).origin;
+  const feedUrl = new URL(feed.path, origin).toString();
+  const response = await fetchImpl(feedUrl, {
+    method: "GET",
+    redirect: "follow",
+    headers: {
+      accept: "application/atom+xml,application/xml,text/xml",
+      "cache-control": "no-cache"
+    },
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error(feed.path + ": Atom feed returned HTTP " + response.status);
+
+  const contentType = (response.headers?.get?.("content-type") || "")
+    .split(";", 1)[0].trim().toLowerCase();
+  if (!["application/atom+xml", "application/xml", "text/xml"].includes(contentType)) {
+    throw new Error(feed.path + ": unexpected Atom feed content type: " + (contentType || "missing"));
+  }
+
+  const finalUrl = new URL(response.url || feedUrl);
+  if (
+    finalUrl.origin !== origin ||
+    finalUrl.pathname !== feed.path ||
+    finalUrl.username ||
+    finalUrl.password ||
+    finalUrl.search ||
+    finalUrl.hash
+  ) {
+    throw new Error(feed.path + ": Atom feed redirected outside its canonical same-origin path");
+  }
+
+  const xml = await response.text();
+  if (typeof xml !== "string" || !xml.trim()) throw new Error(feed.path + ": empty Atom feed");
+  if (xml.length > 1_000_000) throw new Error(feed.path + ": Atom feed exceeds the 1 MB response bound");
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error(feed.path + ": DTD or entity declarations are not allowed");
+
+  const root = xml.match(/<feed\b[^>]*>/i)?.[0];
+  if (!root || !/<\/feed\s*>/i.test(xml)) throw new Error(feed.path + ": missing Atom feed root");
+  const rootAttributes = parseTagAttributes(root);
+  if (rootAttributes.get("xmlns") !== "http://www.w3.org/2005/Atom") {
+    throw new Error(feed.path + ": invalid Atom namespace");
+  }
+  if (rootAttributes.get("xml:lang") !== feed.language) {
+    throw new Error(feed.path + ": Atom feed language mismatch");
+  }
+
+  const feedId = xml.match(/<id>\s*([^<]+?)\s*<\/id>/i)?.[1]?.trim();
+  if (feedId !== feedUrl) throw new Error(feed.path + ": Atom feed ID mismatch");
+  const rootLinks = [...xml.matchAll(/<link\b[^>]*>/gi)].map((match) => parseTagAttributes(match[0]));
+  const selfLink = rootLinks.find((attributes) =>
+    attributes.get("rel") === "self" && attributes.get("type") === "application/atom+xml"
+  );
+  if (selfLink?.get("href") !== feedUrl) throw new Error(feed.path + ": missing canonical self link");
+  const researchLink = rootLinks.find((attributes) =>
+    attributes.get("rel") === "alternate" && attributes.get("type") === "text/html"
+  );
+  const expectedResearchUrl = new URL(feed.researchPath, origin).toString();
+  if (researchLink?.get("href") !== expectedResearchUrl) {
+    throw new Error(feed.path + ": missing canonical Research alternate link");
+  }
+
+  const entryBlocks = [...xml.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry\s*>/gi)].map((match) => match[1]);
+  if (entryBlocks.length < 1 || entryBlocks.length > 100) {
+    throw new Error(feed.path + ": Atom feed has an invalid article entry count");
+  }
+
+  const entryIds = new Set();
+  const articlePaths = [];
+  for (const [index, entry] of entryBlocks.entries()) {
+    const entryId = entry.match(/<id>\s*([^<]+?)\s*<\/id>/i)?.[1]?.trim();
+    const entryLinks = [...entry.matchAll(/<link\b[^>]*>/gi)].map((match) => parseTagAttributes(match[0]));
+    const articleLink = entryLinks.find((attributes) =>
+      attributes.get("rel") === "alternate" && attributes.get("type") === "text/html"
+    )?.get("href");
+    if (!entryId || articleLink !== entryId) {
+      throw new Error(feed.path + ": article entry " + (index + 1) + " has a mismatched canonical ID/link");
+    }
+
+    let articleUrl;
+    try { articleUrl = new URL(entryId); }
+    catch { throw new Error(feed.path + ": article entry " + (index + 1) + " has an invalid URL"); }
+    if (
+      articleUrl.protocol !== "https:" ||
+      articleUrl.origin !== origin ||
+      articleUrl.username ||
+      articleUrl.password ||
+      articleUrl.search ||
+      articleUrl.hash ||
+      !/^\/posts\/[^/]+\.html$/i.test(articleUrl.pathname)
+    ) {
+      throw new Error(feed.path + ": article entry points outside canonical Lab Notes routes");
+    }
+    if (entryIds.has(entryId)) throw new Error(feed.path + ": duplicate article entry ID");
+    entryIds.add(entryId);
+
+    for (const field of ["title", "summary", "published", "updated"]) {
+      const value = entry.match(new RegExp("<" + field + "\\b[^>]*>([\\s\\S]*?)<\\/" + field + "\\s*>", "i"))?.[1]?.trim();
+      if (!value) throw new Error(feed.path + ": article entry " + (index + 1) + " is missing " + field);
+    }
+    const published = entry.match(/<published>\s*([^<]+?)\s*<\/published>/i)?.[1]?.trim();
+    const updated = entry.match(/<updated>\s*([^<]+?)\s*<\/updated>/i)?.[1]?.trim();
+    if (!validAtomDate(published) || !validAtomDate(updated) || Date.parse(updated) < Date.parse(published)) {
+      throw new Error(feed.path + ": article entry " + (index + 1) + " has invalid Atom dates");
+    }
+    const author = entry.match(/<author\b[^>]*>[\s\S]*?<name\b[^>]*>\s*([^<]+?)\s*<\/name>[\s\S]*?<\/author\s*>/i)?.[1]?.trim();
+    if (!author) throw new Error(feed.path + ": article entry " + (index + 1) + " is missing its author");
+
+    articlePaths.push(articleUrl.pathname);
+  }
+
+  const updated = xml.match(/<updated>\s*([^<]+?)\s*<\/updated>/i)?.[1]?.trim();
+  if (!validAtomDate(updated)) throw new Error(feed.path + ": Atom feed is missing a valid updated timestamp");
+  return { url: feedUrl, status: response.status, contentType, locale: feed.locale, entries: entryBlocks.length, articlePaths };
+}
+
+export async function checkPublishedFeeds(options = {}) {
+  const {
+    baseUrl = "https://veyrost.is-a.dev",
+    fetchImpl = fetch,
+    attempts = 5,
+    delayMs = 1000,
+    wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  } = options;
+  const maxAttempts = Math.max(1, Math.min(30, Number.isInteger(attempts) ? attempts : 5));
+  const retryDelay = Number.isInteger(delayMs) && delayMs >= 0 ? delayMs : 1000;
+
+  const feeds = await Promise.all(publishedFeeds.map(async (feed) => {
+    let lastError;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await checkPublishedFeedOnce({ baseUrl, feed, fetchImpl });
+      } catch (error) {
+        lastError = error;
+        const message = String(error?.message || error);
+        const retryable =
+          message.includes("Atom feed returned HTTP 404") ||
+          message.includes("Atom feed returned HTTP 5") ||
+          message.includes("unexpected Atom feed content type") ||
+          message.includes("empty Atom feed") ||
+          message.includes("missing Atom feed root") ||
+          message.includes("Atom feed language mismatch") ||
+          message.includes("Atom feed ID mismatch") ||
+          message.includes("missing canonical self link") ||
+          message.includes("missing canonical Research alternate link") ||
+          /fetch failed|network|timeout|ECONNRESET|ETIMEDOUT/i.test(message);
+        if (!retryable || attempt === maxAttempts) throw error;
+        await wait(retryDelay);
+      }
+    }
+    throw lastError;
+  }));
+
+  return { feeds, entries: feeds.reduce((total, feed) => total + feed.entries, 0) };
+}
+
 export async function checkPublishedRobots({
   baseUrl = "https://veyrost.is-a.dev",
   fetchImpl = fetch
@@ -660,7 +833,8 @@ export async function verifySite({
   verifyAssets = true,
   assetConcurrency = 6,
   verifySeo = true,
-  verifySitemapPages = true
+  verifySitemapPages = true,
+  verifyFeeds = true
 } = {}) {
   const counts = getInventoryCounts(projects);
   const routes = [
@@ -700,12 +874,16 @@ export async function verifySite({
   const notFoundResult = checkPublishedNotFoundPage({
     baseUrl, fetchImpl, attempts, delayMs, ...(wait ? { wait } : {})
   });
-  const [results, seo, notFound] = await Promise.all([routeResults, seoResults, notFoundResult]);
+  const feedResults = verifyFeeds
+    ? checkPublishedFeeds({ baseUrl, fetchImpl, attempts, delayMs, ...(wait ? { wait } : {}) })
+    : Promise.resolve(null);
+  const [results, seo, notFound, feeds] = await Promise.all([routeResults, seoResults, notFoundResult, feedResults]);
 
   if (seo) {
     console.log("PASS sitemap.xml · " + seo[0].count + " canonical locations · " + seo[0].checkedPages + " published HTML pages checked");
     console.log("PASS robots.txt · public crawling allowed · canonical sitemap declared");
   }
+  if (feeds) console.log("PASS " + feeds.feeds.length + " locale-specific Atom feeds · " + feeds.entries + " canonical article entries");
   for (const result of results) {
     console.log("PASS " + result.path + " · HTTP " + result.status + " · " + result.checks.length + " assertions · " + result.assets.length + " first-party assets");
   }
