@@ -29,7 +29,12 @@ export function validatePublishedPage(url, html, counts) {
   checks.push("HTML doctype");
   requireText("<html lang=");
 
-  const corporateRoutes = new Set(["/", "/index.html", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/engineering-status.html"]);
+  const corporateRoutes = new Set(["/", "/index.html", "/projects.html", "/studio.html", "/company.html", "/contact.html", "/engineering-status.html"]);
+  const researchRoutes = new Map([
+    ["/research.html", { lang: "en", heading: "UNDERSTAND." }],
+    ["/research-ru.html", { lang: "ru", heading: "ИЗУЧАТЬ." }],
+    ["/research-tg.html", { lang: "tg", heading: "ФАҲМЕД." }]
+  ]);
   if (corporateRoutes.has(pathname)) {
     requireText("<title>");
     requireText("assets/veyrost-corporate.css?v=20261202-mobilefix1");
@@ -69,7 +74,31 @@ export function validatePublishedPage(url, html, counts) {
     requireText("<main");
     requireText('href="person.html">OPEN PROFILE ↗</a>');
     requireText('href="https://github.com/Khayom1"');
-  } else if (pathname === "/research.html" || pathname === "/contact.html") {
+  } else if (researchRoutes.has(pathname)) {
+    const researchRoute = researchRoutes.get(pathname);
+    requireText("<title>");
+    requireText("assets/veyrost-corporate.css?v=20261202-mobilefix1");
+    requireText("assets/research-locales.css");
+    requireText("assets/research-locales.mjs");
+    requireText("assets/veyrost-site.js?v=20261202-status-i18n1");
+    requireText('<meta name="description"');
+    requireText('id="menu-toggle"');
+    requireText('id="mobile-nav"');
+    requireText(`<html lang="${researchRoute.lang}">`);
+    requireText('rel="canonical"');
+    requireText(`href="https://veyrost.is-a.dev${pathname}"`);
+    requireText('hreflang="en"');
+    requireText('hreflang="ru"');
+    requireText('hreflang="tg"');
+    requireText('hreflang="x-default"');
+    requireText('class="language-switch research-language-switch"');
+    requireText('href="research.html"');
+    requireText('href="research-ru.html"');
+    requireText('href="research-tg.html"');
+    requireText('aria-current="page"');
+    requireText(researchRoute.heading);
+    requireText("<main");
+  } else if (pathname === "/contact.html") {
     requireText("<main");
   } else if (pathname === "/engineering-status.html") {
     requireText("ENGINEERING STATUS / TRANSPARENCY");
@@ -298,7 +327,7 @@ async function checkPublishedSitemapOnce({
   const paths = new Set(urls.map((url) => url.pathname));
   const required = [
     "/", "/projects.html", "/studio.html", "/company.html", "/research.html",
-    "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"
+    "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"
   ];
   const missing = required.filter((path) => !paths.has(path));
   if (missing.length) throw new Error("Sitemap is missing required routes: " + missing.join(", "));
@@ -505,6 +534,8 @@ export async function verifySite({
     "/studio.html",
     "/company.html",
     "/research.html",
+    "/research-ru.html",
+    "/research-tg.html",
     "/contact.html",
     "/engineering-status.html",
     "/aura-lab.html",

@@ -76,8 +76,8 @@ async function fixture(t) {
 test("published sitemap pages have exact self-canonicals and reciprocal locale annotations", async () => {
   const result = await auditSeo({ root: process.cwd() });
   assert.deepEqual(result.findings, []);
-  assert.equal(result.pageCount, 25);
-  assert.equal(result.localizedPageCount, 15);
+  assert.equal(result.pageCount, 27);
+  assert.equal(result.localizedPageCount, 18);
   assert.equal(result.profilePageCount, 3);
   assert.equal(result.projectDirectoryItemCount, 23);
   assert.equal(result.articlePageCount, 12);

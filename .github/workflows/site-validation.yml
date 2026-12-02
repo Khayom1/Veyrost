@@ -44,6 +44,7 @@ jobs:
           node --check --input-type=module < assets/veyrost-site.js
           node --check --input-type=module < assets/veyrost-i18n.js
           node --check --input-type=module < assets/projects-data.js
+          node --check assets/research-locales.mjs
           node --check assets/layout-storage.mjs
           node --check spatial-frame.mjs
           node --check spatial-pause.mjs

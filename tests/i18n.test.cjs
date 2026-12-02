@@ -80,15 +80,22 @@ test("every dynamic project card field is localized in Russian and Tajik", () =>
   }
 });
 
-test("all seven corporate pages expose all three locales and load the shared localization module", () => {
+test("all seven corporate pages expose locale routes or controls and load the shared localization module", () => {
   for (const page of pages) {
     const html = fs.readFileSync(page, "utf8");
-    for (const locale of ["en","ru","tj"]) assert.match(html, new RegExp(`data-lang="${locale}"`));
-    assert.match(html, /assets\/veyrost-site\.js/);
+    if (page === "research.html") {
+      for (const [locale, route] of [["en","research.html"],["ru","research-ru.html"],["tg","research-tg.html"]]) {
+        assert.match(html, new RegExp(`href="${route}"[^>]*hreflang="${locale}"`));
+      }
+      assert.match(html, /class="language-switch research-language-switch"/);
+    } else {
+      for (const locale of ["en","ru","tj"]) assert.match(html, new RegExp(`data-lang="${locale}"`));
+    }
+    assert.match(html, /assets\\/veyrost-site\\.js/);
   }
   const site = fs.readFileSync("assets/veyrost-site.js", "utf8");
-  assert.match(site, /veyrost-i18n\.js/);
-  assert.match(site, /localStorage\.setItem\("veyrost-language"/);
+  assert.match(site, /veyrost-i18n\\.js/);
+  assert.match(site, /localStorage\\.setItem\\("veyrost-language"/);
   assert.match(site, /new MutationObserver/);
 });
 
@@ -152,22 +159,29 @@ test("3D service discovery copy is translated in Russian and Tajik", () => {
   }
 });
 
-test("language switchers are named groups with explicit toggle states on every page", async () => {
+test("Research uses direct localized routes while other page switchers retain explicit toggle states", async () => {
   for (const page of pages) {
     const html = await fs.promises.readFile(page, "utf8");
     const start = html.indexOf('<div class="language-switch"');
     const end = html.indexOf("</div>", start);
     const switcher = start >= 0 && end >= 0 ? html.slice(start, end + 6) : "";
     assert.ok(switcher, `${page}: missing language switcher`);
-    assert.match(switcher, /role="group" aria-label="Interface language"/);
-    for (const [locale, pressed] of [["en", "true"], ["ru", "false"], ["tj", "false"]]) {
-      assert.match(switcher, new RegExp(`data-lang="${locale}"[^>]*aria-pressed="${pressed}"`));
+    if (page === "research.html") {
+      assert.match(switcher, /class="language-switch research-language-switch"/);
+      for (const [locale, route] of [["en","research.html"],["ru","research-ru.html"],["tj","research-tg.html"]]) {
+        assert.match(switcher, new RegExp(`<a href="${route}"[^>]*hreflang="${locale}"`));
+      }
+      assert.match(switcher, /aria-current="page"/);
+    } else {
+      assert.match(switcher, /role="group" aria-label="Interface language"/);
+      for (const [locale, pressed] of [["en", "true"], ["ru", "false"], ["tj", "false"]]) {
+        assert.match(switcher, new RegExp(`data-lang="${locale}"[^>]*aria-pressed="${pressed}"`));
+      }
     }
   }
   const site = await fs.promises.readFile("assets/veyrost-site.js", "utf8");
   assert.match(site, /setAttribute\("aria-pressed",String\(active\)\)/);
 });
-
 
 test("document title, description, Open Graph and Twitter metadata are localized from their original values", () => {
   const site = fs.readFileSync("assets/veyrost-site.js", "utf8");

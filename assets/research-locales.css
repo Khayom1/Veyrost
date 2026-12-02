@@ -1,0 +1,8 @@
+/* Route-based locale links for independently crawlable Research pages. */
+.language-switch.research-language-switch a{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:28px;padding:5px 7px;border-radius:7px;color:#8792a5;font:9px/1 "DM Mono",monospace;letter-spacing:.04em;text-decoration:none;transition:color .18s ease,background .18s ease}
+.language-switch.research-language-switch a:hover{color:#fff;background:rgba(255,255,255,.07)}
+.language-switch.research-language-switch a[aria-current="page"]{color:#fff;background:#30344a}
+.language-switch.research-language-switch a:focus-visible{outline:2px solid #a99aff;outline-offset:2px}
+#mobile-nav .language-switch.research-language-switch{display:flex!important;align-self:flex-start;align-items:center;justify-content:flex-start;gap:4px;width:auto;margin:10px 8px;padding:4px}
+#mobile-nav .language-switch.research-language-switch a{min-width:44px;min-height:44px;padding:10px;font-size:10px}
+@media(prefers-reduced-motion:reduce){.language-switch.research-language-switch a{transition:none}}
