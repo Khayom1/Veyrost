@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 9 · BUG FIXES completed: project filtering/link validation, reduced-motion, localized accessibility, redirect validation, 3D STARTED handshake, and CI regression alignment | 2026-12-02T03:37:15Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 10 · NEW IDEAS AND DISTINCTIVE FEATURES: localized robot dialogue, opt-in spatial audio, synchronized service sound cues, captions, and audio accessibility | 2026-12-02T04:13:46Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -52,6 +52,28 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Commits created on main:** 25 direct commits from the starting HEAD through the verified implementation HEAD; full SHAs and purposes are listed in the completed-run handoff below.
 - **Final status:** all five planned work packages completed. The two remaining deployment-smoke assertion mismatches were corrected (homepage and index route: 14 checks each; studio route: 16 checks). All required workflows and all 11 live public routes passed. No source-code work remains in this run.
 - **Next steps for the next agent:** keep main green; reassess PR #11 and #12 only after safe synchronization/review; complete physical Android camera/gesture and sustained WebGL performance acceptance before claiming the 3D experience production-ready.
+
+### VEYROST Deep Builder — run 10 (unknown)
+
+- **Identity:** VEYROST Deep Builder
+- **Role:** Autonomous project owner for the VEYROST website and repository
+- **Repository:** `Khayom1/Veyrost`
+- **Run/session ID:** unknown
+- **Start time (UTC):** 2026-12-02T04:13:46Z
+- **Last updated (UTC):** 2026-12-02T04:13:46Z
+- **Status:** in_progress
+- **Selected mode:** NEW IDEAS AND DISTINCTIVE FEATURES
+- **Objective and work packages:**
+  1. Add a deterministic nine-stage dialogue director with EN/RU/TJ lines, actor identity, emotion state and character positions.
+  2. Add an opt-in browser audio layer: spatialized character signal tones and synchronized mechanical effects, with optional device speech synthesis and caption fallback.
+  3. Integrate stage and cable events with play, pause, resume, reset, embedded auto-start, visibility changes and disposal; never autoplay or request microphone permission.
+  4. Add focused unit, runtime and accessibility tests for localization, event timing, spatial panning, voice availability and failure recovery.
+  5. Extend the source-evidence audit, project status, 3D documentation and CI coverage without changing the existing robot identities or MENU repair sequence.
+- **Files and subsystems owned for this run:** `3d/index.html`, `3d/scene.css`, `3d/src/main.js`, `3d/src/i18n.mjs`; new `3d/src/dialogue.mjs`, `3d/src/audio-timeline.mjs`, `3d/src/spatial-audio.mjs`; new audio/dialogue tests; `scripts/project-status.mjs`, `PROJECT-STATUS.md`, `3d/README.md`, `README.md`, and `.github/workflows/veyrost-3d.yml` as needed.
+- **Starting main HEAD:** `c21a01f9ad546a141745dd366f08bbf885c27215`
+- **PR audit:** PR #11 is useful but blocked/stale (67 commits ahead, 805 behind, diverged, no reviews or head status checks); PR #12 is superseded/unsafe to merge into the already-present main 3D route (28 commits ahead, 214 behind, diverged, no reviews or head status checks). Neither PR will be merged blindly.
+- **Ownership boundary:** no other agent has a registered active assignment in this coordination file. The stale PRs are not treated as active agent ownership. This run owns the audio/dialogue layer only; existing robot models, service choreography, protected-control bridge and Spatial Lab physics are preserved.
+- **Next actions:** implement the dialogue and audio modules, integrate with the current 3D service route, add tests, update source-evidence/docs, then verify current main CI and live deployment.
 
 ## Agent run entries and handoffs
 
@@ -160,3 +182,17 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Deployment / live verification:** Pages deployment succeeded. The deployment smoke workflow fetched the published canonical site after the run's implementation commit and confirmed every listed public route returned HTTP 200. A fresh web crawl also rendered the home, project directory, workspace, Spatial Lab and 3D Service Simulation pages. Actual physical Android camera/gesture acceptance, sustained WebGL frame-rate profiling, and cross-browser visual testing remain unverified.
 - **Blockers / dependencies:** PR synchronization/review remains external; device-level 3D acceptance remains outstanding. No blocker remains for the completed BUG FIXES package.
 - **Next handoff:** preserve the two existing technical robot characters and their repair interaction; keep the current bridge handshake semantics; avoid merging stale 3D branches without rebasing/reviewing and re-running current checks. Continue from the latest main and read all agent entries before taking file ownership.
+
+
+### VEYROST Deep Builder — run 10 planned handoff (unknown)
+
+- **Identity / role:** VEYROST Deep Builder; autonomous project owner for `Khayom1/Veyrost`
+- **Run/session ID:** unknown
+- **Start time (UTC):** 2026-12-02T04:13:46Z
+- **Selected mode:** NEW IDEAS AND DISTINCTIVE FEATURES (only)
+- **Starting main HEAD:** `c21a01f9ad546a141745dd366f08bbf885c27215`
+- **Status:** in_progress; this is the pre-implementation registration only.
+- **Planned package:** localized dialogue and emotion-state mapping for both existing technical robots; opt-in spatialized character cues and mechanical effects; optional browser TTS; always-available localized captions; explicit mute/enable control; deterministic timeline integration and test coverage.
+- **Planned validation:** all 3D test suites, full repository validation, source-evidence audit, deployment smoke and live route verification.
+- **Unverified:** all implementation and runtime behavior; no changes beyond this registration are claimed.
+- **Next handoff:** preserve the existing robot assets and MENU repair sequence; keep microphone permissions and external speech APIs out of scope.
