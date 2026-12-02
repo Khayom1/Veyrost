@@ -76,6 +76,7 @@ let disposed = false;
 let resizeObserver = null;
 let lastStatus = "";
 let embedAutoStarted = false;
+let startNotified = false;
 let completionNotified = false;
 let serviceFailureNotified = false;
 let runtimeFailed = false;
@@ -403,9 +404,9 @@ async function boot() {
     resizeRenderer();
     loading.classList.add("is-hidden");
     loading.setAttribute("aria-hidden", "true");
+    if (serviceEmbed.embedded) notifyServiceBridge(SERVICE_BRIDGE_MESSAGES.READY);
     refreshUi();
     startLoop();
-    if (serviceEmbed.embedded) notifyServiceBridge(SERVICE_BRIDGE_MESSAGES.READY);
   } catch (error) {
     console.error("VEYROST 3D service simulation failed to initialize.", error);
     showStartupFailure(error);

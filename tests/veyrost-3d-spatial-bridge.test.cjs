@@ -159,3 +159,13 @@ test("protected repair preflights every detached control before beginning the tr
   assert.ok(preflight >= 0 && begin > preflight && physics > begin && commit > physics);
   assert.match(repair, /for \(const control of started\) control\.cancelRepair\(\)/);
 });
+
+
+test("parent distinguishes iframe readiness from the actual robot repair sequence start", () => {
+  assert.match(world, /SERVICE_BRIDGE_MESSAGES\.READY[\s\S]*SERVICE_BRIDGE_MESSAGES\.STARTED/);
+  assert.match(world, /repairReady: "SERVICE CREW READY — PREPARING ASSETS"/);
+  assert.match(world, /repairSequenceRunning: "ROBOT REPAIR SEQUENCE RUNNING"/);
+  assert.match(main, /SERVICE_BRIDGE_MESSAGES\.STARTED/);
+  assert.match(main, /startNotified = notifyServiceBridge/);
+  assert.match(main, /if \(serviceEmbed\.embedded\) notifyServiceBridge\(SERVICE_BRIDGE_MESSAGES\.READY\);\s*refreshUi\(\)/);
+});

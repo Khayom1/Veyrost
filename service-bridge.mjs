@@ -1,5 +1,6 @@
 export const SERVICE_BRIDGE_MESSAGES = Object.freeze({
   READY: "VEYROST_SERVICE_READY",
+  STARTED: "VEYROST_SERVICE_STARTED",
   COMPLETE: "VEYROST_SERVICE_COMPLETE",
   FAILED: "VEYROST_SERVICE_FAILED"
 });
@@ -54,7 +55,7 @@ export function buildServiceEmbedUrl(baseUrl, config) {
 
 export function createServiceBridgeMessage(type, config, reason) {
   if (!validConfig(config)) throw new TypeError("A valid service embed session is required.");
-  if (![SERVICE_BRIDGE_MESSAGES.READY, SERVICE_BRIDGE_MESSAGES.COMPLETE, SERVICE_BRIDGE_MESSAGES.FAILED].includes(type)) {
+  if (![SERVICE_BRIDGE_MESSAGES.READY, SERVICE_BRIDGE_MESSAGES.STARTED, SERVICE_BRIDGE_MESSAGES.COMPLETE, SERVICE_BRIDGE_MESSAGES.FAILED].includes(type)) {
     throw new RangeError("Unsupported service bridge message type.");
   }
   const message = {
@@ -77,7 +78,7 @@ export function isTrustedServiceBridgeMessage(event, expected) {
   return Boolean(
     data && typeof data === "object" && !Array.isArray(data) &&
     data.version === VERSION &&
-    (data.type === SERVICE_BRIDGE_MESSAGES.READY || data.type === SERVICE_BRIDGE_MESSAGES.COMPLETE || data.type === SERVICE_BRIDGE_MESSAGES.FAILED) &&
+    (data.type === SERVICE_BRIDGE_MESSAGES.READY || data.type === SERVICE_BRIDGE_MESSAGES.STARTED || data.type === SERVICE_BRIDGE_MESSAGES.COMPLETE || data.type === SERVICE_BRIDGE_MESSAGES.FAILED) &&
     data.token === expected.token &&
     data.targetId === expected.targetId &&
     (data.type !== SERVICE_BRIDGE_MESSAGES.FAILED || data.reason === "startup" || data.reason === "runtime")

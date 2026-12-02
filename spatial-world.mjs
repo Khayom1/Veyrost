@@ -30,7 +30,8 @@ const COPY = {
     repairDialogTitle: "RESTORE THE SPATIAL INTERFACE",
     repairClose: "CANCEL REPAIR",
     repairDialogHint: "Two VEYROST technical robots will restore the detached protected controls. Closing now leaves them detached.",
-    repairReady: "SERVICE CREW READY — REPAIR SEQUENCE IN PROGRESS",
+    repairReady: "SERVICE CREW READY — PREPARING ASSETS",
+    repairSequenceRunning: "ROBOT REPAIR SEQUENCE RUNNING",
     repairComplete: "PROTECTED CONTROLS RESTORED",
     repairCancelled: "REPAIR CANCELLED — CONTROLS REMAIN DETACHED",
     repairFailed: "SERVICE SIMULATION FAILED — CONTROLS REMAIN DETACHED",
@@ -67,7 +68,8 @@ const COPY = {
     repairDialogTitle: "ВОССТАНОВИТЬ ПРОСТРАНСТВЕННЫЙ ИНТЕРФЕЙС",
     repairClose: "ОТМЕНИТЬ РЕМОНТ",
     repairDialogHint: "Два технических робота VEYROST восстановят отключённые защищённые элементы. При закрытии они останутся отключёнными.",
-    repairReady: "СЕРВИСНАЯ БРИГАДА ГОТОВА — ИДЁТ РЕМОНТ",
+    repairReady: "СЕРВИСНАЯ БРИГАДА ГОТОВА — ПОДГОТОВКА МОДЕЛЕЙ",
+    repairSequenceRunning: "ПОСЛЕДОВАТЕЛЬНОСТЬ РЕМОНТА РОБОТАМИ ВЫПОЛНЯЕТСЯ",
     repairComplete: "ЗАЩИЩЁННЫЕ ЭЛЕМЕНТЫ ВОССТАНОВЛЕНЫ",
     repairCancelled: "РЕМОНТ ОТМЕНЁН — ЭЛЕМЕНТЫ ОСТАЛИСЬ ОТКЛЮЧЁННЫМИ",
     repairFailed: "СИМУЛЯЦИЯ СЕРВИСА НЕ УДАЛАСЬ — ЭЛЕМЕНТЫ ОСТАЛИСЬ ОТКЛЮЧЁННЫМИ",
@@ -104,7 +106,8 @@ const COPY = {
     repairDialogTitle: "ИНТЕРФЕЙСИ ФАЗОИРО БАРҚАРОР КУН",
     repairClose: "ТАЪМИРРО ҚАТЪ КУН",
     repairDialogHint: "Ду роботи техникии VEYROST унсурҳои ҷудошударо барқарор мекунанд. Агар ҳоло пӯшӣ, онҳо ҷудошуда мемонанд.",
-    repairReady: "ДАСТАИ ХИЗМАТРАСОНӢ ОМОДА АСТ — ТАЪМИР ДАВОМ ДОРАД",
+    repairReady: "ДАСТАИ ХИЗМАТРАСОНӢ ОМОДА — БОРКУНИИ МОДЕЛҲО",
+    repairSequenceRunning: "РАВАНДИ ТАЪМИРИ РОБОТҲО ДАВОМ ДОРАД",
     repairComplete: "УНСУРҲОИ МУҲОФИЗАТШУДА БАРҚАРОР ШУДАНД",
     repairCancelled: "ТАЪМИР ҚАТЪ ШУД — УНСУРҲО ҲАНӮЗ ҶУДОЯНД",
     repairFailed: "СИМУЛЯТСИЯИ ХИЗМАТРАСОНӢ НОМУВАФФАҚ ШУД — УНСУРҲО ҶУДОЯНД",
@@ -728,6 +731,12 @@ export class SpatialWorldController {
         if (this.serviceDialogStatus) {
           this.serviceDialogStatus.textContent = COPY[this.language]?.repairReady ?? COPY.en.repairReady;
         }
+      }
+      return;
+    }
+    if (event.data.type === SERVICE_BRIDGE_MESSAGES.STARTED) {
+      if (session.ready && this.serviceDialogStatus) {
+        this.serviceDialogStatus.textContent = COPY[this.language]?.repairSequenceRunning ?? COPY.en.repairSequenceRunning;
       }
       return;
     }
