@@ -33,7 +33,7 @@ test("asset loading is abortable, size-bounded and keeps procedural fallbacks", 
   assert.match(scene, /new AbortController\(\)/);
   assert.match(assetLoader, /MAX_ASSET_BYTES/);
   assert.match(assetLoader, /ASSET_LOAD_TIMEOUT_MS/);
-  assert.match(assetLoader, /controller\.abort\(\)/);
+  assert.match(assetLoader, /controller\.abort\(/);
   assert.match(assetLoader, /readBoundedStream/);
   assert.match(scene, /assetControllers\.add\(controller\)/);
   assert.match(scene, /assetStates/);
