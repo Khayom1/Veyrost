@@ -14,6 +14,7 @@ function createClientHarness(expiresIn = 3600) {
   let signInCount = 0;
   let refreshCount = 0;
   let failNextSignIn = false;
+  let failNextSignOut = false;
   let refreshGate = null;
   let signOutGate = null;
   const FakeDate = class extends Date { static now() { return now; } };
@@ -33,6 +34,7 @@ function createClientHarness(expiresIn = 3600) {
       }
       if (body.action === "sign_out") {
         if (signOutGate) await signOutGate;
+        if (failNextSignOut) { failNextSignOut = false; return Response.json({error:"auth_sign_out_failed"},{status:502}); }
         return Response.json({ok:true,publishable_key:PUBLIC_KEY});
       }
       return Response.json({ok:true,publishable_key:PUBLIC_KEY});
@@ -41,7 +43,7 @@ function createClientHarness(expiresIn = 3600) {
   };
   const window = {};
   vm.runInNewContext(source, { window, fetch:fakeFetch, Headers, Response, Date:FakeDate, JSON, String, Object, Error, Number, Promise });
-  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, setRefreshGate(value) { refreshGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
+  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, failNextSignOut() { failNextSignOut=true; }, setRefreshGate(value) { refreshGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
 }
 
 test("sign-in uses public Supabase key, then proxies requests with the user JWT only", async () => {
@@ -84,6 +86,15 @@ test("sign-out clears the in-memory session", async () => {
   await h.api.signOut();
   assert.equal(h.api.isAuthenticated(),false);
   await assert.rejects(()=>h.api.fetch("https://api.deepseek.com/chat/completions",{method:"POST",body:"{}"}),/ворид шавед/);
+});
+
+test("sign-out keeps the local session cleared when remote revocation fails", async () => {
+  const h=createClientHarness();
+  await h.api.signIn("user@example.com","password123");
+  h.failNextSignOut();
+  await assert.rejects(()=>h.api.signOut(),/auth_sign_out_failed/);
+  assert.equal(h.api.isAuthenticated(),false);
+  assert.equal(h.api.accessToken(),"");
 });
 
 test("concurrent expired-session requests share one refresh-token rotation", async () => {
