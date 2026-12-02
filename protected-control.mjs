@@ -7,7 +7,10 @@ export const PROTECTED_CONTROL_STATES = Object.freeze({
 
 export class ProtectedControlState {
   constructor(id) {
-    this.id = String(id);
+    if (id === null || id === undefined || String(id).trim() === "") {
+      throw new TypeError("Protected control IDs must be non-empty.");
+    }
+    this.id = String(id).trim();
     this.state = PROTECTED_CONTROL_STATES.MOUNTED;
     this.pullCount = 0;
     this.revision = 0;
@@ -34,6 +37,13 @@ export class ProtectedControlState {
   beginRepair() {
     if (this.state !== PROTECTED_CONTROL_STATES.DETACHED) return false;
     this.state = PROTECTED_CONTROL_STATES.REPAIRING;
+    this.revision += 1;
+    return true;
+  }
+
+  cancelRepair() {
+    if (this.state !== PROTECTED_CONTROL_STATES.REPAIRING) return false;
+    this.state = PROTECTED_CONTROL_STATES.DETACHED;
     this.revision += 1;
     return true;
   }
@@ -65,8 +75,14 @@ export class ProtectedControlState {
 
 export function createProtectedControlRegistry(ids = []) {
   const controls = new Map();
+  if (ids == null || typeof ids[Symbol.iterator] !== "function") {
+    throw new TypeError("Protected control IDs must be iterable.");
+  }
   for (const id of ids) {
-    const key = String(id);
+    if (id === null || id === undefined || String(id).trim() === "") {
+      throw new TypeError("Protected control IDs must be non-empty.");
+    }
+    const key = String(id).trim();
     if (!key || controls.has(key)) throw new Error("Protected control IDs must be unique.");
     controls.set(key, new ProtectedControlState(key));
   }

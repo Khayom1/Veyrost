@@ -913,31 +913,33 @@ export class SpatialWorldController {
   repairDetachedControls() {
     let repaired = 0;
     for (const [id, control] of this.protectedControls) {
-      if (!control.beginRepair()) continue;
       const body = this.physics?.get(id);
       const depthBody = this.depthPhysics?.get(id);
-      if (body) {
-        body.vx = 0;
-        body.vy = 0;
-        body.dragging = false;
-        this.physics.repair(id);
-        if (depthBody) {
-          depthBody.anchored = true;
-          depthBody.z = depthBody.initialZ;
-          depthBody.velocityZ = 0;
-          const depthPanel = this.panelGroups.get(id);
-          if (depthPanel) depthPanel.group.userData.depth = depthBody.z;
-        }
-        control.completeRepair();
-        const socket = this.protectedSockets.get(id);
-        if (socket) socket.visible = false;
-        const panel = this.panelGroups.get(id);
-        if (panel) {
-          panel.group.visible = true;
-          panel.group.scale.set(1, 1, 1);
-        }
-        repaired += 1;
+      if (!body || !depthBody || !control.beginRepair()) continue;
+      body.vx = 0;
+      body.vy = 0;
+      body.dragging = false;
+      if (!this.physics.repair(id)) {
+        control.cancelRepair();
+        continue;
       }
+      depthBody.anchored = true;
+      depthBody.z = depthBody.initialZ;
+      depthBody.velocityZ = 0;
+      const depthPanel = this.panelGroups.get(id);
+      if (depthPanel) depthPanel.group.userData.depth = depthBody.z;
+      if (!control.completeRepair()) {
+        control.cancelRepair();
+        continue;
+      }
+      const socket = this.protectedSockets.get(id);
+      if (socket) socket.visible = false;
+      const panel = this.panelGroups.get(id);
+      if (panel) {
+        panel.group.visible = true;
+        panel.group.scale.set(1, 1, 1);
+      }
+      repaired += 1;
     }
     if (this.repairButton && !this._hasDetachedProtectedControl()) {
       this.repairButton.style.display = "none";

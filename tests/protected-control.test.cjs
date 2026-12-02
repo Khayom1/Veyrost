@@ -41,3 +41,26 @@ test("registry rejects duplicate protected control IDs", async () => {
   const { createProtectedControlRegistry } = await api;
   assert.throws(() => createProtectedControlRegistry(["menu", "menu"]), /unique/);
 });
+
+
+test("repair rollback returns a failed transaction to detached without losing its history", async () => {
+  const { ProtectedControlState, PROTECTED_CONTROL_STATES } = await api;
+  const control = new ProtectedControlState("menu");
+  control.pull();
+  control.pull();
+  assert.equal(control.beginRepair(), true);
+  const revision = control.snapshot().revision;
+  assert.equal(control.cancelRepair(), true);
+  assert.equal(control.snapshot().state, PROTECTED_CONTROL_STATES.DETACHED);
+  assert.ok(control.snapshot().revision > revision);
+  assert.equal(control.beginRepair(), true);
+});
+
+test("control identifiers are trimmed and blank identifiers are rejected", async () => {
+  const { ProtectedControlState, createProtectedControlRegistry } = await api;
+  assert.equal(new ProtectedControlState("  menu  ").snapshot().id, "menu");
+  assert.throws(() => new ProtectedControlState("   "), /non-empty/);
+  assert.throws(() => new ProtectedControlState(null), /non-empty/);
+  assert.throws(() => createProtectedControlRegistry(["menu", " menu "]), /unique/);
+  assert.throws(() => createProtectedControlRegistry(null), /iterable/);
+});
