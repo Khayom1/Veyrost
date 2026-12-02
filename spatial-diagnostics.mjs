@@ -235,7 +235,7 @@ export function mountSpatialDiagnostics({
       destroyed = true;
       toggle.removeEventListener("click", onToggle);
       refreshButton.removeEventListener("click", onRefresh);
-      panel.removeEventListener("keydown", onLanguageChange);
+      panel.removeEventListener("keydown", onKeyDown);
       windowRef?.removeEventListener?.("veyrost:languagechange", onLanguageChange);
       panel.hidden = true;
     }
