@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 13 · PROJECT IMPROVEMENT: local-reference integrity, deployed asset/SEO verification, and focused CI ownership | 2026-12-02T06:42:15Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 13 · PROJECT IMPROVEMENT: local-reference integrity, deployed asset/SEO verification, and focused CI ownership | 2026-12-02T06:47:46Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
@@ -36,7 +36,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T06:14:28Z
-- **Last updated (UTC):** 2026-12-02T06:42:15Z
+- **Last updated (UTC):** 2026-12-02T06:47:46Z
 - **Status:** completed
 - **Selected mode:** PROJECT IMPROVEMENT (only)
 - **Objective:** Improve release confidence and CI efficiency without changing the VEYROST experience or the two technical robots and MENU repair interaction.
@@ -45,7 +45,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Completed:** local HTML/CSS reference and fragment audit; eight EN/RU article cross-link corrections; deployed first-party asset/MIME/redirect checks; raw and compressed GLB checks; canonical sitemap and robots validation; focused AURA/Matter push workflows; full Node suite ownership retained by site validation; workflow-contract and deployment regression tests; CI documentation.
 - **Final audit:** 152 local references across 22 HTML and two CSS files, with no missing files, missing fragments, or duplicate IDs. Deployment smoke confirmed 11 public routes, 23 public plus one private inventory records, 19 canonical sitemap locations, 17 published HTML pages, public crawler permission, and first-party asset delivery.
 - **Confirmed direct main commits:** 25 genuine commits. The complete chronological SHA list is recorded in the run-13 completed handoff below.
-- **Latest main HEAD:** `dd63f9c069be3fb97c3730b938e019b062f920e2`
+- **Implementation main HEAD:** `dd63f9c069be3fb97c3730b938e019b062f920e2`
+- **Latest main HEAD before final coordination sync:** `9e69cec66fa89c15bd1f90f37f8daebce66a585c`
 - **Validation:** site validation 388/388 tests; JavaScript syntax and sitemap XML checks passed; deployment verifier 25/25 tests; live deployment smoke passed. GitHub Pages build and deploy succeeded. See the workflow links in the completed handoff.
 - **PR decision:** PR #11 remains open as useful but blocked/stale; 67 commits ahead / 892 behind, 21 changed files, seven paths absent from main, `mergeable=false`, no reviews or head status checks, and repository Update Branch capability disabled. No PR was merged.
 - **Unverified/blockers:** physical Android/tablet/desktop interaction acceptance, cross-browser visual validation, and sustained WebGL performance remain unverified. Non-blocking CI warnings reported the Node 20 deprecation for `actions/checkout@v4` and `actions/setup-node@v4`, plus the Node `punycode` deprecation.
@@ -374,8 +375,9 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Run/session ID:** unknown
 - **Start / completion (UTC):** 2026-12-02T06:14:28Z / 2026-12-02T06:42:15Z
 - **Selected mode:** PROJECT IMPROVEMENT (only)
-- **Starting / ending main HEAD:** `3cf855db681d49122817ae32e6bdae846feeff6f` → `dd63f9c069be3fb97c3730b938e019b062f920e2`
-- **Result:** 25 direct commits on `main`; the 11+ hard target and 15–25 productive-run target were safely met. No PR merge commits were included in this count.
+- **Starting / implementation-ending main HEAD:** `3cf855db681d49122817ae32e6bdae846feeff6f` → `dd63f9c069be3fb97c3730b938e019b062f920e2`
+- **Main HEAD before this final coordination sync:** `9e69cec66fa89c15bd1f90f37f8daebce66a585c`
+- **Result:** 25 direct implementation commits on `main`; the 11+ hard target and 15–25 productive-run target were safely met. Two additional coordination-only commits followed the implementation package and are listed separately below; the heading correction is not counted toward the project-change target. No PR merge commits were included in this count.
 - **Completed work:**
   1. Added a dependency-free `scripts/site-integrity.mjs` audit and focused tests. It checks local HTML/CSS references, HTML fragments, duplicate IDs, same-origin paths, and path traversal boundaries without scanning JavaScript string content.
   2. Corrected eight language-switch links across four EN/RU article pairs to point at the real translated slugs.
@@ -383,6 +385,7 @@ New agents should append their completed or blocked run handoffs here, preservin
   4. Expanded deployment smoke verification to check first-party asset responses and MIME types, same-origin redirect integrity, all six raw/compressed 3D model transports, canonical sitemap coverage, published HTML locations, and `robots.txt` crawler policy.
   5. Reduced duplicate CI execution: site validation owns the full CommonJS/ES-module Node suite; AURA and Matter push runs are path-scoped and focused; 3D validation remains path-scoped. Pull-request checks remain enabled. Workflows use read-only permissions, concurrency cancellation, and bounded job timeouts.
   6. Added workflow-contract tests and deployment verifier regression coverage, updated `README.md`, and reconciled the source-evidence test expectations.
+- **Coordination-only follow-up commits:** [`87c01ca27301c1f3cede1a7c76927bdb978c9b57`](https://github.com/Khayom1/Veyrost/commit/87c01ca27301c1f3cede1a7c76927bdb978c9b57) — record the completed run-13 handoff; [`9e69cec66fa89c15bd1f90f37f8daebce66a585c`](https://github.com/Khayom1/Veyrost/commit/9e69cec66fa89c15bd1f90f37f8daebce66a585c) — restore the run-9 history heading after the handoff edit. These are separate from the 25 implementation commits.
 - **Changed files (21):** `.github/workflows/aura-engine-tests.yml`; `.github/workflows/matter-engine-tests.yml`; `.github/workflows/site-validation.yml`; `.github/workflows/veyrost-3d.yml`; `README.md`; `aiagent_Veyrost.md`; `posts/cepochka-protivorechiy-prompt-tehnika-ru.html`; `posts/chain-of-contradiction-prompt-technique-en.html`; `posts/counterfactual-adversarial-self-critique-prompt-en.html`; `posts/devils-advocate-prompt-ai-self-critique-en.html`; `posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html`; `posts/prompt-advokat-dyavola-samokritika-ii-ru.html`; `posts/three-phase-verification-prompt-en.html`; `posts/trehfaznaya-verifikaciya-prompt-ru.html`; `scripts/deployment-smoke.mjs`; `scripts/project-status.mjs`; `scripts/site-integrity.mjs`; `tests/deployment-smoke.test.mjs`; `tests/site-integrity.test.mjs`; `tests/veyrost-3d-status.test.cjs`; `tests/workflow-contract.test.mjs`.
 - **Direct commits on main (chronological; every SHA confirmed in the `main` history):**
   1. [`b5d645234f0b5fcaca831d8e5f41e1abbb79e333`](https://github.com/Khayom1/Veyrost/commit/b5d645234f0b5fcaca831d8e5f41e1abbb79e333) — register run 13
