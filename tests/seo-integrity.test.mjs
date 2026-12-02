@@ -14,11 +14,22 @@ const ALTERNATES = new Map([
 ]);
 
 function htmlPage(language, path, alternates, includeCanonical = true) {
-  const links = [];
+  const links = [
+    "<title>Fixture page</title>",
+    '<meta name="description" content="Fixture description">'
+  ];
   if (includeCanonical) links.push('<link rel="canonical" href="' + BASE + path + '">');
   for (const [hreflang, href] of alternates) {
     links.push('<link rel="alternate" hreflang="' + hreflang + '" href="' + href + '">');
   }
+  links.push('<meta property="og:title" content="Fixture page">');
+  links.push('<meta property="og:description" content="Fixture description">');
+  links.push('<meta property="og:url" content="' + BASE + path + '">');
+  links.push('<meta property="og:type" content="website">');
+  links.push('<meta property="og:site_name" content="VEYROST">');
+  links.push('<meta name="twitter:card" content="summary">');
+  links.push('<meta name="twitter:title" content="Fixture page">');
+  links.push('<meta name="twitter:description" content="Fixture description">');
   return '<!doctype html><html lang="' + language + '"><head>' + links.join("") + '</head><body></body></html>';
 }
 
@@ -102,6 +113,28 @@ test("SEO audit detects a non-reciprocal sitemap alternate set", async (t) => {
   const result = await auditSeo({ root, requiredLocaleGroups: [{ en: PAIR.en, ru: PAIR.ru }] });
   assert.ok(result.findings.some((finding) => finding.code === "hreflang_not_reciprocal"));
   assert.ok(result.findings.some((finding) => finding.code === "required_locale_alternates_mismatch"));
+});
+
+
+test("SEO audit rejects an Open Graph URL that differs from the canonical URL", async (t) => {
+  const root = await fixture(t);
+  const html = htmlPage("en", "/page.html", new Map()).replace(
+    'property="og:url" content="' + BASE + '/page.html"',
+    'property="og:url" content="' + BASE + '/wrong.html"'
+  );
+  await writeFile(join(root, "page.html"), html);
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/page.html", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.ok(result.findings.some((finding) => finding.code === "og_url_mismatch"));
+});
+
+test("homepage requires the verified Organization and WebSite JSON-LD graph", async (t) => {
+  const root = await fixture(t);
+  await writeFile(join(root, "index.html"), htmlPage("en", "/", new Map()));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.ok(result.findings.some((finding) => finding.code === "organization_schema_missing"));
+  assert.ok(result.findings.some((finding) => finding.code === "website_schema_missing"));
 });
 
 test("SEO audit rejects duplicate and off-origin sitemap locations", async (t) => {

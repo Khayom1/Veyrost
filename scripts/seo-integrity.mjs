@@ -43,10 +43,52 @@ function parseLinkSet(tags, source, findings, url) {
   return links;
 }
 
+function parseMetaValues(tags, attributeName, prefix, source, url, findings) {
+  const values = new Map();
+  for (const tag of tags) {
+    const attributes = parseAttributes(tag);
+    const key = (attributes.get(attributeName) || "").toLowerCase();
+    if (!key.startsWith(prefix)) continue;
+    const name = key.slice(prefix.length);
+    const content = (attributes.get("content") || "").trim();
+    if (values.has(name)) {
+      findings.push({ code: source + "_duplicate", url, message: "Duplicate " + key + " metadata" });
+    } else {
+      values.set(name, content);
+    }
+  }
+  return values;
+}
+
+function parseJsonLd(html, url, findings) {
+  const items = [];
+  const contexts = [];
+  const scripts = [...String(html).matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)];
+  for (const match of scripts) {
+    let document;
+    try {
+      document = JSON.parse(match[1]);
+    } catch {
+      findings.push({ code: "jsonld_invalid", url, message: "JSON-LD script is not valid JSON" });
+      continue;
+    }
+    contexts.push(document["@context"]);
+    if (Array.isArray(document["@graph"])) items.push(...document["@graph"]);
+    else items.push(document);
+  }
+  return { items, contexts };
+}
+
 function parsePage(html, url, findings) {
   const head = String(html).match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i)?.[1] || "";
   const htmlTag = String(html).match(/<html\b[^>]*>/i)?.[0] || "";
   const lang = (parseAttributes(htmlTag).get("lang") || "").trim().toLowerCase();
+  const title = (head.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1] || "").trim()
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&#x27;/gi, "'");
+  const metaTags = [...head.matchAll(/<meta\b[^>]*>/gi)].map((match) => match[0]);
+  const descriptions = metaTags
+    .filter((tag) => (parseAttributes(tag).get("name") || "").toLowerCase() === "description")
+    .map((tag) => (parseAttributes(tag).get("content") || "").trim());
   const linkTags = [...head.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]);
   const canonical = [];
   const alternateTags = [];
@@ -58,8 +100,13 @@ function parsePage(html, url, findings) {
   }
   return {
     lang,
+    title,
+    descriptions,
     canonical,
-    alternates: parseLinkSet(alternateTags, "html_hreflang", findings, url)
+    alternates: parseLinkSet(alternateTags, "html_hreflang", findings, url),
+    openGraph: parseMetaValues(metaTags, "property", "og:", "open_graph", url, findings),
+    twitter: parseMetaValues(metaTags, "name", "twitter:", "twitter", url, findings),
+    jsonLd: parseJsonLd(html, url, findings)
   };
 }
 
@@ -113,6 +160,48 @@ function mapsEqual(left, right) {
   return true;
 }
 
+function schemaHasType(item, type) {
+  const values = Array.isArray(item["@type"]) ? item["@type"] : [item["@type"]];
+  return values.includes(type);
+}
+
+function validateHomepageGraph(homepage, origin, findings) {
+  const add = (code, message) => findings.push({ code, url: origin + "/", message });
+  const orgId = origin + "/#organization";
+  const websiteId = origin + "/#website";
+  if (!homepage.page.jsonLd.contexts.includes("https://schema.org")) {
+    add("homepage_schema_context_missing", "Homepage JSON-LD must use the schema.org context");
+  }
+  const organization = homepage.page.jsonLd.items.find((item) =>
+    schemaHasType(item, "Organization") && item["@id"] === orgId
+  );
+  const website = homepage.page.jsonLd.items.find((item) =>
+    schemaHasType(item, "WebSite") && item["@id"] === websiteId
+  );
+  if (!organization) {
+    add("organization_schema_missing", "Homepage must describe the VEYROST Organization entity");
+  } else {
+    if (organization.name !== "VEYROST") add("organization_name_mismatch", "Organization name must be VEYROST");
+    if (organization.url !== origin + "/") add("organization_url_mismatch", "Organization URL must be the canonical site root");
+    if (!organization.description) add("organization_description_missing", "Organization description must be factual and non-empty");
+    if (organization.foundingLocation?.name !== "Tajikistan") add("organization_location_mismatch", "Organization founding location must match the published Tajikistan origin");
+    if (organization.founder?.["@id"] !== origin + "/person.html#person") add("organization_founder_mismatch", "Organization founder must reference the published Person entity");
+    const sameAs = Array.isArray(organization.sameAs) ? organization.sameAs : [organization.sameAs];
+    if (!sameAs.includes("https://github.com/Khayom1/Veyrost")) add("organization_same_as_missing", "Organization must link its official public source repository");
+  }
+  if (!website) {
+    add("website_schema_missing", "Homepage must describe the VEYROST WebSite entity");
+  } else {
+    if (website.name !== "VEYROST") add("website_name_mismatch", "WebSite name must be VEYROST");
+    if (website.url !== origin + "/") add("website_url_mismatch", "WebSite URL must be the canonical site root");
+    if (website.publisher?.["@id"] !== orgId) add("website_publisher_mismatch", "WebSite publisher must reference the Organization entity");
+    const languages = Array.isArray(website.inLanguage) ? website.inLanguage : [website.inLanguage];
+    for (const language of ["en", "ru", "tg"]) {
+      if (!languages.includes(language)) add("website_language_missing", "WebSite inLanguage must include " + language);
+    }
+  }
+}
+
 export async function auditSeo({
   root = process.cwd(),
   baseUrl = DEFAULT_BASE_URL,
@@ -164,6 +253,35 @@ export async function auditSeo({
       add("canonical_mismatch", loc, "Canonical href must match the sitemap loc exactly");
     }
     if (!page.lang) add("html_lang_missing", loc, "Indexable HTML page must declare its content language");
+    if (!page.title) add("page_title_missing", loc, "Indexable HTML page must have a non-empty title");
+    if (page.descriptions.length !== 1 || !page.descriptions[0]) {
+      add("meta_description_invalid", loc, "Indexable HTML page must have exactly one non-empty meta description");
+    }
+    const og = page.openGraph;
+    const twitter = page.twitter;
+    for (const key of ["title", "description", "url", "type", "site_name"]) {
+      if (!og.get(key)) add("open_graph_" + key + "_missing", loc, "Open Graph " + key + " metadata is required");
+    }
+    if (og.get("url") !== loc) add("og_url_mismatch", loc, "Open Graph URL must match the canonical sitemap location");
+    const expectedOgType = url.pathname.startsWith("/posts/") ? "article" :
+      (/^\/person(?:-ru)?\.html$/.test(url.pathname) ? "profile" : "website");
+    if (og.get("type") !== expectedOgType) add("og_type_mismatch", loc, "Open Graph type must be " + expectedOgType);
+    if (og.get("site_name") !== "VEYROST") add("og_site_name_mismatch", loc, "Open Graph site_name must be VEYROST");
+    if (!["summary", "summary_large_image"].includes(twitter.get("card"))) {
+      add("twitter_card_invalid", loc, "Twitter card must be summary or summary_large_image");
+    }
+    if (!twitter.get("title") || twitter.get("title") !== og.get("title")) {
+      add("twitter_title_mismatch", loc, "Twitter title must match Open Graph title");
+    }
+    if (!twitter.get("description") || twitter.get("description") !== og.get("description")) {
+      add("twitter_description_mismatch", loc, "Twitter description must match Open Graph description");
+    }
+    if (og.get("image") && twitter.get("image") !== og.get("image")) {
+      add("twitter_image_mismatch", loc, "Twitter image must match the Open Graph image when one is supplied");
+    }
+    if (og.get("image:alt") && twitter.get("image:alt") !== og.get("image:alt")) {
+      add("twitter_image_alt_mismatch", loc, "Twitter image alt must match the Open Graph image alt");
+    }
     if (!mapsEqual(page.alternates, raw.alternates)) {
       add("html_sitemap_hreflang_mismatch", loc, "HTML hreflang links and sitemap xhtml:link entries must describe the same alternate set");
     }
@@ -171,6 +289,8 @@ export async function auditSeo({
   }
 
   const byLoc = new Map(entries.map((entry) => [entry.loc, entry]));
+  const homepage = byLoc.get(origin + "/");
+  if (homepage) validateHomepageGraph(homepage, origin, findings);
   for (const entry of entries) {
     const alternates = entry.alternates;
     if (!alternates.size) continue;
@@ -246,7 +366,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  console.log("PASS " + result.pageCount + " sitemap pages · " + result.localizedPageCount + " localized pages · canonical and reciprocal hreflang signals consistent");
+  console.log("PASS " + result.pageCount + " sitemap pages · " + result.localizedPageCount + " localized pages · canonical, hreflang, Open Graph/Twitter and Organization/WebSite schema consistent");
 }
 
 const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
