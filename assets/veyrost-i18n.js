@@ -539,4 +539,18 @@ Object.assign(tj, {
   "READ RUSSIAN ↗": "ХОНДАН БА РУСӢ ↗"
 });
 
+
+Object.assign(ru, {
+  "Explore VEYROST Lab notes on adversarial self-critique and structured verification. Each article is available in English, Russian and Tajik.": "Изучите материалы VEYROST Lab о состязательной самокритике и структурированной проверке. Каждая статья доступна на английском, русском и таджикском языках.",
+  "Evidence and limitations": "Доказательства и ограничения",
+  "These Lab Notes are prompt-design examples, not controlled model benchmarks. The archived comparisons do not preserve model provider/version, sampling settings, repeated-trial counts, scoring rubrics or complete raw outputs. Scores mentioned in earlier versions are undocumented editorial assessments, not standardized measurements. Treat the examples as starting points for independent testing, not verified claims of improved model performance.": "Эти заметки — примеры проектирования промптов, а не контролируемые бенчмарки моделей. В архиве сравнений не сохранены поставщик и версия модели, параметры sampling, число повторных запусков, шкалы оценки и полные исходные ответы. Оценки из прежних версий не имеют опубликованной методики и являются редакционными, а не стандартизированными измерениями. Используйте примеры как отправную точку для независимых проверок, а не как подтверждённое доказательство улучшения модели.",
+  "READ TAJIK ↗": "ЧИТАТЬ ПО-ТАДЖИКСКИ ↗"
+});
+Object.assign(tj, {
+  "Explore VEYROST Lab notes on adversarial self-critique and structured verification. Each article is available in English, Russian and Tajik.": "Қайдҳои VEYROST Lab-ро дар бораи худтанқиди рақобатӣ ва санҷиши сохторёфта омӯзед. Ҳар мақола ба забонҳои англисӣ, русӣ ва тоҷикӣ дастрас аст.",
+  "Evidence and limitations": "Далелҳо ва маҳдудиятҳо",
+  "These Lab Notes are prompt-design examples, not controlled model benchmarks. The archived comparisons do not preserve model provider/version, sampling settings, repeated-trial counts, scoring rubrics or complete raw outputs. Scores mentioned in earlier versions are undocumented editorial assessments, not standardized measurements. Treat the examples as starting points for independent testing, not verified claims of improved model performance.": "Ин қайдҳои лабораторӣ намунаҳои тарҳрезии промпт мебошанд, на бенчмаркҳои назоратшавандаи моделҳо. Дар бойгонии муқоисаҳо провайдер ва версияи модел, танзимоти sampling, шумораи такрорҳо, меъёрҳои баҳогузорӣ ва ҷавобҳои пурра нигоҳ дошта нашудаанд. Баҳои дар версияҳои пешина зикршуда усули ҳуҷҷатшуда надоранд ва баҳодиҳии таҳрирӣ мебошанд, на ченакҳои стандартӣ. Ин намунаҳоро нуқтаи оғоз барои санҷиши мустақил ҳисоб кунед, на далели тасдиқшудаи беҳтар шудани кори модел.",
+  "READ TAJIK ↗": "ХОНДАН БА ТОҶИКӢ ↗"
+});
+
 export const dictionaries = { en, ru, tj };
