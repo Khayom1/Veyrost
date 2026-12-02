@@ -267,6 +267,9 @@ test("research page exposes all published Lab Notes in English, Russian and Taji
   ];
   assert.ok(research.includes('id="lab-notes"'));
   assert.match(research, /English, Russian and Tajik/);
+  assert.ok(research.includes("A prompt pattern that asks a model to draft an answer, consider a plausible counterargument and revise the response."));
+  assert.ok(research.includes("executable tests are still required."));
+  assert.ok(research.includes("A prompt pattern that asks a model to list objections to a proposal and synthesize a conditional response."));
   assert.match(research, /class="[^"]*\blab-evidence-note\b[^"]*"/);
   for (const path of paths) {
     assert.ok(research.includes('href="' + path + '"'), "Research page is missing " + path);

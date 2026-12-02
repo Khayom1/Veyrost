@@ -77,3 +77,18 @@ test("every Lab Note version exposes direct links to the other two languages", a
     }
   }
 });
+test("Lab Note narratives distinguish archived examples from controlled testing", async () => {
+  for (const group of groups) {
+    for (const path of Object.values(group)) {
+      const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
+      const narrative = html
+        .replace(/<pre[\s\S]*?<\/pre>/gi, " ")
+        .replace(/<code[\s\S]*?<\/code>/gi, " ")
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .toLowerCase();
+      assert.doesNotMatch(narrative, /we tested|we compared|мы протестировали|мы сравнили|точный промпт, который мы тестировали|exact prompt we tested/, path);
+      assert.doesNotMatch(narrative, /verified &amp; published|verified & published|the ai cannot skip|ии не может пропустить/, path);
+    }
+  }
+});

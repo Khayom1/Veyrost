@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions — VEYROST Lab</title>
+<title>The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations — VEYROST Lab</title>
 <meta name="description" content="A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html">
@@ -23,19 +23,19 @@
   .other { display: inline-block; margin-top: 40px; padding: 10px 18px; background: #2563eb; color: #fff; border-radius: 8px; text-decoration: none; }
   footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 0.85rem; }
  .article-language-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:40px}.article-language-links a{display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none;font-weight:600}.evidence-note{margin-top:36px;padding:18px 20px;border-left:4px solid #64748b;background:#f1f5f9;border-radius:0 10px 10px 0}.evidence-note h2{margin-top:0}.evidence-note p:last-child{margin-bottom:0}</style>
-<meta property="og:title" content="The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions — VEYROST Lab">
+<meta property="og:title" content="The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations — VEYROST Lab">
 <meta property="og:description" content="A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.">
 <meta property="og:url" content="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="VEYROST">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions — VEYROST Lab">
+<meta name="twitter:title" content="The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations — VEYROST Lab">
 <meta name="twitter:description" content="A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.">
 <meta property="og:image" content="https://veyrost.is-a.dev/posts/banner-devils-advocate-prompt-ai-self-critique.jpg">
-<meta property="og:image:alt" content="The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions">
+<meta property="og:image:alt" content="The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations">
 <meta property="og:image:type" content="image/jpeg">
 <meta name="twitter:image" content="https://veyrost.is-a.dev/posts/banner-devils-advocate-prompt-ai-self-critique.jpg">
-<meta name="twitter:image:alt" content="The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions">
+<meta name="twitter:image:alt" content="The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,7 +45,7 @@
     "@type": "WebPage",
     "@id": "https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"
   },
-  "headline": "The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions",
+  "headline": "The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations",
   "description": "A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.",
   "image": "https://veyrost.is-a.dev/posts/banner-devils-advocate-prompt-ai-self-critique.jpg",
   "datePublished": "2026-10-07",
@@ -66,17 +66,17 @@
 </head>
 <body>
 <a class="back" href="/index.html">← Back to home</a>
-<img class="banner" src="../posts/banner-devils-advocate-prompt-ai-self-critique.jpg" alt="The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions">
-<h1>The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions</h1>
+<img class="banner" src="../posts/banner-devils-advocate-prompt-ai-self-critique.jpg" alt="The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations">
+<h1>The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations</h1>
 <p class="meta">Published: 2026-10-07 · VEYROST AI Lab</p>
 <article>
 <p>A fluent recommendation can still leave assumptions unchallenged. The Devil's Advocate prompt pattern asks a model to make an initial recommendation, critique its assumptions from another perspective, and then synthesize a revised answer. The archived example records one illustrative pricing scenario; it does not establish that the method improves decisions.</p>
 
-<p>We tested a technique called <strong>Adversarial Self-Correction with Devil's Advocate Persona</strong>. The archived example records a hybrid pricing recommendation. The available material does not establish that this result generalizes across models or business contexts. Here's how it works and why it's now part of our workflow.</p>
+<p>The archived example is labeled <strong>Adversarial Self-Correction with Devil's Advocate Persona</strong> and records one hybrid pricing recommendation. The preserved material does not establish that this result generalizes across models or business contexts.</p>
 
 <h2>The Problem with Standard Prompts</h2><p>A single-shot question about subscription versus one-time licensing may produce a generic answer unless the prompt supplies customer, cost and product constraints. The archived scenario illustrates how a model can generate different considerations when asked to adopt distinct roles; it does not establish which pricing model is suitable for a real startup.</p><p>The practical value is procedural: ask for assumptions and counterarguments explicitly, then verify the resulting claims with customer research, costs and competitor evidence.</p><h2>The Practical Prompt</h2>
 
-<p>This is the exact prompt we tested. It forces a three-step process: initial recommendation, adversarial critique, and synthesis.</p>
+<p>The following is the archived prompt example. It requests three stages: an initial recommendation, an adversarial critique and a synthesis.</p>
 
 <pre><code>You are an AI assistant tasked with solving a business problem. Follow these three steps exactly:
 
@@ -86,7 +86,7 @@ Step 2: Now, adopt the persona of a Devil's Advocate. Critically attack the reco
 
 Step 3: As a neutral, expert advisor, synthesize the original recommendation and the Devil's Advocate critique. Provide a final, balanced recommendation that addresses the critiques. Output only the final recommendation in Step 3, formatted as a concise executive summary.</code></pre>
 
-<p>Notice the structure: it assigns distinct personas (confident consultant, harsh critic, neutral advisor) and mandates a specific output format. The AI cannot skip the critique or blend steps together.</p>
+<p>The prompt assigns distinct roles (confident consultant, critic and neutral advisor) and specifies an output format. It requests a critique, but cannot guarantee that the model will follow every step or produce independent perspectives.</p>
 
 <h2>Intended mechanism and limits</h2><p>The prompt separates the initial recommendation from a requested critique and final synthesis. This may make assumptions easier to inspect, but it does not give the model new evidence or guarantee correctness.</p><ul><li><strong>Role changes:</strong> Different roles can prompt different concerns, but the same model generates each perspective and may repeat the same blind spots.</li><li><strong>Critique:</strong> A requested objection can surface a risk not mentioned initially; the objection still needs independent checking.</li><li><strong>Synthesis:</strong> A final answer can combine trade-offs; it is not inherently more sophisticated or commercially sound.</li></ul><h2>Archived example</h2><p>The archived scenario compares a baseline subscription recommendation with a later response that proposed a subscription-first model with a perpetual-license buyout option. The record also mentions a 3–4× annual-subscription multiple, but the model, assumptions, calculations and full output are not preserved.</p><p>This is one generated scenario response, not evidence of customer willingness to pay or a pricing recommendation. The baseline record is truncated, so the comparison may be incomplete.</p><h2>When it may help</h2><p>The pattern may help organize decisions with competing priorities, such as pricing or technology choices. It is less useful for simple factual questions. Adapt the roles to the decision and verify claims against costs, customer evidence, contractual constraints and current market data.</p><p>Use the output as a list of hypotheses and questions for review, not as a final decision.</p><aside class="evidence-note" role="note"><h2>Evidence and limitations</h2><p>The archive does not preserve the model provider, model name or version, sampling settings, number of repeated trials, evaluation rubric, or complete raw outputs. The hybrid pricing suggestion and the proposed 3–4× annual-subscription buyout multiple are outputs from one illustrative scenario, not validated market research, customer willingness-to-pay evidence, or a pricing recommendation.</p><p>Before using a pricing proposal, validate costs, customer research, competitor offers, licensing terms and willingness to pay. Reproducible model comparisons require documented settings, repeated trials and complete outputs.</p></aside></article>
 <nav class="article-language-links" aria-label="Article languages"><a href="../posts/prompt-advokat-dyavola-samokritika-ii-ru.html">Русская версия</a><a href="../posts/devils-advocate-prompt-ai-self-critique-tg.html">Тоҷикӣ</a></nav>
