@@ -122,7 +122,8 @@ test("skip navigation lands on a focusable service control section", () => {
 test("protected-control repair rollback returns an interrupted transaction to detached", () => {
   assert.match(protectedControl, /cancelRepair\(\)/);
   assert.match(protectedControl, /this\.state = PROTECTED_CONTROL_STATES\.DETACHED/);
-  assert.match(world, /if \(!this\.physics\.repair\(id\)\) \{\s*control\.cancelRepair\(\)/);
+  assert.match(world, /records\.some\(record => !record\.body \|\| !record\.depthBody\)/);
+  assert.match(world, /for \(const control of started\) control\.cancelRepair\(\)/);
 });
 
 test("Spatial Lab reports service lifecycle states in the selected language", () => {

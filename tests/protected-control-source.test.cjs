@@ -25,10 +25,12 @@ test("detached controls reveal a fixed mount socket and repair action", () => {
   assert.match(runtime, /repairDetachedControls\(\)/);
 });
 
-test("repair lifecycle restores original body position and hides socket", () => {
-  assert.match(runtime, /control\.beginRepair\(\)/);
-  assert.match(runtime, /this\.physics\.repair\(id\)/);
-  assert.match(runtime, /control\.completeRepair\(\)/);
+test("repair lifecycle preflights all detached bodies before committing restored controls", () => {
+  assert.match(runtime, /const pending = \[\.\.\.this\.protectedControls\.entries\(\)\]/);
+  assert.match(runtime, /records\.some\(record => !record\.body \|\| !record\.depthBody\)/);
+  assert.match(runtime, /record\.control\.beginRepair\(\)/);
+  assert.match(runtime, /this\.physics\.repair\(record\.id\)/);
+  assert.match(runtime, /record\.control\.completeRepair\(\)/);
   assert.match(runtime, /socket\.visible = false/);
 });
 
@@ -38,6 +40,6 @@ test("reset restores all protected controls and removes repair affordance", () =
 });
 
 test("protected repair restores the original depth layer and socket alignment", () => {
-  assert.match(runtime, /depthBody\.z = depthBody\.initialZ/);
+  assert.match(runtime, /record\.depthBody\.z = record\.depthBody\.initialZ/);
   assert.match(runtime, /socket\.position\.set\(center\.x, center\.y, \(\[-0\.22, 0\.18, -0\.12, 0\.24, -0\.18, 0\.12\]\[panelIndex\] \?\? 0\) - 0\.08\)/);
 });
