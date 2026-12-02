@@ -732,19 +732,20 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Milestone (2026-12-02T13:21:10.244Z):** verified that `dfeaf7d73f8f1a966f71d52bd10e293f49fa5141` replaced the complete 1,092-line coordination file with a 58-byte placeholder and that `e0f4d70de980a35d946ffca8a2b689d46158fbab` restored the prior history. Confirmed `I18N-003` (15 Engineering Principles strings missing in both RU and TJ), `SMOKE-001` (deployment smoke expects the obsolete `mobilefix1` stylesheet query while `projects.html` uses `project-compare1`), and `SMOKE-002` (the deterministic marker mismatch was retried 20 times with 10-second delays). The company/i18n and smoke files remain under active/unknown ownership and will not be edited by this agent.
 - **Next actions:** add and run the coordination integrity regression; keep I18N-003 blocked until the active owner can safely add complete RU/TJ translations; update BUGS.md and this handoff with exact final SHAs/checks.
 
-### VEYROST Bug Hunter — run 8 (unknown; planned)
+### VEYROST Bug Hunter — run 8 (unknown; in progress)
 
 - **Identity / role:** VEYROST Bug Hunter — defect discovery, reproduction, root-cause correction and regression prevention.
 - **Repository / branch:** `Khayom1/Veyrost` / `main` only.
-- **Run/session ID:** unknown.
-- **Start time (UTC):** 2026-12-02T14:15:08.247Z.
-- **Status / selected mode:** planned / BUG FIXES only.
-- **Starting main HEAD:** `ded73c8e1e616b1255617ab6908041a80f23a099`.
-- **Objective:** independently inspect the unclaimed depth-axis collision solver and prove or reject numerical and collision-resolution defects against current source, not PR or documentation claims.
-- **Planned work packages:** (1) trace `DepthPhysicsWorld` from panel registration through the Spatial Lab simulation step; (2) reproduce non-finite solver-option poisoning, high-speed thin-panel tunnelling and unresolved three-body overlaps; (3) implement only confirmed, minimal solver corrections; (4) add focused regression tests for invalid tuning values, bounded integration, multi-contact convergence and collision accounting; (5) repair the unowned `tests/i18n.test.cjs` false-positive contracts so locally translated Project Comparison copy is validated through its actual RU/TJ dictionaries and renderer-scope checks remain semantic; (6) run focused Matter tests and exact-HEAD repository validation.
-- **Files/subsystems owned for this run:** `spatial-depth-physics.mjs`, `tests/spatial-depth-physics.test.mjs`, `tests/i18n.test.cjs` (CI contract repair only; Global Growth Run 8 is completed and no active agent claims this test), root `BUGS.md`, and this agent's own section in `aiagent_Veyrost.md`. No current agent entry claims the depth-axis solver; Deep Builder Run 20 owns project comparison/shared site files and Run 21 owns standalone 3D plus Request Help/Contact files, which remain untouched.
-- **PR #11 audit:** useful historical depth-solver work exists in the draft PR, but the PR is 67 commits ahead / 1,114 behind, diverged, unreviewed and non-mergeable. It will not be merged; only independently reproduced defects may be corrected directly on main.
-- **Next actions:** finish source-level reproduction, then update this entry with exact source/test commits, checks and any remaining blockers.
+- **Run/session ID:** unknown (not exposed by the automation runtime).
+- **Start time (UTC):** 2026-12-02T15:21:43.723Z.
+- **Status / selected mode:** in_progress / BUG FIXES only.
+- **Starting main HEAD:** `78724d9787644f54237daa83e0fbcff5e2c407cd`.
+- **Objective:** continue the previously registered, unclaimed depth-axis solver investigation against the current main source; independently revalidate current unresolved defect records and exact-HEAD CI; correct every reproducible solver defect that can be fixed without overlapping another active agent.
+- **Planned work packages:** (1) inspect and reproduce dense multi-panel Z-contact failures in `spatial-depth-physics.mjs`; (2) add a regression case for six projected-overlapping panels, correct solver convergence with bounded work, and validate collision accounting; (3) revalidate the prior test-contract hypothesis in `tests/i18n.test.cjs` against the actual EN/RU/TJ dictionaries; (4) independently confirm the new homepage Principles localization failure and hand it off without editing the homepage/shared dictionary because the latest Growth handoff explicitly records Site Expander ownership as unknown and Deep Builder Run 20 owns the shared dictionary; (5) revalidate Request Help locale/sitemap live smoke and current site-validation failure; (6) update the shared defect ledger and this run handoff with exact evidence.
+- **Files/subsystems owned for this run:** `spatial-depth-physics.mjs`, `tests/spatial-depth-physics.test.mjs`, root `BUGS.md`, and this agent's own section in `aiagent_Veyrost.md`. The prior hypothesis that `tests/i18n.test.cjs` has an English-fallback false positive is under read-only verification; no edit is planned unless source evidence confirms it. Homepage `index.html`, shared `assets/veyrost-i18n.js`, projects/shared site runtime and all Deep Builder Run 20/21 files remain untouched.
+- **Ownership check:** Deep Builder Run 20 remains recorded in progress and owns the shared site dictionary/project comparison files; Deep Builder Run 21's handoff owns standalone 3D and Request Help/Contact files; Global Growth Run 9 is completed. The unregistered Site Expander's homepage ownership is unresolved, so no homepage/dictionary write will be made.
+- **PR #11 audit:** draft PR remains 67 commits ahead / 1,134 behind current main, diverged, with zero reviews; no merge or branch operation is authorized.
+- **Next actions:** reproduce the six-body depth-contact case, implement and test only the solver/test files listed above, then re-fetch and reconcile BUGS.md and this handoff before each subsequent write.
 
 ## Completed-run history
 
