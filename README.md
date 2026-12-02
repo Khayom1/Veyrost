@@ -78,7 +78,7 @@ VEYROST is an independent, early-stage technology initiative. SkillGuard and VEY
 
 ## CI and release verification
 
-- **Site validation** runs the complete CommonJS and ES-module Node test suites, checks JavaScript module syntax, audits local HTML/CSS references and fragment targets, validates self-canonical URLs, reciprocal HTML/sitemap hreflang mappings, Open Graph/Twitter share metadata and homepage Organization/WebSite JSON-LD, validates sitemap XML, and calculates source-evidence progress.
+- **Site validation** runs the complete CommonJS and ES-module Node test suites, checks JavaScript module syntax, audits local HTML/CSS references and fragment targets, validates self-canonical URLs, reciprocal HTML/sitemap hreflang mappings, Open Graph/Twitter share metadata, same-origin article banner assets, homepage Organization/WebSite JSON-LD and Article/BlogPosting metadata, validates sitemap XML, and calculates source-evidence progress.
 - **AURA checks** run focused AURA and shared interaction tests. They remain active on every pull request to `main`; pushes to `main` and feature branches are limited to AURA-related paths.
 - **Matter checks** run focused engine and protected-control tests, Supabase Edge Function tests with Deno, and Python generator safety tests. They also remain active on every pull request to `main`, while push runs are path-filtered.
 - **3D checks** validate the service simulation, regenerate the three committed GLB models deterministically, compare the generated files byte-for-byte, and verify that each compressed GLB expands to its committed raw model.

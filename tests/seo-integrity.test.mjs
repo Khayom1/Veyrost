@@ -45,6 +45,31 @@ function sitemap(entries) {
   return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + entries.join("") + '</urlset>';
 }
 
+
+function articleHtml(path = "/posts/article.html", { articleOverrides = {}, image = BASE + "/banner.jpg", bannerSrc = "/banner.jpg" } = {}) {
+  const canonical = BASE + path;
+  const article = {
+    "@context": "https://schema.org", "@type": "BlogPosting", "@id": canonical + "#article",
+    "mainEntityOfPage": { "@type": "WebPage", "@id": canonical },
+    "headline": "Article headline", "description": "Article description", "image",
+    "datePublished": "2026-12-02", "inLanguage": "en",
+    "author": { "@type": "Organization", "name": "VEYROST AI Lab" },
+    "publisher": { "@id": BASE + "/#organization" }, "isPartOf": { "@id": BASE + "/#website" },
+    ...articleOverrides
+  };
+  return '<!doctype html><html lang="en"><head><title>Article headline</title>' +
+    '<meta name="description" content="Article description">' +
+    '<link rel="canonical" href="' + canonical + '">' +
+    '<meta property="og:title" content="Article headline"><meta property="og:description" content="Article description">' +
+    '<meta property="og:url" content="' + canonical + '"><meta property="og:type" content="article"><meta property="og:site_name" content="VEYROST">' +
+    '<meta property="og:image" content="' + image + '"><meta property="og:image:alt" content="Article banner"><meta property="og:image:type" content="image/jpeg">' +
+    '<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Article headline"><meta name="twitter:description" content="Article description">' +
+    '<meta name="twitter:image" content="' + image + '"><meta name="twitter:image:alt" content="Article banner">' +
+    '<script type="application/ld+json">' + JSON.stringify(article) + '</script></head><body><article><h1>Article headline</h1>' +
+    '<div class="meta">Verified &amp; Published: 2026-12-02 · VEYROST AI Lab</div>' +
+    '<img class="banner" src="' + bannerSrc + '" alt="Article banner"></article></body></html>';
+}
+
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "veyrost-seo-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -57,6 +82,8 @@ test("published sitemap pages have exact self-canonicals and reciprocal locale a
   assert.deepEqual(result.findings, []);
   assert.equal(result.pageCount, 19);
   assert.equal(result.localizedPageCount, 10);
+  assert.equal(result.articlePageCount, 8);
+  assert.equal(result.articleStructuredDataCount, 8);
 });
 
 test("SEO audit accepts a complete reciprocal HTML and sitemap language set", async (t) => {
@@ -135,6 +162,67 @@ test("homepage requires the verified Organization and WebSite JSON-LD graph", as
   const result = await auditSeo({ root, requiredLocaleGroups: [] });
   assert.ok(result.findings.some((finding) => finding.code === "organization_schema_missing"));
   assert.ok(result.findings.some((finding) => finding.code === "website_schema_missing"));
+});
+
+
+test("SEO audit accepts BlogPosting metadata with the matching local banner asset", async (t) => {
+  const root = await fixture(t);
+  await mkdir(join(root, "posts"), { recursive: true });
+  await writeFile(join(root, "posts/article.html"), articleHtml());
+  await writeFile(join(root, "banner.jpg"), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/posts/article.html", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.deepEqual(result.findings, []);
+  assert.equal(result.articlePageCount, 1);
+  assert.equal(result.articleStructuredDataCount, 1);
+});
+
+test("SEO audit rejects mismatched article headline and share image", async (t) => {
+  const root = await fixture(t);
+  const externalImage = "https://images.example.invalid/banner.jpg";
+  await mkdir(join(root, "posts"), { recursive: true });
+  await writeFile(join(root, "posts/article.html"), articleHtml("/posts/article.html", {
+    articleOverrides: { headline: "Incorrect headline", image: externalImage },
+    image: externalImage
+  }));
+  await writeFile(join(root, "banner.jpg"), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/posts/article.html", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.ok(result.findings.some((finding) => finding.code === "article_headline_mismatch"));
+  assert.ok(result.findings.some((finding) => finding.code === "article_image_mismatch"));
+  assert.ok(result.findings.some((finding) => finding.code === "og_image_mismatch"));
+});
+
+test("SEO audit rejects off-origin article banner URLs", async (t) => {
+  const root = await fixture(t);
+  const externalImage = "https://images.example.invalid/banner.jpg";
+  await mkdir(join(root, "posts"), { recursive: true });
+  await writeFile(join(root, "posts/article.html"), articleHtml("/posts/article.html", {
+    image: externalImage, bannerSrc: externalImage
+  }));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/posts/article.html", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.ok(result.findings.some((finding) => finding.code === "article_image_off_origin"));
+});
+
+test("SEO audit rejects article pages without BlogPosting structured data", async (t) => {
+  const root = await fixture(t);
+  await mkdir(join(root, "posts"), { recursive: true });
+  await writeFile(join(root, "posts/article.html"), htmlPage("en", "/posts/article.html", new Map()));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/posts/article.html", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.ok(result.findings.some((finding) => finding.code === "article_schema_count_invalid"));
+});
+
+test("SEO audit reports a non-object JSON-LD root without throwing", async (t) => {
+  const root = await fixture(t);
+  const html = htmlPage("en", "/page.html", new Map()).replace(
+    "</head>", '<script type="application/ld+json">null</script></head>'
+  );
+  await writeFile(join(root, "page.html"), html);
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/page.html", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.ok(result.findings.some((finding) => finding.code === "jsonld_invalid"));
 });
 
 test("SEO audit rejects duplicate and off-origin sitemap locations", async (t) => {
