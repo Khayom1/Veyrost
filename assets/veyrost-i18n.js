@@ -502,4 +502,7 @@ Object.assign(tj, {
 Object.assign(ru, {"SOURCE LINK UNAVAILABLE":"Ссылка на источник недоступна"});
 Object.assign(tj, {"SOURCE LINK UNAVAILABLE":"Пайванди манбаъ дастрас нест"});
 
+Object.assign(ru, {"Close navigation":"Закрыть навигацию"});
+Object.assign(tj, {"Close navigation":"Пӯшидани паймоиш"});
+
 export const dictionaries = { en, ru, tj };

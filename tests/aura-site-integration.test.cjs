@@ -185,3 +185,11 @@ test("project cards validate repository URLs before creating external links", ()
   assert.doesNotMatch(site, /href="\$\{p\.url\}"/);
   assert.match(site, /data-layout-id="project-\$\{escapeHTML\(p\.id\)\}"/);
 });
+
+test("navigation accessible names follow open state and the selected locale", () => {
+  assert.match(site, /function navigationLabel\(open\)/);
+  assert.match(site, /navigationLabel\(false\)/);
+  assert.match(site, /navigationLabel\(open\)/);
+  assert.match(site, /navigationLabel\(Boolean\(mobile\?\.classList\.contains\("open"\)\)\)/);
+  assert.match(site, /el\.setAttribute\("aria-pressed",String\(active\)\)/);
+});

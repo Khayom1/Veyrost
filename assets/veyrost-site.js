@@ -20,7 +20,7 @@ const closeMobileMenu=({restoreFocus=false}={})=>{
   mobile?.classList.remove("open");
   mobile?.setAttribute("aria-hidden","true");
   menu?.setAttribute("aria-expanded","false");
-  menu?.setAttribute("aria-label","Open navigation");
+  menu?.setAttribute("aria-label",navigationLabel(false));
   if(restoreFocus&&wasOpen)menu?.focus();
 };
 menu?.addEventListener("click",(event)=>{
@@ -31,7 +31,7 @@ menu?.addEventListener("click",(event)=>{
   mobile?.classList.toggle("open",open);
   mobile?.setAttribute("aria-hidden",String(!open));
   menu.setAttribute("aria-expanded",String(open));
-  menu.setAttribute("aria-label",open?"Close navigation":"Open navigation");
+  menu.setAttribute("aria-label",navigationLabel(open));
 });
 $$("[data-close-menu]").forEach(link=>link.addEventListener("click",closeMobileMenu));
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeMobileMenu({restoreFocus:true})});
@@ -50,6 +50,11 @@ import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
 if(!dictionaries[language])language="en";
+function navigationLabel(open){
+  const key=open?"Close navigation":"Open navigation";
+  const dictionary=dictionaries[language]||dictionaries.en;
+  return dictionary[key]||key;
+}
 const translations={
  en:{move:"MOVE ITEMS",done:"FINISH EDIT",auraOn:"AURA ON",auraOff:"AURA OFF",testTitle:"BUTTON LAB",testState:"STATE: OFF",testCount:"COUNT: 0",testPing:"PING",testReset:"RESET",testActive:"STATE: ON",testPinged:"SIGNAL SENT",editHint:"Layout editing is active. Drag cards or categories to rearrange them.",saved:"Workspace arrangement saved.",menuRisk:"MENU DETACHED · SYSTEM RISK",repairMenu:"REPAIR MENU",menuRestored:"Menu button restored to its original position."},
  ru:{move:"ПЕРЕМЕСТИТЬ БЛОКИ",done:"ЗАВЕРШИТЬ РЕДАКТИРОВАНИЕ",auraOn:"AURA ВКЛ",auraOff:"AURA ВЫКЛ",testTitle:"ТЕСТ КНОПОК",testState:"СОСТОЯНИЕ: ВЫКЛ",testCount:"СЧЁТ: 0",testPing:"СИГНАЛ",testReset:"СБРОС",testActive:"СОСТОЯНИЕ: ВКЛ",testPinged:"СИГНАЛ ОТПРАВЛЕН",editHint:"Режим редактирования активен. Перетаскивайте карточки и категории.",saved:"Расположение сохранено.",menuRisk:"КНОПКА МЕНЮ СМЕЩЕНА · РИСК СИСТЕМЫ",repairMenu:"ВОССТАНОВИТЬ МЕНЮ",menuRestored:"Кнопка меню возвращена на исходное место."},
@@ -90,7 +95,7 @@ function translateDocument(){
       if(name==="aria-label")el.setAttribute(name,value);
     });
   });
-  $$("[data-lang]").forEach(el=>el.classList.toggle("active",el.dataset.lang===language));
+  $("[data-lang]").forEach(el=>{const active=el.dataset.lang===language;el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));});
   const pageTitle=document.querySelector("title");
   if(pageTitle){
     if(!pageTitle.dataset.i18nSource)pageTitle.dataset.i18nSource=pageTitle.textContent;
@@ -106,6 +111,7 @@ function translateDocument(){
 }
 function applyLanguage(){
   translateDocument();
+  menu?.setAttribute("aria-label",navigationLabel(Boolean(mobile?.classList.contains("open"))));
   const t=dictionaries[language]||dictionaries.en;
   const edit=$("#layout-toggle");
   if(edit)edit.textContent=edit.getAttribute("aria-pressed")==="true"?(translations[language]||translations.en).done:(translations[language]||translations.en).move;
