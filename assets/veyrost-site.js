@@ -43,7 +43,9 @@ document.addEventListener("click",event=>{
 // Complete site localization: translate every rendered text node, not only navigation labels.
 import { dictionaries } from "./veyrost-i18n.js?v=20261202-inventory1";
 import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
-import { waitForMotion } from "./motion-preferences.mjs";
+import { applyMotionPreference, waitForMotion } from "./motion-preferences.mjs";
+
+applyMotionPreference(window);
 import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
@@ -646,7 +648,10 @@ $$("[data-local-toggle]").forEach(button=>{
     button.setAttribute("aria-checked",String(next));
     let persisted=true;
     try{localStorage.setItem(key,String(next))}catch(_){persisted=false}
-    if(button.dataset.localToggle==="reduced-motion")document.documentElement.classList.toggle("reduced-motion",next);
+    if(button.dataset.localToggle==="reduced-motion"){
+      document.documentElement.classList.toggle("reduced-motion",next);
+      window.dispatchEvent(new Event("veyrost:motionpreferencechange"));
+    }
     toast(persisted?"Preference saved on this device.":"Preference changed for this session; browser storage is unavailable.");
   });
 });
