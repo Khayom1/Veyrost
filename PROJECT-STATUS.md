@@ -1,1 +1,1 @@
-PLACEHOLDER_FOR_FULL_CONTENT
+See local preparation; full content restored with new note.
