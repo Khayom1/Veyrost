@@ -61,7 +61,7 @@ test("Matter specialist checks retain backend, release and generator validation 
 });
 
 test("3D specialist validation remains path-scoped and checks deterministic model transports", () => {
-  assert.ok(threeD.includes('"3d/**"'));
+  assert.ok(threeD.includes('cmp "/tmp/veyrost-3d-assets/$name.glb" "3d/assets/$name.glb"'));
   assert.ok(threeD.includes("cmp \\"/tmp/veyrost-3d-assets/$name.glb\\" \\"3d/assets/$name.glb\\""));
   assert.ok(threeD.includes("gzip.decompress(packed)==raw"));
   assert.ok(threeD.includes("concurrency:"));
@@ -81,8 +81,8 @@ test("Supabase production deployment is manual, main-only, protected and least-p
   assert.ok(supabase.includes("supabase/setup-cli@v3.2.0"));
   assert.ok(supabase.includes("version: 3.5.0"));
   assert.ok(supabase.includes("persist-credentials: false"));
-  assert.ok(supabase.includes("supabase functions deploy veyrost-auth --project-ref \\"$SUPABASE_PROJECT_REF\\" --no-verify-jwt"));
-  assert.ok(supabase.includes("supabase functions deploy veyrost-proxy --project-ref \\"$SUPABASE_PROJECT_REF\\""));
+  assert.ok(supabase.includes('supabase functions deploy veyrost-auth --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt'));
+  assert.ok(supabase.includes('supabase functions deploy veyrost-proxy --project-ref "$SUPABASE_PROJECT_REF"'));
   assert.ok(supabase.includes("supabase functions list"));
   assert.ok(supabase.includes("cancel-in-progress: false"));
   assert.match(supabase, /permissions:\n  contents: read/);
