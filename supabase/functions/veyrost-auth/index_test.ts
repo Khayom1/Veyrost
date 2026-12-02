@@ -6,3 +6,28 @@ Deno.test("sign-up reports email confirmation without inventing a session",async
 Deno.test("invalid actions, weak passwords and unsupported methods are rejected",async()=>{const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"})});assertEquals((await h(new Request("https://edge.test",{method:"GET"}))).status,405);assertEquals((await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"admin",email:"a@b.co",password:"password123"})}))).status,400);assertEquals((await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"123"})}))).status,400);});
 Deno.test("missing Supabase environment fails closed",async()=>{const h=createAuthHandler({env:env()});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})}));assertEquals(r.status,503);});
 Deno.test("public auth endpoint has per-IP rate limit",async()=>{let clock=1000;const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),now:()=>clock,fetchImpl:async()=>Response.json({access_token:"x"})});const make=()=>new Request("https://edge.test",{method:"POST",headers:{"x-forwarded-for":"1.2.3.4","apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})});for(let i=0;i<8;i++)assertEquals((await h(make())).status,200);assertEquals((await h(make())).status,429);});
+
+Deno.test("oversized declared auth body is rejected before calling Supabase",async()=>{
+  let called=false;
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>{called=true;return Response.json({access_token:"x"});}});
+  const body=new ReadableStream<Uint8Array>({start(c){c.enqueue(new TextEncoder().encode('{"action":"sign_in"}'));c.close();}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon","content-length":"20000"},body}));
+  assertEquals(r.status,413);
+  assertEquals(called,false);
+});
+
+Deno.test("chunked auth body is stopped at the byte limit",async()=>{
+  let called=false,cancelled=false;
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>{called=true;return Response.json({access_token:"x"});}});
+  const body=new ReadableStream<Uint8Array>({start(c){c.enqueue(new Uint8Array(9000));c.enqueue(new Uint8Array(9000));},cancel(){cancelled=true;}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body}));
+  assertEquals(r.status,413);
+  assertEquals(called,false);
+  assertEquals(cancelled,true);
+});
+
+Deno.test("invalid UTF-8 auth bodies fail closed",async()=>{
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"})});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:new Uint8Array([0xc3,0x28])}));
+  assertEquals(r.status,400);
+});

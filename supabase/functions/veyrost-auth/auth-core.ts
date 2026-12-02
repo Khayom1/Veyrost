@@ -1,3 +1,5 @@
+import { readBoundedRequestBody } from "../_shared/request-body.ts";
+import { createWindowLimiter } from "../_shared/rate-limit.ts";
 type Env = { get(name:string):string|undefined };
 type Options = { env:Env; fetchImpl?:typeof fetch; now?:()=>number };
 function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});}
@@ -11,17 +13,20 @@ function cors(origin:string|null,env:Env):Record<string,string>{
   return {"access-control-allow-origin":!origin?"*":(!list.length?"*":(list.includes(origin)?origin:"null")),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }
 export function createAuthHandler(options:Options){
-  const fetchImpl=options.fetchImpl||fetch,now=options.now||Date.now,buckets=new Map<string,{start:number,count:number}>();
+  const fetchImpl=options.fetchImpl||fetch,now=options.now||Date.now;
+  const limiter=createWindowLimiter({windowMs:60_000,maxEntries:10_000});
   return async(req:Request):Promise<Response>=>{
     const origin=req.headers.get("origin"),ch=cors(origin,options.env);
     if(ch["access-control-allow-origin"]==="null")return json({error:"origin_not_allowed"},403,ch);
     if(req.method==="OPTIONS")return new Response("ok",{status:200,headers:ch});
     if(req.method!=="POST")return json({error:"method_not_allowed"},405,ch);
-    const ip=(req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim().slice(0,80),b=buckets.get(ip);
-    if(!b||now()-b.start>=60_000)buckets.set(ip,{start:now(),count:1});
-    else{b.count++;if(b.count>8)return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});}
-    let raw="";try{raw=await req.text();}catch{return json({error:"invalid_body"},400,ch);}
-    if(new TextEncoder().encode(raw).byteLength>16_384)return json({error:"request_too_large"},413,ch);
+    const ip=(req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim().slice(0,80);
+    const rate=limiter.consume(ip,now(),8);
+    if(rate==="limited")return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
+    if(rate==="capacity")return json({error:"rate_limit_capacity_reached"},503,{...ch,"retry-after":"60"});
+    const body=await readBoundedRequestBody(req,16_384);
+    if(!body.ok)return json({error:body.reason==="too_large"?"request_too_large":"invalid_body"},body.reason==="too_large"?413:400,ch);
+    const raw=body.text;
     let input:Record<string,unknown>;try{input=JSON.parse(raw);}catch{return json({error:"invalid_json"},400,ch);}
     const action=input?.action,email=typeof input?.email==="string"?input.email.trim().slice(0,254):"",password=typeof input?.password==="string"?input.password:"";
     if(!["sign_up","sign_in","refresh","sign_out"].includes(String(action)))return json({error:"unsupported_auth_action"},400,ch);
