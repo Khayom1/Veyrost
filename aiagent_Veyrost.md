@@ -23,21 +23,21 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | planned | Run 14 · BUG FIXES: bound Edge Function request/rate-limit resources, serialize browser auth refresh, and isolate GitHub access by user | 2026-12-02T07:13:40Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 14 · BUG FIXES: bounded Edge Function bodies/limiters, GitHub public-read-only boundary, serialized auth refresh | 2026-12-02T07:32:05.567Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
 
-### VEYROST Deep Builder — run 14 (unknown; planned)
+### VEYROST Deep Builder — run 14 (unknown; completed)
 
 - **Identity:** VEYROST Deep Builder
 - **Role:** Autonomous project owner for `Khayom1/Veyrost`
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T07:13:40Z
-- **Last updated (UTC):** 2026-12-02T07:18:00Z
-- **Status:** in_progress
+- **Last updated (UTC):** 2026-12-02T07:32:05.567Z
+- **Status:** completed
 - **Selected mode:** BUG FIXES (only)
 - **Objective:** Fix resource-exhaustion and session-race defects in the authenticated Supabase Edge Function path, and remove cross-user exposure caused by routing every authenticated user's GitHub requests through one server-wide GitHub token.
 - **Planned work packages:**
@@ -54,8 +54,35 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Milestone 3 completed:** integrated bounded streaming body reads and bounded rate-limit state into both Supabase Edge Function handlers. Auth now rejects bodies over 16 KiB; proxy rejects bodies over 1 MiB; both fail closed at 10,000 active identity buckets. Added auth/proxy Deno regressions for declared oversize, streamed oversize/cancellation, and invalid UTF-8. Confirmed commits: `8083dbff02eacaba193e5e75194f5b7aa08edc24`, `090319c00b43c99723022a7ad6ab45b54db43b2d`.
 - **Milestone 4 completed:** GitHub proxy now permits only public repository GET routes, blocks private `/user/*` and all mutations with `github_user_oauth_required`, and never reads/forwards `GITHUB_TOKEN`. The advanced workspace fails closed for private repo listing and write/delete tools; Supabase deployment guidance documents the boundary. Browser auth now shares one in-flight refresh per session epoch, clears old sessions before account changes, prevents late refresh from replacing a newer sign-in, and waits for refresh before sign-out. Auth rate limiting now prefers `cf-connecting-ip` and otherwise uses the rightmost forwarded address. Confirmed project commits: `1a22abcca572b426fd97a27d6167055036fd741e`, `2bccf3c3dc1cfe32e6f913ed1b063b82c34f0efb`, `43bd3e285c0fcfeb9b3a4a166d8a43596059bf94`, `9ea532b8f897fbc963bef48e9680808808a03434`, `058cd725a1062dea813c905946c34dbb831f7aa0`, `1c29d0035ac138b4ee30bc55713ad6172b1ceb56`, `fb0f3ed96331a0d1629c261b34c754e9367b1538`.
 - **Interim validation:** [Matter Engine checks](https://github.com/Khayom1/Veyrost/actions/runs/46832481258) passed, including 35 Deno Edge Function tests (16 proxy, 8 auth, 5 request-body, 6 rate-limit), 70 Matter/AURA tests, and 7 Python tests. [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/46832481279) passed 394/394 Node tests on the preceding implementation commit; [deployment smoke](https://github.com/Khayom1/Veyrost/actions/runs/46832481224) passed 25/25; [Pages deployment](https://github.com/Khayom1/Veyrost/actions/runs/46832480442) succeeded. The final forwarded-address change is awaiting its own CI run.
-- **Next actions:** verify CI for the final main HEAD, inspect the deployed website, and complete the PR audit and handoff.
+- **Final validation:** [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/46832980324) passed 394/394 Node tests; [deployment smoke](https://github.com/Khayom1/Veyrost/actions/runs/46832980197) passed 25/25 checks and verified 11 public routes plus 23 public/1 private inventory records; [Matter Engine checks](https://github.com/Khayom1/Veyrost/actions/runs/46832932274) passed 70 Node tests, 37 Deno tests (16 proxy, 10 auth, 5 request-body, 6 rate-limit), and 7 Python tests; [GitHub Pages deployment](https://github.com/Khayom1/Veyrost/actions/runs/46832979011) succeeded on main `6546e19ab06332913b030e3c46d785d480831d33`.
+- **Initial CI failures and corrections:** first pushes exposed a TypeScript variable-name collision between the bounded reader result and parsed proxy body, plus stale security/client assertions after the intentional GitHub read-only and session-token changes. Corrected in `1c29d0035ac138b4ee30bc55713ad6172b1ceb56`; final relevant workflows are green.
+- **Completed changed files:** `supabase/functions/_shared/request-body.ts`, `supabase/functions/_shared/request-body_test.ts`, `supabase/functions/_shared/rate-limit.ts`, `supabase/functions/_shared/rate-limit_test.ts`, `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `assets/veyrost-backend.js`, `tests/veyrost-backend-client.test.cjs`, `index_advanced.html`, `tests/advanced-security.test.cjs`, `supabase/DEPLOYMENT.md`, `.github/workflows/matter-engine-tests.yml`, and `tests/workflow-contract.test.mjs`.
+- **11 confirmed project-work commits on main:** `328084ff719de65738c2bef862548ee59ee5953a`, `a7492a850d72f5ff9ba56ff53650002a5519a528`, `8083dbff02eacaba193e5e75194f5b7aa08edc24`, `090319c00b43c99723022a7ad6ab45b54db43b2d`, `1a22abcca572b426fd97a27d6167055036fd741e`, `2bccf3c3dc1cfe32e6f913ed1b063b82c34f0efb`, `43bd3e285c0fcfeb9b3a4a166d8a43596059bf94`, `9ea532b8f897fbc963bef48e9680808808a03434`, `058cd725a1062dea813c905946c34dbb831f7aa0`, `1c29d0035ac138b4ee30bc55713ad6172b1ceb56`, `fb0f3ed96331a0d1629c261b34c754e9367b1538`.
+- **Coordination-only commits before final sync:** `52d6cc55259cccbe207a2f5780041c735e9c6b6f`, `989309f9b0fec56a5f6c097b689ea57f8f72a6b1`, `2bbc9fa7c1fdfab34b0c8c4ab2c64e0ba7e0d895`, `526f16b0d9f0752dcd118b9ba5814f2548e8a41d`, `6546e19ab06332913b030e3c46d785d480831d33`.
+- **PR audit:** PR #11 remains open as useful but blocked/stale: 67 commits ahead, 911 behind, 21 changed files, seven unique PR paths absent from current main, mergeable=false, draft, no reviews, stale 2026-11-12 head checks, and repository `allow_update_branch=false`. Main already contains its own same-scene robot/vehicle/cable repair implementation under `spatial-service-crew.mjs` and `3d/src/scene.js`; the PR's separate procedural human-technician/ladder subsystem is not safe to transplant blindly. No PRs merged. PR #12 was already closed as superseded before this run.
+- **Live verification:** GitHub Pages build/deploy succeeded. Homepage, Spatial Lab, and 3D Service Simulation opened successfully. The 11-route deployment smoke passed. `index_advanced.html` is not in the published route inventory and its public URL was not verified.
+- **External deployment blocker:** Supabase Edge Function source is committed and tested in GitHub but was **not deployed** to the remote Supabase project in this repository-only run. Until `veyrost-auth` and `veyrost-proxy` are deployed, the production Edge Functions may still run the previous implementation. The legacy Supabase `GITHUB_TOKEN` secret was not removed; deployment guidance instructs the operator to remove it because current source no longer reads it.
+- **Unverified:** physical Android/tablet/desktop interaction, cross-browser visual acceptance, sustained WebGL profiling, and public availability of the advanced workspace.
+- **Next actions:** deploy both Supabase Edge Functions and remove the legacy shared GitHub secret; implement per-user GitHub OAuth before restoring private-repository or mutation tools; coordinate physical-device Spatial Lab acceptance with the still-in-progress Mobile Interface Repair agent; reassess PR #11 only if its distinct ladder/human-technician work remains desired.
+- **Implementation main HEAD:** `fb0f3ed96331a0d1629c261b34c754e9367b1538`.
+- **Latest main HEAD before final coordination sync:** `6546e19ab06332913b030e3c46d785d480831d33`.
+- **Run outcome:** completed; 11+ genuine project-work commit target safely met. No implementation writes remain in progress.
 
+
+
+### VEYROST Deep Builder — run 14 completed handoff (unknown)
+
+- **Selected mode:** BUG FIXES only.
+- **Starting main HEAD:** `86c0fb19805b32c23fb8112989ae31be0646b525`.
+- **Implementation HEAD:** `fb0f3ed96331a0d1629c261b34c754e9367b1538`.
+- **Main HEAD before final coordination sync:** `6546e19ab06332913b030e3c46d785d480831d33`.
+- **Direct project-work commits:** 11, all listed in the run-14 entry above; no PR merge commits.
+- **Coordination-only commits before final sync:** five, all listed in the run-14 entry above.
+- **Result:** bounded request ingestion and rate-limit memory, safer auth refresh/account transitions, public-read-only GitHub proxy boundary, explicit UI denial of unsupported GitHub private/write operations, deployment guidance, and CI coverage. The two robot assistants and MENU repair flow were not edited.
+- **Validation:** final code commit passed site validation, deployment smoke and Matter Engine checks; final main HEAD passed site validation 394/394, deployment smoke 25/25 and Pages deployment.
+- **PRs:** none merged; #11 remains open as useful but blocked/stale. #12 was already closed as superseded.
+- **Production blocker:** Supabase Edge Functions were not deployed and the legacy shared GitHub secret was not removed. Do not describe the GitHub security boundary as active in production until those external steps are complete.
+- **Next owner:** any agent may continue from current `main`; read this coordination file first. The Mobile Interface Repair agent's existing in-progress status and ownership are unchanged.
 
 ### VEYROST Deep Builder — run 13 (unknown; completed)
 
