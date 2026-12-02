@@ -105,8 +105,9 @@ test("pause, resume, viewport resize and reduced-motion settings propagate to th
   assert.match(world, /this\._updateServiceCrew\(delta\)/);
 });
 
-test("repair progress and robot dialogue captions follow localized sequence stages", () => {
-  assert.match(world, /getDialogueCue\(snapshot\.stage, this\.language\)/);
+test("repair progress and robot dialogue captions follow the localized time-coded service sequence", () => {
+  assert.match(world, /getDialogueCueAtTime\(snapshot\.time, this\.language\)/);
+  assert.match(world, /cue\.id !== this\.serviceLastCue/);
   assert.match(world, /speakerAssistant/);
   assert.match(world, /speakerTechnician/);
   assert.match(world, /repairPaused/);

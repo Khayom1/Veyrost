@@ -10,7 +10,7 @@ test("3D service route is canonical, discoverable and independent of the Spatial
   assert.match(html, /rel="canonical" href="https:\/\/veyrost\.is-a\.dev\/3d\//);
   assert.match(html, /href="\.\.\/spatial\.html"/);
   assert.match(html, /href="\.\.\/index\.html"/);
-  assert.match(html, /src="\.\/src\/main\.js"/);
+  assert.match(html, /src="\.\/src\/main\.js(?:\?v=[^"]+)?"/);
   assert.match(html, /three@0\.180\.0/);
 });
 

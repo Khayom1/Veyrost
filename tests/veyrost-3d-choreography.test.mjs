@@ -25,7 +25,7 @@ test("both rigged robots hold the same moving MENU control during the tug-of-war
   assert.match(scene, /const tugging=detached&&t<14/);
   assert.match(scene, /Math\.sin\(tugProgress\*Math\.PI\*6\)\*\.12/);
   assert.match(scene, /tech\.ikTargets=detached\?/);
-  assert.match(scene, /if\(tugging\)\{\s*assistant\.ikTargets=\[/);
+  assert.match(scene, /if\(tugging\)\{\s*aimArm\(tech,tech\.limbs\[1\],menuRightTarget\);\s*assistant\.ikTargets=\[/);
   assert.match(scene, /aimArm\(assistant,assistant\.limbs\[0\]/);
   assert.match(scene, /aimArm\(assistant,assistant\.limbs\[1\]/);
   assert.match(scene, /button\.position\.copy\(menuCenter\)/);

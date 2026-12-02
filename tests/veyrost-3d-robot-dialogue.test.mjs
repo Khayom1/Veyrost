@@ -47,7 +47,7 @@ test("voiced dialogue is paced so speech synthesis is not cancelled by the next 
  const spoken=cueTimes.map(time=>getDialogueCueAtTime(time,"en")).filter(cue=>cue.speak);
  assert.equal(spoken.length,11);
  for(let index=1;index<spoken.length;index+=1){
-  assert.ok(spoken[index].at-spoken[index-1].at>=3.4);
+  assert.ok(spoken[index].at-spoken[index-1].at>=3.4-1e-9);
  }
  assert.equal(getDialogueCueAtTime(16,"en").speak,false);
  assert.equal(getDialogueCueAtTime(17.8,"en").speak,true);
