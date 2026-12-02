@@ -1,1 +1,1 @@
-$(cat /tmp/veyrost-i18n.js)
+PLACEHOLDER_FOR_LARGE_CONTENT
