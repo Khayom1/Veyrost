@@ -155,8 +155,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T04:41:29Z
-- **Last updated (UTC):** 2026-12-02T04:41:29Z
-- **Status:** planned
+- **Last updated (UTC):** 2026-12-02T04:51:26Z
+- **Status:** in_progress
 - **Selected mode:** PROJECT IMPROVEMENT (only)
 - **Objective:** Replace Spatial Lab's iframe-mediated repair presentation with an in-renderer service sequence that reuses the exact existing two rigged robot models, service vehicle, seven-cable choreography, and MENU repair concept from `3d/`; keep the standalone `/3d/` route and protected-control safety semantics.
 - **Planned work packages:**
@@ -170,7 +170,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Coordination note:** run 9 and run 10 entries are completed. Mobile Interface Repair's detailed run-11 entry says completed and its CI passed, while the registry row still says `in_progress`; this run preserves that row and does not claim its work. No other current active ownership is declared in the detailed run entries.
 - **PR audit at start:** PR #11 is useful but blocked/stale: 67 commits ahead / 839 behind, 21 changed files, draft, `mergeable=false`, no reviews and no current head checks; not safe to merge. PR #12 is a superseded/duplicate candidate: 28 commits ahead / 248 behind, all 19 changed paths now exist on main, draft, `mergeable=false`, no reviews and no current head checks. Exact tree equivalence is not established, so leave it open and do not merge or close it.
 - **Milestone 1 complete:** `3d/src/scene.js` now accepts an explicit `assetBaseUrl`, names the reusable service scene, and supports an optional non-DOM status sink. Direct main commit `0fb7ab1e89a9e7db92f4c7e56b5e9b80f3cdc4f2` is confirmed; CI results are not yet available.
-- **Next actions:** add the reusable lifecycle controller; enhance the existing rigged-robot choreography; integrate the controller into the Spatial Lab renderer; add tests and update project evidence; validate workflows and live routes.
+- **Milestone 2 complete:** the reusable scene now has a roof ladder that deploys/folds, both robots follow a 3D climb/exit path, and the two rigged robots share a moving MENU-control tug before the seven cable connections. Dialogue was aligned in EN/RU/TJ and a dedicated choreography regression suite was added. Confirmed commits: `0fb7ab1e89a9e7db92f4c7e56b5e9b80f3cdc4f2`, `691d939b1e62d05579e6733e79b8a6399edfe8fd`, `1a34e2b6cf1625d47746ca9b861c5aabe120d534`, `b38187308d88603fd571c01a83e871638d11430d`, `81a85f95a27a22c42febe952bebe4733b6716174`. Site validation, AURA, Matter and 3D workflows passed at `1a34e2b6`; the test-bearing `81a85f95` workflows are still running.
+- **Next actions:** add the reusable lifecycle controller; integrate it into the Spatial Lab renderer; add tests and update project evidence; validate workflows and live routes.
 
 ### Coordination bootstrap — ChatGPT setup assistant
 
