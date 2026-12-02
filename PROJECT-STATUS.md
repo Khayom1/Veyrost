@@ -146,3 +146,11 @@ A CI pass proves these automated checks passed. It does not prove the camera wor
 **Inspected:** index.html, aura-lab.html, matter-lab.html, spatial.html, aura-engine.mjs, matter-engine.js, spatial-bootstrap.mjs and related spatial/*.mjs, assets/veyrost-site.js (partial), PROJECT-STATUS.md, BUGS.md, recent commits.  
 **Findings:** No syntax errors (node --check passed on key modules). AURA test subset passed. No obvious missing local links or uncalled critical functions in the inspected engines. Recent AURA-003/004/005 fixes are present and regression-tested. Spatial/crew work remains owned by Deep Builder (CREW-04/06 evidence pending).  
 **Decision:** No source changes made this run due to high concurrent activity and absence of isolated, high-confidence defects outside active ownership. Physical-device acceptance remains the primary unverified gap.
+
+---
+
+## Site expander note (2026-12-02)
+
+**Agent:** VEYROST Site Expander  
+**Action:** Added an Engineering Principles section to company.html (six principles drawn from the repository README) and made the engineering-status link consistent in the footers of research.html, studio.html and contact.html.  
+**Decision:** Small, reversible content and navigation consistency improvement. No structural or interactive engine changes.
