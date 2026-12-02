@@ -71,6 +71,10 @@ export function validatePublishedPage(url, html, counts) {
     requireText('id="service-controls"');
     requireText('id="play"');
     requireText('id="reduced-motion"');
+    requireText('id="audio-toggle"');
+    requireText('aria-pressed="false"');
+    requireText('id="audio-status"');
+    requireText('id="dialogue-caption"');
     requireText("BACK TO SPATIAL LAB");
   } else if (pathname === "/person.html" || pathname === "/person-ru.html") {
     const canonical = `href="https://veyrost.is-a.dev${pathname}"`;

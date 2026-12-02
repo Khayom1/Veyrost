@@ -53,8 +53,8 @@ test("spatial route exposes device diagnostics and its manual check control", ()
 });
 
 test("3D service route publishes its accessible controls and return path", () => {
-  const html = page('THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" BACK TO SPATIAL LAB');
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/3d/", html, counts).length, 8);
+  const html = page('THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" BACK TO SPATIAL LAB');
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/3d/", html, counts).length, 12);
 });
 
 test("localized founder profiles retain canonical and reciprocal language links", () => {
@@ -181,7 +181,7 @@ test("full deployment verification covers every corporate page and the spatial e
     "/research.html": "<main>Research</main>",
     "/contact.html": "<main>Contact</main>",
     "/spatial.html": "DEVICE CHECK DEVICE READINESS RUN CHECKS",
-    "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" BACK TO SPATIAL LAB',
+    "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" BACK TO SPATIAL LAB',
     "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="x-default"',
     "/person-ru.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-ru.html" hreflang="en" hreflang="ru" hreflang="x-default"'
   };
