@@ -41,6 +41,18 @@ export function createServiceScene(T,loader,notice,options={}){
  const wheels=[];for(const x of [-1.05,1.05])for(const z of [-.83,.83]){const w=new T.Mesh(new T.CylinderGeometry(.38,.38,.2,24),dark);w.rotation.x=Math.PI/2;w.position.set(x,.48,z);w.castShadow=true;vehicleProxy.add(w);wheels.push(w)}
  function makeDoor(side){const pivot=new T.Group();pivot.position.set(side*1.15,1.55,side*.79);vehicleProxy.add(pivot);const d=new T.Mesh(new T.BoxGeometry(.85,1.05,.09),white);d.position.set(side*.42,-.12,0);d.castShadow=true;pivot.add(d);return pivot}
  const leftDoor=makeDoor(-1),rightDoor=makeDoor(1);
+ // A compact roof ladder deploys during crew exit and folds before departure.
+ const ladderPivot=new T.Group();ladderPivot.name="service-ladder-pivot";ladderPivot.userData.role="deployable-service-ladder";
+ ladderPivot.position.set(-.95,2.48,0);vehicle.add(ladderPivot);
+ const ladderRailMaterial=mat(0xd5a75c,.72,.28);
+ for(const side of [-1,1]){
+  const rail=new T.Mesh(new T.BoxGeometry(2.65,.07,.07),ladderRailMaterial);
+  rail.position.set(1.325,0,side*.18);rail.castShadow=true;ladderPivot.add(rail);
+ }
+ for(let rung=0;rung<9;rung++){
+  const step=new T.Mesh(new T.BoxGeometry(.065,.055,.38),dark);
+  step.position.set(.18+rung*.28,0,0);step.castShadow=true;ladderPivot.add(step);
+ }
  // Articulated procedural stand-in with pivots; replace by skinned Blender rigs for production.
  function makeRobot(color){
   const root=new T.Group();scene.add(root);const proxy=new T.Group();root.add(proxy);const shell=mat(color,.72,.24),joint=mat(0x242d3a,.75,.3),glow=mat(0x67e7f0,.35,.2);
@@ -213,16 +225,20 @@ function getHandWorld(actor,side){
  };
  function updatePose(t){
   const phase=(start,end)=>reducedMotion?(t>=end?1:0):smooth((t-start)/(end-start));
-  const approach=phase(0,3),doorsOut=phase(3,4),walk=phase(7,11),repair=phase(11,31),returnWalk=phase(35,40),board=phase(40,44),depart=phase(44,46);
+  const approach=phase(0,3),doorsOut=phase(3,4),exit=phase(4,7),walk=phase(7,11),repair=phase(11,31),returnWalk=phase(35,40),board=phase(40,44),depart=phase(44,46);
+  const ladderFold=phase(40,44),climb=reducedMotion?0:smooth((t-7)/1.7)*(1-smooth((t-8.7)/2.3));
+  ladderPivot.rotation.z=phase(4,7)*(1-ladderFold)*1.18;
   vehicle.position.x=-5+approach*1.5-depart*7;
   const doorL=vehicle.userData.leftDoor||leftDoor,doorR=vehicle.userData.rightDoor||rightDoor;
   doorL.rotation.y=-doorsOut*.95+phase(40,41)*.95;
   doorR.rotation.y=doorsOut*.95-phase(40,41)*.95;
   for(const [i,actor] of [[0,tech],[1,assistant]]){
    const startX=i===0?-4:-4.8,goalX=i===0?1.05:-1.2;
-   const out=clamp((walk-.0),0,1),back=returnWalk;
-   actor.root.position.set(startX+(goalX-startX)*out+(startX-goalX)*back,0,-2.0);
-   actor.root.position.x+=board*(i===0?-.3:.3);
+   const out=clamp(walk,0,1),back=returnWalk;
+   const x=startX+.38*exit+(goalX-(startX+.38))*out+(startX-goalX)*back+board*(i===0?-.3:.3);
+   const z=2.5-.35*exit-4.15*out+4.15*back+.35*board;
+   const climbOffset=climb*(i===0?1.22:.92);
+   actor.root.position.set(x,climbOffset,z);
    actor.root.rotation.y=repair>.05&&repair<.8?(i===0?-.18:.18):0;
    const gait=reducedMotion?0:(walk>0&&walk<1?Math.sin(t*9+i)*.55:returnWalk>0&&returnWalk<1?Math.sin(t*9+i)*.55:0);
    actor.limbs.forEach((l,j)=>{l.hip.rotation.x=(j===0?1:-1)*gait;l.knee.rotation.x=Math.max(0,-gait)*.8;l.shoulder.rotation.x=-gait*.45;l.elbow.rotation.z=i===0?-.35:.15});
@@ -236,7 +252,11 @@ function getHandWorld(actor,side){
    {side:"r",target:new T.Vector3(1.13,2.03,-2.35)}
   ]:[];
 
-  if(detached){mount.remove(button);scene.add(button);button.position.set(.85,2.05,-2.35);button.rotation.y=-.16}
+  const tugging=detached&&t<14;
+  const tugProgress=clamp((t-11)/3,0,1);
+  const tugOffset=tugging&&!reducedMotion?Math.sin(tugProgress*Math.PI*6)*.12:0;
+  const menuCenter=new T.Vector3(.85+tugOffset,2.05+(tugging?Math.sin(tugProgress*Math.PI*2)*.035:0),-2.35);
+  if(detached){mount.remove(button);scene.add(button);button.position.copy(menuCenter);button.rotation.y=-.16+(tugging?tugOffset*.35:0)}
   else{if(button.parent!==mount){scene.remove(button);mount.add(button)}button.position.set(0,0,0);button.rotation.set(0,0,0)}
   // Two-bone IK aims both technician hands at the detached MENU.
   function aimArm(actor,limb,target){
@@ -247,11 +267,18 @@ function getHandWorld(actor,side){
    limb.elbow.rotation.z=solution.elbow;
   }
   if(t>=11&&t<31){
-   const center=new T.Vector3(.85,2.05,-2.35);
+   const center=menuCenter;
    aimArm(tech,tech.limbs[0],center.clone().add(new T.Vector3(-.28,-.02,0)));
    aimArm(tech,tech.limbs[1],center.clone().add(new T.Vector3(.28,-.02,0)));
-  }
-  assistant.ikTargets=[];
+   if(tugging){
+    assistant.ikTargets=[
+     {side:"l",target:center.clone().add(new T.Vector3(-.28,-.02,0))},
+     {side:"r",target:center.clone().add(new T.Vector3(.28,-.02,0))}
+    ];
+    aimArm(assistant,assistant.limbs[0],assistant.ikTargets[0].target);
+    aimArm(assistant,assistant.limbs[1],assistant.ikTargets[1].target);
+   }else assistant.ikTargets=[];
+  }else assistant.ikTargets=[];
   for(let i=0;i<7;i++){
    const active=t>=14+i*1.8&&t<15.1+i*1.8;
    if(active){
