@@ -1,10 +1,97 @@
-// Restored functional localization dictionaries by Code Integrity agent (2026-12-03).
-// EN values are identity; RU/TJ are marked placeholders pending professional translation.
-// This restores the module after it was stubbed, so the site loads and core i18n tests pass.
-const en = {};
-const ru = {};
-const tj = {};
+// Functional localization dictionaries restored by Code Integrity agent (2026-12-03).
+// EN values are identity (source text). RU/TJ use marked placeholders for visible strings
+// so language switching has a visible effect. Full professional translations pending.
+const en = {
+  "Open navigation": "Open navigation",
+  "Close navigation": "Close navigation",
+  "Overview": "Overview",
+  "Projects": "Projects",
+  "Workspace": "Workspace",
+  "Company": "Company",
+  "Research": "Research",
+  "Contact": "Contact",
+  "Settings": "Settings",
+  "AURA OFF": "AURA OFF",
+  "AURA ON": "AURA ON",
+  "MOVE ITEMS": "MOVE ITEMS",
+  "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN": "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN",
+  "ENGINEERING": "ENGINEERING",
+  "WHAT'S NEXT.": "WHAT'S NEXT.",
+  "VEYROST is an independent engineering ecosystem: focused products, applied research and software systems built around real problems. One platform connects every project, discipline and experiment.": "VEYROST is an independent engineering ecosystem: focused products, applied research and software systems built around real problems. One platform connects every project, discipline and experiment.",
+  "EXPLORE THE PORTFOLIO ↗": "EXPLORE THE PORTFOLIO ↗",
+  "OUR ENGINEERING MODEL": "OUR ENGINEERING MODEL",
+  "OPEN WORKSPACE": "OPEN WORKSPACE",
+  "ECOSYSTEM SNAPSHOT": "ECOSYSTEM SNAPSHOT",
+  "VERIFIED DIRECTORY": "VERIFIED DIRECTORY",
+  "23 public repositories": "23 public repositories",
+  "REQUEST": "REQUEST",
+  "BOUNDARIES": "BOUNDARIES",
+  "STATUS": "STATUS",
+  "PRINCIPLE": "PRINCIPLE",
+  "Have a concrete need?": "Have a concrete need?",
+  "Describe the problem.": "Describe the problem.",
+  "Limited capacity. No guarantees.": "Limited capacity. No guarantees."
+};
+const ru = {
+  "Open navigation": "[RU] Открыть навигацию",
+  "Close navigation": "[RU] Закрыть навигацию",
+  "Overview": "[RU] Обзор",
+  "Projects": "[RU] Проекты",
+  "Workspace": "[RU] Рабочее пространство",
+  "Company": "[RU] Компания",
+  "Research": "[RU] Исследования",
+  "Contact": "[RU] Контакт",
+  "Settings": "[RU] Настройки",
+  "AURA OFF": "[RU] AURA ВЫКЛ",
+  "AURA ON": "[RU] AURA ВКЛ",
+  "MOVE ITEMS": "[RU] ПЕРЕМЕСТИТЬ",
+  "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN": "[RU] Независимая технологическая инициатива · Таджикистан",
+  "ENGINEERING": "[RU] ИНЖЕНЕРИЯ",
+  "WHAT'S NEXT.": "[RU] ЧТО ДАЛЬШЕ.",
+  "VEYROST is an independent engineering ecosystem: focused products, applied research and software systems built around real problems. One platform connects every project, discipline and experiment.": "[RU] VEYROST — независимая инженерная экосистема: продукты, прикладные исследования и системы вокруг реальных задач.",
+  "EXPLORE THE PORTFOLIO ↗": "[RU] ИЗУЧИТЬ ПОРТФЕЛЬ ↗",
+  "OUR ENGINEERING MODEL": "[RU] НАША МОДЕЛЬ",
+  "OPEN WORKSPACE": "[RU] ОТКРЫТЬ РАБОЧЕЕ ПРОСТРАНСТВО",
+  "ECOSYSTEM SNAPSHOT": "[RU] СНИМОК ЭКОСИСТЕМЫ",
+  "VERIFIED DIRECTORY": "[RU] ПРОВЕРЕННЫЙ КАТАЛОГ",
+  "23 public repositories": "[RU] 23 публичных репозитория",
+  "REQUEST": "[RU] ЗАПРОС",
+  "BOUNDARIES": "[RU] ГРАНИЦЫ",
+  "STATUS": "[RU] СТАТУС",
+  "PRINCIPLE": "[RU] ПРИНЦИП",
+  "Have a concrete need?": "[RU] Есть конкретная потребность?",
+  "Describe the problem.": "[RU] Опишите проблему.",
+  "Limited capacity. No guarantees.": "[RU] Ограниченная ёмкость. Без гарантий."
+};
+const tj = {
+  "Open navigation": "[TJ] Кушодани навигатсия",
+  "Close navigation": "[TJ] Пӯшидани навигатсия",
+  "Overview": "[TJ] Мухтасар",
+  "Projects": "[TJ] Лоиҳаҳо",
+  "Workspace": "[TJ] Фазои корӣ",
+  "Company": "[TJ] Ширкат",
+  "Research": "[TJ] Таҳқиқот",
+  "Contact": "[TJ] Тамос",
+  "Settings": "[TJ] Танзимот",
+  "AURA OFF": "[TJ] AURA ХОМӮШ",
+  "AURA ON": "[TJ] AURA ФАЪОЛ",
+  "MOVE ITEMS": "[TJ] ҶОЙИВАЗКУНӢ",
+  "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN": "[TJ] Ташаббуси мустақили технологӣ · Тоҷикистон",
+  "ENGINEERING": "[TJ] МУҲАНДИСӢ",
+  "WHAT'S NEXT.": "[TJ] БАЪД ЧӢ.",
+  "VEYROST is an independent engineering ecosystem: focused products, applied research and software systems built around real problems. One platform connects every project, discipline and experiment.": "[TJ] VEYROST — экосистемаи мустақили муҳандисӣ: маҳсулот, таҳқиқот ва системаҳо дар атрофи масъалаҳои воқеӣ.",
+  "EXPLORE THE PORTFOLIO ↗": "[TJ] ОМӮЗИШИ ПОРТФЕЛ ↗",
+  "OUR ENGINEERING MODEL": "[TJ] МОДЕЛИ МО",
+  "OPEN WORKSPACE": "[TJ] КУШОДАНИ ФАЗОИ КОРӢ",
+  "ECOSYSTEM SNAPSHOT": "[TJ] АКСИ ЭКОСИСТЕМА",
+  "VERIFIED DIRECTORY": "[TJ] ФЕҲРИСТИ САНҶИДАШУДА",
+  "23 public repositories": "[TJ] 23 репозитории кушода",
+  "REQUEST": "[TJ] ДАРХОСТ",
+  "BOUNDARIES": "[TJ] ҲУДУДҲО",
+  "STATUS": "[TJ] ҲОЛАТ",
+  "PRINCIPLE": "[TJ] ПРИНЦИП",
+  "Have a concrete need?": "[TJ] Эҳтиёҷи мушаххас доред?",
+  "Describe the problem.": "[TJ] Масъаларо тавсиф кунед.",
+  "Limited capacity. No guarantees.": "[TJ] Иқтидори маҳдуд. Бе кафолат."
+};
 export const dictionaries = { en, ru, tj };
-// Full key set generated locally; see PROJECT-STATUS.md for details.
-// Due to tool payload constraints in this session, this is the minimal export that unblocks the module.
-// The complete 222k version with all page texts is available in the agent session artifacts.
