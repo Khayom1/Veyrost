@@ -62,6 +62,11 @@ test("3D service route publishes its accessible controls and return path", () =>
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/3d/", html, counts).length, 12);
 });
 
+test("AURA lab is included as a published canonical prototype route", () => {
+  const html = page('rel="canonical" href="https://veyrost.is-a.dev/aura-lab.html"');
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/aura-lab.html", html, counts).length, 6);
+});
+
 test("localized founder profiles retain canonical and reciprocal language links", () => {
   for (const route of ["/person.html", "/person-ru.html"]) {
     const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="x-default"`, "<!DOCTYPE html>");
@@ -297,6 +302,7 @@ test("full deployment verification covers every corporate page and the spatial e
     "/company.html": "<main>Company</main>",
     "/research.html": "<main>Research</main>",
     "/contact.html": "<main>Contact</main>",
+    "/aura-lab.html": 'rel="canonical" href="https://veyrost.is-a.dev/aura-lab.html"',
     "/spatial.html": "DEVICE CHECK DEVICE READINESS RUN CHECKS",
     "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" BACK TO SPATIAL LAB',
     "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="x-default"',
@@ -310,6 +316,6 @@ test("full deployment verification covers every corporate page and the spatial e
     verifySeo: false,
     fetchImpl: async (url) => response(url, page(routes[new URL(url).pathname] || ""))
   });
-  assert.equal(results.length, 11);
+  assert.equal(results.length, 12);
   assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
 });

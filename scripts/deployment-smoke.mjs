@@ -76,6 +76,11 @@ export function validatePublishedPage(url, html, counts) {
     requireText('id="audio-status"');
     requireText('id="dialogue-caption"');
     requireText("BACK TO SPATIAL LAB");
+  } else if (pathname === "/aura-lab.html") {
+    requireText("<title>");
+    requireText('<meta name="description"');
+    requireText('rel="canonical"');
+    requireText('href="https://veyrost.is-a.dev/aura-lab.html"');
   } else if (pathname === "/person.html" || pathname === "/person-ru.html") {
     const canonical = `href="https://veyrost.is-a.dev${pathname}"`;
     requireText('rel="canonical"');
@@ -448,6 +453,7 @@ export async function verifySite({
     "/company.html",
     "/research.html",
     "/contact.html",
+    "/aura-lab.html",
     "/spatial.html",
     "/3d/",
     "/person.html",

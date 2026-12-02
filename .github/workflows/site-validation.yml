@@ -60,6 +60,9 @@ jobs:
       - name: Audit local HTML, CSS and fragment references
         run: node scripts/site-integrity.mjs
 
+      - name: Validate canonical and international hreflang signals
+        run: node scripts/seo-integrity.mjs
+
       - name: Verify Supabase release contract
         run: node scripts/supabase-release-check.mjs
 
