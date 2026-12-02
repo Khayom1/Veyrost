@@ -169,7 +169,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Starting main HEAD:** `331f2dcab6dbf9bc9e227427031c3603e8aeed08`
 - **Coordination note:** run 9 and run 10 entries are completed. Mobile Interface Repair's detailed run-11 entry says completed and its CI passed, while the registry row still says `in_progress`; this run preserves that row and does not claim its work. No other current active ownership is declared in the detailed run entries.
 - **PR audit at start:** PR #11 is useful but blocked/stale: 67 commits ahead / 839 behind, 21 changed files, draft, `mergeable=false`, no reviews and no current head checks; not safe to merge. PR #12 is a superseded/duplicate candidate: 28 commits ahead / 248 behind, all 19 changed paths now exist on main, draft, `mergeable=false`, no reviews and no current head checks. Exact tree equivalence is not established, so leave it open and do not merge or close it.
-- **Next actions:** complete the reusable asset factory and controller; integrate it into the Spatial Lab renderer; add tests and update project evidence; validate workflows and live routes; update this entry at each substantial milestone.
+- **Milestone 1 complete:** `3d/src/scene.js` now accepts an explicit `assetBaseUrl`, names the reusable service scene, and supports an optional non-DOM status sink. Direct main commit `0fb7ab1e89a9e7db92f4c7e56b5e9b80f3cdc4f2` is confirmed; CI results are not yet available.
+- **Next actions:** add the reusable lifecycle controller; enhance the existing rigged-robot choreography; integrate the controller into the Spatial Lab renderer; add tests and update project evidence; validate workflows and live routes.
 
 ### Coordination bootstrap — ChatGPT setup assistant
 
