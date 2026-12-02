@@ -1,5 +1,13 @@
 # VEYROST Project Status
 
+## Site Expander — 2026-12-03 (copy email)
+
+**Addition:** Copy-email button on the contact page email card.
+
+A small practical control that copies the public email address to the clipboard with brief visual feedback. Pure client-side, no external dependencies, matches existing button and link styling. Fits the useful-before-impressive principle.
+
+Conservative, reversible change. No other pages or engines modified.
+
 ## Site Expander — 2026-12-03
 
 **Addition:** Small Tajikistan origin clock on the homepage hero aside.
