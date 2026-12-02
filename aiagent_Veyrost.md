@@ -36,8 +36,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T07:13:40Z
-- **Last updated (UTC):** 2026-12-02T07:13:40Z
-- **Status:** planned
+- **Last updated (UTC):** 2026-12-02T07:18:00Z
+- **Status:** in_progress
 - **Selected mode:** BUG FIXES (only)
 - **Objective:** Fix resource-exhaustion and session-race defects in the authenticated Supabase Edge Function path, and remove cross-user exposure caused by routing every authenticated user's GitHub requests through one server-wide GitHub token.
 - **Planned work packages:**
@@ -49,7 +49,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Files/subsystems planned:** `supabase/functions/_shared/request-body.ts` (new), `supabase/functions/_shared/request-body_test.ts` (new), `supabase/functions/_shared/rate-limit.ts` (new), `supabase/functions/_shared/rate-limit_test.ts` (new), `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `assets/veyrost-backend.js`, `tests/veyrost-backend-client.test.cjs`, `index_advanced.html`, `tests/advanced-security.test.cjs`, `supabase/DEPLOYMENT.md`, and only workflow test wiring if required.
 - **Starting main HEAD:** `86c0fb19805b32c23fb8112989ae31be0646b525`
 - **Ownership boundary:** the coordination board records ChatGPT — Mobile Interface Repair as in progress on mobile visibility, viewport-safe Spatial Lab layout, and animation behavior. This run will not edit Spatial Lab, AURA, robot models, or mobile layout files. The auth/proxy/backend/advanced-workspace paths above are a separate subsystem.
-- **Next actions:** implement the shared bounded primitives, add adversarial tests, integrate them without changing the robot characters or MENU repair interaction, then validate and update this handoff after each major milestone.
+- **Milestone 1 completed:** added `supabase/functions/_shared/request-body.ts` and `request-body_test.ts`. The helper rejects oversized declared lengths before reading, enforces the byte cap while streaming, cancels oversized streams, and rejects invalid UTF-8. Confirmed commit: `328084ff719de65738c2bef862548ee59ee5953a`.
+- **Next actions:** add and integrate bounded rate-limit state, wire the body reader into both Edge Functions, then secure GitHub proxy scope and browser session refresh.
 
 
 ### VEYROST Deep Builder — run 13 (unknown; completed)
