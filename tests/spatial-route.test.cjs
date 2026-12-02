@@ -11,6 +11,7 @@ test("spatial workspace is an explicit standalone route with an exit path", () =
   assert.match(page, /href="studio\.html"/);
   assert.match(page, /id="reset-layout"/);
   assert.match(page, /id="aura-toggle"/);
+  assert.match(page, /id="service-simulation" href="3d\//);
 });
 
 test("spatial route mounts the existing engine without replacing corporate pages", () => {
