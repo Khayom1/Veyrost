@@ -12,6 +12,34 @@ Deno.test("rejects a missing or incorrect project publishable key",async()=>{
 });
 Deno.test("health works without external calls",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>{throw Error("unexpected");}});const r=await h(req({action:"health"}));assertEquals(r.status,200);assertEquals(await r.json(),{ok:true,authenticated:true,configured:{deepseek:false,siliconflow:false,github:false,google:false},capabilities:{github:"public-read-only",githubPrivateRepositories:false,githubWrites:false}});});
 Deno.test("DeepSeek secret is injected by server",async()=>{let init:RequestInit|undefined;const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),fetchImpl:async(_u,i)=>{init=i;return new Response("data: [DONE]",{headers:{"content-type":"text/event-stream"}});}});const r=await h(req({target:"https://api.deepseek.com/chat/completions",method:"POST",headers:{authorization:"Bearer attacker"},body:"{}"}));assertEquals(r.status,200);assertEquals(new Headers(init?.headers).get("authorization"),"Bearer server-secret");assertStringIncludes(r.headers.get("content-type")||"","text/event-stream");});
+Deno.test("proxy keeps the upstream timeout active while a streamed response body is pending",async()=>{
+  let signal:AbortSignal|undefined;
+  const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),upstreamTimeoutMs:15,fetchImpl:async(_url,init)=>{
+    signal=init?.signal as AbortSignal;
+    const body=new ReadableStream<Uint8Array>({start(controller){signal?.addEventListener("abort",()=>controller.error(new Error("upstream aborted")),{once:true});}});
+    return new Response(body,{headers:{"content-type":"text/event-stream"}});
+  }});
+  const r=await h(req({target:"https://api.deepseek.com/chat/completions",method:"POST",body:"{}"}));
+  assertEquals(r.status,200);
+  const reader=r.body!.getReader();
+  const pending=reader.read().then(()=>"resolved",()=>"rejected");
+  await new Promise(resolve=>setTimeout(resolve,40));
+  assertEquals(signal?.aborted,true);
+  const outcome=await Promise.race([pending,new Promise(resolve=>setTimeout(()=>resolve("still_pending"),40))]);
+  assertEquals(outcome,"rejected");
+});
+Deno.test("proxy aborts and cancels the upstream stream when the client disconnects",async()=>{
+  let signal:AbortSignal|undefined,upstreamCancelled=false;
+  const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),upstreamTimeoutMs:5_000,fetchImpl:async(_url,init)=>{
+    signal=init?.signal as AbortSignal;
+    const body=new ReadableStream<Uint8Array>({cancel(){upstreamCancelled=true;}});
+    return new Response(body,{headers:{"content-type":"text/event-stream"}});
+  }});
+  const r=await h(req({target:"https://api.deepseek.com/chat/completions",method:"POST",body:"{}"}));
+  await r.body!.cancel();
+  assertEquals(signal?.aborted,true);
+  assertEquals(upstreamCancelled,true);
+});
 Deno.test("GitHub proxy permits public repository reads without forwarding a shared token",async()=>{
   let seenUrl="",seenHeaders:Headers|undefined;
   const h=createProxyHandler({env:env({GITHUB_TOKEN:"legacy-server-token"}),fetchImpl:async(u,i)=>{seenUrl=String(u);seenHeaders=new Headers(i?.headers);return Response.json({public:true});}});
