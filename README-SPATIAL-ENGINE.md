@@ -13,28 +13,29 @@ AURA is integrated through `assets/veyrost-site.js`. It provides a conventional 
 
 **Public experimental route:** `spatial.html` mounts `SpatialWorldController` through `spatial-page.mjs`. The Workspace page links to this route explicitly; it does not replace the normal corporate website. The route connects AURA pinch-start/end, hand movement, hand-loss cancellation, and pause/resume to the spatial controller. Camera permission is requested only after the user activates AURA. This is an experimental browser feature, not an Android-certified release.
 
-## 3D Service Simulation — standalone and Spatial Lab repair route
+## 3D Service Simulation — standalone and same-scene Spatial Lab repair
 
-The service simulation remains available at https://veyrost.is-a.dev/3d/ and is also launched from the Spatial Lab protected-control repair action. The Spatial Lab opens it in an accessible same-origin iframe dialog; the same two rigged technical robots, service vehicle, seven-cable sequence and MENU reinstallation are reused. The original robot characters and the protected-control interaction are preserved.
+The standalone simulation remains available at https://veyrost.is-a.dev/3d/. Spatial Lab now reuses its exact scene factory, asset directory, two rigged robot characters, service vehicle, animation clips, seven-cable choreography and MENU repair interaction. The parent no longer creates an iframe: it mounts the service scene into the existing `SpatialWorldController` scene graph and renders it through the same WebGL renderer and camera. The two original robot characters and protected-control interaction are preserved.
 
-- 3d/src/sequence-contract.mjs owns a deterministic 46-second state machine: vehicle approach, door opening, technician exit, seven cable connections, MENU control reinstallation, boarding and departure.
-- 3d/assets/ contains two skinned 50-joint robot models and a service vehicle with independent left/right door hinges. Each robot has Idle, Walk, Repair and Board clips.
-- 3d/src/ik.mjs provides a bounded two-bone arm solver; unreachable targets are clamped and invalid inputs are rejected.
-- 3d/src/quality.mjs chooses a mobile-aware initial tier and changes quality only after sustained 30-frame performance windows.
-- 3d/src/i18n.mjs provides EN/RU/TJ labels and restores the site's saved language preference.
-- 3d/src/asset-loader.mjs bounds gzip and raw requests independently, enforces streaming and decoded byte limits, and propagates scene-disposal aborts.
-- service-bridge.mjs defines the versioned READY/COMPLETE/FAILED protocol shared by Spatial Lab and the embedded service route.
-- Reduced motion replaces continuous travel/cable interpolation with discrete stage changes. Space toggles playback, R resets, and all controls remain native keyboard-operable elements.
+- `3d/src/scene.js` accepts an explicit `assetBaseUrl`, so both routes use the same `/3d/assets/` files without copying models.
+- The existing service vehicle receives a procedural nine-rung roof ladder. The ladder deploys during crew exit and folds before departure; both rigged robots follow a bounded 3D climb, approach and return path.
+- At the start of the cable-repair stage, both robots hold the detached MENU control in a short coordinated tug-of-war. The seven connectors then engage individually, beginning at 14 seconds, while the original 46-second sequence contract remains unchanged.
+- `spatial-service-crew.mjs` owns the same-scene lifecycle: bounded asset readiness, explicit loading/running/paused/complete/failed states, pause/resume, cancellation, restart, responsive placement and disposal.
+- Spatial Lab loads Three.js `GLTFLoader` through an import map and dynamically imports the shared scene factory. Vehicle, technician and assistant assets are fetched from the same-origin `3d/assets/` directory.
+- The maintenance lock blocks panel manipulation during the sequence. The repair dialog exposes accessible progress and localized stage captions. Protected controls are restored only after the complete sequence and a successful repair preflight; cancellation, asset timeout or runtime failure leaves them detached.
+- The standalone `/3d/` route remains independent and retains the optional versioned bridge for its own embedded mode. Spatial Lab itself no longer depends on that bridge.
+- Reduced motion suppresses continuous ladder/climb/tug interpolation while preserving the staged repair sequence. The existing standalone keyboard controls, audio captions and opt-in audio behavior remain available.
 - The renderer pauses when the document is hidden, contains render-loop exceptions, handles WebGL context loss, aborts pending asset fetches and disposes scene resources on page exit.
 - Gzip transport is used when supported; the uncompressed GLB is the fallback. Both requests have a 12-second timeout, declared and streamed byte limits, and decoded-output bounds. Procedural robots remain visible if a rigged asset is unavailable or fails its contract.
 - The route does not request camera or microphone access and does not send diagnostics or interaction telemetry to a server. Quality and reduced-motion preferences are stored locally.
-- In embedded mode, the child announces READY, auto-starts only after all assets settle, and sends COMPLETE only after the 46-second sequence finishes. Spatial Lab validates the exact iframe source, same origin, ephemeral token, target and protocol version before restoring protected controls. Startup failure, runtime failure, cancel and the 30-second bootstrap timeout leave controls detached.
-- Three.js 0.180.0 is loaded from jsDelivr through an import map. If the CDN or WebGL is unavailable, the route displays a recovery message and links back to Spatial Lab.
+- Three.js 0.180.0 remains the standalone route's runtime; Spatial Lab uses Three.js 0.187.0 for its existing renderer and resolves the matching `three/addons/` modules through its import map.
 
-This route is still experimental. Automated source, asset, sequence and accessibility checks do not certify performance on every Android device or browser.
+This remains an experimental browser feature. Automated source, asset, sequence and accessibility checks do not certify performance on every Android device or browser.
+
 ## Experimental engine architecture
 
-- `spatial-world.mjs` — Three.js perspective scene, panel meshes, raycasting, and render loop.
+- `spatial-world.mjs` — Three.js perspective scene, panel meshes, raycasting, render loop and same-scene repair orchestration.
+- `spatial-service-crew.mjs` — bounded service-asset readiness and pause/resume/cancel/disposal lifecycle mounted into the parent scene.
 - `spatial-frame.mjs` — bounded physics deltas and a pause-aware simulation clock.
 - `spatial-bootstrap.mjs` / `spatial-fallback.mjs` — startup watchdog, accessible failure/retry UI, and late-load recovery.
 - `spatial-diagnostics.mjs` — local WebGL 2, secure-context, camera API, storage-access and reduced-motion readiness checks.
@@ -42,7 +43,7 @@ This route is still experimental. Automated source, asset, sequence and accessib
 - `spatial-depth-physics.mjs` — Z-axis separation and restitution impulses for overlapping X/Y projections.
 - `spatial-math.mjs` — screen/world mapping, panel layout and saved-layout validation.
 - `protected-control.mjs` — protected component state machine and repair lifecycle.
-- `service-bridge.mjs` — strict, versioned same-origin iframe message contract.
+- `service-bridge.mjs` — strict, versioned same-origin message contract retained for the standalone service route; Spatial Lab repair uses direct same-scene state.
 
 The physics combination is hybrid **2.5D**: Matter owns X/Y motion and a separate solver owns Z separation. It is not a general six-degree-of-freedom rigid-body engine.
 
@@ -73,19 +74,9 @@ These are source-level capabilities, not proof of Android device certification, 
 - Startup failure, module-load timeout and unavailable-engine messages use the selected language; the retry button and its accessible name are localized even when the page module fails before language initialization.
 - Startup failure disables both AURA and the pause control until the retry path confirms a successful engine start.
 - The Device Check disclosure reports WebGL 2, secure-context, camera API availability, local-storage access and reduced-motion preference without requesting camera permission or sending diagnostic data off-device.
-- The route includes reset, depth controls, repair action, and an explicit exit to Workspace.
-- The standalone service route has dedicated asset, sequence, IK, localization and runtime checks; physical Android acceptance remains pending. Physical Android camera/gesture acceptance, cross-browser checks and sustained-performance testing remain necessary before calling this production-ready.
-
-## Remaining same-scene Service Crew work
-
-The protected repair lifecycle now launches the existing robot simulation through a verified iframe bridge and restores controls only after sequence completion. The following work is still pending because the robot scene remains a separate renderer:
-
-- Move both rigged robots and the service vehicle into the Spatial Lab renderer.
-- Add physical ladder extraction, unfolding and robot climbing.
-- Add a same-scene tug-of-war with a held detached component.
-- Replace the iframe-level maintenance lock with a shared same-scene crew state machine.
-- Render cable reconnection directly in the Spatial Lab canvas.
-- Add localized character dialogue, emotion states and spatial audio.
+- The route includes reset, depth controls, a same-scene robot repair action, and an explicit exit to Workspace.
+- The repair action reuses the two rigged robots and service vehicle in the existing canvas, exposes progress and localized dialogue, and preserves the detached-control state on cancel or failure.
+- Physical Android/tablet acceptance, cross-browser checks, lighting review and sustained-performance testing remain necessary before calling this production-ready.
 
 ## Validation
 
@@ -94,6 +85,7 @@ Run on Node.js 22:
 ```sh
 node --check spatial-math.mjs
 node --check spatial-world.mjs
+node --check spatial-service-crew.mjs
 node --check service-bridge.mjs
 node --check 3d/src/asset-loader.mjs
 node --test tests/*.test.cjs tests/*.test.mjs
