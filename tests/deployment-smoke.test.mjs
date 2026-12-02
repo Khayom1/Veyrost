@@ -244,7 +244,8 @@ test("sitemap requires unique canonical same-origin routes and verifies publishe
 });
 
 test("sitemap rejects duplicate and off-origin locations", async () => {
-  const duplicate = '<urlset><url><loc>https://veyrost.is-a.dev/</loc></url><url><loc>https://veyrost.is-a.dev/</loc></url></urlset>';
+  const duplicatePaths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/aura-lab.html", "/"];
+  const duplicate = '<urlset>' + duplicatePaths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   await assert.rejects(checkPublishedSitemap({
     verifyPages: false,
     fetchImpl: async url => response(url, duplicate, 200, "application/xml")
@@ -257,7 +258,7 @@ test("sitemap rejects duplicate and off-origin locations", async () => {
 });
 
 test("robots.txt permits public crawling and points to the canonical sitemap", async () => {
-  const body = "User-agent: *\\nAllow: /\\nSitemap: https://veyrost.is-a.dev/sitemap.xml\\n";
+  const body = "User-agent: *\nAllow: /\nSitemap: https://veyrost.is-a.dev/sitemap.xml\n";
   const result = await checkPublishedRobots({
     fetchImpl: async url => response(url, body, 200, "text/plain; charset=utf-8")
   });
@@ -265,7 +266,7 @@ test("robots.txt permits public crawling and points to the canonical sitemap", a
 });
 
 test("robots.txt rejects a site-wide disallow and a missing sitemap directive", async () => {
-  const body = "User-agent: *\\nDisallow: /\\n";
+  const body = "User-agent: *\nDisallow: /\n";
   await assert.rejects(checkPublishedRobots({
     fetchImpl: async url => response(url, body, 200, "text/plain")
   }), /disallows the entire site/);
