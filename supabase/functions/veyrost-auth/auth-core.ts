@@ -31,9 +31,9 @@ export function createAuthHandler(options:Options){
     if(!requestBody.ok)return json({error:requestBody.reason==="too_large"?"request_too_large":"invalid_body"},requestBody.reason==="too_large"?413:400,ch);
     const raw=requestBody.text;
     let input:Record<string,unknown>;try{input=JSON.parse(raw);}catch{return json({error:"invalid_json"},400,ch);}
-    const action=input?.action,email=typeof input?.email==="string"?input.email.trim().slice(0,254):"",password=typeof input?.password==="string"?input.password:"";
+    const action=input?.action,email=typeof input?.email==="string"?input.email.trim():"",password=typeof input?.password==="string"?input.password:"";
     if(!["sign_up","sign_in","refresh","sign_out"].includes(String(action)))return json({error:"unsupported_auth_action"},400,ch);
-    if(!["refresh","sign_out"].includes(String(action))&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"invalid_email"},400,ch);
+    if(!["refresh","sign_out"].includes(String(action))&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return json({error:"invalid_email"},400,ch);
     if(!["refresh","sign_out"].includes(String(action))&&password.length<8)return json({error:"invalid_password"},400,ch);
     const base=(options.env.get("SUPABASE_URL")||"").replace(/\/+$/,""),key=publicKey(options.env);
     if(!base||!key)return json({error:"auth_service_not_configured"},503,ch);

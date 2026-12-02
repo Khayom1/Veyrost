@@ -2,6 +2,17 @@ function assertEquals(actual:unknown,expected:unknown,message="values differ"){i
 import { createAuthHandler } from "./auth-core.ts";
 const env=(v:Record<string,string>={})=>({get:(k:string)=>v[k]});
 Deno.test("sign-in calls Supabase Auth and returns session without password",async()=>{let url="",init:RequestInit|undefined;const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_PUBLISHABLE_KEY:"sb_publishable_public"}),fetchImpl:async(u,i)=>{url=String(u);init=i;return Response.json({access_token:"user.jwt",refresh_token:"refresh",expires_in:3600,token_type:"bearer",user:{id:"u1",email:"a@b.co",password:"never-return"}});}});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"content-type":"application/json","apikey":"sb_publishable_public"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})}));const data=await r.json();assertEquals(r.status,200);assertEquals(url,"https://project.supabase.co/auth/v1/token?grant_type=password");assertEquals(new Headers(init?.headers).get("apikey"),"sb_publishable_public");assertEquals(data.access_token,"user.jwt");assertEquals(data.publishable_key,"sb_publishable_public");assertEquals(JSON.stringify(data).includes("never-return"),false);});
+Deno.test("rejects an overlong email instead of silently truncating it before upstream auth",async()=>{
+  let called=false,receivedEmail="";
+  const email="a@"+"b".repeat(250)+".com";
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async(_url,init)=>{called=true;const body=JSON.parse(String(init?.body||"{}"));receivedEmail=String(body.email||"");return Response.json({access_token:"access.jwt",refresh_token:"refresh.jwt"});}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{"content-type":"application/json","apikey":"anon"},body:JSON.stringify({action:"sign_in",email,password:"password123"})}));
+  assertEquals(r.status,400);
+  assertEquals(await r.json(),{error:"invalid_email"});
+  assertEquals(called,false,"invalid overlong addresses must not be changed and forwarded to Supabase");
+  assertEquals(receivedEmail,"");
+});
+
 Deno.test("sign-up reports email confirmation without inventing a session",async()=>{const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({user:{id:"u1"}})});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"password123"})}));const data=await r.json();assertEquals(r.status,200);assertEquals(data.needs_email_confirmation,true);assertEquals(data.access_token,null);assertEquals(data.refresh_token,null);});
 Deno.test("sign-in and refresh reject successful upstream responses without a complete session",async()=>{
   for(const action of ["sign_in","refresh"]){
