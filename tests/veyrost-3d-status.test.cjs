@@ -25,8 +25,8 @@ test("project evidence inventory contains thirteen unique 3D simulation criteria
 });
 
 test("cable evidence criteria follow the shared seven-connector timing contract", () => {
-  assert.match(projectStatus, /CREW-06[^\\n]*WIRE_CONNECTIONS/);
-  assert.match(projectStatus, /SIM-03[^\\n]*WIRE_CONNECTIONS/);
+  assert.match(projectStatus, /CREW-06.*WIRE_CONNECTIONS/);
+  assert.match(projectStatus, /SIM-03.*WIRE_CONNECTIONS/);
 });
 
 test("Spatial Lab same-scene service integration has ten independently auditable criteria", () => {
