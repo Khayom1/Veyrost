@@ -29,6 +29,18 @@ export function validatePublishedPage(url, html, counts) {
   checks.push("HTML doctype");
   requireText("<html lang=");
 
+  const corporateRoutes = new Set(["/", "/index.html", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html"]);
+  if (corporateRoutes.has(pathname)) {
+    requireText("<title>");
+    requireText('<meta name="description"');
+    requireText('id="menu-toggle"');
+    requireText('id="mobile-nav"');
+    requireText('class="language-switch" role="group" aria-label="Interface language"');
+    requireText('data-lang="en" class="active" aria-pressed="true"');
+    requireText('data-lang="ru" aria-pressed="false"');
+    requireText('data-lang="tj" aria-pressed="false"');
+  }
+
   if (pathname === "/" || pathname === "/index.html") {
     requireText(`${counts.publicCount} public repositories`);
     requireText("VERIFIED DIRECTORY");
@@ -37,10 +49,16 @@ export function validatePublishedPage(url, html, counts) {
     requireText(`${counts.publicCount} PUBLIC + ${counts.privateCount} PRIVATE`);
     requireText('id="project-search"');
     requireText('id="project-grid"');
+    requireText('id="project-filter"');
+    requireText('<option value="All">All</option>');
+    requireText('<option value="Commerce">Commerce</option>');
   } else if (pathname === "/studio.html") {
     requireText('id="workspace-settings"');
     requireText("AI Security & Interaction");
     requireText("Private Systems");
+    requireText('data-local-toggle="reduced-motion"');
+  } else if (pathname === "/company.html" || pathname === "/research.html" || pathname === "/contact.html") {
+    requireText("<main");
   } else if (pathname === "/spatial.html") {
     requireText("DEVICE CHECK");
     requireText("DEVICE READINESS");
@@ -147,6 +165,9 @@ export async function verifySite({
     "/index.html",
     "/projects.html",
     "/studio.html",
+    "/company.html",
+    "/research.html",
+    "/contact.html",
     "/spatial.html",
     "/3d/",
     "/person.html",

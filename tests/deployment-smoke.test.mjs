@@ -4,11 +4,14 @@ import { readFile } from "node:fs/promises";
 import {
   checkPublishedRoute,
   getInventoryCounts,
-  validatePublishedPage
+  validatePublishedPage,
+  verifySite
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
-const page = (body, doctype = "<!doctype html>") => `${doctype}<html lang="en"><head></head><body>${body}</body></html>`;
+const corporateHead = '<title>Test</title><meta name="description" content="Test">';
+const corporateControls = '<button id="menu-toggle"></button><nav id="mobile-nav"></nav><div class="language-switch" role="group" aria-label="Interface language"><button data-lang="en" class="active" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button></div>';
+const page = (body, doctype = "<!doctype html>") => doctype + '<html lang="en"><head>' + corporateHead + '</head><body>' + corporateControls + body + '</body></html>';
 const response = (url, body, status = 200, contentType = "text/html; charset=utf-8") => ({
   ok: status >= 200 && status < 300,
   status,
@@ -32,12 +35,12 @@ test("homepage smoke check accepts the current public inventory", () => {
 });
 
 test("project directory smoke check validates counts and interactive search targets", () => {
-  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid"');
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 6);
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 17);
 });
 
 test("stale inventory snapshots fail instead of passing as a successful deployment", () => {
-  const html = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid"');
+  const html = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
   assert.throws(
     () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
     /missing expected marker "23 public repositories"/
@@ -154,4 +157,40 @@ test("published route check permits the canonical index.html to root redirect", 
   });
   assert.equal(result.path, "/index.html");
   assert.equal(result.finalUrl, finalUrl);
+});
+
+test("company, research and contact pages are covered by the published-site validator", () => {
+  for (const route of ["/company.html", "/research.html", "/contact.html"]) {
+    const checks = validatePublishedPage("https://veyrost.is-a.dev" + route, page("<main>Corporate content</main>"), counts);
+    assert.equal(checks.length, 11);
+  }
+});
+
+test("studio smoke check requires the reduced-motion preference control", () => {
+  const html = page('id="workspace-settings" AI Security & Interaction Private Systems data-local-toggle="reduced-motion"');
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/studio.html", html, counts).length, 14);
+});
+
+test("full deployment verification covers every corporate page and the spatial experiences", async () => {
+  const routes = {
+    "/": "23 public repositories VERIFIED DIRECTORY",
+    "/index.html": "23 public repositories VERIFIED DIRECTORY",
+    "/projects.html": '23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>',
+    "/studio.html": 'id="workspace-settings" AI Security & Interaction Private Systems data-local-toggle="reduced-motion"',
+    "/company.html": "<main>Company</main>",
+    "/research.html": "<main>Research</main>",
+    "/contact.html": "<main>Contact</main>",
+    "/spatial.html": "DEVICE CHECK DEVICE READINESS RUN CHECKS",
+    "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" BACK TO SPATIAL LAB',
+    "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="x-default"',
+    "/person-ru.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-ru.html" hreflang="en" hreflang="ru" hreflang="x-default"'
+  };
+  const results = await verifySite({
+    baseUrl: "https://veyrost.is-a.dev",
+    projects: Array.from({ length: 23 }, () => ({ visibility: "public" })).concat([{ visibility: "private" }]),
+    attempts: 1,
+    fetchImpl: async (url) => response(url, page(routes[new URL(url).pathname] || ""))
+  });
+  assert.equal(results.length, 11);
+  assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
 });
