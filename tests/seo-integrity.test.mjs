@@ -76,10 +76,10 @@ async function fixture(t) {
 test("published sitemap pages have exact self-canonicals and reciprocal locale annotations", async () => {
   const result = await auditSeo({ root: process.cwd() });
   assert.deepEqual(result.findings, []);
-  assert.equal(result.pageCount, 19);
-  assert.equal(result.localizedPageCount, 10);
-  assert.equal(result.articlePageCount, 8);
-  assert.equal(result.articleStructuredDataCount, 8);
+  assert.equal(result.pageCount, 23);
+  assert.equal(result.localizedPageCount, 14);
+  assert.equal(result.articlePageCount, 12);
+  assert.equal(result.articleStructuredDataCount, 12);
 });
 
 test("SEO audit accepts a complete reciprocal HTML and sitemap language set", async (t) => {
@@ -93,6 +93,28 @@ test("SEO audit accepts a complete reciprocal HTML and sitemap language set", as
   const result = await auditSeo({ root, requiredLocaleGroups: [{ en: PAIR.en, ru: PAIR.ru }] });
   assert.deepEqual(result.findings, []);
   assert.equal(result.localizedPageCount, 2);
+});
+
+test("SEO audit accepts a complete reciprocal English, Russian and Tajik language set", async (t) => {
+  const root = await fixture(t);
+  const group = { en: "/en.html", ru: "/ru.html", tg: "/tg.html" };
+  const alternates = new Map([
+    ["en", BASE + group.en],
+    ["ru", BASE + group.ru],
+    ["tg", BASE + group.tg],
+    ["x-default", BASE + group.en]
+  ]);
+  for (const language of ["en", "ru", "tg"]) {
+    await writeFile(join(root, language + ".html"), htmlPage(language, group[language], alternates));
+  }
+  await writeFile(join(root, "sitemap.xml"), sitemap([
+    sitemapEntry(group.en, alternates),
+    sitemapEntry(group.ru, alternates),
+    sitemapEntry(group.tg, alternates)
+  ]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [group] });
+  assert.deepEqual(result.findings, []);
+  assert.equal(result.localizedPageCount, 3);
 });
 
 test("SEO audit rejects missing self-canonical links", async (t) => {
