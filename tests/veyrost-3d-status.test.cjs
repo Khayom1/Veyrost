@@ -14,7 +14,7 @@ test("project evidence inventory contains twelve unique 3D simulation criteria",
 });
 
 test("project status distinguishes the standalone simulation from Spatial Lab integration", () => {
-  assert.match(report, /3D Service Simulation\s*\|\s*11\s*\|\s*11/);
+  assert.match(report, /3D Service Simulation\s*\|\s*12\s*\|\s*12/);
   assert.match(report, /not integrated into the Spatial Lab protected-control lifecycle/);
   assert.match(report, /94 \/ 112/);
 });
