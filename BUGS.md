@@ -22,7 +22,19 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-No defect has been marked confirmed by this initial registration. The code/runtime audit and reproduction work are pending. This is not a claim that the repository is bug-free.
+### PROXY-001 — CONFIRMED — non-default HTTPS port bypasses upstream host allowlist
+
+- **Affected route/component/file:** `POST /functions/v1/veyrost-proxy`; `supabase/functions/veyrost-proxy/proxy-core.ts`, `validHttps()` and subsequent upstream host dispatch.
+- **Environment:** Supabase Edge Function (Deno); authenticated request with valid project publishable key; any client. Physical-device/browser execution is not required for this server-side path and has not been performed.
+- **Exact reproduction:** send a valid authenticated proxy payload with `target: "https://api.deepseek.com:8443/chat/completions"`, `method: "POST"`, and a configured `DEEPSEEK_API_KEY`. The current validator accepts the URL because it checks HTTPS, credentials and hostname but not `URL.port`; host dispatch then accepts the hostname/path and invokes the upstream fetch on port 8443. The same gap affects the other allowlisted upstream hosts.
+- **Expected:** only the default HTTPS service port (443) is reachable through the fixed upstream allowlist; non-default ports must be rejected before any upstream request.
+- **Actual:** non-default HTTPS ports on an allowlisted hostname pass validation and are forwarded.
+- **Severity:** medium security-boundary bypass; broadens outbound access beyond the intended service origin.
+- **Root cause:** `validHttps()` does not reject a non-empty `URL.port`, while later allowlist checks compare only `URL.hostname` and `pathname`.
+- **Evidence:** current source at starting HEAD `7af31e3e14867836334febe0b903cdf71b3829d3`; deterministic source-path trace above. Regression test and runtime CI are pending.
+- **Fix commit/test:** pending.
+- **Next action:** reject non-default ports in the shared HTTPS validator; add tests for DeepSeek, SiliconFlow, GitHub, Google, Jina Reader and Jina URL Reader; assert no upstream fetch occurs.
+
 
 ## Run 1 — initial baseline
 
@@ -32,3 +44,14 @@ No defect has been marked confirmed by this initial registration. The code/runti
 - **Open PRs discovered:** PR #11 (draft, base main); full diff/review/check audit pending.
 - **Known unverified areas:** physical Android/iOS hardware; browser engines not available in this GitHub-only inspection; production Supabase Edge Function runtime may differ from source until deployment is verified.
 - **Next action:** inspect PR #11 and current source; record only reproducible defects with route/component/file, environment, reproduction, expected/actual behavior, severity, root cause, test and next action.
+
+## Run 2 — Bug Hunter
+
+- **Status:** in_progress
+- **Mode:** BUG FIXES only
+- **Start time (UTC):** 2026-12-02T09:25:44.236Z
+- **Starting main HEAD:** `7af31e3e14867836334febe0b903cdf71b3829d3`
+- **Open PRs:** none found at start.
+- **Ownership boundary:** proxy-core and proxy Deno tests only; Global Growth's active SEO/content files and Mobile Interface Repair's completed mobile/Spatial Lab files are excluded.
+- **Confirmed findings:** PROXY-001; source correction and regression validation pending.
+- **Next action:** fix the validator, add regression tests, run relevant CI, then update this entry with exact commit and checks.
