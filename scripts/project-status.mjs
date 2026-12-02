@@ -121,6 +121,7 @@ const checks = [
   ["SIM-09","3D Service Simulation","Renderer pauses on hidden page and handles WebGL context recovery","3d/src/main.js",/webglcontextlost[\s\S]*webglcontextrestored[\s\S]*visibilitychange/],
   ["SIM-10","3D Service Simulation","Asset lifecycle includes abort, byte limits, reduced motion and disposal","3d/src/scene.js",/AbortController[\s\S]*MAX_ASSET_BYTES[\s\S]*function setReducedMotion[\s\S]*function dispose/],
   ["SIM-11","3D Service Simulation","Read-only CI validates deterministic assets and all 3D tests",".github/workflows/veyrost-3d.yml",/permissions:[\s\S]*contents: read[\s\S]*node --test tests\/veyrost-3d-/],
+  ["SIM-12","3D Service Simulation","Playback waits for settled assets and compressed loading has a timeout","3d/src/main.js",/areAssetsSettled|summarizeAssetStates[\s\S]*playButton\.disabled = state\.running \|\| !assetsSettled/],
   // Test/acceptance: source checks that are part of the current CI pipeline.
   ["QA-01","Validation and release","AURA engine syntax validation in CI",".github/workflows/aura-engine-tests.yml",/node --check aura-engine\.mjs/],
   ["QA-02","Validation and release","Standalone AURA lab module syntax validation in CI",".github/workflows/aura-engine-tests.yml",/aura-lab\.html[\s\S]*node --check \/tmp\/aura-lab\.mjs/],

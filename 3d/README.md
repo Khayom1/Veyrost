@@ -42,6 +42,7 @@ The runtime:
 - validates the required rig bones, clips and door pivots before replacing procedural fallback meshes;
 - prefers gzip transport through DecompressionStream, then falls back to the raw GLB;
 - rejects compressed or decoded assets larger than 2 MB;
+- bounds the compressed fetch phase to 12 seconds and enables playback only after each asset has loaded or entered procedural fallback;
 - aborts in-flight fetches on disposal and ignores late loader callbacks;
 - keeps procedural models visible when a GLB contract is incomplete or a file cannot load.
 

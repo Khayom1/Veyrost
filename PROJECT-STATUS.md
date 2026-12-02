@@ -16,7 +16,7 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | AURA hand controller | 13 | 13 | 100.00% |
 | Main-site AURA integration | 8 | 8 | 100.00% |
 | 3D spatial engine source | 12 | 12 | 100.00% |
-| 3D Service Simulation | 11 | 11 | 100.00% |
+| 3D Service Simulation | 12 | 12 | 100.00% |
 | Depth-axis collision physics | 6 | 6 | 100.00% |
 | Interactive depth controls | 7 | 7 | 100.00% |
 | Spatial layout persistence | 4 | 4 | 100.00% |
@@ -27,9 +27,9 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Dialogue and spatial audio | 0 | 5 | 0.00% |
 | Engineering agent system | 0 | 3 | 0.00% |
 | Validation and release | 4 | 6 | 66.67% |
-| **Total** | **93** | **111** | **83.78%** |
+| **Total** | **94** | **112** | **83.93%** |
 
-- Implemented source criteria: **93 / 111**
+- Implemented source criteria: **94 / 112**
 - Pending criteria: **18 / 111**
 - Failed source criteria: **0**
 - Any later source edit must be validated again before merge.
@@ -46,7 +46,7 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 - EN/RU/TJ labels reuse the site's saved language preference.
 - Reduced-motion mode, keyboard shortcuts, accessible status/progress, 44 px touch targets and mobile safe-area spacing are implemented.
 - The renderer pauses on hidden pages, handles WebGL context loss, aborts pending asset fetches and disposes scene resources.
-- Procedural fallbacks remain available when a rigged asset is missing or fails its contract; gzip transport falls back to raw GLB.
+- Procedural fallbacks remain available when a rigged asset is missing or fails its contract; gzip transport falls back to raw GLB. Playback stays disabled until all three assets have loaded or entered fallback, and compressed requests have a 12-second timeout.
 - Read-only CI validates generated model bytes, GLB structure, sequence, IK, quality, localization, page semantics and runtime recovery.
 - This is a separate experimental route; it is not integrated into the Spatial Lab protected-control lifecycle and is not Android-certified.
 
