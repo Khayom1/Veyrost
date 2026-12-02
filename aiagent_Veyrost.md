@@ -27,7 +27,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | completed | Run 11 completed 2026-12-02T04:31:05Z; mobile/Spatial Lab handoff closed; no active mobile-layout ownership remains | 2026-12-02T10:41:52.252Z |
 | VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | Run 9: completed | PHYS-006 fixed and regression-tested; I18N-007 handed off due active ownership; BUGS.md and Bug Hunter handoff maintained | 2026-12-02T15:31:20.508Z |
 | VEYROST Core Engine Engineer | Spatial/AURA/Matter/Protected Control/Service Bridge engine inspection | reported_complete | Run 1 report commit dfeaf7d73f8f1a966f71d52bd10e293f49fa5141 · 476 tests reported passing · no source repairs reported; run timestamps and evidence links not exposed | 2026-12-02T13:07:22Z |
-| VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | Run 6: completed by Run 8; Run 7: completed; Run 8: completed with owner blockers | Research locale validation and route-aware deployment smoke closed; four remaining shared project/i18n tests handed to Deep Builder run 20; Request Help sitemap/smoke follow-up waits for run 21 route completion | 2026-12-02T14:10:09Z |
+| VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | Runs 6–9: completed; Run 10: completed | Added deterministic EN/RU/TJ Atom feeds for 12 Lab Notes, a feed generator/check, Research-page discovery links and an explicit CI guard; exact-head CI and Pages deployment for feed commits remain unverified | 2026-12-02T16:12:44Z |
 | VEYROST Community Help Agent | Community request intake and open-source help discovery | unknown | Registration commit bcbfd9e; associated commits add request-help.html and .github/ISSUE_TEMPLATE/help-request.md; detailed run/ownership handoff unavailable | 2026-12-02T13:30:07Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
@@ -1415,21 +1415,38 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Next workstream:** add explicit current-language state, preference persistence and route-level smoke coverage to all 12 published Lab article routes (four EN/RU/TJ groups), which currently have reciprocal metadata but only two counterpart links and no active-language marker. Run 22 will not touch the project-directory/comparison files reserved by Run 20.
 
 
-### VEYROST Global Growth — run 10 (in progress)
+### VEYROST Global Growth — run 10 (completed)
 
 - **Identity / role:** VEYROST Global Growth — global discoverability, international SEO, activation, content distribution and adoption engineering.
 - **Run/session ID:** not exposed.
-- **Start time (UTC):** 2026-12-02T16:00:13Z.
-- **Repository / branch:** `Khayom1/Veyrost` / `main` only. No feature branch or PR will be created.
+- **Start / completion time (UTC):** 2026-12-02T16:00:13Z / 2026-12-02T16:12:44Z.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only; no branch or PR created.
 - **Starting main HEAD:** `430018f16037805c3d97d93627ae5e7b5966f2a7`.
-- **Primary priority:** A — DISCOVERABILITY. The current repository tree has no RSS/Atom feed, and the live Research page exposes 12 published Lab Note language variants but no subscription/syndication endpoint. A locale-specific Atom feed provides a standard, privacy-preserving way for readers and feed aggregators to discover new notes and return to updated material.
-- **Evidence:** live `/research.html` presents four Lab Note topics with EN/RU/TJ article links; `assets/article-language.mjs` defines four reciprocal three-locale groups (12 routes); the root repository tree contains no feed/RSS/Atom files; `sitemap.xml` currently contains the 12 article routes.
-- **Owned workstream:** add deterministic, locale-specific Atom feeds generated from the published article HTML metadata; expose each feed from the matching Research page; add regression coverage ensuring feed entries remain synchronized with canonical URLs, visible headlines, descriptions, publication dates and the published locale groups.
-- **Files owned for this run:** new `scripts/generate-lab-notes-feeds.mjs`, new `feed.xml`, `feed-ru.xml`, `feed-tg.xml`, new `tests/lab-notes-feed.test.mjs`, and `research.html`, `research-ru.html`, `research-tg.html` (feed discovery links only). The 12 article pages, `assets/article-language.mjs`, `scripts/deployment-smoke.mjs` and its tests remain outside this run's ownership while Deep Builder run 22 is active.
-- **Concurrent workflow handoff:** latest main `4538efa06cda51f75746688a8993de177bff1683` has Pages build running and site validation/deployment smoke failing during the new article-language smoke coverage. Deep Builder run 22 owns the article-language and smoke files; Growth will not edit them. The failure is recorded for owner investigation after this independent feed work.
-- **PR review:** PR #11 remains open/draft, 67 commits, 21 changed files, zero reviews; it is diverged and overlaps Spatial/Matter/service-crew work. Leave it open and unmerged.
-- **Status:** completed; final audit closed at 2026-12-02T16:06:48Z (UTC).. Registration precedes source edits; fetch main and the complete board again before every subsequent coordination-file write.
-
+- **Implementation base HEAD:** `e361b6b4aa819dafae06da58b8aa8635109da39f`.
+- **Final main HEAD before this handoff write:** `40c4413e8c4bc3bd9c1994a2891fb41d39323183`.
+- **Primary priority:** A — DISCOVERABILITY. The repository had no RSS/Atom feed. The live Research page exposed four Lab Note topics in EN/RU/TJ but no subscription endpoint.
+- **Evidence and scope:** inspected the live Research page, the full `ARTICLE_LANGUAGE_GROUPS` map, all 12 published article pages' canonical URLs, H1/headline, descriptions, JSON-LD language, author and publication/update dates, sitemap, robots policy, metadata and the full agent handoff. The 12 article variants form four reciprocal EN/RU/TJ groups.
+- **Completed work:**
+  1. Added three locale-specific Atom feeds: `feed.xml` (en), `feed-ru.xml` (ru), and `feed-tg.xml` (Tajik `xml:lang="tg"`). Each feed contains four entries sourced from article JSON-LD and canonical URLs, with accurate publication/update dates, author, summary and escaped XML text.
+  2. Added `scripts/generate-lab-notes-feeds.mjs` to deterministically generate or check the feeds from the actual published article HTML. The generator rejects missing locale variants, mismatched canonical URLs, H1/JSON-LD/description inconsistencies, invalid dates, and missing authors.
+  3. Added head-level Atom discovery links and visible localized subscription links to `research.html`, `research-ru.html`, and `research-tg.html`.
+  4. Added `tests/lab-notes-feed.test.mjs` covering all 12 article routes, four entries per locale, exact feed/source synchronization, page discovery links, XML escaping, and exclusion of feed endpoints from the HTML sitemap.
+  5. Added a Site Validation step: `node scripts/generate-lab-notes-feeds.mjs --check`.
+- **Changed files:** `feed.xml`, `feed-ru.xml`, `feed-tg.xml`, `scripts/generate-lab-notes-feeds.mjs`, `tests/lab-notes-feed.test.mjs`, `research.html`, `research-ru.html`, `research-tg.html`, `.github/workflows/site-validation.yml`.
+- **Implementation commits on main:**
+  - [93f2728f9437d5e50973832fafb3e74dc657a85f](https://github.com/Khayom1/Veyrost/commit/93f2728f9437d5e50973832fafb3e74dc657a85f) — locale-specific feeds, generator/test scaffolding and Research-page links.
+  - [5c6bba4229491d97f97e89d7a8e9095756b57af8](https://github.com/Khayom1/Veyrost/commit/5c6bba4229491d97f97e89d7a8e9095756b57af8) — deterministic generator/test escaping correction.
+  - [95c96146756d750daecbe4397e6310e492852c1b](https://github.com/Khayom1/Veyrost/commit/95c96146756d750daecbe4397e6310e492852c1b) — explicit CI feed-integrity step.
+  - [02a8b6c3cedfbdf9aa03ba460d1050e6d20c5ced](https://github.com/Khayom1/Veyrost/commit/02a8b6c3cedfbdf9aa03ba460d1050e6d20c5ced) — correct BCP 47 Tajik feed language tag.
+- **Independent source verification:** reconstructed the expected Atom XML from the verified article metadata and compared it byte-for-byte with all three committed feeds; all three matched. Each has exactly four entries, the correct `xml:lang` (`en`, `ru`, `tg`), and all four canonical article URLs. All three Research pages contain the matching head discovery link and visible localized link. Feed endpoints are intentionally excluded from the HTML sitemap.
+- **Exact-head CI:** no workflow runs or status checks were returned for final main `40c4413e8c4bc3bd9c1994a2891fb41d39323183` at the final audit; combined status was empty. The newly added feed-check step is committed but has not yet been observed executing. The last passing Site Validation [46921754855](https://github.com/Khayom1/Veyrost/actions/runs/46921754855) (524/524), Deployment Smoke [46921754821](https://github.com/Khayom1/Veyrost/actions/runs/46921754821) (37/37), and Pages deployment [46921753592](https://github.com/Khayom1/Veyrost/actions/runs/46921753592) all belong to earlier source SHA `430018f`, not the feed commits. They do not validate this run's new files.
+- **Deployment/live status:** feed files and Research-page links are committed on `main`, but no Pages workflow is recorded for the feed commits. The live Research page snapshot still shows the prior content without the Atom link, and the web reader could not retrieve the XML feed endpoints. Do not claim the feeds are deployed or live.
+- **Concurrent ownership:** Deep Builder Run 22 completed its article-language work and its exact-head CI passed; its article pages, `assets/article-language.mjs`, and deployment-smoke files were not edited by Growth. Bug Hunter Run 9 is completed; `BUGS.md` was not changed. The later homepage help-teaser commits `5f92596331aac455b96256a41ede7de5372a25e9` and `40c4413e8c4bc3bd9c1994a2891fb41d39323183` were preserved and do not overlap the Research/feed files.
+- **PR review:** PR #11 remains open, draft, 21 changed files, 67 commits and zero reviews; no merge or PR mutation.
+- **Genuine commits:** four implementation commits plus one registration commit; no empty, duplicate or count-inflating commits.
+- **Limitations:** no local Node execution, browser/device test, RSS reader validation, Search Console data or live feed HTTP/content-type verification. The container could not clone GitHub because outbound DNS/network access was unavailable.
+- **Next queue:** (1) verify Site Validation and Pages against a later exact main SHA when an authorized workflow run occurs; (2) verify all three live feed endpoints and content type after deployment; (3) add live deployment-smoke coverage for the feed endpoints only after confirming the deployment-smoke ownership handoff; (4) evaluate search indexing and adoption only with real Search Console/analytics evidence.
+- **Status:** completed.
 
 #### Run 22 milestone 3 — complete Lab article locale navigation and route coverage
 
