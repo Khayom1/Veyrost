@@ -83,6 +83,7 @@ export class AuraController {
     this.startToken = 0;
     this.paused = false;
     this.stream = null;
+    this.trackEndListeners = [];
     this.landmarker = null;
     this.rafId = null;
     this.lastVideoTime = -1;
@@ -179,6 +180,20 @@ export class AuraController {
       }
 
       this.stream = stream;
+      for (const track of stream?.getTracks?.() ?? []) {
+        if (typeof track?.addEventListener !== "function") continue;
+        const onEnded = () => {
+          if (this.stream === stream && (this.active || this.starting)) {
+            void this.stop({ message: "Camera stream ended. Restart AURA to continue." });
+          }
+        };
+        track.addEventListener("ended", onEnded);
+        this.trackEndListeners.push({ track, onEnded });
+        if (track.readyState === "ended") {
+          await this.stop({ message: "Camera stream ended. Restart AURA to continue." });
+          return false;
+        }
+      }
       this.video.muted = true;
       this.video.playsInline = true;
       this.video.srcObject = stream;
@@ -281,9 +296,44 @@ export class AuraController {
     this.cursor.style.left = point.x + "px";
     this.cursor.style.top = point.y + "px";
     this.cursor.style.visibility = "visible";
-    try { this.onCursorMove({ ...point }); } catch (_) {}
 
-    const rawGesture = classifyHand(landmarks, AURA_CONFIG.pinchThreshold, this.lastGesture);
+    const rawGesture = classifyHand(
+      landmarks,
+      AURA_CONFIG.pinchThreshold,
+      this.paused ? "none" : this.lastGesture
+    );
+
+    if (this.paused) {
+      this.gestureCandidate = "none";
+      this.gestureCandidateFrames = 0;
+      this.lastPosition = point;
+      this.lastGesture = "none";
+      if (rawGesture === "open_palm") {
+        this.paused = false;
+        this._gesture("open_palm", { x: point.x, y: point.y });
+        this._gesture("resume");
+        this._gesture("cancel", { x: point.x, y: point.y });
+        this.lastGesture = "open_palm";
+      }
+      return;
+    }
+
+    if (rawGesture === "fist") {
+      if (this.lastGesture === "pinch") {
+        this._gesture("pinch-cancel", { x: point.x, y: point.y });
+      }
+      if (this.lastGesture !== "fist") {
+        this._gesture("fist", { x: point.x, y: point.y });
+      }
+      this.paused = true;
+      this._gesture("emergency-pause");
+      this.gestureCandidate = "none";
+      this.gestureCandidateFrames = 0;
+      this.lastPosition = point;
+      this.lastGesture = "none";
+      return;
+    }
+
     let gesture = rawGesture;
     if (rawGesture === "pinch" && this.lastGesture !== "pinch") {
       if (this.gestureCandidate === rawGesture) this.gestureCandidateFrames += 1;
@@ -309,27 +359,6 @@ export class AuraController {
     }
     if (gesture !== this.lastGesture) this._gesture(gesture, { x: point.x, y: point.y });
 
-    if (gesture === "fist") {
-      if (!this.paused) {
-        this.paused = true;
-        this._gesture("emergency-pause");
-      }
-      this.lastPosition = point;
-      this.lastGesture = gesture;
-      return;
-    }
-
-    if (this.paused) {
-      if (gesture === "open_palm") {
-        this.paused = false;
-        this._gesture("resume");
-      } else {
-        this.lastPosition = point;
-        this.lastGesture = gesture;
-        return;
-      }
-    }
-
     if (gesture === "open_palm" && this.lastGesture !== "open_palm") {
       this._gesture("cancel");
     } else if (gesture === "pinch" && this.lastGesture !== "pinch") {
@@ -339,10 +368,10 @@ export class AuraController {
       if (Math.abs(deltaY) > 0.7) this.window.scrollBy(0, -deltaY * AURA_CONFIG.scrollGain);
     }
 
+    try { this.onCursorMove({ ...point }); } catch (_) {}
     this.lastPosition = point;
     this.lastGesture = gesture;
   }
-
   _activateAt(x, y) {
     const element = this.document?.elementFromPoint(x, y);
     const target = element?.closest?.('button,a,[role="button"],input[type="button"],input[type="checkbox"],summary');
@@ -354,6 +383,9 @@ export class AuraController {
 
   async stop(options = {}) {
     const { notify = true, message = "Camera is off. Camera tracks released." } = options;
+    if (this.lastGesture === "pinch") {
+      this._gesture("pinch-cancel", this.lastPosition || {});
+    }
     this.startToken += 1;
     this.starting = false;
     this.active = false;
@@ -366,6 +398,11 @@ export class AuraController {
 
     try { this.landmarker?.close?.(); } catch (_) {}
     this.landmarker = null;
+
+    for (const { track, onEnded } of this.trackEndListeners) {
+      try { track.removeEventListener?.("ended", onEnded); } catch (_) {}
+    }
+    this.trackEndListeners = [];
 
     if (this.stream) {
       for (const track of this.stream.getTracks()) {

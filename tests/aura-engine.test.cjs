@@ -259,10 +259,14 @@ function createAuraLifecycleHarness(getUserMedia) {
     requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {}
   });
-  const track = {
+  const track = Object.assign(createEventTarget(), {
     stopped: false,
-    stop() { this.stopped = true; }
-  };
+    readyState: "live",
+    stop() {
+      this.stopped = true;
+      this.readyState = "ended";
+    }
+  });
   const stream = { getTracks: () => [track] };
   const video = {
     muted: false,
@@ -368,6 +372,133 @@ test("AURA prevents concurrent camera startup and still stops a successful sessi
   assert.equal(controller.active, false);
   assert.equal(harness.documentRef.listeners.get("visibilitychange").size, 0);
   assert.equal(harness.windowRef.listeners.get("pagehide").size, 0);
+});
+
+test("stopping AURA during an active pinch cancels the drag exactly once", async () => {
+  const { AuraController } = await apiPromise;
+  const events = [];
+  const controller = new AuraController({
+    video: { pause() {}, srcObject: null },
+    cursor: { style: {} },
+    windowRef: { removeEventListener() {}, cancelAnimationFrame() {} },
+    documentRef: null,
+    navigatorRef: {},
+    onGesture: (name, detail) => events.push({ name, detail })
+  });
+  controller.active = true;
+  controller.lastGesture = "pinch";
+  controller.lastPosition = { x: 37, y: 52 };
+
+  await controller.stop({ notify: false });
+  await controller.stop({ notify: false });
+
+  assert.deepEqual(events, [{ name: "pinch-cancel", detail: { x: 37, y: 52 } }]);
+  assert.equal(controller.lastGesture, "none");
+});
+
+test("emergency pause blocks pinch starts and drag callbacks until open-palm resume", async () => {
+  const { AuraController } = await apiPromise;
+  const events = [];
+  let cursorMoves = 0;
+  let activations = 0;
+  const controller = new AuraController({
+    video: {},
+    cursor: { style: {} },
+    windowRef: { innerWidth: 200, innerHeight: 100, scrollBy() {} },
+    documentRef: null,
+    navigatorRef: {},
+    onGesture: name => events.push(name),
+    onCursorMove: () => { cursorMoves += 1; }
+  });
+  controller.active = true;
+  controller.paused = true;
+  controller._activateAt = () => { activations += 1; };
+
+  const pinched = hand();
+  pinched[4] = { x: 0.51, y: 0.25 };
+  setFinger(pinched, 8, 6, true);
+  controller._consume({ landmarks: [pinched] });
+  controller._consume({ landmarks: [pinched] });
+
+  assert.equal(events.includes("pinch-start"), false);
+  assert.equal(cursorMoves, 0);
+  assert.equal(activations, 0);
+  assert.equal(controller.paused, true);
+
+  const openPalm = hand();
+  setFinger(openPalm, 8, 6, true);
+  setFinger(openPalm, 12, 10, true);
+  setFinger(openPalm, 16, 14, true);
+  setFinger(openPalm, 20, 18, true);
+  openPalm[4] = { x: 0.1, y: 0.1 };
+  controller._consume({ landmarks: [openPalm] });
+
+  assert.equal(controller.paused, false);
+  assert.ok(events.includes("resume"));
+  assert.equal(events.includes("pinch-start"), false);
+  assert.equal(cursorMoves, 0);
+
+  controller._consume({ landmarks: [openPalm] });
+  assert.equal(cursorMoves, 1);
+});
+
+test("AURA releases its camera and tracker when the media track ends", async () => {
+  const harness = createAuraLifecycleHarness();
+  const { AuraController } = await apiPromise;
+  const controller = new AuraController({
+    video: harness.video,
+    cursor: harness.cursor,
+    windowRef: harness.windowRef,
+    documentRef: harness.documentRef,
+    navigatorRef: harness.navigatorRef
+  });
+  const landmarker = { closed: false, close() { this.closed = true; } };
+  controller._createLandmarker = async () => landmarker;
+
+  assert.equal(await controller.start(), true);
+  assert.equal(harness.track.listeners.get("ended").size, 1);
+  harness.track.readyState = "ended";
+  harness.track.dispatch("ended");
+
+  assert.equal(controller.active, false);
+  assert.equal(controller.stream, null);
+  assert.equal(controller.landmarker, null);
+  assert.equal(landmarker.closed, true);
+  assert.equal(harness.track.stopped, true);
+  assert.equal(harness.track.listeners.get("ended").size, 0);
+  assert.equal(harness.video.srcObject, null);
+});
+
+test("AURA closes a late tracker when its media track ends during initialization", async () => {
+  const model = deferred();
+  const loading = deferred();
+  const harness = createAuraLifecycleHarness();
+  const { AuraController } = await apiPromise;
+  const controller = new AuraController({
+    video: harness.video,
+    cursor: harness.cursor,
+    windowRef: harness.windowRef,
+    documentRef: harness.documentRef,
+    navigatorRef: harness.navigatorRef
+  });
+  controller._createLandmarker = () => {
+    loading.resolve();
+    return model.promise;
+  };
+
+  const starting = controller.start();
+  await loading.promise;
+  harness.track.readyState = "ended";
+  harness.track.dispatch("ended");
+  const landmarker = { closed: false, close() { this.closed = true; } };
+  model.resolve(landmarker);
+
+  assert.equal(await starting, false);
+  assert.equal(harness.track.stopped, true);
+  assert.equal(harness.track.listeners.get("ended").size, 0);
+  assert.equal(landmarker.closed, true);
+  assert.equal(controller.active, false);
+  assert.equal(controller.stream, null);
 });
 
 test("AURA engine workflow validates direct pushes to main", () => {
