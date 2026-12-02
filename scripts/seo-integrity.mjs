@@ -5,10 +5,10 @@ import { pathToFileURL } from "node:url";
 const DEFAULT_BASE_URL = "https://veyrost.is-a.dev";
 const REQUIRED_LOCALE_GROUPS = [
   { en: "/person.html", ru: "/person-ru.html" },
-  { en: "/posts/counterfactual-adversarial-self-critique-prompt-en.html", ru: "/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html" },
-  { en: "/posts/three-phase-verification-prompt-en.html", ru: "/posts/trehfaznaya-verifikaciya-prompt-ru.html" },
-  { en: "/posts/chain-of-contradiction-prompt-technique-en.html", ru: "/posts/cepochka-protivorechiy-prompt-tehnika-ru.html" },
-  { en: "/posts/devils-advocate-prompt-ai-self-critique-en.html", ru: "/posts/prompt-advokat-dyavola-samokritika-ii-ru.html" }
+  { en: "/posts/counterfactual-adversarial-self-critique-prompt-en.html", ru: "/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html", tg: "/posts/counterfactual-adversarial-self-critique-prompt-tg.html" },
+  { en: "/posts/three-phase-verification-prompt-en.html", ru: "/posts/trehfaznaya-verifikaciya-prompt-ru.html", tg: "/posts/three-phase-verification-prompt-tg.html" },
+  { en: "/posts/chain-of-contradiction-prompt-technique-en.html", ru: "/posts/cepochka-protivorechiy-prompt-tehnika-ru.html", tg: "/posts/chain-of-contradiction-prompt-technique-tg.html" },
+  { en: "/posts/devils-advocate-prompt-ai-self-critique-en.html", ru: "/posts/prompt-advokat-dyavola-samokritika-ii-ru.html", tg: "/posts/devils-advocate-prompt-ai-self-critique-tg.html" }
 ];
 
 function parseAttributes(tag) {
@@ -429,14 +429,18 @@ export async function auditSeo({
   }
 
   for (const group of requiredLocaleGroups) {
-    const english = new URL(group.en, origin).toString();
-    const russian = new URL(group.ru, origin).toString();
-    const expected = new Map([
-      ["en", english],
-      ["ru", russian],
-      ["x-default", english]
-    ]);
-    for (const [language, loc] of [["en", english], ["ru", russian]]) {
+    const localized = Object.entries(group).filter(([language, path]) =>
+      language !== "x-default" && typeof path === "string" && path.length > 0
+    );
+    const englishPath = group.en;
+    if (!englishPath || !localized.some(([language]) => language === "en")) {
+      add("required_locale_english_missing", "sitemap.xml", "Each required locale group must define an English default page");
+      continue;
+    }
+    const english = new URL(englishPath, origin).toString();
+    const expected = new Map(localized.map(([language, path]) => [language, new URL(path, origin).toString()]));
+    expected.set("x-default", english);
+    for (const [language, loc] of localized) {
       const entry = byLoc.get(loc);
       if (!entry) {
         add("required_locale_page_missing", loc, "Required localized page is absent from the sitemap");
@@ -444,7 +448,7 @@ export async function auditSeo({
       }
       if (entry.page.lang !== language) add("required_locale_lang_mismatch", loc, "HTML lang must match the localized page");
       if (!mapsEqual(entry.alternates, expected)) {
-        add("required_locale_alternates_mismatch", loc, "Localized page must expose reciprocal en, ru and x-default links");
+        add("required_locale_alternates_mismatch", loc, "Localized page must expose reciprocal " + [...expected.keys()].join(", ") + " links");
       }
     }
   }
