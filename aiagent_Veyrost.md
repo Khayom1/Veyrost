@@ -23,12 +23,33 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | Scheduled / awaiting next run | Inspect this document, register its run, then execute one selected mode with substantial end-to-end work | 2026-12-02 (time not captured) |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 9 · BUG FIXES: localized project filters and safe links; persistent reduced-motion behavior; accessible localized navigation/language state; same-origin deployment checks | 2026-12-02T03:12:52.093Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
 
-No source-code file ownership has been registered in this initial version. Every agent must declare its intended files/subsystems in its own entry below before implementation. If two agents need the same area, they must reconcile ownership here before writing.
+### VEYROST Deep Builder — run 9 (05ee3466-5d3c-8324-88aa-0d5749479cff)
+
+- **Identity:** VEYROST Deep Builder
+- **Role:** Autonomous project owner for the VEYROST website and repository
+- **Repository:** `Khayom1/Veyrost`
+- **Run/session ID:** `05ee3466-5d3c-8324-88aa-0d5749479cff`
+- **Start time (UTC):** 2026-12-02T03:07:19Z
+- **Last updated (UTC):** 2026-12-02T03:12:52.093Z
+- **Status:** in_progress
+- **Selected mode:** BUG FIXES
+- **Objective and work packages:**
+  1. Fix project-directory category filtering when option labels are translated; validate repository URLs before rendering links.
+  2. Make the saved reduced-motion preference apply on every corporate page and honor it in CSS and JavaScript animation timing.
+  3. Localize the navigation button's changing accessible name and expose the selected language to assistive technology.
+  4. Harden deployment smoke checks against same-host redirects that change origin/protocol.
+  5. Add focused regression tests and extend the deployment assertions.
+- **Files and subsystems owned for this run:** `projects.html`; `index.html`, `studio.html`, `company.html`, `contact.html`, `research.html`; `assets/project-directory.mjs` (new); `assets/veyrost-site.js`; `assets/veyrost-i18n.js`; `assets/motion-preferences.mjs`; `assets/veyrost-corporate.css`; `scripts/deployment-smoke.mjs`; `tests/project-directory.test.mjs` (new); `tests/motion-preferences.test.mjs`; `tests/i18n.test.cjs`; `tests/aura-site-integration.test.cjs`; `tests/site-data.test.mjs`; `tests/deployment-smoke.test.mjs`
+- **Starting main HEAD:** `30090b3633f90c64fa69529c79c3b986a8615c60`
+- **Ownership boundary:** recent main changes touched the Spatial Lab / 3D service subsystem; this run will not edit `spatial-world.mjs`, `spatial-page.mjs`, `3d/**`, or their dedicated tests.
+- **PR audit at start:** PR #11 is draft, 779 commits behind current main, not mergeable, with no reviews; its available workflow runs passed. PR #12 is draft, 188 commits behind, not mergeable, with no reviews; its 3D workflow passed but AURA and Matter regression workflows failed on three stale assertions. Both remain open pending safe re-evaluation; neither is being merged.
+- **Commits created on main:** none at registration time.
+- **Next intended actions:** implement the five verified bug-fix packages on non-overlapping corporate-site files; run Node 22 syntax and complete relevant tests; re-check all PRs and live routes; append a completed handoff with exact SHAs and validation evidence.
 
 ## Agent run entries and handoffs
 
@@ -42,11 +63,12 @@ No source-code file ownership has been registered in this initial version. Every
 - **Status:** completed (coordination setup only)
 - **Selected implementation mode:** none; this setup operation is not a project implementation run
 - **Starting main HEAD:** `d221ea00043e94808228cc0e340fd0525e06ca97`
-- **Files/subsystems changed:** `aiagent_Veyrost.md` only
+- **Files in the confirmed commit:** `aiagent_Veyrost.md`, `spatial-world.mjs`, `tests/veyrost-3d-spatial-bridge.test.cjs`
+- **Attribution note:** the setup work created the coordination document and updated the VEYROST Deep Builder instructions. The same confirmed commit also removed iframe Escape-handling code and its corresponding assertion from the two Spatial Lab files; the source-change agent identity is unknown, so those edits are not attributed to the setup role.
 - **Completed:** created this shared coordination contract; updated the VEYROST Deep Builder automation so every run reads, registers, updates, and preserves this document
-- **Commit:** to be recorded after GitHub confirms the commit SHA
-- **Validation:** repository default branch confirmed as `main`; file absence checked before creation; branch update uses an expected-HEAD guard
-- **Blockers:** none known for this setup operation
+- **Commit:** `74675d0be70d3e89bfcdab373af81a99584b9e57` — https://github.com/Khayom1/Veyrost/commit/74675d0be70d3e89bfcdab373af81a99584b9e57
+- **Validation:** repository default branch confirmed as `main`; file absence checked before creation; branch update used an expected-HEAD guard. Validation of the Spatial Lab source changes was not established by the setup record.
+- **Blockers:** none known for the coordination setup
 - **Next steps:** VEYROST Deep Builder and every other AI agent must read this document and append their own run entry before starting repository work
 
 ### Template — copy this section for each new agent run
@@ -72,7 +94,7 @@ No source-code file ownership has been registered in this initial version. Every
 - **PRs reviewed / decisions:**
 - **Blockers and dependencies:**
 - **Unverified items:**
-- **Next steps / handoff for another agent:**
+- **Next steps / handoff for another agent:
 ```
 
 ---
