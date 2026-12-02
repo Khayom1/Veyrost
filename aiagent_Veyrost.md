@@ -23,39 +23,36 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | planned | Run 13 · PROJECT IMPROVEMENT: strengthen internal-link and deployed-asset integrity checks; reduce duplicate CI execution safely | 2026-12-02T06:14:28Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 13 · PROJECT IMPROVEMENT: local-reference integrity, deployed asset/SEO verification, and focused CI ownership | 2026-12-02T06:42:15Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
 
-### VEYROST Deep Builder — run 13 (unknown)
+### VEYROST Deep Builder — run 13 (unknown; completed)
 
 - **Identity:** VEYROST Deep Builder
 - **Role:** Autonomous project owner for `Khayom1/Veyrost`
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T06:14:28Z
-- **Last updated (UTC):** unknown
-- **Status:** in_progress
+- **Last updated (UTC):** 2026-12-02T06:42:15Z
+- **Status:** completed
 - **Selected mode:** PROJECT IMPROVEMENT (only)
-- **Objective:** Improve release confidence and CI efficiency without changing the existing VEYROST experience or its two robot characters / MENU repair interaction.
-- **Planned work packages:**
-  1. Add a dependency-free local-site integrity audit for internal links, fragments and first-party resources across published HTML.
-  2. Extend deployment smoke verification to check same-origin static assets, expected MIME types, the three shared 3D model transports, sitemap coverage and robots.txt.
-  3. Remove redundant full-suite execution from AURA and Matter specialist workflows while retaining the complete repository suite in site validation; scope specialist triggers to relevant paths and add bounded concurrency/timeouts.
-  4. Add workflow-contract and integrity regression tests; document the resulting validation boundaries.
-- **Files/subsystems planned:** `.github/workflows/site-validation.yml`, `.github/workflows/aura-engine-tests.yml`, `.github/workflows/matter-engine-tests.yml`, `.github/workflows/veyrost-3d.yml`, `scripts/site-integrity.mjs` (new), `scripts/deployment-smoke.mjs`, `tests/site-integrity.test.mjs` (new), `tests/deployment-smoke.test.mjs`, `tests/workflow-contract.test.mjs` (new), and CI documentation in `README.md`.
+- **Objective:** Improve release confidence and CI efficiency without changing the VEYROST experience or the two technical robots and MENU repair interaction.
+- **Files/subsystems:** `.github/workflows/site-validation.yml`, `.github/workflows/aura-engine-tests.yml`, `.github/workflows/matter-engine-tests.yml`, `.github/workflows/veyrost-3d.yml`, `.github/workflows/deployment-smoke.yml`, `README.md`, `scripts/site-integrity.mjs`, `scripts/deployment-smoke.mjs`, `scripts/project-status.mjs`, `tests/site-integrity.test.mjs`, `tests/deployment-smoke.test.mjs`, `tests/workflow-contract.test.mjs`, `tests/veyrost-3d-status.test.cjs`, and eight localized article pages under `posts/`.
 - **Starting main HEAD:** `3cf855db681d49122817ae32e6bdae846feeff6f`
-- **PR audit at start:** PR #11 is the only open PR. It is a 67-commit draft against main, 21 changed files, head `12e998701720b6766f553c187ae38bdbb9acadba`, base SHA `49db31cbf94839cd932520709d4a0928bb0b2e47`, `mergeable=false`, no reviews, and no current head status checks. Its two historical checks passed on 2026-11-12 and are stale. Repository metadata reports `allow_update_branch=false`; leave open and do not merge. PR #12 is already closed as superseded; no other open PRs were returned.
-- **Ownership boundary:** run 12 is completed. The Mobile Interface Repair run-11 handoff says completed, although its registry row still says `in_progress`; this run does not rewrite that agent's status or claim its source files. The planned scope is CI/deployment verification and static-site integrity, not Spatial Lab or 3D runtime implementation.
-- **Milestone update:** added `scripts/site-integrity.mjs` and `tests/site-integrity.test.mjs` in confirmed commits `b95b277ffcf6c465fc402521d692f869c2456a74` and `ff61ca2e877ec6cab6a11a52970d493b9e8a4f13`. The audit is designed to inspect HTML/CSS local references, HTML fragments and duplicate IDs without parsing JavaScript string content. It is not yet wired into CI and has not yet been executed by GitHub Actions.
-- **Inspection finding:** the repository's eight language-switch links across four EN/RU article pairs point to non-existent counterpart filenames. The exact target pages exist under their actual translated slugs; correction is planned in this run. No other missing local paths were found in the 22 HTML files during the initial path-only inspection; fragment/duplicate-ID validation remains unverified until the new audit runs.
-- **Confirmed commits so far:** `b5d645234f0b5fcaca831d8e5f41e1abbb79e333` (register run 13); `b95b277ffcf6c465fc402521d692f869c2456a74` (add site-integrity audit and tests); `ff61ca2e877ec6cab6a11a52970d493b9e8a4f13` (resolve audit paths from supplied root).
-- **Current main HEAD:** `ff61ca2e877ec6cab6a11a52970d493b9e8a4f13`
-- **Next actions:** correct the confirmed translation links, integrate the audit into CI, extend deployed-site asset/SEO verification, and reduce duplicate specialist workflow execution; run all relevant checks before marking complete.
+- **Completed:** local HTML/CSS reference and fragment audit; eight EN/RU article cross-link corrections; deployed first-party asset/MIME/redirect checks; raw and compressed GLB checks; canonical sitemap and robots validation; focused AURA/Matter push workflows; full Node suite ownership retained by site validation; workflow-contract and deployment regression tests; CI documentation.
+- **Final audit:** 152 local references across 22 HTML and two CSS files, with no missing files, missing fragments, or duplicate IDs. Deployment smoke confirmed 11 public routes, 23 public plus one private inventory records, 19 canonical sitemap locations, 17 published HTML pages, public crawler permission, and first-party asset delivery.
+- **Confirmed direct main commits:** 25 genuine commits. The complete chronological SHA list is recorded in the run-13 completed handoff below.
+- **Latest main HEAD:** `dd63f9c069be3fb97c3730b938e019b062f920e2`
+- **Validation:** site validation 388/388 tests; JavaScript syntax and sitemap XML checks passed; deployment verifier 25/25 tests; live deployment smoke passed. GitHub Pages build and deploy succeeded. See the workflow links in the completed handoff.
+- **PR decision:** PR #11 remains open as useful but blocked/stale; 67 commits ahead / 892 behind, 21 changed files, seven paths absent from main, `mergeable=false`, no reviews or head status checks, and repository Update Branch capability disabled. No PR was merged.
+- **Unverified/blockers:** physical Android/tablet/desktop interaction acceptance, cross-browser visual validation, and sustained WebGL performance remain unverified. Non-blocking CI warnings reported the Node 20 deprecation for `actions/checkout@v4` and `actions/setup-node@v4`, plus the Node `punycode` deprecation.
+- **Next steps:** preserve the two existing robot characters and repair interaction; perform physical-device and sustained-performance acceptance; review PR #11 only if its unique changes are still wanted; evaluate supported Node 24 action versions before changing workflow pins.
+- **Ownership status:** no active source-file ownership remains from run 13.
 
-### VEYROST Deep Builder — run 9 (05ee3466-5d3c-8324-88aa-0d5749479cff)
+Deep Builder — run 9 (05ee3466-5d3c-8324-88aa-0d5749479cff)
 
 - **Identity:** VEYROST Deep Builder
 - **Role:** Autonomous project owner for the VEYROST website and repository
@@ -369,3 +366,59 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **PRs:** #11 useful but stale/blocked; #12 superseded because all 19 paths are already on main. Neither merged or closed.
 - **Unverified:** real-device audio and installed voice availability; 13 pending criteria outside this feature; latest Pages workflow for verifier-only commits is queued/in progress, although the feature-bearing deployment and live route are confirmed.
 - **Next handoff:** preserve the current audio/dialogue implementation and the two existing technical robots; test on physical devices; continue remaining source-evidence items; review the two stale PRs independently.
+
+
+### VEYROST Deep Builder — run 13 completed handoff (unknown)
+
+- **Identity / role:** VEYROST Deep Builder; autonomous project owner for `Khayom1/Veyrost`
+- **Run/session ID:** unknown
+- **Start / completion (UTC):** 2026-12-02T06:14:28Z / 2026-12-02T06:42:15Z
+- **Selected mode:** PROJECT IMPROVEMENT (only)
+- **Starting / ending main HEAD:** `3cf855db681d49122817ae32e6bdae846feeff6f` → `dd63f9c069be3fb97c3730b938e019b062f920e2`
+- **Result:** 25 direct commits on `main`; the 11+ hard target and 15–25 productive-run target were safely met. No PR merge commits were included in this count.
+- **Completed work:**
+  1. Added a dependency-free `scripts/site-integrity.mjs` audit and focused tests. It checks local HTML/CSS references, HTML fragments, duplicate IDs, same-origin paths, and path traversal boundaries without scanning JavaScript string content.
+  2. Corrected eight language-switch links across four EN/RU article pairs to point at the real translated slugs.
+  3. Wired the local-reference audit into site validation. The final run reported 152 local references across 22 HTML and two CSS files, with no missing files, fragments, or duplicate IDs.
+  4. Expanded deployment smoke verification to check first-party asset responses and MIME types, same-origin redirect integrity, all six raw/compressed 3D model transports, canonical sitemap coverage, published HTML locations, and `robots.txt` crawler policy.
+  5. Reduced duplicate CI execution: site validation owns the full CommonJS/ES-module Node suite; AURA and Matter push runs are path-scoped and focused; 3D validation remains path-scoped. Pull-request checks remain enabled. Workflows use read-only permissions, concurrency cancellation, and bounded job timeouts.
+  6. Added workflow-contract tests and deployment verifier regression coverage, updated `README.md`, and reconciled the source-evidence test expectations.
+- **Changed files (21):** `.github/workflows/aura-engine-tests.yml`; `.github/workflows/matter-engine-tests.yml`; `.github/workflows/site-validation.yml`; `.github/workflows/veyrost-3d.yml`; `README.md`; `aiagent_Veyrost.md`; `posts/cepochka-protivorechiy-prompt-tehnika-ru.html`; `posts/chain-of-contradiction-prompt-technique-en.html`; `posts/counterfactual-adversarial-self-critique-prompt-en.html`; `posts/devils-advocate-prompt-ai-self-critique-en.html`; `posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html`; `posts/prompt-advokat-dyavola-samokritika-ii-ru.html`; `posts/three-phase-verification-prompt-en.html`; `posts/trehfaznaya-verifikaciya-prompt-ru.html`; `scripts/deployment-smoke.mjs`; `scripts/project-status.mjs`; `scripts/site-integrity.mjs`; `tests/deployment-smoke.test.mjs`; `tests/site-integrity.test.mjs`; `tests/veyrost-3d-status.test.cjs`; `tests/workflow-contract.test.mjs`.
+- **Direct commits on main (chronological; every SHA confirmed in the `main` history):**
+  1. [`b5d645234f0b5fcaca831d8e5f41e1abbb79e333`](https://github.com/Khayom1/Veyrost/commit/b5d645234f0b5fcaca831d8e5f41e1abbb79e333) — register run 13
+  2. [`b95b277ffcf6c465fc402521d692f869c2456a74`](https://github.com/Khayom1/Veyrost/commit/b95b277ffcf6c465fc402521d692f869c2456a74) — add local site integrity audit and tests
+  3. [`ff61ca2e877ec6cab6a11a52970d493b9e8a4f13`](https://github.com/Khayom1/Veyrost/commit/ff61ca2e877ec6cab6a11a52970d493b9e8a4f13) — resolve audit paths from supplied root
+  4. [`d51604fcc96cb225cb7695b5189390d5ea60abec`](https://github.com/Khayom1/Veyrost/commit/d51604fcc96cb225cb7695b5189390d5ea60abec) — record site-integrity milestone
+  5. [`da075804f793ff0bd1928072b2cf6615602d90e3`](https://github.com/Khayom1/Veyrost/commit/da075804f793ff0bd1928072b2cf6615602d90e3) — repair localized article cross-links
+  6. [`ce26673f821ff4db64746961c4f420455d700ed7`](https://github.com/Khayom1/Veyrost/commit/ce26673f821ff4db64746961c4f420455d700ed7) — retain inline stylesheet references
+  7. [`75e30b9f28572976e3f8179acb6dd6301b25e2a8`](https://github.com/Khayom1/Veyrost/commit/75e30b9f28572976e3f8179acb6dd6301b25e2a8) — enforce local-reference integrity in CI
+  8. [`e08962078dcb1f4d08887df17551c326668b60a0`](https://github.com/Khayom1/Veyrost/commit/e08962078dcb1f4d08887df17551c326668b60a0) — preserve valid fixture fragment targets
+  9. [`919ff8abced032adcadcb8d1bf397a4fa2386ff1`](https://github.com/Khayom1/Veyrost/commit/919ff8abced032adcadcb8d1bf397a4fa2386ff1) — wire local-reference audit into site validation
+  10. [`491f6de415aeec3a0b714a125d3fd061b8475d16`](https://github.com/Khayom1/Veyrost/commit/491f6de415aeec3a0b714a125d3fd061b8475d16) — correct canonical site-root links
+  11. [`4949f7371d060c4a3bf1051f8fea3b97dc35a8bf`](https://github.com/Khayom1/Veyrost/commit/4949f7371d060c4a3bf1051f8fea3b97dc35a8bf) — scope AURA specialist checks
+  12. [`3e1dd3cccd7a3b3c47ba2364132f306c9aacd499`](https://github.com/Khayom1/Veyrost/commit/3e1dd3cccd7a3b3c47ba2364132f306c9aacd499) — scope Matter and backend regression checks
+  13. [`aa0e1af9270c57c485f1bf105ee5b58298ff2f40`](https://github.com/Khayom1/Veyrost/commit/aa0e1af9270c57c485f1bf105ee5b58298ff2f40) — bound validation runtimes and cancel stale runs
+  14. [`5918e56031a26cc4371f29cc00a451d1088de521`](https://github.com/Khayom1/Veyrost/commit/5918e56031a26cc4371f29cc00a451d1088de521) — keep integrity fixture root fragment valid
+  15. [`c4d338ebf330f8ed12cf36e1ee46df851439847f`](https://github.com/Khayom1/Veyrost/commit/c4d338ebf330f8ed12cf36e1ee46df851439847f) — verify deployed first-party assets
+  16. [`ba6ec76a847f855715de67692d7f78035d9b4073`](https://github.com/Khayom1/Veyrost/commit/ba6ec76a847f855715de67692d7f78035d9b4073) — scope asset verification options to route checks
+  17. [`c465b648e544317d340d673eaaf952d9eb48841f`](https://github.com/Khayom1/Veyrost/commit/c465b648e544317d340d673eaaf952d9eb48841f) — close asset verifier option signatures
+  18. [`e5dfc83ab9a9b92112499ced22cf0cbe0b6ea658`](https://github.com/Khayom1/Veyrost/commit/e5dfc83ab9a9b92112499ced22cf0cbe0b6ea658) — simplify deployed asset checker options
+  19. [`84e25ee3d6157b68511ad544f5fbf4e2fb8c7191`](https://github.com/Khayom1/Veyrost/commit/84e25ee3d6157b68511ad544f5fbf4e2fb8c7191) — align release evidence with full-suite workflow
+  20. [`b6d575711fad88f72e769087b66d558657f09f74`](https://github.com/Khayom1/Veyrost/commit/b6d575711fad88f72e769087b66d558657f09f74) — verify sitemap and crawler policy
+  21. [`3330446a847bfa882bb683c4828e309bdbc88d18`](https://github.com/Khayom1/Veyrost/commit/3330446a847bfa882bb683c4828e309bdbc88d18) — test sitemap duplicates and robots cases
+  22. [`732b5696abcf79f458c3f3b8066851d6b021a0be`](https://github.com/Khayom1/Veyrost/commit/732b5696abcf79f458c3f3b8066851d6b021a0be) — assert full-suite ownership without regex ambiguity
+  23. [`5f65c2f1f7be509489aff8e83b7060605e6407b0`](https://github.com/Khayom1/Veyrost/commit/5f65c2f1f7be509489aff8e83b7060605e6407b0) — lock workflow ownership and safety contracts
+  24. [`7360af31fd9c77f601af96c54ee1a231c2767aa4`](https://github.com/Khayom1/Veyrost/commit/7360af31fd9c77f601af96c54ee1a231c2767aa4) — document validation and release gates
+  25. [`dd63f9c069be3fb97c3730b938e019b062f920e2`](https://github.com/Khayom1/Veyrost/commit/dd63f9c069be3fb97c3730b938e019b062f920e2) — prioritize crawler disallow diagnostics
+- **Validation (actual GitHub Actions results):**
+  - [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/46825793084): passed; 388/388 Node tests; JavaScript syntax checks passed; sitemap XML parsed; local-reference audit passed with 152 references across 22 HTML and two CSS files; source-evidence report 117/123 (95.12%), six pending, zero failed.
+  - [Deployment smoke](https://github.com/Khayom1/Veyrost/actions/runs/46825792852): passed; verifier tests 25/25; all 11 public routes returned HTTP 200; inventory 23 public + 1 private; sitemap contained 19 canonical locations and 17 published HTML pages were checked; `robots.txt` explicitly allowed crawling and declared the canonical sitemap; first-party asset and MIME/redirect checks passed, including seven assets on `/spatial.html` and eight on `/3d/`.
+  - [GitHub Pages build and deployment](https://github.com/Khayom1/Veyrost/actions/runs/46825791470): build, artifact upload, and deploy jobs succeeded.
+  - AURA, Matter and 3D specialist workflows were not triggered by this push because their path filters did not match the changed files. Their focused checks remain configured for relevant pushes and pull requests; the complete Node suite was run by site validation.
+  - Non-blocking warnings: Node.js 20 deprecation warnings for `actions/checkout@v4` and `actions/setup-node@v4` (the runner forced Node 24), and Node's `punycode` deprecation warning. No check failed.
+- **PR audit / decisions:**
+  - [PR #11](https://github.com/Khayom1/Veyrost/pull/11) — (b) useful but blocked/stale; draft, 67 commits ahead / 892 behind current main, 21 changed files, seven paths absent from main, mergeable=false, no reviews, no head status checks, and `allow_update_branch=false`. Left open; no safe synchronization or merge.
+  - No other open PRs were returned. No PRs were merged in this run.
+- **Live deployment verification:** Pages deployment succeeded. The live [homepage](https://veyrost.is-a.dev/) and [Spatial Lab](https://veyrost.is-a.dev/spatial.html) were opened and rendered. Deployment smoke independently verified all 11 canonical routes, first-party assets, sitemap and robots policy after deployment. The web crawler could not render XML/TXT directly, but the deployment verifier fetched and validated both endpoints successfully.
+- **Remaining blockers / unverified:** physical Android/tablet/desktop acceptance of camera/gesture and same-scene repair behavior; cross-browser visual testing; sustained WebGL performance; PR #11's unique changes have not been individually re-reviewed. The source-evidence checklist remains 117/123 with six pending criteria, including physical acceptance and unfinished engineering-agent criteria.
+- **Next handoff:** preserve the two existing technical robots and MENU repair interaction; complete physical-device acceptance; investigate supported Node 24 GitHub Action versions to remove deprecation warnings; review PR #11 only if its unique changes remain desired, porting individually verified changes rather than merging the stale branch.
