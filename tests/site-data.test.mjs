@@ -267,7 +267,7 @@ test("research page exposes all published Lab Notes in English, Russian and Taji
   ];
   assert.ok(research.includes('id="lab-notes"'));
   assert.match(research, /English, Russian and Tajik/);
-  assert.match(research, /class="lab-evidence-note"/);
+  assert.match(research, /class="[^"]*\blab-evidence-note\b[^"]*"/);
   for (const path of paths) {
     assert.ok(research.includes('href="' + path + '"'), "Research page is missing " + path);
     assert.ok(sitemap.includes("https://veyrost.is-a.dev/" + path), "Sitemap is missing " + path);
