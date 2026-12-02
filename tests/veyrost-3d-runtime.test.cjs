@@ -47,3 +47,10 @@ test("automatic quality changes only after complete frame-time windows", () => {
   assert.match(quality, /slowWindows >= 2/);
   assert.match(quality, /fastWindows >= 4/);
 });
+
+test("asset readiness gates playback and compressed requests have a bounded timeout", () => {
+  assert.match(main, /summarizeAssetStates/);
+  assert.match(main, /playButton\.disabled = state\.running \|\| !assetsSettled/);
+  assert.match(scene, /ASSET_LOAD_TIMEOUT_MS=12_000/);
+  assert.match(scene, /setTimeout\(\(\)=>controller\.abort\(\),ASSET_LOAD_TIMEOUT_MS\)/);
+});

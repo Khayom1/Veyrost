@@ -114,10 +114,12 @@ export function createServiceScene(T,loader,notice){
  }
  const ASSET_BASE="./assets/";
  const MAX_ASSET_BYTES=2_000_000;
+ const ASSET_LOAD_TIMEOUT_MS=12_000;
  async function loadGLBAsset(filename,onLoad,onError){
   const controller=new AbortController();assetControllers.add(controller);
-  let settled=false;
-  const finish=()=>{settled=true;assetControllers.delete(controller)};
+  let settled=false,rawStarted=false;
+  const timeoutId=setTimeout(()=>controller.abort(),ASSET_LOAD_TIMEOUT_MS);
+  const finish=()=>{settled=true;assetControllers.delete(controller);clearTimeout(timeoutId)};
   const success=gltf=>{
    if(settled){disposeGltf(gltf);return}
    finish();
@@ -131,7 +133,8 @@ export function createServiceScene(T,loader,notice){
    onError(error);
   };
   const loadRaw=()=>{
-   if(disposed||controller.signal.aborted||settled)return;
+   if(disposed||settled||rawStarted)return;
+   rawStarted=true;
    loader.load(ASSET_BASE+filename,success,undefined,fail);
   };
   try{
@@ -145,7 +148,7 @@ export function createServiceScene(T,loader,notice){
    if(data.byteLength>MAX_ASSET_BYTES)throw new Error("Decoded asset exceeds size limit");
    loader.parse(data,ASSET_BASE,success,()=>loadRaw());
   }catch(error){
-   if(disposed||controller.signal.aborted){finish();return}
+   if(disposed){finish();return}
    loadRaw();
   }
  }

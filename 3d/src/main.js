@@ -1,5 +1,6 @@
 import { createServiceScene } from "./scene.js";
 import { createQualityGovernor, QUALITY_MODES } from "./quality.mjs";
+import { summarizeAssetStates } from "./asset-state.mjs";
 import {
   applyServiceTranslations,
   readServiceLanguage,
@@ -119,27 +120,31 @@ function setReducedMotion(value, persist = true) {
 function refreshUi() {
   if (!world) return;
   const state = world.getSnapshot();
+  const assetSummary = summarizeAssetStates(state.assets);
+  const assetsSettled = assetSummary.settled;
   const label = contextLost
     ? translateService(language, "contextLost")
     : state.completed
     ? translateService(language, "complete")
     : state.running
       ? translateService(language, "stage." + state.stage)
-      : state.time > 0
-        ? translateService(language, "paused")
-        : translateService(language, "ready");
+      : !assetsSettled
+        ? translateService(language, "loadingAssets")
+        : state.time > 0
+          ? translateService(language, "paused")
+          : translateService(language, "ready");
   if (label !== lastStatus) {
     stateLabel.textContent = label;
     lastStatus = label;
   }
   progress.value = Math.round(state.progress * 100);
   progress.setAttribute("aria-valuetext", Math.round(state.progress * 100) + "%");
-  playButton.disabled = state.running;
+  playButton.disabled = state.running || !assetsSettled;
   pauseButton.disabled = !state.running;
   resetButton.disabled = false;
 
-  const loaded = Object.values(state.assets).filter(value => value === "loaded").length;
-  const fallback = Object.values(state.assets).filter(value => value === "fallback").length;
+  const loaded = assetSummary.loaded;
+  const fallback = assetSummary.fallback;
   if (fallback > 0) notice.textContent = translateService(language, "assetFallback");
   else if (loaded === 3) notice.textContent = translateService(language, "ready");
   else notice.textContent = translateService(language, "loadingAssets") + " · " + loaded + "/3";
