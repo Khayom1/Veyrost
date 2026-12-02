@@ -307,11 +307,11 @@ export async function checkPublishedRobots({
   if (!directives.some((item) => item.name === "user-agent" && item.value === "*")) {
     throw new Error("robots.txt is missing the wildcard user-agent group");
   }
-  if (!directives.some((item) => item.name === "allow" && item.value === "/")) {
-    throw new Error("robots.txt does not explicitly allow public crawling");
-  }
   if (directives.some((item) => item.name === "disallow" && item.value === "/")) {
     throw new Error("robots.txt disallows the entire site");
+  }
+  if (!directives.some((item) => item.name === "allow" && item.value === "/")) {
+    throw new Error("robots.txt does not explicitly allow public crawling");
   }
   const expectedSitemap = new URL("/sitemap.xml", origin).toString();
   if (!directives.some((item) => item.name === "sitemap" && item.value === expectedSitemap)) {

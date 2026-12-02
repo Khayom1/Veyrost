@@ -266,10 +266,14 @@ test("robots.txt permits public crawling and points to the canonical sitemap", a
 });
 
 test("robots.txt rejects a site-wide disallow and a missing sitemap directive", async () => {
-  const body = "User-agent: *\nDisallow: /\n";
+  const disallowed = "User-agent: *\nDisallow: /\n";
   await assert.rejects(checkPublishedRobots({
-    fetchImpl: async url => response(url, body, 200, "text/plain")
+    fetchImpl: async url => response(url, disallowed, 200, "text/plain")
   }), /disallows the entire site/);
+  const missingSitemap = "User-agent: *\nAllow: /\n";
+  await assert.rejects(checkPublishedRobots({
+    fetchImpl: async url => response(url, missingSitemap, 200, "text/plain")
+  }), /missing the canonical sitemap directive/);
 });
 
 test("company, research and contact pages are covered by the published-site validator", () => {
