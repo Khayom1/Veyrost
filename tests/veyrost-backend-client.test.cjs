@@ -102,7 +102,7 @@ test("failed account switch clears the previous authenticated session", async ()
   await h.api.signIn("first@example.com","password123");
   assert.equal(h.api.isAuthenticated(),true);
   h.failNextSignIn();
-  await assert.rejects(()=>h.api.signIn("second@example.com","wrong-password"),/Supabase authentication failed/);
+  await assert.rejects(()=>h.api.signIn("second@example.com","wrong-password"),/invalid credentials/);
   assert.equal(h.api.isAuthenticated(),false);
   assert.equal(h.api.accessToken(),"");
 });

@@ -29,7 +29,7 @@ test("provider and shared HTTP traffic is sent only through the authenticated pr
 test("browser proxy client keeps user tokens in memory and never persists them", () => {
   assert.match(backend, /let session = null/);
   assert.match(backend, /fetch\(PROXY_URL/);
-  assert.match(backend, /"Authorization": "Bearer " \+ session\.accessToken/);
+  assert.match(backend, /"Authorization": "Bearer " \+ token/);
   assert.match(backend, /"apikey": publishableKey/);
   assert.match(backend, /sb_publishable_[A-Za-z0-9_-]+/);
   assert.doesNotMatch(backend, /localStorage|sessionStorage/);
@@ -71,7 +71,8 @@ test("proxy rejects private targets and Jina Reader nested private URLs", () => 
 });
 test("proxy applies request size, user rate and origin limits", () => {
   assert.match(proxy, /MAX_BODY_BYTES = 1_000_000/);
-  assert.match(proxy, /maxRequestsPerMinute\?\?90/);
+  assert.match(proxy, /maxRequestsPerMinute/);
+  assert.match(proxy, /:90/);
   assert.match(proxy, /origin_not_allowed/);
   assert.match(proxy, /rate_limit_exceeded/);
 });

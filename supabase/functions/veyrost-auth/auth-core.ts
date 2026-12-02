@@ -24,9 +24,9 @@ export function createAuthHandler(options:Options){
     const rate=limiter.consume(ip,now(),8);
     if(rate==="limited")return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
     if(rate==="capacity")return json({error:"rate_limit_capacity_reached"},503,{...ch,"retry-after":"60"});
-    const body=await readBoundedRequestBody(req,16_384);
-    if(!body.ok)return json({error:body.reason==="too_large"?"request_too_large":"invalid_body"},body.reason==="too_large"?413:400,ch);
-    const raw=body.text;
+    const requestBody=await readBoundedRequestBody(req,16_384);
+    if(!requestBody.ok)return json({error:requestBody.reason==="too_large"?"request_too_large":"invalid_body"},requestBody.reason==="too_large"?413:400,ch);
+    const raw=requestBody.text;
     let input:Record<string,unknown>;try{input=JSON.parse(raw);}catch{return json({error:"invalid_json"},400,ch);}
     const action=input?.action,email=typeof input?.email==="string"?input.email.trim().slice(0,254):"",password=typeof input?.password==="string"?input.password:"";
     if(!["sign_up","sign_in","refresh","sign_out"].includes(String(action)))return json({error:"unsupported_auth_action"},400,ch);

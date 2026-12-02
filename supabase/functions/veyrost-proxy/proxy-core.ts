@@ -87,9 +87,9 @@ export function createProxyHandler(options:HandlerOptions) {
     const rate=limiter.consume(claims.sub,now(),limit);
     if(rate==="limited")return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
     if(rate==="capacity")return json({error:"rate_limit_capacity_reached"},503,{...ch,"retry-after":"60"});
-    const body=await readBoundedRequestBody(req,MAX_BODY_BYTES);
-    if(!body.ok)return json({error:body.reason==="too_large"?"request_too_large":"invalid_body"},body.reason==="too_large"?413:400,ch);
-    let input:Record<string,unknown>;try{input=JSON.parse(body.text);}catch{return json({error:"invalid_json"},400,ch);}
+    const requestBody=await readBoundedRequestBody(req,MAX_BODY_BYTES);
+    if(!requestBody.ok)return json({error:requestBody.reason==="too_large"?"request_too_large":"invalid_body"},requestBody.reason==="too_large"?413:400,ch);
+    let input:Record<string,unknown>;try{input=JSON.parse(requestBody.text);}catch{return json({error:"invalid_json"},400,ch);}
     if(!input||typeof input!=="object"||Array.isArray(input))return json({error:"invalid_payload"},400,ch);
     if(input.action==="health")return json({ok:true,authenticated:true,configured:{deepseek:!!options.env.get("DEEPSEEK_API_KEY"),siliconflow:!!options.env.get("SILICONFLOW_API_KEY"),github:false,google:!!options.env.get("GOOGLE_API_KEY")&&!!options.env.get("GOOGLE_CX")},capabilities:{github:"public-read-only",githubPrivateRepositories:false,githubWrites:false}},200,ch);
     const target=typeof input.target==="string"?validHttps(input.target):null;
