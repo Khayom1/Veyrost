@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const base = "https://veyrost.is-a.dev";
+const groups = [
+  {
+    en: "posts/counterfactual-adversarial-self-critique-prompt-en.html",
+    ru: "posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html",
+    tg: "posts/counterfactual-adversarial-self-critique-prompt-tg.html"
+  },
+  {
+    en: "posts/three-phase-verification-prompt-en.html",
+    ru: "posts/trehfaznaya-verifikaciya-prompt-ru.html",
+    tg: "posts/three-phase-verification-prompt-tg.html"
+  },
+  {
+    en: "posts/chain-of-contradiction-prompt-technique-en.html",
+    ru: "posts/cepochka-protivorechiy-prompt-tehnika-ru.html",
+    tg: "posts/chain-of-contradiction-prompt-technique-tg.html"
+  },
+  {
+    en: "posts/devils-advocate-prompt-ai-self-critique-en.html",
+    ru: "posts/prompt-advokat-dyavola-samokritika-ii-ru.html",
+    tg: "posts/devils-advocate-prompt-ai-self-critique-tg.html"
+  }
+];
+
+test("all Lab Notes have reciprocal EN/RU/TJ metadata and visible evidence limitations", async () => {
+  const sitemap = await readFile(new URL("../sitemap.xml", import.meta.url), "utf8");
+  for (const group of groups) {
+    const expectedAlternates = new Map([
+      ["en", base + "/" + group.en],
+      ["ru", base + "/" + group.ru],
+      ["tg", base + "/" + group.tg],
+      ["x-default", base + "/" + group.en]
+    ]);
+    for (const [language, path] of Object.entries(group)) {
+      const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
+      assert.match(html, new RegExp('<html lang="' + language + '">'), path + " language");
+      assert.match(html, /class="evidence-note"/, path + " evidence disclosure");
+      assert.match(html, /<pre><code>/, path + " reusable prompt");
+      assert.doesNotMatch(html, /Verified &amp; Published|Verified & Published/);
+      for (const [hreflang, href] of expectedAlternates) {
+        assert.ok(
+          html.includes('hreflang="' + hreflang + '" href="' + href + '"'),
+          path + " missing " + hreflang + " alternate"
+        );
+      }
+      assert.ok(sitemap.includes("<loc>" + base + "/" + path + "</loc>"), path + " sitemap location");
+      assert.ok(sitemap.includes('<xhtml:link rel="alternate" hreflang="tg" href="' + base + "/" + group.tg + '"/>'), path + " sitemap Tajik alternate");
+    }
+  }
+});
+
+test("Tajik Lab Notes use Tajik document language and link to both other versions", async () => {
+  for (const group of groups) {
+    const html = await readFile(new URL("../" + group.tg, import.meta.url), "utf8");
+    assert.match(html, /<html lang="tg">/);
+    assert.ok(html.includes('href="../' + group.en + '"'));
+    assert.ok(html.includes('href="../' + group.ru + '"'));
+    assert.match(html, /dateModified/);
+    assert.match(html, /"inLanguage":"tg"/);
+  }
+});
