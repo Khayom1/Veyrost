@@ -177,3 +177,11 @@ test("Escape closes an open navigation and restores focus to its trigger", () =>
   assert.ok(site.includes("if(restoreFocus&&wasOpen)menu?.focus();"));
   assert.ok(site.includes('if(event.key==="Escape")closeMobileMenu({restoreFocus:true})'));
 });
+
+test("project cards validate repository URLs before creating external links", () => {
+  assert.match(site, /getSafeRepositoryUrl\(p\.url\)/);
+  assert.match(site, /href="\$\{escapeHTML\(repositoryUrl\)\}"/);
+  assert.match(site, /rel="noopener noreferrer">SOURCE REPOSITORY/);
+  assert.doesNotMatch(site, /href="\$\{p\.url\}"/);
+  assert.match(site, /data-layout-id="project-\$\{escapeHTML\(p\.id\)\}"/);
+});

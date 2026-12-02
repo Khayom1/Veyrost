@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { filterProjects } from "../assets/project-directory.mjs";
+import { filterProjects, getSafeRepositoryUrl } from "../assets/project-directory.mjs";
 
 const projects = [
   {
@@ -72,5 +72,33 @@ test("project filter options retain canonical values while labels are translated
   ];
   for (const group of groups) {
     assert.ok(html.includes(`<option value="${group}">${group}</option>`), `missing stable option value for ${group}`);
+  }
+});
+
+test("repository links accept only canonical HTTPS GitHub paths for the portfolio owner", () => {
+  assert.equal(
+    getSafeRepositoryUrl("https://github.com/Khayom1/Veyrost"),
+    "https://github.com/Khayom1/Veyrost"
+  );
+  assert.equal(
+    getSafeRepositoryUrl("https://github.com/Khayom1/Veyrost/"),
+    "https://github.com/Khayom1/Veyrost"
+  );
+
+  for (const value of [
+    null,
+    "",
+    "javascript:alert(1)",
+    "http://github.com/Khayom1/Veyrost",
+    "https://github.com.evil.example/Khayom1/Veyrost",
+    "https://github.com:444/Khayom1/Veyrost",
+    "https://user@github.com/Khayom1/Veyrost",
+    "https://github.com/Khayom1/Veyrost?redirect=example.com",
+    "https://github.com/Khayom1/Veyrost#section",
+    "https://github.com/another-owner/Veyrost",
+    "https://github.com/Khayom1/Veyrost/extra",
+    "//github.com/Khayom1/Veyrost"
+  ]) {
+    assert.equal(getSafeRepositoryUrl(value), null, String(value));
   }
 });

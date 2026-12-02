@@ -499,4 +499,7 @@ Object.assign(tj, {
   "Open the 3D service crew simulation":"Кушодани симулятсияи сеченакаи дастаи техникӣ"
 });
 
+Object.assign(ru, {"SOURCE LINK UNAVAILABLE":"Ссылка на источник недоступна"});
+Object.assign(tj, {"SOURCE LINK UNAVAILABLE":"Пайванди манбаъ дастрас нест"});
+
 export const dictionaries = { en, ru, tj };

@@ -44,7 +44,7 @@ document.addEventListener("click",event=>{
 import { dictionaries } from "./veyrost-i18n.js?v=20261202-inventory1";
 import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
 import { waitForMotion } from "./motion-preferences.mjs";
-import { filterProjects } from "./project-directory.mjs";
+import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
 if(!dictionaries[language])language="en";
@@ -606,14 +606,22 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
     const group=filter?.value||"All";
     const localeDictionary=dictionaries[language]||{};
     const list=filterProjects(all,{query,group,dictionary:localeDictionary});
-    projectGrid.innerHTML=list.length?list.map(p=>`
-      <article class="card project-card" data-veyrost-layout-item data-layout-id="project-${p.id}">
+    projectGrid.innerHTML=list.length?list.map(p=>{
+      const repositoryUrl=getSafeRepositoryUrl(p.url);
+      const sourceLink=p.visibility==="private"
+        ? '<span class="tag">OWNER ACCESS ONLY</span>'
+        : repositoryUrl
+          ? `<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>`
+          : '<span class="tag">SOURCE LINK UNAVAILABLE</span>';
+      return `
+      <article class="card project-card" data-veyrost-layout-item data-layout-id="project-${escapeHTML(p.id)}">
         <div class="card-foot"><span class="tag purple">${escapeHTML(p.group)}</span><span class="tag">${escapeHTML(p.status)}</span></div>
         <h3>${escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div>
         <p class="description">${escapeHTML(p.description)}</p>
         <div class="project-meta"><span class="tag">${escapeHTML(p.type)}</span>${p.updated?'<span class="tag">'+escapeHTML(p.updated)+'</span>':''}</div>
-        <div class="card-foot"><span class="project-repo">${p.visibility==="private"?"PRIVATE REPOSITORY":"PUBLIC REPOSITORY"}</span>${p.visibility==="private"?'<span class="tag">OWNER ACCESS ONLY</span>':`<a class="arrow-link" href="${p.url}" target="_blank" rel="noopener">SOURCE REPOSITORY ↗</a>`}</div>
-      </article>`).join(""):'<div class="empty-state">No projects match this search. Try another term or category.</div>';
+        <div class="card-foot"><span class="project-repo">${p.visibility==="private"?"PRIVATE REPOSITORY":"PUBLIC REPOSITORY"}</span>${sourceLink}</div>
+      </article>`;
+    }).join(""):'<div class="empty-state">No projects match this search. Try another term or category.</div>';
     const publicMatches=list.filter(p=>p.visibility!=="private").length;
     const privateMatches=list.length-publicMatches;
     const locale=dictionaries[language]||{};

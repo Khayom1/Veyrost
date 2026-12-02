@@ -29,3 +29,39 @@ export function filterProjects(projects, { query = "", group = "All", dictionary
     );
   });
 }
+
+const REPOSITORY_SLUG_PATTERN = /^[A-Za-z0-9._-]+$/;
+
+export function getSafeRepositoryUrl(value, owner = "Khayom1") {
+  if (typeof value !== "string" || !value.trim() || typeof owner !== "string" || !owner.trim()) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value);
+    if (
+      url.origin !== "https://github.com" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    ) {
+      return null;
+    }
+
+    const segments = url.pathname.split("/").filter(Boolean);
+    if (
+      segments.length !== 2 ||
+      segments[0].toLowerCase() !== owner.toLowerCase() ||
+      !REPOSITORY_SLUG_PATTERN.test(segments[1]) ||
+      segments[1] === "." ||
+      segments[1] === ".."
+    ) {
+      return null;
+    }
+
+    return `https://github.com/${segments[0]}/${segments[1]}`;
+  } catch {
+    return null;
+  }
+}
