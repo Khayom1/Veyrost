@@ -247,15 +247,16 @@ function getHandWorld(actor,side){
   }
   // Button is detached during the repair interval, then returned to its mount.
   const detached=t>=11&&t<31;
-  tech.ikTargets=detached?[
-   {side:"l",target:new T.Vector3(.57,2.03,-2.35)},
-   {side:"r",target:new T.Vector3(1.13,2.03,-2.35)}
-  ]:[];
+  tech.ikTargets=[];
 
   const tugging=detached&&t<14;
   const tugProgress=clamp((t-11)/3,0,1);
   const tugOffset=tugging&&!reducedMotion?Math.sin(tugProgress*Math.PI*6)*.12:0;
   const menuCenter=new T.Vector3(.85+tugOffset,2.05+(tugging?Math.sin(tugProgress*Math.PI*2)*.035:0),-2.35);
+  tech.ikTargets=detached?[
+   {side:"l",target:menuCenter.clone().add(new T.Vector3(-.28,-.02,0))},
+   {side:"r",target:menuCenter.clone().add(new T.Vector3(.28,-.02,0))}
+  ]:[];
   if(detached){mount.remove(button);scene.add(button);button.position.copy(menuCenter);button.rotation.y=-.16+(tugging?tugOffset*.35:0)}
   else{if(button.parent!==mount){scene.remove(button);mount.add(button)}button.position.set(0,0,0);button.rotation.set(0,0,0)}
   // Two-bone IK aims both technician hands at the detached MENU.
