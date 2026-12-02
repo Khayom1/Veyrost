@@ -43,6 +43,9 @@ jobs:
           node --check --input-type=module < 3d/src/scene.js
           for file in 3d/src/*.mjs; do node --check "$file"; done
 
+      - name: Audit local HTML, CSS and fragment references
+        run: node scripts/site-integrity.mjs
+
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
