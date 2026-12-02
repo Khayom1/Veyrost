@@ -333,7 +333,7 @@ test("full deployment verification covers every corporate page and the spatial e
   const routes = {
     "/": "23 public repositories VERIFIED DIRECTORY",
     "/index.html": "23 public repositories VERIFIED DIRECTORY",
-    "/projects.html": '23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>',
+    "/projects.html": '23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards,
     "/studio.html": 'id="workspace-settings" AI Security & Interaction Private Systems data-local-toggle="reduced-motion"',
     "/company.html": '<main>Company <a href="person.html">OPEN PROFILE ↗</a><a href="https://github.com/Khayom1">GitHub ↗</a></main>',
     "/research.html": "<main>Research</main>",

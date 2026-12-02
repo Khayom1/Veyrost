@@ -553,4 +553,27 @@ Object.assign(tj, {
   "READ TAJIK ↗": "ХОНДАН БА ТОҶИКӢ ↗"
 });
 
+Object.assign(ru, {
+  "PUBLIC":"ПУБЛИЧНЫХ",
+  "PRIVATE":"ЧАСТНЫХ",
+  "PUBLIC REPOSITORY":"ПУБЛИЧНЫЙ РЕПОЗИТОРИЙ",
+  "PRIVATE REPOSITORY":"ЧАСТНЫЙ РЕПОЗИТОРИЙ",
+  "OWNER ACCESS ONLY":"ДОСТУП ТОЛЬКО ДЛЯ ВЛАДЕЛЬЦА",
+  "SOURCE REPOSITORY ↗":"ИСХОДНЫЙ РЕПОЗИТОРИЙ ↗",
+  "No projects match this search. Try another term or category.":"По запросу ничего не найдено. Попробуйте другой термин или категорию.",
+  "23 PUBLIC + 1 PRIVATE":"23 ПУБЛИЧНЫХ + 1 ЧАСТНЫЙ",
+  "MOVE MODE · DRAG ANY PROJECT CARD":"РЕЖИМ ПЕРЕМЕЩЕНИЯ · ПЕРЕТАСКИВАЙТЕ ЛЮБУЮ КАРТОЧКУ ПРОЕКТА"
+});
+Object.assign(tj, {
+  "PUBLIC":"ОММАВӢ",
+  "PRIVATE":"МАҲДУД",
+  "PUBLIC REPOSITORY":"РЕПОЗИТОРИИ ОММАВӢ",
+  "PRIVATE REPOSITORY":"РЕПОЗИТОРИИ МАҲДУД",
+  "OWNER ACCESS ONLY":"ТАНҲО БАРОИ СОҲИБ",
+  "SOURCE REPOSITORY ↗":"РЕПОЗИТОРИИ МАНБА ↗",
+  "No projects match this search. Try another term or category.":"Бо ин дархост лоиҳа ёфт нашуд. Истилоҳ ё гурӯҳи дигарро санҷед.",
+  "23 PUBLIC + 1 PRIVATE":"23 ОММАВӢ + 1 МАҲДУД",
+  "MOVE MODE · DRAG ANY PROJECT CARD":"РЕҶАИ ҶОЙИВАЗКУНӢ · ҲАР КОРТИ ЛОИҲАРО КАШЕД"
+});
+
 export const dictionaries = { en, ru, tj };
