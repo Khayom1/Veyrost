@@ -181,6 +181,9 @@ function refreshUi() {
     embedAutoStarted = true;
     state = world.getSnapshot();
   }
+  if (serviceEmbed.embedded && state.running && !startNotified) {
+    startNotified = notifyServiceBridge(SERVICE_BRIDGE_MESSAGES.STARTED);
+  }
   const label = contextLost
     ? translateService(language, "contextLost")
     : state.completed

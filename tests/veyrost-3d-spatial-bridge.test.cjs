@@ -167,5 +167,6 @@ test("parent distinguishes iframe readiness from the actual robot repair sequenc
   assert.match(world, /repairSequenceRunning: "ROBOT REPAIR SEQUENCE RUNNING"/);
   assert.match(serviceMain, /SERVICE_BRIDGE_MESSAGES\.STARTED/);
   assert.match(serviceMain, /startNotified = notifyServiceBridge/);
+  assert.match(serviceMain, /if \(serviceEmbed\.embedded && state\.running && !startNotified\)\s*\{\s*startNotified = notifyServiceBridge\(SERVICE_BRIDGE_MESSAGES\.STARTED\);\s*\}/);
   assert.match(serviceMain, /if \(serviceEmbed\.embedded\) notifyServiceBridge\(SERVICE_BRIDGE_MESSAGES\.READY\);\s*refreshUi\(\)/);
 });
