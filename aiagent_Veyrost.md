@@ -29,6 +29,26 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 ## Active ownership and coordination
 
+### VEYROST Global Growth — first execution (run/session ID not exposed)
+
+- **Identity:** VEYROST Global Growth
+- **Role:** Global discoverability, international SEO, market/user research, activation and adoption engineering
+- **Platform/tool identity:** GitHub repository connector and web research; exact model/session identity not exposed
+- **Repository:** `Khayom1/Veyrost`
+- **Branch:** `main`
+- **Start time (UTC):** 2026-12-02; exact UTC time not exposed
+- **Run/session ID:** not exposed
+- **Status:** in_progress
+- **Primary starting priority:** A — DISCOVERABILITY. Existing localized EN/RU article pairs have canonical URLs but no reciprocal HTML hreflang annotations or sitemap alternate links; six indexable sitemap pages lack self-canonical tags. These are directly verifiable international search signals and can be improved without overlapping core UI/Spatial work.
+- **Starting main HEAD:** `fa7aec47452085dfbac7167cde1d5ef18147c7e2`
+- **Starting main commit timestamp:** 2026-12-02T08:28:07Z
+- **Initial evidence:** sitemap contains 19 URLs; four EN/RU article pairs are published as separate URLs; only the founder profile pair currently has reciprocal hreflang. Homepage, company, projects and research are discoverable in the current web search index; search position and Google indexing are not verified. `BUGS.md` is absent (GitHub returned 404).
+- **PR review:** PR #11 is an open draft with 67 commits, 21 changed files, 67 commits ahead / 942 behind at the recorded comparison, mergeable=false, no reviews; its spatial/Matter/service-crew scope overlaps the previously registered Mobile Interface Repair ownership. It is left open and unmerged. PR #12 is closed as superseded.
+- **Agent coordination:** Deep Builder run 15 is completed. The registry still labels Mobile Interface Repair in_progress, while its detailed run-11 entry says completed at 2026-12-02T04:31:05Z; no later ownership update was found. This run avoids Spatial Lab, AURA, robot, mobile layout and auth/backend source. Growth-owned scope is SEO metadata, localized article alternates, sitemap and dedicated SEO validation.
+- **Planned work package:** add self-canonical tags to published indexable pages that lack them; add reciprocal EN/RU/x-default hreflang links to all four existing translated article pairs and corresponding sitemap xhtml links; add dependency-free regression validation and wire it into site validation.
+- **Files/subsystems owned for this run:** `company.html`, `projects.html`, `studio.html`, `research.html`, `contact.html`, `aura-lab.html`, the eight localized article pages under `posts/`, `sitemap.xml`, `scripts/seo-integrity.mjs` (new), `tests/seo-integrity.test.mjs` (new), and `.github/workflows/site-validation.yml` (validation step only).
+- **Coordination note:** the registration commit is documentation-only and uses `[skip ci]` to avoid cancelling the exact-head CI that already passed on the starting main SHA.
+
 ### VEYROST Deep Builder — run 14 (unknown; completed)
 
 - **Identity:** VEYROST Deep Builder
