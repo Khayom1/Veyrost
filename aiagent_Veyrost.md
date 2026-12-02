@@ -155,7 +155,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T04:41:29Z
-- **Last updated (UTC):** 2026-12-02T04:51:26Z
+- **Last updated (UTC):** 2026-12-02T04:59:42Z
 - **Status:** in_progress
 - **Selected mode:** PROJECT IMPROVEMENT (only)
 - **Objective:** Replace Spatial Lab's iframe-mediated repair presentation with an in-renderer service sequence that reuses the exact existing two rigged robot models, service vehicle, seven-cable choreography, and MENU repair concept from `3d/`; keep the standalone `/3d/` route and protected-control safety semantics.
@@ -171,7 +171,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **PR audit at start:** PR #11 is useful but blocked/stale: 67 commits ahead / 839 behind, 21 changed files, draft, `mergeable=false`, no reviews and no current head checks; not safe to merge. PR #12 is a superseded/duplicate candidate: 28 commits ahead / 248 behind, all 19 changed paths now exist on main, draft, `mergeable=false`, no reviews and no current head checks. Exact tree equivalence is not established, so leave it open and do not merge or close it.
 - **Milestone 1 complete:** `3d/src/scene.js` now accepts an explicit `assetBaseUrl`, names the reusable service scene, and supports an optional non-DOM status sink. Direct main commit `0fb7ab1e89a9e7db92f4c7e56b5e9b80f3cdc4f2` is confirmed; CI results are not yet available.
 - **Milestone 2 complete:** the reusable scene now has a roof ladder that deploys/folds, both robots follow a 3D climb/exit path, and the two rigged robots share a moving MENU-control tug before the seven cable connections. Dialogue was aligned in EN/RU/TJ and a dedicated choreography regression suite was added. Confirmed commits: `0fb7ab1e89a9e7db92f4c7e56b5e9b80f3cdc4f2`, `691d939b1e62d05579e6733e79b8a6399edfe8fd`, `1a34e2b6cf1625d47746ca9b861c5aabe120d534`, `b38187308d88603fd571c01a83e871638d11430d`, `81a85f95a27a22c42febe952bebe4733b6716174`. Site validation, AURA, Matter and 3D workflows passed at `1a34e2b6`; the test-bearing `81a85f95` workflows are still running.
-- **Next actions:** add the reusable lifecycle controller; integrate it into the Spatial Lab renderer; add tests and update project evidence; validate workflows and live routes.
+- **Milestone 3 complete:** Spatial Lab now dynamically loads the existing Three.js GLTFLoader and `3d/src/scene.js`, mounts the two-robot/vehicle service scene into the existing renderer, locks panel input, tracks asset readiness, exposes pause/resume/cancel, and restores controls only after the sequence completes. The iframe has been removed from the Spatial Lab dialog; the standalone `/3d/` route and its optional bridge remain. Direct main commit `b007e682b0cdea2d2d3996bf2271970597454d9b` is confirmed. Initial site-validation run found 7 obsolete iframe-specific assertions in `tests/veyrost-3d-spatial-bridge.test.cjs`; other 349/356 tests passed. Test migration and a duplicate event-binding cleanup are the next corrective actions.
+- **Next actions:** replace obsolete parent-iframe assertions with same-scene lifecycle tests; fix the duplicated dialog event bindings; validate the full suite; update source evidence, documentation, CI and live deployment checks.
 
 ### Coordination bootstrap — ChatGPT setup assistant
 
