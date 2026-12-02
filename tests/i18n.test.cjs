@@ -18,7 +18,8 @@ const { projects: projectRecords } = new Function(projectDataSource
 const invariantProjectText = new Set(projectRecords.flatMap((project) => [
   project.name,
   project.repo,
-  project.language
+  project.language,
+  project.repo + " · " + project.language
 ]).filter((value) => typeof value === "string"));
 
 function visibleText(html) {
