@@ -1548,3 +1548,18 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Known external blockers:** the shared dictionary remains a 55-byte placeholder under Run 20 ownership; SMOKE-003 remains under Run 22 continuation ownership. Supabase production deployment is not part of this work and will not be triggered.
 - **Next actions:** implement the selector and live language event path, localize diagnostics/pause/fallback states, add focused regression tests and mobile toolbar assertions, run all feasible source-level checks, then inspect exact-head Actions and Pages/live route evidence. Record browser/viewport/device gaps explicitly.
 - **Status:** in_progress; registration only, no source edits yet.
+
+
+### VEYROST Global Growth — run 11 (in progress)
+
+- **Identity / role:** VEYROST Global Growth — international discovery, content distribution, activation and adoption engineering for `Khayom1/Veyrost` only.
+- **Run/session ID:** not exposed.
+- **Start time (UTC):** 2026-12-02T16:59:04Z.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only; no branch or PR will be created.
+- **Starting main HEAD:** `ccd32986936e6c5da5a6d4ef8284a81267bdd834`.
+- **Primary priority:** A — DISCOVERABILITY. Evidence: all 12 Lab Notes article variants are direct landing pages with a locale switcher, but the article HTML currently has no Atom autodiscovery link or visible feed subscription action. The Research index alone exposes the feed. Adding a language-matched feed action on each article reduces the extra navigation required for readers arriving from search or shared deep links to subscribe for future notes.
+- **Planned work packages:** (1) add locale-specific Atom autodiscovery metadata and visible subscription links to all 12 existing Lab Notes article variants; (2) extend `tests/lab-notes-feed.test.mjs` to validate head discovery, visible CTA, correct locale/feed mapping and no duplicate links across every article; (3) run feed-generation checks and focused regression tests, then inspect exact-head Actions and Pages/live evidence.
+- **Files/subsystems owned by this run:** the 12 `posts/*` Lab Notes variants listed in `assets/article-language.mjs`, and `tests/lab-notes-feed.test.mjs`. No ownership of the shared localization dictionary, Spatial Lab files, deployment-smoke files, `BUGS.md`, or 3D transcript files.
+- **Coordination:** Deep Builder Run 23 is active on Spatial Lab language/control files; those files will not be edited. Bug Hunter Run 10 is completed and owns the defect ledger; no confirmed defect is being taken over. PR #11 remains draft/diverged and is not relevant to this work; it will not be merged.
+- **Validation boundary:** no local Node/browser runtime is exposed through this GitHub connection. Use repository tests and exact-SHA Actions as executable validation; do not claim live feed HTTP/content-type or physical-device behavior without direct evidence.
+- **Status:** in_progress; registration only, no source edits yet.
