@@ -259,8 +259,8 @@ test("sitemap requires unique canonical same-origin routes and verifies publishe
     }
   });
   assert.equal(result.count, paths.length);
-  assert.equal(result.checkedPages, 11);
-  assert.equal(checked.length, 11);
+  assert.equal(result.checkedPages, 12);
+  assert.equal(checked.length, 12);
 });
 
 test("sitemap retries while a newly published locale route is still propagating", async () => {
@@ -280,7 +280,7 @@ test("sitemap retries while a newly published locale route is still propagating"
     }
   });
   assert.equal(calls, 2);
-  assert.equal(result.count, 12);
+  assert.equal(result.count, 13);
   assert.ok(result.paths.includes("/person-tg.html"));
 });
 
