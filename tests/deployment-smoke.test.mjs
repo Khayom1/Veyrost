@@ -540,7 +540,7 @@ test("full deployment verification covers every corporate page and the spatial e
     "/engineering-status.html": "ENGINEERING STATUS / TRANSPARENCY SOURCE EVIDENCE 121 of 127 criteria implemented. Audit date: 2 December 2026. Failed source criteria: 0. Pending: 6. 0/3 — planning, audit and guarded implementation agents are not yet present in the repository.",
     "/aura-lab.html": 'rel="canonical" href="https://veyrost.is-a.dev/aura-lab.html"',
     "/spatial.html": "DEVICE CHECK DEVICE READINESS RUN CHECKS",
-    "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" BACK TO SPATIAL LAB',
+    "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" <details class="transcript-panel" id="transcript-panel"> data-i18n="transcriptTitle" id="dialogue-transcript" data-i18n-aria="transcriptLabel" ./scene.css?v=20261202-transcript1 ./src/main.js?v=20261202-transcript1 BACK TO SPATIAL LAB',
     "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
     "/person-ru.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-ru.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
     "/person-tg.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-tg.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
@@ -642,4 +642,24 @@ test("published Atom feed verifier rejects wrong locale, duplicate IDs, bad MIME
     attempts: 1,
     fetchImpl: async url => response("https://evil.example" + new URL(url).pathname, atomFeedXml(atomFeedFixtures[0]), 200, "application/xml")
   }), /redirected outside its canonical same-origin path/);
+});
+
+
+test("live 3D route requires the accessible transcript and versioned assets", () => {
+  const html = page('THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" <details class="transcript-panel" id="transcript-panel"> data-i18n="transcriptTitle" id="dialogue-transcript" data-i18n-aria="transcriptLabel" ./scene.css?v=20261202-transcript1 ./src/main.js?v=20261202-transcript1 BACK TO SPATIAL LAB');
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/3d/", html, counts);
+  assert.ok(checks.some(check => check.includes("transcript-panel")));
+  assert.throws(() => validatePublishedPage("https://veyrost.is-a.dev/3d/", html.replace('id="dialogue-transcript"', 'id="transcript-placeholder"'), counts), /missing expected marker/);
+});
+
+test("published Atom feed verifier rejects impossible UTC calendar dates", async () => {
+  await assert.rejects(checkPublishedFeeds({
+    attempts: 1,
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      const feed = atomFeedFixtures.find(item => item.path === path);
+      const xml = atomFeedXml(feed).replace("2026-10-07T00:00:00Z", "2026-02-30T00:00:00Z");
+      return response(url, xml, 200, "application/xml; charset=utf-8");
+    }
+  }), /invalid Atom dates/);
 });

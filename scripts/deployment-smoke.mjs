@@ -168,6 +168,11 @@ export function validatePublishedPage(url, html, counts) {
     requireText('aria-pressed="false"');
     requireText('id="audio-status"');
     requireText('id="dialogue-caption"');
+    requireText('<details class="transcript-panel" id="transcript-panel">');
+    requireText('data-i18n="transcriptTitle"');
+    requireText('id="dialogue-transcript" data-i18n-aria="transcriptLabel"');
+    requireText('./scene.css?v=20261202-transcript1');
+    requireText('./src/main.js?v=20261202-transcript1');
     requireText("BACK TO SPATIAL LAB");
   } else if (pathname === "/aura-lab.html") {
     requireText("<title>");
@@ -447,7 +452,7 @@ function validAtomDate(value) {
   const text = String(value || "").trim();
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(text)) return false;
   const timestamp = Date.parse(text);
-  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === text;
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 19) + "Z" === text;
 }
 
 async function checkPublishedFeedOnce({ baseUrl, feed, fetchImpl }) {
