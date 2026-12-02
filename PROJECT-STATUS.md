@@ -25,13 +25,13 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Spatial Lab localization | 1 | 1 | 100.00% |
 | Protected control lifecycle | 5 | 5 | 100.00% |
 | Same-scene Spatial Lab Service Crew | 0 | 8 | 0.00% |
-| Dialogue and spatial audio | 0 | 5 | 0.00% |
+| Dialogue and spatial audio | 5 | 5 | 100.00% |
 | Engineering agent system | 0 | 3 | 0.00% |
 | Validation and release | 4 | 6 | 66.67% |
-| **Total** | **104** | **122** | **85.25%** |
+| **Total** | **109** | **127** | **85.83%** |
 
-- Implemented source criteria: **104 / 122**
-- Pending criteria: **18 / 122**
+- Implemented source criteria: **109 / 127**
+- Pending criteria: **18 / 127**
 - Failed source criteria: **0**
 - Any later source edit must be validated again before merge.
 
@@ -89,13 +89,15 @@ The current physics scope is hybrid **2.5D**: Matter owns X/Y movement and a sep
 - Replace the postMessage completion bridge with a direct same-scene repair transaction.
 - Complete cross-device acceptance of the same-scene workflow.
 
-### Dialogue and spatial audio — 0/5
+### Dialogue and spatial audio — 5/5
 
-- Localized character voice lines (EN/RU/TJ).
-- Emotion and dialogue state machine.
-- Positional character audio.
-- Synchronized mechanical sound effects.
-- Mute, permission and accessibility controls.
+- Every one of the nine service stages has a localized dialogue line in English, Russian and Tajik, with a named speaker role, emotion state and character position.
+- The dialogue director emits one cue per stage transition, does not repeat a line on pause/resume, and resets cleanly for a new sequence.
+- Robot acknowledgement tones and mechanical sound sources use Web Audio HRTF panning at their authored scene positions. The existing two robot characters and the MENU repair sequence are unchanged.
+- A deterministic 19-event audio timeline synchronizes engine approach/departure, both doors, technician footsteps, tool readiness, all seven cable connections and MENU reinstallation to the 46-second sequence.
+- Audio is muted by default and starts only after an explicit user action. The control exposes an accessible pressed state; captions remain visible in all languages even when audio or a matching speech voice is unavailable. No microphone permission is requested.
+- Browser speech synthesis is optional and uses only an installed voice matching the selected language family. If a Tajik `tg` voice is absent, the dialogue remains captioned instead of being spoken with an unrelated language voice.
+- **Spatialization limitation:** standard browser SpeechSynthesis output cannot be routed through the Web Audio HRTF panner. Spoken dialogue is therefore played through the device's normal speech output; robot signal tones and mechanical effects are spatialized. No external TTS service or API key is used.
 
 ### Engineering agent system — 0/3
 
