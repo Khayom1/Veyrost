@@ -4,6 +4,7 @@
 **Branch:** main  
 **Audit source:** `node scripts/project-status.mjs`  
 **CI:** source syntax, regression tests and source-evidence audit are required before merge.
+**Public page:** [Engineering Status](https://veyrost.is-a.dev/engineering-status.html) (added 2026-12-02 by site expander)
 
 ## Current source-evidence result
 
