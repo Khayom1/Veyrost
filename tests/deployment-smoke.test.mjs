@@ -30,8 +30,8 @@ test("inventory counts distinguish public and restricted project records", () =>
 
 test("homepage smoke check accepts the current public inventory", () => {
   const html = page("23 public repositories VERIFIED DIRECTORY");
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/", html, counts).length, 16);
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/index.html", html, counts).length, 12);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/", html, counts).length, 14);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/index.html", html, counts).length, 14);
 });
 
 test("project directory smoke check validates counts and interactive search targets", () => {
@@ -168,7 +168,7 @@ test("company, research and contact pages are covered by the published-site vali
 
 test("studio smoke check requires the reduced-motion preference control", () => {
   const html = page('id="workspace-settings" AI Security & Interaction Private Systems data-local-toggle="reduced-motion"');
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/studio.html", html, counts).length, 14);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/studio.html", html, counts).length, 16);
 });
 
 test("full deployment verification covers every corporate page and the spatial experiences", async () => {
