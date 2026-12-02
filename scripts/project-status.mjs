@@ -89,14 +89,14 @@ const checks = [
   ["PRO-05","Protected control lifecycle","Repair action is localized in EN/RU/TJ","spatial-world.mjs",/repair: "REPAIR MOUNT"[\s\S]*repair: "ВОССТАНОВИТЬ КРЕПЛЕНИЕ"[\s\S]*repair: "ПАЙВАСТКУНИРО БАРҚАРОР КУН"/],
 
 
-  ["CREW-01","Technician service sequence","Rigged realistic technician character models",null,null],
-  ["CREW-02","Technician service sequence","Service vehicle arrival and departure animation",null,null],
-  ["CREW-03","Technician service sequence","Physical tug-of-war interaction with held UI object",null,null],
-  ["CREW-04","Technician service sequence","Interface lock state controlled by technician sequence",null,null],
-  ["CREW-05","Technician service sequence","Vehicle ladder extraction and unfolding",null,null],
-  ["CREW-06","Technician service sequence","Technician ladder climbing animation",null,null],
-  ["CREW-07","Technician service sequence","Hand-animated cable reconnection and repair",null,null],
-  ["CREW-08","Technician service sequence","Ladder folding, vehicle exit and UI restoration",null,null],
+  ["CREW-01","Same-scene Spatial Lab Service Crew","Existing two rigged robots and service vehicle reuse a configurable asset base","3d/src/scene.js",/options\.assetBaseUrl[\s\S]*service-vehicle\.glb[\s\S]*robot-technician\.glb[\s\S]*robot-assistant\.glb/],
+  ["CREW-02","Same-scene Spatial Lab Service Crew","Service vehicle arrival and departure remain in the shared scene","3d/src/scene.js",/vehicle\.position\.x = -5 \+ approach \* 1\.5 - depart \* 7/],
+  ["CREW-03","Same-scene Spatial Lab Service Crew","Procedural roof ladder deploys and folds with nine rungs","3d/src/scene.js",/service-ladder-pivot[\s\S]*for\(let rung=0;rung<9;rung\+\+\)[\s\S]*ladderPivot\.rotation\.z=phase\(4,7\)\*\(1-ladderFold\)\*1\.18/],
+  ["CREW-04","Same-scene Spatial Lab Service Crew","Both robots follow a bounded ladder-climb and return path","3d/src/scene.js",/climb=reducedMotion\?0:smooth\(\(t-7\)\/1\.7\)\*\(1-smooth\(\(t-8\.7\)\/2\.3\)\)[\s\S]*actor\.root\.position\.set\(x,climbOffset,z\)/],
+  ["CREW-05","Same-scene Spatial Lab Service Crew","Both rigged robots hold the moving MENU control before wiring","3d/src/scene.js",/const tugging=detached&&t<14[\s\S]*assistant\.ikTargets=\[[\s\S]*button\.position\.copy\(menuCenter\)/],
+  ["CREW-06","Same-scene Spatial Lab Service Crew","Seven cable connectors reconnect individually after the MENU handoff","3d/src/scene.js",/const startTime=14\+i\*1\.8[\s\S]*i<7/],
+  ["CREW-07","Same-scene Spatial Lab Service Crew","Same-scene controller bounds readiness and supports pause, resume, cancel and disposal","spatial-service-crew.mjs",/SERVICE_CREW_LOAD_TIMEOUT_MS[\s\S]*areServiceAssetsSettled[\s\S]*this\.runtime\.sequence\.play\(\)[\s\S]*pause\(\)[\s\S]*resume\(\)[\s\S]*cancel\(\)[\s\S]*dispose\(\)/],
+  ["CREW-08","Same-scene Spatial Lab Service Crew","Physical Android/tablet/desktop acceptance of the complete same-scene workflow",null,null],
 
   ["AUD-01","Dialogue and spatial audio","Localized character dialogue and device speech-language tags (EN/RU/TJ)","3d/src/dialogue.mjs",/const CUES = Object\.freeze\(\{\s*en:[\s\S]*?ru:[\s\S]*?tj:/],
   ["AUD-02","Dialogue and spatial audio","Stage-aware dialogue director with actor and emotion state","3d/src/dialogue.mjs",/emotion[\s\S]*createDialogueDirector[\s\S]*observe/],
@@ -135,16 +135,17 @@ const checks = [
   ["SPA-02","Spatial Lab controls","Manual and AURA pause states are coordinated","spatial-pause.mjs",/manualPaused[\s\S]*auraPaused/],
   ["LOC-01","Spatial Lab localization","Spatial Lab restores the saved EN/RU/TJ language preference","spatial-page.mjs",/veyrost-language[\s\S]*document\.documentElement\.dataset\.language/],
 
-  // Route-level integration of the rigged robot service simulation with protected controls.
-  ["SRI-01","Spatial Lab service bridge integration","Accessible repair dialog uses a same-origin sandboxed service iframe","spatial.html",/id="service-repair-dialog"[\s\S]*aria-modal="true"[\s\S]*sandbox="allow-scripts allow-same-origin"/],
-  ["SRI-02","Spatial Lab service bridge integration","Versioned service messages validate exact origin, iframe source, token and target","service-bridge.mjs",/event\?\.origin !== expected\.origin[\s\S]*event\?\.source !== expected\.source[\s\S]*data\.token === expected\.token[\s\S]*data\.targetId === expected\.targetId/],
-  ["SRI-03","Spatial Lab service bridge integration","Repair opens only for detached controls and locks live panel manipulation","spatial-world.mjs",/(?=[\s\S]*startProtectedRepair\(\))(?=[\s\S]*_hasDetachedProtectedControl)(?=[\s\S]*maintenanceLock = true)(?=[\s\S]*buildServiceEmbedUrl)/],
-  ["SRI-04","Spatial Lab service bridge integration","Embedded route inherits language and starts once after all assets settle","3d/src/main.js",/readServiceEmbedConfig[\s\S]*assetsSettled[\s\S]*world\.sequence\.play\(\)[\s\S]*embedAutoStarted = true/],
-  ["SRI-05","Spatial Lab service bridge integration","Child announces readiness, completion and startup/runtime failure through the bridge","3d/src/main.js",/(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.READY)(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.STARTED)(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.COMPLETE)(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.FAILED)(?=[\s\S]*state\.completed)/],
-  ["SRI-06","Spatial Lab service bridge integration","Parent restores controls only after trusted readiness and completion messages","spatial-world.mjs",/isTrustedServiceBridgeMessage[\s\S]*SERVICE_BRIDGE_MESSAGES\.READY[\s\S]*session\.ready[\s\S]*SERVICE_BRIDGE_MESSAGES\.COMPLETE[\s\S]*repairDetachedControls\(\)/],
-  ["SRI-07","Spatial Lab service bridge integration","Cancel, failure and startup timeout leave controls detached and unload the iframe","spatial-world.mjs",/(?=[\s\S]*serviceTimer)(?=[\s\S]*30000)(?=[\s\S]*cancelServiceRepair)(?=[\s\S]*serviceFrame\.src = "about:blank")(?=[\s\S]*repairCancelled)/],
-  ["SRI-08","Spatial Lab service bridge integration","Repair dialog traps keyboard focus and makes background controls inert","spatial-world.mjs",/(?=[\s\S]*event\.key === "Escape")(?=[\s\S]*event\.key !== "Tab")(?=[\s\S]*child\.inert = true)(?=[\s\S]*serviceCloseButton\.focus\(\))/],
-  ["SRI-09","Spatial Lab service bridge integration","Repair dialog and embedded scene are localized and responsive on mobile","spatial-world.mjs",/repairDialogTitle: "RESTORE THE SPATIAL INTERFACE"[\s\S]*repairDialogTitle: "ВОССТАНОВИТЬ ПРОСТРАНСТВЕННЫЙ ИНТЕРФЕЙС"[\s\S]*repairDialogTitle: "ИНТЕРФЕЙСИ ФАЗОИРО БАРҚАРОР КУН"/]
+  // Same-scene Spatial Lab integration; the optional message bridge remains only for standalone embedding.
+  ["SRI-01","Spatial Lab same-scene service integration","Accessible repair dialog exposes progress and captions without a parent iframe","spatial.html",/(?=[\s\S]*id="service-repair-dialog")(?=[\s\S]*aria-modal="true")(?=[\s\S]*id="service-repair-progress")(?=[\s\S]*id="service-repair-dialogue")(?![\s\S]*id="service-repair-frame")/],
+  ["SRI-02","Spatial Lab same-scene service integration","Optional standalone bridge validates exact origin, source, token and target","service-bridge.mjs",/event\?\.origin !== expected\.origin[\s\S]*event\?\.source !== expected\.source[\s\S]*data\.token === expected\.token[\s\S]*data\.targetId === expected\.targetId/],
+  ["SRI-03","Spatial Lab same-scene service integration","Repair starts only for detached controls, locks manipulation and creates the shared crew","spatial-world.mjs",/(?=[\s\S]*async startProtectedRepair\(\))(?=[\s\S]*_hasDetachedProtectedControl)(?=[\s\S]*maintenanceLock = true)(?=[\s\S]*new SpatialServiceCrew)(?=[\s\S]*createServiceScene\(THREE, loader, notice, options\))/],
+  ["SRI-04","Spatial Lab same-scene service integration","Standalone embedded route still inherits language and starts once after assets settle","3d/src/main.js",/readServiceEmbedConfig[\s\S]*assetsSettled[\s\S]*world\.sequence\.play\(\)[\s\S]*embedAutoStarted = true/],
+  ["SRI-05","Spatial Lab same-scene service integration","Standalone embedded route still reports readiness, completion and startup/runtime failure","3d/src/main.js",/(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.READY)(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.STARTED)(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.COMPLETE)(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.FAILED)(?=[\s\S]*state\.completed)/],
+  ["SRI-06","Spatial Lab same-scene service integration","Parent restores controls only after the same-scene sequence and repair preflight complete","spatial-world.mjs",/snapshot\.state === SERVICE_CREW_STATES\.COMPLETE[\s\S]*_completeServiceRepair\(\)[\s\S]*repairDetachedControls\(\)[\s\S]*_hasDetachedProtectedControl/],
+  ["SRI-07","Spatial Lab same-scene service integration","Timeout, cancel and failure reset the crew while leaving detached controls detached","spatial-world.mjs",/(?=[\s\S]*SERVICE_CREW_LOAD_TIMEOUT_MS)(?=[\s\S]*cancelServiceRepair)(?=[\s\S]*serviceCrew\?\.cancel\(\))(?=[\s\S]*repairCancelled)/],
+  ["SRI-08","Spatial Lab same-scene service integration","Repair dialog traps keyboard focus and makes the background inert","spatial-world.mjs",/(?=[\s\S]*event\.key === "Escape")(?=[\s\S]*event\.key === "Tab")(?=[\s\S]*child\.inert = true)(?=[\s\S]*serviceCloseButton\?\.focus\(\))/],
+  ["SRI-09","Spatial Lab same-scene service integration","Repair dialogue and stage captions are localized in EN/RU/TJ","spatial-world.mjs",/repairDialogTitle: "RESTORE THE SPATIAL INTERFACE"[\s\S]*repairDialogTitle: "ВОССТАНОВИТЬ ПРОСТРАНСТВЕННЫЙ ИНТЕРФЕЙС"[\s\S]*repairDialogTitle: "ИНТЕРФЕЙСИ ФАЗОИРО БАРҚАРОР КУН"[\s\S]*getDialogueCue\(snapshot\.stage, this\.language\)/],
+  ["SRI-10","Spatial Lab same-scene service integration","Same-scene repair overlay respects mobile safe areas and responsive widths","spatial.html",/\.service-repair-dialog\{[\s\S]*env\(safe-area-inset-bottom\)[\s\S]*@media\(max-width:680px\)[\s\S]*#service-repair-progress/]
 ];
 
 const groups = new Map();
