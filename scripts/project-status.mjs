@@ -119,9 +119,10 @@ const checks = [
   ["SIM-07","3D Service Simulation","Adaptive quality requires sustained 30-frame performance windows","3d/src/quality.mjs",/windowSize = 30[\s\S]*slowWindows >= 2[\s\S]*fastWindows >= 4/],
   ["SIM-08","3D Service Simulation","EN/RU/TJ service localization restores saved language","3d/src/i18n.mjs",/serviceTranslations = Object\.freeze\(\{ en: EN, ru: RU, tj: TJ \}\)[\s\S]*readServiceLanguage/],
   ["SIM-09","3D Service Simulation","Renderer pauses on hidden page and handles WebGL context recovery","3d/src/main.js",/webglcontextlost[\s\S]*webglcontextrestored[\s\S]*visibilitychange/],
-  ["SIM-10","3D Service Simulation","Asset lifecycle includes abort, byte limits, reduced motion and disposal","3d/src/scene.js",/AbortController[\s\S]*MAX_ASSET_BYTES[\s\S]*function setReducedMotion[\s\S]*function dispose/],
+  ["SIM-10","3D Service Simulation","GLB transport has per-request timeouts, streaming byte limits, abort and raw fallback","3d/src/asset-loader.mjs",/AbortController[\s\S]*MAX_ASSET_BYTES[\s\S]*ASSET_LOAD_TIMEOUT_MS[\s\S]*readBoundedStream[\s\S]*signal/],
   ["SIM-11","3D Service Simulation","Read-only CI validates deterministic assets and all 3D tests",".github/workflows/veyrost-3d.yml",/permissions:[\s\S]*contents: read[\s\S]*node --test tests\/veyrost-3d-/],
-  ["SIM-12","3D Service Simulation","Playback waits for settled assets and compressed loading has a timeout","3d/src/main.js",/areAssetsSettled|summarizeAssetStates[\s\S]*playButton\.disabled = state\.running \|\| !assetsSettled/],
+  ["SIM-12","3D Service Simulation","Playback waits for settled assets and embedded auto-start occurs only once","3d/src/main.js",/summarizeAssetStates[\s\S]*assetsSettled[\s\S]*embedAutoStarted = true[\s\S]*playButton\.disabled = state\.running \|\| !assetsSettled/],
+  ["SIM-13","3D Service Simulation","Scene disposal aborts pending asset loads and releases scene resources","3d/src/scene.js",/assetControllers[\s\S]*controller\.abort\(\)[\s\S]*scene\.traverse[\s\S]*scene\.clear\(\)/],
   // Test/acceptance: source checks that are part of the current CI pipeline.
   ["QA-01","Validation and release","AURA engine syntax validation in CI",".github/workflows/aura-engine-tests.yml",/node --check aura-engine\.mjs/],
   ["QA-02","Validation and release","Standalone AURA lab module syntax validation in CI",".github/workflows/aura-engine-tests.yml",/aura-lab\.html[\s\S]*node --check \/tmp\/aura-lab\.mjs/],
@@ -132,7 +133,18 @@ const checks = [
 
   ["SPA-01","Spatial Lab controls","Manual pause control exposes an accessible pressed state","spatial-pause.mjs",/aria-pressed[\s\S]*addEventListener\("click"/],
   ["SPA-02","Spatial Lab controls","Manual and AURA pause states are coordinated","spatial-pause.mjs",/manualPaused[\s\S]*auraPaused/],
-  ["LOC-01","Spatial Lab localization","Spatial Lab restores the saved EN/RU/TJ language preference","spatial-page.mjs",/veyrost-language[\s\S]*document\.documentElement\.dataset\.language/]
+  ["LOC-01","Spatial Lab localization","Spatial Lab restores the saved EN/RU/TJ language preference","spatial-page.mjs",/veyrost-language[\s\S]*document\.documentElement\.dataset\.language/],
+
+  // Route-level integration of the rigged robot service simulation with protected controls.
+  ["SRI-01","Spatial Lab service bridge integration","Accessible repair dialog uses a same-origin sandboxed service iframe","spatial.html",/id="service-repair-dialog"[\s\S]*aria-modal="true"[\s\S]*sandbox="allow-scripts allow-same-origin"/],
+  ["SRI-02","Spatial Lab service bridge integration","Versioned service messages validate exact origin, iframe source, token and target","service-bridge.mjs",/event\?\.origin !== expected\.origin[\s\S]*event\?\.source !== expected\.source[\s\S]*data\.token === expected\.token[\s\S]*data\.targetId === expected\.targetId/],
+  ["SRI-03","Spatial Lab service bridge integration","Repair opens only for detached controls and locks live panel manipulation","spatial-world.mjs",/startProtectedRepair\(\)[\s\S]*_hasDetachedProtectedControl[\s\S]*maintenanceLock = true[\s\S]*buildServiceEmbedUrl/],
+  ["SRI-04","Spatial Lab service bridge integration","Embedded route inherits language and starts once after all assets settle","3d/src/main.js",/readServiceEmbedConfig[\s\S]*assetsSettled[\s\S]*world\.sequence\.play\(\)[\s\S]*embedAutoStarted = true/],
+  ["SRI-05","Spatial Lab service bridge integration","Child announces readiness, completion and startup/runtime failure through the bridge","3d/src/main.js",/(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.READY)(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.COMPLETE)(?=[\s\S]*SERVICE_BRIDGE_MESSAGES\.FAILED)(?=[\s\S]*state\.completed)/],
+  ["SRI-06","Spatial Lab service bridge integration","Parent restores controls only after trusted readiness and completion messages","spatial-world.mjs",/isTrustedServiceBridgeMessage[\s\S]*SERVICE_BRIDGE_MESSAGES\.READY[\s\S]*session\.ready[\s\S]*SERVICE_BRIDGE_MESSAGES\.COMPLETE[\s\S]*repairDetachedControls\(\)/],
+  ["SRI-07","Spatial Lab service bridge integration","Cancel, failure and startup timeout leave controls detached and unload the iframe","spatial-world.mjs",/serviceTimer[\s\S]*30000[\s\S]*cancelServiceRepair[\s\S]*serviceFrame\.src = "about:blank"[\s\S]*repairCancelled/],
+  ["SRI-08","Spatial Lab service bridge integration","Repair dialog traps keyboard focus and makes background controls inert","spatial-world.mjs",/event\.key === "Escape"[\s\S]*event\.key !== "Tab"[\s\S]*child\.inert = true[\s\S]*serviceCloseButton\.focus\(\)/],
+  ["SRI-09","Spatial Lab service bridge integration","Repair dialog and embedded scene are localized and responsive on mobile","spatial-world.mjs",/repairDialogTitle: "RESTORE THE SPATIAL INTERFACE"[\s\S]*repairDialogTitle: "ВОССТАНОВИТЬ ПРОСТРАНСТВЕННЫЙ ИНТЕРФЕЙС"[\s\S]*repairDialogTitle: "ИНТЕРФЕЙСИ ФАЗОИРО БАРҚАРОР КУН"/]
 ];
 
 const groups = new Map();
