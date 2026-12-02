@@ -63,8 +63,8 @@ export function inspectSupabaseRelease({ rootDir = ROOT, projectRef = process.en
     proxyTests.includes("GitHub proxy permits public repository reads without forwarding a shared token") &&
     proxyTests.includes("GitHub proxy rejects account-private listings and every mutation method") &&
     proxyTests.includes("GitHub proxy denies sensitive repository routes even for GET"));
-  record("bounded request regression coverage", bodyTests.includes("rejects oversized declared bodies") && bodyTests.includes("cancels chunked bodies"));
-  record("bounded limiter regression coverage", limiterTests.includes("fails closed when the active identity capacity is reached"));
+  record("bounded request regression coverage", bodyTests.includes("bounded body reader rejects an oversized declared length") && bodyTests.includes("bounded body reader cancels a chunked stream"));
+  record("bounded limiter regression coverage", limiterTests.includes("window limiter fails closed at capacity"));
 
   const workflow = read(".github/workflows/supabase-edge-functions.yml");
   const triggerBlock = workflow.split("\npermissions:")[0];
