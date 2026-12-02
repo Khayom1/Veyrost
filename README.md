@@ -76,6 +76,15 @@ VEYROST is an independent, early-stage technology initiative. SkillGuard and VEY
 - **[3D Service Simulation](https://veyrost.is-a.dev/3d/)** — a separate 46-second 3D service sequence with two rigged technical robots, seven cable connections, a service vehicle, mobile quality controls, localized robot dialogue, always-visible captions and opt-in spatial sound effects. Device speech voices are optional; the experience remains usable without them. It is an experimental browser experience, not an Android-certified product.
 - **[Spatial Lab](https://veyrost.is-a.dev/spatial.html)** — the existing interactive 3D workspace with AURA hand interaction and protected navigation controls. It remains a separate route and is not replaced by the service simulation.
 
+## CI and release verification
+
+- **Site validation** runs the complete CommonJS and ES-module Node test suites, checks JavaScript module syntax, audits local HTML/CSS references and fragment targets, validates sitemap XML, and calculates source-evidence progress.
+- **AURA checks** run focused AURA and shared interaction tests. They remain active on every pull request to `main`; pushes to `main` and feature branches are limited to AURA-related paths.
+- **Matter checks** run focused engine and protected-control tests, Supabase Edge Function tests with Deno, and Python generator safety tests. They also remain active on every pull request to `main`, while push runs are path-filtered.
+- **3D checks** validate the service simulation, regenerate the three committed GLB models deterministically, compare the generated files byte-for-byte, and verify that each compressed GLB expands to its committed raw model.
+- **Deployment smoke tests** run after main-branch pushes. They check canonical page content, first-party stylesheet/script/media responses and MIME types, same-origin redirects, all six raw/compressed 3D model transports, sitemap coverage and published HTML locations, and the public crawler policy in `robots.txt`.
+- Workflows use read-only repository permissions, cancel superseded runs on the same ref, and set explicit job timeouts. Third-party assets are not fetched by the first-party deployment verifier.
+
 ## Official links
 
 - **Website:** https://veyrost.is-a.dev/
