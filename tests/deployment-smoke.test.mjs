@@ -30,8 +30,8 @@ test("inventory counts distinguish public and restricted project records", () =>
 
 test("homepage smoke check accepts the current public inventory", () => {
   const html = page("23 public repositories VERIFIED DIRECTORY");
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/", html, counts).length, 4);
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/index.html", html, counts).length, 4);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/", html, counts).length, 12);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/index.html", html, counts).length, 12);
 });
 
 test("project directory smoke check validates counts and interactive search targets", () => {

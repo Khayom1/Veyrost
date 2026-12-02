@@ -99,8 +99,8 @@ test("native select option labels are included in localization traversal", () =>
 test("localized repository search resolves locale data inside its renderer", () => {
   const site = fs.readFileSync("assets/veyrost-site.js", "utf8");
   assert.match(site, /const localeDictionary=dictionaries\[language\]\|\|\{\}/);
-  assert.match(site, /localeDictionary\[p\.description\]/);
-});
+  assert.ok(site.includes('import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";'));
+  assert.match(site, /filterProjects\(all,\{query,group,dictionary:localeDictionary\}\)/);
 
 
 test("repository search has an explicit accessible name and localized label", () => {
