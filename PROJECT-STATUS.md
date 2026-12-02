@@ -1,5 +1,13 @@
 # VEYROST Project Status
 
+## Site Expander — 2026-12-03
+
+**Addition:** Small Tajikistan origin clock on the homepage hero aside.
+
+Shows live local time in Asia/Dushanbe (Tajikistan) as a lightweight, style-consistent reminder of the project's independent origins. Pure client-side, no external dependencies, respects the existing design language.
+
+Conservative, reversible change. No other pages or engines modified.
+
 ## Code Integrity & Bug Fixer — 2026-12-03
 
 **Issue fixed:** `assets/veyrost-i18n.js` was reduced to a 55-byte stub (`/* full content would be here; see local preparation */`), breaking site localization and causing i18n tests to fail (missing dictionary export and required keys including short kickers such as REQUEST).
