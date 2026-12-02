@@ -398,7 +398,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T09:25:18.636Z
-- **Last updated (UTC):** 2026-12-02T09:27:46.859Z
+- **Last updated (UTC):** 2026-12-02T09:30:11.427Z
 - **Status:** in_progress
 - **Selected mode:** BUG FIXES (only)
 - **Objective:** independently audit non-owned production proxy/auth code and fix reproducible security or runtime defects only; no feature work or redesign.
@@ -411,7 +411,9 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Confirmed source finding CORS-001:** `auth-core.ts` and `proxy-core.ts` treated a non-empty malformed `VEYROST_ALLOWED_ORIGINS` value that parses to zero origins (for example `,`) as wildcard CORS. This defeats the configured origin boundary.
 - **Planned correction:** preserve default origins only when the environment setting is absent/blank; fail closed for a non-empty malformed list; add auth and proxy Deno tests asserting 403 and zero upstream/auth calls.
 - **Files/subsystems under investigation or planned:** `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `BUGS.md`, and this coordination entry. No active owner overlap identified.
-- **Next actions:** implement CORS fail-closed handling, run focused Deno tests and all relevant CI, then update the defect register and final handoff with exact evidence.
+- **Milestone 2 completed:** malformed non-empty `VEYROST_ALLOWED_ORIGINS` values that parse to zero entries now fail closed in both auth and proxy CORS helpers. Empty/whitespace-only values continue to use the documented default origins. Auth and proxy Deno regression tests assert 403 and zero upstream calls. Implementation commit: [8808ac3dfdac41712dae9e85f02dcc61f4d1867c](https://github.com/Khayom1/Veyrost/commit/8808ac3dfdac41712dae9e85f02dcc61f4d1867c).
+- **CI result and correction:** [Matter Engine run 46851035825](https://github.com/Khayom1/Veyrost/actions/runs/46851035825) reached 38 passed / 1 failed. The single failure is an incorrect assertion in the new port regression test: nested Jina URL validation correctly returns `jina_target_not_allowed`, while the test expected `target_not_allowed`. All other proxy/auth/shared Deno tests passed. [Site validation run 46851035826](https://github.com/Khayom1/Veyrost/actions/runs/46851035826) passed. The test expectation will be corrected; no production-code rollback is indicated.
+- **Next actions:** correct the nested-Jina expected error, run the full Matter Engine workflow again, then update the defect register and final handoff with exact evidence.
 
 
 ## Completed-run history
