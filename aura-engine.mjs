@@ -303,22 +303,7 @@ export class AuraController {
       this.paused ? "none" : this.lastGesture
     );
 
-    if (this.paused) {
-      this.gestureCandidate = "none";
-      this.gestureCandidateFrames = 0;
-      this.lastPosition = point;
-      this.lastGesture = "none";
-      if (rawGesture === "open_palm") {
-        this.paused = false;
-        this._gesture("open_palm", { x: point.x, y: point.y });
-        this._gesture("resume");
-        this._gesture("cancel", { x: point.x, y: point.y });
-        this.lastGesture = "open_palm";
-      }
-      return;
-    }
-
-    if (rawGesture === "fist") {
+    if (!this.paused && rawGesture === "fist") {
       if (this.lastGesture === "pinch") {
         this._gesture("pinch-cancel", { x: point.x, y: point.y });
       }
@@ -331,6 +316,21 @@ export class AuraController {
       this.gestureCandidateFrames = 0;
       this.lastPosition = point;
       this.lastGesture = "none";
+      return;
+    }
+
+    if (this.paused) {
+      this.gestureCandidate = "none";
+      this.gestureCandidateFrames = 0;
+      this.lastPosition = point;
+      this.lastGesture = "none";
+      if (rawGesture === "open_palm") {
+        this.paused = false;
+        this._gesture("open_palm", { x: point.x, y: point.y });
+        this._gesture("resume");
+        this._gesture("cancel", { x: point.x, y: point.y });
+        this.lastGesture = "open_palm";
+      }
       return;
     }
 
