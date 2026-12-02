@@ -7,9 +7,9 @@ const SITE_ORIGIN = "https://veyrost.is-a.dev";
 const ROOT_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const LAB_NOTES_FEED_CONFIG = Object.freeze({
-  en: Object.freeze({ file: "feed.xml", title: "VEYROST Lab Notes", subtitle: "Practical AI prompt methods and verification notes, with evidence limits stated clearly.", researchPath: "/research.html" }),
-  ru: Object.freeze({ file: "feed-ru.xml", title: "Заметки лаборатории VEYROST", subtitle: "Практические заметки о промптах и проверке ИИ с ясным описанием ограничений доказательств.", researchPath: "/research-ru.html" }),
-  tj: Object.freeze({ file: "feed-tg.xml", title: "Қайдҳои лабораторияи VEYROST", subtitle: "Қайдҳои амалӣ оид ба промптҳо ва санҷиши ЗС бо шарҳи равшани маҳдудиятҳои далелҳо.", researchPath: "/research-tg.html" })
+  en: Object.freeze({ language: "en", file: "feed.xml", title: "VEYROST Lab Notes", subtitle: "Practical AI prompt methods and verification notes, with evidence limits stated clearly.", researchPath: "/research.html" }),
+  ru: Object.freeze({ language: "ru", file: "feed-ru.xml", title: "Заметки лаборатории VEYROST", subtitle: "Практические заметки о промптах и проверке ИИ с ясным описанием ограничений доказательств.", researchPath: "/research-ru.html" }),
+  tj: Object.freeze({ language: "tg", file: "feed-tg.xml", title: "Қайдҳои лабораторияи VEYROST", subtitle: "Қайдҳои амалӣ оид ба промптҳо ва санҷиши ЗС бо шарҳи равшани маҳдудиятҳои далелҳо.", researchPath: "/research-tg.html" })
 });
 
 export function escapeXml(value) {
@@ -113,7 +113,7 @@ function renderFeed(locale, entries) {
   ].join("\n")).join("\n");
   return [
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
-    "<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"" + locale + "\">",
+    "<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"" + config.language + "\">",
     "  <id>" + escapeXml(feedUrl) + "</id>",
     "  <title type=\"text\">" + escapeXml(config.title) + "</title>",
     "  <subtitle type=\"text\">" + escapeXml(config.subtitle) + "</subtitle>",
