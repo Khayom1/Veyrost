@@ -1,0 +1,89 @@
+# VEYROST 3D Service Simulation
+
+**Route:** https://veyrost.is-a.dev/3d/  
+**Status:** experimental browser simulation  
+**Scope:** a separate service sequence; the existing Spatial Lab and its protected MENU repair interaction remain unchanged.
+
+## What the scene demonstrates
+
+A deterministic 46-second sequence coordinates:
+1. Service vehicle approach.
+2. Independent left/right door opening.
+3. Two technical robots leaving the vehicle.
+4. Movement to the service panel.
+5. Seven individually timed cable connections.
+6. Reinstallation of the detached MENU control.
+7. Return to the vehicle.
+8. Boarding and door closure.
+9. Vehicle departure.
+
+The sequence is a scripted simulation, not a physics-driven repair of the live Spatial Lab interface.
+
+## Architecture
+
+| Path | Responsibility |
+| --- | --- |
+| index.html | Accessible route shell, controls, status and progress |
+| scene.css | Responsive HUD, touch targets, safe-area and focus styles |
+| src/main.js | Three.js bootstrap, renderer lifecycle, quality, input and recovery |
+| src/scene.js | Procedural scene, robot/vehicle binding, cable and animation updates |
+| src/sequence-contract.mjs | Timeline stages, cable progress and playback state machine |
+| src/ik.mjs | Bounded two-bone inverse-kinematics solver |
+| src/quality.mjs | Device-aware quality choice and sustained frame-time governor |
+| src/i18n.mjs | EN/RU/TJ strings and safe local language preference |
+| assets/ | Raw GLB models and gzip transport copies |
+| tools/generate_assets.py | Reproducible model generator with no third-party Python packages |
+
+## Assets and loading
+
+The two robot models contain 50-joint skins and Idle, Walk, Repair and Board animation clips. The service vehicle contains separate left/right door hinge pivots.
+
+The runtime:
+- validates the required rig bones, clips and door pivots before replacing procedural fallback meshes;
+- prefers gzip transport through DecompressionStream, then falls back to the raw GLB;
+- rejects compressed or decoded assets larger than 2 MB;
+- aborts in-flight fetches on disposal and ignores late loader callbacks;
+- keeps procedural models visible when a GLB contract is incomplete or a file cannot load.
+
+Generate assets locally:
+
+```sh
+VEYROST_ASSET_OUTPUT=/tmp/veyrost-3d-assets python3 3d/tools/generate_assets.py
+```
+
+The CI workflow compares generated raw GLB files and verifies that each committed gzip file decompresses to the same GLB bytes. Gzip header bytes can differ between Python/zlib versions, so the transport check validates content rather than requiring a byte-identical gzip header.
+
+## Controls and accessibility
+
+- Run / Pause / Reset: native buttons with disabled states.
+- Space: run, pause or resume the sequence.
+- R: reset the sequence.
+- Quality: Auto, Cinematic, Balanced or Low Power.
+- Reduced Motion: snaps travel and cable transitions to stage boundaries while preserving the sequence.
+- A visible-on-focus skip link moves keyboard users to the control panel.
+- The canvas has a descriptive accessible name; stage changes use a polite status region and progress uses a native progress element.
+- Touch targets are at least 44 px and the HUD accounts for mobile safe areas.
+
+Automatic quality uses viewport width, device-memory/core hints and data-saver preference. It samples 30-frame windows, downshifts after two slow windows and recovers after four fast windows. Manual quality selection disables automatic adaptation.
+
+The route reuses veyrost-language and stores only quality/reduced-motion preferences in local browser storage. Storage failures do not prevent the route from starting.
+
+## Privacy and limitations
+
+- No camera or microphone permission is requested.
+- No diagnostic results, device fingerprint or interaction telemetry is sent to a backend.
+- Three.js 0.180.0 is loaded from jsDelivr. If the CDN is unavailable, the route displays a recovery message and links back to Spatial Lab.
+- Automated tests validate source contracts, model structure and deterministic behavior. They do not certify sustained 30 FPS, WebGL restoration or visual fidelity on every Android phone.
+- This route is not an Android application and does not claim the technician sequence controls the separate Spatial Lab's protected MENU lifecycle.
+
+## Validation
+
+```sh
+node --check --input-type=module < 3d/src/main.js
+node --check --input-type=module < 3d/src/scene.js
+for file in 3d/src/*.mjs; do node --check "$file"; done
+node --test tests/veyrost-3d-*.test.mjs
+node --test tests/veyrost-3d-*.test.cjs
+```
+
+GitHub Actions runs the same tests, rebuilds the raw models, verifies gzip payloads and uses contents: read permissions only.

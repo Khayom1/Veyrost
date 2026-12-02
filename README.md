@@ -71,6 +71,11 @@ VEYROST-DEVKIT helps developers understand the condition of a repository before 
 
 VEYROST is an independent, early-stage technology initiative. SkillGuard and VEYROST-DEVKIT are separate public repositories with their own code, documentation, licenses and release histories. This repository connects them at the ecosystem and discovery level; it does not merge their source code or imply shared runtime dependencies.
 
+## Interactive engineering experiences
+
+- **[3D Service Simulation](https://veyrost.is-a.dev/3d/)** — a separate 46-second 3D service sequence with two rigged technical robots, seven cable connections, a service vehicle, mobile quality controls and EN/RU/TJ labels. It is an experimental browser experience, not an Android-certified product.
+- **[Spatial Lab](https://veyrost.is-a.dev/spatial.html)** — the existing interactive 3D workspace with AURA hand interaction and protected navigation controls. It remains a separate route and is not replaced by the service simulation.
+
 ## Official links
 
 - **Website:** https://veyrost.is-a.dev/

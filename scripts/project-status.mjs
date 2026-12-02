@@ -109,6 +109,18 @@ const checks = [
   ["AGT-02","Engineering agent system","Automated repository audit and issue triage agents",null,null],
   ["AGT-03","Engineering agent system","Guarded implementation, review, test and release agents",null,null],
 
+  // Standalone 3D service simulation. These checks prove source contracts, not device certification.
+  ["SIM-01","3D Service Simulation","Canonical accessible route with native controls","3d/index.html",/id="scene"[\s\S]*id="service-controls"[\s\S]*id="reduced-motion"/],
+  ["SIM-02","3D Service Simulation","Deterministic 46-second service sequence controller","3d/src/sequence-contract.mjs",/SEQUENCE_DURATION = SEQUENCE\.at\(-1\)\[2\][\s\S]*createSequenceController/],
+  ["SIM-03","3D Service Simulation","Seven individually timed cable connectors","3d/src/sequence-contract.mjs",/index > 6[\s\S]*index \* 1\.8[\s\S]*1\.1/],
+  ["SIM-04","3D Service Simulation","Robot asset contract verifies 50-joint skinned models","tests/veyrost-3d-assets.test.mjs",/skin\.joints\.length, 50/],
+  ["SIM-05","3D Service Simulation","Vehicle asset contract verifies both door hinges","3d/src/scene.js",/door_left_pivot[\s\S]*door_right_pivot/],
+  ["SIM-06","3D Service Simulation","Two-bone IK reports reachability and clamps target distance","3d/src/ik.mjs",/rawDistance >= minimumReach && rawDistance <= maximumReach/],
+  ["SIM-07","3D Service Simulation","Adaptive quality requires sustained 30-frame performance windows","3d/src/quality.mjs",/windowSize = 30[\s\S]*slowWindows >= 2[\s\S]*fastWindows >= 4/],
+  ["SIM-08","3D Service Simulation","EN/RU/TJ service localization restores saved language","3d/src/i18n.mjs",/serviceTranslations = Object\.freeze\(\{ en: EN, ru: RU, tj: TJ \}\)[\s\S]*readServiceLanguage/],
+  ["SIM-09","3D Service Simulation","Renderer pauses on hidden page and handles WebGL context recovery","3d/src/main.js",/webglcontextlost[\s\S]*webglcontextrestored[\s\S]*visibilitychange/],
+  ["SIM-10","3D Service Simulation","Asset lifecycle includes abort, byte limits, reduced motion and disposal","3d/src/scene.js",/AbortController[\s\S]*MAX_ASSET_BYTES[\s\S]*function setReducedMotion[\s\S]*function dispose/],
+  ["SIM-11","3D Service Simulation","Read-only CI validates deterministic assets and all 3D tests",".github/workflows/veyrost-3d.yml",/permissions:[\s\S]*contents: read[\s\S]*node --test tests\/veyrost-3d-/],
   // Test/acceptance: source checks that are part of the current CI pipeline.
   ["QA-01","Validation and release","AURA engine syntax validation in CI",".github/workflows/aura-engine-tests.yml",/node --check aura-engine\.mjs/],
   ["QA-02","Validation and release","Standalone AURA lab module syntax validation in CI",".github/workflows/aura-engine-tests.yml",/aura-lab\.html[\s\S]*node --check \/tmp\/aura-lab\.mjs/],

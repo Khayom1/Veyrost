@@ -13,6 +13,22 @@ AURA is integrated through `assets/veyrost-site.js`. It provides a conventional 
 
 **Public experimental route:** `spatial.html` mounts `SpatialWorldController` through `spatial-page.mjs`. The Workspace page links to this route explicitly; it does not replace the normal corporate website. The route connects AURA pinch-start/end, hand movement, hand-loss cancellation, and pause/resume to the spatial controller. Camera permission is requested only after the user activates AURA. This is an experimental browser feature, not an Android-certified release.
 
+## 3D Service Simulation — separate experimental route
+
+The standalone service simulation is available at https://veyrost.is-a.dev/3d/. It is a new, explicitly opened route; it does not replace the Spatial Lab or the existing MENU repair interaction.
+
+- 3d/src/sequence-contract.mjs owns a deterministic 46-second state machine: vehicle approach, door opening, technician exit, seven cable connections, MENU control reinstallation, boarding and departure.
+- 3d/assets/ contains two skinned 50-joint robot models and a service vehicle with independent left/right door hinges. Each robot has Idle, Walk, Repair and Board clips.
+- 3d/src/ik.mjs provides a bounded two-bone arm solver; unreachable targets are clamped and invalid inputs are rejected.
+- 3d/src/quality.mjs chooses a mobile-aware initial tier and changes quality only after sustained 30-frame performance windows.
+- 3d/src/i18n.mjs provides EN/RU/TJ labels and restores the site's saved language preference.
+- Reduced motion replaces continuous travel/cable interpolation with discrete stage changes. Space toggles playback, R resets, and all controls remain native keyboard-operable elements.
+- The renderer pauses when the document is hidden, handles WebGL context loss, aborts pending asset fetches and disposes scene resources on page exit.
+- Gzip transport is used when supported; the uncompressed GLB is the fallback. Procedural robots remain visible if a rigged asset is unavailable or fails its contract.
+- The route does not request camera or microphone access and does not send diagnostics or interaction telemetry to a server. Quality and reduced-motion preferences are stored locally.
+- Three.js 0.180.0 is loaded from jsDelivr through an import map. If the CDN or WebGL is unavailable, the route displays a recovery message and links back to Spatial Lab.
+
+This route is still experimental. Automated source, asset, sequence and accessibility checks do not certify performance on every Android device or browser.
 ## Experimental engine architecture
 
 - `spatial-world.mjs` — Three.js perspective scene, panel meshes, raycasting, and render loop.
@@ -54,15 +70,15 @@ These are source-level capabilities, not proof of Android device certification, 
 - Startup failure disables both AURA and the pause control until the retry path confirms a successful engine start.
 - The Device Check disclosure reports WebGL 2, secure-context, camera API availability, local-storage access and reduced-motion preference without requesting camera permission or sending diagnostic data off-device.
 - The route includes reset, depth controls, repair action, and an explicit exit to Workspace.
-- Full regression CI currently passes. Physical Android camera/gesture acceptance, cross-browser checks and sustained-performance testing remain necessary before calling this production-ready.
+- The standalone service route has dedicated asset, sequence, IK, localization and runtime checks; physical Android acceptance remains pending. Physical Android camera/gesture acceptance, cross-browser checks and sustained-performance testing remain necessary before calling this production-ready.
 
-## Still not implemented from the Service Crew concept
+## Remaining Service Crew work inside Spatial Lab
 
-- Rigged realistic technicians.
-- Service-vehicle arrival/departure and physical ladder handling.
-- Tug-of-war with a held detached component.
-- Technician-controlled maintenance lock and repair sequence.
-- Cable reconnection animation.
+The separate /3d/ route now demonstrates rigged technicians, service-vehicle door/arrival/departure animation, a seven-cable sequence and MENU control reinstallation. The following capabilities are still not integrated into the Spatial Lab protected-control lifecycle:
+
+- Physical tug-of-war with a held detached component.
+- Technician-controlled maintenance lock shared with the live Spatial Lab control state.
+- Physical ladder extraction, unfolding and climbing.
 - Localized character dialogue and emotion state machine.
 - Spatially positioned voices and synchronized mechanical sounds.
 
