@@ -1,6 +1,7 @@
 import { WIRE_CONNECTIONS, wireProgress, createSequenceController } from "./sequence-contract.mjs";
 import { solvePlanarTwoBone } from "./ik.mjs";
 import { loadGltfAsset } from "./asset-loader.mjs";
+import { getDialogueActionAt } from "./robot-dialogue.mjs?v=20261202-robot-dialogue2";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const disposeObject = root => {
@@ -58,8 +59,9 @@ export function createServiceScene(T,loader,notice,options={}){
   const root=new T.Group();scene.add(root);const proxy=new T.Group();root.add(proxy);const shell=mat(color,.72,.24),joint=mat(0x242d3a,.75,.3),glow=mat(0x67e7f0,.35,.2);
   const torso=new T.Mesh(new T.BoxGeometry(.58,.76,.34),shell);torso.position.y=1.35;proxy.add(torso);
   const chest=new T.Mesh(new T.BoxGeometry(.34,.12,.025),glow);chest.position.set(0,1.45,.18);proxy.add(chest);
-  const head=new T.Mesh(new T.BoxGeometry(.4,.38,.36),shell);head.position.y=1.95;proxy.add(head);
-  const visor=new T.Mesh(new T.BoxGeometry(.29,.1,.025),glow);visor.position.set(0,1.98,.19);proxy.add(visor);
+  const headPivot=new T.Group();headPivot.position.set(0,1.82,0);proxy.add(headPivot);
+  const head=new T.Mesh(new T.BoxGeometry(.4,.38,.36),shell);head.position.y=.13;headPivot.add(head);
+  const visor=new T.Mesh(new T.BoxGeometry(.29,.1,.025),glow);visor.position.set(0,.16,.19);headPivot.add(visor);
   const limbs=[];
   for(const side of [-1,1]){
    const shoulder=new T.Group();shoulder.position.set(side*.38,1.62,0);proxy.add(shoulder);
@@ -76,10 +78,16 @@ export function createServiceScene(T,loader,notice,options={}){
    const foot=new T.Mesh(new T.BoxGeometry(.2,.1,.34),shell);foot.position.set(0,-.45,.1);knee.add(foot);
    limbs.push({shoulder,elbow,hand,hip,knee,side});
   }
-  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return {root,proxy,limbs,rig:null};
+  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return {root,proxy,limbs,headPivot,torso,rig:null};
  }
  const tech=makeRobot(0xbcc8d8),assistant=makeRobot(0x657caa);
  tech.root.position.set(1.05,0,-2.0);assistant.root.position.set(-1.2,0,-2.0);
+ const probe=new T.Group();probe.name="technician-diagnostic-probe";probe.userData.role="seven-wire-contact-probe";
+ const probeBody=new T.Mesh(new T.CylinderGeometry(.025,.032,.24,10),dark);probeBody.rotation.x=Math.PI/2;probeBody.position.z=.12;probe.add(probeBody);
+ const probeGrip=new T.Mesh(new T.CylinderGeometry(.042,.042,.075,10),gold);probeGrip.rotation.x=Math.PI/2;probeGrip.position.z=.035;probe.add(probeGrip);
+ const probeTipMaterial=new T.MeshStandardMaterial({color:0x8ff8ff,emissive:0x0a9bb8,emissiveIntensity:1.5,metalness:.2,roughness:.22});
+ const probeTip=new T.Mesh(new T.SphereGeometry(.036,12,10),probeTipMaterial);probeTip.position.z=.26;probe.add(probeTip);
+ probe.position.set(0,.02,.12);probe.visible=false;tech.limbs[1].hand.add(probe);
  const cableMat=[0xe1b75f,0x4fd3dc,0xe66c73,0x8bc18b,0x9c8cff,0xd6e2ee,0xd68b54].map(c=>mat(c,.25,.32));
  const cables=[];
  for(let i=0;i<7;i++){const curve=new T.CatmullRomCurve3([new T.Vector3(0,0,0),new T.Vector3(0,.1,0),new T.Vector3(0,.2,0)]);const mesh=new T.Mesh(new T.TubeGeometry(curve,20,.018,6,false),cableMat[i]);scene.add(mesh);cables.push(mesh)}
@@ -111,7 +119,15 @@ export function createServiceScene(T,loader,notice,options={}){
   }
   actor.proxy.visible=false;actor.root.add(model);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
-  actor.rig={mixer,actions,bones,model,active:null};
+  const headBone=Object.values(bones).find(bone=>/head/i.test(bone.name))||null;
+  const neckBone=Object.values(bones).find(bone=>/neck/i.test(bone.name))||null;
+  actor.rig={mixer,actions,bones,model,active:null,headBone,neckBone,headBase:headBone?.rotation.clone()??null,neckBase:neckBone?.rotation.clone()??null};
+  if(actor===tech&&bones.hand_r){
+   actor.limbs[1].hand.remove(probe);
+   bones.hand_r.add(probe);
+   probe.position.set(0,.02,.12);
+   probe.rotation.set(0,0,0);
+  }
   assetStates[kind]="loaded";updateAssetNotice();
  }
  function bindVehicleAsset(gltf){
@@ -239,7 +255,10 @@ function getHandWorld(actor,side){
    const x=startX+.38*exit+(goalX-(startX+.38))*out+(startX-goalX)*back+board*(i===0?-.3:.3);
    const z=2.5-.35*exit-4.15*out+4.15*back+.35*board;
    const climbOffset=climb*(i===0?1.22:.92);
-   actor.root.position.set(x,climbOffset,z);
+   const shiftIn=reducedMotion?(t>=14?1:0):smooth((t-12.4)/1.6);
+   const shiftOut=reducedMotion?(t>=35?1:0):smooth((t-31)/4);
+   const repairShift=i===0?1.05*shiftIn*(1-shiftOut):0;
+   actor.root.position.set(x-repairShift,climbOffset,z);
    actor.root.rotation.y=repair>.05&&repair<.8?(i===0?-.18:.18):0;
    const gait=reducedMotion?0:(walk>0&&walk<1?Math.sin(t*9+i)*.55:returnWalk>0&&returnWalk<1?Math.sin(t*9+i)*.55:0);
    actor.limbs.forEach((l,j)=>{l.hip.rotation.x=(j===0?1:-1)*gait;l.knee.rotation.x=Math.max(0,-gait)*.8;l.shoulder.rotation.x=-gait*.45;l.elbow.rotation.z=i===0?-.35:.15});
@@ -254,10 +273,10 @@ function getHandWorld(actor,side){
   const tugProgress=clamp((t-11)/3,0,1);
   const tugOffset=tugging&&!reducedMotion?Math.sin(tugProgress*Math.PI*6)*.12:0;
   const menuCenter=new T.Vector3(.85+tugOffset,2.05+(tugging?Math.sin(tugProgress*Math.PI*2)*.035:0),-2.35);
-  tech.ikTargets=detached?[
-   {side:"l",target:menuCenter.clone().add(new T.Vector3(-.28,-.02,0))},
-   {side:"r",target:menuCenter.clone().add(new T.Vector3(.28,-.02,0))}
-  ]:[];
+  const menuLeftTarget=menuCenter.clone().add(new T.Vector3(-.4,-.02,0));
+  const menuRightTarget=menuCenter.clone().add(new T.Vector3(.28,-.02,0));
+  tech.ikTargets=detached?[{side:"l",target:menuLeftTarget}]:[];
+  if(tugging)tech.ikTargets.push({side:"r",target:menuRightTarget});
   if(detached){mount.remove(button);scene.add(button);button.position.copy(menuCenter);button.rotation.y=-.16+(tugging?tugOffset*.35:0)}
   else{if(button.parent!==mount){scene.remove(button);mount.add(button)}button.position.set(0,0,0);button.rotation.set(0,0,0)}
   // Two-bone IK aims both technician hands at the detached MENU.
@@ -269,29 +288,80 @@ function getHandWorld(actor,side){
    limb.elbow.rotation.z=solution.elbow;
   }
   if(t>=11&&t<31){
-   const center=menuCenter;
-   aimArm(tech,tech.limbs[0],center.clone().add(new T.Vector3(-.28,-.02,0)));
-   aimArm(tech,tech.limbs[1],center.clone().add(new T.Vector3(.28,-.02,0)));
+   aimArm(tech,tech.limbs[0],menuLeftTarget);
    if(tugging){
+    aimArm(tech,tech.limbs[1],menuRightTarget);
     assistant.ikTargets=[
-     {side:"l",target:center.clone().add(new T.Vector3(-.28,-.02,0))},
-     {side:"r",target:center.clone().add(new T.Vector3(.28,-.02,0))}
+     {side:"l",target:menuCenter.clone().add(new T.Vector3(-.28,-.02,0))},
+     {side:"r",target:menuRightTarget}
     ];
     aimArm(assistant,assistant.limbs[0],assistant.ikTargets[0].target);
     aimArm(assistant,assistant.limbs[1],assistant.ikTargets[1].target);
    }else assistant.ikTargets=[];
   }else assistant.ikTargets=[];
-  for(const wire of WIRE_CONNECTIONS){
-   const active=t>=wire.start&&t<wire.start+wire.duration;
-   if(active){
-    const end=sockets[wire.index].getWorldPosition(new T.Vector3());
-    assistant.ikTargets=[{side:"r",target:end.clone().add(new T.Vector3(0,.04,.08))}];
-    aimArm(assistant,assistant.limbs[1],end.clone().add(new T.Vector3(0,.04,.08)));
-    break;
-   }
+  const activeWire=WIRE_CONNECTIONS.find(wire=>t>=wire.start&&t<wire.start+wire.duration);
+  probe.visible=Boolean(activeWire);
+  if(activeWire){
+   const end=sockets[activeWire.index].getWorldPosition(new T.Vector3());
+   const connectionTarget=end.clone().add(new T.Vector3(0,.04,.08));
+   const probeTarget=end.clone().add(new T.Vector3(0,.08,.12));
+   assistant.ikTargets=[{side:"r",target:connectionTarget}];
+   tech.ikTargets.push({side:"r",target:probeTarget});
+   aimArm(assistant,assistant.limbs[1],connectionTarget);
+   aimArm(tech,tech.limbs[1],probeTarget);
+   probeTipMaterial.emissiveIntensity=reducedMotion?1.5:1.2+Math.sin(t*18)*.55;
+   probeTip.scale.setScalar(reducedMotion?1:0.9+Math.sin(t*14)*.1);
+  }else{
+   probeTipMaterial.emissiveIntensity=1.5;
+   probeTip.scale.setScalar(1);
+  }
+  if(t>=31&&t<35){
+   const verifyTarget=menuCenter.clone().add(new T.Vector3(.28,-.02,.08));
+   tech.ikTargets=[{side:"r",target:verifyTarget}];
+   assistant.ikTargets=[{side:"l",target:menuCenter.clone().add(new T.Vector3(-.28,-.02,.08))}];
+   aimArm(tech,tech.limbs[1],verifyTarget);
+   aimArm(assistant,assistant.limbs[0],assistant.ikTargets[0].target);
   }
  }
  updatePose(0);
+ function applyCharacterPerformance(t){
+  const action=getDialogueActionAt(t);
+  if(!action)return;
+  const speaker=action.actor==="technician"?tech:assistant;
+  const listener=speaker===tech?assistant:tech;
+  const focus=action.focus==="vehicle"
+   ? new T.Vector3(-4,1.65,2.5)
+   : action.focus==="menu"
+    ? new T.Vector3(.85,2.05,-2.35)
+    : action.focus==="wire"
+     ? sockets[action.wireIndex??0].getWorldPosition(new T.Vector3())
+     : new T.Vector3(0,1.8,-3.1);
+  const listenerTarget=speaker.root.position.clone().add(new T.Vector3(0,1.7,0));
+  const gestureProgress=reducedMotion?0:smooth((t-action.at)/.28)*(1-smooth((t-(action.at+1.35))/.42));
+  const headTurn=(actor,target)=>{
+   const dx=target.x-actor.root.position.x;
+   const dz=target.z-actor.root.position.z;
+   return clamp(Math.atan2(dx,dz)-actor.root.rotation.y,-.62,.62);
+  };
+  const applyHead=(actor,yaw,pitch,roll)=>{
+   if(actor.rig?.headBone&&actor.rig.headBase){
+    const base=actor.rig.headBase;
+    actor.rig.headBone.rotation.set(base.x+pitch,base.y+yaw,base.z+roll);
+    if(actor.rig.neckBone&&actor.rig.neckBase){
+     const neck=actor.rig.neckBase;
+     actor.rig.neckBone.rotation.set(neck.x+pitch*.28,neck.y+yaw*.32,neck.z+roll*.2);
+    }
+   }else actor.headPivot.rotation.set(pitch,yaw,roll);
+  };
+  const speakerYaw=headTurn(speaker,focus)*gestureProgress;
+  const listenerYaw=headTurn(listener,listenerTarget)*gestureProgress;
+  const speakerPitch=(["probe","inspect","verify"].includes(action.gesture)?0.12:action.gesture==="signal"?-.035:0)*gestureProgress;
+  const nod=reducedMotion||!["nod","acknowledge","connect","verify","wave"].includes(action.listenerGesture)
+   ? 0
+   : Math.sin((t-action.at)*8)*.055*gestureProgress;
+  applyHead(speaker,speakerYaw,speakerPitch,action.gesture==="signal"?-.035*gestureProgress:0);
+  applyHead(listener,listenerYaw,-.025*gestureProgress+nod,0);
+ }
  function update(dt){
   if(disposed)return;
   if(seq.running){
@@ -304,6 +374,7 @@ function getHandWorld(actor,side){
    for(const target of actor.ikTargets||[])aimSkinnedArm(actor,target.side,target.target);
    actor.root.updateMatrixWorld(true);
   }
+  applyCharacterPerformance(seq.time);
  }
  function setQuality(tier){
   const max=tier==="cinematic"?1536:tier==="balanced"?1024:512;

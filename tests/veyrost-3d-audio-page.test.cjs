@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const html = fs.readFileSync("3d/index.html", "utf8");
 const css = fs.readFileSync("3d/scene.css", "utf8");
 const main = fs.readFileSync("3d/src/main.js", "utf8");
+const robotDialogue = fs.readFileSync("3d/src/robot-dialogue.mjs", "utf8");
 const audio = fs.readFileSync("3d/src/spatial-audio.mjs", "utf8");
 
 test("audio is explicitly opt-in through a native toggle with a pressed state", () => {
@@ -26,6 +27,10 @@ test("dialogue captions and audio state have separate polite status regions", ()
   assert.match(html, /id="audio-status" class="audio-status" role="status" aria-live="polite"/);
   assert.match(html, /id="dialogue-caption" class="dialogue-caption" role="status" aria-live="polite"/);
   assert.match(main, /dialogueDirector\.observe\(state, language\)/);
+  assert.match(main, /getDialogueCueAtTime\(state\.time, language\)/);
+  assert.match(robotDialogue, /SCRIPT = Object\.freeze\(\[/);
+  assert.match(main, /audioEnabled && cue\.speak/);
+  assert.match(main, /if \(cue\.speak\)/);
   assert.match(main, /setDialogueCaption\(cue\)/);
 });
 

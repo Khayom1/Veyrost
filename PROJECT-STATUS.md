@@ -16,8 +16,8 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | AURA hand controller | 13 | 13 | 100.00% |
 | Main-site AURA integration | 8 | 8 | 100.00% |
 | 3D spatial engine source | 12 | 12 | 100.00% |
-| 3D Service Simulation | 13 | 13 | 100.00% |
-| Spatial Lab same-scene service integration | 10 | 10 | 100.00% |
+| 3D Service Simulation | 16 | 16 | 100.00% |
+| Spatial Lab same-scene service integration | 11 | 11 | 100.00% |
 | Depth-axis collision physics | 6 | 6 | 100.00% |
 | Interactive depth controls | 7 | 7 | 100.00% |
 | Spatial layout persistence | 4 | 4 | 100.00% |
@@ -28,17 +28,17 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Dialogue and spatial audio | 5 | 5 | 100.00% |
 | Engineering agent system | 0 | 3 | 0.00% |
 | Validation and release | 4 | 6 | 66.67% |
-| **Total** | **117** | **123** | **95.12%** |
+| **Total** | **121** | **127** | **95.28%** |
 
-- Implemented source criteria: **117 / 123**
-- Pending criteria: **6 / 123**
+- Implemented source criteria: **121 / 127**
+- Pending criteria: **6 / 127**
 - Failed source criteria: **0**
 - The one unimplemented same-scene crew criterion is physical Android/tablet/desktop acceptance; automated source checks do not substitute for device testing.
 - Any later source edit must be validated again before merge.
 
 ## What now matches the requested direction
 
-### 3D Service Simulation — 13/13
+### 3D Service Simulation — 16/16
 
 - The standalone `/3d/` route is linked from Overview, Workspace and Spatial Lab and is listed in the canonical sitemap.
 - The 46-second service state machine contains nine named stages and seven individually timed cable connectors.
@@ -93,8 +93,10 @@ The current physics scope is hybrid **2.5D**: Matter owns X/Y movement and a sep
 
 ### Dialogue and spatial audio — 5/5
 
-- Every one of the nine service stages has a localized dialogue line in English, Russian and Tajik, with a named speaker role, emotion state and character position.
-- The dialogue director emits one cue per stage transition, does not repeat a line on pause/resume, and resets cleanly for a new sequence.
+- The nine sequence stages retain localized fallback dialogue, while a shared 17-cue timeline adds coordinated EN/RU/TJ exchanges at the vehicle, inspection, MENU handoff, each of the seven cable contacts, final verification and departure.
+- Each time-coded cue defines a speaker, emotion, focus target, gesture and listener acknowledgement. All 17 captions update; 11 spaced cues are voiced so speech synthesis does not cancel one line every 1.8 seconds. The director does not replay a cue on pause/resume and resets cleanly for a new sequence.
+- The technician's contact probe is parented to the rigged right-hand bone when the GLB contract is valid, or to the procedural fallback hand otherwise. During each cable window, the technician probes the socket while the assistant guides the cable; the technician keeps the detached MENU control supported with the left hand.
+- Head attention follows the speaking robot's focus target; the listening robot turns toward the speaker and acknowledges the exchange. Reduced-motion mode suppresses the additional head gestures.
 - Robot acknowledgement tones and mechanical sound sources use Web Audio HRTF panning at their authored scene positions. The audio listener follows the Three.js camera position and viewing direction. The existing two robot characters and the MENU repair sequence are unchanged.
 - A deterministic 19-event audio timeline synchronizes engine approach/departure, both doors, technician footsteps, tool readiness, all seven cable connections and MENU reinstallation to the 46-second sequence.
 - Audio is muted by default and starts only after an explicit user action. The control exposes an accessible pressed state; captions remain visible in all languages even when audio or a matching speech voice is unavailable. No microphone permission is requested.

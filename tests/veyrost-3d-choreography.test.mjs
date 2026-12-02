@@ -18,7 +18,7 @@ test("both robots follow a bounded three-dimensional exit and ladder-climb path"
   assert.match(scene, /const approach=phase\(0,3\),doorsOut=phase\(3,4\),exit=phase\(4,7\),walk=phase\(7,11\)/);
   assert.match(scene, /climb=reducedMotion\?0:smooth\(\(t-7\)\/1\.7\)\*\(1-smooth\(\(t-8\.7\)\/2\.3\)\)/);
   assert.match(scene, /const climbOffset=climb\*\(i===0\?1\.22:\.92\)/);
-  assert.match(scene, /actor\.root\.position\.set\(x,climbOffset,z\)/);
+  assert.match(scene, /actor\.root\.position\.set\(x-repairShift,climbOffset,z\)/);
 });
 
 test("both rigged robots hold the same moving MENU control during the tug-of-war handoff", () => {
@@ -39,7 +39,7 @@ test("the seven cable connectors remain independently timed after the handoff", 
     assert.equal(wireProgress(wire.start + wire.duration, wire.index), 1);
   }
   assert.match(scene, /const wire=WIRE_CONNECTIONS\[i\]/);
-  assert.match(scene, /for\(const wire of WIRE_CONNECTIONS\)/);
+  assert.match(scene, /WIRE_CONNECTIONS\.find\(wire=>t>=wire\.start/);
 });
 
 test("service-scene asset loading can target the shared 3D asset directory without a DOM notice", () => {
@@ -49,6 +49,23 @@ test("service-scene asset loading can target the shared 3D asset directory witho
   assert.match(scene, /service-vehicle\.glb/);
   assert.match(scene, /robot-technician\.glb/);
   assert.match(scene, /robot-assistant\.glb/);
+});
+
+test("the technician carries a diagnostic probe on the rigged or procedural right hand during all seven cable checks", () => {
+  assert.match(scene, /technician-diagnostic-probe/);
+  assert.match(scene, /bones\.hand_r\.add\(probe\)/);
+  assert.match(scene, /tech\.limbs\[1\]\.hand\.add\(probe\)/);
+  assert.match(scene, /probe\.visible=Boolean\(activeWire\)/);
+  assert.match(scene, /tech\.ikTargets\.push\(\{side:"r",target:probeTarget\}\)/);
+  assert.match(scene, /probeTipMaterial\.emissiveIntensity/);
+});
+
+test("speaker attention and listener acknowledgement use the shared deterministic timeline", () => {
+  assert.match(scene, /getDialogueActionAt\(t\)/);
+  assert.match(scene, /applyCharacterPerformance\(seq\.time\)/);
+  assert.match(scene, /headTurn\(speaker,focus\)/);
+  assert.match(scene, /headTurn\(listener,listenerTarget\)/);
+  assert.match(scene, /action\.listenerGesture/);
 });
 
 test("the existing dialogue explains the MENU handoff in English, Russian and Tajik", () => {

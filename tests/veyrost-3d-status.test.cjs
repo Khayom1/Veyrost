@@ -13,15 +13,15 @@ test("the published status total matches every unique source-evidence criterion"
     .filter(line => line.startsWith('["'))
     .map(line => line.slice(2).split('"')[0])
     .filter(id => /^[A-Z0-9]+-[0-9]{2}$/.test(id));
-  assert.equal(ids.length, 123);
-  assert.equal(new Set(ids).size, 123);
-  assert.ok(report.includes("**117 / 123**"));
+  assert.equal(ids.length, 127);
+  assert.equal(new Set(ids).size, 127);
+  assert.ok(report.includes("**121 / 127**"));
 });
 test("project evidence inventory contains thirteen unique 3D simulation criteria", () => {
   const ids = [...projectStatus.matchAll(/\["(SIM-\d{2})"/g)].map(match => match[1]);
-  assert.equal(ids.length, 13);
-  assert.equal(new Set(ids).size, 13);
-  assert.deepEqual(ids, Array.from({ length: 13 }, (_, index) => "SIM-" + String(index + 1).padStart(2, "0")));
+  assert.equal(ids.length, 16);
+  assert.equal(new Set(ids).size, 16);
+  assert.deepEqual(ids, Array.from({ length: 16 }, (_, index) => "SIM-" + String(index + 1).padStart(2, "0")));
 });
 
 test("cable evidence criteria follow the shared seven-connector timing contract", () => {
@@ -31,10 +31,10 @@ test("cable evidence criteria follow the shared seven-connector timing contract"
 
 test("Spatial Lab same-scene service integration has ten independently auditable criteria", () => {
   const ids = [...projectStatus.matchAll(/\["(SRI-\d{2})"/g)].map(match => match[1]);
-  assert.equal(ids.length, 10);
-  assert.equal(new Set(ids).size, 10);
-  assert.deepEqual(ids, Array.from({ length: 10 }, (_, index) => "SRI-" + String(index + 1).padStart(2, "0")));
-  assert.match(report, /Spatial Lab same-scene service integration\s*\|\s*10\s*\|\s*10/);
+  assert.equal(ids.length, 11);
+  assert.equal(new Set(ids).size, 11);
+  assert.deepEqual(ids, Array.from({ length: 11 }, (_, index) => "SRI-" + String(index + 1).padStart(2, "0")));
+  assert.match(report, /Spatial Lab same-scene service integration\s*\|\s*11\s*\|\s*11/);
 });
 
 test("same-scene service crew has seven implemented criteria and one physical acceptance gate", () => {
@@ -50,16 +50,16 @@ test("dialogue and spatial audio has five independently auditable source criteri
   const ids = [...projectStatus.matchAll(/\["(AUD-\d{2})"/g)].map(match => match[1]);
   assert.deepEqual(ids, ["AUD-01", "AUD-02", "AUD-03", "AUD-04", "AUD-05"]);
   assert.match(report, /Dialogue and spatial audio\s*\|\s*5\s*\|\s*5/);
-  assert.match(report, /117 \/ 123/);
+  assert.match(report, /121 \/ 127/);
   assert.match(report, /HRTF/);
   assert.match(report, /Tajik.*tg/);
 });
 
 test("project status distinguishes the same-scene integration from the optional standalone bridge", () => {
-  assert.match(report, /3D Service Simulation\s*\|\s*13\s*\|\s*13/);
-  assert.match(report, /Spatial Lab same-scene service integration\s*\|\s*10\s*\|\s*10/);
+  assert.match(report, /3D Service Simulation\s*\|\s*16\s*\|\s*16/);
+  assert.match(report, /Spatial Lab same-scene service integration\s*\|\s*11\s*\|\s*11/);
   assert.match(report, /Same-scene Spatial Lab Service Crew\s*\|\s*7\s*\|\s*8/);
-  assert.match(report, /117 \/ 123/);
+  assert.match(report, /121 \/ 127/);
   assert.match(report, /mounts the existing service scene directly into the Spatial Lab's current Three[.]js scene graph and WebGL renderer/);
   assert.match(report, /optional versioned same-origin message bridge/);
   assert.doesNotMatch(report, /same-origin iframe dialog/);

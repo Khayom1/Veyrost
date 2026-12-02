@@ -124,6 +124,13 @@ test("Spatial Lab mounts the service crew into the existing Three.js scene graph
   assert.doesNotMatch(source, /serviceFrame/);
 });
 
+test("Spatial Lab captions use the same time-coded robot dialogue as the standalone scene", () => {
+  assert.match(source, /getDialogueCueAtTime\(snapshot\.time, this\.language\)/);
+  assert.match(source, /cue\.id !== this\.serviceLastCue/);
+  assert.match(source, /this\.serviceLastCue = null/);
+  assert.match(source, /robot-dialogue2/);
+});
+
 test("service sequence advances only inside the existing simulation step", () => {
   const stepStart = source.indexOf("  _stepSimulation(delta, elapsed) {");
   const languageStart = source.indexOf("  setLanguage(language) {", stepStart);

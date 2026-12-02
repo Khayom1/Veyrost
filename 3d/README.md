@@ -43,7 +43,8 @@ The sequence is a scripted simulation. Spatial Lab imports the shared scene fact
 | src/ik.mjs | Bounded two-bone inverse-kinematics solver |
 | src/quality.mjs | Device-aware quality choice and sustained frame-time governor |
 | src/i18n.mjs | EN/RU/TJ strings and safe local language preference |
-| src/dialogue.mjs | Nine-stage localized robot dialogue, actor identity and emotion state |
+| src/dialogue.mjs | Localized stage fallback dialogue |
+| src/robot-dialogue.mjs | Seventeen time-coded EN/RU/TJ robot exchanges, focus targets, speaker gestures and listener acknowledgements |
 | src/audio-timeline.mjs | Deterministic mechanical and character cue schedule aligned to the service timeline |
 | src/spatial-audio.mjs | Opt-in Web Audio HRTF effects and optional device speech-synthesis adapter |
 | assets/ | Raw GLB models and gzip transport copies |
@@ -51,7 +52,7 @@ The sequence is a scripted simulation. Spatial Lab imports the shared scene fact
 
 ## Assets and loading
 
-The two robot models contain 50-joint skins and Idle, Walk, Repair and Board animation clips. The service vehicle contains separate left/right door hinge pivots.
+The two robot models contain 50-joint skins and Idle, Walk, Repair and Board animation clips. The technician carries a visible contact probe attached to the rigged right-hand bone or procedural fallback hand; during each of the seven connector windows, the technician probes while the assistant seats the cable. Head attention and listener acknowledgement follow the same deterministic dialogue timeline. The service vehicle contains separate left/right door hinge pivots.
 
 The runtime:
 - validates the required rig bones, clips and door pivots before replacing procedural fallback meshes;
@@ -77,7 +78,7 @@ The CI workflow compares generated raw GLB files and verifies that each committe
 - Quality: Auto, Cinematic, Balanced or Low Power.
 - Reduced Motion: snaps travel and cable transitions to stage boundaries while preserving the sequence.
 - Audio: muted by default; the native Enable Audio / Mute Audio button is the only activation path. The embedded repair can auto-start its animation without auto-starting sound.
-- Dialogue captions are always visible and use a polite live region. Each of the nine stages has EN/RU/TJ text, a speaker role and an emotion state.
+- Dialogue captions are always visible and use a polite live region. A shared 17-cue timeline adds coordinated EN/RU/TJ exchanges between both robots, with speaker role, emotion, focus target and listener acknowledgement; pause/resume does not replay a cue. Eleven carefully spaced cues are voiced; the remaining caption updates stay visible without cutting off speech synthesis.
 - The standalone service HUD includes a collapsible, localized diagnostics panel for all seven cable connectors and the MENU control. Connection progress and MENU state are derived from the shared immutable timeline contract used by the 3D scene and sound cues; the panel sends no telemetry.
 - Browser speech synthesis is optional. It is used only when the device exposes a voice matching the selected language; a missing Tajik voice does not fall back to Russian or English.
 - Character acknowledgement tones and mechanical effects use HRTF spatial panning. The audio listener follows the Three.js camera position and viewing direction, so panning is relative to the current scene view. SpeechSynthesis output itself is not routed through Web Audio and remains non-spatial.

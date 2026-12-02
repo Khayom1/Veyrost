@@ -5,7 +5,7 @@ import "./matter-engine.js";
 import { DepthPhysicsWorld } from "./spatial-depth-physics.mjs";
 import { createProtectedControlRegistry, PROTECTED_CONTROL_STATES } from "./protected-control.mjs";
 import { SpatialServiceCrew, SERVICE_CREW_ASSET_KEYS, SERVICE_CREW_LOAD_TIMEOUT_MS, SERVICE_CREW_STATES } from "./spatial-service-crew.mjs";
-import { getDialogueCue } from "./3d/src/dialogue.mjs?v=20261202-servicecrew1";
+import { getDialogueCueAtTime } from "./3d/src/robot-dialogue.mjs?v=20261202-robot-dialogue2";
 import {
   computeSpatialLayout,
   screenToWorld,
@@ -220,7 +220,7 @@ export class SpatialWorldController {
     this.serviceCrew = null;
     this.serviceGeneration = 0;
     this.serviceTimer = 0;
-    this.serviceLastStage = null;
+    this.serviceLastCue = null;
     this.serviceDialogBound = false;
     this.serviceSceneMode = false;
     this.servicePreviousFocus = null;
@@ -768,14 +768,12 @@ export class SpatialWorldController {
       }
     }
 
-    if (snapshot.stage && snapshot.stage !== this.serviceLastStage) {
-      const cue = getDialogueCue(snapshot.stage, this.language);
-      if (cue && this.serviceDialogDialogue) {
-        const speaker = cue.actor === "assistant" ? copy.speakerAssistant : copy.speakerTechnician;
-        this.serviceDialogDialogue.textContent = speaker + " · " + cue.text;
-        this.serviceDialogDialogue.dataset.emotion = cue.emotion;
-      }
-      this.serviceLastStage = snapshot.stage;
+    const cue = getDialogueCueAtTime(snapshot.time, this.language);
+    if (cue && cue.id !== this.serviceLastCue && this.serviceDialogDialogue) {
+      const speaker = cue.actor === "assistant" ? copy.speakerAssistant : copy.speakerTechnician;
+      this.serviceDialogDialogue.textContent = speaker + " · " + cue.text;
+      this.serviceDialogDialogue.dataset.emotion = cue.emotion;
+      this.serviceLastCue = cue.id;
     }
   }
 
@@ -844,7 +842,7 @@ export class SpatialWorldController {
     this.servicePreviousFocus = this.document.activeElement;
     this.serviceSession = { generation, ready: false, completed: false };
     this.maintenanceLock = true;
-    this.serviceLastStage = null;
+    this.serviceLastCue = null;
     if (this.repairButton) {
       this.repairButton.disabled = true;
       this.repairButton.textContent = COPY[this.language]?.repairing ?? COPY.en.repairing;
@@ -872,7 +870,7 @@ export class SpatialWorldController {
       if (!this.serviceCrew) {
         const [loaderModule, sceneModule] = await Promise.all([
           import("three/addons/loaders/GLTFLoader.js"),
-          import("./3d/src/scene.js?v=20261202-servicecrew1")
+          import("./3d/src/scene.js?v=20261202-robot-dialogue2")
         ]);
         if (!this.serviceSession || this.serviceSession.generation !== generation) return false;
         const loader = new loaderModule.GLTFLoader();
@@ -911,7 +909,7 @@ export class SpatialWorldController {
     this.serviceTimer = 0;
     this.serviceCrew?.cancel();
     this.maintenanceLock = false;
-    this.serviceLastStage = null;
+    this.serviceLastCue = null;
     this._setServiceSceneMode(false);
     if (this.repairButton) {
       this.repairButton.disabled = false;
@@ -1604,7 +1602,7 @@ export class SpatialWorldController {
     setDialogText("service-repair-title", copy.repairDialogTitle);
     if (this.serviceCloseButton) this.serviceCloseButton.textContent = copy.repairClose;
     if (this.serviceDialogProgress) this.serviceDialogProgress.setAttribute("aria-label", copy.repairProgressLabel);
-    this.serviceLastStage = null;
+    this.serviceLastCue = null;
     if (this.serviceSession) this._updateServiceCrewUi(this.serviceCrew?.snapshot());
     else if (this.serviceDialogDialogue) this.serviceDialogDialogue.textContent = copy.repairDialogHint;
     if (this.depthControl) {

@@ -1,7 +1,7 @@
-import { createServiceScene } from "./scene.js";
+import { createServiceScene } from "./scene.js?v=20261202-robot-dialogue2";
 import { readServiceEmbedConfig, sendServiceBridgeMessage, SERVICE_BRIDGE_MESSAGES } from "../../service-bridge.mjs";
 import { createQualityGovernor, QUALITY_MODES } from "./quality.mjs";
-import { createDialogueDirector, getDialogueCue } from "./dialogue.mjs";
+import { createDialogueDirector, getDialogueCueAtTime } from "./robot-dialogue.mjs?v=20261202-robot-dialogue2";
 import { createAudioTimeline } from "./audio-timeline.mjs";
 import { createSpatialAudio } from "./spatial-audio.mjs";
 import { summarizeAssetStates } from "./asset-state.mjs";
@@ -243,7 +243,7 @@ function processAudioState(state) {
   const cue = dialogueDirector.observe(state, language);
   if (cue) {
     setDialogueCaption(cue);
-    if (audioEnabled) {
+    if (audioEnabled && cue.speak) {
       const speech = audioEngine.speak(cue, language);
       audioEngine.playCharacterCue(cue);
       if (!speech.spoken && speech.reason === "voice-unavailable") updateAudioUi("voiceUnavailable");
@@ -305,12 +305,14 @@ async function toggleAudio() {
     updateAudioUi(result.spatialAvailable ? "audioEnabledNotice" : "speechOnlyNotice");
     const state = world?.getSnapshot();
     if (state?.running) {
-      const cue = getDialogueCue(state.stage, language);
+      const cue = getDialogueCueAtTime(state.time, language);
       if (cue) {
         setDialogueCaption(cue);
-        const speech = audioEngine.speak(cue, language);
-        audioEngine.playCharacterCue(cue);
-        if (!speech.spoken && speech.reason === "voice-unavailable") updateAudioUi("voiceUnavailable");
+        if (cue.speak) {
+          const speech = audioEngine.speak(cue, language);
+          audioEngine.playCharacterCue(cue);
+          if (!speech.spoken && speech.reason === "voice-unavailable") updateAudioUi("voiceUnavailable");
+        }
       }
     }
   } finally {
