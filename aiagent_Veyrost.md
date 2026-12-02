@@ -25,7 +25,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 |---|---|---|---|---|
 | VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 16 · PRODUCT BUILD: accessible seven-cable service diagnostics and timeline-aware service status in the standalone 3D experience | 2026-12-02T09:28:35.335881Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
-| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | in_progress | Run 2 · BUG FIXES: proxy port and malformed CORS defects regression-tested; auth sign-out false-success defect confirmed and under correction | 2026-12-02T09:35:21.613Z |
+| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | in_progress | Run 2 · BUG FIXES: proxy/CORS fixes regression-tested; auth sign-out false-success fixed; client failure-state integration test pending | 2026-12-02T09:37:23.884Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -398,7 +398,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T09:25:18.636Z
-- **Last updated (UTC):** 2026-12-02T09:35:21.613Z
+- **Last updated (UTC):** 2026-12-02T09:37:23.884Z
 - **Status:** in_progress
 - **Selected mode:** BUG FIXES (only)
 - **Objective:** independently audit non-owned production proxy/auth code and fix reproducible security or runtime defects only; no feature work or redesign.
@@ -410,12 +410,14 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Confirmed source finding PROXY-001:** `validHttps()` accepted non-default ports on allowlisted upstream hostnames, allowing egress to an alternate service port. Fixed in [ec9a3eb68caa3e917bddb190845884fa35c23d13](https://github.com/Khayom1/Veyrost/commit/ec9a3eb68caa3e917bddb190845884fa35c23d13) by rejecting non-empty `URL.port`; regression tests cover all six allowlisted hosts, nested Jina URLs and explicit port 443. Relevant CI is running.
 - **Confirmed source finding CORS-001:** `auth-core.ts` and `proxy-core.ts` treated a non-empty malformed `VEYROST_ALLOWED_ORIGINS` value that parses to zero origins (for example `,`) as wildcard CORS. This defeats the configured origin boundary.
 - **Planned correction:** preserve default origins only when the environment setting is absent/blank; fail closed for a non-empty malformed list; add auth and proxy Deno tests asserting 403 and zero upstream/auth calls.
-- **Files/subsystems under investigation or planned:** `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `BUGS.md`, and this coordination entry. No active owner overlap identified.
+- **Files/subsystems under investigation or planned:** `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `tests/veyrost-backend-client.test.cjs`, `BUGS.md`, and this coordination entry. No active owner overlap identified.
 - **Milestone 2 completed:** malformed non-empty `VEYROST_ALLOWED_ORIGINS` values that parse to zero entries now fail closed in both auth and proxy CORS helpers. Empty/whitespace-only values continue to use the documented default origins. Auth and proxy Deno regression tests assert 403 and zero upstream calls. Implementation commit: [8808ac3dfdac41712dae9e85f02dcc61f4d1867c](https://github.com/Khayom1/Veyrost/commit/8808ac3dfdac41712dae9e85f02dcc61f4d1867c).
 - **CI result and correction:** [Matter Engine run 46851035825](https://github.com/Khayom1/Veyrost/actions/runs/46851035825) reached 38 passed / 1 failed. The single failure is an incorrect assertion in the new port regression test: nested Jina URL validation correctly returns `jina_target_not_allowed`, while the test expected `target_not_allowed`. All other proxy/auth/shared Deno tests passed. [Site validation run 46851035826](https://github.com/Khayom1/Veyrost/actions/runs/46851035826) passed. The test expectation will be corrected; no production-code rollback is indicated.
 - **Confirmed source finding AUTH-001:** `veyrost-auth` action `sign_out` ignored the upstream Supabase logout HTTP status, swallowed network exceptions, and always returned `{ok:true}`. A supplied access token could therefore receive false-success even when remote session revocation failed.
 - **Planned correction:** check `upstream.ok`; return generic 502 errors for upstream HTTP and network failures without leaking provider details; add Deno tests for successful 204 revocation, upstream 503 and network failure.
-- **Next actions:** fix AUTH-001, rerun Matter Engine and site validation, then update the defect register and final handoff with exact evidence.
+- **Milestone 3 implementation:** AUTH-001 source fix is committed in [adadd88723e736d667164f171751c992f655d114](https://github.com/Khayom1/Veyrost/commit/adadd88723e736d667164f171751c992f655d114). The handler now returns generic 502 errors for upstream HTTP failure and network failure, and only returns success after Supabase responds successfully. Three Deno tests cover 204 success, HTTP 503 and network rejection.
+- **Integration review:** `assets/veyrost-backend.js` clears the local session before requesting remote sign-out; `index_advanced.html` catches and displays the returned error. Add a client-level regression proving the local session remains cleared when the remote request fails.
+- **Next actions:** add the client integration test in `tests/veyrost-backend-client.test.cjs`, run Matter Engine and site validation, then update the defect register and final handoff with exact evidence.
 
 
 ## Completed-run history
