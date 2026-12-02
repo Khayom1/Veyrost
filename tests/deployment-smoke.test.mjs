@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   checkPublishedRoute,
   getInventoryCounts,
@@ -96,4 +97,12 @@ test("published route check rejects non-HTML responses", async () => {
     }),
     /Unexpected content type: application\/json/
   );
+});
+
+test("deployment smoke workflow runs after successful GitHub Pages deployments", async () => {
+  const workflow = await readFile(new URL("../.github/workflows/deployment-smoke.yml", import.meta.url), "utf8");
+  assert.match(workflow, /^  deployment_status:\s*$/m);
+  assert.match(workflow, /github\.event\.deployment_status\.state == 'success'/);
+  assert.match(workflow, /github\.event\.deployment\.environment == 'github-pages'/);
+  assert.match(workflow, /github\.event\.deployment\.sha \|\| github\.sha/);
 });
