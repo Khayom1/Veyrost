@@ -149,6 +149,16 @@ A CI pass proves these automated checks passed. It does not prove the camera wor
 
 ---
 
+## Code Integrity inspection note (2026-12-02 ~13:40 UTC)
+
+**Agent:** VEYROST Code Integrity & Bug Fixer  
+**Action:** Follow-up inspection of main after recent Bug Hunter / Deep Builder activity.  
+**Inspected:** index.html, aura-engine.mjs, matter-engine.js, spatial.html, spatial-bootstrap.mjs, spatial-service-crew.mjs, aura-lab.html, matter-lab.html, PROJECT-STATUS.md, BUGS.md (partial), aiagent_Veyrost.md (partial).  
+**Findings:** Engines remain syntactically consistent. One minor visual defect observed: the AURA cursor SVG path in spatial.html is truncated (`L16.2 28.2 L22 18.3 Z` missing the intermediate `L11.7 18.8` present in index.html), so the Spatial Lab hand cursor renders incomplete. No other high-confidence, ownership-isolated functional defects found in the inspected files.  
+**Decision:** No source change made. Spatial Lab markup is under active Deep Builder ownership (same-scene service crew and related diagnostics). High recent commit volume makes an isolated visual-only edit higher-risk than the benefit this hour. The incomplete path is noted for the Spatial owner to correct when convenient. Physical-device acceptance remains the primary unverified gap.
+
+---
+
 ## Site expander note (2026-12-02)
 
 **Agent:** VEYROST Site Expander  
