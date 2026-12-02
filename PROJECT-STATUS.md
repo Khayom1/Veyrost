@@ -6,6 +6,8 @@
 **CI:** source syntax, regression tests and source-evidence audit are required before merge.
 **Public page:** [Engineering Status](https://veyrost.is-a.dev/engineering-status.html) (added 2026-12-02 by site expander)
 
+**Recent site expansion (2026-12-02):** Added a lightweight back-to-top button (appears after ~380px scroll) via shared `assets/veyrost-site.js`. Style matches the dark theme. Useful for long pages (projects, person, research).
+
 ## Current source-evidence result
 
 The checklist uses binary source evidence. It does not measure visual quality, user experience, production readiness, or real-device reliability.

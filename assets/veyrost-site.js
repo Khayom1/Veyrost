@@ -755,3 +755,48 @@ $$("[data-local-toggle]").forEach(button=>{
     toast(persisted?"Preference saved on this device.":"Preference changed for this session; browser storage is unavailable.");
   });
 });
+
+// Back-to-top button (site expander addition)
+(function() {
+  const btn = document.createElement('button');
+  btn.id = 'back-to-top';
+  btn.setAttribute('aria-label', 'Back to top');
+  btn.textContent = '↑';
+  btn.style.cssText = `
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    border: 1px solid #242c3b;
+    background: #10141ef0;
+    color: #edf1f8;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease, background .2s;
+    z-index: 85;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 20px #00000040;
+  `;
+  document.body.appendChild(btn);
+
+  const toggle = () => {
+    const show = window.scrollY > 380;
+    btn.style.opacity = show ? '1' : '0';
+    btn.style.pointerEvents = show ? 'auto' : 'none';
+    btn.style.transform = show ? 'translateY(0)' : 'translateY(8px)';
+  };
+  window.addEventListener('scroll', toggle, { passive: true });
+  toggle();
+
+  btn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  btn.addEventListener('mouseenter', () => { btn.style.background = '#1a2030'; });
+  btn.addEventListener('mouseleave', () => { btn.style.background = '#10141ef0'; });
+})();
