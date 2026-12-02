@@ -87,17 +87,37 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T04:16:37Z
-- **Last updated (UTC):** 2026-12-02T04:16:37Z
-- **Status:** in_progress
+- **Last updated (UTC):** 2026-12-02T04:31:05Z
+- **Status:** completed
 - **Selected mode:** BUG FIXES
-- **Objective and work packages:** restore elements that disappear or become inaccessible on narrow/short phone viewports; diagnose and correct mobile-specific layout/viewport sizing; restore intended animations without overriding an explicit reduced-motion accessibility preference; add regression coverage.
-- **Files and subsystems owned for this run:** `spatial.html`, `spatial-bootstrap.mjs`, `spatial-page.mjs`, `spatial-world.mjs`, `spatial-math.mjs`, `assets/veyrost-corporate.css`, `assets/veyrost-site.js`, `assets/motion-preferences.mjs`, `studio.html`, the six corporate page cache references, and focused mobile/responsive/motion tests. The active run 10 audio agent owns `3d/index.html`, `3d/scene.css`, `3d/src/main.js`, `3d/src/i18n.mjs`, and its audio/dialogue modules; this run will not edit those files.
+- **Objective:** restore mobile visibility, viewport-safe Spatial Lab layout, and intended animation behavior without overriding accessibility by default.
+- **Completed work:**
+  1. Restored the corporate header brand mark and language controls at phone widths; changed the workspace layout to retain and reflow the Quick Access sidebar instead of hiding it.
+  2. Consolidated contradictory reduced-motion CSS rules. The operating-system preference remains the default; the Workspace reduced-motion switch now reflects the system preference and an explicit off selection restores full motion.
+  3. Added the same saved motion preference handling to Spatial Lab.
+  4. Rebuilt Spatial Lab compact layout for portrait (two columns/three rows) and landscape (three columns/two rows), with shorter panel sizes for short viewports and reserved space for title/status overlays.
+  5. Switched Spatial Lab sizing to the rendered mount viewport, added visualViewport resize/scroll handling and listener cleanup, and recentered the default panel layout after viewport/orientation changes while preserving saved custom positions.
+  6. Updated cache keys and added regression coverage for mobile layout, motion overrides, multi-toggle initialization, and responsive controls.
+- **Files changed (19 unique):** `assets/veyrost-corporate.css`, `assets/veyrost-site.js`, `assets/motion-preferences.mjs`, `studio.html`, `index.html`, `projects.html`, `company.html`, `research.html`, `contact.html`, `spatial.html`, `spatial-bootstrap.mjs`, `spatial-page.mjs`, `spatial-world.mjs`, `spatial-math.mjs`, `tests/aura-site-integration.test.cjs`, `tests/motion-preferences.test.mjs`, `tests/site-data.test.mjs`, `tests/spatial-math.test.cjs`, `tests/spatial-world-source.test.cjs`.
+- **Confirmed direct commits on main:**
+  - `3a08de250cdfec7ae538eb8d01519c589a13402d` — corporate mobile visibility and motion settings.
+  - `5372d8dc6658c2ddcb55adea5b5147f117ac9de5` — Spatial Lab mobile layout and viewport handling.
+  - `404a4fa8e7a5a86dadd98c148a504066ee9d86cc` — corrected motion preference controls and viewport code.
+  - `e88bc1e175473e5f2df53b20107694750b691fe3` — multi-toggle initialization and motion import cache.
+  - `d046c6fb07d2c7279c206071244143b02c2c85d1` — normalized saved-layout fallback.
 - **Starting main HEAD:** `abee272f84faa06443c7adc98d758499e6e97cca`
-- **PR audit:** PR #11 is open draft (67 commits, 21 files, base `main`, head `12e998701720b6766f553c187ae38bdbb9acadba`, mergeable=false, no reviews, no current combined status checks; its last recorded AURA and Matter runs succeeded but are stale). It overlaps `spatial-math.mjs` and `spatial-world.mjs`; this run implements only independently verified fixes directly on current main and leaves the PR open. PR #12 is open draft (28 commits, 19 files, head `bab78e995dfdcc671f582457e2ddac547ac255d7`, mergeable=false, no reviews; 3D prototype workflow passed but AURA and Matter checks failed). It overlaps only the run 10 agent's 3D files, which this run will not edit. Neither PR is safe to merge.
-- **Initial findings:** Corporate mobile CSS hides the entire `.site-header .brand` and `.studio-sidebar`, so the VEYROST mark and quick-access controls disappear on phones. Repeated contradictory mobile header rules cause layout instability. Spatial Lab's portrait panel row is positioned at 51% height directly behind the centered title/help overlay; it also clamps viewport height to 400px and listens to `window.resize`/ResizeObserver but not `visualViewport` changes, so short screens and browser chrome/orientation changes can leave controls clipped or mispositioned. Global reduced-motion rules disable every CSS animation, while Spatial Lab freezes its decorative timeline from the OS preference; the existing toggle does not explicitly override the OS preference. Fixes will preserve the system preference by default and provide a deliberate full-motion override.
-- **Next actions:** inspect the exact layout/render coordinate model, mobile CSS across corporate pages, PR overlap and current checks; then implement responsive fixes and targeted tests.
-
-## Agent run entries and handoffs
+- **Latest main HEAD inspected at handoff:** `d3df7b916bf57b16d7ab486305d42e0ba762bb13`
+- **Validation on the combined latest main (run 10's subsequent documentation commits included):**
+  - [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/46810265946) — success; the static-site suite reported 340/340 passing.
+  - [AURA engine](https://github.com/Khayom1/Veyrost/actions/runs/46810265950) — success.
+  - [Matter Engine](https://github.com/Khayom1/Veyrost/actions/runs/46810265969) — success.
+  - [3D service simulation](https://github.com/Khayom1/Veyrost/actions/runs/46810266026) — success.
+  - [GitHub Pages build/deploy](https://github.com/Khayom1/Veyrost/actions/runs/46810265179) — build and deploy success.
+  - [Deployment smoke test](https://github.com/Khayom1/Veyrost/actions/runs/46810265948) — was still running at handoff; do not mark as passed until it completes.
+- **Live verification:** `https://veyrost.is-a.dev/`, `/studio.html`, and `/spatial.html` were fetched after deployment; the updated corporate navigation, workspace controls and Spatial Lab page were served. No physical handset screenshot/browser session was available, so actual rendering on a Galaxy device remains unverified.
+- **PR decisions:** PR #11 and PR #12 remain open. #11 is a stale/diverged draft with no reviews or current required checks; #12 is a stale/diverged draft with no reviews and earlier failing checks. Neither was safe to merge.
+- **Remaining coordination item:** run 10 owns `3d/scene.css` and `3d/src/main.js`. That separate 3D Service Simulation still has its own `prefers-reduced-motion` CSS rule; review whether its motion-control toggle should provide the same explicit full-motion override. This run did not touch those owned files.
+- **Next steps:** complete the pending deployment smoke test; perform a visual check on real phone widths; have run 10 reconcile the separate 3D-page motion behavior. No further source changes were made in this run.
 
 ### Coordination bootstrap — ChatGPT setup assistant
 
