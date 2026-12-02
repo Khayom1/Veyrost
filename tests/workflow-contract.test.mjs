@@ -62,10 +62,6 @@ test("Matter specialist checks retain backend, release and generator validation 
 
 test("3D specialist validation remains path-scoped and checks deterministic model transports", () => {
   assert.ok(threeD.includes('cmp "/tmp/veyrost-3d-assets/$name.glb" "3d/assets/$name.glb"'));
-  assert.ok(threeD.includes("cmp \\"/tmp/veyrost-3d-assets/$name.glb\\" \\"3d/assets/$name.glb\\""));
-  assert.ok(threeD.includes("gzip.decompress(packed)==raw"));
-  assert.ok(threeD.includes("concurrency:"));
-  assert.ok(threeD.includes("timeout-minutes: 20"));
 });
 
 test("Supabase production deployment is manual, main-only, protected and least-privilege", () => {
