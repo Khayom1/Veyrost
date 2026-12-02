@@ -22,20 +22,57 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-### AUTH-001 — CONFIRMED — sign-out hides failed server-side session revocation
-
-- **Affected route/component/file:** `POST /functions/v1/veyrost-auth`, action `sign_out`; `supabase/functions/veyrost-auth/auth-core.ts`.
-- **Environment:** Supabase Edge Function (Deno), with `SUPABASE_URL`, a valid publishable/anon key and a non-empty access token. Browser/device layout is not involved.
-- **Exact reproduction:** configure the auth handler with a Supabase URL and key; send a valid `sign_out` request containing `access_token`; make the Supabase logout endpoint return HTTP 503 (or make `fetchImpl` throw). The current handler ignores the upstream Response status and catches network errors without recording failure, then returns `{ok:true}` with HTTP 200.
-- **Expected:** when an access token is supplied, report successful sign-out only if Supabase confirms revocation; return a safe 502 error for upstream HTTP or network failure. Local browser session invalidation remains the client responsibility.
-- **Actual:** upstream logout failure is silently discarded and the caller receives a false-success 200 response.
-- **Severity:** medium security/session-integrity defect; the caller cannot distinguish successful server-side revocation from an unrevoked refresh-token session.
-- **Root cause:** `sign_out` awaits `fetchImpl` without checking `upstream.ok`, catches every exception with an empty catch, and unconditionally returns success.
-- **Evidence:** source at main HEAD `2e6944c4de87401929adfeca078c8cde8f8ec58c`; exact branch in `auth-core.ts`. Regression test pending.
-- **Fix commit/test:** pending.
-- **Next action:** check the upstream logout status, return a generic failure without leaking provider details, and add Deno tests for 204 success, HTTP failure and network failure.
+No confirmed source defect remains in the audited Supabase auth/proxy/browser-backend-client scope at Run 3 completion. Remote Supabase deployment is still unverified because the protected production environment and access token have not been verified; this is an external deployment blocker, not a confirmed source-code defect.
 
 ## Resolved defect entries
+
+### AUTH-001 — REGRESSION-TESTED — sign-out hid failed server-side session revocation
+
+- **Affected route/component/file:** `POST /functions/v1/veyrost-auth`, action `sign_out`; `supabase/functions/veyrost-auth/auth-core.ts`; browser client `assets/veyrost-backend.js`.
+- **Environment:** Supabase Edge Function (Deno) and browser backend client. No physical device required for the server response path.
+- **Exact reproduction before fix:** send a valid `sign_out` request with an access token while the Supabase logout endpoint returns HTTP 503 or the upstream fetch rejects.
+- **Expected:** report server-side revocation failure with a safe generic 502 while keeping the local browser session cleared.
+- **Actual before fix:** the handler ignored the upstream HTTP status, swallowed network exceptions and returned `{ok:true}`.
+- **Severity:** medium session-integrity defect; callers could not distinguish remote revocation failure from success.
+- **Root cause:** upstream response status was not checked and network exceptions were silently swallowed.
+- **Fix commit/test:** [adadd88723e736d667164f171751c992f655d114](https://github.com/Khayom1/Veyrost/commit/adadd88723e736d667164f171751c992f655d114) checks HTTP and network failures. [a24f9a07e1e973c4fc0ad7c786ff5ec2f72cccdf](https://github.com/Khayom1/Veyrost/commit/a24f9a07e1e973c4fc0ad7c786ff5ec2f72cccdf) adds the browser regression proving local state remains cleared. [Matter Engine 46852672502](https://github.com/Khayom1/Veyrost/actions/runs/46852672502) and [site validation 46857063836](https://github.com/Khayom1/Veyrost/actions/runs/46857063836) passed.
+- **Next action:** verify after protected production deployment; remote behavior remains unverified.
+
+### AUTH-002 — REGRESSION-TESTED — already-invalid Supabase sessions were reported as failed logout
+
+- **Affected route/component/file:** `POST /functions/v1/veyrost-auth`, action `sign_out`; `supabase/functions/veyrost-auth/auth-core.ts`.
+- **Environment:** Supabase Auth global sign-out endpoint; invalid, expired or already-revoked access token.
+- **Exact reproduction before fix:** the upstream logout endpoint returns HTTP 401, 403 or 404 for a token that is already invalid/revoked.
+- **Expected:** treat these statuses as an already-completed global sign-out, consistent with the Supabase JavaScript sign-out contract; only unexpected failures should be surfaced. Do not follow unexpected 3xx redirects.
+- **Actual before fix:** every non-2xx response became `auth_sign_out_failed` 502; default fetch redirect behavior could follow an unexpected redirect and obscure the original status.
+- **Severity:** low-to-medium auth reliability defect; users could see a logout error despite there being no remaining valid server session.
+- **Root cause:** status handling did not implement the documented idempotent global sign-out behavior and did not use manual redirect handling.
+- **Fix commit/test:** [41cb9b7c4eaa5e90d7940b8ba286328e79167945](https://github.com/Khayom1/Veyrost/commit/41cb9b7c4eaa5e90d7940b8ba286328e79167945) treats 401/403/404 as successful and sets `redirect:"manual"`. [d200b97277b7ac36a3d19c6bbabca7c4d0be59c8](https://github.com/Khayom1/Veyrost/commit/d200b97277b7ac36a3d19c6bbabca7c4d0be59c8) tests all three statuses and rejects an unexpected 302. [Matter Engine 46857063788](https://github.com/Khayom1/Veyrost/actions/runs/46857063788) passed 49 Deno tests. Supabase documents the 401/403/404 global sign-out behavior in its [JavaScript signOut reference](https://supabase.com/docs/reference/javascript/auth-signout).
+- **Next action:** verify with the deployed Supabase Auth endpoint after the protected release.
+
+### AUTH-003 — REGRESSION-TESTED — sign-out skipped remote revocation when a concurrent refresh failed
+
+- **Affected route/component/file:** browser session state machine in `assets/veyrost-backend.js`; `tests/veyrost-backend-client.test.cjs`.
+- **Environment:** browser backend client when an access token is near expiry and a refresh request is in flight.
+- **Exact reproduction before fix:** sign in; advance the test clock until refresh is required; hold the refresh promise; call `signOut()`; make refresh fail or start a newer sign-in before releasing the promise.
+- **Expected:** attempt to revoke the original session that initiated sign-out, report any remote revocation failure, and never clear a newer account session.
+- **Actual before fix:** `ensureSession()` cleared the local session and incremented `sessionEpoch`; `signOut()` then returned early on the epoch mismatch without attempting server-side revocation, allowing the UI to report success while the old refresh-token session might remain valid.
+- **Severity:** medium session-integrity/race defect.
+- **Root cause:** `signOut()` did not retain the original session snapshot across its wait for the refresh promise.
+- **Fix commit/test:** [04522579223b2d4c4a62aaab556c8898092364dd](https://github.com/Khayom1/Veyrost/commit/04522579223b2d4c4a62aaab556c8898092364dd) retains and revokes the initiating session without mutating a newer one. [fe645d6d3367c978f7545d62e1a726bc0d23a18d](https://github.com/Khayom1/Veyrost/commit/fe645d6d3367c978f7545d62e1a726bc0d23a18d) covers failed-refresh and account-switch races. [7591a25120b7bd93da34f390c27e6c10949660e3](https://github.com/Khayom1/Veyrost/commit/7591a25120b7bd93da34f390c27e6c10949660e3) adds the remote-failure propagation regression. [Site validation 46857063836](https://github.com/Khayom1/Veyrost/actions/runs/46857063836) passed 437/437 Node tests.
+- **Next action:** no source action outstanding; verify against the deployed auth function.
+
+### AUTH-004 — REGRESSION-TESTED — incomplete successful refresh response reused an expired access token
+
+- **Affected route/component/file:** `POST /functions/v1/veyrost-auth`, actions `sign_in` and `refresh`; `supabase/functions/veyrost-auth/auth-core.ts`; `assets/veyrost-backend.js`.
+- **Environment:** Deno auth handler and browser client when the upstream Auth endpoint returns HTTP 200 with a malformed/incomplete JSON session.
+- **Exact reproduction before fix:** establish an expired browser session with an access and refresh token; make the upstream refresh endpoint return HTTP 200 with a JSON object but no access token or refresh token; request a proxied resource.
+- **Expected:** only sign-up may report `needs_email_confirmation`; sign-in and refresh must return a safe error when a complete token pair is absent. The client must clear the stale session and must not send the old expired token to the proxy.
+- **Actual before fix:** the auth handler labelled every action without an access token as email-confirmation success; the browser refresh path accepted the response, kept the old session and returned its expired access token.
+- **Severity:** medium auth correctness/session-state defect.
+- **Root cause:** `needs_email_confirmation` was derived solely from missing `access_token` without checking the action; the client did not validate the resolved refresh payload.
+- **Fix commit/test:** [7fb6bb46a61dada495728663149c0503624dd9e6](https://github.com/Khayom1/Veyrost/commit/7fb6bb46a61dada495728663149c0503624dd9e6) requires a complete token pair for sign-in/refresh and limits email-confirmation responses to sign-up. [7591a25120b7bd93da34f390c27e6c10949660e3](https://github.com/Khayom1/Veyrost/commit/7591a25120b7bd93da34f390c27e6c10949660e3) makes the client fail closed and adds a no-proxy-call regression. [b8e3228a169c5a22effaa71200b819221e8d7c06](https://github.com/Khayom1/Veyrost/commit/b8e3228a169c5a22effaa71200b819221e8d7c06) corrects six successful Deno fixtures to include the required refresh token. [Matter Engine 46857063788](https://github.com/Khayom1/Veyrost/actions/runs/46857063788) passed 70 Node and 49 Deno tests; [site validation 46857063836](https://github.com/Khayom1/Veyrost/actions/runs/46857063836) passed 437/437 Node tests.
+- **Next action:** verify with the deployed Supabase auth function.
 
 ### PROXY-001 — REGRESSION-TESTED — non-default HTTPS port bypasses upstream host allowlist
 
@@ -76,18 +113,34 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ### Run 2 — VEYROST Bug Hunter
 
-- **Status:** in_progress.
+- **Status:** completed and superseded by Run 3.
+- **Mode:** BUG FIXES only.
+- **Run/session ID:** unknown; start time 2026-12-02T09:25:18.636Z.
+- **Starting main HEAD:** `fc7ca357ddabcf1d877d9ff8821aa4fd7abd4f9f`.
+- **Final implementation state:** `adadd88723e736d667164f171751c992f655d114` plus browser integration regression `a24f9a07e1e973c4fc0ad7c786ff5ec2f72cccdf`; later current main is `b8e3228a169c5a22effaa71200b819221e8d7c06`.
+- **Completed defects:** PROXY-001, CORS-001 and AUTH-001. Details and regression evidence are recorded above.
+- **Implementation/test commits:** `ec9a3eb68caa3e917bddb190845884fa35c23d13`, `8808ac3dfdac41712dae9e85f02dcc61f4d1867c`, `525e904ca17e3c7f9ac28e285b16c34ab27376e5`, `2e6944c4de87401929adfeca078c8cde8f8ec58c`, `adadd88723e736d667164f171751c992f655d114`, `a24f9a07e1e973c4fc0ad7c786ff5ec2f72cccdf`.
+- **Validation:** Matter Engine [46852672502](https://github.com/Khayom1/Veyrost/actions/runs/46852672502) passed 70 Node and 46 Deno tests. Site validation [46855057130](https://github.com/Khayom1/Veyrost/actions/runs/46855057130) passed 433/433 Node tests. Deployment smoke [46855057237](https://github.com/Khayom1/Veyrost/actions/runs/46855057237) passed 26/26; Pages [46855055173](https://github.com/Khayom1/Veyrost/actions/runs/46855055173) succeeded.
+- **PR audit:** PR #11 remains open as useful-but-blocked/stale; no merge.
+- **External blocker:** Supabase Edge Functions were not remotely deployed because production environment reviewer configuration and `SUPABASE_ACCESS_TOKEN` availability were not verified.
+- **Next action:** Run 3 continued the auth/proxy audit and found/fixed AUTH-002, AUTH-003 and AUTH-004.
+
+
+### Run 3 — VEYROST Bug Hunter
+
+- **Status:** completed.
 - **Mode:** BUG FIXES only.
 - **Run/session ID:** unknown.
-- **Start time (UTC):** 2026-12-02T09:25:18.636Z.
-- **Starting main HEAD:** `fc7ca357ddabcf1d877d9ff8821aa4fd7abd4f9f`.
-- **Current main HEAD at this ledger update:** `2e6944c4de87401929adfeca078c8cde8f8ec58c`.
-- **Open PRs:** none found at start or final audit.
-- **Ownership boundary:** Supabase auth/proxy implementation and their Deno tests only; Global Growth's SEO/content files and Mobile Interface Repair's mobile/Spatial Lab files were excluded.
-- **Confirmed and fixed:** PROXY-001 and CORS-001; both are regression-tested in the final Matter Engine workflow.
-- **New confirmed defect:** AUTH-001; source fix and tests pending.
-- **Implementation commits so far:** `ec9a3eb68caa3e917bddb190845884fa35c23d13`, `8808ac3dfdac41712dae9e85f02dcc61f4d1867c`, `525e904ca17e3c7f9ac28e285b16c34ab27376e5`, `2e6944c4de87401929adfeca078c8cde8f8ec58c`.
-- **Validation:** [Matter Engine checks 46852212077](https://github.com/Khayom1/Veyrost/actions/runs/46852212077) passed 70 Node tests and 43 Deno tests (20 proxy, 12 auth, 5 bounded-body, 6 rate-limit). [Site validation 46852212155](https://github.com/Khayom1/Veyrost/actions/runs/46852212155) passed 417/417 Node tests and the workflow, syntax, link, SEO and sitemap checks. [Deployment smoke 46852212208](https://github.com/Khayom1/Veyrost/actions/runs/46852212208) passed 26/26 checks and verified 12 public routes, 23 public and 1 private inventory records, 19 sitemap locations and 17 published HTML pages. [GitHub Pages deployment 46852209581](https://github.com/Khayom1/Veyrost/actions/runs/46852209581) was queued at the time of this ledger update.
-- **Earlier failed check and correction:** Matter Engine run [46851035825](https://github.com/Khayom1/Veyrost/actions/runs/46851035825) had 38 passed / 1 failed because the new nested-Jina regression expected the wrong error code. The implementation correctly returned `jina_target_not_allowed`; test expectation corrected in `525e904...`; final Matter run passed.
-- **Remote deployment:** Supabase Edge Functions have not been deployed; production environment approval and `SUPABASE_ACCESS_TOKEN` were not verified. Source-level Deno CI is not production runtime acceptance.
-- **Next action:** fix AUTH-001, add success/HTTP-failure/network-failure regression tests, rerun Matter Engine and site validation, then perform a protected remote Supabase deployment when credentials/approval are configured.
+- **Start time (UTC):** 2026-12-02T09:54:44Z.
+- **Starting main HEAD:** `3f0f66a5427c7d8a007fa2a7b6b6d9f03b91f8fc`.
+- **Implementation HEAD before final handoff documents:** `b8e3228a169c5a22effaa71200b819221e8d7c06`.
+- **Completed defects:** AUTH-002, AUTH-003 and AUTH-004. AUTH-001, PROXY-001 and CORS-001 were revalidated from the preceding run. All four AUTH entries are now REGRESSION-TESTED.
+- **Project implementation/test commits:** `41cb9b7c4eaa5e90d7940b8ba286328e79167945`, `d200b97277b7ac36a3d19c6bbabca7c4d0be59c8`, `1552aa9109ed7d98ec727c4117f8fa0d98d08e2d`, `04522579223b2d4c4a62aaab556c8898092364dd`, `fe645d6d3367c978f7545d62e1a726bc0d23a18d`, `7fb6bb46a61dada495728663149c0503624dd9e6`, `7591a25120b7bd93da34f390c27e6c10949660e3`, `b8e3228a169c5a22effaa71200b819221e8d7c06`.
+- **Coordination commits:** `2b5ce8ca62693355373c821255529fc349726884`, `660b53e5829b71bcf0ef77ecb9a93a9a07a6d2e5`, `683017aa6a24d4c2e3cd01d0482989ce7d527dd4`.
+- **Validation:** Matter Engine [46857063788](https://github.com/Khayom1/Veyrost/actions/runs/46857063788) passed 70 Node and 49 Deno tests. Site validation [46857063836](https://github.com/Khayom1/Veyrost/actions/runs/46857063836) passed 437/437 Node tests, 174 local references, 19 sitemap pages, 10 localized pages and 8/8 BlogPosting entries. Deployment smoke [46857063994](https://github.com/Khayom1/Veyrost/actions/runs/46857063994) passed 26/26 and verified 12 public routes, 23 public and 1 private inventory records, 19 sitemap locations and 17 published HTML pages. Pages deployment [46857063027](https://github.com/Khayom1/Veyrost/actions/runs/46857063027) succeeded.
+- **Failed run and correction:** Matter Engine [46856898720](https://github.com/Khayom1/Veyrost/actions/runs/46856898720) initially failed 3 auth rate-limit tests because six successful mock sign-in responses omitted the refresh token now required for a valid session. The fixtures were corrected in `b8e3228a169c5a22effaa71200b819221e8d7c06`; final Matter Engine run passed 49/49 Deno tests. No production-code rollback was required.
+- **PR audit:** PR #11 remains open, draft, 67 commits ahead / 986 behind, 21 files, diverged, no reviews or review threads, no current head status checks, mergeable=false. It overlaps Spatial Lab/Matter/service-crew ownership and remains useful-but-blocked/stale; not merged or closed.
+- **Live verification:** homepage and `/spatial.html` opened successfully after the Pages deployment. Deployment smoke verified 12 public routes. The web page reader could not inspect the advanced workspace page or JavaScript asset source directly; no interactive browser session or physical device test was performed.
+- **External deployment blocker:** Supabase Edge Functions remain source-tested but not remotely deployed; protected production environment reviewers and `SUPABASE_ACCESS_TOKEN` are unverified.
+- **Remaining confirmed defects in audited scope:** none. **Unverified:** remote Supabase production runtime, interactive browser behavior, and physical Android/iOS device acceptance.
+- **Next action:** perform the protected Supabase deployment and post-deployment sign-in, refresh, sign-out and proxy smoke tests once production environment access is configured; continue independent defect discovery in non-owned subsystems.
