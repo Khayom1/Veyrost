@@ -144,3 +144,75 @@ No confirmed source defect remains in the audited Supabase auth/proxy/browser-ba
 - **External deployment blocker:** Supabase Edge Functions remain source-tested but not remotely deployed; protected production environment reviewers and `SUPABASE_ACCESS_TOKEN` are unverified.
 - **Remaining confirmed defects in audited scope:** none. **Unverified:** remote Supabase production runtime, interactive browser behavior, and physical Android/iOS device acceptance.
 - **Next action:** perform the protected Supabase deployment and post-deployment sign-in, refresh, sign-out and proxy smoke tests once production environment access is configured; continue independent defect discovery in non-owned subsystems.
+
+
+## Run 4 — 2026-12-02
+
+### AUTH-005 — overlong email is silently truncated before authentication
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium
+- **Affected route/component/file:** `veyrost-auth`; `supabase/functions/veyrost-auth/auth-core.ts`.
+- **Environment:** Deno 2 Edge Function regression test; POST `sign_in` with a 256-character email value.
+- **Reproduction:** Submit `email = "a@" + "b".repeat(250) + ".com"` with a valid-length password. Before the fix, the handler trimmed and sliced the input to 254 characters before validation, producing a different address that still passed its permissive email regex and was forwarded upstream.
+- **Expected:** Reject an address longer than 254 characters with `400 invalid_email`; do not call Supabase and do not mutate user input.
+- **Actual before fix:** The input was silently truncated and the changed address could be sent to Supabase.
+- **Root cause:** `email.trim().slice(0,254)` changed the submitted identity before validation.
+- **Fix:** `08de29c59a543d8c612955e7801e3473920773fe` removes truncation and checks the trimmed address length before upstream access.
+- **Regression proof:** `Deno.test("rejects an overlong email instead of silently truncating it before upstream auth")`; final Matter Engine run [46860669435](https://github.com/Khayom1/Veyrost/actions/runs/46860669435) passed the complete Deno suite.
+- **Next action:** None; retain the regression test.
+
+### AUTH-006 — superseded authentication responses leak stale success/session state
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** High
+- **Affected route/component/file:** Browser auth client `assets/veyrost-backend.js`; auth gateway `supabase/functions/veyrost-auth/auth-core.ts`.
+- **Environment:** Node 22 browser-client harness with delayed sign-in and refresh responses; Deno 2 auth gateway tests.
+- **Reproduction:** Start sign-in A and hold its response; complete sign-in B; then release A. Before the fix, the epoch check prevented A from replacing the in-memory session but `authRequest` still returned A's successful token payload to its caller. The same stale-response path existed for refresh.
+- **Expected:** A response whose request epoch has been superseded must reject instead of returning stale success. If it contains a newly issued session, revoke only that local session and preserve the currently active account.
+- **Actual before fix:** Stale sign-in/refresh data could be returned even though it was not adopted by the active client session; the server-issued session was not cleaned up.
+- **Root cause:** The epoch comparison guarded only assignment to `session`, not the return value or server-side session lifecycle.
+- **Fix:** `95e6a73cf4c10c357397c03b19f81de428ff1f16` rejects stale epoch responses, performs local-scope cleanup for any returned access token, and validates the supported `global`/`local` sign-out scope in the auth gateway. The default sign-out scope remains global.
+- **Regression proof:** Node tests cover delayed sign-in and delayed refresh, assert local revocation and preservation of the newer session; Deno tests cover local-scope URL construction and rejection of unsupported scopes. Final Matter Engine run [46860669435](https://github.com/Khayom1/Veyrost/actions/runs/46860669435) passed 14/14 browser-client tests and 54/54 Deno tests.
+- **Next action:** None for the reproduced paths; verify remote Supabase behavior after the external production deployment is authorized.
+
+### PROXY-002 — upstream timeout ends when response headers arrive, not when streaming ends
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium
+- **Affected route/component/file:** `veyrost-proxy`; `supabase/functions/veyrost-proxy/proxy-core.ts`.
+- **Environment:** Deno 2 Edge Function test with a fake DeepSeek SSE upstream that returns headers immediately and leaves its body stream pending.
+- **Reproduction:** Send an allowed DeepSeek POST whose upstream responds with `text/event-stream` headers but does not finish its body. Before the fix, the handler returned the upstream `Response` and its `finally` block immediately cleared the 60-second abort timer, allowing a stalled stream to remain open indefinitely.
+- **Expected:** Keep the request deadline active through the streamed body; clear it only on EOF, stream error or downstream cancellation. Downstream cancellation must abort/cancel the upstream.
+- **Actual before fix:** Only connection/header wait was bounded; the streamed body had no effective timeout or explicit cancellation propagation.
+- **Root cause:** `finally { clearTimeout(timer) }` ran as soon as `fetchImpl` returned headers, before the response body was consumed.
+- **Fix:** `7a0d2a0142d7040a0231c678d7f6831bc6c4ef8b` wraps the upstream body with a backpressure-preserving reader stream, retains the timer until stream completion, and aborts/cancels upstream when the client disconnects.
+- **Regression proof:** Tests cover a pending SSE body being aborted at a short injected timeout and downstream cancellation propagating upstream. Final Matter Engine run [46860669435](https://github.com/Khayom1/Veyrost/actions/runs/46860669435) passed 54/54 Deno tests.
+- **Next action:** None for the tested stream lifecycle; monitor production provider behavior after remote Edge Function deployment.
+
+### SEO-001 — fourteen required localized pages are absent from the sitemap
+
+- **Status:** BLOCKED (confirmed; active owner is VEYROST Global Growth)
+- **Severity:** High
+- **Affected route/component/file:** `sitemap.xml`, `scripts/seo-integrity.mjs`, `/person.html`, `/person-ru.html`, and localized Lab Note routes.
+- **Environment:** GitHub Actions Ubuntu / Node 22; `main`; site-validation workflow.
+- **Reproduction:** Run `node scripts/seo-integrity.mjs` or inspect site-validation runs [46860026713](https://github.com/Khayom1/Veyrost/actions/runs/46860026713), [46860305170](https://github.com/Khayom1/Veyrost/actions/runs/46860305170), and [46860669678](https://github.com/Khayom1/Veyrost/actions/runs/46860669678).
+- **Expected:** Every required published locale page is represented in the sitemap and its alternate-language set agrees with the page's HTML hreflang set.
+- **Actual:** The validator reports 14 `required_locale_page_missing` errors across 23 sitemap pages:
+  - `/person.html`
+  - `/person-ru.html`
+  - `/posts/cepochka-protivorechiy-prompt-tehnika-ru.html`
+  - `/posts/chain-of-contradiction-prompt-technique-en.html`
+  - `/posts/chain-of-contradiction-prompt-technique-tg.html`
+  - `/posts/counterfactual-adversarial-self-critique-prompt-en.html`
+  - `/posts/counterfactual-adversarial-self-critique-prompt-tg.html`
+  - `/posts/devils-advocate-prompt-ai-self-critique-en.html`
+  - `/posts/devils-advocate-prompt-ai-self-critique-tg.html`
+  - `/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html`
+  - `/posts/prompt-advokat-dyavola-samokritika-ii-ru.html`
+  - `/posts/three-phase-verification-prompt-en.html`
+  - `/posts/three-phase-verification-prompt-tg.html`
+  - `/posts/trehfaznaya-verifikaciya-prompt-ru.html`
+- **Root cause:** The current sitemap omits localized routes that the active SEO integrity contract still requires. The precise decision—add the published routes or revise the requirement only if those pages are intentionally excluded—belongs to the active SEO owner.
+- **Ownership/blocker:** VEYROST Global Growth run 3 is still recorded `in_progress` and owns `sitemap.xml`, `scripts/seo-integrity.mjs`, and the Lab Note localization group. Bug Hunter did not edit those owned files.
+- **Next action:** Global Growth must reconcile the required locale-page inventory with sitemap locations and reciprocal hreflang sets; Bug Hunter must rerun the exact validator and close this entry only after the site-validation workflow passes.
