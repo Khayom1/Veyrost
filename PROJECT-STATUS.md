@@ -93,7 +93,7 @@ The current physics scope is hybrid **2.5D**: Matter owns X/Y movement and a sep
 
 - Every one of the nine service stages has a localized dialogue line in English, Russian and Tajik, with a named speaker role, emotion state and character position.
 - The dialogue director emits one cue per stage transition, does not repeat a line on pause/resume, and resets cleanly for a new sequence.
-- Robot acknowledgement tones and mechanical sound sources use Web Audio HRTF panning at their authored scene positions. The existing two robot characters and the MENU repair sequence are unchanged.
+- Robot acknowledgement tones and mechanical sound sources use Web Audio HRTF panning at their authored scene positions. The audio listener follows the Three.js camera position and viewing direction. The existing two robot characters and the MENU repair sequence are unchanged.
 - A deterministic 19-event audio timeline synchronizes engine approach/departure, both doors, technician footsteps, tool readiness, all seven cable connections and MENU reinstallation to the 46-second sequence.
 - Audio is muted by default and starts only after an explicit user action. The control exposes an accessible pressed state; captions remain visible in all languages even when audio or a matching speech voice is unavailable. No microphone permission is requested.
 - Browser speech synthesis is optional and uses only an installed voice matching the selected language family. If a Tajik `tg` voice is absent, the dialogue remains captioned instead of being spoken with an unrelated language voice.
