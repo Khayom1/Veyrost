@@ -10,11 +10,26 @@
   <a href="https://github.com/Khayom1/Veyrost"><img src="https://img.shields.io/badge/Platform-VEYROST-171923?style=for-the-badge&logo=github" alt="VEYROST"></a>
   <a href="https://github.com/Khayom1/SkillGuard"><img src="https://img.shields.io/badge/AI%20Security-SkillGuard-8b7cf6?style=for-the-badge" alt="SkillGuard"></a>
   <a href="https://github.com/Khayom1/VEYROST-DEVKIT"><img src="https://img.shields.io/badge/Engineering-DEVKIT-46b9d4?style=for-the-badge" alt="VEYROST DEVKIT"></a>
+  <a href="https://veyrost.is-a.dev/request-help.html"><img src="https://img.shields.io/badge/Request-Open--Source%20Help-10b981?style=for-the-badge" alt="Request open-source help"></a>
 </p>
 
 <p align="center">
   <a href="https://veyrost.is-a.dev/"><img src="https://raw.githubusercontent.com/Khayom1/Veyrost/main/assets/veyrost-ecosystem.svg" width="100%" alt="Animated VEYROST ecosystem architecture"></a>
 </p>
+
+---
+
+## Request open-source help
+
+**VEYROST builds practical open-source tools, websites, automation and software for real problems — mostly free.**
+
+Have a concrete need? Submit a public request. Selected work is published as open source so everyone benefits.
+
+- **[Request form (English)](https://veyrost.is-a.dev/request-help.html)**
+- **[GitHub Help Request template](https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md)**
+- Russian / Tajik versions available on the site.
+
+Requests are reviewed case-by-case according to fit, safety, feasibility and available capacity. Acceptance is not guaranteed.
 
 ---
 
@@ -93,6 +108,7 @@ VEYROST is an independent, early-stage technology initiative. SkillGuard and VEY
 - **Central repository:** https://github.com/Khayom1/Veyrost
 - **SkillGuard:** https://github.com/Khayom1/SkillGuard
 - **VEYROST-DEVKIT:** https://github.com/Khayom1/VEYROST-DEVKIT
+- **Request open-source help:** https://veyrost.is-a.dev/request-help.html
 - **Founder:** https://github.com/Khayom1
 
 ## Founder
