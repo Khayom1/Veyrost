@@ -22,7 +22,7 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-No confirmed source defect remains in the audited Supabase auth/proxy/browser-backend-client scope at Run 3 completion. Remote Supabase deployment is still unverified because the protected production environment and access token have not been verified; this is an external deployment blocker, not a confirmed source-code defect.
+No unresolved confirmed source defects remain from Run 5's AURA input and article-generator scope: AURA-001/002 and GEN-001/002 are regression-tested. SEO-001 is resolved and the current SEO integrity audit passes; I18N-001 was detected during this run and corrected by Global Growth. DEPLOY-001 was not reproducible after live propagation and is WONT-FIX. The current site-validation workflow still exits nonzero because the Deep Builder-owned project-status gate reports missing source evidence for CREW-04 and CREW-06; this is a release-completeness blocker, not yet classified as a user-facing defect. Remote Supabase production deployment remains unverified because the protected production environment and access token have not been verified; this is an external deployment blocker, not a confirmed source-code defect.
 
 ## Resolved defect entries
 
@@ -190,42 +190,94 @@ No confirmed source defect remains in the audited Supabase auth/proxy/browser-ba
 - **Regression proof:** Tests cover a pending SSE body being aborted at a short injected timeout and downstream cancellation propagating upstream. Final Matter Engine run [46860669435](https://github.com/Khayom1/Veyrost/actions/runs/46860669435) passed 54/54 Deno tests.
 - **Next action:** None for the tested stream lifecycle; monitor production provider behavior after remote Edge Function deployment.
 
-### SEO-001 — fourteen required localized pages are absent from the sitemap
+### SEO-001 — REGRESSION-TESTED — fourteen required localized pages were absent from the sitemap
 
-- **Status:** BLOCKED (confirmed; active owner is VEYROST Global Growth)
+- **Status:** REGRESSION-TESTED
 - **Severity:** High
-- **Affected route/component/file:** `sitemap.xml`, `scripts/seo-integrity.mjs`, `/person.html`, `/person-ru.html`, and localized Lab Note routes.
-- **Environment:** GitHub Actions Ubuntu / Node 22; `main`; site-validation workflow.
-- **Reproduction:** Run `node scripts/seo-integrity.mjs` or inspect site-validation runs [46860026713](https://github.com/Khayom1/Veyrost/actions/runs/46860026713), [46860305170](https://github.com/Khayom1/Veyrost/actions/runs/46860305170), and [46860669678](https://github.com/Khayom1/Veyrost/actions/runs/46860669678).
-- **Expected:** Every required published locale page is represented in the sitemap and its alternate-language set agrees with the page's HTML hreflang set.
-- **Actual:** The validator reports 14 `required_locale_page_missing` errors across 23 sitemap pages:
-  - `/person.html`
-  - `/person-ru.html`
-  - `/posts/cepochka-protivorechiy-prompt-tehnika-ru.html`
-  - `/posts/chain-of-contradiction-prompt-technique-en.html`
-  - `/posts/chain-of-contradiction-prompt-technique-tg.html`
-  - `/posts/counterfactual-adversarial-self-critique-prompt-en.html`
-  - `/posts/counterfactual-adversarial-self-critique-prompt-tg.html`
-  - `/posts/devils-advocate-prompt-ai-self-critique-en.html`
-  - `/posts/devils-advocate-prompt-ai-self-critique-tg.html`
-  - `/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html`
-  - `/posts/prompt-advokat-dyavola-samokritika-ii-ru.html`
-  - `/posts/three-phase-verification-prompt-en.html`
-  - `/posts/three-phase-verification-prompt-tg.html`
-  - `/posts/trehfaznaya-verifikaciya-prompt-ru.html`
-- **Root cause:** The current sitemap omits localized routes that the active SEO integrity contract still requires. The precise decision—add the published routes or revise the requirement only if those pages are intentionally excluded—belongs to the active SEO owner.
-- **Ownership/blocker:** VEYROST Global Growth run 3 is still recorded `in_progress` and owns `sitemap.xml`, `scripts/seo-integrity.mjs`, and the Lab Note localization group. Bug Hunter did not edit those owned files.
-- **Next action:** Global Growth must reconcile the required locale-page inventory with sitemap locations and reciprocal hreflang sets; Bug Hunter must rerun the exact validator and close this entry only after the site-validation workflow passes.
+- **Affected route/component/file:** `sitemap.xml`, `scripts/seo-integrity.mjs`, `/person.html`, `/person-ru.html`, and the localized Lab Note routes.
+- **Environment:** GitHub Actions Ubuntu / Node 22 on `main`; public GitHub Pages deployment.
+- **Exact reproduction before fix:** Run `node scripts/seo-integrity.mjs` against the pre-fix main revisions or inspect site-validation runs [46860026713](https://github.com/Khayom1/Veyrost/actions/runs/46860026713), [46860305170](https://github.com/Khayom1/Veyrost/actions/runs/46860305170), and [46860669678](https://github.com/Khayom1/Veyrost/actions/runs/46860669678). The validator reported 14 missing required locale pages across the profile pair and four Lab Note language groups.
+- **Expected:** Every published locale page is represented by a unique same-origin sitemap location, and each localized group has reciprocal HTML/sitemap alternate sets.
+- **Actual before fix:** The required profile and Lab Note locale pages were missing from the sitemap/alternate inventory.
+- **Root cause:** The sitemap inventory did not include the complete published locale set and reciprocal alternate metadata.
+- **Fix commit/test:** [5230cfc05ab9801c42faceaaf270d269cb9445d2](https://github.com/Khayom1/Veyrost/commit/5230cfc05ab9801c42faceaaf270d269cb9445d2) added localized founder profiles; [004ba19797bdf95b61cd19ba30f5acb0c9a2e071](https://github.com/Khayom1/Veyrost/commit/004ba19797bdf95b61cd19ba30f5acb0c9a2e071) added reciprocal localized discovery signals; [aad4c3af5a397e5b85244edc46b5d8e55ea83201](https://github.com/Khayom1/Veyrost/commit/aad4c3af5a397e5b85244edc46b5d8e55ea83201) added Tajik Lab Note sitemap alternates; [867bd916502e932b2bbb79ba4692a467f2b82502](https://github.com/Khayom1/Veyrost/commit/867bd916502e932b2bbb79ba4692a467f2b82502) tightened the route/freshness validation. Site validation [46869130923](https://github.com/Khayom1/Veyrost/actions/runs/46869130923) passed after the locale inventory was complete. On current main, the SEO step again reports 23 sitemap pages, 14 localized pages and 12/12 BlogPosting entries in [site validation 46870269889](https://github.com/Khayom1/Veyrost/actions/runs/46870269889); that overall workflow fails later on the unrelated Deep Builder CREW-04/06 evidence gate.
+- **Next action:** Keep the SEO integrity check in CI; reopen only if a future locale route is missing or alternate parity regresses.
 
+### DEPLOY-001 — WONT-FIX — Research page appeared stale to an earlier web-reader snapshot
 
-### DEPLOY-001 — live Research page may be serving stale content after Pages deployment
+- **Status:** WONT-FIX
+- **Severity:** Low; false-positive observation, no current user-visible defect reproduced.
+- **Affected route/component/file:** Public `/research.html`; source `research.html`; GitHub Pages/CDN propagation.
+- **Environment:** Public web reader after Pages deployment [46870268036](https://github.com/Khayom1/Veyrost/actions/runs/46870268036) for main code SHA `21ccaa4145bb0d72fb1f29179965659772955b20`.
+- **Reproduction/evidence:** An earlier reader snapshot showed only English/Russian Lab Note links after deployment. Reopening the live route after the latest Pages deployment showed the current three-locale statement, EN/RU/TJ links for all four notes, and the Evidence and limitations disclosure. Live route: [Research](https://veyrost.is-a.dev/research.html). Live localized examples: [EN](https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html), [RU](https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html), [TJ](https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-tg.html).
+- **Expected:** The live Research body matches current main source and exposes all three locale routes.
+- **Actual:** The current live page now matches the expected three-locale content; the earlier discrepancy was not reproduced.
+- **Root cause:** Unknown; the earlier result was likely a stale web-reader snapshot. Raw CDN cache headers were not available, so no CDN defect is established.
+- **Fix commit/test:** No code fix was warranted. Pages deployment [46870268036](https://github.com/Khayom1/Veyrost/actions/runs/46870268036) succeeded; deployment smoke [46870270229](https://github.com/Khayom1/Veyrost/actions/runs/46870270229) verified `/research.html` with HTTP 200.
+- **Next action:** No code action. Reopen only if an uncached raw HTTP response or real browser reproduces stale content.
 
-- **Status:** SUSPECTED
+### I18N-001 — REGRESSION-TESTED — revised Lab Note descriptions lacked Russian and Tajik translations
+
+- **Status:** REGRESSION-TESTED
 - **Severity:** Medium
-- **Affected route/component/file:** `/research.html`; source `research.html`; GitHub Pages/CDN propagation.
-- **Environment:** Public web reader at `https://veyrost.is-a.dev/research.html` after Pages deployment [46860923915](https://github.com/Khayom1/Veyrost/actions/runs/46860923915) for main `0e3406786c402991eeb289a8949f72f89d0cb6dd`.
-- **Reproduction/evidence:** The current main source `research.html` states that each Lab Note is available in English, Russian and Tajik and includes a `READ TAJIK` link for all four notes. The live page reader still returned the older English/Russian-only copy and links. The homepage and Spatial Lab returned current content; deployment smoke returned HTTP 200 for `/research.html`.
-- **Expected:** The live Research page body matches the committed main source and exposes the three locale links.
-- **Actual:** The web reader showed older two-language content despite a successful Pages deployment and a successful HTTP 200 smoke check.
-- **Root cause:** Unknown. A stale crawler/CDN response is possible; the available web reader is not a raw HTTP client and this is not yet confirmed as a user-visible deployment defect.
-- **Next action:** Verify the raw uncached HTTP response and cache headers from an external runner/browser after deployment; compare the served body with the main blob. Do not change cache/version strings until stale propagation is confirmed. Revalidate after VEYROST Global Growth finishes its active Research/localization work.
+- **Affected route/component/file:** `/research.html`; `research.html`; `assets/veyrost-i18n.js`; `tests/i18n.test.cjs`.
+- **Environment:** GitHub Actions Ubuntu / Node 22; EN/RU/TJ language dictionaries.
+- **Exact reproduction before fix:** On main SHA `c8da6674ab857b59b9d57c4d6334ad1619bc17e9`, run `node --test tests/i18n.test.cjs`. Four new Lab Note descriptions added to Research had no RU/TJ dictionary values; the suite failed on the missing Russian translation for the counterfactual self-critique description.
+- **Expected:** Every visible localized Research description has matching RU and TJ translations; switching language must not leave new copy in English.
+- **Actual before fix:** The new English descriptions remained untranslated in RU/TJ, producing mixed-language Research content and a failing locale test.
+- **Root cause:** Growth's revised Lab Note copy was committed without matching entries in the locale dictionaries.
+- **Fix commit/test:** [fac3da8b2365d90f4ec4e872c008b30c98d9f597](https://github.com/Khayom1/Veyrost/commit/fac3da8b2365d90f4ec4e872c008b30c98d9f597) adds the missing translations. Site validation [46869130923](https://github.com/Khayom1/Veyrost/actions/runs/46869130923) passed after the correction; the current SEO/site validation run confirms the locale copy remains present.
+- **Next action:** Keep `tests/i18n.test.cjs` in the site-validation workflow for future Research copy changes.
+
+### AURA-001 — REGRESSION-TESTED — malformed camera landmarks could be classified as a real gesture
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium; false gesture and emergency-pause risk in camera interaction.
+- **Affected route/component/file:** `/aura-lab.html`; `aura-engine.mjs`; `tests/aura-engine.test.cjs`.
+- **Environment:** Node 22 AURA engine regression suite; real browser camera and physical-device acceptance not performed.
+- **Exact reproduction before fix:** Pass a 21-element landmark array whose points have missing coordinates, or set the index-finger tip Y coordinate to `NaN`, to `classifyHand()`. The old classifier substituted missing coordinates with zero and did not reject non-finite values; degenerate/malformed input could be interpreted as `pinch` or `fist`. Feeding the non-finite sample to `AuraController._consume()` could set the emergency pause state.
+- **Expected:** Reject incomplete/non-finite landmark frames as no-hand input before cursor mapping, gesture classification or activation; do not emit a gesture or pause the interface.
+- **Actual before fix:** Invalid points flowed into distance/finger-extension calculations and could be classified as a valid gesture.
+- **Root cause:** The classifier and controller checked only array length, while `distance2d()` defaulted missing coordinates to zero.
+- **Fix commit/test:** [ba7e5df6c15e6fbcdc57f38ad45be84500f74061](https://github.com/Khayom1/Veyrost/commit/ba7e5df6c15e6fbcdc57f38ad45be84500f74061) adds full 21-point finite-coordinate validation before classification and consumption. Regression tests assert malformed/NaN frames return `none`, do not activate and do not pause. [AURA engine checks 46869602431](https://github.com/Khayom1/Veyrost/actions/runs/46869602431) passed 123/123 tests.
+- **Next action:** Verify against real MediaPipe camera frames in Chromium/Firefox/WebKit and on physical Android hardware when available.
+
+### AURA-002 — REGRESSION-TESTED — pinch stability window survived a hand-tracking dropout
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium; false pinch-start/activation after intermittent tracking.
+- **Affected route/component/file:** `/aura-lab.html`; `aura-engine.mjs` `AuraController._consume()`; `tests/aura-engine.test.cjs`.
+- **Environment:** Node 22 AURA engine regression suite; simulated hand-landmark frame sequence, not physical camera acceptance.
+- **Exact reproduction before fix:** Feed one valid pinch frame (candidate frame 1), then an empty/no-hand frame, then one more pinch frame. The old no-hand branch reset `lastGesture` and position but retained `gestureCandidate` and `gestureCandidateFrames`, so the separated detections were counted as two stable frames.
+- **Expected:** A hand-loss frame cancels the pending candidate; a pinch must be stable for two consecutive detected frames before `pinch-start` and activation.
+- **Actual before fix:** The first pinch frame after reacquisition could immediately trigger `pinch-start` and `_activateAt()`.
+- **Root cause:** The no-landmark branch did not reset the candidate gesture and frame counter.
+- **Fix commit/test:** [ba7e5df6c15e6fbcdc57f38ad45be84500f74061](https://github.com/Khayom1/Veyrost/commit/ba7e5df6c15e6fbcdc57f38ad45be84500f74061) resets both candidate fields on hand loss. The regression test proves the first post-dropout pinch frame does not activate and the second consecutive frame does. [AURA engine checks 46869602431](https://github.com/Khayom1/Veyrost/actions/runs/46869602431) passed 123/123 tests.
+- **Next action:** Validate the same dropout sequence with real camera tracking under low light and motion blur.
+
+### GEN-001 — REGRESSION-TESTED — generated EN/RU article links assumed identical localized slugs
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium; broken language-switch journey for generated articles.
+- **Affected route/component/file:** Generated `/posts/*-en.html` and `/posts/*-ru.html`; `generate.py` `make_html()`; `tests/test_generate_safety.py`.
+- **Environment:** Python 3.12 generator unit tests; generated HTML route mapping. No live article was generated during this test.
+- **Exact reproduction before fix:** Generate an English article with slug `counterfactual-self-critique` and a Russian article with slug `kontrafakticheskiy-samokritika`. The old English page linked to `counterfactual-self-critique-ru.html` and the old Russian page linked to `kontrafakticheskiy-samokritika-en.html`, although the actual files were written using the opposite-language slug.
+- **Expected:** Each language link resolves to the exact counterpart file created for the other locale.
+- **Actual before fix:** The generator derived both links from the current page's own slug, causing broken links whenever the translated slugs differed.
+- **Root cause:** `make_html()` had no counterpart-slug input and reused `post["slug"]` for the opposite language.
+- **Fix commit/test:** [21ccaa4145bb0d72fb1f29179965659772955b20](https://github.com/Khayom1/Veyrost/commit/21ccaa4145bb0d72fb1f29179965659772955b20) requires and sanitizes `other_slug`; `main()` passes the actual RU slug to EN and EN slug to RU. Regression test asserts both generated links with different slugs. [Matter Engine checks 46870270137](https://github.com/Khayom1/Veyrost/actions/runs/46870270137) passed all 10 Python generator tests.
+- **Next action:** Keep counterpart mapping covered whenever the generator adds another locale.
+
+### GEN-002 — REGRESSION-TESTED — generator could overwrite existing article assets and duplicate sitemap URLs
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium; content/data integrity and sitemap validity.
+- **Affected route/component/file:** Generated `/posts/*` article/banner assets and `sitemap.xml`; `generate.py`; `tests/test_generate_safety.py`.
+- **Environment:** Python 3.12 generator tests with temporary repository directories and a temporary sitemap.
+- **Exact reproduction before fix:** Re-run generation with an EN/RU slug whose article or banner file already exists, or call `update_sitemap()` repeatedly with the same `(slug, language)` pair. The old main path opened existing article files in write mode and the sitemap updater appended every URL without checking existing `<loc>` values.
+- **Expected:** Never silently overwrite a previously published article/banner; fail before generation if an output path already exists. Repeated sitemap updates must remain idempotent and contain one location per localized URL.
+- **Actual before fix:** Existing generated files could be overwritten and repeated updates appended duplicate sitemap locations, which the SEO integrity validator rejects.
+- **Root cause:** No pre-write collision check for generated article/banner paths and no existing-location set in `update_sitemap()`.
+- **Fix commit/test:** [21ccaa4145bb0d72fb1f29179965659772955b20](https://github.com/Khayom1/Veyrost/commit/21ccaa4145bb0d72fb1f29179965659772955b20) adds `ensure_output_paths_available()`, refuses collisions before banner/article generation, and skips existing/repeated sitemap locations. Regression tests prove existing content remains unchanged and repeated updates produce one EN and one RU location. [Matter Engine checks 46870270137](https://github.com/Khayom1/Veyrost/actions/runs/46870270137) passed all 10 Python generator tests.
+- **Next action:** Monitor the next real generator publication and run the sitemap integrity check after it.
+
