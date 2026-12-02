@@ -67,8 +67,8 @@ test("localized founder profiles retain canonical and reciprocal language links"
 test("published route check retries a stale cached response before accepting the fresh page", async () => {
   let calls = 0;
   const url = "https://veyrost.is-a.dev/projects.html";
-  const stale = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid"');
-  const fresh = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid"');
+  const stale = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
+  const fresh = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
   const result = await checkPublishedRoute(url, {
     counts,
     attempts: 2,
@@ -122,7 +122,7 @@ test("deployment smoke workflow retries live checks on main pushes and manual ru
 test("published route check rejects same-host protocol downgrade redirects", async () => {
   const url = "https://veyrost.is-a.dev/projects.html";
   const downgraded = "http://veyrost.is-a.dev/projects.html";
-  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid"');
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
   await assert.rejects(
     checkPublishedRoute(url, {
       counts,

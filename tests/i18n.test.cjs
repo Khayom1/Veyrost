@@ -133,7 +133,9 @@ test("3D service discovery copy is translated in Russian and Tajik", () => {
 test("language switchers are named groups with explicit toggle states on every page", async () => {
   for (const page of pages) {
     const html = await fs.promises.readFile(page, "utf8");
-    const switcher = html.match(/<div class="language-switch"[^>]*>[\\s\\S]*?<\\/div>/)?.[0];
+    const start = html.indexOf('<div class="language-switch"');
+    const end = html.indexOf("</div>", start);
+    const switcher = start >= 0 && end >= 0 ? html.slice(start, end + 6) : "";
     assert.ok(switcher, `${page}: missing language switcher`);
     assert.match(switcher, /role="group" aria-label="Interface language"/);
     for (const [locale, pressed] of [["en", "true"], ["ru", "false"], ["tj", "false"]]) {
