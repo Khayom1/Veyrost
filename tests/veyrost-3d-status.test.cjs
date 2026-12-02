@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 
 const projectStatus = fs.readFileSync("scripts/project-status.mjs", "utf8");
@@ -79,4 +80,28 @@ test("full regression evidence is owned by site validation, not specialist AURA 
   assert.ok(siteWorkflow.includes(fullSuite));
   assert.ok(!auraWorkflow.includes(fullSuite));
   assert.ok(auraWorkflow.includes("tests/aura-engine.test.cjs"));
+});
+
+
+test("project-status executable evidence matches implemented service choreography and keeps external acceptance pending", () => {
+  const output = execFileSync(process.execPath, ["scripts/project-status.mjs"], { encoding: "utf8" });
+  const status = JSON.parse(output);
+  assert.equal(status.total, 127);
+  assert.equal(status.implemented, 121);
+  assert.equal(status.pending, 6);
+  assert.equal(status.failed, 0);
+
+  const crew = status.groups["Same-scene Spatial Lab Service Crew"];
+  assert.equal(crew.total, 8);
+  assert.equal(crew.implemented, 7);
+  assert.equal(crew.pending, 1);
+  assert.equal(crew.failed, 0);
+
+  const agents = status.groups["Engineering agent system"];
+  assert.equal(agents.implemented, 0);
+  assert.equal(agents.pending, 3);
+
+  const validation = status.groups["Validation and release"];
+  assert.equal(validation.implemented, 4);
+  assert.equal(validation.pending, 2);
 });
