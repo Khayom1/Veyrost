@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const main = fs.readFileSync("3d/src/main.js", "utf8");
 const scene = fs.readFileSync("3d/src/scene.js", "utf8");
 const quality = fs.readFileSync("3d/src/quality.mjs", "utf8");
+const assetLoader = fs.readFileSync("3d/src/asset-loader.mjs", "utf8");
 
 test("runtime loads Three.js lazily and exposes a graceful startup failure", () => {
   assert.match(main, /import\("three"\)/);
@@ -30,8 +31,11 @@ test("runtime disposes scene, renderer and resize observers on page exit", () =>
 
 test("asset loading is abortable, size-bounded and keeps procedural fallbacks", () => {
   assert.match(scene, /new AbortController\(\)/);
-  assert.match(scene, /MAX_ASSET_BYTES/);
-  assert.match(scene, /controller\.abort\(\)/);
+  assert.match(assetLoader, /MAX_ASSET_BYTES/);
+  assert.match(assetLoader, /ASSET_LOAD_TIMEOUT_MS/);
+  assert.match(assetLoader, /controller\.abort\(\)/);
+  assert.match(assetLoader, /readBoundedStream/);
+  assert.match(scene, /assetControllers\.add\(controller\)/);
   assert.match(scene, /assetStates/);
   assert.match(scene, /procedural fallback/);
 });
@@ -51,6 +55,17 @@ test("automatic quality changes only after complete frame-time windows", () => {
 test("asset readiness gates playback and compressed requests have a bounded timeout", () => {
   assert.match(main, /summarizeAssetStates/);
   assert.match(main, /playButton\.disabled = state\.running \|\| !assetsSettled/);
-  assert.match(scene, /ASSET_LOAD_TIMEOUT_MS=12_000/);
-  assert.match(scene, /setTimeout\(\(\)=>controller\.abort\(\),ASSET_LOAD_TIMEOUT_MS\)/);
+  assert.match(assetLoader, /ASSET_LOAD_TIMEOUT_MS = 12_000/);
+  assert.match(assetLoader, /setTimeout\(/);
+  assert.match(assetLoader, /baseUrl \+ filename/);
+  assert.doesNotMatch(scene, /loader\.load\(/);
+});
+
+
+test("raw and gzip transports share independent timeouts and byte guards", () => {
+  assert.match(assetLoader, /fetchBytes\(baseUrl \+ filename \+ "\.gz"/);
+  assert.match(assetLoader, /fetchBytes\(baseUrl \+ filename,/);
+  assert.match(assetLoader, /readBoundedResponse/);
+  assert.match(assetLoader, /decoded asset/);
+  assert.match(scene, /controller\.abort\(\)/);
 });
