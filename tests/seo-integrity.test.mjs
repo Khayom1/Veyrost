@@ -117,6 +117,22 @@ test("SEO audit accepts a complete reciprocal English, Russian and Tajik languag
   assert.equal(result.localizedPageCount, 3);
 });
 
+test("SEO audit reports a required locale page missing from the sitemap", async (t) => {
+  const root = await fixture(t);
+  const group = { en: "/en.html", ru: "/ru.html" };
+  const alternates = new Map([
+    ["en", BASE + group.en],
+    ["ru", BASE + group.ru],
+    ["x-default", BASE + group.en]
+  ]);
+  await writeFile(join(root, "en.html"), htmlPage("en", group.en, alternates));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry(group.en, alternates)]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [group] });
+  assert.ok(result.findings.some((finding) =>
+    finding.code === "required_locale_page_missing" && finding.url === BASE + group.ru
+  ));
+});
+
 test("SEO audit rejects missing self-canonical links", async (t) => {
   const root = await fixture(t);
   await writeFile(join(root, "page.html"), htmlPage("en", "/page.html", new Map(), false));

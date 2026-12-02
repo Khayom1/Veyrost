@@ -63,3 +63,17 @@ test("Tajik Lab Notes use Tajik document language and link to both other version
     assert.match(html, /"inLanguage":"tg"/);
   }
 });
+test("every Lab Note version exposes direct links to the other two languages", async () => {
+  for (const group of groups) {
+    for (const [language, path] of Object.entries(group)) {
+      const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
+      const nav = html.match(/<nav class="article-language-links"[\s\S]*?<\/nav>/i)?.[0] || "";
+      assert.ok(nav, path + " must expose visible language navigation");
+      for (const [otherLanguage, otherPath] of Object.entries(group)) {
+        if (otherLanguage === language) continue;
+        assert.ok(nav.includes('href="../' + otherPath + '"'), path + " missing visible " + otherLanguage + " link");
+      }
+      assert.equal((nav.match(/<a\b/gi) || []).length, 2, path + " must link to exactly the other two published versions");
+    }
+  }
+});

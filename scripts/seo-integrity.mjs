@@ -440,7 +440,8 @@ export async function auditSeo({
     const english = new URL(englishPath, origin).toString();
     const expected = new Map(localized.map(([language, path]) => [language, new URL(path, origin).toString()]));
     expected.set("x-default", english);
-    for (const [language, loc] of localized) {
+    for (const [language, loc] of expected) {
+      if (language === "x-default") continue;
       const entry = byLoc.get(loc);
       if (!entry) {
         add("required_locale_page_missing", loc, "Required localized page is absent from the sitemap");
