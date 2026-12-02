@@ -84,10 +84,10 @@ test("decompressed output is independently bounded even when gzip input is small
     maxBytes: 64,
     fetchImpl: async url => url.endsWith(".gz")
       ? new Response(oversized)
-      : new Response(new Uint8Array(65))
+      : new Response(new Uint8Array(32))
   });
   assert.equal(result.source, "raw");
-  assert.equal(result.gltf.bytes.length, 65);
+  assert.equal(result.gltf.bytes.length, 32);
 });
 
 test("a timed-out gzip request is aborted and the raw fallback receives its own bounded attempt", async () => {

@@ -643,7 +643,9 @@ export class SpatialWorldController {
   _restoreServiceFocus() {
     const previous = this.servicePreviousFocus;
     this.servicePreviousFocus = null;
-    const target = previous?.isConnected && !previous.hidden && !previous.disabled
+    const previousVisible = previous?.isConnected && !previous.hidden && !previous.disabled &&
+      previous.style?.display !== "none";
+    const target = previousVisible
       ? previous
       : this.repairButton?.style.display !== "none" && !this.repairButton?.disabled
         ? this.repairButton

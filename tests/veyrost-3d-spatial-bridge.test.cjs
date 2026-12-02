@@ -131,3 +131,9 @@ test("Spatial Lab reports service lifecycle states in the selected language", ()
   assert.match(page, /"service-failed": "repairFailed"/);
   assert.match(page, /"protected-interface-restored": "repairComplete"/);
 });
+
+
+test("successful repair never restores focus to the now-hidden repair button", () => {
+  assert.match(world, /previous\.style\?\.display !== "none"/);
+  assert.match(world, /this\.document\.getElementById\("simulation-toggle"\)/);
+});
