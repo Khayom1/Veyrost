@@ -120,3 +120,16 @@ Deno.test("proxy rejects a malformed explicit origin allowlist instead of enabli
   assertEquals(await r.json(),{error:"origin_not_allowed"});
   assertEquals(called,false);
 });
+
+
+Deno.test("proxy keeps default origins when the explicit allowlist is blank",async()=>{
+  const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:" "}),fetchImpl:async()=>{throw Error("unexpected upstream call");}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{
+    origin:"https://veyrost.is-a.dev",
+    authorization:"Bearer "+token(),
+    apikey:"public-key",
+    "content-type":"application/json"
+  },body:JSON.stringify({action:"health"})}));
+  assertEquals(r.status,200);
+  assertEquals((await r.json()).ok,true);
+});
