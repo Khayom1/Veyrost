@@ -45,9 +45,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Check JavaScript syntax
@@ -70,7 +70,7 @@ jobs:
       - name: Run Matter and protected-control regression tests
         run: node --test tests/matter-engine.test.cjs tests/matter-lab-integration.test.cjs tests/protected-control.test.cjs tests/protected-control-source.test.cjs tests/spatial-depth-physics.test.mjs tests/spatial-math.test.cjs tests/spatial-route.test.cjs tests/spatial-world-source.test.cjs
       - name: Set up Deno
-        uses: denoland/setup-deno@v2
+        uses: denoland/setup-deno@v2.0.5
         with:
           deno-version: v2.x
       - name: Verify Supabase production release contract
@@ -80,7 +80,7 @@ jobs:
       - name: Test Supabase Edge Functions
         run: deno test supabase/functions/_shared/request-body_test.ts supabase/functions/_shared/rate-limit_test.ts supabase/functions/veyrost-proxy/index_test.ts supabase/functions/veyrost-auth/index_test.ts
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install generator test dependency
