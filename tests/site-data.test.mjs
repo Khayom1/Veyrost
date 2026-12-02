@@ -281,8 +281,13 @@ test("saved reduced-motion preference is loaded across corporate pages", async (
 test("all corporate pages use the refreshed stylesheet cache key", async () => {
   const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
   const sources = await Promise.all(pages.map(read));
-  for (const source of sources) {
-    assert.match(source, /assets\/veyrost-corporate\.css\?v=20261202-mobilefix1/);
+  for (const [index, source] of sources.entries()) {
+    const page = pages[index];
+    const cacheKey = page === "projects.html" ? "project-compare1" : "mobilefix1";
+    assert.ok(
+      source.includes(`assets/veyrost-corporate.css?v=20261202-${cacheKey}`),
+      `${page} must load its current route-specific stylesheet cache key`
+    );
     assert.doesNotMatch(source, /veyrost-corporate\.css\?v=20261113-repair32/);
   }
 });
@@ -290,8 +295,13 @@ test("all corporate pages use the refreshed stylesheet cache key", async () => {
 test("all corporate pages use the refreshed shared script cache key", async () => {
   const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
   const sources = await Promise.all(pages.map(read));
-  for (const source of sources) {
-    assert.match(source, /assets\/veyrost-site\.js\?v=20261202-status-i18n1/);
+  for (const [index, source] of sources.entries()) {
+    const page = pages[index];
+    const cacheKey = page === "projects.html" ? "project-compare1" : "status-i18n1";
+    assert.ok(
+      source.includes(`assets/veyrost-site.js?v=20261202-${cacheKey}`),
+      `${page} must load its current route-specific shared-script cache key`
+    );
     assert.doesNotMatch(source, /veyrost-site\.js\?v=20261202-accessibility1/);
   }
 });
