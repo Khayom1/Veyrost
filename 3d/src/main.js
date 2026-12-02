@@ -404,6 +404,7 @@ async function boot() {
     loading.setAttribute("aria-hidden", "true");
     refreshUi();
     startLoop();
+    if (serviceEmbed.embedded) notifyServiceBridge(SERVICE_BRIDGE_MESSAGES.READY);
   } catch (error) {
     console.error("VEYROST 3D service simulation failed to initialize.", error);
     showStartupFailure(error);

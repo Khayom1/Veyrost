@@ -30,6 +30,7 @@ const COPY = {
     repairDialogTitle: "RESTORE THE SPATIAL INTERFACE",
     repairClose: "CANCEL REPAIR",
     repairDialogHint: "Two VEYROST technical robots will restore the detached protected controls. Closing now leaves them detached.",
+    repairReady: "SERVICE CREW READY — REPAIR SEQUENCE IN PROGRESS",
     repairComplete: "PROTECTED CONTROLS RESTORED",
     repairCancelled: "REPAIR CANCELLED — CONTROLS REMAIN DETACHED",
     repairFailed: "SERVICE SIMULATION FAILED — CONTROLS REMAIN DETACHED",
@@ -66,6 +67,7 @@ const COPY = {
     repairDialogTitle: "ВОССТАНОВИТЬ ПРОСТРАНСТВЕННЫЙ ИНТЕРФЕЙС",
     repairClose: "ОТМЕНИТЬ РЕМОНТ",
     repairDialogHint: "Два технических робота VEYROST восстановят отключённые защищённые элементы. При закрытии они останутся отключёнными.",
+    repairReady: "СЕРВИСНАЯ БРИГАДА ГОТОВА — ИДЁТ РЕМОНТ",
     repairComplete: "ЗАЩИЩЁННЫЕ ЭЛЕМЕНТЫ ВОССТАНОВЛЕНЫ",
     repairCancelled: "РЕМОНТ ОТМЕНЁН — ЭЛЕМЕНТЫ ОСТАЛИСЬ ОТКЛЮЧЁННЫМИ",
     repairFailed: "СИМУЛЯЦИЯ СЕРВИСА НЕ УДАЛАСЬ — ЭЛЕМЕНТЫ ОСТАЛИСЬ ОТКЛЮЧЁННЫМИ",
@@ -102,6 +104,7 @@ const COPY = {
     repairDialogTitle: "ИНТЕРФЕЙСИ ФАЗОИРО БАРҚАРОР КУН",
     repairClose: "ТАЪМИРРО ҚАТЪ КУН",
     repairDialogHint: "Ду роботи техникии VEYROST унсурҳои ҷудошударо барқарор мекунанд. Агар ҳоло пӯшӣ, онҳо ҷудошуда мемонанд.",
+    repairReady: "ДАСТАИ ХИЗМАТРАСОНӢ ОМОДА АСТ — ТАЪМИР ДАВОМ ДОРАД",
     repairComplete: "УНСУРҲОИ МУҲОФИЗАТШУДА БАРҚАРОР ШУДАНД",
     repairCancelled: "ТАЪМИР ҚАТЪ ШУД — УНСУРҲО ҲАНӮЗ ҶУДОЯНД",
     repairFailed: "СИМУЛЯТСИЯИ ХИЗМАТРАСОНӢ НОМУВАФФАҚ ШУД — УНСУРҲО ҶУДОЯНД",
@@ -196,6 +199,7 @@ export class SpatialWorldController {
     this.serviceCloseButton = this.document?.getElementById("service-repair-close") ?? null;
     this.serviceDialogStatus = this.document?.getElementById("service-repair-status") ?? null;
     this.serviceSession = null;
+    this.serviceTimer = 0;
     this.servicePreviousFocus = null;
     this.serviceInertState = new Map();
     this._onServiceMessage = this._onServiceMessage.bind(this);
@@ -649,6 +653,8 @@ export class SpatialWorldController {
 
   _closeServiceDialog({ restoreFocus = true } = {}) {
     this.window.removeEventListener("message", this._onServiceMessage);
+    if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
+    this.serviceTimer = 0;
     this._setServiceBackgroundInert(false);
     if (this.serviceFrame) this.serviceFrame.src = "about:blank";
     if (this.serviceDialog) {
@@ -679,8 +685,13 @@ export class SpatialWorldController {
       return false;
     }
     this.servicePreviousFocus = this.document.activeElement;
-    this.serviceSession = { token, targetId, origin: this.window.location.origin };
+    this.serviceSession = { token, targetId, origin: this.window.location.origin, ready: false };
     this.maintenanceLock = true;
+    this.serviceTimer = this.window.setTimeout(() => {
+      if (this.serviceSession && !this.serviceSession.ready) {
+        this.cancelServiceRepair({ reason: "failed" });
+      }
+    }, 30000);
     this.repairButton.disabled = true;
     this.repairButton.textContent = COPY[this.language]?.repairing ?? COPY.en.repairing;
     this.serviceFrame.title = COPY[this.language]?.repairFrameTitle ?? COPY.en.repairFrameTitle;
@@ -707,6 +718,18 @@ export class SpatialWorldController {
       this.cancelServiceRepair({ reason: "failed" });
       return;
     }
+    if (event.data.type === SERVICE_BRIDGE_MESSAGES.READY) {
+      if (!session.ready) {
+        session.ready = true;
+        if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
+        this.serviceTimer = 0;
+        if (this.serviceDialogStatus) {
+          this.serviceDialogStatus.textContent = COPY[this.language]?.repairReady ?? COPY.en.repairReady;
+        }
+      }
+      return;
+    }
+    if (!session.ready || event.data.type !== SERVICE_BRIDGE_MESSAGES.COMPLETE) return;
     const repaired = this.repairDetachedControls();
     if (!repaired || this._hasDetachedProtectedControl()) {
       this.cancelServiceRepair({ reason: "failed" });

@@ -61,6 +61,8 @@ test("completion and failure messages are versioned, scoped and immutable", () =
     token: config.token,
     targetId: config.targetId
   });
+  const ready = createServiceBridgeMessage(SERVICE_BRIDGE_MESSAGES.READY, config);
+  assert.equal(ready.type, "VEYROST_SERVICE_READY");
   assert.equal(failed.reason, "runtime");
   assert.equal(Object.isFrozen(complete), true);
   assert.throws(() => createServiceBridgeMessage("UNKNOWN", config), /Unsupported/);
@@ -72,6 +74,7 @@ test("completion is trusted only from the expected iframe, origin, token and tar
   const expected = { source, origin: "https://veyrost.is-a.dev", token: config.token, targetId: config.targetId };
   const event = { source, origin: expected.origin, data: message };
   assert.equal(isTrustedServiceBridgeMessage(event, expected), true);
+  assert.equal(isTrustedServiceBridgeMessage({ ...event, data: createServiceBridgeMessage(SERVICE_BRIDGE_MESSAGES.READY, config) }, expected), true);
   assert.equal(isTrustedServiceBridgeMessage({ ...event, origin: "https://attacker.test" }, expected), false);
   assert.equal(isTrustedServiceBridgeMessage({ ...event, source: {} }, expected), false);
   assert.equal(isTrustedServiceBridgeMessage({ ...event, data: { ...message, token: "replayed" } }, expected), false);
