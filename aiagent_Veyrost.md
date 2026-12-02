@@ -23,11 +23,34 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 13 · PROJECT IMPROVEMENT: local-reference integrity, deployed asset/SEO verification, and focused CI ownership | 2026-12-02T06:47:46Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | planned | Run 14 · BUG FIXES: bound Edge Function request/rate-limit resources, serialize browser auth refresh, and isolate GitHub access by user | 2026-12-02T07:13:40Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
+
+### VEYROST Deep Builder — run 14 (unknown; planned)
+
+- **Identity:** VEYROST Deep Builder
+- **Role:** Autonomous project owner for `Khayom1/Veyrost`
+- **Repository:** `Khayom1/Veyrost`
+- **Run/session ID:** unknown
+- **Start time (UTC):** 2026-12-02T07:13:40Z
+- **Last updated (UTC):** 2026-12-02T07:13:40Z
+- **Status:** planned
+- **Selected mode:** BUG FIXES (only)
+- **Objective:** Fix resource-exhaustion and session-race defects in the authenticated Supabase Edge Function path, and remove cross-user exposure caused by routing every authenticated user's GitHub requests through one server-wide GitHub token.
+- **Planned work packages:**
+  1. Add a shared streaming request-body reader with content-length preflight and a hard byte cap; integrate it into both auth and proxy handlers.
+  2. Add a bounded per-isolate sliding-window bucket utility with expiry cleanup and fail-closed capacity behavior; integrate it into both handlers.
+  3. Make server-side GitHub access public-read-only until a real per-user OAuth flow exists; reject private user-repository listing and all write/delete methods, remove server-token injection, and make advanced-workspace limitations explicit.
+  4. Serialize browser refresh-token rotation and invalidate stale sessions on account switches/sign-out; cover concurrent refresh and failure cases.
+  5. Run Deno Edge Function tests, complete Node regression suite, syntax checks, and deployment verification.
+- **Files/subsystems planned:** `supabase/functions/_shared/request-body.ts` (new), `supabase/functions/_shared/request-body_test.ts` (new), `supabase/functions/_shared/rate-limit.ts` (new), `supabase/functions/_shared/rate-limit_test.ts` (new), `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `assets/veyrost-backend.js`, `tests/veyrost-backend-client.test.cjs`, `index_advanced.html`, `tests/advanced-security.test.cjs`, `supabase/DEPLOYMENT.md`, and only workflow test wiring if required.
+- **Starting main HEAD:** `86c0fb19805b32c23fb8112989ae31be0646b525`
+- **Ownership boundary:** the coordination board records ChatGPT — Mobile Interface Repair as in progress on mobile visibility, viewport-safe Spatial Lab layout, and animation behavior. This run will not edit Spatial Lab, AURA, robot models, or mobile layout files. The auth/proxy/backend/advanced-workspace paths above are a separate subsystem.
+- **Next actions:** implement the shared bounded primitives, add adversarial tests, integrate them without changing the robot characters or MENU repair interaction, then validate and update this handoff after each major milestone.
+
 
 ### VEYROST Deep Builder — run 13 (unknown; completed)
 
