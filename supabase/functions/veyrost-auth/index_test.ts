@@ -45,3 +45,19 @@ Deno.test("auth limiter uses the rightmost forwarded address when no edge client
   for(let i=0;i<8;i++)assertEquals((await h(make("198.51.100."+i))).status,200);
   assertEquals((await h(make("192.0.2.99"))).status,429);
 });
+
+
+Deno.test("auth rejects a malformed explicit origin allowlist instead of enabling wildcard CORS",async()=>{
+  let called=false;
+  const h=createAuthHandler({env:env({
+    SUPABASE_URL:"https://project.supabase.co",
+    SUPABASE_ANON_KEY:"anon",
+    VEYROST_ALLOWED_ORIGINS:","
+  }),fetchImpl:async()=>{called=true;return Response.json({access_token:"x"});}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{
+    origin:"https://evil.example","apikey":"anon","content-type":"application/json"
+  },body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})}));
+  assertEquals(r.status,403);
+  assertEquals(await r.json(),{error:"origin_not_allowed"});
+  assertEquals(called,false);
+});

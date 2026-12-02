@@ -40,8 +40,9 @@ function validHttps(value:string):URL|null {
 }
 function originAllowed(origin:string|null,env:Env):string|null {
   if(!origin)return null;
-  const list=(env.get("VEYROST_ALLOWED_ORIGINS")||"https://veyrost.is-a.dev,https://khayom1.github.io").split(",").map(x=>x.trim()).filter(Boolean);
-  if(!list.length)return "*";
+  const configured=env.get("VEYROST_ALLOWED_ORIGINS");
+  const raw=configured?.trim()?configured:"https://veyrost.is-a.dev,https://khayom1.github.io";
+  const list=raw.split(",").map(x=>x.trim()).filter(Boolean);
   return list.includes(origin)?origin:null;
 }
 function cors(origin:string|null,env:Env):Record<string,string> {

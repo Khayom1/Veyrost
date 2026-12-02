@@ -9,8 +9,10 @@ function publicKey(env:Env):string{
   return env.get("SUPABASE_ANON_KEY")||"";
 }
 function cors(origin:string|null,env:Env):Record<string,string>{
-  const list=(env.get("VEYROST_ALLOWED_ORIGINS")||"https://veyrost.is-a.dev,https://khayom1.github.io").split(",").map(x=>x.trim()).filter(Boolean);
-  return {"access-control-allow-origin":!origin?"*":(!list.length?"*":(list.includes(origin)?origin:"null")),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
+  const configured=env.get("VEYROST_ALLOWED_ORIGINS");
+  const raw=configured?.trim()?configured:"https://veyrost.is-a.dev,https://khayom1.github.io";
+  const list=raw.split(",").map(x=>x.trim()).filter(Boolean);
+  return {"access-control-allow-origin":!origin?"*":(list.includes(origin)?origin:"null"),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }
 export function createAuthHandler(options:Options){
   const fetchImpl=options.fetchImpl||fetch,now=options.now||Date.now;

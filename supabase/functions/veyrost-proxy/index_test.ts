@@ -105,3 +105,18 @@ Deno.test("proxy accepts the default HTTPS port when it is written explicitly",a
   assertEquals(r.status,200);
   assertEquals(seen,"https://api.deepseek.com/chat/completions");
 });
+
+
+Deno.test("proxy rejects a malformed explicit origin allowlist instead of enabling wildcard CORS",async()=>{
+  let called=false;
+  const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:","}),fetchImpl:async()=>{called=true;return Response.json({ok:true});}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{
+    origin:"https://evil.example",
+    authorization:"Bearer "+token(),
+    apikey:"public-key",
+    "content-type":"application/json"
+  },body:JSON.stringify({action:"health"})}));
+  assertEquals(r.status,403);
+  assertEquals(await r.json(),{error:"origin_not_allowed"});
+  assertEquals(called,false);
+});
