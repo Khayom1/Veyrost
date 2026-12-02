@@ -52,7 +52,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Next steps:** preserve the two existing robot characters and repair interaction; perform physical-device and sustained-performance acceptance; review PR #11 only if its unique changes are still wanted; evaluate supported Node 24 action versions before changing workflow pins.
 - **Ownership status:** no active source-file ownership remains from run 13.
 
-Deep Builder — run 9 (05ee3466-5d3c-8324-88aa-0d5749479cff)
+### VEYROST Deep Builder — run 9 (05ee3466-5d3c-8324-88aa-0d5749479cff)
 
 - **Identity:** VEYROST Deep Builder
 - **Role:** Autonomous project owner for the VEYROST website and repository
