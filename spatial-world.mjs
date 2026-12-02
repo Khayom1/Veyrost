@@ -4,7 +4,8 @@ import { applyMotionPreference, isReducedMotion } from "./assets/motion-preferen
 import "./matter-engine.js";
 import { DepthPhysicsWorld } from "./spatial-depth-physics.mjs";
 import { createProtectedControlRegistry, PROTECTED_CONTROL_STATES } from "./protected-control.mjs";
-import { buildServiceEmbedUrl, isTrustedServiceBridgeMessage, SERVICE_BRIDGE_MESSAGES } from "./service-bridge.mjs";
+import { SpatialServiceCrew, SERVICE_CREW_ASSET_KEYS, SERVICE_CREW_LOAD_TIMEOUT_MS, SERVICE_CREW_STATES } from "./spatial-service-crew.mjs";
+import { getDialogueCue } from "./3d/src/dialogue.mjs?v=20261202-servicecrew1";
 import {
   computeSpatialLayout,
   screenToWorld,
@@ -33,11 +34,15 @@ const COPY = {
     repairDialogHint: "Two VEYROST technical robots will restore the detached protected controls. Closing now leaves them detached.",
     repairReady: "SERVICE CREW READY — PREPARING ASSETS",
     repairSequenceRunning: "ROBOT REPAIR SEQUENCE RUNNING",
+    repairPaused: "REPAIR PAUSED — RESUME TO CONTINUE",
+    repairFallback: "RIGGED ASSET UNAVAILABLE — SAFE FALLBACK ACTIVE",
+    repairProgressLabel: "SERVICE SEQUENCE PROGRESS",
+    speakerTechnician: "TECHNICIAN",
+    speakerAssistant: "ASSISTANT",
     repairComplete: "PROTECTED CONTROLS RESTORED",
     repairCancelled: "REPAIR CANCELLED — CONTROLS REMAIN DETACHED",
     repairFailed: "SERVICE SIMULATION FAILED — CONTROLS REMAIN DETACHED",
     repairUnavailable: "SERVICE SIMULATION IS UNAVAILABLE",
-    repairFrameTitle: "VEYROST technical robot repair simulation",
     repairButtonAria: "Start the technical robot repair sequence",
     depth: "PANEL DEPTH",
     depthHint: "Wheel or adjust to move the selected panel in depth.",
@@ -71,11 +76,15 @@ const COPY = {
     repairDialogHint: "Два технических робота VEYROST восстановят отключённые защищённые элементы. При закрытии они останутся отключёнными.",
     repairReady: "СЕРВИСНАЯ БРИГАДА ГОТОВА — ПОДГОТОВКА МОДЕЛЕЙ",
     repairSequenceRunning: "ПОСЛЕДОВАТЕЛЬНОСТЬ РЕМОНТА РОБОТАМИ ВЫПОЛНЯЕТСЯ",
+    repairPaused: "РЕМОНТ ПРИОСТАНОВЛЕН — ВОЗОБНОВИТЕ ДЛЯ ПРОДОЛЖЕНИЯ",
+    repairFallback: "МОДЕЛЬ НЕДОСТУПНА — ИСПОЛЬЗУЕТСЯ РЕЗЕРВНАЯ МОДЕЛЬ",
+    repairProgressLabel: "ХОД РЕМОНТА",
+    speakerTechnician: "ТЕХНИК",
+    speakerAssistant: "АССИСТЕНТ",
     repairComplete: "ЗАЩИЩЁННЫЕ ЭЛЕМЕНТЫ ВОССТАНОВЛЕНЫ",
     repairCancelled: "РЕМОНТ ОТМЕНЁН — ЭЛЕМЕНТЫ ОСТАЛИСЬ ОТКЛЮЧЁННЫМИ",
     repairFailed: "СИМУЛЯЦИЯ СЕРВИСА НЕ УДАЛАСЬ — ЭЛЕМЕНТЫ ОСТАЛИСЬ ОТКЛЮЧЁННЫМИ",
     repairUnavailable: "СИМУЛЯЦИЯ СЕРВИСА НЕДОСТУПНА",
-    repairFrameTitle: "Симуляция ремонта техническими роботами VEYROST",
     repairButtonAria: "Запустить ремонт техническими роботами",
     depth: "ГЛУБИНА ПАНЕЛИ",
     depthHint: "Колесо мыши или ползунок меняют глубину выбранной панели.",
@@ -109,11 +118,15 @@ const COPY = {
     repairDialogHint: "Ду роботи техникии VEYROST унсурҳои ҷудошударо барқарор мекунанд. Агар ҳоло пӯшӣ, онҳо ҷудошуда мемонанд.",
     repairReady: "ДАСТАИ ХИЗМАТРАСОНӢ ОМОДА — БОРКУНИИ МОДЕЛҲО",
     repairSequenceRunning: "РАВАНДИ ТАЪМИРИ РОБОТҲО ДАВОМ ДОРАД",
+    repairPaused: "ТАЪМИР ТАВАҚҚУФ ШУД — БАРОИ ИДОМА ПАХШ КУН",
+    repairFallback: "МОДЕЛ ДАСТРАС НЕСТ — МОДЕЛИ ЗАХИРАВӢ ИСТИФОДА МЕШАВАД",
+    repairProgressLabel: "РАВАНДИ ТАЪМИР",
+    speakerTechnician: "ТЕХНИК",
+    speakerAssistant: "ЁРДАМЧӢ",
     repairComplete: "УНСУРҲОИ МУҲОФИЗАТШУДА БАРҚАРОР ШУДАНД",
     repairCancelled: "ТАЪМИР ҚАТЪ ШУД — УНСУРҲО ҲАНӮЗ ҶУДОЯНД",
     repairFailed: "СИМУЛЯТСИЯИ ХИЗМАТРАСОНӢ НОМУВАФФАҚ ШУД — УНСУРҲО ҶУДОЯНД",
     repairUnavailable: "СИМУЛЯТСИЯИ ХИЗМАТРАСОНӢ ДАСТРАС НЕСТ",
-    repairFrameTitle: "Симулятсияи таъмир бо роботҳои техникии VEYROST",
     repairButtonAria: "Оғози таъмир бо роботҳои техникӣ",
     depth: "ЧУҚУРИИ ПАНЕЛ",
     depthHint: "Бо чархи муш ё лағжонак чуқурии панели интихобшударо тағйир деҳ.",
@@ -199,15 +212,22 @@ export class SpatialWorldController {
     this.protectedSockets = new Map();
     this.repairButton = null;
     this.serviceDialog = this.document?.getElementById("service-repair-dialog") ?? null;
-    this.serviceFrame = this.document?.getElementById("service-repair-frame") ?? null;
     this.serviceCloseButton = this.document?.getElementById("service-repair-close") ?? null;
     this.serviceDialogStatus = this.document?.getElementById("service-repair-status") ?? null;
+    this.serviceDialogProgress = this.document?.getElementById("service-repair-progress") ?? null;
+    this.serviceDialogDialogue = this.document?.getElementById("service-repair-dialogue") ?? null;
     this.serviceSession = null;
+    this.serviceCrew = null;
+    this.serviceGeneration = 0;
     this.serviceTimer = 0;
+    this.serviceLastStage = null;
+    this.serviceDialogBound = false;
+    this.serviceSceneMode = false;
     this.servicePreviousFocus = null;
     this.serviceInertState = new Map();
-    this._onServiceMessage = this._onServiceMessage.bind(this);
     this._onServiceDialogKeydown = this._onServiceDialogKeydown.bind(this);
+    this._onServiceDialogFocusIn = this._onServiceDialogFocusIn.bind(this);
+    this._onServiceClose = this._onServiceClose.bind(this);
     this._onServiceDialogFocusIn = this._onServiceDialogFocusIn.bind(this);
     this._onServiceClose = this._onServiceClose.bind(this);
     this.depthControl = null;
@@ -227,6 +247,7 @@ export class SpatialWorldController {
       const next = isReducedMotion(this.window);
       if (next && !this.reducedMotion) this._resetDecorativeMotion();
       this.reducedMotion = next;
+      this.serviceCrew?.setReducedMotion(next);
     };
     this.units = SPATIAL_UNITS_PER_PIXEL;
     this.storageKey = "veyrost:spatial-layout:v1";
@@ -627,24 +648,18 @@ export class SpatialWorldController {
 
 
   _bindServiceDialog() {
-    if (!this.serviceDialog || !this.serviceFrame || !this.serviceCloseButton) return false;
+    if (!this.serviceDialog || !this.serviceCloseButton || !this.serviceDialogStatus ||
+        !this.serviceDialogProgress || !this.serviceDialogDialogue) return false;
+    if (this.serviceDialogBound) return true;
     this.serviceDialog.hidden = true;
     this.serviceDialog.setAttribute("aria-hidden", "true");
+    this.serviceDialogProgress.max = 100;
+    this.serviceDialogProgress.value = 0;
     this.serviceCloseButton.addEventListener("click", this._onServiceClose);
     this.serviceDialog.addEventListener("keydown", this._onServiceDialogKeydown);
     this.document.addEventListener("focusin", this._onServiceDialogFocusIn);
+    this.serviceDialogBound = true;
     return true;
-  }
-
-  _createServiceToken() {
-    const crypto = this.window.crypto;
-    if (typeof crypto?.randomUUID === "function") return crypto.randomUUID();
-    if (typeof crypto?.getRandomValues === "function") {
-      const bytes = new Uint8Array(16);
-      crypto.getRandomValues(bytes);
-      return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
-    }
-    throw new Error("Secure service session tokens are unavailable.");
   }
 
   _setServiceBackgroundInert(inert) {
@@ -677,11 +692,9 @@ export class SpatialWorldController {
   }
 
   _closeServiceDialog({ restoreFocus = true } = {}) {
-    this.window.removeEventListener("message", this._onServiceMessage);
     if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
     this.serviceTimer = 0;
     this._setServiceBackgroundInert(false);
-    if (this.serviceFrame) this.serviceFrame.src = "about:blank";
     if (this.serviceDialog) {
       this.serviceDialog.hidden = true;
       this.serviceDialog.setAttribute("aria-hidden", "true");
@@ -690,84 +703,121 @@ export class SpatialWorldController {
     else this.servicePreviousFocus = null;
   }
 
-  startProtectedRepair() {
-    if (!this.running || this.paused || this.maintenanceLock || !this._hasDetachedProtectedControl()) return false;
-    if (!this._bindServiceDialog()) {
-      this._emitStatus("service-unavailable");
-      return false;
+  _setServiceSceneMode(active) {
+    this.serviceSceneMode = Boolean(active);
+    for (const [id, panel] of this.panelGroups) {
+      const control = this.protectedControls.get(id);
+      const detached = control?.snapshot().state === PROTECTED_CONTROL_STATES.DETACHED;
+      panel.group.visible = !this.serviceSceneMode && !detached;
     }
-    let token;
-    let url;
-    const targetId = "protected-interface";
-    try {
-      token = this._createServiceToken();
-      url = buildServiceEmbedUrl(
-        new URL("3d/", this.window.location.href).href,
-        { embedded: true, token, targetId, language: this.language }
-      );
-    } catch (error) {
-      this._emitStatus("service-unavailable");
-      return false;
+    const visible = !this.serviceSceneMode;
+    if (this.core) this.core.visible = visible;
+    for (const ring of this.rings ?? []) ring.visible = visible;
+    if (this.stars) this.stars.visible = visible;
+    if (this.grid) this.grid.visible = visible;
+    if (this.cursor3D) this.cursor3D.visible = false;
+    if (this.depthControl) this.depthControl.style.display = this.serviceSceneMode ? "none" : "";
+    if (this.repairButton) {
+      this.repairButton.style.display = this.serviceSceneMode
+        ? "none"
+        : this._hasDetachedProtectedControl() ? "block" : "none";
     }
-    this.servicePreviousFocus = this.document.activeElement;
-    this.serviceSession = { token, targetId, origin: this.window.location.origin, ready: false };
-    this.maintenanceLock = true;
-    this.serviceTimer = this.window.setTimeout(() => {
-      if (this.serviceSession && !this.serviceSession.ready) {
-        this.cancelServiceRepair({ reason: "failed" });
-      }
-    }, 30000);
-    this.repairButton.disabled = true;
-    this.repairButton.textContent = COPY[this.language]?.repairing ?? COPY.en.repairing;
-    this.serviceFrame.title = COPY[this.language]?.repairFrameTitle ?? COPY.en.repairFrameTitle;
-    this.serviceDialogStatus.textContent = COPY[this.language]?.repairDialogHint ?? COPY.en.repairDialogHint;
-    this.serviceDialog.hidden = false;
-    this.serviceDialog.setAttribute("aria-hidden", "false");
-    this._setServiceBackgroundInert(true);
-    this.window.addEventListener("message", this._onServiceMessage);
-    this.serviceFrame.src = url;
-    this.serviceCloseButton.focus();
-    this._emitStatus("maintenance-started");
-    return true;
+    if (!this.serviceSceneMode) this._refreshDepthControl();
   }
 
-  _onServiceMessage(event) {
-    const session = this.serviceSession;
-    if (!session || !isTrustedServiceBridgeMessage(event, {
-      source: this.serviceFrame?.contentWindow,
-      origin: session.origin,
-      token: session.token,
-      targetId: session.targetId
-    })) return;
-    if (event.data.type === SERVICE_BRIDGE_MESSAGES.FAILED) {
+  _startServiceLoadTimeout(generation) {
+    if (!this.serviceSession || this.serviceSession.generation !== generation ||
+        this.serviceSession.ready || this.paused) return;
+    if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
+    this.serviceTimer = this.window.setTimeout(() => {
+      if (this.serviceSession?.generation === generation && !this.serviceSession.ready) {
+        this.cancelServiceRepair({ reason: "failed" });
+      }
+    }, SERVICE_CREW_LOAD_TIMEOUT_MS);
+  }
+
+  _markServiceCrewReady(snapshot) {
+    if (!this.serviceSession || !snapshot?.ready || this.serviceSession.ready) return;
+    this.serviceSession.ready = true;
+    if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
+    this.serviceTimer = 0;
+  }
+
+  _updateServiceCrewUi(snapshot) {
+    if (!snapshot) return;
+    const copy = COPY[this.language] ?? COPY.en;
+    const stateKey = this.paused || snapshot.state === SERVICE_CREW_STATES.PAUSED
+      ? "repairPaused"
+      : snapshot.state === SERVICE_CREW_STATES.RUNNING
+        ? "repairSequenceRunning"
+        : snapshot.state === SERVICE_CREW_STATES.COMPLETE
+          ? "repairComplete"
+          : snapshot.state === SERVICE_CREW_STATES.FAILED
+            ? "repairFailed"
+            : "repairReady";
+    const fallbackCount = SERVICE_CREW_ASSET_KEYS.filter(key => snapshot.assets?.[key] === "fallback").length;
+    let statusText = copy[stateKey];
+    if (snapshot.ready && fallbackCount > 0) statusText += " · " + copy.repairFallback;
+    if (this.serviceDialogStatus && this.serviceDialogStatus.textContent !== statusText) {
+      this.serviceDialogStatus.textContent = statusText;
+    }
+
+    const percentage = Math.round(Math.max(0, Math.min(1, Number(snapshot.progress) || 0)) * 100);
+    if (this.serviceDialogProgress) {
+      if (this.serviceDialogProgress.value !== percentage) this.serviceDialogProgress.value = percentage;
+      if (this.serviceDialogProgress.getAttribute("aria-valuetext") !== percentage + "%") {
+        this.serviceDialogProgress.setAttribute("aria-valuetext", percentage + "%");
+      }
+    }
+
+    if (snapshot.stage && snapshot.stage !== this.serviceLastStage) {
+      const cue = getDialogueCue(snapshot.stage, this.language);
+      if (cue && this.serviceDialogDialogue) {
+        const speaker = cue.actor === "assistant" ? copy.speakerAssistant : copy.speakerTechnician;
+        this.serviceDialogDialogue.textContent = speaker + " · " + cue.text;
+        this.serviceDialogDialogue.dataset.emotion = cue.emotion;
+      }
+      this.serviceLastStage = snapshot.stage;
+    }
+  }
+
+  _onServiceCrewStatus(state, snapshot) {
+    if (!this.serviceSession) return;
+    this._markServiceCrewReady(snapshot);
+    this._updateServiceCrewUi(snapshot);
+  }
+
+  _onServiceCrewError() {
+    if (!this.serviceSession) return;
+    this.cancelServiceRepair({ reason: "failed" });
+  }
+
+  _updateServiceCrew(delta) {
+    if (!this.serviceSession || !this.serviceCrew) return;
+    const snapshot = this.serviceCrew.update(delta);
+    this._markServiceCrewReady(snapshot);
+    this._updateServiceCrewUi(snapshot);
+    if (snapshot.state === SERVICE_CREW_STATES.FAILED) {
       this.cancelServiceRepair({ reason: "failed" });
       return;
     }
-    if (event.data.type === SERVICE_BRIDGE_MESSAGES.READY) {
-      if (!session.ready) {
-        session.ready = true;
-        if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
-        this.serviceTimer = 0;
-        if (this.serviceDialogStatus) {
-          this.serviceDialogStatus.textContent = COPY[this.language]?.repairReady ?? COPY.en.repairReady;
-        }
-      }
-      return;
-    }
-    if (event.data.type === SERVICE_BRIDGE_MESSAGES.STARTED) {
-      if (session.ready && this.serviceDialogStatus) {
-        this.serviceDialogStatus.textContent = COPY[this.language]?.repairSequenceRunning ?? COPY.en.repairSequenceRunning;
-      }
-      return;
-    }
-    if (!session.ready || event.data.type !== SERVICE_BRIDGE_MESSAGES.COMPLETE) return;
+    if (snapshot.state === SERVICE_CREW_STATES.COMPLETE) this._completeServiceRepair();
+  }
+
+  _completeServiceRepair() {
+    const session = this.serviceSession;
+    if (!session || session.completed) return false;
+    session.completed = true;
     const repaired = this.repairDetachedControls();
     if (!repaired || this._hasDetachedProtectedControl()) {
       this.cancelServiceRepair({ reason: "failed" });
-      return;
+      return false;
     }
+
     this.serviceSession = null;
     this.maintenanceLock = false;
+    this.serviceCrew?.cancel();
+    this._setServiceSceneMode(false);
     if (this.repairButton) {
       this.repairButton.disabled = false;
       this.repairButton.style.display = "none";
@@ -776,14 +826,95 @@ export class SpatialWorldController {
     if (this.serviceDialogStatus) {
       this.serviceDialogStatus.textContent = COPY[this.language]?.repairComplete ?? COPY.en.repairComplete;
     }
+    if (this.serviceDialogProgress) {
+      this.serviceDialogProgress.value = 100;
+      this.serviceDialogProgress.setAttribute("aria-valuetext", "100%");
+    }
     this._closeServiceDialog();
     this._emitStatus("protected-interface-restored");
+    return true;
+  }
+
+  async startProtectedRepair() {
+    if (!this.running || this.paused || this.maintenanceLock || !this._hasDetachedProtectedControl()) return false;
+    if (!this._bindServiceDialog()) {
+      this._emitStatus("service-unavailable");
+      return false;
+    }
+
+    const generation = ++this.serviceGeneration;
+    this.servicePreviousFocus = this.document.activeElement;
+    this.serviceSession = { generation, ready: false, completed: false };
+    this.maintenanceLock = true;
+    this.serviceLastStage = null;
+    if (this.repairButton) {
+      this.repairButton.disabled = true;
+      this.repairButton.textContent = COPY[this.language]?.repairing ?? COPY.en.repairing;
+    }
+    if (this.serviceDialogStatus) {
+      this.serviceDialogStatus.textContent = COPY[this.language]?.repairReady ?? COPY.en.repairReady;
+    }
+    if (this.serviceDialogDialogue) {
+      this.serviceDialogDialogue.textContent = COPY[this.language]?.repairDialogHint ?? COPY.en.repairDialogHint;
+      this.serviceDialogDialogue.dataset.emotion = "neutral";
+    }
+    if (this.serviceDialogProgress) {
+      this.serviceDialogProgress.value = 0;
+      this.serviceDialogProgress.setAttribute("aria-valuetext", "0%");
+    }
+    this.serviceDialog.hidden = false;
+    this.serviceDialog.setAttribute("aria-hidden", "false");
+    this._setServiceBackgroundInert(true);
+    this.serviceCloseButton.focus();
+    this._setServiceSceneMode(true);
+    this._startServiceLoadTimeout(generation);
+    this._emitStatus("maintenance-started");
+
+    try {
+      if (!this.serviceCrew) {
+        const [loaderModule, sceneModule] = await Promise.all([
+          import("three/addons/loaders/GLTFLoader.js"),
+          import("./3d/src/scene.js?v=20261202-servicecrew1")
+        ]);
+        if (!this.serviceSession || this.serviceSession.generation !== generation) return false;
+        const loader = new loaderModule.GLTFLoader();
+        const assetBaseUrl = new URL("3d/assets/", this.window.location.href).href;
+        this.serviceCrew = new SpatialServiceCrew({
+          parentScene: this.scene,
+          createScene: (notice, options) => sceneModule.createServiceScene(THREE, loader, notice, options),
+          assetBaseUrl,
+          width: this.viewport?.width ?? this.window.innerWidth,
+          height: this.viewport?.height ?? this.window.innerHeight,
+          reducedMotion: this.reducedMotion,
+          onStatus: (state, snapshot) => this._onServiceCrewStatus(state, snapshot),
+          onError: error => this._onServiceCrewError(error)
+        });
+      }
+      if (!this.serviceSession || this.serviceSession.generation !== generation) return false;
+      const started = this.serviceCrew.start();
+      if (!started) {
+        this.cancelServiceRepair({ reason: "failed" });
+        return false;
+      }
+      if (this.paused) this.serviceCrew.pause();
+      this._updateServiceCrewUi(this.serviceCrew.snapshot());
+      return true;
+    } catch (error) {
+      if (this.serviceSession?.generation === generation) this.cancelServiceRepair({ reason: "failed" });
+      return false;
+    }
   }
 
   cancelServiceRepair({ reason = "cancelled", restoreFocus = true } = {}) {
     if (!this.serviceSession && !this.maintenanceLock) return false;
+    this.serviceGeneration += 1;
     this.serviceSession = null;
+    if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
+    this.serviceTimer = 0;
+    this.serviceCrew?.cancel();
     this.maintenanceLock = false;
+    this.serviceLastStage = null;
+    this._setServiceSceneMode(false);
     if (this.repairButton) {
       this.repairButton.disabled = false;
       this.repairButton.textContent = COPY[this.language]?.repair ?? COPY.en.repair;
@@ -809,12 +940,7 @@ export class SpatialWorldController {
       this.cancelServiceRepair({ reason: "cancelled" });
       return;
     }
-    if (event.key !== "Tab") return;
-    const active = this.document.activeElement;
-    if (event.shiftKey && active === this.serviceCloseButton) {
-      event.preventDefault();
-      this.serviceFrame?.focus();
-    } else if (!event.shiftKey && active === this.serviceFrame) {
+    if (event.key === "Tab") {
       event.preventDefault();
       this.serviceCloseButton?.focus();
     }
@@ -1114,6 +1240,7 @@ export class SpatialWorldController {
     const layout = computeSpatialLayout(width, height);
     this.viewport = { width, height };
     this.layout = layout;
+    this.serviceCrew?.resize(width, height);
     if (this.physics) {
       const sx = width / Math.max(1, previousWidth);
       const sy = height / Math.max(1, previousHeight);
@@ -1331,7 +1458,20 @@ export class SpatialWorldController {
     this.paused = Boolean(paused);
     if (this.paused) {
       this.cancelActiveInteraction();
-      this.cancelServiceRepair({ reason: "cancelled" });
+      if (this.serviceSession) {
+        this.serviceCrew?.pause();
+        if (this.serviceTimer) this.window.clearTimeout(this.serviceTimer);
+        this.serviceTimer = 0;
+        this._updateServiceCrewUi(this.serviceCrew?.snapshot());
+      }
+      return;
+    }
+    if (this.serviceSession) {
+      this.serviceCrew?.resume();
+      const snapshot = this.serviceCrew?.snapshot();
+      this._markServiceCrewReady(snapshot);
+      if (!this.serviceSession.ready) this._startServiceLoadTimeout(this.serviceSession.generation);
+      this._updateServiceCrewUi(snapshot);
     }
   }
 
@@ -1427,6 +1567,7 @@ export class SpatialWorldController {
       });
       this.stars.rotation.z = Math.sin(elapsed * 0.025) * 0.025;
     }
+    this._updateServiceCrew(delta);
   }
 
   setLanguage(language) {
@@ -1464,8 +1605,10 @@ export class SpatialWorldController {
     setDialogText("service-repair-eyebrow", copy.repairDialogEyebrow);
     setDialogText("service-repair-title", copy.repairDialogTitle);
     if (this.serviceCloseButton) this.serviceCloseButton.textContent = copy.repairClose;
-    if (this.serviceFrame) this.serviceFrame.title = copy.repairFrameTitle;
-    if (this.serviceDialogStatus && this.serviceSession) this.serviceDialogStatus.textContent = copy.repairDialogHint;
+    if (this.serviceDialogProgress) this.serviceDialogProgress.setAttribute("aria-label", copy.repairProgressLabel);
+    this.serviceLastStage = null;
+    if (this.serviceSession) this._updateServiceCrewUi(this.serviceCrew?.snapshot());
+    else if (this.serviceDialogDialogue) this.serviceDialogDialogue.textContent = copy.repairDialogHint;
     if (this.depthControl) {
       const title = this.depthControl.querySelector("div > span");
       const hint = this.depthControl.querySelector("div + div + div");
@@ -1559,6 +1702,8 @@ export class SpatialWorldController {
   destroy() {
     if (this.destroyed) return;
     this.cancelServiceRepair({ reason: "cancelled", restoreFocus: false });
+    this.serviceCrew?.dispose();
+    this.serviceCrew = null;
     this.serviceCloseButton?.removeEventListener("click", this._onServiceClose);
     this.serviceDialog?.removeEventListener("keydown", this._onServiceDialogKeydown);
     this.document.removeEventListener("focusin", this._onServiceDialogFocusIn);
