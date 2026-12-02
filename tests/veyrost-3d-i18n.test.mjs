@@ -26,7 +26,6 @@ test("service labels are localized and unknown language falls back to English", 
 
 test("all nine sequence stages have localized labels", () => {
   for (const language of serviceLanguageCodes) {
-    for (const [, ,] of []) assert.fail("unreachable");
     for (const stage of Object.keys(serviceTranslations.en.stage)) {
       assert.ok(translateService(language, "stage." + stage).length > 0);
     }
@@ -42,4 +41,16 @@ test("language preference reads safely and falls back when storage is unavailabl
   assert.equal(readServiceLanguage({ getItem: () => "xx" }, "tj"), "tj");
   assert.equal(readServiceLanguage({ getItem: () => { throw new Error("blocked"); } }, "ru"), "ru");
   assert.equal(readServiceLanguage(null, "en"), "en");
+});
+
+test("translation helper safely applies visible and accessible labels", async () => {
+  const { applyServiceTranslations } = await import("../3d/src/i18n.mjs");
+  const textNode = { dataset: { i18n: "run" }, textContent: "" };
+  const ariaNode = { dataset: { i18nAria: "canvasLabel" }, setAttribute(name, value) { this[name] = value; } };
+  const root = { querySelectorAll(selector) {
+    return selector === "[data-i18n]" ? [textNode] : selector === "[data-i18n-aria]" ? [ariaNode] : [];
+  }};
+  assert.equal(applyServiceTranslations(root, "tj"), "tj");
+  assert.equal(textNode.textContent, "ОҒОЗИ РАВАНД");
+  assert.ok(ariaNode["aria-label"].includes("Манзараи сеченака"));
 });

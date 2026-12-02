@@ -119,7 +119,9 @@ function setReducedMotion(value, persist = true) {
 function refreshUi() {
   if (!world) return;
   const state = world.getSnapshot();
-  const label = state.completed
+  const label = contextLost
+    ? translateService(language, "contextLost")
+    : state.completed
     ? translateService(language, "complete")
     : state.running
       ? translateService(language, "stage." + state.stage)
@@ -224,6 +226,10 @@ function handleResize() {
   if (qualityMode === "auto") setQualityMode("auto", false);
 }
 
+function handleMotionChange(event) {
+  if (storageRead("veyrost:3d-reduced-motion:v1") === null) setReducedMotion(event.matches, false);
+}
+
 function handleKeydown(event) {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const target = event.target;
@@ -248,6 +254,8 @@ function disposeRuntime() {
   stopLoop();
   resizeObserver?.disconnect();
   document.removeEventListener("visibilitychange", handleVisibilityChange);
+  if (typeof mediaQuery.removeEventListener === "function") mediaQuery.removeEventListener("change", handleMotionChange);
+  else if (typeof mediaQuery.removeListener === "function") mediaQuery.removeListener(handleMotionChange);
   document.removeEventListener("keydown", handleKeydown);
   window.removeEventListener("resize", handleResize);
   canvas?.removeEventListener("webglcontextlost", handleContextLost);
@@ -279,7 +287,7 @@ async function boot() {
     renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    world = createServiceScene(THREE, new loaderModule.GLTFLoader(), stateLabel, notice);
+    world = createServiceScene(THREE, new loaderModule.GLTFLoader(), notice);
     world.setReducedMotion(reducedMotion);
     qualitySelect.value = qualityMode;
     setQualityMode(qualityMode, false);
@@ -301,25 +309,18 @@ async function boot() {
 
     canvas.addEventListener("webglcontextlost", handleContextLost);
     canvas.addEventListener("webglcontextrestored", handleContextRestored);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
     document.addEventListener("keydown", handleKeydown);
+    window.addEventListener("resize", handleResize, { passive: true });
 
     if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(resizeRenderer);
+      resizeObserver = new ResizeObserver(handleResize);
       resizeObserver.observe(stage);
     } else {
       window.addEventListener("resize", handleResize, { passive: true });
     }
 
-    if (typeof mediaQuery.addEventListener === "function") {
-      mediaQuery.addEventListener("change", event => {
-        if (storageRead("veyrost:3d-reduced-motion:v1") === null) setReducedMotion(event.matches, false);
-      });
-    } else if (typeof mediaQuery.addListener === "function") {
-      mediaQuery.addListener(event => {
-        if (storageRead("veyrost:3d-reduced-motion:v1") === null) setReducedMotion(event.matches, false);
-      });
-    }
+    if (typeof mediaQuery.addEventListener === "function") mediaQuery.addEventListener("change", handleMotionChange);
+    else if (typeof mediaQuery.addListener === "function") mediaQuery.addListener(handleMotionChange);
 
     resizeRenderer();
     loading.classList.add("is-hidden");

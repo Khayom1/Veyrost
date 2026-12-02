@@ -12,7 +12,7 @@ const disposeObject = root => {
  });
  geometries.forEach(item=>item.dispose());materials.forEach(item=>item.dispose());textures.forEach(item=>item.dispose());
 };
-export function createServiceScene(T,loader,stateLabel,notice){
+export function createServiceScene(T,loader,notice){
  const scene=new T.Scene();scene.background=new T.Color(0x080d17);scene.fog=new T.FogExp2(0x080d17,.027);
  const camera=new T.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(8,6.2,11);camera.lookAt(0,1,0);
  const hemi=new T.HemisphereLight(0x9db8df,0x1a1d27,2.0);scene.add(hemi);
@@ -220,7 +220,6 @@ function getHandWorld(actor,side){
   lastCableUpdate:-Infinity,
   get time(){return sequenceController.snapshot().time},
   get running(){return sequenceController.snapshot().running},
-  get duration(){return sequenceController.snapshot().duration},
   play(){sequenceController.play();this.lastCableUpdate=-Infinity;updatePose(0);updateCableMeshes(0);},
   pause(){sequenceController.pause();},
   resume(){sequenceController.resume();},
@@ -230,12 +229,11 @@ function getHandWorld(actor,side){
  };
  function updatePose(t){
   const phase=(start,end)=>reducedMotion?(t>=end?1:0):smooth((t-start)/(end-start));
-  const approach=phase(0,3),doorsOut=phase(3,4),exit=phase(4,7),walk=phase(7,11),repair=phase(11,31),returnWalk=phase(35,40),board=phase(40,44),depart=phase(44,46);
+  const approach=phase(0,3),doorsOut=phase(3,4),walk=phase(7,11),repair=phase(11,31),returnWalk=phase(35,40),board=phase(40,44),depart=phase(44,46);
   vehicle.position.x=-5+approach*1.5-depart*7;
   const doorL=vehicle.userData.leftDoor||leftDoor,doorR=vehicle.userData.rightDoor||rightDoor;
   doorL.rotation.y=-doorsOut*.95+phase(40,41)*.95;
   doorR.rotation.y=doorsOut*.95-phase(40,41)*.95;
-  const p1=new T.Vector3(-.95,0,.9),p2=new T.Vector3(.95,0,.9);
   for(const [i,actor] of [[0,tech],[1,assistant]]){
    const startX=i===0?-4:-4.8,goalX=i===0?1.05:-1.2;
    const out=clamp((walk-.0),0,1),back=returnWalk;
@@ -279,7 +277,6 @@ function getHandWorld(actor,side){
     break;
    }
   }
-  if(t>=seq.duration){seq.running=false}
  }
  updatePose(0);
  function update(dt){
