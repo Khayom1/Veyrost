@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   verify-published-site:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'github-pages') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success') }}
     name: Verify deployed public routes
     runs-on: ubuntu-latest
     timeout-minutes: 10

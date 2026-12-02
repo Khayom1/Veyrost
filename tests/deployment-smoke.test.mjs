@@ -103,6 +103,6 @@ test("deployment smoke workflow runs after successful GitHub Pages deployments",
   const workflow = await readFile(new URL("../.github/workflows/deployment-smoke.yml", import.meta.url), "utf8");
   assert.match(workflow, /^  deployment_status:\s*$/m);
   assert.match(workflow, /github\.event\.deployment_status\.state == 'success'/);
-  assert.match(workflow, /github\.event\.deployment\.environment == 'github-pages'/);
+
   assert.match(workflow, /github\.event\.deployment\.sha \|\| github\.sha/);
 });
