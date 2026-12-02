@@ -64,11 +64,9 @@
     session = null;
     refreshInFlight = null;
     if (current) {
-      try {
-        await authRequest({ action: "sign_out", access_token: current.accessToken });
-      } finally {
-        session = null;
-      }
+      // The local session was already invalidated before the network request.
+      // Do not clear again after awaiting: a newer sign-in may have completed meanwhile.
+      await authRequest({ action: "sign_out", access_token: current.accessToken });
     }
   }
   function isAuthenticated() {

@@ -15,6 +15,7 @@ function createClientHarness(expiresIn = 3600) {
   let refreshCount = 0;
   let failNextSignIn = false;
   let refreshGate = null;
+  let signOutGate = null;
   const FakeDate = class extends Date { static now() { return now; } };
   const fakeFetch = async (url, init = {}) => {
     calls.push({ url:String(url), init });
@@ -30,13 +31,17 @@ function createClientHarness(expiresIn = 3600) {
         if (refreshGate) await refreshGate;
         return Response.json({access_token:"refreshed.jwt",refresh_token:"refresh-rotated",expires_in:3600,publishable_key:PUBLIC_KEY});
       }
+      if (body.action === "sign_out") {
+        if (signOutGate) await signOutGate;
+        return Response.json({ok:true,publishable_key:PUBLIC_KEY});
+      }
       return Response.json({ok:true,publishable_key:PUBLIC_KEY});
     }
     return Response.json({ok:true});
   };
   const window = {};
   vm.runInNewContext(source, { window, fetch:fakeFetch, Headers, Response, Date:FakeDate, JSON, String, Object, Error, Number, Promise });
-  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, setRefreshGate(value) { refreshGate=value; }, get refreshCount() { return refreshCount; } };
+  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, setRefreshGate(value) { refreshGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
 }
 
 test("sign-in uses public Supabase key, then proxies requests with the user JWT only", async () => {
@@ -139,4 +144,19 @@ test("sign-out waits for an in-flight refresh and revokes the rotated access tok
   assert.ok(signOutCall);
   assert.equal(JSON.parse(signOutCall.init.body).access_token,"refreshed.jwt");
   assert.equal(h.api.isAuthenticated(),false);
+});
+
+test("a late sign-out response cannot clear a newer sign-in session", async () => {
+  const h=createClientHarness();
+  await h.api.signIn("first@example.com","password123");
+  let release;
+  h.setSignOutGate(new Promise(resolve=>{release=resolve;}));
+  const signingOut=h.api.signOut();
+  await Promise.resolve();
+  await h.api.signIn("second@example.com","password123");
+  assert.equal(h.api.accessToken(),"user-2.jwt");
+  release();
+  await signingOut;
+  assert.equal(h.api.accessToken(),"user-2.jwt");
+  assert.equal(h.api.isAuthenticated(),true);
 });
