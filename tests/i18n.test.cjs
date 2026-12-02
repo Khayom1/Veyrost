@@ -22,6 +22,15 @@ const invariantProjectText = new Set(projectRecords.flatMap((project) => [
   project.repo + " · " + project.language
 ]).filter((value) => typeof value === "string"));
 
+function decodeHtmlText(value) {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
 function visibleText(html) {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -34,7 +43,7 @@ test("every visible static page text has Russian and Tajik translations", () => 
   for (const page of pages) {
     const html = fs.readFileSync(page, "utf8");
     for (const [, raw] of visibleText(html).map(x => [null, x.slice(1,-1)])) {
-      const text = raw.replace(/\s+/g, " ").trim();
+      const text = decodeHtmlText(raw.replace(/\s+/g, " ").trim());
       if (text.length < 2 || ignored.has(text) || invariantProjectText.has(text)) continue;
       for (const locale of ["ru","tj"]) {
         assert.ok(
