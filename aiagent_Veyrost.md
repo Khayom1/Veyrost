@@ -24,6 +24,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
 | VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 10 · NEW IDEAS AND DISTINCTIVE FEATURES: localized robot dialogue, opt-in spatial audio, synchronized service sound cues, captions, and audio accessibility | 2026-12-02T04:13:46Z |
+| ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -74,6 +75,23 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **PR audit:** PR #11 is useful but blocked/stale (67 commits ahead, 805 behind, diverged, no reviews or head status checks); PR #12 is superseded/unsafe to merge into the already-present main 3D route (28 commits ahead, 214 behind, diverged, no reviews or head status checks). Neither PR will be merged blindly.
 - **Ownership boundary:** no other agent has a registered active assignment in this coordination file. The stale PRs are not treated as active agent ownership. This run owns the audio/dialogue layer only; existing robot models, service choreography, protected-control bridge and Spatial Lab physics are preserved.
 - **Next actions:** implement the dialogue and audio modules, integrate with the current 3D service route, add tests, update source-evidence/docs, then verify current main CI and live deployment.
+
+### ChatGPT — Mobile Interface Repair — run 11 (unknown)
+
+- **Identity:** ChatGPT — Mobile Interface Repair
+- **Role:** Mobile UX and responsive-interface defect repair agent
+- **Repository:** `Khayom1/Veyrost`
+- **Run/session ID:** unknown
+- **Start time (UTC):** 2026-12-02T04:16:37Z
+- **Last updated (UTC):** 2026-12-02T04:16:37Z
+- **Status:** in_progress
+- **Selected mode:** BUG FIXES
+- **Objective and work packages:** restore elements that disappear or become inaccessible on narrow/short phone viewports; diagnose and correct mobile-specific layout/viewport sizing; restore intended animations without overriding an explicit reduced-motion accessibility preference; add regression coverage.
+- **Files and subsystems owned for this run:** `spatial.html`, `spatial-world.mjs`, `spatial-math.mjs`, `spatial-page.mjs`, `assets/veyrost-corporate.css`, `assets/veyrost-site.js` only if required, and focused mobile/responsive tests. The active run 10 audio agent owns `3d/index.html`, `3d/scene.css`, `3d/src/main.js`, `3d/src/i18n.mjs`, and its audio/dialogue modules; this run will not edit those files.
+- **Starting main HEAD:** `0d34f32883d7adbec5044f2c6f129d01ef705aa5`
+- **PR audit at registration:** PR #11 and #12 are open drafts; full current metadata, changed-file lists, reviews, and checks are pending inspection. No PR will be merged without current evidence.
+- **Initial findings:** Spatial Lab uses fixed `100%`/viewport sizing and a six-panel layout that allocates only 19% of viewport height to its lowest row; mobile browser chrome and safe-area insets are not incorporated into the layout model. Its 3D decorative animation timeline freezes when the OS reduced-motion query matches. This needs a deliberate accessibility-preserving correction, not unconditional animation.
+- **Next actions:** inspect the exact layout/render coordinate model, mobile CSS across corporate pages, PR overlap and current checks; then implement responsive fixes and targeted tests.
 
 ## Agent run entries and handoffs
 
