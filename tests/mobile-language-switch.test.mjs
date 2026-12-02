@@ -114,7 +114,7 @@ test("the corporate mobile menu exposes a 44px EN/RU/TJ selector", async () => {
   const mobileRules = css.slice(css.lastIndexOf("@media(max-width:760px)"));
   assert.match(mobileRules, /#mobile-nav \.language-switch\{[^}]*display:flex!important/);
   assert.match(mobileRules, /#mobile-nav \.language-switch button\{[^}]*min-width:44px[^}]*min-height:44px/);
-  assert.match(mobileRules, /#mobile-nav\\.mobile-nav\\.open\\{[^}]*max-height:calc\\(100dvh - 80px\\)[^}]*overflow-y:auto/);
+  assert.ok(mobileRules.includes("#mobile-nav.mobile-nav.open{max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px);overflow-y:auto;"), "mobile menu remains scrollable in short landscape viewports");
   assert.match(html, /class="language-switch" role="group" aria-label="Interface language"/);
   assert.deepEqual([...html.matchAll(/data-lang="(en|ru|tj)"/g)].map(match => match[1]), ["en", "ru", "tj"]);
 });
