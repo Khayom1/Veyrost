@@ -57,3 +57,55 @@ test("reset restores initial depth and clears velocity", async () => {
   assert.equal(body.z, 0.35);
   assert.equal(body.velocityZ, 0);
 });
+
+
+test("non-finite solver options use finite defaults and initial velocity is bounded", async () => {
+  const DepthPhysicsWorld = await loadDepthWorld();
+  const world = new DepthPhysicsWorld({ restitution: NaN, friction: Infinity, maxSpeed: NaN });
+  assert.equal(world.restitution, 0.42);
+  assert.equal(world.friction, 0.08);
+  assert.equal(world.maxSpeed, 4);
+  const body = world.add({ id: "bounded", x: 0, y: 0, z: 0, width: 1, height: 1, velocityZ: 100 });
+  assert.equal(body.velocityZ, 4);
+});
+
+test("bounded substeps prevent fast thin panels from tunnelling through each other", async () => {
+  const DepthPhysicsWorld = await loadDepthWorld();
+  const world = new DepthPhysicsWorld({ restitution: 0, friction: 0, maxSpeed: 4 });
+  const a = world.add({ id: "fast-a", x: 0, y: 0, z: -0.105, width: 2, height: 2, depth: 0.18, velocityZ: 4 });
+  const b = world.add({ id: "fast-b", x: 0, y: 0, z: 0.105, width: 2, height: 2, depth: 0.18, velocityZ: -4 });
+  assert.equal(world.step(1 / 20), 1);
+  assert.ok(a.z < b.z);
+  assert.ok(Math.abs(a.z - b.z) >= 0.179);
+  assert.equal(a.velocityZ, 0);
+  assert.equal(b.velocityZ, 0);
+});
+
+test("iterative contact resolution separates three overlapping panels", async () => {
+  const DepthPhysicsWorld = await loadDepthWorld();
+  const world = new DepthPhysicsWorld({ restitution: 0 });
+  const bodies = [0, 0.1, 0.2].map((z, index) => world.add({
+    id: "triple-" + index, x: 0, y: 0, z, width: 2, height: 2, depth: 0.5, mass: 1
+  }));
+  assert.equal(world.step(1 / 60), 3);
+  for (let i = 0; i < bodies.length; i++) {
+    for (let j = i + 1; j < bodies.length; j++) {
+      assert.ok(Math.abs(bodies[i].z - bodies[j].z) >= 0.499);
+    }
+  }
+  assert.deepEqual(bodies.map(body => body.collisions), [2, 2, 2]);
+});
+
+test("per-body collision counters reset when contacts disappear", async () => {
+  const DepthPhysicsWorld = await loadDepthWorld();
+  const world = new DepthPhysicsWorld({ restitution: 0 });
+  const a = world.add({ id: "counter-a", x: 0, y: 0, z: 0, width: 2, height: 2, depth: 0.5 });
+  const b = world.add({ id: "counter-b", x: 0, y: 0, z: 0.1, width: 2, height: 2, depth: 0.5 });
+  world.step(1 / 60);
+  assert.equal(a.collisions, 1);
+  assert.equal(b.collisions, 1);
+  b.x = 10;
+  assert.equal(world.step(1 / 60), 0);
+  assert.equal(a.collisions, 0);
+  assert.equal(b.collisions, 0);
+});
