@@ -37,8 +37,11 @@ export function validatePublishedPage(url, html, counts) {
   ]);
   if (corporateRoutes.has(pathname)) {
     requireText("<title>");
-    requireText("assets/veyrost-corporate.css?v=20261202-mobilefix1");
-    requireText("assets/veyrost-site.js?v=20261202-status-i18n1");
+    const corporateAssets = pathname === "/projects.html"
+      ? { css: "assets/veyrost-corporate.css?v=20261202-project-compare1", js: "assets/veyrost-site.js?v=20261202-project-compare1" }
+      : { css: "assets/veyrost-corporate.css?v=20261202-mobilefix1", js: "assets/veyrost-site.js?v=20261202-status-i18n1" };
+    requireText(corporateAssets.css);
+    requireText(corporateAssets.js);
     requireText('<meta name="description"');
     requireText('id="menu-toggle"');
     requireText('id="mobile-nav"');
@@ -51,6 +54,8 @@ export function validatePublishedPage(url, html, counts) {
   if (pathname === "/" || pathname === "/index.html") {
     requireText(`${counts.publicCount} public repositories`);
     requireText("VERIFIED DIRECTORY");
+    requireText(`href="${"https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md"}"`);
+    requireText("PROJECT SUPPORT");
   } else if (pathname === "/projects.html") {
     requireText(`${counts.publicCount} public repositories`);
     requireText(`${counts.publicCount} PUBLIC + ${counts.privateCount} PRIVATE`);

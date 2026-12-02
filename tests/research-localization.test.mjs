@@ -60,7 +60,7 @@ test("Russian and Tajik Research pages use the maintained locale dictionary copy
     "return { en, ru, tj };"
   ))();
   const englishCopy = [
-    "Research at VEYROST is tied to concrete repositories and experiments.",
+    "Research at VEYROST is tied to concrete repositories and experiments. The domains below connect active projects, documented methods and future development objectives without presenting planned capabilities as completed products.",
     "Questions connected to real builds.",
     "Evidence and limitations",
     "OPEN PROJECT DIRECTORY ↗"

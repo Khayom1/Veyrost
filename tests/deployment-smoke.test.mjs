@@ -14,9 +14,12 @@ import {
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
-const corporateHead = '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261202-mobilefix1"><script type="module" src="assets/veyrost-site.js?v=20261202-status-i18n1"></script>';
+const defaultCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261202-mobilefix1", js: "assets/veyrost-site.js?v=20261202-status-i18n1" };
+const projectCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261202-project-compare1", js: "assets/veyrost-site.js?v=20261202-project-compare1" };
+const corporateHead = (assets = defaultCorporateAssets) => '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="' + assets.css + '"><script type="module" src="' + assets.js + '"></script>';
 const corporateControls = '<button id="menu-toggle"></button><nav id="mobile-nav"></nav><div class="language-switch" role="group" aria-label="Interface language"><button data-lang="en" class="active" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button></div>';
-const page = (body, doctype = "<!doctype html>") => doctype + '<html lang="en"><head>' + corporateHead + '</head><body>' + corporateControls + body + '</body></html>';
+const page = (body, doctype = "<!doctype html>", assets = defaultCorporateAssets) => doctype + '<html lang="en"><head>' + corporateHead(assets) + '</head><body>' + corporateControls + body + '</body></html>';
+const supportCta = '<a class="community-request-link" data-community-request-link href="https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md" target="_blank" rel="noopener noreferrer"><span>PROJECT SUPPORT</span> ↗</a>';
 const researchPage = (route, lang, heading) => page([
   '<main>' + heading + '</main>',
   'rel="canonical" href="https://veyrost.is-a.dev' + route + '"',
@@ -42,19 +45,39 @@ test("inventory counts distinguish public and restricted project records", () =>
   ]), { publicCount: 2, privateCount: 1, totalCount: 3 });
 });
 
-test("homepage smoke check accepts the current public inventory", () => {
+test("homepage smoke check requires the real Project Support path on both canonical aliases", () => {
+  const html = page("23 public repositories VERIFIED DIRECTORY " + supportCta);
+  const rootChecks = validatePublishedPage("https://veyrost.is-a.dev/", html, counts);
+  const indexChecks = validatePublishedPage("https://veyrost.is-a.dev/index.html", html, counts);
+  assert.equal(rootChecks.length, 16);
+  assert.equal(indexChecks.length, 16);
+  assert.ok(rootChecks.includes("PROJECT SUPPORT"));
+  assert.ok(indexChecks.includes("PROJECT SUPPORT"));
+});
+
+test("homepage smoke check rejects a missing Project Support path", () => {
   const html = page("23 public repositories VERIFIED DIRECTORY");
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/", html, counts).length, 14);
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/index.html", html, counts).length, 14);
+  assert.throws(
+    () => validatePublishedPage("https://veyrost.is-a.dev/", html, counts),
+    /missing expected marker "PROJECT SUPPORT"/
+  );
 });
 
 test("project directory smoke check validates counts and interactive search targets", () => {
-  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards);
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, projectCorporateAssets);
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 20);
 });
 
+test("project directory smoke check rejects the obsolete shared cache keys", () => {
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards);
+  assert.throws(
+    () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
+    /missing expected marker "assets\\/veyrost-corporate\\.css\\?v=20261202-project-compare1"/
+  );
+});
+
 test("project directory smoke check rejects a JavaScript-only project grid", () => {
-  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>', undefined, projectCorporateAssets);
   assert.throws(
     () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
     /expected 24 server-rendered project cards, found 0/
@@ -62,7 +85,7 @@ test("project directory smoke check rejects a JavaScript-only project grid", () 
 });
 
 test("stale inventory snapshots fail instead of passing as a successful deployment", () => {
-  const html = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
+  const html = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>', undefined, projectCorporateAssets);
   assert.throws(
     () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
     /missing expected marker "23 public repositories"/
@@ -155,7 +178,7 @@ test("deployment smoke workflow retries live checks on main pushes and manual ru
 test("published route check rejects same-host protocol downgrade redirects", async () => {
   const url = "https://veyrost.is-a.dev/projects.html";
   const downgraded = "http://veyrost.is-a.dev/projects.html";
-  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>', undefined, projectCorporateAssets);
   await assert.rejects(
     checkPublishedRoute(url, {
       counts,
