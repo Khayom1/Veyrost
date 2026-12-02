@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  serviceTranslations, serviceLanguageCodes, normalizeServiceLanguage,
+  translateService, readServiceLanguage
+} from "../3d/src/i18n.mjs";
+
+test("EN, RU and TJ contain the same complete service interface keys", () => {
+  const keys = Object.keys(serviceTranslations.en).sort();
+  for (const language of serviceLanguageCodes) {
+    assert.deepEqual(Object.keys(serviceTranslations[language]).sort(), keys);
+    assert.deepEqual(
+      Object.keys(serviceTranslations[language].stage).sort(),
+      Object.keys(serviceTranslations.en.stage).sort()
+    );
+  }
+});
+
+test("service labels are localized and unknown language falls back to English", () => {
+  assert.equal(translateService("en", "run"), "RUN SEQUENCE");
+  assert.equal(translateService("ru", "run"), "ЗАПУСТИТЬ ПОСЛЕДОВАТЕЛЬНОСТЬ");
+  assert.equal(translateService("tj", "run"), "ОҒОЗИ РАВАНД");
+  assert.equal(normalizeServiceLanguage("unknown"), "en");
+  assert.equal(translateService("unknown", "pause"), "PAUSE");
+});
+
+test("all nine sequence stages have localized labels", () => {
+  for (const language of serviceLanguageCodes) {
+    for (const [, ,] of []) assert.fail("unreachable");
+    for (const stage of Object.keys(serviceTranslations.en.stage)) {
+      assert.ok(translateService(language, "stage." + stage).length > 0);
+    }
+  }
+});
+
+test("missing translation keys fall back to the source key", () => {
+  assert.equal(translateService("tj", "not-a-real-key"), "not-a-real-key");
+});
+
+test("language preference reads safely and falls back when storage is unavailable", () => {
+  assert.equal(readServiceLanguage({ getItem: () => "ru" }), "ru");
+  assert.equal(readServiceLanguage({ getItem: () => "xx" }, "tj"), "tj");
+  assert.equal(readServiceLanguage({ getItem: () => { throw new Error("blocked"); } }, "ru"), "ru");
+  assert.equal(readServiceLanguage(null, "en"), "en");
+});
