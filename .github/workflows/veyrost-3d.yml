@@ -32,9 +32,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: veyrost-3d-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     name: 3D runtime, assets and acceptance tests
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

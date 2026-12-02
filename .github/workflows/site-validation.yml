@@ -12,9 +12,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: site-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     name: Static site checks
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
