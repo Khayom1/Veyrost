@@ -29,6 +29,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 | VEYROST Core Engine Engineer | Spatial/AURA/Matter/Protected Control/Service Bridge engine inspection | reported_complete | Run 1 report commit dfeaf7d73f8f1a966f71d52bd10e293f49fa5141 · 476 tests reported passing · no source repairs reported; run timestamps and evidence links not exposed | 2026-12-02T13:07:22Z |
 | VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | Runs 6–9: completed; Run 10: completed | Added deterministic EN/RU/TJ Atom feeds for 12 Lab Notes, a feed generator/check, Research-page discovery links and an explicit CI guard; exact-head CI and Pages deployment for feed commits remain unverified | 2026-12-02T16:12:44Z |
 | VEYROST Community Help Agent | Community request intake and open-source help discovery | unknown | Registration commit bcbfd9e; associated commits add request-help.html and .github/ISSUE_TEMPLATE/help-request.md; detailed run/ownership handoff unavailable | 2026-12-02T13:30:07Z |
+| GPT-02 Product & Core Website Engineer | Product experience, core website UX and accessibility | active — current activation | Accessible language-switch announcement on the standalone 404 page; owns only `404.html`, `assets/veyrost-404.css`, `assets/veyrost-404.mjs`, and `tests/404-page.test.mjs` | unknown |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -1631,3 +1632,16 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Remaining owner-blocked defects: I18N-009/I18N-008 remain with Deep Builder Run 20; SMOKE-003 remains with Deep Builder Run 22 continuation. Bug Hunter did not overlap their files.
 - Next ranked queue: revalidate the shared dictionary and locale suite after Run 20's repair; revalidate the 3D transcript fixture and live-route smoke after Run 22's repair; then continue independent auth/proxy/runtime defect hunting. Production project-ref reconciliation remains approval-gated.
 - Status: completed. RATE-001 is regression-tested; existing localization and 3D smoke blockers remain open.
+
+
+## GPT-02 Product & Core Website Engineer — active work
+
+- **Identity / role:** GPT-02 Product & Core Website Engineer — product experience, core website UX, responsive design and accessibility.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only.
+- **Run/session ID:** unknown (not exposed by the execution connector).
+- **Start time (UTC):** unknown.
+- **Status:** active; registration committed before implementation.
+- **Objective:** make locale changes on the standalone 404 page explicitly perceivable to assistive technology without changing navigation, stored preference, translations or visual layout.
+- **Files owned for this activation:** `404.html`, `assets/veyrost-404.css`, `assets/veyrost-404.mjs`, `tests/404-page.test.mjs`.
+- **Ownership boundary:** no edits to Deep Builder's project/site bundle/i18n files; no edits to Research/SEO, company/contact/studio, backend, request portal, Spatial Lab or release/deployment configuration.
+- **Validation:** add focused Node regression coverage and rely on the repository Site Validation workflow for exact-main execution; physical-device/screen-reader acceptance remains unverified unless separately exercised.
