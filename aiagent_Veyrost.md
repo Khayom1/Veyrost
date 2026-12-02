@@ -36,8 +36,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T06:14:28Z
-- **Last updated (UTC):** 2026-12-02T06:14:28Z
-- **Status:** planned
+- **Last updated (UTC):** unknown
+- **Status:** in_progress
 - **Selected mode:** PROJECT IMPROVEMENT (only)
 - **Objective:** Improve release confidence and CI efficiency without changing the existing VEYROST experience or its two robot characters / MENU repair interaction.
 - **Planned work packages:**
@@ -49,7 +49,11 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Starting main HEAD:** `3cf855db681d49122817ae32e6bdae846feeff6f`
 - **PR audit at start:** PR #11 is the only open PR. It is a 67-commit draft against main, 21 changed files, head `12e998701720b6766f553c187ae38bdbb9acadba`, base SHA `49db31cbf94839cd932520709d4a0928bb0b2e47`, `mergeable=false`, no reviews, and no current head status checks. Its two historical checks passed on 2026-11-12 and are stale. Repository metadata reports `allow_update_branch=false`; leave open and do not merge. PR #12 is already closed as superseded; no other open PRs were returned.
 - **Ownership boundary:** run 12 is completed. The Mobile Interface Repair run-11 handoff says completed, although its registry row still says `in_progress`; this run does not rewrite that agent's status or claim its source files. The planned scope is CI/deployment verification and static-site integrity, not Spatial Lab or 3D runtime implementation.
-- **Next actions:** implement the integrity checks and workflow scoping; run all relevant CI; inspect final diffs; update this entry with only confirmed results and SHAs.
+- **Milestone update:** added `scripts/site-integrity.mjs` and `tests/site-integrity.test.mjs` in confirmed commits `b95b277ffcf6c465fc402521d692f869c2456a74` and `ff61ca2e877ec6cab6a11a52970d493b9e8a4f13`. The audit is designed to inspect HTML/CSS local references, HTML fragments and duplicate IDs without parsing JavaScript string content. It is not yet wired into CI and has not yet been executed by GitHub Actions.
+- **Inspection finding:** the repository's eight language-switch links across four EN/RU article pairs point to non-existent counterpart filenames. The exact target pages exist under their actual translated slugs; correction is planned in this run. No other missing local paths were found in the 22 HTML files during the initial path-only inspection; fragment/duplicate-ID validation remains unverified until the new audit runs.
+- **Confirmed commits so far:** `b5d645234f0b5fcaca831d8e5f41e1abbb79e333` (register run 13); `b95b277ffcf6c465fc402521d692f869c2456a74` (add site-integrity audit and tests); `ff61ca2e877ec6cab6a11a52970d493b9e8a4f13` (resolve audit paths from supplied root).
+- **Current main HEAD:** `ff61ca2e877ec6cab6a11a52970d493b9e8a4f13`
+- **Next actions:** correct the confirmed translation links, integrate the audit into CI, extend deployed-site asset/SEO verification, and reduce duplicate specialist workflow execution; run all relevant checks before marking complete.
 
 ### VEYROST Deep Builder — run 9 (05ee3466-5d3c-8324-88aa-0d5749479cff)
 
