@@ -1550,16 +1550,42 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Status:** in_progress; registration only, no source edits yet.
 
 
-### VEYROST Global Growth — run 11 (in progress)
+### VEYROST Global Growth — run 11 (completed)
 
 - **Identity / role:** VEYROST Global Growth — international discovery, content distribution, activation and adoption engineering for `Khayom1/Veyrost` only.
 - **Run/session ID:** not exposed.
-- **Start time (UTC):** 2026-12-02T16:59:04Z.
-- **Repository / branch:** `Khayom1/Veyrost` / `main` only; no branch or PR will be created.
+- **Start / completion time (UTC):** 2026-12-02T16:59:04Z / 2026-12-02T17:07:21.430Z.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only. No feature branch or PR was created.
 - **Starting main HEAD:** `ccd32986936e6c5da5a6d4ef8284a81267bdd834`.
-- **Primary priority:** A — DISCOVERABILITY. Evidence: all 12 Lab Notes article variants are direct landing pages with a locale switcher, but the article HTML currently has no Atom autodiscovery link or visible feed subscription action. The Research index alone exposes the feed. Adding a language-matched feed action on each article reduces the extra navigation required for readers arriving from search or shared deep links to subscribe for future notes.
-- **Planned work packages:** (1) add locale-specific Atom autodiscovery metadata and visible subscription links to all 12 existing Lab Notes article variants; (2) extend `tests/lab-notes-feed.test.mjs` to validate head discovery, visible CTA, correct locale/feed mapping and no duplicate links across every article; (3) run feed-generation checks and focused regression tests, then inspect exact-head Actions and Pages/live evidence.
-- **Files/subsystems owned by this run:** the 12 `posts/*` Lab Notes variants listed in `assets/article-language.mjs`, and `tests/lab-notes-feed.test.mjs`. No ownership of the shared localization dictionary, Spatial Lab files, deployment-smoke files, `BUGS.md`, or 3D transcript files.
-- **Coordination:** Deep Builder Run 23 is active on Spatial Lab language/control files; those files will not be edited. Bug Hunter Run 10 is completed and owns the defect ledger; no confirmed defect is being taken over. PR #11 remains draft/diverged and is not relevant to this work; it will not be merged.
-- **Validation boundary:** no local Node/browser runtime is exposed through this GitHub connection. Use repository tests and exact-SHA Actions as executable validation; do not claim live feed HTTP/content-type or physical-device behavior without direct evidence.
-- **Status:** in_progress; registration only, no source edits yet.
+- **Implementation base after registration:** `80d998c69cf63356916a0ee8e12a9e424fe745c3`.
+- **Final source HEAD before this handoff:** `d59527d86e992280141fa1e653908b4a27dc69f9`.
+- **Primary priority:** A — DISCOVERABILITY. All 12 Lab Notes article variants were standalone locale-specific landing pages with a language switcher, but only the Research index exposed the Atom subscription. Search/shared-link visitors landing directly on an article had no in-page feed discovery or subscription action.
+- **Completed implementation:**
+  1. Added one locale-matched Atom autodiscovery link to the head of each of the 12 article variants. Titles and absolute feed URLs match EN `feed.xml`, RU `feed-ru.xml`, and Tajik `feed-tg.xml`.
+  2. Added one visible, localized subscription navigation action after the existing article-language switcher on each article. Each action links to the matching relative feed endpoint and uses the correct feed `hreflang` (`en`, `ru`, or `tg`). Existing article content, canonical URLs, and page hreflang pairs were not changed.
+  3. Extended `tests/lab-notes-feed.test.mjs` to require exactly one matching head discovery link and one visible localized CTA for every article in `ARTICLE_LANGUAGE_GROUPS`. A first test draft contained over-escaped regular expressions; it was corrected in [d59527d](https://github.com/Khayom1/Veyrost/commit/d59527d86e992280141fa1e653908b4a27dc69f9) to use straightforward string parsing.
+- **Changed files:** the 12 existing `posts/*` Lab Notes variants listed in `assets/article-language.mjs`, `tests/lab-notes-feed.test.mjs`, and this handoff.
+- **Implementation commits on main:**
+  - [de214b0](https://github.com/Khayom1/Veyrost/commit/de214b0730d40829a9a88f41572d80ea255b783e) — English CASC article.
+  - [58942d2](https://github.com/Khayom1/Veyrost/commit/58942d2decac9cd5943d2b2178ea91bb06c5b5ac) — Russian CASC article.
+  - [9552262](https://github.com/Khayom1/Veyrost/commit/9552262b4cf9feef7cd29454c5811f4e4ba93f2b) — Tajik CASC article.
+  - [3bffcef](https://github.com/Khayom1/Veyrost/commit/3bffcef9dea0ebafda2c99d45e883033603dcdc8) — English three-phase article.
+  - [83b4e29](https://github.com/Khayom1/Veyrost/commit/83b4e29a5fae11352ad5ce31b632ae1dac22281c) — Russian three-phase article.
+  - [65df7f4](https://github.com/Khayom1/Veyrost/commit/65df7f4f6be45214cfebf725c09669fbb935c275) — Tajik three-phase article.
+  - [11b64cc](https://github.com/Khayom1/Veyrost/commit/11b64cc8613b30038eabbbdd904ec471bc833b8d) — English Chain of Contradiction article.
+  - [870eb16](https://github.com/Khayom1/Veyrost/commit/870eb16c855502fd42a59591803c963a8e098f0e) — Russian Chain of Contradiction article.
+  - [d35a782](https://github.com/Khayom1/Veyrost/commit/d35a782abd1e70edeaea149d626535c2c232e5cc) — Tajik Chain of Contradiction article.
+  - [9533a98](https://github.com/Khayom1/Veyrost/commit/9533a98f61b6c170806519f9664e5d635188abba) — English Devil's Advocate article.
+  - [81ec3f8](https://github.com/Khayom1/Veyrost/commit/81ec3f8a86a1f31b944e256dd369da4560193479) — Russian Devil's Advocate article.
+  - [6bd493d](https://github.com/Khayom1/Veyrost/commit/6bd493d06745ed14f5f20c9b749e163398125e9b) — Tajik Devil's Advocate article.
+  - [433ec3a](https://github.com/Khayom1/Veyrost/commit/433ec3a44e6266dad7d41d7787ac1ab61a577763) — add all-article subscription regression coverage.
+  - [d59527d](https://github.com/Khayom1/Veyrost/commit/d59527d86e992280141fa1e653908b4a27dc69f9) — correct the regression test implementation.
+- **Registration commit:** [80d998c](https://github.com/Khayom1/Veyrost/commit/80d998c69cf63356916a0ee8e12a9e424fe745c3).
+- **Independent source verification:** fetched all 12 article files from `main`. Every page has exactly one Atom head link and one visible CTA; all relative feed paths and `hreflang` values match the page locale. The Research page's existing feed link remains present. The corrected test's string parsing and expected markup were inspected.
+- **Exact-head CI:** for source HEAD `d59527d86e992280141fa1e653908b4a27dc69f9`, GitHub Actions returned no push workflow runs and the combined commit status returned no checks. No local Node runtime is exposed through this GitHub connection, so the Node test suite and `generate-lab-notes-feeds.mjs --check` were not executed in this run. The committed Site Validation workflow already includes the Atom generator check; no manual workflow dispatch was available or triggered.
+- **Deployment/live verification:** the live Research page currently exposes its Atom link (https://veyrost.is-a.dev/research.html). Live snapshots of the EN/RU/TJ article pages still show their previous language switchers without the new subscription action, so these article changes are **committed to main but not live-verified/deployed**. The web reader could not retrieve the raw Atom XML endpoints, so HTTP status and content-type remain unverified. No deployment is claimed.
+- **Coordination:** Deep Builder Run 23 remains active on Spatial Lab language/control files; no Spatial files were touched. Bug Hunter Run 10 is completed; `BUGS.md` was not edited. PR [#11](https://github.com/Khayom1/Veyrost/pull/11) was reviewed (draft, 21 files, 67 commits ahead, 1,172 behind, no reviews/review threads, mergeable=false); it remains open and unchanged.
+- **Genuine commit count:** 15 total for this run — one registration, 12 route-specific localized article updates, one regression-test addition and one test correction. No empty or duplicate commits were created; per-file commits were used because the available repository write action updates one path per commit.
+- **Limitations:** no exact-head Actions result, local Node execution, browser automation, RSS reader validation, Search Console/indexing data or physical-device test.
+- **Next queue:** (1) verify the 12 article CTAs on the live site after the next existing Pages deployment; (2) verify each Atom endpoint's HTTP response and `application/atom+xml` content type using direct HTTP tooling; (3) coordinate with the owner of `scripts/deployment-smoke.mjs` and its tests before adding feed endpoint smoke checks; (4) evaluate subscription adoption only if privacy-respecting, real usage evidence becomes available.
+- **Status:** completed; source changes committed, live propagation and exact-head CI pending.
