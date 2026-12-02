@@ -46,8 +46,8 @@ export function createAuthHandler(options:Options){
       const access=typeof input.access_token==="string"?input.access_token:"";
       if(access){
         try{
-          const upstream=await fetchImpl(base+"/auth/v1/logout",{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access},signal:AbortSignal.timeout(15_000)});
-          if(!upstream.ok)return json({error:"auth_sign_out_failed"},502,ch);
+          const upstream=await fetchImpl(base+"/auth/v1/logout",{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access},signal:AbortSignal.timeout(15_000),redirect:"manual"});
+          if(!upstream.ok&&![401,403,404].includes(upstream.status))return json({error:"auth_sign_out_failed"},502,ch);
         }catch{return json({error:"auth_upstream_unavailable"},502,ch);}
       }
       return json({ok:true},200,ch);
