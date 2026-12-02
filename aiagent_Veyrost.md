@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 10 · NEW IDEAS AND DISTINCTIVE FEATURES: localized robot dialogue, opt-in spatial audio, synchronized service sound cues, captions, and audio accessibility | 2026-12-02T04:13:46Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 10 · NEW IDEAS AND DISTINCTIVE FEATURES completed: localized robot dialogue, opt-in camera-relative HRTF effects, synchronized 19-event service audio, captions, device-voice fallback, tests and deployment smoke | unknown |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
@@ -57,28 +57,57 @@ This file is the shared coordination board for **all AI agents, coding assistant
 ### VEYROST Deep Builder — run 10 (unknown)
 
 - **Identity:** VEYROST Deep Builder
-- **Role:** Autonomous project owner for the VEYROST website and repository
+- **Role:** Autonomous project owner for this repository
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T04:13:46Z
-- **Last updated (UTC):** 2026-12-02T04:13:46Z
-- **Status:** in_progress
-- **Selected mode:** NEW IDEAS AND DISTINCTIVE FEATURES
-- **Objective and work packages:**
-  1. Add a deterministic nine-stage dialogue director with EN/RU/TJ lines, actor identity, emotion state and character positions.
-  2. Add an opt-in browser audio layer: spatialized character signal tones and synchronized mechanical effects, with optional device speech synthesis and caption fallback.
-  3. Integrate stage and cable events with play, pause, resume, reset, embedded auto-start, visibility changes and disposal; never autoplay or request microphone permission.
-  4. Add focused unit, runtime and accessibility tests for localization, event timing, spatial panning, voice availability and failure recovery.
-  5. Extend the source-evidence audit, project status, 3D documentation and CI coverage without changing the existing robot identities or MENU repair sequence.
-- **Files and subsystems owned for this run:** `3d/index.html`, `3d/scene.css`, `3d/src/main.js`, `3d/src/i18n.mjs`; new `3d/src/dialogue.mjs`, `3d/src/audio-timeline.mjs`, `3d/src/spatial-audio.mjs`; new audio/dialogue tests; `scripts/project-status.mjs`, `PROJECT-STATUS.md`, `3d/README.md`, `README.md`, and `.github/workflows/veyrost-3d.yml` as needed.
+- **Last updated (UTC):** unknown
+- **Status:** completed
+- **Selected mode:** NEW IDEAS AND DISTINCTIVE FEATURES (only)
+- **Objective delivered:** localized dialogue and emotion state for the two existing technical robots; opt-in spatialized acknowledgement/mechanical effects; optional device speech synthesis; always-visible captions; deterministic timeline integration; accessibility, privacy, tests, source-evidence and deployment verification.
+- **Files changed:** `3d/index.html`, `3d/scene.css`, `3d/src/main.js`, `3d/src/i18n.mjs`, `3d/src/dialogue.mjs`, `3d/src/audio-timeline.mjs`, `3d/src/spatial-audio.mjs`, `tests/veyrost-3d-dialogue.test.mjs`, `tests/veyrost-3d-audio-timeline.test.mjs`, `tests/veyrost-3d-spatial-audio.test.mjs`, `tests/veyrost-3d-audio-page.test.cjs`, `tests/veyrost-3d-spatial-bridge.test.cjs`, `tests/veyrost-3d-status.test.cjs`, `scripts/project-status.mjs`, `PROJECT-STATUS.md`, `3d/README.md`, `README.md`, `scripts/deployment-smoke.mjs`, `tests/deployment-smoke.test.mjs`, and this coordination file.
 - **Starting main HEAD:** `c21a01f9ad546a141745dd366f08bbf885c27215`
-- **PR audit:** PR #11 is useful but blocked/stale (67 commits ahead, 805 behind, diverged, no reviews or head status checks); PR #12 is superseded/unsafe to merge into the already-present main 3D route (28 commits ahead, 214 behind, diverged, no reviews or head status checks). Neither PR will be merged blindly.
-- **Ownership boundary:** ChatGPT — Mobile Interface Repair run 11 owns `spatial.html`, `spatial-world.mjs`, `spatial-math.mjs`, `spatial-page.mjs`, `assets/veyrost-corporate.css`, `assets/veyrost-site.js`, and focused mobile/responsive tests. This run owns only the `3d/` audio/dialogue layer and its focused tests/docs; there is no file overlap. Existing robot models, service choreography, protected-control bridge and Spatial Lab physics are preserved.
-- **Milestone update:** added `3d/src/dialogue.mjs`, `3d/src/audio-timeline.mjs`, and `3d/src/spatial-audio.mjs`; integrated them with `3d/src/main.js`; added EN/RU/TJ audio labels, an explicit audio toggle, live captions, and mobile styling. Playback is opt-in and no microphone permission is requested. Browser speech output uses an exact installed language voice when available; HRTF panning applies to character signal tones and mechanical effects, while Web Speech dialogue itself remains unpanned.
-- **Confirmed commits on main so far:** `539f5f270692c04c1993c17b38e8915a8ce4f397` (dialogue director); `123b00dcb7dcc8e35fd740606e36b8463663d915` (audio timeline); `ecaf38e8c01450133a67478e4242ae22ad4ade78` (spatial audio); `cc6d5ee1a59d3e99a251cf48a67cb982a2697e9f`, `78167fb32bfc3645690d2f1215c773d29269742f`, `abee272f84faa06443c7adc98d758499e6e97cca` (focused unit tests); `9a897eb67a13da3b3d51f262eb39829ec58f0813` (localization); `8a1592adc1e1a5ffb4806b30c284fe61a6d8c392` (accessible UI); `43a5033b4c4d781eab9130edacf087e8a3ff8f35` (runtime integration); `cec343f23f9ebc822bdbd29b0c93e01ae756fede` (integration tests); `57101e494ad32c0bc4d50dc750b379005b51ec97` (corrected two regression expectations).
-- **Latest confirmed main HEAD:** `57101e494ad32c0bc4d50dc750b379005b51ec97`.
-- **Validation finding:** the first full CI run exposed one incorrect rewind expectation in the new audio timeline test and one stale Spatial Lab bridge assertion after pause/resume was routed through audio-aware helpers. Both expectations were corrected in the latest commit; revalidation is pending.
-- **Next actions:** add source-evidence checks and update project/3D documentation; then verify all current main workflows and live deployment.
+- **Latest main HEAD before this final handoff write:** `13d114e7aae2f787f302624f3c91d0c96c97d6dd`
+- **Direct commits created by this agent on main:** 24 genuine commits, all confirmed in main history. The full SHAs are listed below:
+  1. `0d34f32883d7adbec5044f2c6f129d01ef705aa5`
+  2. `539f5f270692c04c1993c17b38e8915a8ce4f397`
+  3. `123b00dcb7dcc8e35fd740606e36b8463663d915`
+  4. `ecaf38e8c01450133a67478e4242ae22ad4ade78`
+  5. `cc6d5ee1a59d3e99a251cf48a67cb982a2697e9f`
+  6. `78167fb32bfc3645690d2f1215c773d29269742f`
+  7. `abee272f84faa06443c7adc98d758499e6e97cca`
+  8. `9a897eb67a13da3b3d51f262eb39829ec58f0813`
+  9. `8a1592adc1e1a5ffb4806b30c284fe61a6d8c392`
+  10. `43a5033b4c4d781eab9130edacf087e8a3ff8f35`
+  11. `cec343f23f9ebc822bdbd29b0c93e01ae756fede`
+  12. `57101e494ad32c0bc4d50dc750b379005b51ec97`
+  13. `b06a9804e406d163cabef697859d0ab0b5567d38`
+  14. `8779d172eadccbb5c1d896fbec61adef1b5d284b`
+  15. `6959b8c0dca4537e677e20a4aa17966d78d65eff`
+  16. `ba9dd76cea8ed98e7dfc52fd4b3312e087720173`
+  17. `6bf086f27e1a47885500346cb2acadea26800036`
+  18. `8e7697830aaf037d309ec7f6128c0f17fcac6adc`
+  19. `cc15cf52b9d7178298d0e57afda5c5e6c2759682`
+  20. `7b5f7aec7ffddcdb28238dc1741457e465249078`
+  21. `d08d770cf8bd0ec736f1264c9732fa3394f7b233`
+  22. `f8b85d2d8002c56bd6f2b61ce81585d2da61d1b7`
+  23. `d3df7b916bf57b16d7ab486305d42e0ba762bb13`
+  24. `13d114e7aae2f787f302624f3c91d0c96c97d6dd`
+- **Implementation outcomes:** nine service-stage dialogue cues in EN/RU/TJ; speaker and emotion state; 19 synchronized sound events across the 46-second sequence; Web Audio HRTF panning for robot tones and mechanical effects; listener position/orientation derived from the Three.js camera; optional SpeechSynthesis using only a matching installed language voice; explicit Enable Audio/Mute Audio control; persistent captions and accessible status regions. Audio remains muted until user action; no microphone permission or external TTS API is used. Existing robot models, service choreography and MENU repair interaction are preserved.
+- **Speech limitation:** browser SpeechSynthesis output is not connected to the Web Audio HRTF graph. Spoken dialogue is therefore not spatially panned; robot acknowledgement tones and mechanical effects are spatialized. Tajik speech requires an installed `tg` voice; otherwise captions remain available.
+- **Validation:**
+  - [3D service simulation](https://github.com/Khayom1/Veyrost/actions/runs/46810266026): 72/72 module tests and 48/48 page/runtime tests passed.
+  - [VEYROST site validation](https://github.com/Khayom1/Veyrost/actions/runs/46810891691): 340/340 tests passed; source evidence 109/122 (89.34%), 13 pending, 0 failed.
+  - [AURA engine](https://github.com/Khayom1/Veyrost/actions/runs/46810891681): 340/340 tests passed.
+  - [Matter Engine](https://github.com/Khayom1/Veyrost/actions/runs/46810891718): 340/340 tests passed.
+  - [Deployment smoke](https://github.com/Khayom1/Veyrost/actions/runs/46810891803): 17/17 verifier tests passed; all 11 public routes returned HTTP 200; `/3d/` passed 12 assertions including the audio button, pressed state, audio status and dialogue caption; inventory confirmed 23 public and 1 private record.
+  - [GitHub Pages build/deploy for the feature-bearing source revision](https://github.com/Khayom1/Veyrost/actions/runs/46810265179): success. The live [3D service page](https://veyrost.is-a.dev/3d/) now exposes ENABLE AUDIO, the muted status and dialogue caption. Later commits `d3df7b9` and `13d114e` changed only deployment-verifier scripts/tests; their Pages workflow is queued/in progress, but the live route is already current and the smoke test passed.
+- **Failures found and corrected:** initial audio-timeline rewind and bridge pause/resume test expectations were corrected; the source-evidence total was reconciled to the actual 122 checks; the deployment verifier was aligned to the concurrent mobile run's `mobilefix1` asset revision. A separate LAY-03 source-evidence failure in the mobile-interface run was corrected by that agent before the final 340-test site validation passed.
+- **PR decisions:** no PRs merged. PR #11 remains useful but blocked/stale: draft, 67 commits ahead / 838 behind, 21 changed files, `mergeable=false`, no reviews and no head status checks. PR #12 is superseded/duplicate: draft, 28 ahead / 247 behind, 19 changed paths all already present on main, `mergeable=false`, no reviews and no head status checks. Both remain open; neither branch was deleted and no protection was bypassed.
+- **Multi-agent coordination:** the Mobile Interface Repair run 11 handoff entry is marked completed and was preserved. Its registry row still says `in_progress`; this agent did not rewrite another agent's registry status. Run 10 owns only the 3D audio/dialogue layer and its tests/docs; no files overlapped the other agent's listed implementation scope.
+- **Remaining blockers / unverified:** physical Android and desktop-device audio playback has not been tested; installed EN/RU/TJ voice availability varies by browser/OS; spoken TTS is not spatialized; 13 unrelated source-evidence criteria remain pending. The Pages workflow for the later verifier-only revision is still queued/in progress, while the feature-bearing Pages deployment and live-route smoke have succeeded.
+- **Next steps:** perform physical-device audio acceptance for EN/RU/TJ and reduced-volume behavior; continue the 13 pending source-evidence items in their owning subsystems; review PR #11 and PR #12 separately without blind merging. No further run-10 implementation is proposed.
+- **PR merge count:** 0. **11+ commit target:** met (24 direct main commits).
 
 ### ChatGPT — Mobile Interface Repair — run 11 (unknown)
 
@@ -226,17 +255,18 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Next handoff:** preserve the two existing technical robot characters and their repair interaction; keep the current bridge handshake semantics; avoid merging stale 3D branches without rebasing/reviewing and re-running current checks. Continue from the latest main and read all agent entries before taking file ownership.
 
 
-### VEYROST Deep Builder — run 10 planned handoff (unknown)
+### VEYROST Deep Builder — run 10 completed handoff (unknown)
 
-- **Identity / role:** VEYROST Deep Builder; autonomous project owner for `Khayom1/Veyrost`
+- **Identity:** VEYROST Deep Builder; autonomous project owner for `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T04:13:46Z
+- **Status:** completed
 - **Selected mode:** NEW IDEAS AND DISTINCTIVE FEATURES (only)
 - **Starting main HEAD:** `c21a01f9ad546a141745dd366f08bbf885c27215`
-- **Status:** in_progress.
-- **Completed so far:** dialogue director, 19-event synchronized audio schedule, opt-in Web Audio HRTF effects, optional device speech synthesis with strict language matching, live captions, audio toggle/mute state, mobile styling, runtime lifecycle wiring and initial unit/integration tests.
-- **Confirmed commits so far:** 539f5f270692c04c1993c17b38e8915a8ce4f397; 123b00dcb7dcc8e35fd740606e36b8463663d915; ecaf38e8c01450133a67478e4242ae22ad4ade78; cc6d5ee1a59d3e99a251cf48a67cb982a2697e9f; 78167fb32bfc3645690d2f1215c773d29269742f; abee272f84faa06443c7adc98d758499e6e97cca; 9a897eb67a13da3b3d51f262eb39829ec58f0813; 8a1592adc1e1a5ffb4806b30c284fe61a6d8c392; 43a5033b4c4d781eab9130edacf087e8a3ff8f35; cec343f23f9ebc822bdbd29b0c93e01ae756fede; 57101e494ad32c0bc4d50dc750b379005b51ec97.
-- **Latest main HEAD at this update:** `3a08de250cdfec7ae538eb8d01519c589a13402d`.
-- **Checks:** JavaScript syntax and deployment smoke passed on earlier implementation commits; initial audio/whole-suite runs exposed two test expectation failures, corrected in 57101e494ad32c0bc4d50dc750b379005b51ec97; post-correction CI is not yet confirmed.
-- **Unverified:** live audio playback and voice availability on physical devices; final source-evidence audit; final deployment propagation.
-- **Next handoff:** preserve the two existing robots and MENU repair sequence; keep audio muted until a user action; document that Web Speech voice output is not spatially panned and that Tajik TTS depends on an installed `tg` voice.
+- **Final implementation HEAD before handoff write:** `13d114e7aae2f787f302624f3c91d0c96c97d6dd`
+- **Direct main commits:** 24; all confirmed SHAs are recorded in the active run-10 entry above. This final handoff itself is being committed directly to main.
+- **Completed:** localized dialogue and emotion-state mapping; camera-relative HRTF robot tones and mechanical effects; 19 synchronized events; optional device TTS; accessible captions and mute control; tests, source-evidence checks, documentation and live deployment smoke.
+- **Validation:** 3D 72/72 + 48/48; site 340/340; AURA 340/340; Matter 340/340; deployment smoke 17/17 and 11/11 live routes HTTP 200. Source evidence 109/122, 13 pending, 0 failed.
+- **PRs:** #11 useful but stale/blocked; #12 superseded because all 19 paths are already on main. Neither merged or closed.
+- **Unverified:** real-device audio and installed voice availability; 13 pending criteria outside this feature; latest Pages workflow for verifier-only commits is queued/in progress, although the feature-bearing deployment and live route are confirmed.
+- **Next handoff:** preserve the current audio/dialogue implementation and the two existing technical robots; test on physical devices; continue remaining source-evidence items; review the two stale PRs independently.
