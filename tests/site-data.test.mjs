@@ -219,3 +219,22 @@ test("workspace category summaries match the currently accessible repository inv
     assert.equal(workspace.includes(stale), false, stale + " must not appear in the current workspace summary");
   }
 });
+
+test("saved reduced-motion preference is loaded across corporate pages", async () => {
+  const [site, styles] = await Promise.all([
+    read("assets/veyrost-site.js"),
+    read("assets/veyrost-corporate.css")
+  ]);
+  assert.match(site, /applyMotionPreference\(window\)/);
+  assert.match(site, /veyrost:motionpreferencechange/);
+  assert.match(styles, /html\.reduced-motion/);
+});
+
+test("all corporate pages use the refreshed stylesheet cache key", async () => {
+  const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html"];
+  const sources = await Promise.all(pages.map(read));
+  for (const source of sources) {
+    assert.match(source, /assets\/veyrost-corporate\.css\?v=20261202-motionpref1/);
+    assert.doesNotMatch(source, /veyrost-corporate\.css\?v=20261113-repair32/);
+  }
+});
