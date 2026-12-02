@@ -8,7 +8,9 @@ import {
   verifySite,
   extractLocalAssetUrls,
   getCritical3DAssetUrls,
-  checkPublishedAsset
+  checkPublishedAsset,
+  checkPublishedSitemap,
+  checkPublishedRobots
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
@@ -222,6 +224,53 @@ test("published route verification checks its first-party CSS and JavaScript ass
   assert.ok(result.assets.some(item => item.contentType === "text/javascript"));
 });
 
+
+test("sitemap requires unique canonical same-origin routes and verifies published HTML locations", async () => {
+  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/aura-lab.html", "/posts/article.html"];
+  const xml = '<urlset>' + paths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
+  const checked = [];
+  const result = await checkPublishedSitemap({
+    fetchImpl: async (url, options = {}) => {
+      if (options.method === "HEAD") {
+        checked.push(url);
+        return response(url, "", 200, "text/html");
+      }
+      return response(url, xml, 200, "application/xml; charset=utf-8");
+    }
+  });
+  assert.equal(result.count, paths.length);
+  assert.equal(result.checkedPages, 10);
+  assert.equal(checked.length, 10);
+});
+
+test("sitemap rejects duplicate and off-origin locations", async () => {
+  const duplicate = '<urlset><url><loc>https://veyrost.is-a.dev/</loc></url><url><loc>https://veyrost.is-a.dev/</loc></url></urlset>';
+  await assert.rejects(checkPublishedSitemap({
+    verifyPages: false,
+    fetchImpl: async url => response(url, duplicate, 200, "application/xml")
+  }), /duplicate locations/);
+  const offOrigin = '<urlset>' + ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/aura-lab.html"].map((path, index) => '<url><loc>' + (index === 10 ? "https://evil.example/aura-lab.html" : "https://veyrost.is-a.dev" + path) + '</loc></url>').join("") + '</urlset>';
+  await assert.rejects(checkPublishedSitemap({
+    verifyPages: false,
+    fetchImpl: async url => response(url, offOrigin, 200, "application/xml")
+  }), /canonical same-origin HTTPS URL/);
+});
+
+test("robots.txt permits public crawling and points to the canonical sitemap", async () => {
+  const body = "User-agent: *\\nAllow: /\\nSitemap: https://veyrost.is-a.dev/sitemap.xml\\n";
+  const result = await checkPublishedRobots({
+    fetchImpl: async url => response(url, body, 200, "text/plain; charset=utf-8")
+  });
+  assert.equal(result.allowsPublicCrawling, true);
+});
+
+test("robots.txt rejects a site-wide disallow and a missing sitemap directive", async () => {
+  const body = "User-agent: *\\nDisallow: /\\n";
+  await assert.rejects(checkPublishedRobots({
+    fetchImpl: async url => response(url, body, 200, "text/plain")
+  }), /disallows the entire site/);
+});
+
 test("company, research and contact pages are covered by the published-site validator", () => {
   for (const route of ["/company.html", "/research.html", "/contact.html"]) {
     const checks = validatePublishedPage("https://veyrost.is-a.dev" + route, page("<main>Corporate content</main>"), counts);
@@ -253,6 +302,7 @@ test("full deployment verification covers every corporate page and the spatial e
     projects: Array.from({ length: 23 }, () => ({ visibility: "public" })).concat([{ visibility: "private" }]),
     attempts: 1,
     verifyAssets: false,
+    verifySeo: false,
     fetchImpl: async (url) => response(url, page(routes[new URL(url).pathname] || ""))
   });
   assert.equal(results.length, 11);

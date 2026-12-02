@@ -228,6 +228,98 @@ export async function checkPublishedAsset(url, options = {}) {
   throw new Error(url + " failed after " + attempts + " attempts: " + (lastError?.message || "unknown error"));
 }
 
+export async function checkPublishedSitemap({
+  baseUrl = "https://veyrost.is-a.dev",
+  fetchImpl = fetch,
+  verifyPages = true,
+  concurrency = 6
+} = {}) {
+  const origin = new URL(baseUrl).origin;
+  const sitemapUrl = new URL("/sitemap.xml", origin).toString();
+  const response = await fetchImpl(sitemapUrl, {
+    method: "GET",
+    redirect: "follow",
+    headers: { accept: "application/xml,text/xml", "cache-control": "no-cache" },
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error("Sitemap returned HTTP " + response.status);
+  const contentType = (response.headers?.get?.("content-type") || "").toLowerCase();
+  if (!contentType.includes("application/xml") && !contentType.includes("text/xml")) {
+    throw new Error("Sitemap has unexpected content type: " + (contentType || "missing"));
+  }
+  const finalUrl = new URL(response.url || sitemapUrl);
+  if (finalUrl.origin !== origin || finalUrl.pathname !== "/sitemap.xml") {
+    throw new Error("Sitemap redirected outside its canonical same-origin path");
+  }
+  const xml = await response.text();
+  if (!/<urlset\b/i.test(xml)) throw new Error("Sitemap is missing its urlset root");
+  const rawLocs = [...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)].map((match) =>
+    match[1].trim().replace(/&amp;/gi, "&")
+  );
+  if (rawLocs.length < 11) throw new Error("Sitemap is missing expected public route coverage");
+  const urls = rawLocs.map((value) => {
+    let url;
+    try { url = new URL(value); }
+    catch { throw new Error("Sitemap contains an invalid location: " + value); }
+    if (url.protocol !== "https:" || url.origin !== origin || url.username || url.password || url.search || url.hash) {
+      throw new Error("Sitemap location is not a canonical same-origin HTTPS URL: " + value);
+    }
+    return url;
+  });
+  const canonical = urls.map((url) => url.toString());
+  if (new Set(canonical).size !== canonical.length) throw new Error("Sitemap contains duplicate locations");
+  const paths = new Set(urls.map((url) => url.pathname));
+  const required = [
+    "/", "/projects.html", "/studio.html", "/company.html", "/research.html",
+    "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/aura-lab.html"
+  ];
+  const missing = required.filter((path) => !paths.has(path));
+  if (missing.length) throw new Error("Sitemap is missing required routes: " + missing.join(", "));
+  const pageUrls = canonical.filter((value) => /\.html$/i.test(new URL(value).pathname));
+  const checkedPages = verifyPages
+    ? await mapWithConcurrency(pageUrls, concurrency, (url) => checkPublishedAsset(url, { fetchImpl, attempts: 2, delayMs: 500 }))
+    : [];
+  return { url: sitemapUrl, count: canonical.length, paths: [...paths].sort(), checkedPages: checkedPages.length };
+}
+
+export async function checkPublishedRobots({
+  baseUrl = "https://veyrost.is-a.dev",
+  fetchImpl = fetch
+} = {}) {
+  const origin = new URL(baseUrl).origin;
+  const robotsUrl = new URL("/robots.txt", origin).toString();
+  const response = await fetchImpl(robotsUrl, {
+    method: "GET",
+    redirect: "follow",
+    headers: { accept: "text/plain", "cache-control": "no-cache" },
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error("robots.txt returned HTTP " + response.status);
+  const contentType = (response.headers?.get?.("content-type") || "").toLowerCase();
+  if (!contentType.includes("text/plain")) throw new Error("robots.txt has unexpected content type: " + (contentType || "missing"));
+  const finalUrl = new URL(response.url || robotsUrl);
+  if (finalUrl.origin !== origin || finalUrl.pathname !== "/robots.txt") {
+    throw new Error("robots.txt redirected outside its canonical same-origin path");
+  }
+  const lines = (await response.text()).split(/\r?\n/).map((line) => line.replace(/#.*$/, "").trim()).filter(Boolean);
+  const directives = lines.map((line) => line.match(/^([^:]+):\s*(.*)$/)).filter(Boolean)
+    .map((match) => ({ name: match[1].trim().toLowerCase(), value: match[2].trim() }));
+  if (!directives.some((item) => item.name === "user-agent" && item.value === "*")) {
+    throw new Error("robots.txt is missing the wildcard user-agent group");
+  }
+  if (!directives.some((item) => item.name === "allow" && item.value === "/")) {
+    throw new Error("robots.txt does not explicitly allow public crawling");
+  }
+  if (directives.some((item) => item.name === "disallow" && item.value === "/")) {
+    throw new Error("robots.txt disallows the entire site");
+  }
+  const expectedSitemap = new URL("/sitemap.xml", origin).toString();
+  if (!directives.some((item) => item.name === "sitemap" && item.value === expectedSitemap)) {
+    throw new Error("robots.txt is missing the canonical sitemap directive");
+  }
+  return { url: robotsUrl, sitemap: expectedSitemap, allowsPublicCrawling: true };
+}
+
 async function mapWithConcurrency(items, limit, worker) {
   const results = new Array(items.length);
   let next = 0;
@@ -343,7 +435,9 @@ export async function verifySite({
   delayMs = 5000,
   wait,
   verifyAssets = true,
-  assetConcurrency = 6
+  assetConcurrency = 6,
+  verifySeo = true,
+  verifySitemapPages = true
 } = {}) {
   const counts = getInventoryCounts(projects);
   const routes = [
@@ -361,11 +455,22 @@ export async function verifySite({
   ];
 
   const assetCache = new Map();
-  const results = await Promise.all(routes.map((route) => checkPublishedRoute(
+  const routeResults = Promise.all(routes.map((route) => checkPublishedRoute(
     new URL(route, baseUrl).toString(),
     { counts, fetchImpl, attempts, delayMs, verifyAssets, assetConcurrency, assetCache, ...(wait ? { wait } : {}) }
   )));
+  const seoResults = verifySeo
+    ? Promise.all([
+        checkPublishedSitemap({ baseUrl, fetchImpl, verifyPages: verifySitemapPages, concurrency: assetConcurrency }),
+        checkPublishedRobots({ baseUrl, fetchImpl })
+      ])
+    : Promise.resolve(null);
+  const [results, seo] = await Promise.all([routeResults, seoResults]);
 
+  if (seo) {
+    console.log("PASS sitemap.xml · " + seo[0].count + " canonical locations · " + seo[0].checkedPages + " published HTML pages checked");
+    console.log("PASS robots.txt · public crawling allowed · canonical sitemap declared");
+  }
   for (const result of results) {
     console.log("PASS " + result.path + " · HTTP " + result.status + " · " + result.checks.length + " assertions · " + result.assets.length + " first-party assets");
   }
