@@ -29,11 +29,11 @@ export function validatePublishedPage(url, html, counts) {
   checks.push("HTML doctype");
   requireText("<html lang=");
 
-  const corporateRoutes = new Set(["/", "/index.html", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html"]);
+  const corporateRoutes = new Set(["/", "/index.html", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/engineering-status.html"]);
   if (corporateRoutes.has(pathname)) {
     requireText("<title>");
     requireText("assets/veyrost-corporate.css?v=20261202-mobilefix1");
-    requireText("assets/veyrost-site.js?v=20261202-mobilefix1");
+    requireText("assets/veyrost-site.js?v=20261202-status-i18n1");
     requireText('<meta name="description"');
     requireText('id="menu-toggle"');
     requireText('id="mobile-nav"');
@@ -71,6 +71,12 @@ export function validatePublishedPage(url, html, counts) {
     requireText('href="https://github.com/Khayom1"');
   } else if (pathname === "/research.html" || pathname === "/contact.html") {
     requireText("<main");
+  } else if (pathname === "/engineering-status.html") {
+    requireText("ENGINEERING STATUS / TRANSPARENCY");
+    requireText("SOURCE EVIDENCE");
+    requireText("121 of 127 criteria implemented.");
+    requireText("Audit date: 2 December 2026. Failed source criteria: 0. Pending: 6.");
+    requireText("0/3 — planning, audit and guarded implementation agents are not yet present in the repository.");
   } else if (pathname === "/spatial.html") {
     requireText("DEVICE CHECK");
     requireText("DEVICE READINESS");
@@ -292,7 +298,7 @@ async function checkPublishedSitemapOnce({
   const paths = new Set(urls.map((url) => url.pathname));
   const required = [
     "/", "/projects.html", "/studio.html", "/company.html", "/research.html",
-    "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"
+    "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"
   ];
   const missing = required.filter((path) => !paths.has(path));
   if (missing.length) throw new Error("Sitemap is missing required routes: " + missing.join(", "));
@@ -500,6 +506,7 @@ export async function verifySite({
     "/company.html",
     "/research.html",
     "/contact.html",
+    "/engineering-status.html",
     "/aura-lab.html",
     "/spatial.html",
     "/3d/",
