@@ -4,11 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Промпт «Адвокат дьявола»: как заставить ИИ критиковать себя для лучших решений — VEYROST Lab</title>
-<meta name="description" content="Протестированный трёхшаговый промпт, который заставляет ИИ дать рекомендацию, атаковать её с позиции адвоката дьявола и затем синтезировать сбалансированное решение. Проверено на бизнес-задаче.">
+<meta name="description" content="Трёхшаговый шаблон промпта для подготовки рекомендации, проверки её допущений и сбалансированного вывода. Архивный пример не подтверждает правильность ценового решения.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html">
 <link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html">
 <link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html">
+<link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-tg.html">
 <link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html">
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 780px; margin: 0 auto; padding: 24px; line-height: 1.7; color: #1a1a2e; background: #fafafa; }
@@ -21,15 +22,15 @@
   .back { display: inline-block; margin-bottom: 16px; color: #2563eb; text-decoration: none; font-weight: 600; }
   .other { display: inline-block; margin-top: 40px; padding: 10px 18px; background: #2563eb; color: #fff; border-radius: 8px; text-decoration: none; }
   footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 0.85rem; }
-</style>
+ .article-language-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:40px}.article-language-links a{display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none;font-weight:600}.evidence-note{margin-top:36px;padding:18px 20px;border-left:4px solid #64748b;background:#f1f5f9;border-radius:0 10px 10px 0}.evidence-note h2{margin-top:0}.evidence-note p:last-child{margin-bottom:0}</style>
 <meta property="og:title" content="Промпт «Адвокат дьявола»: как заставить ИИ критиковать себя для лучших решений — VEYROST Lab">
-<meta property="og:description" content="Протестированный трёхшаговый промпт, который заставляет ИИ дать рекомендацию, атаковать её с позиции адвоката дьявола и затем синтезировать сбалансированное решение. Проверено на бизнес-задаче.">
+<meta property="og:description" content="Трёхшаговый шаблон промпта для подготовки рекомендации, проверки её допущений и сбалансированного вывода. Архивный пример не подтверждает правильность ценового решения.">
 <meta property="og:url" content="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="VEYROST">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Промпт «Адвокат дьявола»: как заставить ИИ критиковать себя для лучших решений — VEYROST Lab">
-<meta name="twitter:description" content="Протестированный трёхшаговый промпт, который заставляет ИИ дать рекомендацию, атаковать её с позиции адвоката дьявола и затем синтезировать сбалансированное решение. Проверено на бизнес-задаче.">
+<meta name="twitter:description" content="Трёхшаговый шаблон промпта для подготовки рекомендации, проверки её допущений и сбалансированного вывода. Архивный пример не подтверждает правильность ценового решения.">
 <meta property="og:image" content="https://veyrost.is-a.dev/posts/banner-devils-advocate-prompt-ai-self-critique.jpg">
 <meta property="og:image:alt" content="Промпт «Адвокат дьявола»: как заставить ИИ критиковать себя для лучших решений">
 <meta property="og:image:type" content="image/jpeg">
@@ -45,9 +46,10 @@
     "@id": "https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html"
   },
   "headline": "Промпт «Адвокат дьявола»: как заставить ИИ критиковать себя для лучших решений",
-  "description": "Протестированный трёхшаговый промпт, который заставляет ИИ дать рекомендацию, атаковать её с позиции адвоката дьявола и затем синтезировать сбалансированное решение. Проверено на бизнес-задаче.",
+  "description": "Трёхшаговый шаблон промпта для подготовки рекомендации, проверки её допущений и сбалансированного вывода. Архивный пример не подтверждает правильность ценового решения.",
   "image": "https://veyrost.is-a.dev/posts/banner-devils-advocate-prompt-ai-self-critique.jpg",
   "datePublished": "2026-10-07",
+  "dateModified": "2026-12-02",
   "inLanguage": "ru",
   "author": {
     "@type": "Organization",
@@ -66,7 +68,7 @@
 <a class="back" href="/index.html">← На главную</a>
 <img class="banner" src="../posts/banner-devils-advocate-prompt-ai-self-critique.jpg" alt="Промпт «Адвокат дьявола»: как заставить ИИ критиковать себя для лучших решений">
 <h1>Промпт «Адвокат дьявола»: как заставить ИИ критиковать себя для лучших решений</h1>
-<p class="meta">✓ Проверено и опубликовано: 2026-10-07 · VEYROST AI Lab</p>
+<p class="meta">Опубликовано: 2026-10-07 · VEYROST AI Lab</p>
 <article>
 <p>ИИ-модели по своей природе уверены в себе. Попросите дать бизнес-рекомендацию — и получите чёткий ответ с тремя обоснованиями, без колебаний и оговорок. Но эта уверенность часто скрывает допущения, логические пробелы и предвзятость. Что, если заставить ИИ поспорить с самим собой, прежде чем вынести окончательный вердикт?</p>
 
@@ -121,8 +123,8 @@ Step 3: As a neutral, expert advisor, synthesize the original recommendation and
 <p>Вы можете адаптировать промпт, меняя бизнес-задачу и персоны. Например, для программирования: попросите ИИ написать функцию, затем раскритиковать её на предмет граничных случаев, затем переписать. Принцип тот же: сгенерируй, атакуй, синтезируй.</p>
 
 <p>Попробуйте. В следующий раз, когда нужно надёжное решение, не просто спрашивайте — заставьте ИИ поспорить с самим собой.</p>
-</article>
-<a class="other" href="../posts/devils-advocate-prompt-ai-self-critique-en.html">English version</a>
+<aside class="evidence-note" role="note"><h2>Доказательства и ограничения</h2><p>В архиве не сохранены поставщик, название и версия модели, параметры sampling, число повторных запусков, шкала оценки и полные исходные ответы. Гибридная модель оплаты и предложенный множитель выкупа 3–4 годовых подписок — результаты одного иллюстративного сценария, а не проверенное исследование рынка, данные о готовности клиентов платить или ценовая рекомендация.</p><p>Перед применением ценового предложения проверьте себестоимость, мнение клиентов, предложения конкурентов, условия лицензирования и готовность платить. Для воспроизводимого сравнения моделей нужны документированные настройки, несколько запусков и полные ответы.</p></aside></article>
+<nav class="article-language-links" aria-label="Языки статьи"><a href="../posts/devils-advocate-prompt-ai-self-critique-en.html">English version</a><a href="../posts/devils-advocate-prompt-ai-self-critique-tg.html">Тоҷикӣ</a></nav>
 <footer>© VEYROST — Independent AI Technology Project by Khayom Abdurahmonov</footer>
 </body>
 </html>
