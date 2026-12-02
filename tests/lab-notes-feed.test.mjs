@@ -57,3 +57,30 @@ test("feed endpoints remain outside the HTML sitemap while staying discoverable"
     assert.ok(!sitemap.includes(ORIGIN + "/" + file), file + " is a syndication endpoint, not an indexable HTML route");
   }
 });
+
+test("every Lab Note article advertises and visibly links to its locale-specific Atom feed", async () => {
+  const feedByLocale = {
+    en: { file: "feed.xml", language: "en", title: "VEYROST Lab Notes", aria: "Lab Notes subscription", label: "Subscribe to VEYROST Lab Notes (Atom)" },
+    ru: { file: "feed-ru.xml", language: "ru", title: "Заметки лаборатории VEYROST", aria: "Подписка на заметки", label: "Подписаться на ленту заметок VEYROST (Atom)" },
+    tj: { file: "feed-tg.xml", language: "tg", title: "Қайдҳои лабораторияи VEYROST", aria: "Обуна ба қайдҳои лаборатория", label: "Обуна ба лентаи қайдҳои VEYROST (Atom)" }
+  };
+
+  for (const group of ARTICLE_LANGUAGE_GROUPS) {
+    for (const [locale, route] of Object.entries(group)) {
+      const config = feedByLocale[locale];
+      assert.ok(config, route + ": supported feed locale");
+      const html = await readFile(resolve(ROOT, route.replace(/^\\/+/, "")), "utf8");
+      const head = html.match(/<head\\b[^>]*>[\\s\\S]*?<\\/head\\s*>/i)?.[0] || "";
+      const discoveryLinks = [...head.matchAll(/<link\\b[^>]*type=["']application\\/atom\\+xml["'][^>]*>/gi)];
+      assert.equal(discoveryLinks.length, 1, route + ": exactly one Atom autodiscovery link");
+      const expectedHead = '<link rel="alternate" type="application/atom+xml" title="' + escapeXml(config.title) + '" href="' + ORIGIN + "/" + config.file + '">';
+      assert.ok(head.includes(expectedHead), route + ": matching Atom autodiscovery target");
+
+      const feedNavs = [...html.matchAll(/<nav class="article-language-links article-feed-subscribe" aria-label="([^"]+)">([\\s\\S]*?)<\\/nav>/g)];
+      assert.equal(feedNavs.length, 1, route + ": exactly one visible subscription action");
+      assert.equal(feedNavs[0][1], config.aria, route + ": localized accessible label");
+      const expectedAnchor = '<a href="../' + config.file + '" rel="alternate" type="application/atom+xml" hreflang="' + config.language + '">' + config.label + "</a>";
+      assert.ok(feedNavs[0][2].includes(expectedAnchor), route + ": matching visible locale feed link");
+    }
+  }
+});
