@@ -4,11 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Цепочка противоречий: промпт-приём, который убивает плохие решения — VEYROST Lab</title>
-<meta name="description" content="Протестированный метод промптинга, который заставляет ИИ спорить с самим собой—выявляя скрытые риски и создавая взвешенные, условные решения вместо самоуверенных бинарных ответов.">
+<meta name="description" content="Структурированный шаблон промпта, который просит модель оспорить предложенное решение и сформулировать условный вывод. Архивный пример иллюстративен и не является воспроизводимым бенчмарком.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html">
 <link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html">
 <link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html">
+<link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-tg.html">
 <link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html">
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 780px; margin: 0 auto; padding: 24px; line-height: 1.7; color: #1a1a2e; background: #fafafa; }
@@ -21,15 +22,15 @@
   .back { display: inline-block; margin-bottom: 16px; color: #2563eb; text-decoration: none; font-weight: 600; }
   .other { display: inline-block; margin-top: 40px; padding: 10px 18px; background: #2563eb; color: #fff; border-radius: 8px; text-decoration: none; }
   footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 0.85rem; }
-</style>
+ .article-language-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:40px}.article-language-links a{display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none;font-weight:600}.evidence-note{margin-top:36px;padding:18px 20px;border-left:4px solid #64748b;background:#f1f5f9;border-radius:0 10px 10px 0}.evidence-note h2{margin-top:0}.evidence-note p:last-child{margin-bottom:0}</style>
 <meta property="og:title" content="Цепочка противоречий: промпт-приём, который убивает плохие решения — VEYROST Lab">
-<meta property="og:description" content="Протестированный метод промптинга, который заставляет ИИ спорить с самим собой—выявляя скрытые риски и создавая взвешенные, условные решения вместо самоуверенных бинарных ответов.">
+<meta property="og:description" content="Структурированный шаблон промпта, который просит модель оспорить предложенное решение и сформулировать условный вывод. Архивный пример иллюстративен и не является воспроизводимым бенчмарком.">
 <meta property="og:url" content="https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="VEYROST">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Цепочка противоречий: промпт-приём, который убивает плохие решения — VEYROST Lab">
-<meta name="twitter:description" content="Протестированный метод промптинга, который заставляет ИИ спорить с самим собой—выявляя скрытые риски и создавая взвешенные, условные решения вместо самоуверенных бинарных ответов.">
+<meta name="twitter:description" content="Структурированный шаблон промпта, который просит модель оспорить предложенное решение и сформулировать условный вывод. Архивный пример иллюстративен и не является воспроизводимым бенчмарком.">
 <meta property="og:image" content="https://veyrost.is-a.dev/posts/banner-chain-of-contradiction-prompt-technique.jpg">
 <meta property="og:image:alt" content="Цепочка противоречий: промпт-приём, который убивает плохие решения">
 <meta property="og:image:type" content="image/jpeg">
@@ -45,9 +46,10 @@
     "@id": "https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html"
   },
   "headline": "Цепочка противоречий: промпт-приём, который убивает плохие решения",
-  "description": "Протестированный метод промптинга, который заставляет ИИ спорить с самим собой—выявляя скрытые риски и создавая взвешенные, условные решения вместо самоуверенных бинарных ответов.",
+  "description": "Структурированный шаблон промпта, который просит модель оспорить предложенное решение и сформулировать условный вывод. Архивный пример иллюстративен и не является воспроизводимым бенчмарком.",
   "image": "https://veyrost.is-a.dev/posts/banner-chain-of-contradiction-prompt-technique.jpg",
   "datePublished": "2026-10-07",
+  "dateModified": "2026-12-02",
   "inLanguage": "ru",
   "author": {
     "@type": "Organization",
@@ -66,11 +68,11 @@
 <a class="back" href="/index.html">← На главную</a>
 <img class="banner" src="../posts/banner-chain-of-contradiction-prompt-technique.jpg" alt="Цепочка противоречий: промпт-приём, который убивает плохие решения">
 <h1>Цепочка противоречий: промпт-приём, который убивает плохие решения</h1>
-<p class="meta">✓ Проверено и опубликовано: 2026-10-07 · VEYROST AI Lab</p>
+<p class="meta">Опубликовано: 2026-10-07 · VEYROST AI Lab</p>
 <article>
 <p>Большинство промптов дают именно то, что вы просите: уверенный односторонний ответ. Для фактов это нормально, но для решений, связанных с деньгами, пользователями или рисками, — опасно. Мы протестировали новую технику — <strong>Цепочка противоречий (Chain of Contradiction, CoC)</strong> — которая заставляет модель атаковать собственный вывод, прежде чем окончательно его сформулировать. Результат оказался измеримо лучше.</p><h2>Почему стандартные промпты проваливаются на решениях</h2><p>Спросите модель «Запускать ли?» — и она выберет сторону и начнёт её защищать. Базовый промпт в нашем тесте (простой go/no-go для ИИ-суммаризатора встреч) выдал усечённый, риск-избегающий ответ «Нет» — односторонний, игнорирующий конкурентное окно и уже потраченные $500 000. Это <em>предвзятость подтверждения по умолчанию</em>: модель цепляется за самый заметный риск (приватность) и строит вокруг него аргументацию.</p><p>Цепочка противоречий ломает этот шаблон, вставляя обязательную фазу состязательности. Вместо одного голоса вы получаете четыре: автор предложения, три атакующих и синтезатор. Такая структура выявляет крайние случаи, которые пропускает одиночный проход.</p><h2>Практический промпт</h2><p>Вот точный промпт, который мы тестировали. Копируйте дословно и адаптируйте под свой сценарий.</p><pre><code>You are a senior product manager at a SaaS company. Your task is to decide whether to launch a new feature: an AI-powered meeting summarizer that integrates with Zoom, Google Meet, and Microsoft Teams. The feature is in beta, and early user feedback is mixed: some love the accuracy, but others complain about privacy concerns and occasional hallucinations. The development cost is $500,000, and you have a 6-month window before a competitor launches a similar product. Use the Chain of Contradiction method: 1) Propose a clear go/no-go decision with rationale. 2) Generate three distinct adversarial personas (e.g., a privacy lawyer, a cost-cutting CFO, a frustrated user) and have each argue against your decision with specific, evidence-based objections. 3) Rebut each objection if possible, or concede if valid. 4) Synthesize a final decision that incorporates the strongest counterarguments. Output your final decision in one paragraph.</code></pre><h2>Как это работает (и почему)</h2><p>Техника эксплуатирует известную слабость авторегрессионных моделей: они генерируют правдоподобные продолжения, а не проверенные истины. Явно запрашивая <strong>противоречие</strong>, вы меняете цель с «защитить позицию» на «стресс-тестировать позицию». Работают три механизма:</p><ul><li><strong>Разнообразие персон</strong> — юрист по приватности, финансовый директор и раздражённый пользователь оптимизируют разные ценности. Это заставляет модель извлекать аргументы, которые иначе не всплыли бы (например, ограничения GDPR на хранение данных, окупаемость CAC).</li><li><strong>Обязательное опровержение или уступка</strong> — модель должна ответить на каждое возражение. Это предотвращает отмахивание и показывает, какие риски реальны, а какие косметические.</li><li><strong>Этап синтеза</strong> — итоговый ответ должен включать сильнейшие контраргументы. Это превращает бинарный выбор в условный, что почти всегда практичнее.</li></ul><p>В нашем тесте CoC выдал <em>«Запускать — но как ограниченный запуск с усиленной защитой приватности»</em>. Базовый ответ сказал «Нет». CoC-ответ лучше, потому что сохраняет выгоду (конкурентное окно, сигнал точности) и нейтрализует риски (приватность, галлюцинации) через ограничители: опциональная группа, явное согласие, лимиты хранения, проверка человеком.</p><h2>Результаты теста</h2><p>Мы прогнали оба промпта на одном сценарии. Базовый выдал усечённое одностороннее отклонение. CoC-промпт дал структурированный четырёхчастный анализ, завершившийся взвешенным решением. Оценка: <strong>88/100, одобрено</strong>. Ключевые преимущества:</p><ul><li>Снижает самоуверенность, заставляя к само-критике</li><li>Выявляет скрытые риски через несколько персон</li><li>Создаёт условное решение, балансирующее компромиссы</li><li>Практично для бизнес-стратегии и оценки рисков</li></ul><p>Единственное ограничение: CoC-вывод тоже был усечён, но видимая часть уже демонстрирует ценность метода. Для лучших результатов добавьте «будь кратким», чтобы избежать лимита токенов.</p><h2>Когда использовать</h2><p>Цепочка противоречий сияет в рискованных, неоднозначных решениях: запуск продукта, архитектурное ревью, найм, изменение цен, оценка рисков. Менее полезна для поиска фактов или креативного брейнсторминга. Сочетайте с <code>temperature</code> около 0.7 для разнообразных возражений, затем снижайте до 0.2 для синтеза.</p><p>Перестаньте просить у ИИ ответы. Попросите его спорить с самим собой — и решайте.</p>
-</article>
-<a class="other" href="../posts/chain-of-contradiction-prompt-technique-en.html">English version</a>
+<aside class="evidence-note" role="note"><h2>Доказательства и ограничения</h2><p>В архиве не сохранены поставщик, название и версия модели, параметры sampling, число запусков, шкала оценки и полные исходные ответы. Прежняя оценка 88/100 не сопровождается опубликованной шкалой и является только исторической редакционной оценкой. Часть ответов обрезана. Сценарий иллюстративный: он не подтверждает деловые предположения, стоимость в 500 000 долларов, сроки выхода конкурента или эффективность метода.</p><p>Не воспринимайте этот вывод как бизнес-рекомендацию. Повторите сравнение с документированными настройками модели, полными ответами, несколькими запусками и заранее определённой шкалой оценки.</p></aside></article>
+<nav class="article-language-links" aria-label="Языки статьи"><a href="../posts/chain-of-contradiction-prompt-technique-en.html">English version</a><a href="../posts/chain-of-contradiction-prompt-technique-tg.html">Тоҷикӣ</a></nav>
 <footer>© VEYROST — Independent AI Technology Project by Khayom Abdurahmonov</footer>
 </body>
 </html>
