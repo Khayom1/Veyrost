@@ -66,3 +66,11 @@ test("standalone 3D documentation no longer describes Spatial Lab as an iframe e
   assert.match(threeDReadme, /optional message bridge remains available for other hosts/);
   assert.doesNotMatch(threeDReadme, /separate iframe renderer rather than sharing the Spatial Lab canvas/);
 });
+
+test("full regression evidence is owned by site validation, not specialist AURA checks", () => {
+  const siteWorkflow = fs.readFileSync(".github/workflows/site-validation.yml", "utf8");
+  const auraWorkflow = fs.readFileSync(".github/workflows/aura-engine-tests.yml", "utf8");
+  assert.match(siteWorkflow, /node --test tests\\/\\*\\.test\\.cjs tests\\/\\*\\.test\\.mjs/);
+  assert.doesNotMatch(auraWorkflow, /node --test tests\\/\\*\\.test\\.cjs tests\\/\\*\\.test\\.mjs/);
+  assert.match(auraWorkflow, /tests\\/aura-engine\\.test\\.cjs/);
+});
