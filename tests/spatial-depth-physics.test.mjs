@@ -149,3 +149,32 @@ test("dense anchored contact chain resolves all movable panels in one frame", as
     }
   }
 });
+
+test("extreme finite positive masses keep collision positions and velocities finite", async () => {
+  const DepthPhysicsWorld = await loadDepthWorld();
+  const cases = [
+    { massA: Number.MIN_VALUE, massB: 1 },
+    { massA: 1e-308, massB: 1e-308 }
+  ];
+
+  for (const [index, pair] of cases.entries()) {
+    const world = new DepthPhysicsWorld({ restitution: 0, friction: 0 });
+    const a = world.add({
+      id: "extreme-mass-a-" + index,
+      x: 0, y: 0, z: 0, width: 2, height: 2, depth: 0.4,
+      mass: pair.massA, velocityZ: 1
+    });
+    const b = world.add({
+      id: "extreme-mass-b-" + index,
+      x: 0, y: 0, z: 0.1, width: 2, height: 2, depth: 0.4,
+      mass: pair.massB, velocityZ: -1
+    });
+
+    assert.equal(world.step(1 / 60), 1);
+    for (const body of [a, b]) {
+      assert.ok(Number.isFinite(body.z), body.id + " position must remain finite");
+      assert.ok(Number.isFinite(body.velocityZ), body.id + " velocity must remain finite");
+    }
+    assert.ok(Math.abs(a.z - b.z) >= 0.399, "extreme-mass contact must resolve the overlap");
+  }
+});

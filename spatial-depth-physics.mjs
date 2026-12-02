@@ -116,21 +116,35 @@ export class DepthPhysicsWorld {
   }
 
   _resolve(a, b, penetration) {
-    const invA = a.anchored ? 0 : 1 / a.mass;
-    const invB = b.anchored ? 0 : 1 / b.mass;
-    const inverseTotal = invA + invB;
-    if (!inverseTotal) return false;
+    const movableA = !a.anchored;
+    const movableB = !b.anchored;
+    if (!movableA && !movableB) return false;
 
+    // Normalize inverse-mass weights by the smallest movable mass. Directly
+    // summing 1 / mass can overflow for valid finite positive masses, while
+    // multiplying a zero correction by an infinite inverse mass can poison
+    // body positions and velocities with NaN.
+    const referenceMass = Math.min(
+      movableA ? a.mass : Infinity,
+      movableB ? b.mass : Infinity
+    );
+    const weightA = movableA ? referenceMass / a.mass : 0;
+    const weightB = movableB ? referenceMass / b.mass : 0;
+    const weightTotal = weightA + weightB;
+    if (!Number.isFinite(weightTotal) || weightTotal <= 0) return false;
+
+    const shareA = weightA / weightTotal;
+    const shareB = weightB / weightTotal;
     const direction = a.z <= b.z ? 1 : -1;
-    const correction = Math.max(0, penetration - 0.0005) / inverseTotal;
-    if (invA) a.z -= direction * correction * invA;
-    if (invB) b.z += direction * correction * invB;
+    const correction = Math.max(0, penetration - 0.0005);
+    if (shareA) a.z -= direction * correction * shareA;
+    if (shareB) b.z += direction * correction * shareB;
 
     const relative = (b.velocityZ - a.velocityZ) * direction;
     if (relative < 0) {
-      const impulse = -(1 + this.restitution) * relative / inverseTotal;
-      if (invA) a.velocityZ -= impulse * invA * direction;
-      if (invB) b.velocityZ += impulse * invB * direction;
+      const impulseScale = -(1 + this.restitution) * relative;
+      if (shareA) a.velocityZ -= impulseScale * shareA * direction;
+      if (shareB) b.velocityZ += impulseScale * shareB * direction;
     }
     return true;
   }
