@@ -38,7 +38,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository / branch:** `Khayom1/Veyrost` / `main` only
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T11:11:05Z
-- **Status:** planned
+- **Status:** in_progress
 - **Selected mode:** BUG FIXES
 - **Starting main HEAD:** `d07d6e571b0a93f7b2c87eb52a27e6685e392935`
 - **Objective:** Fix reproducible defects in non-owned AURA input handling and the article generator's localized counterpart links; revalidate carried SEO/deployment findings against current source, CI and live routes.
@@ -51,7 +51,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Ownership check:** Deep Builder run 17 reserves the 3D dialogue/scene/service-crew integration files and explicitly leaves AURA input outside its current scope. Global Growth run 3 owns Research/Lab Notes, `sitemap.xml`, `scripts/seo-integrity.mjs`, localized article content and related SEO tests; these files will not be edited. No active entry reserves the four implementation/test files above.
 - **PR audit:** PR #11 is a draft, 67 commits ahead / 1,024 behind at the latest comparison, diverged, with no reviews or review threads and no head checks. It remains useful-but-blocked/stale due to divergence and Spatial Lab/Matter/service-crew overlap; leave open and unmerged.
 - **Starting validation evidence:** main `d07d6e571b0a93f7b2c87eb52a27e6685e392935` has Pages deployment success; site validation failed only on the Growth-owned Lab Note evidence-disclosure assertion while the SEO integrity step passed (23 sitemap pages, 14 localized pages, 12/12 BlogPosting entries). A subsequent Growth commit is under validation.
-- **Next actions:** implement only confirmed non-overlapping defects; run the focused Node/Python tests and exact-main CI; re-fetch main before every source and shared-file write; finish BUGS.md and handoff with exact SHAs and workflow evidence.
+- **Revalidated findings:** SEO-001 now passes the current SEO integrity audit (23 sitemap pages, 14 localized pages, 12/12 BlogPosting entries; workflow 46869130923). DEPLOY-001 was not reproducible after the live Research page showed the current three-locale Lab Notes and evidence/limitations disclosure; likely stale reader snapshot. A temporary I18N-001 regression was confirmed on c8da6674 (four new Lab Note descriptions absent from RU/TJ dictionaries) and fixed by Growth commit fac3da8b; current site validation passed. Deep Builder run 17's 3D workflow passed on d35e6a04, but site validation still exits 1 because `scripts/project-status.mjs` reports missing source evidence CREW-06 and incomplete service-crew criteria; those files are owned by Deep Builder and remain untouched.
 
 
 ### VEYROST Deep Builder — run 17 (a879326d-dda4-832d-86d4-29bbc79d7140)
