@@ -22,7 +22,7 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-Current confirmed outstanding findings on main 968214126bb4722408bf224b1c63b48c9ff65268:
+Current confirmed outstanding findings on main f5641fd4c39df78450c7093fc1844b88a86474b1:
 
 - **I18N-009 — BLOCKED / critical:** `assets/veyrost-i18n.js` was replaced with a 55-byte placeholder comment, removing the named `dictionaries` export and all EN/RU/TJ locale data. Site Validation and AURA regressions cascade across the repository. Deep Builder Run 20 actively owns this file.
 - **I18N-008 — BLOCKED:** the homepage Open-Source Help section (05) still has no RU/TJ dictionary entries. The recent test-only change added expected keys but did not add translations; after I18N-009 is restored, revalidate this separately.
