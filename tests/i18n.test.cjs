@@ -8,8 +8,8 @@ const dictionaries = new Function(source.replace(
   "export const dictionaries = { en, ru, tj };",
   "return { en, ru, tj };"
 ))();
-const pages = ["index.html","projects.html","company.html","contact.html","research.html","studio.html"];
-const ignored = new Set(["VEYROST","EN","RU","TJ","01","02","03","04","05","06","07","19","TG","GH","AI","CV","NET","QA","DATA","LAB","V"]);
+const pages = ["index.html","projects.html","company.html","contact.html","research.html","studio.html","engineering-status.html"];
+const ignored = new Set(["VEYROST","EN","RU","TJ","01","02","03","04","05","06","07","19","TG","GH","AI","CV","NET","QA","DATA","LAB","V","node scripts/project-status.mjs"]);
 const projectDataSource = fs.readFileSync("assets/projects-data.js", "utf8");
 const { projects: projectRecords } = new Function(projectDataSource
   .replace("export const projects =", "const projects =")
@@ -44,7 +44,7 @@ test("every visible static page text has Russian and Tajik translations", () => 
     const html = fs.readFileSync(page, "utf8");
     for (const [, raw] of visibleText(html).map(x => [null, x.slice(1,-1)])) {
       const text = decodeHtmlText(raw.replace(/\s+/g, " ").trim());
-      if (text.length < 2 || ignored.has(text) || invariantProjectText.has(text)) continue;
+      if (text.length < 2 || ignored.has(text) || invariantProjectText.has(text) || /^[\d\s./%+–-]+$/.test(text)) continue;
       for (const locale of ["ru","tj"]) {
         assert.ok(
           Object.hasOwn(dictionaries[locale], text) || Object.hasOwn(dictionaries.en, text),
@@ -80,7 +80,7 @@ test("every dynamic project card field is localized in Russian and Tajik", () =>
   }
 });
 
-test("all six pages expose all three locales and load the shared localization module", () => {
+test("all seven corporate pages expose all three locales and load the shared localization module", () => {
   for (const page of pages) {
     const html = fs.readFileSync(page, "utf8");
     for (const locale of ["en","ru","tj"]) assert.match(html, new RegExp(`data-lang="${locale}"`));
@@ -103,7 +103,8 @@ test("search controls, document metadata and accessibility labels are localized"
       "Company and engineering model · VEYROST",
       "Contact · VEYROST",
       "Research and engineering domains · VEYROST",
-      "Configurable engineering workspace · VEYROST"
+      "Configurable engineering workspace · VEYROST",
+      "Engineering status · VEYROST"
     ]) assert.ok(Object.hasOwn(dictionaries[locale], value), `${locale}: missing page title "${value}"`);
   }
 });
@@ -165,4 +166,32 @@ test("language switchers are named groups with explicit toggle states on every p
   }
   const site = await fs.promises.readFile("assets/veyrost-site.js", "utf8");
   assert.match(site, /setAttribute\("aria-pressed",String\(active\)\)/);
+});
+
+
+test("document title, description, Open Graph and Twitter metadata are localized from their original values", () => {
+  const site = fs.readFileSync("assets/veyrost-site.js", "utf8");
+  for (const selector of [
+    'meta[name="description"]',
+    'meta[property="og:title"]',
+    'meta[property="og:description"]',
+    'meta[name="twitter:title"]',
+    'meta[name="twitter:description"]'
+  ]) assert.ok(site.includes(selector), "missing metadata localization selector: " + selector);
+
+  for (const page of pages) {
+    const html = fs.readFileSync(page, "utf8");
+    const values = [
+      html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim(),
+      html.match(/<meta name="description" content="([^"]+)"/i)?.[1],
+      html.match(/<meta property="og:title" content="([^"]+)"/i)?.[1],
+      html.match(/<meta property="og:description" content="([^"]+)"/i)?.[1],
+      html.match(/<meta name="twitter:title" content="([^"]+)"/i)?.[1],
+      html.match(/<meta name="twitter:description" content="([^"]+)"/i)?.[1]
+    ].filter(Boolean);
+    for (const value of values) for (const locale of ["ru", "tj"]) {
+      assert.ok(Object.hasOwn(dictionaries[locale], value) || Object.hasOwn(dictionaries.en, value),
+        page + ": missing " + locale + " metadata translation for \"" + value + "\"");
+    }
+  }
 });

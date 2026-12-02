@@ -42,7 +42,7 @@ document.addEventListener("click",event=>{
   closeMobileMenu();
 });
 // Complete site localization: translate every rendered text node, not only navigation labels.
-import { dictionaries } from "./veyrost-i18n.js?v=20261202-inventory1";
+import { dictionaries } from "./veyrost-i18n.js?v=20261202-status-i18n1";
 import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
 import { applyMotionPreference, waitForMotion } from "./motion-preferences.mjs?v=20261202-mobilefix1";
 
@@ -103,11 +103,20 @@ function translateDocument(){
     if(!pageTitle.dataset.i18nSource)pageTitle.dataset.i18nSource=pageTitle.textContent;
     pageTitle.textContent=dict[pageTitle.dataset.i18nSource]??dictionaries.en[pageTitle.dataset.i18nSource]??pageTitle.dataset.i18nSource;
   }
-  const description=document.querySelector('meta[name="description"]');
-  if(description){
-    if(!description.dataset.i18nSource)description.dataset.i18nSource=description.content;
-    description.content=dict[description.dataset.i18nSource]??dictionaries.en[description.dataset.i18nSource]??description.dataset.i18nSource;
-  }
+  const metadataSelectors=[
+    'meta[name="description"]',
+    'meta[property="og:title"]',
+    'meta[property="og:description"]',
+    'meta[name="twitter:title"]',
+    'meta[name="twitter:description"]'
+  ];
+  metadataSelectors.forEach(selector=>{
+    $$(selector).forEach(meta=>{
+      if(!meta.dataset.i18nSource)meta.dataset.i18nSource=meta.content;
+      const source=meta.dataset.i18nSource;
+      meta.content=dict[source]??dictionaries.en[source]??source;
+    });
+  });
   document.documentElement.lang=language==="tj"?"tg":language;
   document.documentElement.dataset.language=language;
 }
