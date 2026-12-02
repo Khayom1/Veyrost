@@ -32,7 +32,10 @@ export function wireProgress(time, index) {
     throw new RangeError("wire index must be an integer from 0 through 6");
   }
   const start = 14 + index * 1.8;
-  return Math.max(0, Math.min(1, (time - start) / 1.1));
+  const progress = (time - start) / 1.1;
+  if (progress >= 1 - 1e-9) return 1;
+  if (progress <= 1e-9) return 0;
+  return Math.max(0, Math.min(1, progress));
 }
 
 export function createSequenceController(onChange = () => {}) {
