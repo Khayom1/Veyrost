@@ -3,6 +3,7 @@ import { advanceSpatialTime, clampSpatialDelta } from "./spatial-frame.mjs";
 import "./matter-engine.js";
 import { DepthPhysicsWorld } from "./spatial-depth-physics.mjs";
 import { createProtectedControlRegistry, PROTECTED_CONTROL_STATES } from "./protected-control.mjs";
+import { buildServiceEmbedUrl, isTrustedServiceBridgeMessage, SERVICE_BRIDGE_MESSAGES } from "./service-bridge.mjs";
 import {
   computeSpatialLayout,
   screenToWorld,
@@ -24,6 +25,17 @@ const COPY = {
     navLabel: "Keyboard navigation for Spatial Lab",
     nav: { home: "HOME", projects: "PROJECTS", aiSystems: "AI SYSTEMS", matter: "MATTER LAB", founder: "FOUNDER", contact: "CONTACT" },
     repair: "REPAIR MOUNT",
+    repairing: "MAINTENANCE IN PROGRESS",
+    repairDialogEyebrow: "PROTECTED CONTROL MAINTENANCE",
+    repairDialogTitle: "RESTORE THE SPATIAL INTERFACE",
+    repairClose: "CANCEL REPAIR",
+    repairDialogHint: "Two VEYROST technical robots will restore the detached protected controls. Closing now leaves them detached.",
+    repairComplete: "PROTECTED CONTROLS RESTORED",
+    repairCancelled: "REPAIR CANCELLED — CONTROLS REMAIN DETACHED",
+    repairFailed: "SERVICE SIMULATION FAILED — CONTROLS REMAIN DETACHED",
+    repairUnavailable: "SERVICE SIMULATION IS UNAVAILABLE",
+    repairFrameTitle: "VEYROST technical robot repair simulation",
+    repairButtonAria: "Start the technical robot repair sequence",
     depth: "PANEL DEPTH",
     depthHint: "Wheel or adjust to move the selected panel in depth.",
     status: "3D SPATIAL MODE ACTIVE",
@@ -49,6 +61,17 @@ const COPY = {
     navLabel: "Клавиатурная навигация по Spatial Lab",
     nav: { home: "ГЛАВНАЯ", projects: "ПРОЕКТЫ", aiSystems: "СИСТЕМЫ ИИ", matter: "MATTER LAB", founder: "ОСНОВАТЕЛЬ", contact: "КОНТАКТЫ" },
     repair: "ВОССТАНОВИТЬ КРЕПЛЕНИЕ",
+    repairing: "ИДЁТ ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ",
+    repairDialogEyebrow: "ОБСЛУЖИВАНИЕ ЗАЩИЩЁННЫХ ЭЛЕМЕНТОВ",
+    repairDialogTitle: "ВОССТАНОВИТЬ ПРОСТРАНСТВЕННЫЙ ИНТЕРФЕЙС",
+    repairClose: "ОТМЕНИТЬ РЕМОНТ",
+    repairDialogHint: "Два технических робота VEYROST восстановят отключённые защищённые элементы. При закрытии они останутся отключёнными.",
+    repairComplete: "ЗАЩИЩЁННЫЕ ЭЛЕМЕНТЫ ВОССТАНОВЛЕНЫ",
+    repairCancelled: "РЕМОНТ ОТМЕНЁН — ЭЛЕМЕНТЫ ОСТАЛИСЬ ОТКЛЮЧЁННЫМИ",
+    repairFailed: "СИМУЛЯЦИЯ СЕРВИСА НЕ УДАЛАСЬ — ЭЛЕМЕНТЫ ОСТАЛИСЬ ОТКЛЮЧЁННЫМИ",
+    repairUnavailable: "СИМУЛЯЦИЯ СЕРВИСА НЕДОСТУПНА",
+    repairFrameTitle: "Симуляция ремонта техническими роботами VEYROST",
+    repairButtonAria: "Запустить ремонт техническими роботами",
     depth: "ГЛУБИНА ПАНЕЛИ",
     depthHint: "Колесо мыши или ползунок меняют глубину выбранной панели.",
     status: "АКТИВЕН 3D-РЕЖИМ",
@@ -74,6 +97,17 @@ const COPY = {
     navLabel: "Навигатсия бо клавиатура дар Spatial Lab",
     nav: { home: "АСОСӢ", projects: "ЛОИҲАҲО", aiSystems: "СИСТЕМАҲОИ AI", matter: "MATTER LAB", founder: "МУАССИС", contact: "ТАМОС" },
     repair: "ПАЙВАСТКУНИРО БАРҚАРОР КУН",
+    repairing: "ТАЪМИРИ ТЕХНИКӢ ДАВОМ ДОРАД",
+    repairDialogEyebrow: "ХИЗМАТРАСОНИИ УНСУРҲОИ МУҲОФИЗАТШУДА",
+    repairDialogTitle: "ИНТЕРФЕЙСИ ФАЗОИРО БАРҚАРОР КУН",
+    repairClose: "ТАЪМИРРО ҚАТЪ КУН",
+    repairDialogHint: "Ду роботи техникии VEYROST унсурҳои ҷудошударо барқарор мекунанд. Агар ҳоло пӯшӣ, онҳо ҷудошуда мемонанд.",
+    repairComplete: "УНСУРҲОИ МУҲОФИЗАТШУДА БАРҚАРОР ШУДАНД",
+    repairCancelled: "ТАЪМИР ҚАТЪ ШУД — УНСУРҲО ҲАНӮЗ ҶУДОЯНД",
+    repairFailed: "СИМУЛЯТСИЯИ ХИЗМАТРАСОНӢ НОМУВАФФАҚ ШУД — УНСУРҲО ҶУДОЯНД",
+    repairUnavailable: "СИМУЛЯТСИЯИ ХИЗМАТРАСОНӢ ДАСТРАС НЕСТ",
+    repairFrameTitle: "Симулятсияи таъмир бо роботҳои техникии VEYROST",
+    repairButtonAria: "Оғози таъмир бо роботҳои техникӣ",
     depth: "ЧУҚУРИИ ПАНЕЛ",
     depthHint: "Бо чархи муш ё лағжонак чуқурии панели интихобшударо тағйир деҳ.",
     status: "ҲОЛАТИ ФАЗОИИ 3D ФАЪОЛ АСТ",
@@ -157,6 +191,17 @@ export class SpatialWorldController {
     this.protectedControls = createProtectedControlRegistry(this.protectedIds);
     this.protectedSockets = new Map();
     this.repairButton = null;
+    this.serviceDialog = this.document?.getElementById("service-repair-dialog") ?? null;
+    this.serviceFrame = this.document?.getElementById("service-repair-frame") ?? null;
+    this.serviceCloseButton = this.document?.getElementById("service-repair-close") ?? null;
+    this.serviceDialogStatus = this.document?.getElementById("service-repair-status") ?? null;
+    this.serviceSession = null;
+    this.servicePreviousFocus = null;
+    this.serviceInertState = new Map();
+    this._onServiceMessage = this._onServiceMessage.bind(this);
+    this._onServiceDialogKeydown = this._onServiceDialogKeydown.bind(this);
+    this._onServiceDialogFocusIn = this._onServiceDialogFocusIn.bind(this);
+    this._onServiceClose = this._onServiceClose.bind(this);
     this.depthControl = null;
     this.depthRange = null;
     this.depthValue = null;
@@ -236,6 +281,7 @@ export class SpatialWorldController {
     this._buildEnvironment();
     this._buildPanels();
     this._buildProtectedRepairControl();
+    this._bindServiceDialog();
     this._buildDepthControl();
     this._restoreLayout();
     this._buildCursor();
@@ -529,7 +575,7 @@ export class SpatialWorldController {
     button.type = "button";
     button.className = "spatial-repair-control";
     button.textContent = COPY[this.language]?.repair ?? COPY.en.repair;
-    button.setAttribute("aria-label", "Repair detached protected interface controls");
+    button.setAttribute("aria-label", COPY[this.language]?.repairButtonAria ?? COPY.en.repairButtonAria);
     Object.assign(button.style, {
       position: "absolute",
       right: "max(16px, env(safe-area-inset-right))",
@@ -547,11 +593,183 @@ export class SpatialWorldController {
       cursor: "pointer",
       touchAction: "manipulation"
     });
-    button.addEventListener("click", () => this.repairDetachedControls());
+    button.addEventListener("click", () => this.startProtectedRepair());
     this.mount.appendChild(button);
     this.repairButton = button;
   }
 
+
+  _bindServiceDialog() {
+    if (!this.serviceDialog || !this.serviceFrame || !this.serviceCloseButton) return false;
+    this.serviceDialog.hidden = true;
+    this.serviceDialog.setAttribute("aria-hidden", "true");
+    this.serviceCloseButton.addEventListener("click", this._onServiceClose);
+    this.serviceDialog.addEventListener("keydown", this._onServiceDialogKeydown);
+    this.document.addEventListener("focusin", this._onServiceDialogFocusIn);
+    return true;
+  }
+
+  _createServiceToken() {
+    const crypto = this.window.crypto;
+    if (typeof crypto?.randomUUID === "function") return crypto.randomUUID();
+    if (typeof crypto?.getRandomValues === "function") {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+    }
+    throw new Error("Secure service session tokens are unavailable.");
+  }
+
+  _setServiceBackgroundInert(inert) {
+    if (inert) {
+      this.serviceInertState.clear();
+      for (const child of this.document.body.children) {
+        if (child === this.serviceDialog || child.tagName === "SCRIPT") continue;
+        this.serviceInertState.set(child, child.inert === true);
+        child.inert = true;
+      }
+      return;
+    }
+    for (const [element, wasInert] of this.serviceInertState) {
+      if (element?.isConnected) element.inert = wasInert;
+    }
+    this.serviceInertState.clear();
+  }
+
+  _restoreServiceFocus() {
+    const previous = this.servicePreviousFocus;
+    this.servicePreviousFocus = null;
+    const target = previous?.isConnected && !previous.hidden && !previous.disabled
+      ? previous
+      : this.repairButton?.style.display !== "none" && !this.repairButton?.disabled
+        ? this.repairButton
+        : this.document.getElementById("simulation-toggle");
+    target?.focus?.();
+  }
+
+  _closeServiceDialog({ restoreFocus = true } = {}) {
+    this.window.removeEventListener("message", this._onServiceMessage);
+    this._setServiceBackgroundInert(false);
+    if (this.serviceFrame) this.serviceFrame.src = "about:blank";
+    if (this.serviceDialog) {
+      this.serviceDialog.hidden = true;
+      this.serviceDialog.setAttribute("aria-hidden", "true");
+    }
+    if (restoreFocus) this._restoreServiceFocus();
+    else this.servicePreviousFocus = null;
+  }
+
+  startProtectedRepair() {
+    if (!this.running || this.paused || this.maintenanceLock || !this._hasDetachedProtectedControl()) return false;
+    if (!this._bindServiceDialog()) {
+      this._emitStatus("service-unavailable");
+      return false;
+    }
+    let token;
+    let url;
+    const targetId = "protected-interface";
+    try {
+      token = this._createServiceToken();
+      url = buildServiceEmbedUrl(
+        new URL("3d/", this.window.location.href).href,
+        { embedded: true, token, targetId, language: this.language }
+      );
+    } catch (error) {
+      this._emitStatus("service-unavailable");
+      return false;
+    }
+    this.servicePreviousFocus = this.document.activeElement;
+    this.serviceSession = { token, targetId, origin: this.window.location.origin };
+    this.maintenanceLock = true;
+    this.repairButton.disabled = true;
+    this.repairButton.textContent = COPY[this.language]?.repairing ?? COPY.en.repairing;
+    this.serviceFrame.title = COPY[this.language]?.repairFrameTitle ?? COPY.en.repairFrameTitle;
+    this.serviceDialogStatus.textContent = COPY[this.language]?.repairDialogHint ?? COPY.en.repairDialogHint;
+    this.serviceDialog.hidden = false;
+    this.serviceDialog.setAttribute("aria-hidden", "false");
+    this._setServiceBackgroundInert(true);
+    this.window.addEventListener("message", this._onServiceMessage);
+    this.serviceFrame.src = url;
+    this.serviceCloseButton.focus();
+    this._emitStatus("maintenance-started");
+    return true;
+  }
+
+  _onServiceMessage(event) {
+    const session = this.serviceSession;
+    if (!session || !isTrustedServiceBridgeMessage(event, {
+      source: this.serviceFrame?.contentWindow,
+      origin: session.origin,
+      token: session.token,
+      targetId: session.targetId
+    })) return;
+    if (event.data.type === SERVICE_BRIDGE_MESSAGES.FAILED) {
+      this.cancelServiceRepair({ reason: "failed" });
+      return;
+    }
+    const repaired = this.repairDetachedControls();
+    if (!repaired || this._hasDetachedProtectedControl()) {
+      this.cancelServiceRepair({ reason: "failed" });
+      return;
+    }
+    this.serviceSession = null;
+    this.maintenanceLock = false;
+    if (this.repairButton) {
+      this.repairButton.disabled = false;
+      this.repairButton.style.display = "none";
+      this.repairButton.textContent = COPY[this.language]?.repair ?? COPY.en.repair;
+    }
+    if (this.serviceDialogStatus) {
+      this.serviceDialogStatus.textContent = COPY[this.language]?.repairComplete ?? COPY.en.repairComplete;
+    }
+    this._closeServiceDialog();
+    this._emitStatus("protected-interface-restored");
+  }
+
+  cancelServiceRepair({ reason = "cancelled", restoreFocus = true } = {}) {
+    if (!this.serviceSession && !this.maintenanceLock) return false;
+    this.serviceSession = null;
+    this.maintenanceLock = false;
+    if (this.repairButton) {
+      this.repairButton.disabled = false;
+      this.repairButton.textContent = COPY[this.language]?.repair ?? COPY.en.repair;
+      this.repairButton.style.display = this._hasDetachedProtectedControl() ? "block" : "none";
+    }
+    if (this.serviceDialogStatus) {
+      const key = reason === "failed" ? "repairFailed" : "repairCancelled";
+      this.serviceDialogStatus.textContent = COPY[this.language]?.[key] ?? COPY.en[key];
+    }
+    this._closeServiceDialog({ restoreFocus });
+    this._emitStatus(reason === "failed" ? "service-failed" : "service-cancelled");
+    return true;
+  }
+
+  _onServiceClose() {
+    this.cancelServiceRepair({ reason: "cancelled" });
+  }
+
+  _onServiceDialogKeydown(event) {
+    if (!this.serviceDialog || this.serviceDialog.hidden) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.cancelServiceRepair({ reason: "cancelled" });
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const active = this.document.activeElement;
+    if (event.shiftKey && active === this.serviceCloseButton) {
+      event.preventDefault();
+      this.serviceFrame?.focus();
+    } else if (!event.shiftKey && active === this.serviceFrame) {
+      event.preventDefault();
+      this.serviceCloseButton?.focus();
+    }
+  }
+
+  _onServiceDialogFocusIn(event) {
+    if (!this.serviceDialog || this.serviceDialog.hidden) return;
+    if (!this.serviceDialog.contains(event.target)) this.serviceCloseButton?.focus();
+  }
 
   _buildDepthControl() {
     const panel = this.document.createElement("section");
@@ -933,7 +1151,7 @@ export class SpatialWorldController {
   }
 
   _beginPress(x, y, source) {
-    if (!this.running || this.paused || this.activeDrag) return false;
+    if (!this.running || this.paused || this.maintenanceLock || this.activeDrag) return false;
     const overlay = this.document?.elementFromPoint?.(x, y)?.closest?.(".spatial-depth-control, .spatial-repair-control");
     if (overlay) return false;
     const id = this._raycastPanel(x, y);
@@ -1035,7 +1253,10 @@ export class SpatialWorldController {
 
   setPaused(paused) {
     this.paused = Boolean(paused);
-    if (this.paused) this.cancelActiveInteraction();
+    if (this.paused) {
+      this.cancelActiveInteraction();
+      this.cancelServiceRepair({ reason: "cancelled" });
+    }
   }
 
   cancelActiveInteraction() {
@@ -1155,7 +1376,19 @@ export class SpatialWorldController {
       simulationButton.textContent = this.paused ? copy.resume : copy.pause;
       simulationButton.setAttribute("aria-label", copy.pauseLabel);
     }
-    if (this.repairButton) this.repairButton.textContent = copy.repair;
+    if (this.repairButton) {
+      this.repairButton.textContent = this.maintenanceLock ? copy.repairing : copy.repair;
+      this.repairButton.setAttribute("aria-label", copy.repairButtonAria);
+    }
+    const setDialogText = (id, value) => {
+      const element = this.document.getElementById(id);
+      if (element) element.textContent = value;
+    };
+    setDialogText("service-repair-eyebrow", copy.repairDialogEyebrow);
+    setDialogText("service-repair-title", copy.repairDialogTitle);
+    if (this.serviceCloseButton) this.serviceCloseButton.textContent = copy.repairClose;
+    if (this.serviceFrame) this.serviceFrame.title = copy.repairFrameTitle;
+    if (this.serviceDialogStatus && this.serviceSession) this.serviceDialogStatus.textContent = copy.repairDialogHint;
     if (this.depthControl) {
       const title = this.depthControl.querySelector("div > span");
       const hint = this.depthControl.querySelector("div + div + div");
@@ -1224,6 +1457,7 @@ export class SpatialWorldController {
 
   resetLayout() {
     if (!this.physics) return;
+    this.cancelServiceRepair({ reason: "cancelled", restoreFocus: false });
     try { this.window.localStorage?.removeItem(this.storageKey); } catch (_) {}
     this.hasCustomLayout = false;
     this.physics.reset();
@@ -1244,6 +1478,10 @@ export class SpatialWorldController {
 
   destroy() {
     if (this.destroyed) return;
+    this.cancelServiceRepair({ reason: "cancelled", restoreFocus: false });
+    this.serviceCloseButton?.removeEventListener("click", this._onServiceClose);
+    this.serviceDialog?.removeEventListener("keydown", this._onServiceDialogKeydown);
+    this.document.removeEventListener("focusin", this._onServiceDialogFocusIn);
     this.destroyed = true;
     this.running = false;
     this.renderer?.setAnimationLoop(null);
