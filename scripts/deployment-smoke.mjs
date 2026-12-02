@@ -361,7 +361,7 @@ async function checkPublishedSitemapOnce({
   const paths = new Set(urls.map((url) => url.pathname));
   const required = [
     "/", "/projects.html", "/studio.html", "/company.html", "/research.html",
-    "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"
+    "/research-ru.html", "/research-tg.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"
   ];
   const missing = required.filter((path) => !paths.has(path));
   if (missing.length) throw new Error("Sitemap is missing required routes: " + missing.join(", "));

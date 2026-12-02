@@ -338,7 +338,7 @@ test("sitemap requires unique canonical same-origin routes and verifies publishe
 test("sitemap retries while a newly published locale route is still propagating", async () => {
   const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html"];
   const toXml = (items) => '<urlset>' + items.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
-  const staleXml = toXml(paths.filter(path => path !== "/person-tg.html"));
+  const staleXml = toXml(paths.filter(path => path !== "/request-help-tg.html"));
   const currentXml = toXml(paths);
   let calls = 0;
   const result = await checkPublishedSitemap({
