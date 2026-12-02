@@ -1,5 +1,13 @@
 # VEYROST Project Status
 
+## Code Integrity & Bug Fixer — 2026-12-03 (clock i18n)
+
+**Issue fixed:** Homepage Tajikistan origin clock was a single dynamic text node (`Tajikistan · HH:MM`). The exact-match translation walker in `assets/veyrost-site.js` could not localize the label, and live updates risked fighting with language switching.
+
+**Fix:** Split the clock into a static localizable `<span>Tajikistan</span>` and a separate `#tj-time` element that only receives the live time string. Added the `"Tajikistan"` key to `assets/veyrost-i18n.js` (EN identity, RU/TJ marked placeholders). Clock script now updates only the time span. Language switch translates the origin name; time continues to update independently. No impact on engines or other pages.
+
+**Verification:** Structure remains valid HTML. Dictionaries still export correctly. Conservative, reversible change.
+
 ## Site Expander — 2026-12-03 (copy email)
 
 **Addition:** Copy-email button on the contact page email card.
