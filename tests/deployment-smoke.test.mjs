@@ -484,7 +484,7 @@ test("all 12 Lab article routes have reciprocal EN/RU/TJ links and an explicit a
   for (const entry of articleEntries) {
     const html = articlePage(entry);
     const checks = validatePublishedPage("https://veyrost.is-a.dev" + entry.path, html, counts);
-    assert.ok(checks.includes('aria-current="page"'));
+    assert.ok(checks.some(check => check.includes('aria-current="page"')));
     assert.ok(checks.includes("../assets/article-language.mjs"));
   }
 });

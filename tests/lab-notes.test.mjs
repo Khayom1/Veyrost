@@ -63,7 +63,7 @@ test("Tajik Lab Notes use Tajik document language and link to both other version
     assert.match(html, /"inLanguage":"tg"/);
   }
 });
-test("every Lab Note version exposes direct links to the other two languages", async () => {
+test("every Lab Note version exposes all three locales and marks the current language", async () => {
   for (const group of groups) {
     for (const [language, path] of Object.entries(group)) {
       const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
@@ -73,7 +73,10 @@ test("every Lab Note version exposes direct links to the other two languages", a
         if (otherLanguage === language) continue;
         assert.ok(nav.includes('href="../' + otherPath + '"'), path + " missing visible " + otherLanguage + " link");
       }
-      assert.equal((nav.match(/<a\b/gi) || []).length, 2, path + " must link to exactly the other two published versions");
+      assert.equal((nav.match(/<a\b/gi) || []).length, 3, path + " must expose all three published locales");
+      assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, path + " must mark exactly one current locale");
+      const currentLocale = language === "tg" ? "tj" : language;
+      assert.ok(nav.includes('data-article-locale="' + currentLocale + '"') && nav.includes('aria-current="page"'), path + " must mark its own locale current");
     }
   }
 });
