@@ -50,7 +50,11 @@ const SUPPORTED = Object.freeze(["en", "ru", "tj"]);
 const isSupported = value => SUPPORTED.includes(value);
 
 function readDocumentLanguage(documentRef) {
-  return readDocumentLanguage(documentRef);
+  const dataset = documentRef?.documentElement?.dataset?.language;
+  if (isSupported(dataset)) return dataset;
+  const htmlLanguage = String(documentRef?.documentElement?.lang || "").toLowerCase();
+  if (htmlLanguage === "tg") return "tj";
+  return isSupported(htmlLanguage) ? htmlLanguage : "en";
 }
 
 export function readSpatialLanguage({ documentRef = globalThis.document, windowRef = globalThis.window } = {}) {
@@ -60,11 +64,7 @@ export function readSpatialLanguage({ documentRef = globalThis.document, windowR
   } catch (_) {
     // Restricted storage must not block the Spatial Lab route.
   }
-  const dataset = documentRef?.documentElement?.dataset?.language;
-  if (isSupported(dataset)) return dataset;
-  const htmlLanguage = String(documentRef?.documentElement?.lang || "").toLowerCase();
-  if (htmlLanguage === "tg") return "tj";
-  return isSupported(htmlLanguage) ? htmlLanguage : "en";
+  return readDocumentLanguage(documentRef);
 }
 
 export function mountSpatialLanguageSelector({ documentRef = globalThis.document, windowRef = globalThis.window } = {}) {
