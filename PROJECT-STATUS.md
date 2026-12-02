@@ -1,5 +1,13 @@
 # VEYROST Project Status
 
+## Site Expander — 2026-12-03 (back-to-top)
+
+**Addition:** Practical back-to-top button on the homepage.
+
+A small fixed control that appears after scrolling and smoothly returns to the top. Pure client-side, no external dependencies, matches existing button styling and z-index layering. Useful on longer content pages. Fits the useful-before-impressive principle.
+
+Conservative, reversible change. No other pages or engines modified.
+
 ## Code Integrity & Bug Fixer — 2026-12-03 (clock i18n)
 
 **Issue fixed:** Homepage Tajikistan origin clock was a single dynamic text node (`Tajikistan · HH:MM`). The exact-match translation walker in `assets/veyrost-site.js` could not localize the label, and live updates risked fighting with language switching.
