@@ -25,7 +25,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 |---|---|---|---|---|
 | VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 16 · PRODUCT BUILD: seven-cable diagnostics shipped; 3D/site suites, deployment smoke and Pages deployment green | 2026-12-02T09:41:48.853Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
-| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | completed | Run 2 · BUG FIXES: PROXY-001, CORS-001 and AUTH-001 fixed and regression-tested; 3D-CI-001 resolved by Deep Builder; Supabase remote deployment pending | 2026-12-02T09:45:29.300Z |
+| VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | in_progress | Run 2 · BUG FIXES: proxy/CORS fixes regression-tested; auth sign-out false-success fixed; client failure-state integration test pending | 2026-12-02T09:37:23.884Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
 ## Active ownership and coordination
@@ -398,27 +398,26 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T09:25:18.636Z
-- **Last updated (UTC):** 2026-12-02T09:45:29.300Z
-- **Status:** completed
+- **Last updated (UTC):** 2026-12-02T09:37:23.884Z
+- **Status:** in_progress
 - **Selected mode:** BUG FIXES (only)
+- **Objective:** independently audit non-owned production proxy/auth code and fix reproducible security or runtime defects only; no feature work or redesign.
 - **Starting main HEAD:** `fc7ca357ddabcf1d877d9ff8821aa4fd7abd4f9f`
-- **Ending implementation HEAD before final handoff:** `e4a93fbe55f720a0d174621306db59cf3d6f8422`
-- **Objective:** inspect and correct reproducible security/runtime defects in non-owned auth/proxy code; no feature work or redesign.
-- **Repository structure:** no root `package.json`; Node tests use `node:test`, Edge Functions use Deno tests, and six GitHub Actions workflows are present.
-- **Ownership:** Global Growth's SEO/content/localized-page and site-validation ownership was respected. Mobile Interface Repair's detailed run 11 handoff is completed despite a stale registry status. Deep Builder run 16 owned the 3D subsystem; Bug Hunter did not edit its files.
-- **PR audit:** direct REST listing found PR #11 open; see full classification and blockers in the completed handoff below. No PRs merged.
-- **Fixed defects:** PROXY-001 (non-default upstream HTTPS ports), CORS-001 (malformed explicit origin allowlist becoming wildcard), AUTH-001 (false-success after failed Supabase sign-out). All three have focused Deno regression coverage and passed final Matter Engine validation.
-- **Cross-agent CI finding:** 3D-CI-001 (malformed regex in cable-evidence status test) was recorded; Deep Builder run 16 fixed it in `f024b4e...`. Final 3D and site-validation workflows passed.
-- **Changed files:** `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `tests/veyrost-backend-client.test.cjs`, `BUGS.md`, and this coordination file.
-- **Implementation commits:** `ec9a3eb68caa3e917bddb190845884fa35c23d13`, `8808ac3dfdac41712dae9e85f02dcc61f4d1867c`, `adadd88723e736d667164f171751c992f655d114`.
-- **Regression-test commits:** `525e904ca17e3c7f9ac28e285b16c34ab27376e5`, `2e6944c4de87401929adfeca078c8cde8f8ec58c`, `a24f9a07e1e973c4fc0ad7c786ff5ec2f72cccdf`.
-- **Coordination/ledger commits before final handoff:** `7af31e3e14867836334febe0b903cdf71b3829d3`, `dfd8a435d6876114710702cef630aeb22e7373a0`, `e55de1bb5b55253d58614913d876e21a8443cbf2`, `f417fd4405d9edf04363ddd4e39594c4710f5c40`, `b091ca31dbacddd5771a285c1021266590ab587d`, `8017df9eabfdf08c06b80d39770f6ef1c4687848`, `51eb42c7c2a09be7f03a06e9524e9d3343a30778`, `982ad674efdd971269a973497fcc63a3bd1c54b2`.
-- **Validation:** Matter Engine [46852672502](https://github.com/Khayom1/Veyrost/actions/runs/46852672502): 70 Node + 46 Deno tests passed. Site validation [46853342765](https://github.com/Khayom1/Veyrost/actions/runs/46853342765): 427/427 passed. 3D workflow [46853342869](https://github.com/Khayom1/Veyrost/actions/runs/46853342869): 86/86 asset/sequence/IK/quality/localization + 55/55 page/runtime tests passed. Deployment smoke [46853342898](https://github.com/Khayom1/Veyrost/actions/runs/46853342898): 26/26 passed. Pages deployment [46853340874](https://github.com/Khayom1/Veyrost/actions/runs/46853340874): passed.
-- **Earlier failures and corrections:** nested-Jina test expected the wrong error code; corrected in `525e904...`. A separate 3D status-test regex failure was corrected by Deep Builder in `f024b4e...`; final relevant workflows passed.
-- **PR #11:** `feat(spatial): complete phases 1-5 interaction and repair`; base `main`, head `fix/aura-pause-layout-and-spatial-loop`; 67 ahead / 971 behind, diverged, mergeable=false, draft, 21 files (+1,656/-237), no reviews, checks stale from 2026-11-12. Left open as useful but blocked/stale; no update/merge/closure.
-- **Deployment/live:** GitHub Pages deployed and homepage, `/spatial.html`, `/3d/` were opened. Static web parsing does not execute JS; two person routes were not parseable by the web reader but deployment smoke route checks passed. Supabase Edge Functions were not deployed; production environment approvals and `SUPABASE_ACCESS_TOKEN` could not be verified through the available GitHub connection.
-- **Unverified:** physical devices, real interactive browser automation, exhaustive route × locale × viewport matrix, and remote Supabase auth/proxy runtime.
-- **Next actions:** complete protected Supabase deployment and verify remote auth/proxy behavior; continue whole-site bug discovery on mobile, desktop, localization and robot runtime while respecting active agent ownership.
+- **Starting defect register:** `BUGS.md` contains no confirmed entries; run 1 is an initial baseline, not a completed audit.
+- **Repository structure:** no root `package.json`; Node tests are standalone `node:test` files, Edge Functions use Deno tests, and six GitHub Actions workflows are present.
+- **Open PR audit:** GitHub returned no open PRs at run start.
+- **Ownership review:** Global Growth remains in_progress and owns corporate content/SEO/localized article pages, sitemap, SEO audit/test and the site-validation workflow. Mobile Interface Repair's detailed run 11 is completed although the registry row remains stale in_progress; its previously touched corporate/mobile/Spatial Lab files are excluded. Deep Builder run 14/15 are completed. This run is confined to the Supabase proxy implementation and its Deno regression tests.
+- **Confirmed source finding PROXY-001:** `validHttps()` accepted non-default ports on allowlisted upstream hostnames, allowing egress to an alternate service port. Fixed in [ec9a3eb68caa3e917bddb190845884fa35c23d13](https://github.com/Khayom1/Veyrost/commit/ec9a3eb68caa3e917bddb190845884fa35c23d13) by rejecting non-empty `URL.port`; regression tests cover all six allowlisted hosts, nested Jina URLs and explicit port 443. Relevant CI is running.
+- **Confirmed source finding CORS-001:** `auth-core.ts` and `proxy-core.ts` treated a non-empty malformed `VEYROST_ALLOWED_ORIGINS` value that parses to zero origins (for example `,`) as wildcard CORS. This defeats the configured origin boundary.
+- **Planned correction:** preserve default origins only when the environment setting is absent/blank; fail closed for a non-empty malformed list; add auth and proxy Deno tests asserting 403 and zero upstream/auth calls.
+- **Files/subsystems under investigation or planned:** `supabase/functions/veyrost-auth/auth-core.ts`, `supabase/functions/veyrost-auth/index_test.ts`, `supabase/functions/veyrost-proxy/proxy-core.ts`, `supabase/functions/veyrost-proxy/index_test.ts`, `tests/veyrost-backend-client.test.cjs`, `BUGS.md`, and this coordination entry. No active owner overlap identified.
+- **Milestone 2 completed:** malformed non-empty `VEYROST_ALLOWED_ORIGINS` values that parse to zero entries now fail closed in both auth and proxy CORS helpers. Empty/whitespace-only values continue to use the documented default origins. Auth and proxy Deno regression tests assert 403 and zero upstream calls. Implementation commit: [8808ac3dfdac41712dae9e85f02dcc61f4d1867c](https://github.com/Khayom1/Veyrost/commit/8808ac3dfdac41712dae9e85f02dcc61f4d1867c).
+- **CI result and correction:** [Matter Engine run 46851035825](https://github.com/Khayom1/Veyrost/actions/runs/46851035825) reached 38 passed / 1 failed. The single failure is an incorrect assertion in the new port regression test: nested Jina URL validation correctly returns `jina_target_not_allowed`, while the test expected `target_not_allowed`. All other proxy/auth/shared Deno tests passed. [Site validation run 46851035826](https://github.com/Khayom1/Veyrost/actions/runs/46851035826) passed. The test expectation will be corrected; no production-code rollback is indicated.
+- **Confirmed source finding AUTH-001:** `veyrost-auth` action `sign_out` ignored the upstream Supabase logout HTTP status, swallowed network exceptions, and always returned `{ok:true}`. A supplied access token could therefore receive false-success even when remote session revocation failed.
+- **Planned correction:** check `upstream.ok`; return generic 502 errors for upstream HTTP and network failures without leaking provider details; add Deno tests for successful 204 revocation, upstream 503 and network failure.
+- **Milestone 3 implementation:** AUTH-001 source fix is committed in [adadd88723e736d667164f171751c992f655d114](https://github.com/Khayom1/Veyrost/commit/adadd88723e736d667164f171751c992f655d114). The handler now returns generic 502 errors for upstream HTTP failure and network failure, and only returns success after Supabase responds successfully. Three Deno tests cover 204 success, HTTP 503 and network rejection.
+- **Integration review:** `assets/veyrost-backend.js` clears the local session before requesting remote sign-out; `index_advanced.html` catches and displays the returned error. Add a client-level regression proving the local session remains cleared when the remote request fails.
+- **Next actions:** add the client integration test in `tests/veyrost-backend-client.test.cjs`, run Matter Engine and site validation, then update the defect register and final handoff with exact evidence.
 
 
 ## Completed-run history
@@ -717,12 +716,3 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Open PR decision:** PR #11 `feat(spatial): complete phases 1-5 interaction and repair` remains open and draft, 67 commits, 21 files, +1,656/-237, no reviews/comments, two stale checks passed on 2026-11-12, commit status pending and mergeability unknown. It was not merged because it is a stale draft with broad Spatial Lab/Matter/service-crew overlap and no current review/green base-head evidence.
 - **Active ownership:** VEYROST Global Growth remains active on SEO/discoverability; VEYROST Bug Hunter run 2 remains active on auth/proxy defects. Mobile Interface Repair's detailed handoff reports completion at 2026-12-02T04:31:05Z, although its registry row is still stale `in_progress`. This run did not modify their owned files.
 - **Next high-value work:** complete real mobile/desktop route × locale × viewport testing; improve the robots' attention/gaze, tool choreography and coordinated repair behaviors; continue Spatial Lab pointer/touch/keyboard and device acceptance.
-
-### VEYROST Bug Hunter — run 2 completed handoff
-
-- **Completed:** fixed and regression-tested PROXY-001, CORS-001 and AUTH-001; recorded 3D-CI-001 and verified its correction by Deep Builder run 16.
-- **Implementation/test commits:** `ec9a3eb68caa3e917bddb190845884fa35c23d13`, `8808ac3dfdac41712dae9e85f02dcc61f4d1867c`, `adadd88723e736d667164f171751c992f655d114`, `525e904ca17e3c7f9ac28e285b16c34ab27376e5`, `2e6944c4de87401929adfeca078c8cde8f8ec58c`, `a24f9a07e1e973c4fc0ad7c786ff5ec2f72cccdf`.
-- **Current main before this handoff:** `e4a93fbe55f720a0d174621306db59cf3d6f8422`.
-- **Checks:** Matter Engine 70 Node + 46 Deno; site validation 427/427; 3D 86+55; deployment smoke 26/26; Pages deployment passed.
-- **Blocker:** Supabase production deployment and remote runtime verification require protected production environment approval and `SUPABASE_ACCESS_TOKEN`.
-- **Next agent:** read `BUGS.md`, verify the production deployment once authorized, then continue full-site device/locale/browser bug coverage. Do not assume unverified routes or physical devices passed.

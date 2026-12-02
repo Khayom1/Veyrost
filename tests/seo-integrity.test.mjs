@@ -46,30 +46,26 @@ function sitemap(entries) {
 }
 
 
-function articleHtml(path = "/posts/article.html", { articleOverrides = {}, image = BASE + "/banner.jpg", bannerSrc = "/banner.jpg" } = {}) {
+function articleHtml(path = "/posts/article.html", { articleOverrides = {}, image = BASE + "/banner.jpg", bannerSrc = "/banner.jpg", description = "Article description", bannerAlt = "Article banner" } = {}) {
   const canonical = BASE + path;
   const article = {
     "@context": "https://schema.org", "@type": "BlogPosting", "@id": canonical + "#article",
     "mainEntityOfPage": { "@type": "WebPage", "@id": canonical },
-    "headline": "Article headline", "description": "Article description", "image",
-    "datePublished": "2026-12-02", "inLanguage": "en",
+    "headline": "Article headline", description, image, "datePublished": "2026-12-02", "inLanguage": "en",
     "author": { "@type": "Organization", "name": "VEYROST AI Lab" },
-    "publisher": { "@id": BASE + "/#organization" }, "isPartOf": { "@id": BASE + "/#website" },
-    ...articleOverrides
+    "publisher": { "@id": BASE + "/#organization" }, "isPartOf": { "@id": BASE + "/#website" }, ...articleOverrides
   };
   return '<!doctype html><html lang="en"><head><title>Article headline</title>' +
-    '<meta name="description" content="Article description">' +
-    '<link rel="canonical" href="' + canonical + '">' +
-    '<meta property="og:title" content="Article headline"><meta property="og:description" content="Article description">' +
+    '<meta name="description" content="' + description + '"><link rel="canonical" href="' + canonical + '">' +
+    '<meta property="og:title" content="Article headline"><meta property="og:description" content="' + description + '">' +
     '<meta property="og:url" content="' + canonical + '"><meta property="og:type" content="article"><meta property="og:site_name" content="VEYROST">' +
-    '<meta property="og:image" content="' + image + '"><meta property="og:image:alt" content="Article banner"><meta property="og:image:type" content="image/jpeg">' +
-    '<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Article headline"><meta name="twitter:description" content="Article description">' +
-    '<meta name="twitter:image" content="' + image + '"><meta name="twitter:image:alt" content="Article banner">' +
+    '<meta property="og:image" content="' + image + '"><meta property="og:image:alt" content="' + bannerAlt + '"><meta property="og:image:type" content="image/jpeg">' +
+    '<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Article headline"><meta name="twitter:description" content="' + description + '">' +
+    '<meta name="twitter:image" content="' + image + '"><meta name="twitter:image:alt" content="' + bannerAlt + '">' +
     '<script type="application/ld+json">' + JSON.stringify(article) + '</script></head><body><article><h1>Article headline</h1>' +
     '<div class="meta">Verified &amp; Published: 2026-12-02 · VEYROST AI Lab</div>' +
-    '<img class="banner" src="' + bannerSrc + '" alt="Article banner"></article></body></html>';
+    '<img class="banner" src="' + bannerSrc + '" alt="' + bannerAlt + '"></article></body></html>';
 }
-
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "veyrost-seo-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -175,6 +171,20 @@ test("SEO audit accepts BlogPosting metadata with the matching local banner asse
   assert.deepEqual(result.findings, []);
   assert.equal(result.articlePageCount, 1);
   assert.equal(result.articleStructuredDataCount, 1);
+});
+
+
+test("SEO audit handles apostrophes inside quoted article metadata attributes", async (t) => {
+  const root = await fixture(t);
+  await mkdir(join(root, "posts"), { recursive: true });
+  await writeFile(join(root, "posts/article.html"), articleHtml("/posts/article.html", {
+    description: "A tested method for AI's Devil's Advocate.",
+    bannerAlt: "The Devil's Advocate banner"
+  }));
+  await writeFile(join(root, "banner.jpg"), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/posts/article.html", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.deepEqual(result.findings, []);
 });
 
 test("SEO audit rejects mismatched article headline and share image", async (t) => {

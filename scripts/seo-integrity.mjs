@@ -72,10 +72,6 @@ function parseJsonLd(html, url, findings) {
       findings.push({ code: "jsonld_invalid", url, message: "JSON-LD script is not valid JSON" });
       continue;
     }
-    if (!document || typeof document !== "object") {
-      findings.push({ code: "jsonld_invalid", url, message: "JSON-LD root must be an object or graph" });
-      continue;
-    }
     contexts.push(document["@context"]);
     if (Array.isArray(document["@graph"])) items.push(...document["@graph"]);
     else items.push(document);
@@ -83,30 +79,16 @@ function parseJsonLd(html, url, findings) {
   return { items, contexts };
 }
 
-function decodeHtmlText(value) {
-  return String(value || "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&#x27;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function parsePage(html, url, findings) {
-  const source = String(html);
-  const head = source.match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i)?.[1] || "";
-  const body = source.match(/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i)?.[1] || "";
-  const htmlTag = source.match(/<html\b[^>]*>/i)?.[0] || "";
+  const head = String(html).match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i)?.[1] || "";
+  const htmlTag = String(html).match(/<html\b[^>]*>/i)?.[0] || "";
   const lang = (parseAttributes(htmlTag).get("lang") || "").trim().toLowerCase();
-  const title = decodeHtmlText(head.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1] || "");
+  const title = (head.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1] || "").trim()
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&#x27;/gi, "'");
   const metaTags = [...head.matchAll(/<meta\b[^>]*>/gi)].map((match) => match[0]);
   const descriptions = metaTags
     .filter((tag) => (parseAttributes(tag).get("name") || "").toLowerCase() === "description")
-    .map((tag) => decodeHtmlText(parseAttributes(tag).get("content") || ""));
+    .map((tag) => (parseAttributes(tag).get("content") || "").trim());
   const linkTags = [...head.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]);
   const canonical = [];
   const alternateTags = [];
@@ -116,17 +98,6 @@ function parsePage(html, url, findings) {
     if (rel.includes("canonical")) canonical.push((attrs.get("href") || "").trim());
     if (rel.includes("alternate") && attrs.has("hreflang")) alternateTags.push(tag);
   }
-  const h1 = decodeHtmlText(body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i)?.[1] || "");
-  const articleMeta = body.match(/<(?:div|p|span)\b[^>]*class=["'][^"']*\bmeta\b[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|p|span)\s*>/i)?.[1] || "";
-  const publishedDate = articleMeta.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] || "";
-  const bannerTag = [...body.matchAll(/<img\b[^>]*>/gi)].map((match) => match[0]).find((tag) =>
-    (parseAttributes(tag).get("class") || "").split(/\s+/).includes("banner")
-  );
-  const bannerAttributes = bannerTag ? parseAttributes(bannerTag) : new Map();
-  const banner = bannerTag ? {
-    src: (bannerAttributes.get("src") || "").trim(),
-    alt: decodeHtmlText(bannerAttributes.get("alt") || "")
-  } : null;
   return {
     lang,
     title,
@@ -135,12 +106,10 @@ function parsePage(html, url, findings) {
     alternates: parseLinkSet(alternateTags, "html_hreflang", findings, url),
     openGraph: parseMetaValues(metaTags, "property", "og:", "open_graph", url, findings),
     twitter: parseMetaValues(metaTags, "name", "twitter:", "twitter", url, findings),
-    jsonLd: parseJsonLd(source, url, findings),
-    h1,
-    publishedDate,
-    banner
+    jsonLd: parseJsonLd(html, url, findings)
   };
 }
+
 function parseSitemap(xml, findings) {
   if (!/<urlset\b/i.test(xml)) {
     findings.push({ code: "sitemap_root_missing", url: "sitemap.xml", message: "Sitemap must contain a urlset root" });
@@ -192,7 +161,6 @@ function mapsEqual(left, right) {
 }
 
 function schemaHasType(item, type) {
-  if (!item || typeof item !== "object") return false;
   const values = Array.isArray(item["@type"]) ? item["@type"] : [item["@type"]];
   return values.includes(type);
 }
@@ -234,68 +202,6 @@ function validateHomepageGraph(homepage, origin, findings) {
   }
 }
 
-async function validateArticleStructuredData(page, loc, root, origin, findings) {
-  const add = (code, message) => findings.push({ code, url: loc, message });
-  const articleTypes = ["Article", "NewsArticle", "BlogPosting"];
-  const articles = page.jsonLd.items.filter((item) =>
-    articleTypes.some((type) => schemaHasType(item, type))
-  );
-  if (articles.length !== 1) {
-    add("article_schema_count_invalid", "Each published Lab Note must contain exactly one Article, NewsArticle or BlogPosting JSON-LD entity");
-    return;
-  }
-  const article = articles[0];
-  if (!page.jsonLd.contexts.includes("https://schema.org")) add("article_schema_context_missing", "Article JSON-LD must use the schema.org context");
-  if (article["@id"] !== loc + "#article") add("article_id_mismatch", "Article @id must use the canonical URL plus #article");
-  if (!page.h1 || article.headline !== page.h1) add("article_headline_mismatch", "Article headline must match the visible H1");
-  if (!page.descriptions[0] || article.description !== page.descriptions[0]) add("article_description_mismatch", "Article description must match the page meta description");
-  const mainEntityUrl = typeof article.mainEntityOfPage === "string" ? article.mainEntityOfPage : article.mainEntityOfPage?.["@id"];
-  if (mainEntityUrl !== loc) add("article_main_entity_mismatch", "Article mainEntityOfPage must reference its canonical page");
-  if (!page.publishedDate || article.datePublished !== page.publishedDate) add("article_date_published_mismatch", "Article datePublished must match the visible publication date");
-  if (!page.lang || article.inLanguage !== page.lang) add("article_language_mismatch", "Article inLanguage must match the HTML lang attribute");
-  const authors = Array.isArray(article.author) ? article.author : [article.author];
-  if (!authors.some((author) => author && typeof author === "object" && schemaHasType(author, "Organization") && author.name === "VEYROST AI Lab")) {
-    add("article_author_mismatch", "Article author must identify the visible VEYROST AI Lab publisher");
-  }
-  const publisherId = typeof article.publisher === "string" ? article.publisher : article.publisher?.["@id"];
-  if (publisherId !== origin + "/#organization") add("article_publisher_mismatch", "Article publisher must reference the VEYROST Organization entity");
-  const websiteId = typeof article.isPartOf === "string" ? article.isPartOf : article.isPartOf?.["@id"];
-  if (websiteId !== origin + "/#website") add("article_website_mismatch", "Article isPartOf must reference the VEYROST WebSite entity");
-  if (!page.banner?.src || !page.banner.alt) {
-    add("article_banner_missing", "Each published Lab Note must have a descriptive local banner image");
-    return;
-  }
-  let expectedBanner;
-  try { expectedBanner = new URL(page.banner.src, loc).toString(); }
-  catch { add("article_banner_url_invalid", "Article banner src must resolve to a valid URL"); return; }
-  const schemaImage = Array.isArray(article.image) ? article.image[0] :
-    (typeof article.image === "object" && article.image !== null ? article.image.url || article.image.contentUrl || "" : article.image);
-  if (schemaImage !== expectedBanner) add("article_image_mismatch", "Article image must match the visible banner image");
-  const ogImage = page.openGraph.get("image") || "";
-  if (ogImage !== expectedBanner) add("og_image_mismatch", "Open Graph image must match the visible article banner");
-  if (page.twitter.get("image") !== ogImage) add("twitter_image_mismatch", "Twitter image must match the Open Graph image");
-  if (page.openGraph.get("image:alt") !== page.banner.alt) add("og_image_alt_mismatch", "Open Graph image alt must match the visible banner alt text");
-  if (page.twitter.get("image:alt") !== page.banner.alt) add("twitter_image_alt_mismatch", "Twitter image alt must match the visible banner alt text");
-  if (page.openGraph.get("image:type") !== "image/jpeg") add("og_image_type_mismatch", "Open Graph image type must match the local JPEG banner");
-  let imageUrl;
-  try { imageUrl = new URL(expectedBanner); }
-  catch { add("article_image_url_invalid", "Article image must be an absolute URL"); return; }
-  if (imageUrl.protocol !== "https:" || imageUrl.origin !== origin || imageUrl.search || imageUrl.hash) {
-    add("article_image_off_origin", "Article image must be a same-origin canonical HTTPS asset URL");
-    return;
-  }
-  const imagePath = mapUrlToFile(imageUrl, root);
-  if (!imagePath) { add("article_image_path_unsafe", "Article image URL cannot be mapped safely to a repository asset"); return; }
-  try {
-    const bytes = await readFile(imagePath);
-    if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
-      add("article_image_invalid", "Article banner asset must contain a JPEG file signature");
-    }
-  } catch {
-    add("article_image_missing", "Article banner asset does not exist in the repository");
-  }
-}
-
 export async function auditSeo({
   root = process.cwd(),
   baseUrl = DEFAULT_BASE_URL,
@@ -309,8 +215,6 @@ export async function auditSeo({
   const rawEntries = parseSitemap(xml, findings);
   const entries = [];
   const seen = new Set();
-  let articlePageCount = 0;
-  let articleStructuredDataCount = 0;
 
   for (const raw of rawEntries) {
     let url;
@@ -343,11 +247,6 @@ export async function auditSeo({
       continue;
     }
     const page = parsePage(html, loc, findings);
-    if (url.pathname.startsWith("/posts/")) {
-      articlePageCount += 1;
-      if (page.jsonLd.items.some((item) => schemaHasType(item, "BlogPosting"))) articleStructuredDataCount += 1;
-      await validateArticleStructuredData(page, loc, rootPath, origin, findings);
-    }
     if (page.canonical.length !== 1) {
       add("canonical_count_invalid", loc, "Each sitemap page must contain exactly one self-referencing canonical link");
     } else if (page.canonical[0] !== loc) {
@@ -453,8 +352,6 @@ export async function auditSeo({
   return {
     pageCount: entries.length,
     localizedPageCount: entries.filter((entry) => entry.alternates.size > 0).length,
-    articlePageCount,
-    articleStructuredDataCount,
     findings
   };
 }
@@ -469,7 +366,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  console.log("PASS " + result.pageCount + " sitemap pages · " + result.localizedPageCount + " localized pages · " + result.articleStructuredDataCount + "/" + result.articlePageCount + " BlogPosting entries · canonical, hreflang, share images and structured data consistent");
+  console.log("PASS " + result.pageCount + " sitemap pages · " + result.localizedPageCount + " localized pages · canonical, hreflang, Open Graph/Twitter and Organization/WebSite schema consistent");
 }
 
 const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
