@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 12 · BUG FIXES: align source-evidence tests/status and 3D documentation with the same-scene Spatial Lab integration; restore green CI | 2026-12-02T05:10:56Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 12 · BUG FIXES: evidence/report/test and 3D documentation aligned; CI green; superseded PR #12 closed | unknown |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
@@ -155,8 +155,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T04:41:29Z
-- **Last updated (UTC):** 2026-12-02T04:59:42Z
-- **Status:** in_progress
+- **Last updated (UTC):** unknown
+- **Status:** completed (same-scene implementation completed; evidence/documentation handoff completed in run 12)
 - **Selected mode:** PROJECT IMPROVEMENT (only)
 - **Objective:** Replace Spatial Lab's iframe-mediated repair presentation with an in-renderer service sequence that reuses the exact existing two rigged robot models, service vehicle, seven-cable choreography, and MENU repair concept from `3d/`; keep the standalone `/3d/` route and protected-control safety semantics.
 - **Planned work packages:**
@@ -172,8 +172,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Milestone 1 complete:** `3d/src/scene.js` now accepts an explicit `assetBaseUrl`, names the reusable service scene, and supports an optional non-DOM status sink. Direct main commit `0fb7ab1e89a9e7db92f4c7e56b5e9b80f3cdc4f2` is confirmed; CI results are not yet available.
 - **Milestone 2 complete:** the reusable scene now has a roof ladder that deploys/folds, both robots follow a 3D climb/exit path, and the two rigged robots share a moving MENU-control tug before the seven cable connections. Dialogue was aligned in EN/RU/TJ and a dedicated choreography regression suite was added. Confirmed commits: `0fb7ab1e89a9e7db92f4c7e56b5e9b80f3cdc4f2`, `691d939b1e62d05579e6733e79b8a6399edfe8fd`, `1a34e2b6cf1625d47746ca9b861c5aabe120d534`, `b38187308d88603fd571c01a83e871638d11430d`, `81a85f95a27a22c42febe952bebe4733b6716174`. Site validation, AURA, Matter and 3D workflows passed at `1a34e2b6`; the test-bearing `81a85f95` workflows are still running.
 - **Milestone 3 complete:** Spatial Lab now dynamically loads the existing Three.js GLTFLoader and `3d/src/scene.js`, mounts the two-robot/vehicle service scene into the existing renderer, locks panel input, tracks asset readiness, exposes pause/resume/cancel, and restores controls only after the sequence completes. The iframe has been removed from the Spatial Lab dialog; the standalone `/3d/` route and its optional bridge remain. Direct main commit `b007e682b0cdea2d2d3996bf2271970597454d9b` is confirmed. Initial site-validation run found 7 obsolete iframe-specific assertions in `tests/veyrost-3d-spatial-bridge.test.cjs`; other 349/356 tests passed. Test migration and a duplicate event-binding cleanup are the next corrective actions.
-- **Next actions at the 2026-12-02T05:10Z handoff:** the same-scene lifecycle tests and maintenance-lock assertion have since been updated on main. The remaining verified handoff is the stale project-status test/report and the old iframe narrative in `3d/README.md`; run 12 owns those documentation/evidence corrections.
-- **Post-milestone CI evidence:** on main `b66da8cc31ea24d994f438688d574b46c55c7bf3`, site validation, AURA and Matter each run 361 tests and fail only because `tests/veyrost-3d-status.test.cjs` still expects nine SRI criteria while `scripts/project-status.mjs` defines SRI-01 through SRI-10 (360/361 pass). Deployment smoke passed and the Pages build/deploy completed successfully. Runtime syntax steps passed.
+- **Closeout:** the same-scene implementation, lifecycle tests, maintenance-lock assertions and source-evidence criteria are complete on main. The remaining stale status report/test and 3D README handoff was completed in run 12. Run 12's documentation/test commits are attributed to run 12, not retroactively to this run.
 - **Confirmed follow-on commits:** `5ff8e68c60ff725f77fcbadf58ed35ba96a84cb8` (same-scene test migration); `1b3c8456acf2d56c9a5c4be7c3297abcf74c92e8` (maintenance-lock assertion); `3f702e484c9384a94553c0913f1caf25aab928d0` and `b66da8cc31ea24d994f438688d574b46c55c7bf3` (source-evidence audit); `cd013d0b5e3827caa39a58b9ade4fdee98d1bd73` (Spatial Lab integration documentation).
 
 ### VEYROST Deep Builder — run 12 (unknown)
@@ -183,23 +182,44 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Repository:** `Khayom1/Veyrost`
 - **Run/session ID:** unknown
 - **Start time (UTC):** 2026-12-02T05:10:56Z
-- **Last updated (UTC):** 2026-12-02T05:10:56Z
-- **Status:** planned
+- **Last updated (UTC):** unknown
+- **Status:** completed
 - **Selected mode:** BUG FIXES (only)
-- **Objective:** Restore trustworthy project-status evidence and green regression CI after the same-scene Spatial Lab service integration; remove stale documentation that still describes the superseded iframe architecture.
-- **Planned work packages:**
-  1. Align the status regression test with the actual ten SRI criteria and eight CREW criteria; assert the seven implemented source criteria and one remaining physical-device acceptance gate.
-  2. Reconcile `PROJECT-STATUS.md` group totals and global totals against `scripts/project-status.mjs`; document the same-scene renderer, direct repair transaction, fallback, timeout and accessibility behavior accurately.
-  3. Correct `3d/README.md` so the standalone route and optional bridge are distinguished from Spatial Lab's direct same-scene scene-factory integration.
-  4. Re-run all relevant repository workflows, verify deployment smoke and live routes, and record any remaining physical-device limitations.
-- **Files/subsystems owned for this run:** `tests/veyrost-3d-status.test.cjs`; `PROJECT-STATUS.md`; `3d/README.md`; this shared coordination file. Runtime implementation is read-only unless a new reproducible defect is found.
+- **Objective:** Restore accurate project-status evidence and green regression CI after the same-scene Spatial Lab integration; remove stale documentation that described the superseded iframe architecture.
+- **Completed work packages:**
+  1. Updated `tests/veyrost-3d-status.test.cjs` to verify all 123 unique source-evidence IDs, 13 simulation criteria, 10 same-scene integration criteria, eight crew criteria (seven implemented plus one physical acceptance gate), five audio criteria, and the published 117/123 result.
+  2. Reconciled `PROJECT-STATUS.md`: 117/123 implemented (95.12%), six pending, zero failed; SRI 10/10; same-scene crew 7/8. Rewrote the integration boundary and remaining work to match the actual shared renderer and direct repair transaction.
+  3. Corrected `3d/README.md`: the standalone route and optional bridge are now distinguished from Spatial Lab's direct scene-factory integration; removed the false iframe architecture claim.
+  4. Re-ran repository CI, asset validation, deployment smoke and live-route checks.
+- **Files changed:** `aiagent_Veyrost.md`; `PROJECT-STATUS.md`; `3d/README.md`; `tests/veyrost-3d-status.test.cjs`. No runtime implementation files were changed in this run.
 - **Starting main HEAD:** `b66da8cc31ea24d994f438688d574b46c55c7bf3`
-- **Repository-wide inspection:** default branch is `main`; root tree, tests, all five workflows, recent commits and the live homepage/Spatial Lab route were inspected. Live `/spatial.html` exposes the same-scene repair dialog and its detached-control safety message.
-- **PR audit:**
-  - [PR #11](https://github.com/Khayom1/Veyrost/pull/11) — (b) useful but blocked/stale. Draft; 67 commits ahead / 856 behind; 21 changed files, including seven paths absent from main and overlapping edits to the Spatial Lab/Matter subsystem; `mergeable=false`; no reviews; no current head checks; repository does not allow Update Branch. Leave open; do not merge or close.
-  - [PR #12](https://github.com/Khayom1/Veyrost/pull/12) — (c) superseded candidate. Draft; 28 commits ahead / 265 behind; all 19 changed paths already exist on main and the current implementation has evolved; `mergeable=false`; no reviews. Leave open because exact semantic equivalence of every historical diff has not been independently established; do not merge blindly.
-- **CI at starting HEAD:** site validation, AURA and Matter each fail one stale status-test assertion (360/361 tests pass); JS syntax checks pass. Deployment smoke succeeds. GitHub Pages build/deploy succeeds. The dedicated 3D workflow passed on `1b3c8456acf2d56c9a5c4be7c3297abcf74c92e8`.
-- **Next intended actions:** fix the stale audit test and status/documentation statements, then re-run current-main workflows. Preserve the two existing robot characters, same-scene renderer integration and protected MENU repair behavior.
+- **Main HEAD at implementation/test completion before this final coordination sync:** `dcbd1e19e249488bd8b5bbef0ebd3ce621b2cb99`
+- **Confirmed direct main commits before this final handoff update (10):**
+  - [`e36695be53a51547fec159e54777cbc0e6a04106`](https://github.com/Khayom1/Veyrost/commit/e36695be53a51547fec159e54777cbc0e6a04106) — register run 12 and hand off Spatial Lab audit
+  - [`5f454959eb57ef3509be15c8ea1044bdbd8de190`](https://github.com/Khayom1/Veyrost/commit/5f454959eb57ef3509be15c8ea1044bdbd8de190) — reconcile source-evidence report
+  - [`c8eb48ef88e7c7b8e3eb18340d5f8fd2fb60e05b`](https://github.com/Khayom1/Veyrost/commit/c8eb48ef88e7c7b8e3eb18340d5f8fd2fb60e05b) — correct standalone 3D architecture documentation
+  - [`9847dfdbfed9bf1292e08a2a8f75101e66dcdec7`](https://github.com/Khayom1/Veyrost/commit/9847dfdbfed9bf1292e08a2a8f75101e66dcdec7) — add same-scene status regression coverage
+  - [`5784c4dfd3d1237c74fc57c0e583fe9498fda1cd`](https://github.com/Khayom1/Veyrost/commit/5784c4dfd3d1237c74fc57c0e583fe9498fda1cd) — align test wording with the verified renderer boundary
+  - [`5f4158d27aad91a7b1951beb4a1b31f158300eca`](https://github.com/Khayom1/Veyrost/commit/5f4158d27aad91a7b1951beb4a1b31f158300eca) — correct the Three.js assertion pattern
+  - [`454f6f8ae242eca6775f619e44f754ca9f51f18b`](https://github.com/Khayom1/Veyrost/commit/454f6f8ae242eca6775f619e44f754ca9f51f18b) — align audit totals to 123 criteria
+  - [`a3af491d28499df465db0660787010690bb9bb54`](https://github.com/Khayom1/Veyrost/commit/a3af491d28499df465db0660787010690bb9bb54) — add unique source-inventory regression test
+  - [`aed99e31501bd44c119154e785f2f5769a18f0ef`](https://github.com/Khayom1/Veyrost/commit/aed99e31501bd44c119154e785f2f5769a18f0ef) — make inventory ID parsing escape-safe
+  - [`dcbd1e19e249488bd8b5bbef0ebd3ce621b2cb99`](https://github.com/Khayom1/Veyrost/commit/dcbd1e19e249488bd8b5bbef0ebd3ce621b2cb99) — assert the concise evidence summary
+- **CI/checks on `dcbd1e19`:**
+  - [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/46816521359): passed; 364/364 repository tests; source-evidence audit 117/123, 95.12%, six pending, zero failed.
+  - [AURA engine](https://github.com/Khayom1/Veyrost/actions/runs/46816521369): passed; 364/364 tests; source-evidence audit 117/123.
+  - [Matter Engine](https://github.com/Khayom1/Veyrost/actions/runs/46816521241): passed; 364/364 tests.
+  - [3D service simulation](https://github.com/Khayom1/Veyrost/actions/runs/46816521260): passed; module syntax, deterministic asset-generator rebuild and committed GLB comparison passed; 78/78 and 53/53 test commands passed.
+  - [Deployment smoke](https://github.com/Khayom1/Veyrost/actions/runs/46816521271): passed; 17/17 checks.
+  - [GitHub Pages build and deployment](https://github.com/Khayom1/Veyrost/actions/runs/46816521299): passed.
+  - Earlier test-authoring failures were corrected: stale 9-criterion expectation, incorrect report wording, an over-escaped Three.js pattern, the initial 131-total assumption, and the Markdown percentage assertion. All final workflows above passed on the same final implementation/test HEAD.
+- **PR decisions; no PRs merged:**
+  - [PR #11](https://github.com/Khayom1/Veyrost/pull/11) — (b) useful but blocked/stale; leave open. Draft, 67 commits ahead / 866 behind, 21 changed files including seven paths absent from main, overlapping Matter/Spatial Lab changes, `mergeable=false`, no reviews and no current head checks. No supported non-destructive Update Branch action was available. Do not merge blindly.
+  - [PR #12](https://github.com/Khayom1/Veyrost/pull/12) — (c) demonstrably superseded; closed with comment [#7335880938](https://github.com/Khayom1/Veyrost/pull/12#issuecomment-7335880938). All 19 changed paths already exist on main and the current implementation contains the evolved feature set. The branch `feature/veyrost-3d-parallel` was retained; no branch was deleted.
+- **Live deployment verification:** after the successful Pages deployment, the live homepage, `/spatial.html` and `/3d/` were opened. The Spatial Lab page exposes the same-scene repair status and detached-control safety message. This confirms deployed markup/routes, not physical-device interaction.
+- **Commit target:** 10 direct commits were confirmed before this final coordination update; this final handoff update is the 11th direct main commit. The resulting commit SHA is confirmed by the post-write main-ref verification and is included in the run report.
+- **Remaining blockers/unverified:** physical Android/tablet/desktop acceptance of the same-scene repair, cross-browser rendering, lighting and sustained-performance testing remain pending. The engineering-agent-system checklist remains 0/3. No runtime interaction or device certification is claimed.
+- **Next steps for the next agent:** perform physical-device acceptance and record device/browser/build details; retain the two rigged robots and MENU repair concept; review PR #11 only if its unique changes are still wanted, porting individually verified changes rather than merging the stale branch.
 
 ### Coordination bootstrap — ChatGPT setup assistant
 
