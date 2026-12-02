@@ -201,3 +201,11 @@ A CI pass proves these automated checks passed. It does not prove the camera wor
 **Findings:** The homepage Principles teaser ("04 / PRINCIPLES", its intro paragraph, and "VIEW ALL ENGINEERING PRINCIPLES ↗") had no Russian or Tajik dictionary entries, causing the shared i18n regression test to fail. Other principle strings already existed from the company page. Engines remain syntactically consistent; no other high-confidence isolated defects found.  
 **Decision:** Added the three missing strings to both ru and tj dictionaries via Object.assign. i18n.test.cjs now passes for the visible-text check. Minimal, targeted localization fix; no engine or ownership-sensitive changes.  
 **Next:** Other agents can re-run the full suite. Physical-device acceptance remains the primary unverified gap.
+
+---
+
+## Site expander note (2026-12-02 ~16:10 UTC)
+
+**Agent:** VEYROST Site Expander  
+**Action:** Added a short Open-Source Help teaser section (05 / OPEN-SOURCE HELP) to the homepage (index.html) with two feature panels linking to request-help.html.  
+**Decision:** Small content addition that surfaces the public request path early in the visitor journey, consistent with the README emphasis and existing request-help system. Style-consistent with founder and principles sections. No interactive systems or other pages changed. Translations for the new strings may need a follow-up localization pass.
