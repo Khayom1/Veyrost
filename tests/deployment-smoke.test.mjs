@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { ARTICLE_LANGUAGE_GROUPS } from "../assets/article-language.mjs";
 import {
   checkPublishedRoute,
   checkPublishedNotFoundPage,
@@ -29,6 +30,31 @@ const notFoundHtml = [
   '<button data-lang="en" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button>',
   '<a href="/">Home</a><a href="/projects.html">Projects</a><a href="/contact.html">Contact</a><a href="/request-help.html">Help</a></main></body></html>'
 ].join("");
+
+const articleEntries = ARTICLE_LANGUAGE_GROUPS.flatMap(group =>
+  Object.entries(group).map(([locale, path]) => ({ locale, path, group }))
+);
+const articlePage = ({ locale, path, group }) => {
+  const lang = locale === "tj" ? "tg" : locale;
+  const labels = { en: "Article languages", ru: "Языки статьи", tj: "Забони мақола" };
+  const alternates = Object.entries(group).map(([targetLocale, targetPath]) => {
+    const code = targetLocale === "tj" ? "tg" : targetLocale;
+    return '<link rel="alternate" hreflang="' + code + '" href="https://veyrost.is-a.dev' + targetPath + '">';
+  }).join("");
+  const links = Object.entries(group).map(([targetLocale, targetPath]) => {
+    const code = targetLocale === "tj" ? "tg" : targetLocale;
+    const active = targetLocale === locale ? ' aria-current="page"' : "";
+    const label = { en: "English version", ru: "Русская версия", tj: "Тоҷикӣ" }[targetLocale];
+    return '<a href="../' + targetPath.slice(1) + '" data-article-locale="' + targetLocale + '" hreflang="' + code + '" lang="' + code + '"' + active + '>' + label + '</a>';
+  }).join("");
+  return '<!doctype html><html lang="' + lang + '"><head><title>Article · VEYROST Lab</title>' +
+    '<meta name="description" content="Localized Lab article"><meta name="robots" content="index, follow">' +
+    '<link rel="canonical" href="https://veyrost.is-a.dev' + path + '">' + alternates +
+    '<link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev' + group.en + '">' +
+    '<link rel="stylesheet" href="../assets/article-language.css"></head><body><article><h1>Article title</h1></article>' +
+    '<nav class="article-language-links" aria-label="' + labels[locale] + '">' + links + '</nav>' +
+    '<script type="module" src="../assets/article-language.mjs"></script></body></html>';
+};
 const researchPage = (route, lang, heading) => page([
   '<main>' + heading + '</main>',
   'rel="canonical" href="https://veyrost.is-a.dev' + route + '"',
@@ -451,6 +477,18 @@ test("custom not-found verification rejects missing Tajik copy and canonical lea
   }), /must not publish a canonical URL/);
 });
 
+
+test("all 12 Lab article routes have reciprocal EN/RU/TJ links and an explicit active locale", () => {
+  assert.equal(articleEntries.length, 12);
+  assert.equal(new Set(articleEntries.map(entry => entry.path)).size, 12);
+  for (const entry of articleEntries) {
+    const html = articlePage(entry);
+    const checks = validatePublishedPage("https://veyrost.is-a.dev" + entry.path, html, counts);
+    assert.ok(checks.includes('aria-current="page"'));
+    assert.ok(checks.includes("../assets/article-language.mjs"));
+  }
+});
+
 test("full deployment verification covers every corporate page and the spatial experiences", async () => {
   const routes = {
     "/": "23 public repositories VERIFIED DIRECTORY " + supportCta,
@@ -471,7 +509,8 @@ test("full deployment verification covers every corporate page and the spatial e
     "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" BACK TO SPATIAL LAB',
     "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
     "/person-ru.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-ru.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
-    "/person-tg.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-tg.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"'
+    "/person-tg.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-tg.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
+    ...Object.fromEntries(articleEntries.map(entry => [entry.path, "ARTICLE"]))
   };
   const results = await verifySite({
     baseUrl: "https://veyrost.is-a.dev",
@@ -482,6 +521,8 @@ test("full deployment verification covers every corporate page and the spatial e
     fetchImpl: async (url) => {
       const path = new URL(url).pathname;
       if (path === "/__veyrost_404_probe__") return response(url, notFoundHtml, 404);
+      const article = articleEntries.find(entry => entry.path === path);
+      if (article) return response(url, articlePage(article));
       const research = {
         "/research.html": researchPage("/research.html", "en", "UNDERSTAND."),
         "/research-ru.html": researchPage("/research-ru.html", "ru", "ИЗУЧАТЬ."),
@@ -491,6 +532,6 @@ test("full deployment verification covers every corporate page and the spatial e
       return response(url, html);
     }
   });
-  assert.equal(results.length, 19);
+  assert.equal(results.length, 31);
   assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
 });

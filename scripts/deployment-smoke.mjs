@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { ARTICLE_LANGUAGE_GROUPS } from "../assets/article-language.mjs";
+
+const articleRoutes = new Map();
+for (const group of ARTICLE_LANGUAGE_GROUPS) {
+  for (const [locale, path] of Object.entries(group)) articleRoutes.set(path, { locale, group });
+}
 
 export function getInventoryCounts(projects) {
   if (!Array.isArray(projects)) throw new TypeError("Project inventory must be an array");
@@ -173,6 +179,30 @@ export function validatePublishedPage(url, html, counts) {
     requireText('href="person-ru.html"');
     requireText('href="person-tg.html"');
     requireText('aria-current="page"');
+  } else if (articleRoutes.has(pathname)) {
+    const articleRoute = articleRoutes.get(pathname);
+    const locale = articleRoute.locale;
+    const languageLabels = { en: "Article languages", ru: "Языки статьи", tj: "Забони мақола" };
+    const lang = locale === "tj" ? "tg" : locale;
+    requireText("<title>");
+    requireText('<meta name="description"');
+    requireText('<meta name="robots" content="index, follow">');
+    requireText('<html lang="' + lang + '">');
+    requireText('<link rel="canonical" href="https://veyrost.is-a.dev' + pathname + '">');
+    requireText('hreflang="en"');
+    requireText('hreflang="ru"');
+    requireText('hreflang="tg"');
+    requireText('hreflang="x-default"');
+    requireText('class="article-language-links"');
+    requireText('aria-label="' + languageLabels[locale] + '"');
+    requireText("../assets/article-language.css");
+    requireText("../assets/article-language.mjs");
+    requireText("<article");
+    for (const [targetLocale, targetPath] of Object.entries(articleRoute.group)) {
+      const code = targetLocale === "tj" ? "tg" : targetLocale;
+      const active = targetLocale === locale ? ' aria-current="page"' : "";
+      requireText('href="../' + targetPath.replace(/^\/+/, "") + '" data-article-locale="' + targetLocale + '" hreflang="' + code + '" lang="' + code + '"' + active);
+    }
   } else {
     throw new Error(`${pathname}: route is not covered by the deployment smoke test`);
   }
@@ -652,7 +682,8 @@ export async function verifySite({
     "/3d/",
     "/person.html",
     "/person-ru.html",
-    "/person-tg.html"
+    "/person-tg.html",
+    ...articleRoutes.keys()
   ];
 
   const assetCache = new Map();
