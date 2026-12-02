@@ -67,10 +67,10 @@ test("AURA lab is included as a published canonical prototype route", () => {
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/aura-lab.html", html, counts).length, 6);
 });
 
-test("localized founder profiles retain canonical and reciprocal language links", () => {
-  for (const route of ["/person.html", "/person-ru.html"]) {
-    const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="x-default"`, "<!DOCTYPE html>");
-    assert.equal(validatePublishedPage(`https://veyrost.is-a.dev${route}`, html, counts).length, 7);
+test("localized founder profiles retain canonical, reciprocal hreflang and visible language navigation", () => {
+  for (const route of ["/person.html", "/person-ru.html", "/person-tg.html"]) {
+    const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"`, "<!DOCTYPE html>");
+    assert.equal(validatePublishedPage(`https://veyrost.is-a.dev${route}`, html, counts).length, 13);
   }
 });
 
@@ -231,7 +231,7 @@ test("published route verification checks its first-party CSS and JavaScript ass
 
 
 test("sitemap requires unique canonical same-origin routes and verifies published HTML locations", async () => {
-  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/aura-lab.html", "/posts/article.html"];
+  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/posts/article.html"];
   const xml = '<urlset>' + paths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   const checked = [];
   const result = await checkPublishedSitemap({
@@ -244,18 +244,18 @@ test("sitemap requires unique canonical same-origin routes and verifies publishe
     }
   });
   assert.equal(result.count, paths.length);
-  assert.equal(result.checkedPages, 10);
-  assert.equal(checked.length, 10);
+  assert.equal(result.checkedPages, 11);
+  assert.equal(checked.length, 11);
 });
 
 test("sitemap rejects duplicate and off-origin locations", async () => {
-  const duplicatePaths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/aura-lab.html", "/"];
+  const duplicatePaths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/"];
   const duplicate = '<urlset>' + duplicatePaths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   await assert.rejects(checkPublishedSitemap({
     verifyPages: false,
     fetchImpl: async url => response(url, duplicate, 200, "application/xml")
   }), /duplicate locations/);
-  const offOrigin = '<urlset>' + ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/aura-lab.html"].map((path, index) => '<url><loc>' + (index === 10 ? "https://evil.example/aura-lab.html" : "https://veyrost.is-a.dev" + path) + '</loc></url>').join("") + '</urlset>';
+  const offOrigin = '<urlset>' + ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"].map(path => '<url><loc>' + (path === "/aura-lab.html" ? "https://evil.example/aura-lab.html" : "https://veyrost.is-a.dev" + path) + '</loc></url>').join("") + '</urlset>';
   await assert.rejects(checkPublishedSitemap({
     verifyPages: false,
     fetchImpl: async url => response(url, offOrigin, 200, "application/xml")
@@ -305,8 +305,9 @@ test("full deployment verification covers every corporate page and the spatial e
     "/aura-lab.html": 'rel="canonical" href="https://veyrost.is-a.dev/aura-lab.html"',
     "/spatial.html": "DEVICE CHECK DEVICE READINESS RUN CHECKS",
     "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" BACK TO SPATIAL LAB',
-    "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="x-default"',
-    "/person-ru.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-ru.html" hreflang="en" hreflang="ru" hreflang="x-default"'
+    "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
+    "/person-ru.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-ru.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
+    "/person-tg.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-tg.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"'
   };
   const results = await verifySite({
     baseUrl: "https://veyrost.is-a.dev",
@@ -316,6 +317,6 @@ test("full deployment verification covers every corporate page and the spatial e
     verifySeo: false,
     fetchImpl: async (url) => response(url, page(routes[new URL(url).pathname] || ""))
   });
-  assert.equal(results.length, 12);
+  assert.equal(results.length, 13);
   assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
 });

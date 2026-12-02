@@ -8,6 +8,7 @@
   <title>Хайём Абдураҳмонов — основатель VEYROST</title>
     <link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/person.html">
     <link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/person-ru.html">
+    <link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/person-tg.html">
     <link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/person.html">
 
 
@@ -69,6 +70,8 @@
     "name": "Хайём Абдураҳмонов — основатель VEYROST",
 
     "description": "Официальный профиль Хайёма Абдураҳмонова, основателя VEYROST.",
+
+    "inLanguage": "ru",
 
     "mainEntity": {
       "@type": "Person",
@@ -155,6 +158,37 @@
     .container {
       width: min(1050px, 92%);
       margin: auto;
+    }
+
+    .language-nav {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .language-nav a {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid #333;
+      border-radius: 999px;
+      padding: 8px 13px;
+      color: #aaa;
+      font-size: 13px;
+      letter-spacing: .02em;
+    }
+
+    .language-nav a:hover,
+    .language-nav a[aria-current="page"] {
+      background: #f5f5f5;
+      color: #050505;
+      border-color: #f5f5f5;
+    }
+
+    .language-nav a:focus-visible {
+      outline: 2px solid #9ee7e0;
+      outline-offset: 3px;
     }
 
     header {
@@ -322,6 +356,12 @@
   <header>
 
     <div class="container">
+
+      <nav class="language-nav" aria-label="Язык страницы">
+        <a href="person.html" lang="en" hreflang="en">English</a>
+        <a href="person-ru.html" lang="ru" hreflang="ru" aria-current="page">Русский</a>
+        <a href="person-tg.html" lang="tg" hreflang="tg">Тоҷикӣ</a>
+      </nav>
 
       <div class="profile">
 

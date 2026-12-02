@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const DEFAULT_BASE_URL = "https://veyrost.is-a.dev";
 const REQUIRED_LOCALE_GROUPS = [
-  { en: "/person.html", ru: "/person-ru.html" },
+  { en: "/person.html", ru: "/person-ru.html", tg: "/person-tg.html" },
   { en: "/posts/counterfactual-adversarial-self-critique-prompt-en.html", ru: "/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html", tg: "/posts/counterfactual-adversarial-self-critique-prompt-tg.html" },
   { en: "/posts/three-phase-verification-prompt-en.html", ru: "/posts/trehfaznaya-verifikaciya-prompt-ru.html", tg: "/posts/three-phase-verification-prompt-tg.html" },
   { en: "/posts/chain-of-contradiction-prompt-technique-en.html", ru: "/posts/cepochka-protivorechiy-prompt-tehnika-ru.html", tg: "/posts/chain-of-contradiction-prompt-technique-tg.html" },
@@ -234,6 +234,36 @@ function validateHomepageGraph(homepage, origin, findings) {
   }
 }
 
+function validateProfileStructuredData(page, loc, origin, findings) {
+  const add = (code, message) => findings.push({ code, url: loc, message });
+  const profiles = page.jsonLd.items.filter((item) => schemaHasType(item, "ProfilePage"));
+  if (profiles.length !== 1) {
+    add("profile_schema_count_invalid", "Each founder locale page must contain exactly one ProfilePage JSON-LD entity");
+    return;
+  }
+  if (!page.jsonLd.contexts.includes("https://schema.org")) add("profile_schema_context_missing", "ProfilePage JSON-LD must use the schema.org context");
+  const profile = profiles[0];
+  if (profile["@id"] !== loc + "#profile") add("profile_id_mismatch", "ProfilePage @id must use the canonical URL plus #profile");
+  if (profile.url !== loc) add("profile_url_mismatch", "ProfilePage url must match its canonical page");
+  if (profile.name !== page.title) add("profile_name_mismatch", "ProfilePage name must match the page title");
+  if (!profile.description || profile.description !== page.openGraph.get("description")) add("profile_description_mismatch", "ProfilePage description must match the localized Open Graph description");
+  if (profile.inLanguage !== page.lang) add("profile_language_mismatch", "ProfilePage inLanguage must match the HTML lang attribute");
+  const person = profile.mainEntity;
+  if (!schemaHasType(person, "Person")) {
+    add("profile_person_missing", "ProfilePage mainEntity must be a Person");
+    return;
+  }
+  if (person["@id"] !== origin + "/person.html#person") add("profile_person_id_mismatch", "All localized profiles must reference the same canonical Person entity");
+  if (!page.h1 || person.name !== page.h1) add("profile_person_name_mismatch", "Person name must match the visible profile heading");
+  if (!person.jobTitle || !person.description) add("profile_person_description_missing", "Person jobTitle and description must be non-empty");
+  const image = page.openGraph.get("image") || "";
+  if (!image || person.image !== image) add("profile_person_image_mismatch", "Person image must match the Open Graph profile image");
+  const sameAs = Array.isArray(person.sameAs) ? person.sameAs : [person.sameAs];
+  if (!sameAs.includes("https://github.com/Khayom1")) add("profile_person_same_as_missing", "Person sameAs must include the official GitHub profile");
+  const organizationId = typeof person.worksFor === "string" ? person.worksFor : person.worksFor?.["@id"];
+  if (organizationId !== origin + "/#organization") add("profile_person_organization_mismatch", "Person worksFor must reference the VEYROST Organization entity");
+}
+
 async function validateArticleStructuredData(page, loc, root, origin, findings) {
   const add = (code, message) => findings.push({ code, url: loc, message });
   const articleTypes = ["Article", "NewsArticle", "BlogPosting"];
@@ -311,6 +341,7 @@ export async function auditSeo({
   const seen = new Set();
   let articlePageCount = 0;
   let articleStructuredDataCount = 0;
+  let profilePageCount = 0;
 
   for (const raw of rawEntries) {
     let url;
@@ -348,6 +379,10 @@ export async function auditSeo({
       if (page.jsonLd.items.some((item) => schemaHasType(item, "BlogPosting"))) articleStructuredDataCount += 1;
       await validateArticleStructuredData(page, loc, rootPath, origin, findings);
     }
+    if (/^\/person(?:-ru|-tg)?\.html$/.test(url.pathname)) {
+      profilePageCount += page.jsonLd.items.filter((item) => schemaHasType(item, "ProfilePage")).length;
+      validateProfileStructuredData(page, loc, origin, findings);
+    }
     if (page.canonical.length !== 1) {
       add("canonical_count_invalid", loc, "Each sitemap page must contain exactly one self-referencing canonical link");
     } else if (page.canonical[0] !== loc) {
@@ -365,7 +400,7 @@ export async function auditSeo({
     }
     if (og.get("url") !== loc) add("og_url_mismatch", loc, "Open Graph URL must match the canonical sitemap location");
     const expectedOgType = url.pathname.startsWith("/posts/") ? "article" :
-      (/^\/person(?:-ru)?\.html$/.test(url.pathname) ? "profile" : "website");
+      (/^\/person(?:-ru|-tg)?\.html$/.test(url.pathname) ? "profile" : "website");
     if (og.get("type") !== expectedOgType) add("og_type_mismatch", loc, "Open Graph type must be " + expectedOgType);
     if (og.get("site_name") !== "VEYROST") add("og_site_name_mismatch", loc, "Open Graph site_name must be VEYROST");
     if (!["summary", "summary_large_image"].includes(twitter.get("card"))) {
@@ -460,6 +495,7 @@ export async function auditSeo({
     localizedPageCount: entries.filter((entry) => entry.alternates.size > 0).length,
     articlePageCount,
     articleStructuredDataCount,
+    profilePageCount,
     findings
   };
 }
@@ -474,7 +510,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  console.log("PASS " + result.pageCount + " sitemap pages · " + result.localizedPageCount + " localized pages · " + result.articleStructuredDataCount + "/" + result.articlePageCount + " BlogPosting entries · canonical, hreflang, share images and structured data consistent");
+  console.log("PASS " + result.pageCount + " sitemap pages · " + result.localizedPageCount + " localized pages · " + result.profilePageCount + " ProfilePage entries · " + result.articleStructuredDataCount + "/" + result.articlePageCount + " BlogPosting entries · canonical, hreflang, share images and structured data consistent");
 }
 
 const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";

@@ -81,13 +81,19 @@ export function validatePublishedPage(url, html, counts) {
     requireText('<meta name="description"');
     requireText('rel="canonical"');
     requireText('href="https://veyrost.is-a.dev/aura-lab.html"');
-  } else if (pathname === "/person.html" || pathname === "/person-ru.html") {
+  } else if (["/person.html", "/person-ru.html", "/person-tg.html"].includes(pathname)) {
     const canonical = `href="https://veyrost.is-a.dev${pathname}"`;
     requireText('rel="canonical"');
     requireText(canonical);
     requireText('hreflang="en"');
     requireText('hreflang="ru"');
+    requireText('hreflang="tg"');
     requireText('hreflang="x-default"');
+    requireText('class="language-nav"');
+    requireText('href="person.html"');
+    requireText('href="person-ru.html"');
+    requireText('href="person-tg.html"');
+    requireText('aria-current="page"');
   } else {
     throw new Error(`${pathname}: route is not covered by the deployment smoke test`);
   }
@@ -276,7 +282,7 @@ export async function checkPublishedSitemap({
   const paths = new Set(urls.map((url) => url.pathname));
   const required = [
     "/", "/projects.html", "/studio.html", "/company.html", "/research.html",
-    "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/aura-lab.html"
+    "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"
   ];
   const missing = required.filter((path) => !paths.has(path));
   if (missing.length) throw new Error("Sitemap is missing required routes: " + missing.join(", "));
@@ -457,7 +463,8 @@ export async function verifySite({
     "/spatial.html",
     "/3d/",
     "/person.html",
-    "/person-ru.html"
+    "/person-ru.html",
+    "/person-tg.html"
   ];
 
   const assetCache = new Map();
