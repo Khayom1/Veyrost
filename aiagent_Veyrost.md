@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | planned | Run 15 · PROJECT IMPROVEMENT: guarded Supabase Edge Function deployment workflow, release preflight, accurate secret inventory, and supported GitHub Actions runtime upgrades | 2026-12-02T08:11:02Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | completed | Run 15 · PROJECT IMPROVEMENT: guarded Supabase Edge Function release, 26-check preflight, Node 24 Actions migration and workflow validation | 2026-12-02T08:26:12Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | in_progress | Run 11 · BUG FIXES: restore mobile visibility, viewport-safe Spatial Lab layout and expected animation behavior | 2026-12-02T04:16:37Z |
 | Other AI agents | To be registered by each agent | Not yet registered here | Each agent must add its own identity, role, work area, and status before editing | unknown |
 
@@ -482,26 +482,111 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Next handoff:** preserve the two existing technical robots and MENU repair interaction; complete physical-device acceptance; investigate supported Node 24 GitHub Action versions to remove deprecation warnings; review PR #11 only if its unique changes remain desired, porting individually verified changes rather than merging the stale branch.
 
 
-### VEYROST Deep Builder — run 15 (unknown; planned)
+### VEYROST Deep Builder — run 15 (unknown; completed)
 
 - **Identity:** VEYROST Deep Builder
-- **Role:** Autonomous project owner for `Khayom1/Veyrost`
-- **Repository:** `Khayom1/Veyrost`
+- **Role:** Autonomous project owner for Khayom1/Veyrost
+- **Repository:** Khayom1/Veyrost
 - **Run/session ID:** unknown
-- **Start time (UTC):** 2026-12-02T08:11:02Z
-- **Last updated (UTC):** 2026-12-02T08:11:02Z
-- **Status:** planned
+- **Start (UTC):** 2026-12-02T08:11:02Z
+- **Last verified completion milestone (UTC):** 2026-12-02T08:26:12Z
+- **Status:** completed
 - **Selected mode:** PROJECT IMPROVEMENT (only)
-- **Starting main HEAD:** `0d11d8ace64f536a23e905b04cf336b852a6f620`
-- **Objective:** Make the already-tested Supabase Edge Function release path reproducible and guarded, reconcile deployment documentation with the public-read-only GitHub boundary, and remove obsolete GitHub Actions Node 20 deprecation warnings using currently supported action releases.
-- **Planned work packages:**
-  1. Add a dependency-free Supabase release preflight that validates the configured project ID, function entrypoints, auth/proxy JWT policy, required test coverage, and absence of shared GitHub-token usage in deployed function source.
-  2. Add focused tests and integrate the preflight into site validation.
-  3. Add a manual-only, main-only Supabase production deployment workflow using a protected `production` environment, a pinned Supabase CLI release, and the two existing function-specific JWT deployment policies. Do not deploy automatically on push or expose secret values.
-  4. Correct `supabase/DEPLOYMENT.md`: remove `GITHUB_TOKEN` from required secrets, document the production environment and required secret, explain legacy-token removal, and document the guarded manual release procedure.
-  5. Upgrade existing official GitHub Actions to current Node 24-compatible major releases, preserving workflow triggers, path filters, permissions, concurrency and test ownership.
-  6. Extend workflow-contract tests and README release documentation; run complete relevant suites and verify the live website and Pages deployment.
-- **Planned files/subsystems:** `.github/workflows/supabase-edge-functions.yml` (new), `.github/workflows/site-validation.yml`, `.github/workflows/aura-engine-tests.yml`, `.github/workflows/matter-engine-tests.yml`, `.github/workflows/veyrost-3d.yml`, `supabase/DEPLOYMENT.md`, `scripts/supabase-release-check.mjs` (new), `tests/supabase-release-check.test.mjs` (new), `tests/workflow-contract.test.mjs`, `README.md`, and this coordination entry. No Spatial Lab, AURA interaction, robot-model or mobile-layout files will be edited.
-- **Ownership boundary:** ChatGPT — Mobile Interface Repair remains in progress on mobile visibility, viewport-safe Spatial Lab layout and animation behavior. This run will not edit its Spatial Lab, AURA, robot-model or mobile UI ownership.
-- **PR audit at start:** PR #11 is the only open PR. It targets `main`, is a draft, 67 commits ahead / 912 behind, 21 changed files, mergeable=false, no reviews, no review threads, and no reported head status checks. Seven PR paths are absent from current main; its spatial/physics ownership overlaps existing main implementations and the other agent's active work. Leave open; no safe Update Branch capability is enabled.
-- **Next actions:** finish current-state inspection of Supabase config, function source and all workflows; implement and test the guarded deployment/release package without touching the active mobile/spatial work area.
+- **Starting main HEAD:** 0d11d8ace64f536a23e905b04cf336b852a6f620
+- **Latest implementation HEAD before this handoff write:** 2c29bdcd374e652d17e2dbd51f887224231e4b28
+- **Result:** 29 genuine implementation, CI, test and documentation commits were made directly on main. The 11+ hard target and 15–25 productive-run target were exceeded without empty or cosmetic commits. One initial coordination-registration commit and this final coordination handoff commit are counted separately. No merge commits were included.
+
+#### Completed work
+
+1. Added scripts/supabase-release-check.mjs, a dependency-free 26-check preflight covering the fixed project reference, auth/proxy gateway JWT policy, deployed entrypoints, absence of shared GitHub credentials in runtime source, existing auth/proxy/request/rate-limit regression coverage, manual/main-only production workflow safeguards, pinned CLI version, non-interactive CLI v3 deploy flags, deployment documentation, rollback checklist, and local secret/state ignore rules.
+2. Added tests/supabase-release-check.test.mjs with fixture-based positive and negative coverage for project-reference mismatch, weakened proxy JWT policy, shared GitHub credentials, automatic/unprotected deployment, obsolete required GITHUB_TOKEN, and missing local secret/state ignore rules.
+3. Added .github/workflows/supabase-edge-functions.yml. It is workflow_dispatch-only, defaults to NO, requires explicit DEPLOY confirmation, runs only from main, uses the production environment, read-only repository permissions, non-cancelling production concurrency, checkout without persisted write credentials, Supabase CLI 3.5.0 via supabase/setup-cli@v3.2.0, and post-deploy function-list verification. It deploys only veyrost-auth with --no-verify-jwt and veyrost-proxy with gateway JWT verification enabled.
+4. Updated the deployment workflow to use Supabase CLI v3 remote targeting (--remote=<project-ref>) and explicit --yes flags for unattended deploys. The read-only functions list uses the same explicit remote target.
+5. Reconciled supabase/DEPLOYMENT.md: provider secrets are listed separately from the GitHub Actions SUPABASE_ACCESS_TOKEN environment secret; GITHUB_TOKEN is no longer listed as a required Edge Function secret; legacy token removal is deferred until the new proxy is deployed; auth/proxy JWT policy and CLI v3 commands are documented.
+6. Added supabase/RELEASE-CHECKLIST.md with pre-deployment checks, environment approval, smoke tests, partial-deployment recovery and safe rollback guidance. Rollback must not restore the shared GitHub token design; repair forward if a revert would reintroduce it.
+7. Migrated existing official GitHub Actions to Node 24-compatible releases: checkout v7, setup-node v7, setup-python v7 and denoland/setup-deno v2.0.5. Existing workflow triggers, path filters, permissions, concurrency, timeouts and specialist test ownership were preserved.
+8. Added checksum-verified actionlint v1.7.12 to site validation, with the official release archive SHA-256 pinned in the workflow.
+9. Integrated the Supabase release preflight into site validation and Matter validation; added Deno type-checking of both deployed Edge Function entrypoints before the existing Deno test suite.
+10. Extended tests/workflow-contract.test.mjs to enforce the guarded deployment workflow, action runtime versions, actionlint checksum, least-privilege workflow settings and deployment documentation.
+11. Updated README.md with the Supabase release process and workflow validation architecture.
+12. Updated .gitignore to allow .env.example while ignoring local Supabase CLI state and local secret files.
+13. No Edge Function runtime logic, Spatial Lab, robot model, MENU repair interaction, AURA UI or mobile-layout source was changed. The active Mobile Interface Repair ownership remains untouched.
+
+#### Changed files
+
+- .gitignore
+- .github/workflows/supabase-edge-functions.yml (new)
+- .github/workflows/site-validation.yml
+- .github/workflows/aura-engine-tests.yml
+- .github/workflows/matter-engine-tests.yml
+- .github/workflows/veyrost-3d.yml
+- .github/workflows/deployment-smoke.yml
+- scripts/supabase-release-check.mjs (new)
+- tests/supabase-release-check.test.mjs (new)
+- tests/workflow-contract.test.mjs
+- supabase/DEPLOYMENT.md
+- supabase/RELEASE-CHECKLIST.md (new)
+- README.md
+- aiagent_Veyrost.md
+
+#### Confirmed direct project commits on main (chronological)
+
+1. 173641b4a423af24c60133a40605de232eb2b0e2 — protect local Supabase CLI state and allow env templates
+2. 51ccc5b2aa0c8c745d9074ce51a85f8a5c221c36 — add release preflight and regression tests
+3. 382ef1573d19cea0af0f1fc539a6468f454bdce6 — add guarded production Edge Function deployment
+4. 18decdb05cc320f8d6c46641af0e17742814b50c — preserve GitHub Actions expression syntax
+5. 2f9526ec12512c67944bbecd9b1f50c25d978549 — document guarded deployment and secret boundaries
+6. 9bf5906ef9be705f25ff2dda45fc834af76b7642 — add production release and rollback checklist
+7. de0ef8d7b51eca43661671cc68712bca2f1481de — type-check deployed entrypoints and run release preflight in Matter
+8. 07e4f8287c82c568c3f2cdd5e22ba609d1f6e756 — enforce release preflight in site validation
+9. 44a1f0a220ea38cc0793955b42338bb73de034c2 — migrate site validation to Node 24-compatible actions
+10. 2ddb4b20180b17720ec1a2fd155f74da9b36c74d — migrate AURA workflow actions
+11. fb37a361773bcf8e3fd59fa63a2debb9f89651c6 — migrate Matter workflow actions
+12. 51d50e0fe09a70b2574d287124ae81da3ea8ca1c — migrate 3D workflow actions
+13. 5171fc41c82dbed3af34cadf6b932d361187c7b0 — migrate deployment-smoke workflow actions
+14. 800b39db3e639d5abb788a2cdc6030a6168b0f85 — add checksum-verified actionlint
+15. d68684ff03006017c217227731aeefebfab5d1b3 — enforce Supabase release and Node 24 workflow contracts
+16. a3fb5f52bef409831e949c2dbe96fcf69186e81a — correct workflow-contract string quoting
+17. 83501bb349fd26f8ee7a61f89cd32b0960dd913c — document guarded Supabase production release in README
+18. 180737db90a208a605f4515f25d3800fc8064bad — align preflight with existing Deno test names
+19. c6080a8ce5dded7c485f2ea1bcff8e48af87809e — align preflight fixtures with Deno regression names
+20. 1976553d36202056a5695d2581110342a844bb7f — use Supabase CLI v3 remote and non-interactive deploy flags
+21. d5e9cd07dbc3ba2941bd4328ae12f3eded541db7 — enforce CLI v3 flags in release preflight
+22. 3aa0f53d57d68fa44e08a085bdbf2d83dd4e9a77 — cover non-interactive CLI v3 commands in preflight tests
+23. 1954fcd0f3a98135cbe5a2ca7878108bd9648bcd — require CLI v3 remote function listing in workflow tests
+24. 604ca120b541d25a05e1e2bf41fd493d4e150836 — require CLI v3 remote and yes deploy flags in workflow tests
+25. 4c8a11f8117509289ae995d96562b4e06ccc4f20 — update CLI fallback documentation
+26. 0463ac6c16f0cb21461aaf91d77d0dea9c23f2f1 — correct malformed 3D workflow assertion quoting
+27. 782e60ddf722c4186e2cfc01609153f8dcfd5d58 — remove duplicate malformed workflow assertion
+28. 2a4bc0d72c555c7dd6f1c400038553662fe20e80 — align legacy token documentation wording with security contract
+29. 2c29bdcd374e652d17e2dbd51f887224231e4b28 — align release preflight fixture with legacy-token documentation
+
+#### Coordination-only commits
+
+- 021ec466854052ca7627f2b7fa8088d6ad497201 — register run 15 before source implementation.
+- This final handoff update is a separate coordination-only commit and is not included in the 29 project commits.
+
+#### Validation and deployment evidence
+
+- [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/46841137324): passed; 405/405 Node tests; JavaScript syntax; local site integrity; sitemap XML; actionlint v1.7.12 archive checksum and all workflow lint; Supabase release preflight 26/26; project-status evidence step.
+- [Matter Engine checks](https://github.com/Khayom1/Veyrost/actions/runs/46840859393): passed; Matter/Node tests 70/70; Supabase Deno tests 37/37; Python generator safety tests 7/7; Deno check of both production entrypoints; release preflight 26/26.
+- [Deployment smoke](https://github.com/Khayom1/Veyrost/actions/runs/46841137292): passed; verifier tests 25/25; 11 public routes returned HTTP 200; inventory check 23 public + 1 private record.
+- [GitHub Pages build and deployment](https://github.com/Khayom1/Veyrost/actions/runs/46841137820): build and deployment succeeded.
+- Live pages opened after deployment: https://veyrost.is-a.dev/, https://veyrost.is-a.dev/spatial.html, and https://veyrost.is-a.dev/3d/. The homepage reports 23 public repositories and the two-robot Spatial Lab/3D service content remains present.
+- Earlier site-validation attempts failed due to a malformed duplicate 3D assertion, a deployment-doc wording mismatch with an existing security test, and an incomplete preflight fixture phrase. The assertion was corrected/duplicate removed, docs wording was aligned, and fixture was corrected. The final 405/405 suite passed.
+- Supabase CLI v3 command syntax was aligned with current CLI documentation: --remote=<project-ref> replaces deprecated --project-ref for functions deploy/list, and unattended functions deploy commands require --yes. References: https://supabase.com/docs/guides/local-development/cli/migrating-to-v3 and https://supabase.com/docs/reference/cli/supabase-global-flags.
+
+#### Pull-request audit
+
+- PR #11: https://github.com/Khayom1/Veyrost/pull/11 — left open; useful but blocked/stale. Current base main, head fix/aura-pause-layout-and-spatial-loop, 67 commits ahead / 942 behind, 21 changed files, seven paths absent from main, mergeable=false, draft=true, no reviews, no review threads and no reported head checks. It overlaps the Spatial Lab/Matter/service-crew subsystem and the Mobile Interface Repair agent's active ownership. No merge or branch update attempted.
+- PR #12 remains closed as superseded from an earlier run. No other open PRs were found. PRs merged this run: 0.
+
+#### Blockers, unverified work and next steps
+
+- The Supabase production workflow was **not dispatched**. The GitHub production environment, required reviewers, main-only environment deployment rule and SUPABASE_ACCESS_TOKEN environment secret have not been verified or configured by this run. The remote Supabase project may be paused; its current status is unknown.
+- After the production environment and secret are configured, an authorized operator must manually dispatch the workflow from main and choose DEPLOY. Confirm the Supabase project is active and provider secrets are configured before doing so.
+- Remove the legacy Supabase GITHUB_TOKEN secret only after the new veyrost-proxy deployment succeeds. This run did not remove secrets or deploy remote functions.
+- Per-user GitHub OAuth remains unimplemented; GitHub proxy behavior remains public-read-only. Do not restore a shared personal token.
+- Physical Android/tablet/desktop acceptance, cross-browser visual validation, and sustained WebGL performance remain unverified.
+- PR #11 needs individual review of its seven missing paths and overlap before any synchronization or integration. Preserve the Mobile Interface Repair agent's in-progress ownership.
+- Next agent: read the complete coordination document; first handle the production environment/secret prerequisite with the repository owner, then deploy and smoke-test the two Edge Functions. Continue non-overlapping work and preserve the existing robot characters and MENU repair concept.
