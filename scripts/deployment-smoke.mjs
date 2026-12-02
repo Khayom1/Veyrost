@@ -189,7 +189,7 @@ export async function checkPublishedAsset(url, {
   attempts = 3,
   delayMs = 750,
   wait = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms))
-
+} = {}) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
@@ -253,7 +253,7 @@ export async function checkPublishedRoute(url, {
   assetDelayMs = 750,
   assetConcurrency = 6,
   assetCache
-
+} = {}) {
   if (!counts) throw new TypeError("Inventory counts are required");
   let lastError;
 
