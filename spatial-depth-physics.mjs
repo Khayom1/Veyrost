@@ -4,6 +4,11 @@
  * It is intentionally not marketed as a general 6-DoF rigid-body engine.
  */
 const finiteOr = (value, fallback) => Number.isFinite(value) ? value : fallback;
+const normalizeBodyId = value => {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+};
 
 export class DepthPhysicsWorld {
   constructor(options = {}) {
@@ -17,25 +22,32 @@ export class DepthPhysicsWorld {
   }
 
   add({ id, x, y, z = 0, width, height, depth = 0.18, mass = 1, velocityZ = 0, anchored = false }) {
-    if (!id || this.bodies.has(id)) throw new Error("Depth body IDs must be unique and non-empty.");
+    const key = normalizeBodyId(id);
+    if (!key || this.bodies.has(key)) throw new Error("Depth body IDs must be unique and non-empty.");
     for (const [key, value] of Object.entries({ x, y, z, width, height, depth, mass, velocityZ })) {
       if (!Number.isFinite(value)) throw new TypeError(`Depth body ${key} must be finite.`);
     }
     if (width <= 0 || height <= 0 || depth <= 0 || mass <= 0) throw new RangeError("Depth body dimensions and mass must be positive.");
     const isAnchored = Boolean(anchored);
     const body = {
-      id, x, y, z, initialZ: z, width, height, depth, mass,
+      id: key, x, y, z, initialZ: z, width, height, depth, mass,
       velocityZ: isAnchored ? 0 : clamp(velocityZ, -this.maxSpeed, this.maxSpeed),
       anchored: isAnchored,
       collisions: 0
     };
-    this.bodies.set(id, body);
+    this.bodies.set(key, body);
     return body;
   }
 
-  get(id) { return this.bodies.get(id) ?? null; }
+  get(id) {
+    const key = normalizeBodyId(id);
+    return key ? this.bodies.get(key) ?? null : null;
+  }
 
-  remove(id) { return this.bodies.delete(id); }
+  remove(id) {
+    const key = normalizeBodyId(id);
+    return key ? this.bodies.delete(key) : false;
+  }
 
   reset() {
     for (const body of this.bodies.values()) {

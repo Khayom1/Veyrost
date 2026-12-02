@@ -109,3 +109,18 @@ test("per-body collision counters reset when contacts disappear", async () => {
   assert.equal(a.collisions, 0);
   assert.equal(b.collisions, 0);
 });
+
+
+test("body IDs are trimmed and canonicalized without rejecting numeric zero", async () => {
+  const DepthPhysicsWorld = await loadDepthWorld();
+  const world = new DepthPhysicsWorld();
+  assert.throws(() => world.add({ id: "   ", x: 0, y: 0, width: 1, height: 1 }), /unique and non-empty/);
+  const body = world.add({ id: 0, x: 0, y: 0, width: 1, height: 1 });
+  assert.equal(body.id, "0");
+  assert.equal(world.get(0), body);
+  assert.equal(world.get(" 0 "), body);
+  assert.throws(() => world.add({ id: "0", x: 0, y: 0, width: 1, height: 1 }), /unique and non-empty/);
+  assert.equal(world.remove(0), true);
+  assert.equal(world.get("0"), null);
+  assert.equal(world.remove("   "), false);
+});
