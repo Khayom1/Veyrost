@@ -51,7 +51,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Ownership boundary:** the coordination board records ChatGPT — Mobile Interface Repair as in progress on mobile visibility, viewport-safe Spatial Lab layout, and animation behavior. This run will not edit Spatial Lab, AURA, robot models, or mobile layout files. The auth/proxy/backend/advanced-workspace paths above are a separate subsystem.
 - **Milestone 1 completed:** added `supabase/functions/_shared/request-body.ts` and `request-body_test.ts`. The helper rejects oversized declared lengths before reading, enforces the byte cap while streaming, cancels oversized streams, and rejects invalid UTF-8. Confirmed commit: `328084ff719de65738c2bef862548ee59ee5953a`.
 - **Milestone 2 completed:** added `supabase/functions/_shared/rate-limit.ts` and `rate-limit_test.ts`. The limiter has periodic expiry cleanup, a hard identity cap, bounded counters, clock-rollback handling, and fail-closed capacity behavior. Confirmed commit: `a7492a850d72f5ff9ba56ff53650002a5519a528`.
-- **Next actions:** integrate both shared primitives into the Edge Functions, then secure GitHub proxy scope and browser session refresh.
+- **Milestone 3 completed:** integrated bounded streaming body reads and bounded rate-limit state into both Supabase Edge Function handlers. Auth now rejects bodies over 16 KiB; proxy rejects bodies over 1 MiB; both fail closed at 10,000 active identity buckets. Added auth/proxy Deno regressions for declared oversize, streamed oversize/cancellation, and invalid UTF-8. Confirmed commits: `8083dbff02eacaba193e5e75194f5b7aa08edc24`, `090319c00b43c99723022a7ad6ab45b54db43b2d`.
+- **Next actions:** secure GitHub proxy scope and browser refresh/account-transition races, then run the full Deno and Node suites.
 
 
 ### VEYROST Deep Builder — run 13 (unknown; completed)
