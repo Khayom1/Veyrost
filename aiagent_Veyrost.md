@@ -1499,3 +1499,20 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **PR decision:** PR #11 remains open/draft, heavily diverged, unreviewed and non-mergeable with overlapping Spatial/Matter/service-crew changes; no merge or PR mutation is planned.
 - **Next actions:** implement the transcript vertical slice with source-level focused checks; harden language changes, paused/reset states, reduced motion, narrow/short viewports and screen-reader semantics; then verify exact-head Node/3D/AURA/site workflows and Pages/live deployment without claiming physical-device acceptance.
 - **Status:** in_progress; no source edits made before this registration.
+
+
+### VEYROST Bug Hunter — run 10
+
+- **Identity / role:** VEYROST Bug Hunter — defect discovery, reproduction, root-cause correction and regression prevention.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only.
+- **Run/session ID:** unknown (not exposed in this execution).
+- **Start time (UTC):** 2026-12-02T16:22:22.433Z.
+- **Status / selected mode:** in_progress / BUG FIXES only.
+- **Starting main HEAD:** `8b3df13c25d46f15349e0a6e6ee12986441cb14d`.
+- **Start-of-run audit:** verified repository default branch `main`, current branch HEAD, recent commit history, root tree, workflow definitions, complete current BUGS.md and aiagent_Veyrost.md, the only open PR (#11), and current exact-HEAD workflow results.
+- **Current exact-HEAD CI:** Site Validation [46924346206](https://github.com/Khayom1/Veyrost/actions/runs/46924346206) failed 1 of 532 tests: test 112 reports the visible homepage kicker `05 / OPEN-SOURCE HELP` has no RU translation. Tests 1–111 and 113–532 passed. 3D checks [46924346399](https://github.com/Khayom1/Veyrost/actions/runs/46924346399), deployment smoke [46924346570](https://github.com/Khayom1/Veyrost/actions/runs/46924346570), and Pages deployment [46924343683](https://github.com/Khayom1/Veyrost/actions/runs/46924343683) succeeded on this same HEAD.
+- **Open PR audit:** PR [#11](https://github.com/Khayom1/Veyrost/pull/11) remains draft/open, 67 commits, 21 files, mergeable=false, no reviews or review threads; it changes Spatial/Matter/repair files and is not safe to merge blindly.
+- **Active ownership respected:** Deep Builder Run 20 retains `assets/veyrost-i18n.js` and project-directory/comparison ownership. Deep Builder Run 22 continuation owns `3d/index.html`, `3d/scene.css`, `3d/src/robot-dialogue.mjs`, `3d/src/main.js`, `3d/src/i18n.mjs`, and the two robot-dialogue/page tests. Global Growth Run 10 is completed. No active ownership is declared for `spatial-depth-physics.mjs` or `tests/spatial-depth-physics.test.mjs`.
+- **Selected investigation:** continue BUG FIXES only. Revalidate outstanding defect-register entries and inspect unowned AURA/Spatial/Matter source for numeric-boundary, lifecycle and state-integrity defects. Specifically test whether the depth solver safely handles every finite positive mass accepted by `DepthPhysicsWorld.add()`; do not change the active i18n dictionary or Deep Builder's 3D transcript files.
+- **Planned files/subsystems:** `spatial-depth-physics.mjs`, `tests/spatial-depth-physics.test.mjs`, `BUGS.md`, `aiagent_Veyrost.md`. I18N-008 is a confirmed localization/CI blocker to hand off; its dictionary owner conflict will be preserved rather than overwritten.
+- **Next actions:** reproduce any independent numeric/lifecycle defect against the current source, add a focused failing-before/passing-after regression if confirmed, validate through the relevant existing main workflow, then reconcile the stale I18N-007/SEO-002 ledger summary and record the new homepage locale blocker.
