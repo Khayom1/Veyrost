@@ -194,6 +194,8 @@ test("status errors and gesture states are localized in all three languages", ()
   for (const language of ["en", "ru", "tj"]) {
     assert.equal(localizeAuraStatus(language, "starting", "Requesting camera permission…"), AURA_LAB_COPY[language].status.permission);
     assert.equal(localizeAuraStatus(language, "error", "NotAllowedError: Permission denied"), AURA_LAB_COPY[language].status.permissionDenied);
+    assert.equal(localizeAuraStatus(language, "error", "PermissionDeniedError: permission denied"), AURA_LAB_COPY[language].status.permissionDenied);
+    assert.equal(localizeAuraStatus(language, "error", "Hand tracking stopped unexpectedly."), AURA_LAB_COPY[language].status.unexpected);
     assert.equal(localizeAuraStatus(language, "error", "NotFoundError: Requested device not found"), AURA_LAB_COPY[language].status.noCamera);
     assert.equal(localizeAuraStatus(language, "error", "NotReadableError: Could not start video source"), AURA_LAB_COPY[language].status.cameraBusy);
     assert.equal(localizeAuraStatus(language, "error", "Camera access requires HTTPS or localhost."), AURA_LAB_COPY[language].status.insecure);
@@ -211,10 +213,34 @@ test("every visible AURA Lab text and accessibility label is bound to all locale
   assert.ok(html.includes("./aura-lab-locale.mjs"));
   assert.ok(html.includes("localizeAuraStatus"));
   assert.ok(html.includes("localizeAuraGesture"));
+  assert.ok(html.includes(".language-select{min-width:88px;min-height:44px"));
+  assert.ok(html.includes(".back{font-size:11px;color:#c9d6ea;border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-height:44px"));
+  assert.ok(html.includes(".btn{border:1px solid var(--line);border-radius:10px;background:#ffffff08;padding:11px 16px;font-size:11px;font-weight:850;min-height:44px"));
+  assert.ok(html.includes(".test-button{border:1px solid #78e9ff6b;background:#71e5ff14;border-radius:11px;padding:12px 14px;font-size:11px;font-weight:850;min-height:44px"));
   assert.ok(html.includes("min-height:44px"));
+  assert.ok(html.includes(".language-feedback:empty{display:none}"));
   assert.ok(html.includes("@media(max-width:420px)"));
   const scrollRule = html.slice(html.indexOf(".scroll-demo{"), html.indexOf(".instructions{"));
   assert.ok(scrollRule.includes("overflow-y:auto"));
   assert.equal(scrollRule.includes("overflow:hidden"), false);
+  assert.ok(html.includes('id="scroll-demo" aria-label="Scroll gesture test area" tabindex="0"'));
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce)"));
+  assert.ok(html.includes('window.addEventListener("veyrost:aura-languagechange", onLanguageChange)'));
+  assert.equal(html.includes('window.removeEventListener("veyrost:aura-languagechange"'), false);
+  assert.equal(html.includes("locale?.destroy()"), false);
+  assert.equal(html.includes('window.addEventListener("pagehide"'), false);
+});
+
+test("every locale contains complete static, status and gesture copy", () => {
+  const textKeys = Object.values(AURA_LAB_TEXT_BINDINGS);
+  const ariaKeys = Object.values(AURA_LAB_ARIA_BINDINGS);
+  for (const language of ["en", "ru", "tj"]) {
+    const copy = AURA_LAB_COPY[language];
+    for (const key of [...textKeys, ...ariaKeys]) {
+      assert.equal(typeof copy.text[key], "string", language + " missing " + key);
+      assert.ok(copy.text[key].trim().length > 0, language + " has empty " + key);
+    }
+    for (const value of Object.values(copy.status)) assert.ok(value.trim().length > 0, language + " has empty status");
+    for (const value of Object.values(copy.gestures)) assert.ok(value.trim().length > 0, language + " has empty gesture");
+  }
 });

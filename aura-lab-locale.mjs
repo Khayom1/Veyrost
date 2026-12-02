@@ -455,9 +455,10 @@ export function localizeAuraStatus(language, state, message = "") {
   if (normalized.includes("https or localhost")) return status.insecure;
   if (normalized.includes("does not provide camera access")) return status.unsupported;
   if (normalized.includes("requires a video source")) return status.missingVideo;
-  if (normalized.includes("notallowederror") || normalized.includes("permission denied")) return status.permissionDenied;
+  if (normalized.includes("notallowederror") || normalized.includes("permissiondeniederror") || normalized.includes("permission denied")) return status.permissionDenied;
   if (normalized.includes("notfounderror") || normalized.includes("no camera") || normalized.includes("device not found")) return status.noCamera;
   if (normalized.includes("notreadableerror") || normalized.includes("camera is busy") || normalized.includes("camera is in use") || normalized.includes("could not start video")) return status.cameraBusy;
+  if (normalized.includes("hand tracking stopped unexpectedly")) return status.unexpected;
   if (state === "off") return status.off;
   if (state === "error") return status.error;
   return status.unexpected;
