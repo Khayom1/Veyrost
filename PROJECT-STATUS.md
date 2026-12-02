@@ -28,10 +28,10 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Dialogue and spatial audio | 5 | 5 | 100.00% |
 | Engineering agent system | 0 | 3 | 0.00% |
 | Validation and release | 4 | 6 | 66.67% |
-| **Total** | **109** | **127** | **85.83%** |
+| **Total** | **109** | **122** | **89.34%** |
 
-- Implemented source criteria: **109 / 127**
-- Pending criteria: **18 / 127**
+- Implemented source criteria: **109 / 122**
+- Pending criteria: **13 / 122**
 - Failed source criteria: **0**
 - Any later source edit must be validated again before merge.
 
