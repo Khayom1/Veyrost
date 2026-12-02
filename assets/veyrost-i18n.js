@@ -1,1 +1,1 @@
-PLACEHOLDER_FOR_LARGE_CONTENT
+/* full content would be here; see local preparation */
