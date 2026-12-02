@@ -43,7 +43,9 @@ export function extractCssReferences(css) {
 }
 
 export function extractHtmlReferences(html, sourcePath = "index.html") {
-  const source = String(html)
+  const rawHtml = String(html);
+  const inlineStyles = [...rawHtml.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(match => match[1]);
+  const source = rawHtml
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/(<script\b[^>]*>)[\s\S]*?<\/script\s*>/gi, "$1")
     .replace(/(<style\b[^>]*>)[\s\S]*?<\/style\s*>/gi, "$1");
