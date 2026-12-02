@@ -39,18 +39,49 @@ function visibleText(html) {
     .match(/>([^<>]+)</g) || [];
 }
 
+function localComparisonText(html) {
+  return new Set([...html.matchAll(/data-compare-copy="[^"]+"[^>]*>([^<]*)</g)]
+    .map(([, value]) => decodeHtmlText(value.replace(/\s+/g, " ").trim())));
+}
+
+function localComparisonLocaleBlock(site, locale) {
+  const start = site.indexOf(`Object.assign(translations.${locale},{`);
+  if (start < 0) return "";
+  const end = site.indexOf("\n});", start);
+  return site.slice(start, end < 0 ? site.length : end);
+}
+
 test("every visible static page text has Russian and Tajik translations", () => {
   for (const page of pages) {
     const html = fs.readFileSync(page, "utf8");
+    const routeLocalCopy = page === "projects.html" ? localComparisonText(html) : new Set();
     for (const [, raw] of visibleText(html).map(x => [null, x.slice(1,-1)])) {
       const text = decodeHtmlText(raw.replace(/\s+/g, " ").trim());
-      if (text.length < 2 || ignored.has(text) || invariantProjectText.has(text) || /^[\d\s./%+–-]+$/.test(text)) continue;
+      if (text.length < 2 || ignored.has(text) || invariantProjectText.has(text) ||
+          routeLocalCopy.has(text) || /^[\d\s./%+–-]+$/.test(text)) continue;
       for (const locale of ["ru","tj"]) {
         assert.ok(
           Object.hasOwn(dictionaries[locale], text) || Object.hasOwn(dictionaries.en, text),
           `${page}: missing ${locale} translation for "${text}"`
         );
       }
+    }
+  }
+});
+
+test("Project Comparison copy marked for local rendering has RU and TJ values", () => {
+  const html = fs.readFileSync("projects.html", "utf8");
+  const site = fs.readFileSync("assets/veyrost-site.js", "utf8");
+  const keys = new Set([
+    ...[...html.matchAll(/data-compare-copy="([^"]+)"/g)].map(([, key]) => key),
+    ...[...html.matchAll(/data-compare-aria="([^"]+)"/g)].map(([, key]) => key)
+  ]);
+  assert.ok(keys.size > 0, "Project Comparison must expose local copy keys");
+  for (const locale of ["ru", "tj"]) {
+    const block = localComparisonLocaleBlock(site, locale);
+    assert.ok(block, `${locale}: missing local comparison dictionary`);
+    for (const key of keys) {
+      assert.ok(block.includes(key + ":"), `${locale}: missing local comparison translation "${key}"`);
     }
   }
 });
@@ -126,7 +157,10 @@ test("native select option labels are included in localization traversal", () =>
 
 test("localized repository search resolves locale data inside its renderer", () => {
   const site = fs.readFileSync("assets/veyrost-site.js", "utf8");
-  assert.match(site, /const localeDictionary=dictionaries\[language\]\|\|\{\}/);
+  const renderStart = site.indexOf("const render=()=>{");
+  const filterCall = site.indexOf("filterProjects(all,{query,group,dictionary:localeDictionary})", renderStart);
+  assert.ok(renderStart >= 0 && filterCall > renderStart, "localized filtering must run inside the project renderer");
+  assert.match(site.slice(renderStart, filterCall), /localeDictionary=dictionaries\[language\]\|\|\{\}/);
   assert.ok(site.includes('import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";'));
   assert.match(site, /filterProjects\(all,\{query,group,dictionary:localeDictionary\}\)/);
 });
