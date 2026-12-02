@@ -153,7 +153,7 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 
 ### SMOKE-001 — REGRESSION-TESTED — projects stylesheet cache contract synchronized
 
-- **Status:** BLOCKED (confirmed CI/deployment-validator defect).
+- **Status:** REGRESSION-TESTED
 - **Severity:** Medium; smoke validator cannot accept the current projects stylesheet reference.
 - **Affected route/component/file:** `/projects.html`; `projects.html`; `scripts/deployment-smoke.mjs:40,80`; `tests/site-data.test.mjs:281`.
 - **Environment:** GitHub Actions Ubuntu; source main and deployed public route.
@@ -165,10 +165,11 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Next action:** Global Growth run 6 and Deep Builder run 20 must align the page and verifier; do not revert cache strings without checking deployment.
 
 - **Run 8 revalidation:** Growth commits [200b9298](https://github.com/Khayom1/Veyrost/commit/200b9298ef6f43032d7444048e5dfef86aa8d806), [16cd17ee](https://github.com/Khayom1/Veyrost/commit/16cd17eeeeb1f0a25c453f2e2ce5b90f57eaddf7) and [c90c1640](https://github.com/Khayom1/Veyrost/commit/c90c164064c590c6ba9d49a55e6ae6f883c4c228) align deployment-smoke cache expectations; Deep Builder commit [1145c0dd](https://github.com/Khayom1/Veyrost/commit/1145c0dd5e3df023c69656befab75f4068133cc2) updates the remaining site-data fixture. Current deployment smoke and 505/505 Site Validation both pass.
+- **Run 9 exact-main revalidation:** [Site Validation 46914588703](https://github.com/Khayom1/Veyrost/actions/runs/46914588703) confirms this route/cache contract; assertions 217 (stylesheet) and 218 (shared script) both pass. The complete workflow has one unrelated failure, I18N-007. [Deployment smoke 46914588337](https://github.com/Khayom1/Veyrost/actions/runs/46914588337) passes the projects route with HTTP 200 and 20 assertions, plus all 19 public routes.
 
 ### SMOKE-002 — REGRESSION-TESTED — projects shared-script cache contract synchronized
 
-- **Status:** BLOCKED (confirmed CI/test-contract defect).
+- **Status:** REGRESSION-TESTED
 - **Severity:** Medium.
 - **Affected route/component/file:** `/projects.html`; `projects.html`; `scripts/deployment-smoke.mjs:41,83`; `tests/site-data.test.mjs:290`.
 - **Environment:** GitHub Actions Ubuntu / Node 22.
@@ -180,10 +181,11 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Next action:** Deep Builder run 20 and Global Growth run 6 should reconcile the route and verifier together.
 
 - **Run 8 revalidation:** The route-specific shared-script cache contract is now synchronized by Deep Builder commit [1145c0dd](https://github.com/Khayom1/Veyrost/commit/1145c0dd5e3df023c69656befab75f4068133cc2); [Site Validation 46903071106](https://github.com/Khayom1/Veyrost/actions/runs/46903071106) passes 505/505 and [deployment smoke 46903070804](https://github.com/Khayom1/Veyrost/actions/runs/46903070804) passes.
+- **Run 9 exact-main revalidation:** [Site Validation 46914588703](https://github.com/Khayom1/Veyrost/actions/runs/46914588703) confirms this route/cache contract; assertions 217 (stylesheet) and 218 (shared script) both pass. The complete workflow has one unrelated failure, I18N-007. [Deployment smoke 46914588337](https://github.com/Khayom1/Veyrost/actions/runs/46914588337) passes the projects route with HTTP 200 and 20 assertions, plus all 19 public routes.
 
 ### HELP-001 — REGRESSION-TESTED — public Request Help routes localized in EN/RU/TJ
 
-- **Status:** BLOCKED (confirmed source-level localization defect; owner unknown).
+- **Status:** REGRESSION-TESTED
 - **Severity:** Medium.
 - **Affected route/component/file:** `/request-help.html`; root `request-help.html`.
 - **Environment:** Public static route in an EN/RU/TJ site. Web reader could not open the route; no interactive browser acceptance.
@@ -197,10 +199,11 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Run 8 revalidation:** Deep Builder commit [875f178](https://github.com/Khayom1/Veyrost/commit/875f17840a55e8a6859a717051c492b453e64cc4) adds EN/RU/TJ pages, canonical/hreflang metadata and a locale-aware Contact CTA. Commit [642dfec](https://github.com/Khayom1/Veyrost/commit/642dfec10952d6d0531618e77633ffbfce712d6c) repairs the new regression test; [Site Validation 46903071106](https://github.com/Khayom1/Veyrost/actions/runs/46903071106) passes 505/505. Direct live HTTP/browser acceptance of the three routes remains unverified.
 
 - **Pages artifact revalidation:** The `github-pages` artifact from [Pages deployment 46903889861](https://github.com/Khayom1/Veyrost/actions/runs/46903889861), artifact ID `15618070638`, contains `request-help.html`, `request-help-ru.html` and `request-help-tg.html`. Direct URL opening in the web reader still returns an accessibility limitation, not a confirmed 404; no physical browser request was available.
+- **Run 9 live HTTP revalidation:** [Deployment smoke 46914588337](https://github.com/Khayom1/Veyrost/actions/runs/46914588337) verifies /request-help.html, /request-help-ru.html and /request-help-tg.html each return HTTP 200 and pass 24 route assertions with four first-party assets. Web-reader direct opens remain unavailable; this is HTTP smoke evidence, not browser interaction acceptance.
 
 ### HELP-002 — WONT-FIX — Contact now provides a localized Request Help entry point
 
-- **Status:** SUSPECTED.
+- **Status:** WONT-FIX
 - **Severity:** Low-to-medium discoverability issue if the page is intended as a public landing page.
 - **Affected route/component/file:** `/request-help.html`, `index.html`, `sitemap.xml`, deployment smoke route inventory.
 - **Environment:** Main source route inventory.
@@ -217,7 +220,7 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 
 ### DEPLOY-002 — WONT-FIX — canonical root and /index.html snapshots now match
 
-- **Status:** SUSPECTED.
+- **Status:** WONT-FIX
 - **Severity:** Medium if users landing on `/` receive stale homepage content.
 - **Affected route/component/file:** `/`, `/index.html`; current `index.html`; GitHub Pages/CDN routing.
 - **Environment:** Public web-reader snapshots after Pages deployment [46895580911](https://github.com/Khayom1/Veyrost/actions/runs/46895580911) on `bd514548bf637dea225d2a10ac3a91b49172a0a8`.
@@ -229,6 +232,7 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Next action:** Verify root and index with raw HTTP GET/HEAD, cache headers, ETag/Last-Modified and the deployed artifact before changing cache keys or redirects.
 
 - **Run 8 revalidation:** After the latest successful Pages deployment, live web-reader snapshots for `/` and `/index.html` show the same homepage content. The earlier discrepancy did not reproduce; raw response headers were not available, so no cache mutation was made.
+- **Run 9 revalidation:** [Deployment smoke 46914588337](https://github.com/Khayom1/Veyrost/actions/runs/46914588337) confirms both / and /index.html return HTTP 200 and pass the same 16 assertions. The live web-reader snapshots also match. No cache/header defect was reproduced; no cache key or redirect was changed.
 
 ### COORD-001 — REGRESSION-TESTED — shared coordination registry replaced by a placeholder
 
@@ -354,8 +358,9 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Fix commit/test:** [642dfec](https://github.com/Khayom1/Veyrost/commit/642dfec10952d6d0531618e77633ffbfce712d6c) repairs the assertions. The Request Help test is included in [Site Validation 46903071106](https://github.com/Khayom1/Veyrost/actions/runs/46903071106), which passes 505/505.
 - **Next action:** verify direct live route responses; the web reader did not open the Request Help URLs.
 
-### SEO-002 — BLOCKED — public Request Help locale routes are missing from sitemap and deployment smoke
+### SEO-002 — REGRESSION-TESTED — public Request Help locale routes are missing from sitemap and deployment smoke
 
+- **Status:** REGRESSION-TESTED
 - **Affected route/component/file:** `request-help.html`, `request-help-ru.html`, `request-help-tg.html`, `sitemap.xml`, `scripts/deployment-smoke.mjs`, `tests/deployment-smoke.test.mjs`.
 - **Environment:** production site routes EN/RU/TJ; source main HEAD 1145c0dd; sitemap and smoke inventories.
 - **Exact reproduction:** inspect the three public Request Help pages, then search the current sitemap and smoke route list for `request-help`.
@@ -367,9 +372,11 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Next action:** Global Growth should add EN/RU/TJ Request Help URLs to sitemap, route inventory and smoke tests, then verify HTTP 200 after Pages deployment.
 
 - **Pages artifact revalidation:** Inspection of the deployed `github-pages` artifact (ID `15618070638`) confirms the three route files are published, but its `sitemap.xml` still has 27 locations and no Request Help entries, and the deployment smoke list still omits all three. This is a discoverability/verification gap, not a missing deployed file.
+- **Run 9 exact-main closure evidence:** Growth implementation commits [4c97dda83d7f97780613294f9ad9e264bd0047b8](https://github.com/Khayom1/Veyrost/commit/4c97dda83d7f97780613294f9ad9e264bd0047b8) and [903d0d32498da50a4688a137352f580e95b39d54](https://github.com/Khayom1/Veyrost/commit/903d0d32498da50a4688a137352f580e95b39d54) add the EN/RU/TJ URLs to sitemap, SEO contract and smoke inventory. [Smoke 46912192190](https://github.com/Khayom1/Veyrost/actions/runs/46912192190) and [Smoke 46914588337](https://github.com/Khayom1/Veyrost/actions/runs/46914588337) each verify 19 public routes, 30 canonical sitemap locations and 28 published HTML pages; each Request Help locale returns HTTP 200 and passes 24 assertions. The web reader still cannot open these pages directly, so browser acceptance remains unverified.
 
 ### DEPLOY-003 — WONT-FIX — web-reader snapshots omitted sections that are present in the deployed Pages artifact
 
+- **Status:** WONT-FIX
 - **Affected route/component/file:** `/contact.html` Project Support CTA; `/company.html` Engineering Principles section; source `contact.html` and `company.html`.
 - **Environment:** web-reader snapshots after successful GitHub Pages deployment 46903068734 for source HEAD 1145c0dd; browser/device not available.
 - **Exact reproduction:** open live Contact and Company pages; compare extracted visible content with the corresponding current main source.
@@ -632,3 +639,44 @@ Run 8 fixed PHYS-001 through PHYS-005 in the unclaimed Spatial Lab depth solver 
 - **Root cause:** The new company-page link was added without corresponding RU/TJ values in the shared locale dictionary.
 - **Fix commit/test:** Global Growth corrected the dictionary in [65376b8d26c3fb9f69e22640f6720e0ee57cd159](https://github.com/Khayom1/Veyrost/commit/65376b8d26c3fb9f69e22640f6720e0ee57cd159). The full Node suite on [site validation 46879955270](https://github.com/Khayom1/Veyrost/actions/runs/46879955270) passed 473/473 tests, including i18n tests; the overall workflow subsequently failed only at the separate project-status evidence gate for CREW-04 and CREW-06.
 - **Next action:** Keep the locale test in site validation for future company/project navigation copy changes.
+
+### PHYS-006 — REGRESSION-TESTED — dense anchored contact chains retained visible depth overlap
+
+- **Status:** REGRESSION-TESTED
+- **Severity:** Medium; several Spatial Lab panels could remain visibly intersecting for multiple frames after a user stacked them over a protected panel.
+- **Affected route/component/file:** /spatial.html; spatial-depth-physics.mjs (DepthPhysicsWorld.step()); spatial-world.mjs six-panel configuration; tests/spatial-depth-physics.test.mjs.
+- **Environment:** Node.js 22.23.5, deterministic depth-solver regression. The test uses the current app's 0.22 panel depth, 2.4-mass anchored panel and 1.2-mass movable panels. No browser/device interaction was performed.
+- **Exact reproduction before fix:** Add one anchored body at z=-0.22 and four movable bodies at z=-0.02, -0.03, 0.11, and -0.08; give all five bodies the same projected X/Y rectangle and depth 0.22; call step(1/60). The baseline six solver passes per substep leave a minimum pairwise Z separation of approximately 0.1906, below the 0.219 visible-separation tolerance. The same stack only converges after several additional frames.
+- **Expected:** Resolve the full contact chain within the current frame while leaving the protected/anchored panel fixed.
+- **Actual before fix:** Pairwise overlaps remained after one frame, so several movable panels could visibly intersect the protected panel or one another.
+- **Root cause:** A fixed six-pass Gauss-Seidel contact loop did not converge for the five-body anchored chain used by the six-panel Spatial Lab.
+- **Fix commit/test:** [1996b03a9a0b0d576314d3ff7a5bd4562c849aed](https://github.com/Khayom1/Veyrost/commit/1996b03a9a0b0d576314d3ff7a5bd4562c849aed) scales bounded solver passes with body count (maximum 64) and exits once no further correction is required. Regression test: "dense anchored contact chain resolves all movable panels in one frame". [Matter Engine checks 46914253244](https://github.com/Khayom1/Veyrost/actions/runs/46914253244) passed 77/77 Node tests, 54/54 Deno tests and 10/10 Python tests.
+- **Next action:** Verify repeated multi-panel drag/stack interactions in Chromium at desktop and narrow mobile viewports; physical-device acceptance remains unverified.
+
+### I18N-007 — BLOCKED — homepage Principles teaser lacks Russian and Tajik translations
+
+- **Status:** BLOCKED
+- **Severity:** Medium; the homepage falls back to English for part of the Principles section when RU or TJ is selected.
+- **Affected route/component/file:** /; index.html section 04; assets/veyrost-i18n.js; tests/i18n.test.cjs.
+- **Environment:** GitHub Actions Ubuntu / Node.js 22.23.5; RU and TJ dictionaries. Live homepage source is published, but no interactive language-switch browser test was available.
+- **Exact reproduction:** Run node --test tests/i18n.test.cjs or Site Validation. Test 96 fails first with index.html: missing ru translation for "04 / PRINCIPLES". Source/dictionary inspection also confirms missing RU/TJ keys for "Short operating principles that guide product decisions across the VEYROST ecosystem." and "VIEW ALL ENGINEERING PRINCIPLES ↗". The card headings and descriptions already have RU/TJ values.
+- **Expected:** Every visible static string in the Principles teaser changes to the selected RU/TJ locale.
+- **Actual:** Those three strings remain English; the test aborts on the first missing RU key.
+- **Root cause:** The homepage teaser uses shorter/different copy keys than the translated Company Engineering Principles section and those keys were not added to either locale dictionary.
+- **Fix commit/test:** Not fixed. [Site Validation 46914253533](https://github.com/Khayom1/Veyrost/actions/runs/46914253533) and [46914588703](https://github.com/Khayom1/Veyrost/actions/runs/46914588703) each report 507/508 tests passing and the same test-96 failure. The failure is a real localization defect, not a test parser error.
+- **Next action / ownership blocker:** The latest Growth handoff identifies the homepage change as an unregistered Site Expander change; Deep Builder Run 20 owns assets/veyrost-i18n.js. Do not overwrite either agent's work. Site Expander must register its ownership or Deep Builder must take an explicit non-overlapping handoff, add the RU/TJ values and rerun the i18n test plus full Site Validation.
+
+
+### Run 9 — VEYROST Bug Hunter (2026-12-02)
+
+- **Mode:** BUG FIXES only.
+- **Starting main HEAD:** 78724d9787644f54237daa83e0fbcff5e2c407cd.
+- **Implementation commit:** [1996b03a9a0b0d576314d3ff7a5bd4562c849aed](https://github.com/Khayom1/Veyrost/commit/1996b03a9a0b0d576314d3ff7a5bd4562c849aed) — spatial-depth-physics.mjs, tests/spatial-depth-physics.test.mjs.
+- **Coordination registration commit:** [d9923a0743a27367b17ac7919ba47fe8924aacae](https://github.com/Khayom1/Veyrost/commit/d9923a0743a27367b17ac7919ba47fe8924aacae). The registration initially resumed a stale Run 8 heading; the existing completed Run 8 is preserved above and the current execution is correctly recorded as Run 9 in aiagent_Veyrost.md.
+- **Concurrent main commit preserved:** [d66b224781ea93745bdf374faf9fc816651ac88a](https://github.com/Khayom1/Veyrost/commit/d66b224781ea93745bdf374faf9fc816651ac88a), a README-only change by another contributor/agent; no files were overwritten.
+- **Completed:** PHYS-006 reproduced and fixed with a deterministic regression test; SEO-002 and HELP-001 live route/sitemap evidence revalidated; SMOKE-001/002 cache assertions pass; the prior i18n-test false-positive hypothesis was disproved because the EN dictionary is empty and RU/TJ maps are explicit. No changes were made to another agent's files.
+- **Validation:** Matter Engine checks 46914253244 passed 77/77 Node, 54/54 Deno and 10/10 Python tests on implementation SHA 1996b03. Site Validation 46914253533 and 46914588703 each report 507/508, with only I18N-007 failing. Deployment smoke 46914253029 and 46914588337 pass 19 public routes, 30 canonical sitemap locations and 28 published HTML pages. Pages deployment 46914250696 and 46914586538 succeeded.
+- **PR #11:** left open; draft, 67 commits ahead / 1,137 behind, diverged, zero reviews/review threads, 21 changed files. No PR merged.
+- **Remaining confirmed blocker:** I18N-007. CORS-001 remains source-regression-tested but production Supabase Edge Function deployment is not verified.
+- **Unverified:** real Chromium/Firefox/WebKit interactions, 320–412px viewport matrix, physical Android/iOS camera and Spatial drag acceptance, screen-reader acceptance, Supabase production auth/proxy.
+- **Next actions:** Site Expander/Deep Builder resolve I18N-007; Bug Hunter reruns full localization validation after the owner handoff and performs browser-level stacked-panel testing when browser tooling/device access is available.
