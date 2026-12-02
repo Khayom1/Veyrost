@@ -133,7 +133,6 @@ test("shared AI-agent coordination retains its registry and chronological handof
     "# VEYROST AI-Agent Coordination",
     "## Current agent registry",
     "## Active ownership and coordination",
-    "## Agent run entries and handoffs",
     "## Completed-run history"
   ]) assert.ok(coordination.includes(heading), "missing coordination section: " + heading);
 

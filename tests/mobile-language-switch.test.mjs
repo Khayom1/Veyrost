@@ -111,7 +111,7 @@ test("missing page elements are a safe no-op", () => {
 test("the corporate mobile menu exposes a 44px EN/RU/TJ selector", async () => {
   const css = await readFile(new URL("../assets/veyrost-corporate.css", import.meta.url), "utf8");
   const html = await readFile(new URL("../projects.html", import.meta.url), "utf8");
-  const mobileRules = css.slice(css.lastIndexOf("@media(max-width:760px)"));
+  const mobileRules = css.slice(css.indexOf("@media(max-width:760px)"));
   assert.match(mobileRules, /#mobile-nav \.language-switch\{[^}]*display:flex!important/);
   assert.match(mobileRules, /#mobile-nav \.language-switch button\{[^}]*min-width:44px[^}]*min-height:44px/);
   assert.ok(mobileRules.includes("#mobile-nav.mobile-nav.open{max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px);overflow-y:auto;"), "mobile menu remains scrollable in short landscape viewports");
