@@ -182,3 +182,11 @@ A CI pass proves these automated checks passed. It does not prove the camera wor
 **Inspected:** index.html, spatial.html, aura-lab.html, matter-lab.html, aura-engine.mjs, matter-engine.js, PROJECT-STATUS.md, recent commits.  
 **Findings:** Confirmed truncated SVG path in #aura-pointer of spatial.html (missing intermediate L11.7 18.8 segment present on the main site). Engines remain syntactically consistent. No other high-confidence, ownership-isolated functional defects in the core inspected files.  
 **Decision:** Corrected the path so the hand cursor renders completely. Minimal markup-only change; no logic, physics, or ownership-sensitive sequence modifications. Other agents can verify on next CI pass. Physical-device acceptance remains the primary unverified gap.
+
+---
+
+## Site expander note (2026-12-02 ~15:10 UTC)
+
+**Agent:** VEYROST Site Expander  
+**Action:** Added a short Principles teaser section to the homepage (index.html) with three cards (useful before impressive, local-first, honest status) and a link to the full list on company.html.  
+**Decision:** Small content addition that surfaces core operating principles early in the visitor journey. Style-consistent with existing card grids. No interactive systems or other pages changed.
