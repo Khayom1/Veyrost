@@ -44,7 +44,8 @@ button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]
 .spatial-diagnostics li[data-state=attention] strong{color:#ffd28a}
 .spatial-diagnostics li[data-state=unknown] strong{color:#9bb7ca}
 .spatial-diagnostics .diagnostics-summary{color:#7fe3ff;font-size:10px;letter-spacing:.06em}
-.spatial-diagnostics #spatial-diagnostics-refresh{width:100%;min-height:44px}
+.spatial-diagnostics #spatial-diagnostics-refresh,.spatial-diagnostics #spatial-diagnostics-close{width:100%;min-height:44px}
+.spatial-diagnostics #spatial-diagnostics-close{margin:0 0 10px}
 .service-repair-dialog{position:fixed;z-index:100;inset:0;display:grid;align-items:end;justify-items:center;padding:14px max(14px,env(safe-area-inset-right)) max(78px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:rgba(1,7,15,.2);backdrop-filter:blur(3px);pointer-events:none}
 .service-repair-dialog[hidden]{display:none}
 .service-repair-panel{pointer-events:auto;display:grid;grid-template-rows:auto auto auto auto;gap:0;width:min(620px,100%);max-height:min(48dvh,390px);overflow:hidden;border:1px solid rgba(112,221,255,.42);border-radius:20px;background:rgba(5,14,26,.94);box-shadow:0 20px 64px rgba(0,0,0,.52)}
@@ -107,6 +108,7 @@ button,a,select{min-height:44px;padding:7px 6px;font-size:7px}
 <section id="spatial-diagnostics" class="spatial-diagnostics" role="region" aria-labelledby="spatial-diagnostics-title" hidden>
 <h2 id="spatial-diagnostics-title" tabindex="-1">DEVICE READINESS</h2>
 <p id="spatial-diagnostics-intro">Checks run locally. Camera permission is never requested.</p>
+<button id="spatial-diagnostics-close" type="button">CLOSE CHECK</button>
 <ul id="spatial-diagnostics-results"></ul>
 <p id="spatial-diagnostics-summary" class="diagnostics-summary" role="status" aria-live="polite"></p>
 <button id="spatial-diagnostics-refresh" type="button">RUN CHECKS</button>

@@ -22,7 +22,7 @@ class FakeElement {
 class FakeCustomEvent { constructor(type,init={}) { this.type=type; this.detail=init.detail; } }
 
 function createHarness({language="en",storageBlocked=false}={}) {
-  const ids=["spatial-language","spatial-language-label","spatial-title","spatial-help","reset-layout","exit-3d","service-simulation","spatial-diagnostics-toggle","spatial-world","spatial-keyboard-nav","simulation-toggle","aura-toggle","spatial-nav-home","spatial-nav-projects","spatial-nav-ai-systems","spatial-nav-matter","spatial-nav-founder","spatial-nav-contact","spatial-diagnostics","spatial-diagnostics-title","spatial-diagnostics-intro","spatial-diagnostics-summary","spatial-diagnostics-results","spatial-diagnostics-refresh","spatial-status"];
+  const ids=["spatial-language","spatial-language-label","spatial-title","spatial-help","reset-layout","exit-3d","service-simulation","spatial-diagnostics-toggle","spatial-world","spatial-keyboard-nav","simulation-toggle","aura-toggle","spatial-nav-home","spatial-nav-projects","spatial-nav-ai-systems","spatial-nav-matter","spatial-nav-founder","spatial-nav-contact","spatial-diagnostics","spatial-diagnostics-title","spatial-diagnostics-intro","spatial-diagnostics-close","spatial-diagnostics-summary","spatial-diagnostics-results","spatial-diagnostics-refresh","spatial-status"];
   const nodes=new Map(ids.map(id=>["#"+id,new FakeElement(id)]));
   const actions=new FakeElement("actions");
   actions.append=(node)=>{actions.children.push(node);nodes.set("#"+node.id,node);};
@@ -88,6 +88,11 @@ test("device diagnostics respond to live locale changes and remove their listene
   assert.equal(h.nodes.get("#spatial-diagnostics-title").textContent,"ГОТОВНОСТЬ УСТРОЙСТВА");
   assert.equal(h.nodes.get("#spatial-diagnostics-toggle").textContent,"ПРОВЕРКА");
   assert.equal(h.nodes.get("#spatial-diagnostics-refresh").textContent,"ПОВТОРИТЬ ПРОВЕРКУ");
+  assert.equal(h.nodes.get("#spatial-diagnostics-close").textContent,"ЗАКРЫТЬ");
+  h.nodes.get("#spatial-diagnostics-toggle").dispatch("click");
+  h.nodes.get("#spatial-diagnostics-close").dispatch("click");
+  assert.equal(h.nodes.get("#spatial-diagnostics").hidden,true);
+  assert.equal(h.nodes.get("#spatial-diagnostics-toggle").focused,true);
   diagnostics.destroy(); assert.equal(h.listeners.get("veyrost:languagechange").size,0);
 });
 

@@ -146,6 +146,7 @@ export function mountSpatialDiagnostics({
   const summary = documentRef?.querySelector?.("#spatial-diagnostics-summary");
   const list = documentRef?.querySelector?.("#spatial-diagnostics-results");
   const refreshButton = documentRef?.querySelector?.("#spatial-diagnostics-refresh");
+  const closeButton = documentRef?.querySelector?.("#spatial-diagnostics-close");
   if (!toggle || !panel || !heading || !intro || !summary || !list || !refreshButton) return null;
 
   let language = resolveLanguage(documentRef, windowRef);
@@ -192,6 +193,10 @@ export function mountSpatialDiagnostics({
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? copy.hideLabel : copy.showLabel);
     toggle.textContent = open ? copy.hide : copy.show;
+    if (closeButton) {
+      closeButton.textContent = copy.hide;
+      closeButton.setAttribute("aria-label", copy.hideLabel);
+    }
     if (open) heading.focus?.();
   }
 
@@ -202,6 +207,10 @@ export function mountSpatialDiagnostics({
     heading.textContent = copy.heading;
     intro.textContent = copy.intro;
     refreshButton.textContent = copy.refresh;
+    if (closeButton) {
+      closeButton.textContent = copy.hide;
+      closeButton.setAttribute("aria-label", copy.hideLabel);
+    }
     toggle.setAttribute("aria-label", panel.hidden ? copy.showLabel : copy.hideLabel);
     toggle.textContent = panel.hidden ? copy.show : copy.hide;
     refresh();
@@ -210,6 +219,10 @@ export function mountSpatialDiagnostics({
 
   const onLanguageChange = event => setLanguage(event?.detail?.language);
   const onToggle = () => setOpen(panel.hidden);
+  const onClose = () => {
+    setOpen(false);
+    toggle.focus?.();
+  };
   const onRefresh = () => refresh();
   const onKeyDown = event => {
     if (event.key === "Escape" && !panel.hidden) {
@@ -220,6 +233,7 @@ export function mountSpatialDiagnostics({
   };
 
   toggle.addEventListener("click", onToggle);
+  closeButton?.addEventListener?.("click", onClose);
   refreshButton.addEventListener("click", onRefresh);
   panel.addEventListener("keydown", onKeyDown);
   windowRef?.addEventListener?.("veyrost:languagechange", onLanguageChange);
@@ -234,6 +248,7 @@ export function mountSpatialDiagnostics({
       if (destroyed) return;
       destroyed = true;
       toggle.removeEventListener("click", onToggle);
+      closeButton?.removeEventListener?.("click", onClose);
       refreshButton.removeEventListener("click", onRefresh);
       panel.removeEventListener("keydown", onKeyDown);
       windowRef?.removeEventListener?.("veyrost:languagechange", onLanguageChange);
