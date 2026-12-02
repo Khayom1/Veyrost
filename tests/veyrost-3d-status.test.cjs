@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const projectStatus = fs.readFileSync("scripts/project-status.mjs", "utf8");
 const report = fs.readFileSync("PROJECT-STATUS.md", "utf8");
 
-test("project evidence inventory contains eleven unique 3D simulation criteria", () => {
+test("project evidence inventory contains twelve unique 3D simulation criteria", () => {
   const ids = [...projectStatus.matchAll(/\["(SIM-\d{2})"/g)].map(match => match[1]);
   assert.equal(ids.length, 12);
   assert.equal(new Set(ids).size, 12);
