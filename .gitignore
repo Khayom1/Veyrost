@@ -3,8 +3,13 @@ blog.log
 # Local secrets
 .env
 .env.*
+!.env.example
 *.secret
 *.token
+
+# Supabase CLI local state (may contain project metadata and generated files)
+supabase/.temp/
+.supabase/
 
 # Local backups
 *.backup
