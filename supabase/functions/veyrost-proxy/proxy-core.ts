@@ -48,16 +48,14 @@ function cors(origin:string|null,env:Env):Record<string,string> {
   return {"access-control-allow-origin":originAllowed(origin,env)||"null","access-control-allow-headers":"authorization, apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }
 function githubRoute(path:string,method:string):boolean {
-  if(path.length>1800||path.includes("\\")||/%2e|%2f|%5c/i.test(path)||path.split("/").some(x=>x==="."||x===".."))return false;
-  if(path==="/user/repos")return method==="GET"||method==="POST";
+  if(method!=="GET"||path.length>1800||path.includes("\\")||/%2e|%2f|%5c/i.test(path)||path.split("/").some(x=>x==="."||x===".."))return false;
+  // A shared server credential must never expose private account data or mutations to every signed-in user.
+  if(path==="/user"||path.startsWith("/user/"))return false;
   const m=path.match(/^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/(.*))?$/);
   if(!m)return false;
   const tail=m[1]||"";
-  if(!tail)return method==="GET";
   if(/^(actions\/secrets|environments\/[^/]+\/secrets|hooks|keys|deploy-keys|codespaces|dependabot\/secrets)(\/|$)/i.test(tail))return false;
-  if(/^contents(\/|$)/.test(tail))return ["GET","PUT","DELETE"].includes(method);
-  if(/^(commits|issues)(\/|$)/.test(tail))return method==="GET"||(method==="POST"&&tail==="issues");
-  return false;
+  return /^(contents|commits|issues)(\/|$)/.test(tail);
 }
 function allowedHeaders(value:unknown):Headers {
   const out=new Headers();
@@ -92,7 +90,7 @@ export function createProxyHandler(options:HandlerOptions) {
     if(!body.ok)return json({error:body.reason==="too_large"?"request_too_large":"invalid_body"},body.reason==="too_large"?413:400,ch);
     let input:Record<string,unknown>;try{input=JSON.parse(body.text);}catch{return json({error:"invalid_json"},400,ch);}
     if(!input||typeof input!=="object"||Array.isArray(input))return json({error:"invalid_payload"},400,ch);
-    if(input.action==="health")return json({ok:true,authenticated:true,configured:{deepseek:!!options.env.get("DEEPSEEK_API_KEY"),siliconflow:!!options.env.get("SILICONFLOW_API_KEY"),github:!!options.env.get("GITHUB_TOKEN"),google:!!options.env.get("GOOGLE_API_KEY")&&!!options.env.get("GOOGLE_CX")}},200,ch);
+    if(input.action==="health")return json({ok:true,authenticated:true,configured:{deepseek:!!options.env.get("DEEPSEEK_API_KEY"),siliconflow:!!options.env.get("SILICONFLOW_API_KEY"),github:false,google:!!options.env.get("GOOGLE_API_KEY")&&!!options.env.get("GOOGLE_CX")},capabilities:{github:"public-read-only",githubPrivateRepositories:false,githubWrites:false}},200,ch);
     const target=typeof input.target==="string"?validHttps(input.target):null;
     if(!target)return json({error:"target_not_allowed"},400,ch);
     const method=typeof input.method==="string"?input.method.toUpperCase():"GET";
@@ -113,9 +111,9 @@ export function createProxyHandler(options:HandlerOptions) {
       const key=options.env.get("SILICONFLOW_API_KEY");if(!key)return json({error:"provider_not_configured"},503,ch);
       headers.set("authorization","Bearer "+key);
     } else if(host==="api.github.com"){
-      if(!githubRoute(target.pathname,method))return json({error:"github_route_not_allowed"},403,ch);
-      const key=options.env.get("GITHUB_TOKEN");if(!key)return json({error:"github_not_configured"},503,ch);
-      headers.set("authorization","Bearer "+key);headers.set("accept","application/vnd.github+json");headers.set("x-github-api-version","2022-11-28");
+      if(!githubRoute(target.pathname,method))return json({error:"github_user_oauth_required"},403,ch);
+      // Public repository reads need no credential. Never forward a shared GitHub token.
+      headers.delete("authorization");headers.set("accept","application/vnd.github+json");headers.set("x-github-api-version","2022-11-28");
     } else if(host==="www.googleapis.com"){
       if(target.pathname!=="/customsearch/v1"||method!=="GET")return json({error:"google_route_not_allowed"},403,ch);
       const key=options.env.get("GOOGLE_API_KEY"),cx=options.env.get("GOOGLE_CX");

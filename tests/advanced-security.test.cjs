@@ -44,7 +44,7 @@ test("Supabase gateway enforces JWT on proxy and allows only auth bootstrap with
   assert.match(proxy, /typeof claims\.sub!=="string"/);
 });
 test("provider and integration credentials are injected only from Edge Function secrets", () => {
-  for (const name of ["DEEPSEEK_API_KEY", "SILICONFLOW_API_KEY", "GITHUB_TOKEN", "GOOGLE_API_KEY", "GOOGLE_CX"]) {
+  for (const name of ["DEEPSEEK_API_KEY", "SILICONFLOW_API_KEY", "GOOGLE_API_KEY", "GOOGLE_CX"]) {
     assert.ok(proxy.includes('env.get("' + name + '")'), "missing server secret " + name);
   }
   assert.match(auth, /SUPABASE_PUBLISHABLE_KEYS/);
@@ -58,6 +58,9 @@ test("proxy allowlists upstream hosts and restricts GitHub routes", () => {
   }
   assert.match(proxy, /function githubRoute/);
   assert.match(proxy, /actions.*secrets/);
+  assert.doesNotMatch(proxy, /env\.get\("GITHUB_TOKEN"\)/);
+  assert.match(proxy, /github:"public-read-only"/);
+  assert.match(proxy, /method!=="GET"/);
   assert.match(proxy, /redirect:"manual"/);
 });
 test("proxy rejects private targets and Jina Reader nested private URLs", () => {
@@ -84,7 +87,7 @@ test("deployment guide documents secrets without embedding their values", () => 
   const guide = fs.readFileSync(path.join(root, "supabase", "DEPLOYMENT.md"), "utf8");
   assert.match(guide, /DEEPSEEK_API_KEY/);
   assert.match(guide, /SILICONFLOW_API_KEY/);
-  assert.match(guide, /GITHUB_TOKEN/);
+  assert.doesNotMatch(guide, /GITHUB_TOKEN/);
   assert.match(guide, /GOOGLE_API_KEY/);
   assert.match(guide, /supabase secrets set/);
   assert.doesNotMatch(guide, /sk-[A-Za-z0-9_-]{12,}/);

@@ -10,9 +10,39 @@ Deno.test("rejects a missing or incorrect project publishable key",async()=>{
   const r=new Request("https://edge.test/functions/v1/veyrost-proxy",{method:"POST",headers:{"authorization":"Bearer "+token(),"apikey":"wrong","content-type":"application/json"},body:JSON.stringify({action:"health"})});
   assertEquals((await h(r)).status,401);
 });
-Deno.test("health works without external calls",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>{throw Error("unexpected");}});const r=await h(req({action:"health"}));assertEquals(r.status,200);assertEquals(await r.json(),{ok:true,authenticated:true,configured:{deepseek:false,siliconflow:false,github:false,google:false}});});
+Deno.test("health works without external calls",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>{throw Error("unexpected");}});const r=await h(req({action:"health"}));assertEquals(r.status,200);assertEquals(await r.json(),{ok:true,authenticated:true,configured:{deepseek:false,siliconflow:false,github:false,google:false},capabilities:{github:"public-read-only",githubPrivateRepositories:false,githubWrites:false}});});
 Deno.test("DeepSeek secret is injected by server",async()=>{let init:RequestInit|undefined;const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),fetchImpl:async(_u,i)=>{init=i;return new Response("data: [DONE]",{headers:{"content-type":"text/event-stream"}});}});const r=await h(req({target:"https://api.deepseek.com/chat/completions",method:"POST",headers:{authorization:"Bearer attacker"},body:"{}"}));assertEquals(r.status,200);assertEquals(new Headers(init?.headers).get("authorization"),"Bearer server-secret");assertStringIncludes(r.headers.get("content-type")||"","text/event-stream");});
-Deno.test("GitHub token is server-only and secret routes are denied",async()=>{let init:RequestInit|undefined;const h=createProxyHandler({env:env({GITHUB_TOKEN:"gh-secret"}),fetchImpl:async(_u,i)=>{init=i;return Response.json([]);}});assertEquals((await h(req({target:"https://api.github.com/user/repos",method:"GET"}))).status,200);assertEquals(new Headers(init?.headers).get("authorization"),"Bearer gh-secret");assertEquals((await h(req({target:"https://api.github.com/repos/a/b/actions/secrets",method:"GET"}))).status,403);});
+Deno.test("GitHub proxy permits public repository reads without forwarding a shared token",async()=>{
+  let seenUrl="",seenHeaders:Headers|undefined;
+  const h=createProxyHandler({env:env({GITHUB_TOKEN:"legacy-server-token"}),fetchImpl:async(u,i)=>{seenUrl=String(u);seenHeaders=new Headers(i?.headers);return Response.json({public:true});}});
+  const r=await h(req({target:"https://api.github.com/repos/octocat/Hello-World/contents/README.md",method:"GET"}));
+  assertEquals(r.status,200);
+  assertEquals(seenUrl,"https://api.github.com/repos/octocat/Hello-World/contents/README.md");
+  assertEquals(seenHeaders?.has("authorization"),false);
+  assertEquals(seenHeaders?.get("x-github-api-version"),"2022-11-28");
+});
+
+Deno.test("GitHub proxy rejects account-private listings and every mutation method",async()=>{
+  let calls=0;
+  const h=createProxyHandler({env:env({GITHUB_TOKEN:"legacy-server-token"}),fetchImpl:async()=>{calls++;return Response.json({});}});
+  for(const [target,method] of [
+    ["https://api.github.com/user/repos","GET"],
+    ["https://api.github.com/user/repos","POST"],
+    ["https://api.github.com/repos/a/b/contents/file.txt","PUT"],
+    ["https://api.github.com/repos/a/b/contents/file.txt","DELETE"],
+    ["https://api.github.com/repos/a/b/issues","POST"]
+  ]){
+    const r=await h(req({target,method}));
+    assertEquals(r.status,403,target+" "+method);
+    assertEquals(await r.json(),{error:"github_user_oauth_required"});
+  }
+  assertEquals(calls,0);
+});
+
+Deno.test("GitHub proxy denies sensitive repository routes even for GET",async()=>{
+  const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({})});
+  assertEquals((await h(req({target:"https://api.github.com/repos/a/b/actions/secrets",method:"GET"}))).status,403);
+});
 Deno.test("Google API key and CX are injected from environment",async()=>{let seen="";const h=createProxyHandler({env:env({GOOGLE_API_KEY:"google-secret",GOOGLE_CX:"cx-server"}),fetchImpl:async(u)=>{seen=String(u);return Response.json({items:[]});}});assertEquals((await h(req({target:"https://www.googleapis.com/customsearch/v1?key=attacker&cx=attacker&q=hi",method:"GET"}))).status,200);const u=new URL(seen);assertEquals(u.searchParams.get("key"),"google-secret");assertEquals(u.searchParams.get("cx"),"cx-server");});
 Deno.test("Jina Reader rejects private and non-HTTPS targets",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({ok:true})});for(const target of ["http://127.0.0.1/","https://localhost/","https://10.0.0.2/","https://169.254.169.254/latest/meta-data/","file:///etc/passwd"])assertEquals((await h(req({target:"https://r.jina.ai/"+target}))).status,400,target);});
 Deno.test("unknown hosts, private hosts and unsupported methods are blocked",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({})});assertEquals((await h(req({target:"https://evil.example/x"}))).status,403);assertEquals((await h(req({target:"https://192.168.1.1/x"}))).status,400);assertEquals((await h(req({target:"https://api.deepseek.com/chat/completions",method:"DELETE"}))).status,403);});
