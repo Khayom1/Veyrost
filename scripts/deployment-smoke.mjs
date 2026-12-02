@@ -184,12 +184,11 @@ function contentTypeMatches(url, contentType) {
   return expected.values.includes(contentType);
 }
 
-export async function checkPublishedAsset(url, {
-  fetchImpl = fetch,
-  attempts = 3,
-  delayMs = 750,
-  wait = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms))
-} = {}) {
+export async function checkPublishedAsset(url, options = {}) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const attempts = options.attempts ?? 3;
+  const delayMs = options.delayMs ?? 750;
+  const wait = options.wait ?? ((ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms)));
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
