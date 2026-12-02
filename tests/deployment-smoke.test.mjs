@@ -17,6 +17,7 @@ const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
 const corporateHead = '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261202-mobilefix1"><script type="module" src="assets/veyrost-site.js?v=20261202-mobilefix1"></script>';
 const corporateControls = '<button id="menu-toggle"></button><nav id="mobile-nav"></nav><div class="language-switch" role="group" aria-label="Interface language"><button data-lang="en" class="active" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button></div>';
 const page = (body, doctype = "<!doctype html>") => doctype + '<html lang="en"><head>' + corporateHead + '</head><body>' + corporateControls + body + '</body></html>';
+const projectCards = Array.from({ length: 24 }, (_, index) => `<article class="card project-card" data-layout-id="project-${index}"></article>`).join("");
 const response = (url, body, status = 200, contentType = "text/html; charset=utf-8") => ({
   ok: status >= 200 && status < 300,
   status,
@@ -40,8 +41,16 @@ test("homepage smoke check accepts the current public inventory", () => {
 });
 
 test("project directory smoke check validates counts and interactive search targets", () => {
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 20);
+});
+
+test("project directory smoke check rejects a JavaScript-only project grid", () => {
   const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 19);
+  assert.throws(
+    () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
+    /expected 24 server-rendered project cards, found 0/
+  );
 });
 
 test("stale inventory snapshots fail instead of passing as a successful deployment", () => {
@@ -78,7 +87,7 @@ test("published route check retries a stale cached response before accepting the
   let calls = 0;
   const url = "https://veyrost.is-a.dev/projects.html";
   const stale = page('27 public repositories 27 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
-  const fresh = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
+  const fresh = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards);
   const result = await checkPublishedRoute(url, {
     counts,
     attempts: 2,

@@ -79,6 +79,7 @@ test("published sitemap pages have exact self-canonicals and reciprocal locale a
   assert.equal(result.pageCount, 24);
   assert.equal(result.localizedPageCount, 15);
   assert.equal(result.profilePageCount, 3);
+  assert.equal(result.projectDirectoryItemCount, 23);
   assert.equal(result.articlePageCount, 12);
   assert.equal(result.articleStructuredDataCount, 12);
 });
@@ -188,6 +189,14 @@ test("SEO audit rejects an Open Graph URL that differs from the canonical URL", 
   await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/page.html", new Map())]));
   const result = await auditSeo({ root, requiredLocaleGroups: [] });
   assert.ok(result.findings.some((finding) => finding.code === "og_url_mismatch"));
+});
+
+test("project directory SEO audit requires a CollectionPage ItemList", async (t) => {
+  const root = await fixture(t);
+  await writeFile(join(root, "projects.html"), htmlPage("en", "/projects.html", new Map()));
+  await writeFile(join(root, "sitemap.xml"), sitemap([sitemapEntry("/projects.html", new Map())]));
+  const result = await auditSeo({ root, requiredLocaleGroups: [] });
+  assert.ok(result.findings.some((finding) => finding.code === "project_collection_schema_count_invalid"));
 });
 
 test("homepage requires the verified Organization and WebSite JSON-LD graph", async (t) => {

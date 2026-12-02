@@ -234,6 +234,59 @@ function validateHomepageGraph(homepage, origin, findings) {
   }
 }
 
+function validateProjectDirectoryStructuredData(page, loc, origin, findings) {
+  const add = (code, message) => findings.push({ code, url: loc, message });
+  const collections = page.jsonLd.items.filter((item) => schemaHasType(item, "CollectionPage"));
+  if (collections.length !== 1) {
+    add("project_collection_schema_count_invalid", "Project directory must contain exactly one CollectionPage JSON-LD entity");
+    return 0;
+  }
+  const collection = collections[0];
+  if (!page.jsonLd.contexts.includes("https://schema.org")) add("project_collection_schema_context_missing", "CollectionPage JSON-LD must use the schema.org context");
+  if (collection["@id"] !== loc + "#collection") add("project_collection_id_mismatch", "CollectionPage @id must use the canonical URL plus #collection");
+  if (collection.url !== loc) add("project_collection_url_mismatch", "CollectionPage url must match the canonical page");
+  if (collection.name !== page.title) add("project_collection_name_mismatch", "CollectionPage name must match the page title");
+  if (!page.descriptions[0] || collection.description !== page.descriptions[0]) add("project_collection_description_mismatch", "CollectionPage description must match the page meta description");
+  if (collection.inLanguage !== page.lang) add("project_collection_language_mismatch", "CollectionPage inLanguage must match the HTML lang attribute");
+  const websiteId = typeof collection.isPartOf === "string" ? collection.isPartOf : collection.isPartOf?.["@id"];
+  if (websiteId !== origin + "/#website") add("project_collection_website_mismatch", "CollectionPage isPartOf must reference the VEYROST WebSite entity");
+  const list = collection.mainEntity;
+  if (!schemaHasType(list, "ItemList")) {
+    add("project_item_list_missing", "CollectionPage mainEntity must be an ItemList");
+    return 0;
+  }
+  const items = Array.isArray(list.itemListElement) ? list.itemListElement : [];
+  if (list.numberOfItems !== 23) add("project_item_list_count_mismatch", "Project ItemList numberOfItems must equal the 23 published public repositories");
+  if (items.length !== 23) add("project_item_list_entries_mismatch", "Project ItemList must contain exactly 23 public repository entries");
+  const seenUrls = new Set();
+  for (let index = 0; index < items.length; index += 1) {
+    const entry = items[index];
+    if (!entry || entry["@type"] !== "ListItem") {
+      add("project_item_list_entry_invalid", "Each project ItemList entry must be a ListItem");
+      continue;
+    }
+    if (entry.position !== index + 1) add("project_item_list_position_invalid", "Project ItemList positions must be consecutive and start at 1");
+    const item = entry.item;
+    if (!schemaHasType(item, "Thing") || !item.name || !item.description) {
+      add("project_item_list_item_invalid", "Each public project item must have a Thing type, name and description");
+      continue;
+    }
+    let target;
+    try { target = new URL(item.url); }
+    catch { add("project_item_list_url_invalid", "Each project item must use an absolute GitHub repository URL"); continue; }
+    const segments = target.pathname.split("/").filter(Boolean);
+    if (target.protocol !== "https:" || target.origin !== "https://github.com" || target.username || target.password ||
+        target.search || target.hash || segments.length !== 2 || segments[0].toLowerCase() !== "khayom1" ||
+        !/^[A-Za-z0-9._-]+$/.test(segments[1])) {
+      add("project_item_list_url_invalid", "Project item URLs must point to a canonical Khayom1 GitHub repository");
+      continue;
+    }
+    if (seenUrls.has(target.toString())) add("project_item_list_url_duplicate", "Project ItemList must not duplicate repository URLs");
+    seenUrls.add(target.toString());
+  }
+  return items.length;
+}
+
 function validateProfileStructuredData(page, loc, origin, findings) {
   const add = (code, message) => findings.push({ code, url: loc, message });
   const profiles = page.jsonLd.items.filter((item) => schemaHasType(item, "ProfilePage"));
@@ -342,6 +395,7 @@ export async function auditSeo({
   let articlePageCount = 0;
   let articleStructuredDataCount = 0;
   let profilePageCount = 0;
+  let projectDirectoryItemCount = 0;
 
   for (const raw of rawEntries) {
     let url;
@@ -378,6 +432,9 @@ export async function auditSeo({
       articlePageCount += 1;
       if (page.jsonLd.items.some((item) => schemaHasType(item, "BlogPosting"))) articleStructuredDataCount += 1;
       await validateArticleStructuredData(page, loc, rootPath, origin, findings);
+    }
+    if (url.pathname === "/projects.html") {
+      projectDirectoryItemCount = validateProjectDirectoryStructuredData(page, loc, origin, findings);
     }
     if (/^\/person(?:-ru|-tg)?\.html$/.test(url.pathname)) {
       profilePageCount += page.jsonLd.items.filter((item) => schemaHasType(item, "ProfilePage")).length;
@@ -496,6 +553,7 @@ export async function auditSeo({
     articlePageCount,
     articleStructuredDataCount,
     profilePageCount,
+    projectDirectoryItemCount,
     findings
   };
 }
@@ -510,7 +568,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  console.log("PASS " + result.pageCount + " sitemap pages · " + result.localizedPageCount + " localized pages · " + result.profilePageCount + " ProfilePage entries · " + result.articleStructuredDataCount + "/" + result.articlePageCount + " BlogPosting entries · canonical, hreflang, share images and structured data consistent");
+  console.log("PASS " + result.pageCount + " sitemap pages · " + result.localizedPageCount + " localized pages · " + result.profilePageCount + " ProfilePage entries · " + result.articleStructuredDataCount + "/" + result.articlePageCount + " BlogPosting entries · " + result.projectDirectoryItemCount + " public project list items · canonical, hreflang, share images and structured data consistent");
 }
 
 const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";

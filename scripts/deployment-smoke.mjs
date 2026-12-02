@@ -54,6 +54,12 @@ export function validatePublishedPage(url, html, counts) {
     requireText('id="project-filter"');
     requireText('<option value="All">All</option>');
     requireText('<option value="Commerce">Commerce</option>');
+    const expectedCards = Number.isInteger(counts.totalCount) ? counts.totalCount : counts.publicCount + counts.privateCount;
+    const staticCards = [...html.matchAll(/<article\b[^>]*class=["\']card project-card["\'][^>]*>/gi)];
+    if (staticCards.length !== expectedCards) {
+      throw new Error(`${pathname}: expected ${expectedCards} server-rendered project cards, found ${staticCards.length}`);
+    }
+    checks.push(`${expectedCards} server-rendered project cards`);
   } else if (pathname === "/studio.html") {
     requireText('id="workspace-settings"');
     requireText("AI Security & Interaction");

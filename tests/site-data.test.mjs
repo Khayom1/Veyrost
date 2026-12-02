@@ -86,6 +86,54 @@ test("portfolio inventory matches the current GitHub account snapshot", () => {
   assert.equal(privateProjects[0].url, null);
 });
 
+test("project directory exposes every inventory card and a public-only CollectionPage ItemList in HTML", async () => {
+  const html = await read("projects.html");
+  const publicProjects = projects.filter((project) => project.visibility !== "private");
+  const cards = [...html.matchAll(/<article\b[^>]*class="card project-card"[^>]*>([\s\S]*?)<\/article>/g)];
+  assert.equal(cards.length, projects.length, "Every inventory record must be present before JavaScript runs");
+  const byId = new Map(cards.map((match) => {
+    const id = match[0].match(/data-layout-id="project-([^"]+)"/)?.[1];
+    return [id, match[1]];
+  }));
+  assert.equal(byId.size, projects.length);
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+  for (const project of projects) {
+    const card = byId.get(project.id);
+    assert.ok(card, project.id + " needs a server-rendered card");
+    for (const value of [project.name, project.repo, project.group, project.status, project.language, project.type, project.description]) {
+      assert.ok(card.includes(escapeHtml(value)), project.id + " is missing " + value);
+    }
+    if (project.visibility === "private") {
+      assert.match(card, /OWNER ACCESS ONLY/);
+      assert.doesNotMatch(card, /<a\b[^>]*href="https:\/\/github\.com\/Khayom1\/telegram-channel-mcp"/i);
+    } else {
+      assert.ok(card.includes('href="' + project.url + '"'), project.repo + " must link to its public repository");
+    }
+  }
+  const scripts = [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.equal(scripts.length, 1, "Project directory must publish one JSON-LD graph");
+  const collection = JSON.parse(scripts[0][1]);
+  assert.equal(collection["@context"], "https://schema.org");
+  assert.equal(collection["@type"], "CollectionPage");
+  assert.equal(collection.url, "https://veyrost.is-a.dev/projects.html");
+  assert.equal(collection.inLanguage, "en");
+  assert.equal(collection.mainEntity["@type"], "ItemList");
+  assert.equal(collection.mainEntity.numberOfItems, publicProjects.length);
+  const listed = collection.mainEntity.itemListElement.map((entry) => ({
+    name: entry.item.name,
+    url: entry.item.url,
+    description: entry.item.description
+  }));
+  assert.deepEqual(listed, publicProjects.map((project) => ({
+    name: project.name,
+    url: project.url,
+    description: project.description
+  })));
+  assert.equal(listed.some((item) => item.url.includes("telegram-channel-mcp")), false);
+});
+
 test("sitemap contains only canonical-host URLs and all core pages", async () => {
   const sitemap = await read("sitemap.xml");
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
