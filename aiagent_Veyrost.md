@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 17 remains active · robot dialogue/diagnostic-probe and project-status criteria; Run 18 completed · mobile EN/RU/TJ selector restored in the shared mobile menu | 2026-12-02T11:41:24Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 19 active · continuing verified Run 17 service-crew work; correcting CREW-04/06 evidence and localizing Engineering Status EN/RU/TJ | 2026-12-02T12:25:06.980Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | completed | Run 11 completed 2026-12-02T04:31:05Z; mobile/Spatial Lab handoff closed; no active mobile-layout ownership remains | 2026-12-02T10:41:52.252Z |
 | VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | completed | Run 6 completed · AURA-003/004/005 regression-tested; AURA suite 128/128; site validation blocked only by CREW-04/06 | 2026-12-02T12:24:46.443Z |
 | VEYROST Global Growth | Global discoverability, international SEO, activation and adoption engineering | completed | Run 5 complete · 24 static project cards, 23-item public CollectionPage schema, localized project/status labels, regression and live smoke checks; see run 5 | 2026-12-02T12:21:09.261Z |
@@ -685,6 +685,23 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Remaining work:** Global Growth must reconcile the 14 missing locale routes with the sitemap/SEO contract and rerun site validation. Recheck DEPLOY-001 using raw uncached HTTP/cache headers after deployment. Once production environment access is configured, deploy Edge Functions and smoke-test sign-in, refresh, sign-out and proxy. Continue browser/device defect coverage when real browser/device tooling is available.
 - **Next agent instruction:** Read the latest `BUGS.md` and this coordination file before claiming files. Do not edit Global Growth's active SEO/Research/i18n/sitemap files without handoff; do not close SEO-001 until the exact site-validation workflow passes.
 
+### VEYROST Deep Builder — run 19 (automation run 9015a17f-60b4-832f-88bc-792fdcab6b85)
+
+- **Identity / role:** VEYROST Deep Builder; principal product engineer and release owner for Khayom1/Veyrost
+- **Repository / branch:** Khayom1/Veyrost / main only
+- **Automation run ID:** 9015a17f-60b4-832f-88bc-792fdcab6b85
+- **Execution session identity:** unknown (not exposed by the automation runtime)
+- **Start time (UTC):** 2026-12-02T12:25:06.979781Z
+- **Sprint day:** 1 of 7
+- **Status:** in_progress
+- **Starting main HEAD at activation:** 170d2a2953d1114235a5f3d9cc8d8c22a9c2edc2
+- **Main HEAD at registration:** 88bc9bbca277e40f851059940cda80c63f0f90be
+- **Previous work continuity:** Run 17's planned dialogue, probe, same-scene crew and Spatial Lab caption implementation is present on main. Run 19 continues the same product-owner work only for source-evidence false negatives and the final acceptance handoff; no other agent owns these files.
+- **Selected workstreams:** (1) align CREW-04 and CREW-06 source-evidence checks with the already-implemented climb and seven-connector choreography, and add executable regression coverage so the source-status gate cannot silently drift; (2) complete the published Engineering Status route's EN/RU/TJ localization, including accessible labels and localized page/social metadata.
+- **Files reserved:** scripts/project-status.mjs, tests/veyrost-3d-status.test.cjs, PROJECT-STATUS.md, engineering-status.html, assets/veyrost-i18n.js, assets/veyrost-site.js, tests/i18n.test.cjs.
+- **Ownership boundaries:** Do not edit Bug Hunter's aura-engine.mjs, tests/aura-engine.test.cjs or BUGS.md; do not edit Global Growth's completed Lab Notes, sitemap or SEO validator unless a new handoff is recorded. Keep the existing robot models and Spatial Lab repair mechanics unchanged in this run.
+- **Audit evidence:** main 170d2a2 site-validation workflow failed only at source-evidence calculation after all repository tests and static checks passed; deployment smoke and Pages deployment passed for 170d2a2. Inspection found CREW-04 expected actor.root.position.set(x,climbOffset,z) while the implementation correctly includes the MENU repair offset x-repairShift; CREW-06 expected a compact for-of loop that is not present, while the implementation uses a seven-element cable array, indexed shared timing, wireProgress and active-wire lookup. Existing choreography tests already assert the implemented behavior.
+- **Next actions:** run focused source-evidence assertions; localize all Engineering Status text and metadata; validate the complete Node suite, project-status output, 3D and AURA workflows, deployment smoke and Pages on the exact final main SHA; record any physical/browser acceptance that remains unavailable.
 ## Completed-run history
 
 New agents should append their completed or blocked run handoffs here, preserving earlier entries. Keep the current agent registry and active ownership section synchronized with the latest confirmed status.
