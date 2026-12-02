@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080a10"><meta name="description" content="Explore 23 public GitHub repositories and one private project record from the Khayom1 account.">
-<link rel="canonical" href="https://veyrost.is-a.dev/projects.html"><title>Projects and open-source portfolio · VEYROST</title><link rel="icon" href="assets/veyrost-mark.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261202-mobilefix1"><meta property="og:title" content="Projects and open-source portfolio · VEYROST">
+<link rel="canonical" href="https://veyrost.is-a.dev/projects.html"><title>Projects and open-source portfolio · VEYROST</title><link rel="icon" href="assets/veyrost-mark.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261202-project-compare1"><meta property="og:title" content="Projects and open-source portfolio · VEYROST">
 <meta property="og:description" content="Explore 23 public GitHub repositories and one private project record from the Khayom1 account.">
 <meta property="og:url" content="https://veyrost.is-a.dev/projects.html">
 <meta property="og:type" content="website">
@@ -280,6 +280,10 @@
 <div class="section-head"><div><div class="kicker">01 / COMPLETE PROJECT INVENTORY</div><h2>Find a system by purpose.</h2></div><p>Public summaries are based on descriptions and README content. The private record exposes only its name, category and high-level purpose; it does not expose source code or a repository link.</p></div>
 <div class="project-toolbar"><label class="search-box"><input id="project-search" type="search" placeholder="Search repositories, features, languages…" aria-label="Search repositories, features, languages…"></label><select class="filter-select" id="project-filter" aria-label="Filter by engineering domain"><option value="All">All</option><option value="Core platform">Core platform</option><option value="Platforms">Platforms</option><option value="Commerce">Commerce</option><option value="AI & security">AI & security</option><option value="AI & interaction">AI & interaction</option><option value="Developer tools">Developer tools</option><option value="Creative tools">Creative tools</option><option value="Data & research">Data & research</option><option value="Research & hardware">Research & hardware</option><option value="Experiments">Experiments</option><option value="Private systems">Private systems</option></select></div>
 <div class="section-head" style="margin-bottom:14px"><span class="kicker" id="project-count">23 PUBLIC + 1 PRIVATE</span><span class="move-hint">MOVE MODE · DRAG ANY PROJECT CARD</span></div>
+<div id="project-compare-bar" class="project-compare-bar" hidden aria-live="polite">
+  <div class="project-compare-summary"><strong id="project-compare-count">0 / 3</strong><span data-compare-copy="compareHelp">Choose up to three public projects. Private records are excluded.</span><small id="project-compare-storage" data-compare-copy="compareSaved">Saved on this device.</small></div>
+  <div class="project-compare-actions"><button id="project-compare-open" class="button secondary" type="button" aria-controls="project-compare-dialog" disabled>COMPARE SELECTED</button><button id="project-compare-clear" class="project-compare-clear" type="button" disabled>Clear selection</button></div>
+</div>
 <div id="project-grid" class="project-grid" aria-live="polite">
 <article class="card project-card" data-veyrost-layout-item data-layout-id="project-bozorcha">
   <div class="card-foot"><span class="tag purple">Commerce</span><span class="tag">Prototype</span></div>
@@ -451,9 +455,13 @@
 </article>
 </div>
 </div></section>
+<dialog id="project-compare-dialog" class="project-compare-dialog" aria-labelledby="project-compare-title">
+  <div class="project-compare-header"><div><div class="kicker" data-compare-copy="compareTitle">PROJECT COMPARISON</div><h2 id="project-compare-title" data-compare-copy="compareHeading">Compare selected projects</h2><p data-compare-copy="compareDescription">Compare domain, type, technology and current status.</p></div><button id="project-compare-close" class="project-compare-close" type="button" aria-label="Close comparison" data-compare-aria="compareClose">×</button></div>
+  <div id="project-compare-content" class="project-compare-columns" aria-live="polite"></div>
+</dialog>
 <section class="section"><div class="container company-banner"><div><div class="kicker">REPOSITORY TRANSPARENCY</div><h2>Public portfolio. Private work protected.</h2><p>One private project is listed as a restricted record to complete the inventory. Its source link and implementation details are intentionally withheld.</p></div><a class="button secondary" href="https://github.com/Khayom1?tab=repositories" target="_blank" rel="noopener">VERIFY ON GITHUB ↗</a></div></section>
 <script type="module">import {projects} from "./assets/projects-data.js?v=20261202-inventory1";window.VEYROST_PROJECTS=projects;</script>
 </main><footer class="footer"><div class="container"><div class="footer-top">
 <div><a class="brand" href="index.html"><span class="brand-mark">V</span><span class="brand-name">VEYROST<span class="brand-sub">ENGINEERING GROUP</span></span></a><p class="muted" style="font-size:11px;max-width:410px;margin-top:12px">An independent technology initiative turning research, experimentation and engineering into practical digital systems.</p></div>
 <div class="footer-links"><a href="projects.html">Projects</a><a href="studio.html">Workspace</a><a href="company.html">Company</a><a href="research.html">Research</a><a href="contact.html">Contact</a><a href="https://github.com/Khayom1" target="_blank" rel="noopener">GitHub ↗</a></div>
-</div><div class="footer-bottom"><span>© 2026 VEYROST · Independent engineering initiative</span><span>Built around real repositories · Designed for transparent progress</span></div></div></footer><div id="site-toast" class="toast" role="status" aria-live="polite"></div><script type="module" src="assets/veyrost-site.js?v=20261202-status-i18n1"></script></body></html>
+</div><div class="footer-bottom"><span>© 2026 VEYROST · Independent engineering initiative</span><span>Built around real repositories · Designed for transparent progress</span></div></div></footer><div id="site-toast" class="toast" role="status" aria-live="polite"></div><script type="module" src="assets/veyrost-site.js?v=20261202-project-compare1"></script></body></html>

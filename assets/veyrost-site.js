@@ -48,6 +48,7 @@ import { applyMotionPreference, waitForMotion } from "./motion-preferences.mjs?v
 
 applyMotionPreference(window);
 import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
+import { normalizeComparisonIds, toggleComparisonId, resolveComparisonProjects, PROJECT_COMPARE_LIMIT } from "./project-compare.mjs?v=20261202-project-compare1";
 import { bindResponsiveLanguageSwitch } from "./responsive-language-switch.mjs";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
@@ -62,6 +63,34 @@ const translations={
  ru:{move:"ПЕРЕМЕСТИТЬ БЛОКИ",done:"ЗАВЕРШИТЬ РЕДАКТИРОВАНИЕ",auraOn:"AURA ВКЛ",auraOff:"AURA ВЫКЛ",testTitle:"ТЕСТ КНОПОК",testState:"СОСТОЯНИЕ: ВЫКЛ",testCount:"СЧЁТ: 0",testPing:"СИГНАЛ",testReset:"СБРОС",testActive:"СОСТОЯНИЕ: ВКЛ",testPinged:"СИГНАЛ ОТПРАВЛЕН",editHint:"Режим редактирования активен. Перетаскивайте карточки и категории.",saved:"Расположение сохранено.",menuRisk:"КНОПКА МЕНЮ СМЕЩЕНА · РИСК СИСТЕМЫ",repairMenu:"ВОССТАНОВИТЬ МЕНЮ",menuRestored:"Кнопка меню возвращена на исходное место."},
  tj:{move:"ҶОЙИВАЗКУНИИ ҚИСМҲО",done:"АНҶОМИ ТАҲРИР",auraOn:"AURA ФАЪОЛ",auraOff:"AURA ХОМӮШ",testTitle:"САНҶИШИ ТУГМАҲО",testState:"ҲОЛАТ: ХОМӮШ",testCount:"ШУМОР: 0",testPing:"СИГНАЛ",testReset:"АЗ НАВ",testActive:"ҲОЛАТ: ФАЪОЛ",testPinged:"СИГНАЛ ФИРИСТОДА ШУД",editHint:"Реҷаи таҳрир фаъол аст. Кортҳо ва гурӯҳҳоро ҷойиваз кунед.",saved:"Тарҳ нигоҳ дошта шуд.",menuRisk:"ТУГМАИ МЕНЮ ҶОЙИ ХУДРО ТАРК КАРД · ХАТАРИ СИСТЕМАВӢ",repairMenu:"МЕНЮРО ДУРУСТ КУН",menuRestored:"Тугмаи меню ба ҷойи аслиаш баргашт."}
 };
+Object.assign(translations.en,{
+ addCompare:"ADD TO COMPARE",removeCompare:"REMOVE FROM COMPARE",compareSelected:"COMPARE SELECTED",clearCompare:"Clear selection",
+ compareHelp:"Choose up to three public projects. Private records are excluded.",compareSaved:"Saved on this device.",
+ compareVolatile:"Selection is available only until this page closes because browser storage is unavailable.",
+ compareLimit:"Maximum of three projects can be compared.",compareInvalid:"Only public projects with a verified GitHub source link can be compared.",
+ compareTitle:"PROJECT COMPARISON",compareHeading:"Compare selected projects",compareDescription:"Compare domain, type, technology and current status.",
+ compareClose:"Close comparison",compareDomain:"Domain",compareType:"Project type",compareTechnology:"Technology",compareStatus:"Current status",
+ compareDescriptionLabel:"Description",compareRepository:"Open source repository ↗",compareUnsupported:"Comparison dialog is not supported in this browser."
+});
+Object.assign(translations.ru,{
+ addCompare:"ДОБАВИТЬ ДЛЯ СРАВНЕНИЯ",removeCompare:"УБРАТЬ ИЗ СРАВНЕНИЯ",compareSelected:"СРАВНИТЬ ВЫБРАННОЕ",clearCompare:"Очистить выбор",
+ compareHelp:"Выберите до трёх публичных проектов. Закрытые записи исключены.",compareSaved:"Сохранено на этом устройстве.",
+ compareVolatile:"Выбор будет доступен только до закрытия страницы: хранилище браузера недоступно.",
+ compareLimit:"Можно сравнить не более трёх проектов.",compareInvalid:"Сравнивать можно только публичные проекты с проверенной ссылкой на GitHub.",
+ compareTitle:"СРАВНЕНИЕ ПРОЕКТОВ",compareHeading:"Сравнить выбранные проекты",compareDescription:"Сравните направление, тип, технологию и текущий статус.",
+ compareClose:"Закрыть сравнение",compareDomain:"Направление",compareType:"Тип проекта",compareTechnology:"Технология",compareStatus:"Текущий статус",
+ compareDescriptionLabel:"Описание",compareRepository:"Открыть репозиторий ↗",compareUnsupported:"Этот браузер не поддерживает диалог сравнения."
+});
+Object.assign(translations.tj,{
+ addCompare:"БАРОИ МУҚОИСА ИЛОВА КУН",removeCompare:"АЗ МУҚОИСА ХОРИҶ КУН",compareSelected:"МУҚОИСАИ ИНТИХОБШУДА",clearCompare:"Интихобро пок кун",
+ compareHelp:"То се лоиҳаи кушодаро барои муқоиса интихоб кунед. Сабтҳои хусусӣ дохил намешаванд.",compareSaved:"Дар ин дастгоҳ нигоҳ дошта шуд.",
+ compareVolatile:"Интихоб танҳо то бастани саҳифа дастрас мемонад, зеро хотираи браузер дастнорас аст.",
+ compareLimit:"Дар як вақт то се лоиҳаро муқоиса кардан мумкин аст.",compareInvalid:"Танҳо лоиҳаҳои кушода бо пайванди санҷидашудаи GitHub муқоиса мешаванд.",
+ compareTitle:"МУҚОИСАИ ЛОИҲАҲО",compareHeading:"Лоиҳаҳои интихобшударо муқоиса кунед",compareDescription:"Самт, навъи лоиҳа, технология ва ҳолати ҷориро муқоиса кунед.",
+ compareClose:"Муқоисаро пӯшед",compareDomain:"Самт",compareType:"Навъи лоиҳа",compareTechnology:"Технология",compareStatus:"Ҳолати ҷорӣ",
+ compareDescriptionLabel:"Тавсиф",compareRepository:"Кушодани репозиторий ↗",compareUnsupported:"Ин браузер равзанаи муқоисаро дастгирӣ намекунад."
+});
+
 const originalText=new WeakMap();
 const originalAttrs=new WeakMap();
 function translateDocument(){
@@ -621,42 +650,85 @@ if(video&&cursor&&auraButton){
 }
 if(editButton){editButton.hidden=false;editButton.classList.add("visible");}
 
-// Project directory search/filter.
+// Project directory search/filter and a local, public-only comparison workspace.
 const projectGrid=$("#project-grid");
 if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
-  const input=$("#project-search"),filter=$("#project-filter"),count=$("#project-count");
-  const all=window.VEYROST_PROJECTS;
-  const render=()=>{
-    const query=(input?.value||"").trim().toLowerCase();
-    const group=filter?.value||"All";
-    const localeDictionary=dictionaries[language]||{};
-    const list=filterProjects(all,{query,group,dictionary:localeDictionary});
-    projectGrid.innerHTML=list.length?list.map(p=>{
-      const repositoryUrl=getSafeRepositoryUrl(p.url);
-      const sourceLink=p.visibility==="private"
-        ? '<span class="tag">OWNER ACCESS ONLY</span>'
-        : repositoryUrl
-          ? `<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>`
-          : '<span class="tag">SOURCE LINK UNAVAILABLE</span>';
-      return `
-      <article class="card project-card" data-veyrost-layout-item data-layout-id="project-${escapeHTML(p.id)}">
-        <div class="card-foot"><span class="tag purple">${escapeHTML(p.group)}</span><span class="tag">${escapeHTML(p.status)}</span></div>
-        <h3>${escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div>
-        <p class="description">${escapeHTML(p.description)}</p>
-        <div class="project-meta"><span class="tag">${escapeHTML(p.type)}</span>${p.updated?'<span class="tag">'+escapeHTML(p.updated)+'</span>':''}</div>
-        <div class="card-foot"><span class="project-repo">${p.visibility==="private"?"PRIVATE REPOSITORY":"PUBLIC REPOSITORY"}</span>${sourceLink}</div>
-      </article>`;
-    }).join(""):'<div class="empty-state">No projects match this search. Try another term or category.</div>';
-    const publicMatches=list.filter(p=>p.visibility!=="private").length;
-    const privateMatches=list.length-publicMatches;
-    const locale=dictionaries[language]||{};
-    if(count)count.textContent=language==="en"?`${publicMatches} PUBLIC + ${privateMatches} PRIVATE`:`${publicMatches} ${locale.PUBLIC||"PUBLIC"} + ${privateMatches} ${locale.PRIVATE||"PRIVATE"}`;
-    registerMovable();restorePositions();
-  };
-  function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]))}
-  input?.addEventListener("input",render);filter?.addEventListener("change",render);
-  window.addEventListener("veyrost:languagechange",render);
+ const input=$("#project-search"),filter=$("#project-filter"),count=$("#project-count");
+ const compareBar=$("#project-compare-bar"),compareCount=$("#project-compare-count"),compareStorage=$("#project-compare-storage");
+ const compareOpen=$("#project-compare-open"),compareClear=$("#project-compare-clear"),compareDialog=$("#project-compare-dialog");
+ const compareClose=$("#project-compare-close"),compareContent=$("#project-compare-content"),all=window.VEYROST_PROJECTS;
+ const storageKey="veyrost-project-comparison:v1";let selectedIds=[],storageAvailable=true;
+ const copy=key=>{const labels=translations[language]||translations.en;return labels[key]??translations.en[key]??key;};
+ try{selectedIds=normalizeComparisonIds(JSON.parse(window.localStorage.getItem(storageKey)||"[]"),all);}catch(_){storageAvailable=false;selectedIds=[];}
+ const persistSelection=()=>{try{window.localStorage.setItem(storageKey,JSON.stringify(selectedIds));storageAvailable=true;}catch(_){storageAvailable=false;}};
+ const renderStaticCompareLabels=()=>{$$("[data-compare-copy]").forEach(node=>node.textContent=copy(node.dataset.compareCopy));$$("[data-compare-aria]").forEach(node=>node.setAttribute("aria-label",copy(node.dataset.compareAria)));};
+ const renderCompareBar=()=>{
+  if(compareBar)compareBar.hidden=selectedIds.length===0;
+  if(compareCount)compareCount.textContent=`${selectedIds.length} / ${PROJECT_COMPARE_LIMIT}`;
+  if(compareStorage)compareStorage.textContent=copy(storageAvailable?"compareSaved":"compareVolatile");
+  if(compareOpen){compareOpen.disabled=selectedIds.length<2;compareOpen.textContent=copy("compareSelected");}
+  if(compareClear){compareClear.disabled=selectedIds.length===0;compareClear.textContent=copy("clearCompare");}
+  renderStaticCompareLabels();
+ };
+ const renderCompareDialog=()=>{
+  if(!compareContent)return;
+  compareContent.innerHTML=resolveComparisonProjects(selectedIds,all).map(project=>{
+   const repositoryUrl=getSafeRepositoryUrl(project.url);
+   return `<article class="project-compare-column"><div class="tag purple">${escapeHTML(project.group)}</div><h3>${escapeHTML(project.name)}</h3><dl>
+   <div><dt>${escapeHTML(copy("compareDomain"))}</dt><dd>${escapeHTML(project.group)}</dd></div>
+   <div><dt>${escapeHTML(copy("compareType"))}</dt><dd>${escapeHTML(project.type)}</dd></div>
+   <div><dt>${escapeHTML(copy("compareTechnology"))}</dt><dd>${escapeHTML(project.language)}</dd></div>
+   <div><dt>${escapeHTML(copy("compareStatus"))}</dt><dd>${escapeHTML(project.status)}</dd></div>
+   <div><dt>${escapeHTML(copy("compareDescriptionLabel"))}</dt><dd>${escapeHTML(project.description)}</dd></div></dl>
+   ${repositoryUrl?`<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(copy("compareRepository"))}</a>`:""}
+   <button class="project-compare-remove" type="button" data-compare-remove="${escapeHTML(project.id)}">${escapeHTML(copy("removeCompare"))}</button></article>`;
+  }).join("");
+ };
+ const render=()=>{
+  const query=(input?.value||"").trim().toLowerCase(),group=filter?.value||"All",localeDictionary=dictionaries[language]||{};
+  const list=filterProjects(all,{query,group,dictionary:localeDictionary});
+  projectGrid.innerHTML=list.length?list.map(p=>{
+   const repositoryUrl=getSafeRepositoryUrl(p.url);
+   const sourceLink=p.visibility==="private"?'<span class="tag">OWNER ACCESS ONLY</span>':repositoryUrl?`<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>`:'<span class="tag">SOURCE LINK UNAVAILABLE</span>';
+   const selected=selectedIds.includes(p.id);
+   const compareControl=repositoryUrl&&p.visibility!=="private"?`<button class="project-compare-toggle" type="button" data-project-compare="${escapeHTML(p.id)}" aria-pressed="${selected}">${escapeHTML(copy(selected?"removeCompare":"addCompare"))}</button>`:"";
+   return `<article class="card project-card" data-veyrost-layout-item data-layout-id="project-${escapeHTML(p.id)}">
+    <div class="card-foot"><span class="tag purple">${escapeHTML(p.group)}</span><span class="tag">${escapeHTML(p.status)}</span></div>
+    <h3>${escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
+    <div class="project-meta"><span class="tag">${escapeHTML(p.type)}</span>${p.updated?'<span class="tag">'+escapeHTML(p.updated)+'</span>':''}</div>
+    ${compareControl?`<div class="project-card-actions">${compareControl}</div>`:""}
+    <div class="card-foot"><span class="project-repo">${p.visibility==="private"?"PRIVATE REPOSITORY":"PUBLIC REPOSITORY"}</span>${sourceLink}</div></article>`;
+  }).join(""):'<div class="empty-state">No projects match this search. Try another term or category.</div>';
+  const publicMatches=list.filter(p=>p.visibility!=="private").length,privateMatches=list.length-publicMatches,locale=dictionaries[language]||{};
+  if(count)count.textContent=language==="en"?`${publicMatches} PUBLIC + ${privateMatches} PRIVATE`:`${publicMatches} ${locale.PUBLIC||"PUBLIC"} + ${privateMatches} ${locale.PRIVATE||"PRIVATE"}`;
+  registerMovable();restorePositions();renderCompareBar();if(compareDialog?.open)renderCompareDialog();
+ };
+ function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
+ projectGrid.addEventListener("click",event=>{
+  const button=event.target?.closest?.("[data-project-compare]");if(!button)return;
+  const result=toggleComparisonId(selectedIds,button.dataset.projectCompare,all);
+  if(result.action==="limit"){toast(copy("compareLimit"));return;}
+  if(result.action==="invalid"){toast(copy("compareInvalid"));return;}
+  selectedIds=result.ids;persistSelection();render();
+ });
+ compareContent?.addEventListener("click",event=>{
+  const button=event.target?.closest?.("[data-compare-remove]");if(!button)return;
+  selectedIds=toggleComparisonId(selectedIds,button.dataset.compareRemove,all).ids;persistSelection();render();
+ });
+ compareOpen?.addEventListener("click",()=>{
+  if(selectedIds.length<2)return;renderCompareDialog();
+  if(typeof compareDialog?.showModal==="function")compareDialog.showModal();else toast(copy("compareUnsupported"));
+ });
+ compareClose?.addEventListener("click",()=>compareDialog?.close());
+ compareDialog?.addEventListener("click",event=>{if(event.target===compareDialog)compareDialog.close();});
+ compareDialog?.addEventListener("close",()=>{if(compareOpen&&!compareOpen.disabled)compareOpen.focus();else input?.focus();});
+ compareClear?.addEventListener("click",()=>{selectedIds=[];persistSelection();render();if(compareDialog?.open)compareDialog.close();input?.focus();});
+ window.addEventListener("storage",event=>{
+  if(event.key!==storageKey&&event.key!==null)return;
+  try{selectedIds=normalizeComparisonIds(JSON.parse(event.newValue||"[]"),all);storageAvailable=true;}catch(_){selectedIds=[];storageAvailable=false;}
   render();
+ });
+ input?.addEventListener("input",render);filter?.addEventListener("change",render);window.addEventListener("veyrost:languagechange",render);render();
 }
 
 // Settings switches are deliberately local preferences, not fake cloud controls.
