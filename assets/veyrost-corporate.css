@@ -584,3 +584,11 @@ html.reduced-motion *::after {
   html:not(.veyrost-motion-full) *::before,
   html:not(.veyrost-motion-full) *::after{animation:none!important;transition:none!important}
 }
+
+
+/* Mobile language access: the existing selector is moved into the menu at phone widths. */
+@media(max-width:760px){
+#mobile-nav .language-switch{display:flex!important;align-self:flex-start;justify-content:center;gap:4px;margin:10px 8px 8px;padding:4px;border-color:#a99aff50;background:#111722;border-radius:11px}
+#mobile-nav.mobile-nav.open{max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#mobile-nav .language-switch button{min-width:44px;min-height:44px;padding:10px 12px;font-size:10px;touch-action:manipulation}
+}

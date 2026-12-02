@@ -15,6 +15,7 @@ const toast = (message) => {
 // Shared animated navigation: one vertical dropdown across all breakpoints.
 const menu=$("#menu-toggle");
 const mobile=$("#mobile-nav");
+const headerActions=$(".header-actions");
 const closeMobileMenu=({restoreFocus=false}={})=>{
   const wasOpen=Boolean(mobile?.classList.contains("open"));
   mobile?.classList.remove("open");
@@ -47,6 +48,7 @@ import { applyMotionPreference, waitForMotion } from "./motion-preferences.mjs?v
 
 applyMotionPreference(window);
 import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
+import { bindResponsiveLanguageSwitch } from "./responsive-language-switch.mjs";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
 if(!dictionaries[language])language="en";
@@ -133,6 +135,12 @@ $$("[data-lang]").forEach(button=>button.addEventListener("click",()=>{
   applyLanguage();
 }));
 applyLanguage();
+// Keep the existing EN/RU/TJ control reachable on phones by placing the same
+// control inside the mobile menu; return it to the header at desktop widths.
+const languageSwitch=$(".header-actions .language-switch");
+if(languageSwitch&&headerActions&&mobile){
+  bindResponsiveLanguageSwitch({switcher:languageSwitch,headerActions,mobileNav:mobile,windowRef:window});
+}
 const languageObserver=new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length))translateDocument()});
 languageObserver.observe(document.body,{childList:true,subtree:true});
 
