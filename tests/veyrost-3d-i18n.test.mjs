@@ -72,3 +72,18 @@ test("embedded service copy is complete and localized across EN/RU/TJ", () => {
   assert.match(translateService("ru", "embedDescription"), /отключёнными/);
   assert.match(translateService("tj", "embedDescription"), /ҷудошуда/);
 });
+
+test("standalone language selector names and page titles are localized in all supported languages", () => {
+  const expected = {
+    en: { pageTitle: "3D Service Simulation", languageLabel: "Interface language" },
+    ru: { pageTitle: "3D-сервисная симуляция", languageLabel: "Язык интерфейса" },
+    tj: { pageTitle: "Симулятсияи хизматрасонии 3D", languageLabel: "Забони интерфейс" }
+  };
+  for (const language of serviceLanguageCodes) {
+    for (const key of ["pageTitle", "languageLabel", "languageEnglish", "languageRussian", "languageTajik"]) {
+      assert.ok(translateService(language, key).length > 0, language + " missing " + key);
+    }
+    assert.equal(translateService(language, "pageTitle"), expected[language].pageTitle);
+    assert.equal(translateService(language, "languageLabel"), expected[language].languageLabel);
+  }
+});

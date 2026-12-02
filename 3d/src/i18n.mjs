@@ -1,5 +1,10 @@
 const EN = Object.freeze({
   brand: "VEYROST / SERVICE SIMULATION",
+  pageTitle: "3D Service Simulation",
+  languageLabel: "Interface language",
+  languageEnglish: "English",
+  languageRussian: "Russian",
+  languageTajik: "Tajik",
   eyebrow: "ENGINEERING / SERVICE OPERATIONS",
   skipControls: "Skip to service controls",
   homeAria: "VEYROST home",
@@ -75,6 +80,11 @@ const EN = Object.freeze({
 
 const RU = Object.freeze({
   brand: "VEYROST / СЕРВИСНАЯ СИМУЛЯЦИЯ",
+  pageTitle: "3D-сервисная симуляция",
+  languageLabel: "Язык интерфейса",
+  languageEnglish: "Английский",
+  languageRussian: "Русский",
+  languageTajik: "Таджикский",
   eyebrow: "ИНЖЕНЕРИЯ / СЕРВИСНЫЕ ОПЕРАЦИИ",
   skipControls: "Перейти к элементам управления сервисной симуляцией",
   homeAria: "На главную VEYROST",
@@ -150,6 +160,11 @@ const RU = Object.freeze({
 
 const TJ = Object.freeze({
   brand: "VEYROST / ТАЪМИРИ СЕҲА",
+  pageTitle: "Симулятсияи хизматрасонии 3D",
+  languageLabel: "Забони интерфейс",
+  languageEnglish: "Англисӣ",
+  languageRussian: "Русӣ",
+  languageTajik: "Тоҷикӣ",
   eyebrow: "МУҲАНДИСӢ / АМАЛИЁТИ ХИЗМАТРАСОНӢ",
   skipControls: "Гузаштан ба идораҳои симулятсияи хизматрасонӣ",
   homeAria: "Саҳифаи асосии VEYROST",

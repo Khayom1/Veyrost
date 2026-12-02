@@ -9,6 +9,7 @@ import { getServiceDiagnostics } from "./service-diagnostics.mjs";
 import {
   applyServiceTranslations,
   readServiceLanguage,
+  normalizeServiceLanguage,
   translateService
 } from "./i18n.mjs";
 
@@ -36,12 +37,20 @@ const serviceEmbed = readServiceEmbedConfig(new URLSearchParams(window.location.
 const safeStorage = (() => {
   try { return window.localStorage; } catch (_) { return null; }
 })();
-const language = serviceEmbed.embedded
+let language = serviceEmbed.embedded
   ? serviceEmbed.language
   : readServiceLanguage(safeStorage, document.documentElement.lang || "en");
+const languageButtons = Array.from(document.querySelectorAll("[data-service-language]"));
+function syncLanguageButtons() {
+  for (const button of languageButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.serviceLanguage === language));
+  }
+}
 document.documentElement.lang = language === "tj" ? "tg" : language;
 document.documentElement.dataset.language = language;
 applyServiceTranslations(document, language);
+syncLanguageButtons();
+document.title = translateService(language, "pageTitle") + " · VEYROST";
 canvas?.setAttribute("aria-label", translateService(language, "canvasLabel"));
 if (serviceEmbed.embedded) {
   document.body.classList.add("is-embedded");
@@ -210,6 +219,43 @@ function setDialogueCaption(cue) {
   }
   const speakerKey = cue.actor === "assistant" ? "speakerAssistant" : "speakerTechnician";
   dialogueCaption.textContent = translateService(language, speakerKey) + ": " + cue.text;
+}
+
+function setServiceLanguage(requestedLanguage) {
+  if (serviceEmbed.embedded) return language;
+  const selected = normalizeServiceLanguage(requestedLanguage);
+  if (selected === language) {
+    syncLanguageButtons();
+    return language;
+  }
+  language = selected;
+  document.documentElement.lang = language === "tj" ? "tg" : language;
+  document.documentElement.dataset.language = language;
+  applyServiceTranslations(document, language);
+  document.title = translateService(language, "pageTitle") + " · VEYROST";
+  canvas?.setAttribute("aria-label", translateService(language, "canvasLabel"));
+  syncLanguageButtons();
+  storageWrite("veyrost-language", language);
+
+  if (runtimeFailed || (errorMessage && !errorMessage.hidden)) {
+    const message = translateService(language, runtimeFailed ? "runtimeError" : "webglError");
+    if (errorMessage) errorMessage.textContent = message;
+    if (stateLabel) stateLabel.textContent = message;
+    if (notice) notice.textContent = message;
+  } else if (world) {
+    const state = world.getSnapshot();
+    setDialogueCaption(state.running || state.time > 0 ? getDialogueCueAtTime(state.time, language) : null);
+    refreshUi();
+  } else {
+    if (stateLabel) stateLabel.textContent = translateService(language, "initializing");
+    if (notice) notice.textContent = translateService(language, "loadingAssets");
+  }
+  updateAudioUi();
+  return language;
+}
+
+for (const button of languageButtons) {
+  button.addEventListener("click", () => setServiceLanguage(button.dataset.serviceLanguage));
 }
 
 function updateServiceDiagnostics(state) {

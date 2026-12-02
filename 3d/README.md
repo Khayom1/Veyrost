@@ -77,6 +77,7 @@ The CI workflow compares generated raw GLB files and verifies that each committe
 - R: reset the standalone sequence. Embedded repair mode hides Run and Reset and cannot replay a completed repair.
 - Quality: Auto, Cinematic, Balanced or Low Power.
 - Reduced Motion: snaps travel and cable transitions to stage boundaries while preserving the sequence.
+- Language: the standalone route exposes EN/RU/TJ controls in its top navigation. The selection updates visible copy, page language, canvas and control labels, current robot caption, and the shared veyrost-language preference. Embedded Spatial Lab mode receives its language from the parent and hides the standalone selector.
 - Audio: muted by default; the native Enable Audio / Mute Audio button is the only activation path. The embedded repair can auto-start its animation without auto-starting sound.
 - Dialogue captions are always visible and use a polite live region. A shared 17-cue timeline adds coordinated EN/RU/TJ exchanges between both robots, with speaker role, emotion, focus target and listener acknowledgement; pause/resume does not replay a cue. Eleven carefully spaced cues are voiced; the remaining caption updates stay visible without cutting off speech synthesis.
 - The standalone service HUD includes a collapsible, localized diagnostics panel for all seven cable connectors and the MENU control. Connection progress and MENU state are derived from the shared immutable timeline contract used by the 3D scene and sound cues; the panel sends no telemetry.
@@ -86,6 +87,7 @@ The CI workflow compares generated raw GLB files and verifies that each committe
 - A visible-on-focus skip link moves keyboard users to the control panel.
 - The canvas has a descriptive accessible name; stage changes use a polite status region and progress uses a native progress element.
 - Touch targets are at least 44 px and the HUD accounts for mobile safe areas.
+- When the available viewport height is 680 px or less (including phone landscape and keyboard-reduced layouts), the overlay becomes an internally scrollable, touch-scrollable region so the header, language selector, diagnostics and every service control remain reachable without exposing page-level scroll or clipping the canvas. The stage minimum never exceeds the current dynamic viewport height.
 
 Automatic quality uses viewport width, device-memory/core hints and data-saver preference. It samples 30-frame windows, downshifts after two slow windows and recovers after four fast windows. Manual quality selection disables automatic adaptation.
 

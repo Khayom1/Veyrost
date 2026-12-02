@@ -26,7 +26,7 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
   width: 100vw;
   height: 100%;
   height: 100dvh;
-  min-height: 360px;
+  min-height: min(360px, 100dvh);
   overflow: hidden;
   isolation: isolate;
   background: radial-gradient(ellipse at 50% 42%, #202a3b 0%, #0b1220 46%, #070b13 78%);
@@ -89,6 +89,36 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
   letter-spacing: .09em;
   text-decoration: none;
   backdrop-filter: blur(14px);
+}
+.service-language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(5, 18, 32, .82);
+  backdrop-filter: blur(14px);
+}
+.service-language-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #b9cce0;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  cursor: pointer;
+}
+.service-language-switch button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #c5baff, #7bdde9);
+  color: #111827;
 }
 .scene-intro { max-width: min(560px, 72vw); margin-top: auto; margin-bottom: auto; text-shadow: 0 2px 20px #000; }
 .eyebrow { margin: 0 0 12px; color: #83dbe9; font: 700 9px/1.4 ui-monospace, monospace; letter-spacing: .2em; }
@@ -208,7 +238,7 @@ body.is-embedded .diagnostics-panel { display:none; }
   .scene-overlay { gap: 12px; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
   .topbar { align-items: flex-start; flex-direction: column; gap: 6px; }
   .route-links { justify-content: flex-start; gap: 6px; }
-  .route-links a { min-height: 40px; padding: 8px 10px; font-size: 8px; }
+  .route-links a { min-height: 44px; padding: 8px 10px; font-size: 8px; }
   .scene-intro { max-width: min(520px, 94vw); margin-top: 8px; margin-bottom: auto; }
   .scene-intro h1 { font-size: clamp(25px, 8vw, 42px); }
   .control-panel { padding: 12px; border-radius: 15px; }
@@ -286,4 +316,25 @@ body.is-embedded .dialogue-caption {
 @media (max-width: 760px) {
   .audio-status { font-size: 8px; }
   .dialogue-caption { min-height: 32px; padding: 7px 9px; font-size: 10px; }
+}
+
+@media (max-height: 680px) {
+  .scene-overlay {
+    justify-content: flex-start;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    pointer-events: auto;
+    scrollbar-width: thin;
+  }
+  .topbar, .scene-intro, .control-panel { flex: 0 0 auto; }
+  .scene-intro { margin: 8px 0 12px; }
+  .control-panel { margin-top: auto; }
+  body.is-embedded .scene-overlay {
+    justify-content: flex-start;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+  body.is-embedded .scene-intro { margin: 8px 0 10px; }
 }
