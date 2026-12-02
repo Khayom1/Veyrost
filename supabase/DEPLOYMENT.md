@@ -54,9 +54,9 @@ If the GitHub Actions environment is not configured, an operator can deploy from
 2. Link the project: `supabase link --project-ref bgfcpnlxztziigrsyuqp`.
 3. Set the provider secrets listed above in the Supabase Dashboard or with a local gitignored `.env` file and `supabase secrets set --env-file .env`. Never commit that file or paste secret values into chat.
 4. From the repository root, run `node scripts/supabase-release-check.mjs`.
-5. Deploy auth: `supabase functions deploy veyrost-auth --no-verify-jwt`.
-6. Deploy proxy: `supabase functions deploy veyrost-proxy`.
-7. Confirm both names with `supabase functions list` and complete the post-deployment checks above.
+5. Deploy auth: `supabase functions deploy veyrost-auth --remote=bgfcpnlxztziigrsyuqp --no-verify-jwt --yes`.
+6. Deploy proxy: `supabase functions deploy veyrost-proxy --remote=bgfcpnlxztziigrsyuqp --yes`.
+7. Confirm both names with `supabase functions list --remote=bgfcpnlxztziigrsyuqp` and complete the post-deployment checks above.
 
 Do not run the proxy deployment with `--no-verify-jwt`.
 
