@@ -1,5 +1,6 @@
 import { wireProgress, createSequenceController } from "./sequence-contract.mjs";
 import { solvePlanarTwoBone } from "./ik.mjs";
+import { loadGltfAsset } from "./asset-loader.mjs";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const disposeObject = root => {
@@ -113,43 +114,22 @@ export function createServiceScene(T,loader,notice){
   assetStates.vehicle="loaded";updateAssetNotice();
  }
  const ASSET_BASE="./assets/";
- const MAX_ASSET_BYTES=2_000_000;
- const ASSET_LOAD_TIMEOUT_MS=12_000;
  async function loadGLBAsset(filename,onLoad,onError){
-  const controller=new AbortController();assetControllers.add(controller);
-  let settled=false,rawStarted=false;
-  const timeoutId=setTimeout(()=>controller.abort(),ASSET_LOAD_TIMEOUT_MS);
-  const finish=()=>{settled=true;assetControllers.delete(controller);clearTimeout(timeoutId)};
-  const success=gltf=>{
-   if(settled){disposeGltf(gltf);return}
-   finish();
-   if(disposed){disposeGltf(gltf);return}
-   onLoad(gltf);
-  };
-  const fail=error=>{
-   if(settled)return;
-   finish();
-   if(disposed)return;
-   onError(error);
-  };
-  const loadRaw=()=>{
-   if(disposed||settled||rawStarted)return;
-   rawStarted=true;
-   loader.load(ASSET_BASE+filename,success,undefined,fail);
-  };
+  const controller=new AbortController();
+  assetControllers.add(controller);
   try{
-   const response=await fetch(ASSET_BASE+filename+".gz",{signal:controller.signal,cache:"force-cache"});
-   if(!response.ok)throw new Error("HTTP "+response.status+" for "+filename+".gz");
-   const compressed=await response.arrayBuffer();
-   if(compressed.byteLength>MAX_ASSET_BYTES)throw new Error("Compressed asset exceeds size limit");
-   if(typeof DecompressionStream!=="function")throw new Error("Gzip decompression is unavailable");
-   const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-   const data=await new Response(stream).arrayBuffer();
-   if(data.byteLength>MAX_ASSET_BYTES)throw new Error("Decoded asset exceeds size limit");
-   loader.parse(data,ASSET_BASE,success,()=>loadRaw());
+   const result=await loadGltfAsset({
+    filename,
+    baseUrl:ASSET_BASE,
+    loader,
+    signal:controller.signal
+   });
+   if(disposed){disposeGltf(result.gltf);return}
+   onLoad(result.gltf);
   }catch(error){
-   if(disposed){finish();return}
-   loadRaw();
+   if(!disposed)onError(error);
+  }finally{
+   assetControllers.delete(controller);
   }
  }
  const markFallback=(kind,error)=>{
