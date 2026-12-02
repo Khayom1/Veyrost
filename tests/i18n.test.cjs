@@ -166,7 +166,7 @@ test("Research uses direct localized routes while other page switchers retain ex
     assert.ok(switcher, `${page}: missing language switcher`);
     if (page === "research.html") {
       assert.match(switcher, /class="language-switch research-language-switch"/);
-      for (const [locale, route] of [["en","research.html"],["ru","research-ru.html"],["tj","research-tg.html"]]) {
+      for (const [locale, route] of [["en","research.html"],["ru","research-ru.html"],["tg","research-tg.html"]]) {
         assert.match(switcher, new RegExp(`<a href="${route}"[^>]*hreflang="${locale}"`));
       }
       assert.match(switcher, /aria-current="page"/);
