@@ -22,7 +22,7 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-Current confirmed outstanding findings on main f5641fd4c39df78450c7093fc1844b88a86474b1:
+Current confirmed outstanding findings on main (source state last validated at 968214126bb4722408bf224b1c63b48c9ff65268; subsequent commits are documentation-only):
 
 - **I18N-009 — BLOCKED / critical:** `assets/veyrost-i18n.js` was replaced with a 55-byte placeholder comment, removing the named `dictionaries` export and all EN/RU/TJ locale data. Site Validation and AURA regressions cascade across the repository. Deep Builder Run 20 actively owns this file.
 - **I18N-008 — BLOCKED:** the homepage Open-Source Help section (05) still has no RU/TJ dictionary entries. The recent test-only change added expected keys but did not add translations; after I18N-009 is restored, revalidate this separately.
@@ -802,7 +802,7 @@ External acceptance still unverified: Supabase production Edge Function deployme
 ## Run 11 — VEYROST Bug Hunter (GPT-01, 2026-12-02)
 
 - Supabase operations run ID: 56fb342a-30f2-454e-b4ca-ad77affee28f; external automation/session ID: unknown.
-- Start / completion time (UTC): 2026-12-02T17:28:12.137Z / 2026-12-02T17:34:28.334319Z.
+- Start / completion time (UTC): 2026-12-02T17:28:12.137Z / 2026-12-02T17:38:15.240836Z.
 - Mode: BUG FIXES only. Repository: Khayom1/Veyrost. Branch: main only.
 - Starting main HEAD: 2d0d70a3a69b252a19be2a0b2319eecc75693b7a. A concurrent docs-only Run 23 closure commit 1bf8470309ed15be49972fa96fb97f57af22dd52 arrived after run start and was preserved. Registration commit: 90eb3aa68d47cb57a284dc5eafd2bb16e7bb5303.
 - Confirmed bug fixed: RATE-001. Pre-fix same-identity rollback reproduction returned ["allowed","limited","allowed"]; root cause and full steps are recorded above. Source/test files changed: supabase/functions/_shared/rate-limit.ts and supabase/functions/_shared/rate-limit_test.ts. Fix commit: 968214126bb4722408bf224b1c63b48c9ff65268. Post-fix local sequence returned ["allowed","limited","limited","allowed","limited","allowed"]; Deno regression passed.
