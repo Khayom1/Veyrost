@@ -99,10 +99,14 @@ test("published route check rejects non-HTML responses", async () => {
   );
 });
 
-test("deployment smoke workflow runs after successful GitHub Pages deployments", async () => {
+test("deployment smoke workflow retries live checks on main pushes and manual runs", async () => {
   const workflow = await readFile(new URL("../.github/workflows/deployment-smoke.yml", import.meta.url), "utf8");
-  assert.match(workflow, /^  deployment_status:\s*$/m);
-  assert.match(workflow, /github\.event\.deployment_status\.state == 'success'/);
-
-  assert.match(workflow, /github\.event\.deployment\.sha \|\| github\.sha/);
+  assert.match(workflow, /^  push:\s*$/m);
+  assert.match(workflow, /branches:\s*\n\s+- main/);
+  assert.match(workflow, /^  workflow_dispatch:\s*$/m);
+  assert.match(workflow, /SITE_SMOKE_ATTEMPTS:\s*20/);
+  assert.match(workflow, /SITE_SMOKE_DELAY_MS:\s*10000/);
+  const verifier = await readFile(new URL("../scripts/deployment-smoke.mjs", import.meta.url), "utf8");
+  assert.match(verifier, /process\.env\.SITE_SMOKE_ATTEMPTS/);
+  assert.match(verifier, /process\.env\.SITE_SMOKE_DELAY_MS/);
 });

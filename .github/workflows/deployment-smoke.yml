@@ -1,23 +1,29 @@
 name: VEYROST deployment smoke test
 
 on:
-  deployment_status:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: deployment-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify-published-site:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success') }}
+    if: ${{ github.ref == 'refs/heads/main' }}
     name: Verify deployed public routes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out the deployed source revision
+      - name: Check out the source revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.deployment.sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -30,4 +36,6 @@ jobs:
       - name: Verify canonical live routes
         env:
           SITE_BASE_URL: https://veyrost.is-a.dev
+          SITE_SMOKE_ATTEMPTS: 20
+          SITE_SMOKE_DELAY_MS: 10000
         run: node scripts/deployment-smoke.mjs

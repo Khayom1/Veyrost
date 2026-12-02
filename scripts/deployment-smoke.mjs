@@ -151,7 +151,12 @@ export async function verifySite({
 
 async function main() {
   const projects = await loadInventory();
-  await verifySite({ projects });
+  const attempts = Number.parseInt(process.env.SITE_SMOKE_ATTEMPTS || "5", 10);
+  const delayMs = Number.parseInt(process.env.SITE_SMOKE_DELAY_MS || "5000", 10);
+  if (!Number.isInteger(attempts) || attempts < 1 || !Number.isInteger(delayMs) || delayMs < 0) {
+    throw new Error("SITE_SMOKE_ATTEMPTS and SITE_SMOKE_DELAY_MS must be valid non-negative integers");
+  }
+  await verifySite({ projects, attempts, delayMs });
 }
 
 const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
