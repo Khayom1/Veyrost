@@ -45,3 +45,11 @@ test("skip link, route landmarks and navigation names are localized", () => {
   assert.match(html, /class="eyebrow" data-i18n="eyebrow"/);
   assert.match(html, /id="service-controls"[^>]*data-i18n-aria="controlsLabel"/);
 });
+
+test("Three.js import map is valid JSON and pins one consistent release", () => {
+  const match = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
+  assert.ok(match, "import map must be present");
+  const map = JSON.parse(match[1]);
+  assert.match(map.imports.three, /three@0\.180\.0\/build\/three\.module\.js$/);
+  assert.match(map.imports["three/addons/"], /three@0\.180\.0\/examples\/jsm\/$/);
+});

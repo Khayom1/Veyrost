@@ -40,10 +40,7 @@ jobs:
           node --check spatial-page.mjs
           node --check --input-type=module < 3d/src/main.js
           node --check --input-type=module < 3d/src/scene.js
-          node --check 3d/src/sequence-contract.mjs
-          node --check 3d/src/ik.mjs
-          node --check 3d/src/quality.mjs
-          node --check 3d/src/i18n.mjs
+          for file in 3d/src/*.mjs; do node --check "$file"; done
 
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
