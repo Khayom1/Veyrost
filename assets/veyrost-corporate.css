@@ -10,7 +10,7 @@ main{min-height:70vh}.page-hero{padding:76px 0 56px;border-bottom:1px solid var(
 @media(max-width:980px){.main-nav{display:none!important}.menu-toggle{display:inline-flex!important}.main-nav a{font-size:10px}.card-grid,.project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-grid{grid-template-columns:1fr 270px;gap:25px}.header-inner{gap:15px}}
 @media(max-width:760px){.header-inner{gap:8px}.header-actions{gap:4px}.language-switch{display:flex}.language-switch button{padding:4px 4px;font-size:8px}.aura-btn,.edit-btn{padding:7px 6px;font-size:8px}.menu-toggle{width:30px;height:30px}.container{width:calc(100% - 32px)}.site-header{height:66px}.header-inner{width:calc(100% - 28px)}.main-nav{display:none}.menu-toggle{display:block}.header-actions{margin-left:auto}.language-switch{display:none}.mobile-nav.open{display:grid;position:fixed;top:66px;left:0;right:0;z-index:99;padding:10px 18px 18px;background:#0b0e16f7;border-bottom:1px solid var(--line);grid-template-columns:repeat(2,1fr);gap:4px;backdrop-filter:blur(15px)}.mobile-nav a{padding:11px;border-bottom:1px solid #ffffff0e;color:#aeb8ca;font-size:12px}.hero-grid{grid-template-columns:1fr}.page-hero{padding:54px 0 42px}.hero-aside{max-width:440px}.section{padding:48px 0}.section-head{display:block}.section-head p{margin-top:12px}.card-grid,.project-grid{grid-template-columns:1fr}.split{grid-template-columns:1fr}.stats-strip{grid-template-columns:repeat(2,1fr)}.stat:nth-child(2){border-right:0}.stat:nth-child(-n+2){border-bottom:1px solid #ffffff12}.studio-layout{grid-template-columns:1fr}.studio-sidebar{display:none}.workspace-grid,.settings-grid{grid-template-columns:1fr}.agent-grid{grid-template-columns:1fr}.company-banner{display:block}.company-banner .button{display:inline-block;margin-top:15px}.footer-top,.footer-bottom{display:block}.footer-links{margin-top:18px}.footer-bottom span{display:block;margin-top:7px}.aura-status{left:10px;bottom:10px;max-width:calc(100vw - 20px)}}
 @media(max-width:410px){.brand-name,.brand-sub{display:none}.edit-btn{padding:7px 5px;font-size:7px}.brand-name{font-size:11px}.brand-sub{font-size:7px}.aura-btn{padding:8px 9px;font-size:9px}.hero-title{font-size:44px}.metric-row{gap:6px}.metric strong{font-size:17px}.project-toolbar{display:grid;grid-template-columns:1fr}.search-box{min-width:0}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 
 /* VEYROST unified animated navigation — single menu on desktop and mobile */
 .site-header{position:sticky;top:0;z-index:1000;overflow:visible}
@@ -39,7 +39,7 @@ main{min-height:70vh}.page-hero{padding:76px 0 56px;border-bottom:1px solid var(
 .menu-divider{height:1px;margin:8px 8px;border-top:1px solid #ffffff18}
 @media(max-width:760px){.header-inner{gap:10px}.site-header{height:66px}.menu-toggle{width:36px;height:36px;flex-basis:36px}.mobile-nav{left:12px;width:min(330px,calc(100vw - 24px))}.header-actions{gap:5px}.aura-btn,.edit-btn{padding:7px 7px;font-size:8px}}
 @media(max-width:410px){.brand-name,.brand-sub{display:block}.brand-name{font-size:10px}.brand-sub{font-size:6px}.header-inner{gap:7px}.menu-toggle{width:33px;height:33px;flex-basis:33px}.aura-btn,.edit-btn{font-size:7px;padding:7px 5px}}
-@media(prefers-reduced-motion:reduce){.mobile-nav,.mobile-nav a,.menu-toggle span{transition:none!important}}
+
 
 /* Final menu layout correction: one full-width row per destination. */
 .mobile-nav.open{grid-template-columns:1fr!important}
@@ -160,10 +160,7 @@ html.veyrost-menu-detached.veyrost-layout-editing #menu-toggle[data-veyrost-layo
 .menu-repair-button:disabled{pointer-events:none}
 @keyframes veyrost-robot-hover{from{transform:translateY(0)}to{transform:translateY(-5px)}}
 @keyframes veyrost-robot-grab{from{rotate:-8deg}to{rotate:18deg}}
-@media(prefers-reduced-motion:reduce){
- .veyrost-repair-robot{transition-duration:80ms!important}
- .veyrost-repair-robot.is-working svg,.veyrost-repair-robot .robot-arm{animation:none!important}
-}
+
 
 
 /* Robot visibility and deliberate repair timing across mobile browsers. */
@@ -230,9 +227,7 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
  .veyrost-repair-layer .veyrost-tech-vehicle{transform:scale(.82);transform-origin:left top}
  .veyrost-repair-layer .veyrost-tech-person svg{width:48px!important;height:58px!important}
 }
-@media(prefers-reduced-motion:reduce){
- .veyrost-repair-layer .veyrost-tech-vehicle,.veyrost-repair-layer .veyrost-tech-person{transition-duration:100ms!important}
-}
+
 
 /* Stable in-viewport repair choreography: technicians deploy from and return to the parked vehicle. */
 .veyrost-repair-layer .veyrost-tech-person{position:fixed!important;left:0;top:0;z-index:2147483647;opacity:0;transition:left 620ms cubic-bezier(.2,.75,.25,1),top 620ms cubic-bezier(.2,.75,.25,1),opacity 220ms ease!important;pointer-events:none}
@@ -259,13 +254,7 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
  .veyrost-repair-layer .veyrost-tech-person{width:72px!important;min-width:72px!important}
  .veyrost-repair-layer .veyrost-tech-person svg{width:72px!important;height:86px!important}
 }
-@media(prefers-reduced-motion:reduce){
- .veyrost-repair-layer .veyrost-tech-person.is-walking svg,
- .veyrost-repair-layer .veyrost-tech-person.is-walking .robot-arm-left,
- .veyrost-repair-layer .veyrost-tech-person.is-walking .robot-arm-right,
- .veyrost-repair-layer .veyrost-tech-person.is-working svg,
- .veyrost-repair-layer .veyrost-tech-person.is-working .robot-arm-right{animation:none!important}
-}
+
 
 
 /* Vehicle-deployed crew: compact paired robots physically escort the detached MENU control. */
@@ -344,7 +333,7 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
 .veyrost-detached-wires svg{display:block;width:100%;height:100%;overflow:visible}
 .veyrost-detached-wires path{vector-effect:non-scaling-stroke}
 
-@media(prefers-reduced-motion:reduce){.veyrost-detached-wires{animation:none}}
+
 
 
 /* Subtle cable life: short, flexible leads with restrained independent movement. */
@@ -360,11 +349,7 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
 @keyframes veyrost-cable-lower{from{translate:0 0}to{translate:1px 1.4px}}
 @keyframes veyrost-cable-side{from{translate:0 0}to{translate:1.5px -.6px}}
 
-@media(prefers-reduced-motion:reduce){
- .veyrost-detached-wires svg path:nth-of-type(7),
- .veyrost-detached-wires svg path:nth-of-type(8),
- .veyrost-detached-wires svg path:nth-of-type(9){animation:none!important}
-}
+
 
 /* The original header plane must always sit above the wall aperture and its cables. */
 .site-header{position:sticky!important;z-index:1000!important;isolation:isolate!important}
@@ -391,7 +376,7 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
 @keyframes veyrost-wire-e{to{translate:1px 1px}}
 @keyframes veyrost-wire-f{to{translate:-.3px 1.2px}}
 @keyframes veyrost-wire-g{to{translate:-1px .8px}}
-@media(prefers-reduced-motion:reduce){.veyrost-detached-wires .wire{animation:none!important}}
+
 
 /* Exposed industrial service robots: no clothing, matching chassis, distinct circuit-line colors. */
 .veyrost-repair-layer .veyrost-tech-person span{display:none!important}
@@ -440,7 +425,7 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
 .veyrost-detached-wires .wire.is-connected{filter:drop-shadow(0 0 2px rgba(117,239,222,.48))}
 @keyframes veyrost-wire-connect{from{opacity:.72}to{opacity:1}}
 @keyframes veyrost-welder-spark{0%{opacity:.1}50%{opacity:1}100%{opacity:.25}}
-@media(prefers-reduced-motion:reduce){.veyrost-repair-layer .robot-arm,.veyrost-repair-layer .robot-hand,.veyrost-repair-layer .robot-welder,.veyrost-detached-wires .wire{animation:none!important;transition:none!important}}
+
 
 /* Synchronize carrier travel with the MENU clone so its hands visibly hold the moving control. */
 .veyrost-repair-layer .veyrost-tech-person.is-carrying{
@@ -533,13 +518,7 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
   from{transform:scaleX(.84) scaleY(.9);opacity:.58}
   to{transform:scaleX(1.08) scaleY(1.08);opacity:.86}
 }
-@media(prefers-reduced-motion:reduce){
-  .veyrost-repair-layer .vehicle-door{transition:none!important}
-  .veyrost-repair-layer .veyrost-tech-person.is-walking>svg,
-  .veyrost-repair-layer .veyrost-tech-person.is-walking .robot-arm-left,
-  .veyrost-repair-layer .veyrost-tech-person.is-walking .robot-arm-right,
-  .veyrost-repair-layer .veyrost-tech-person.is-walking .robot-ground-shadow{animation:none!important}
-}
+
 
 
 /* Alternating articulated legs complete the robot's walking cycle. */
@@ -559,9 +538,7 @@ html.veyrost-layout-editing [data-veyrost-layout-item]{will-change:translate,cli
   from{transform:rotate(-23deg) translateY(0)}
   to{transform:rotate(23deg) translateY(-1px)}
 }
-@media(prefers-reduced-motion:reduce){
-  .veyrost-repair-layer .veyrost-tech-person.is-walking .robot-leg{animation:none!important}
-}
+
 
 /* Honor the saved, per-browser reduced-motion preference on every corporate page. */
 html.reduced-motion,
@@ -571,4 +548,39 @@ html.reduced-motion *::after {
   scroll-behavior: auto !important;
   animation: none !important;
   transition: none !important;
+}
+
+
+/* Mobile recovery: retain the brand mark and reflow workspace quick access instead of hiding it. */
+@media(max-width:760px){
+  .site-header .header-inner{width:calc(100% - 16px)!important;gap:5px!important}
+  .site-header .brand{display:flex!important;flex:0 0 auto!important;min-width:30px!important;pointer-events:auto}
+  .site-header .brand-mark{width:32px!important;height:32px!important}
+  .site-header .brand-name,.site-header .brand-sub{display:none!important}
+  .site-header .header-actions{display:flex!important;flex:1 1 auto!important;min-width:0!important;justify-content:flex-end!important;gap:4px!important}
+  .site-header .header-actions>.language-switch{display:flex!important;flex:0 0 auto!important;visibility:visible!important;opacity:1!important;position:static!important;width:auto!important;height:auto!important;overflow:visible!important}
+  .site-header .language-switch button{display:inline-flex!important;align-items:center;justify-content:center;min-width:21px!important;padding:4px 3px!important;font-size:7px!important}
+  .site-header .aura-btn,.site-header .edit-btn{flex:0 0 auto!important;white-space:nowrap!important;padding:6px 5px!important;font-size:7px!important;letter-spacing:0!important}
+  .studio-layout{grid-template-columns:minmax(0,1fr)!important}
+  .studio-sidebar{display:block!important;grid-column:1/-1;padding:12px!important}
+  .studio-sidebar h3{margin:4px 0 8px}
+  .studio-sidebar .studio-tool{gap:8px;padding:8px 0;font-size:10px}
+  .studio-sidebar p{font-size:9px!important;line-height:1.5}
+  .studio-canvas{min-height:0}
+}
+@media(max-width:380px){
+  .site-header .header-inner{width:calc(100% - 12px)!important;gap:4px!important}
+  .site-header .menu-toggle{flex:0 0 30px!important;width:30px!important;height:30px!important}
+  .site-header .brand-mark{width:28px!important;height:28px!important}
+  .site-header .header-actions{gap:3px!important}
+  .site-header .language-switch button{min-width:18px!important;padding:4px 2px!important;font-size:7px!important}
+  .site-header .aura-btn,.site-header .edit-btn{padding:5px 4px!important;font-size:6px!important}
+}
+
+/* Respect OS reduced motion by default; Workspace settings can explicitly restore full motion. */
+@media(prefers-reduced-motion:reduce){
+  html:not(.veyrost-motion-full){scroll-behavior:auto!important}
+  html:not(.veyrost-motion-full) *,
+  html:not(.veyrost-motion-full) *::before,
+  html:not(.veyrost-motion-full) *::after{animation:none!important;transition:none!important}
 }

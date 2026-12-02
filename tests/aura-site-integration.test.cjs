@@ -205,3 +205,25 @@ test("language controls expose group semantics and pressed state across all corp
     assert.match(source, /data-lang="tj" aria-pressed="false"/);
   }
 });
+
+test("mobile corporate header keeps the VEYROST brand mark and language controls visible", () => {
+  assert.match(css, /\.site-header \.brand\{display:flex!important/);
+  assert.match(css, /\.site-header \.brand-name,\.site-header \.brand-sub\{display:none!important/);
+  assert.match(css, /\.site-header \.header-actions>\.language-switch\{display:flex!important/);
+});
+
+test("mobile workspace reflows quick-access controls instead of hiding the sidebar", () => {
+  assert.match(css, /\.studio-sidebar\{display:block!important/);
+  assert.match(css, /\.studio-layout\{grid-template-columns:minmax\(0,1fr\)!important\}/);
+  const studio = fs.readFileSync("studio.html", "utf8");
+  assert.match(studio, /class="studio-sidebar"/);
+});
+
+test("reduced motion follows the operating system but permits an explicit full-motion choice", () => {
+  assert.match(site, /window\.matchMedia\?\.\("\(prefers-reduced-motion: reduce\)"\)/);
+  assert.match(site, /veyrost-motion-full/);
+  assert.match(css, /html:not\(\.veyrost-motion-full\)/);
+  assert.match(css, /html\.reduced-motion/);
+  const studio = fs.readFileSync("studio.html", "utf8");
+  assert.match(studio, /full animations return even if your device requests reduced motion/);
+});

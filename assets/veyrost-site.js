@@ -643,11 +643,15 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
 }
 
 // Settings switches are deliberately local preferences, not fake cloud controls.
-$$("[data-local-toggle]").forEach(button=>{
+$("[data-local-toggle]").forEach(button=>{
   const key="veyrost-setting:"+button.dataset.localToggle;
   let saved=null;
   try{saved=localStorage.getItem(key)}catch(_){}
-  const value=saved===null?button.dataset.default==="true":saved==="true";
+  let systemReducedMotion=false;
+  if(saved===null&&button.dataset.localToggle==="reduced-motion"){
+    try{systemReducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true}catch(_){}
+  }
+  const value=saved===null?(systemReducedMotion||button.dataset.default==="true"):saved==="true";
   button.setAttribute("aria-checked",String(value));
   button.addEventListener("click",()=>{
     const next=button.getAttribute("aria-checked")!=="true";
@@ -656,6 +660,7 @@ $$("[data-local-toggle]").forEach(button=>{
     try{localStorage.setItem(key,String(next))}catch(_){persisted=false}
     if(button.dataset.localToggle==="reduced-motion"){
       document.documentElement.classList.toggle("reduced-motion",next);
+      document.documentElement.classList.toggle("veyrost-motion-full",!next);
       window.dispatchEvent(new Event("veyrost:motionpreferencechange"));
     }
     toast(persisted?"Preference saved on this device.":"Preference changed for this session; browser storage is unavailable.");

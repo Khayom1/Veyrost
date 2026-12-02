@@ -92,6 +92,7 @@ test("saved reduced-motion preference is applied to the document root", async ()
 
   assert.equal(applyMotionPreference(environment), true);
   assert.equal(classList.contains("reduced-motion"), true);
+  assert.equal(classList.contains("veyrost-motion-full"), false);
 });
 
 test("disabled or unavailable saved preference removes only the manual class", async () => {
@@ -104,6 +105,7 @@ test("disabled or unavailable saved preference removes only the manual class", a
 
   assert.equal(applyMotionPreference(environment), false);
   assert.equal(classList.contains("reduced-motion"), false);
+  assert.equal(classList.contains("veyrost-motion-full"), true);
   assert.equal(classList.contains("unrelated"), true);
 
   const blocked = {
@@ -113,6 +115,7 @@ test("disabled or unavailable saved preference removes only the manual class", a
     document: { documentElement: { classList } }
   };
   assert.equal(applyMotionPreference(blocked), false);
+  assert.equal(classList.contains("veyrost-motion-full"), false);
 });
 
 test("manual reduced-motion class skips timers even when the OS preference is normal", async () => {
@@ -188,4 +191,47 @@ test("operating-system preference changes also finish the pending wait", async (
   await pending;
   assert.equal(clearedTimer, 88);
   assert.equal(mediaChange, null);
+});
+
+test("system reduced motion is the default but an explicit full-motion setting overrides it", async () => {
+  const { applyMotionPreference, isReducedMotion, REDUCED_MOTION_STORAGE_KEY } = await import("../assets/motion-preferences.mjs");
+  const classList = makeClassList();
+  let saved = null;
+  const environment = {
+    localStorage: { getItem: key => key === REDUCED_MOTION_STORAGE_KEY ? saved : null },
+    document: { documentElement: { classList } },
+    matchMedia: () => ({ matches: true })
+  };
+  assert.equal(isReducedMotion(environment), true);
+  saved = "false";
+  applyMotionPreference(environment);
+  assert.equal(classList.contains("veyrost-motion-full"), true);
+  assert.equal(classList.contains("reduced-motion"), false);
+  assert.equal(isReducedMotion(environment), false);
+});
+
+test("an explicit reduced-motion setting remains stronger than the full-motion class", async () => {
+  const { applyMotionPreference, isReducedMotion } = await import("../assets/motion-preferences.mjs");
+  const classList = makeClassList(["veyrost-motion-full"]);
+  const environment = {
+    localStorage: { getItem: () => "true" },
+    document: { documentElement: { classList } },
+    matchMedia: () => ({ matches: false })
+  };
+  applyMotionPreference(environment);
+  assert.equal(classList.contains("reduced-motion"), true);
+  assert.equal(classList.contains("veyrost-motion-full"), false);
+  assert.equal(isReducedMotion(environment), true);
+});
+
+test("full-motion override keeps decorative sequence timing when the OS requests reduced motion", async () => {
+  const classList = makeClassList(["veyrost-motion-full"]);
+  let scheduledDelay = null;
+  const environment = {
+    document: { documentElement: { classList } },
+    matchMedia: () => ({ matches: true }),
+    setTimeout(callback, delay) { scheduledDelay = delay; callback(); return 1; }
+  };
+  await waitForMotion(340, environment);
+  assert.equal(scheduledDelay, 340);
 });
