@@ -54,3 +54,9 @@ test("translation helper safely applies visible and accessible labels", async ()
   assert.equal(textNode.textContent, "ОҒОЗИ РАВАНД");
   assert.ok(ariaNode["aria-label"].includes("Манзараи сеченака"));
 });
+
+test("route-level accessibility labels exist in all three languages", () => {
+  for (const key of ["eyebrow", "skipControls", "homeAria", "relatedPages", "controlsLabel"]) {
+    for (const language of serviceLanguageCodes) assert.ok(serviceTranslations[language][key], language + " missing " + key);
+  }
+});

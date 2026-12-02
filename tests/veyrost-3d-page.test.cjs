@@ -37,3 +37,11 @@ test("responsive controls preserve touch targets and visible keyboard focus", ()
   assert.match(css, /env\(safe-area-inset-bottom\)/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });
+
+test("skip link, route landmarks and navigation names are localized", () => {
+  assert.match(html, /class="skip-link"[^>]*data-i18n="skipControls"/);
+  assert.match(html, /class="brand"[^>]*data-i18n-aria="homeAria"/);
+  assert.match(html, /class="route-links"[^>]*data-i18n-aria="relatedPages"/);
+  assert.match(html, /class="eyebrow" data-i18n="eyebrow"/);
+  assert.match(html, /id="service-controls"[^>]*data-i18n-aria="controlsLabel"/);
+});

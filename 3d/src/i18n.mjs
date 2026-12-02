@@ -1,5 +1,10 @@
 const EN = Object.freeze({
   brand: "VEYROST / SERVICE SIMULATION",
+  eyebrow: "ENGINEERING / SERVICE OPERATIONS",
+  skipControls: "Skip to service controls",
+  homeAria: "VEYROST home",
+  relatedPages: "Related VEYROST pages",
+  controlsLabel: "Service simulation controls",
   title: "THE SERVICE CREW",
   subtitle: "A coordinated repair sequence",
   description: "Two VEYROST technicians restore a detached MENU control, reconnect seven individual cables and return the service vehicle to standby.",
@@ -42,6 +47,11 @@ const EN = Object.freeze({
 
 const RU = Object.freeze({
   brand: "VEYROST / СЕРВИСНАЯ СИМУЛЯЦИЯ",
+  eyebrow: "ИНЖЕНЕРИЯ / СЕРВИСНЫЕ ОПЕРАЦИИ",
+  skipControls: "Перейти к элементам управления сервисной симуляцией",
+  homeAria: "На главную VEYROST",
+  relatedPages: "Связанные страницы VEYROST",
+  controlsLabel: "Управление сервисной симуляцией",
   title: "СЕРВИСНАЯ БРИГАДА",
   subtitle: "Согласованная последовательность ремонта",
   description: "Два технических робота VEYROST возвращают отсоединённую кнопку MENU, подключают семь отдельных кабелей и возвращают сервисный автомобиль в режим ожидания.",
@@ -84,6 +94,11 @@ const RU = Object.freeze({
 
 const TJ = Object.freeze({
   brand: "VEYROST / ТАЪМИРИ СЕҲА",
+  eyebrow: "МУҲАНДИСӢ / АМАЛИЁТИ ХИЗМАТРАСОНӢ",
+  skipControls: "Гузаштан ба идораҳои симулятсияи хизматрасонӣ",
+  homeAria: "Саҳифаи асосии VEYROST",
+  relatedPages: "Саҳифаҳои марбут ба VEYROST",
+  controlsLabel: "Идоракунии симулятсияи хизматрасонӣ",
   title: "ДАСТАИ ТЕХНИКӢ",
   subtitle: "Марҳилаҳои ҳамоҳангшудаи таъмир",
   description: "Ду роботи техникии VEYROST тугмаи ҷудошудаи MENU-ро барқарор карда, ҳафт симро пайваст мекунанд ва мошини хизматрасониро ба ҳолати интизорӣ бармегардонанд.",
