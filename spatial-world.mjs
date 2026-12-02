@@ -1437,7 +1437,7 @@ export class SpatialWorldController {
     setDialogText("service-repair-title", copy.repairDialogTitle);
     if (this.serviceCloseButton) this.serviceCloseButton.textContent = copy.repairClose;
     if (this.serviceFrame) this.serviceFrame.title = copy.repairFrameTitle;
-    if (this.serviceDialogStatus && this.serviceSession) this.serviceDialogStatus.textContent = copy.repairDialogHint;
+    if (this.serviceDialogStatus) this.serviceDialogStatus.textContent = this.serviceSession?.ready ? copy.repairReady : copy.repairDialogHint;
     if (this.depthControl) {
       const title = this.depthControl.querySelector("div > span");
       const hint = this.depthControl.querySelector("div + div + div");

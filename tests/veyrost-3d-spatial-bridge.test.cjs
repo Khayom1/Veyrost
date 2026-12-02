@@ -147,3 +147,10 @@ test("the parent waits for a trusted READY handshake and bounds bootstrap waitin
   assert.match(world, /clearTimeout\(this\.serviceTimer\)/);
   assert.match(world, /if \(!session\.ready \|\| event\.data\.type !== SERVICE_BRIDGE_MESSAGES\.COMPLETE\) return/);
 });
+
+
+test("Escape inside the same-origin service iframe cancels without repairing", () => {
+  assert.match(world, /this\.serviceFrameDocument\?\.addEventListener\("keydown", this\._onServiceFrameKeydown\)/);
+  assert.match(world, /_onServiceFrameKeydown\(event\)[\s\S]*event\.key !== "Escape"[\s\S]*cancelServiceRepair/);
+  assert.match(world, /serviceDialogStatus\) this\.serviceDialogStatus\.textContent = this\.serviceSession\?\.ready \? copy\.repairReady : copy\.repairDialogHint/);
+});
