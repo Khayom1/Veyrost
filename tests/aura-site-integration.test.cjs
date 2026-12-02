@@ -193,3 +193,13 @@ test("navigation accessible names follow open state and the selected locale", ()
   assert.match(site, /navigationLabel\(Boolean\(mobile\?\.classList\.contains\("open"\)\)\)/);
   assert.match(site, /el\.setAttribute\("aria-pressed",String\(active\)\)/);
 });
+
+test("language controls expose group semantics and pressed state across all corporate pages", () => {
+  for (const page of ["index.html", "projects.html", "studio.html", "company.html", "research.html", "contact.html"]) {
+    const source = fs.readFileSync(page, "utf8");
+    assert.match(source, /class="language-switch" role="group" aria-label="Interface language"/);
+    assert.match(source, /data-lang="en" class="active" aria-pressed="true"/);
+    assert.match(source, /data-lang="ru" aria-pressed="false"/);
+    assert.match(source, /data-lang="tj" aria-pressed="false"/);
+  }
+});
