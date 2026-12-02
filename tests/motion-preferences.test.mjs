@@ -66,3 +66,126 @@ test("invalid or negative delays are clamped to zero", async () => {
   await waitForMotion(Number.NaN, environment);
   assert.deepEqual(delays, [0, 0]);
 });
+
+function makeClassList(initial = []) {
+  const values = new Set(initial);
+  return {
+    contains(name) {
+      return values.has(name);
+    },
+    toggle(name, force) {
+      const enabled = force === undefined ? !values.has(name) : Boolean(force);
+      if (enabled) values.add(name);
+      else values.delete(name);
+      return enabled;
+    }
+  };
+}
+
+test("saved reduced-motion preference is applied to the document root", async () => {
+  const { applyMotionPreference, REDUCED_MOTION_STORAGE_KEY } = await import("../assets/motion-preferences.mjs");
+  const classList = makeClassList();
+  const environment = {
+    localStorage: { getItem: (key) => key === REDUCED_MOTION_STORAGE_KEY ? "true" : null },
+    document: { documentElement: { classList } }
+  };
+
+  assert.equal(applyMotionPreference(environment), true);
+  assert.equal(classList.contains("reduced-motion"), true);
+});
+
+test("disabled or unavailable saved preference removes only the manual class", async () => {
+  const { applyMotionPreference } = await import("../assets/motion-preferences.mjs");
+  const classList = makeClassList(["reduced-motion", "unrelated"]);
+  const environment = {
+    localStorage: { getItem: () => "false" },
+    document: { documentElement: { classList } }
+  };
+
+  assert.equal(applyMotionPreference(environment), false);
+  assert.equal(classList.contains("reduced-motion"), false);
+  assert.equal(classList.contains("unrelated"), true);
+
+  const blocked = {
+    get localStorage() {
+      throw new Error("storage is blocked");
+    },
+    document: { documentElement: { classList } }
+  };
+  assert.equal(applyMotionPreference(blocked), false);
+});
+
+test("manual reduced-motion class skips timers even when the OS preference is normal", async () => {
+  const classList = makeClassList(["reduced-motion"]);
+  const environment = {
+    document: { documentElement: { classList } },
+    matchMedia: () => ({ matches: false }),
+    setTimeout() {
+      throw new Error("timer must not be scheduled for manual reduced motion");
+    }
+  };
+
+  await waitForMotion(500, environment);
+});
+
+test("enabling reduced motion during a sequence resolves the pending wait immediately", async () => {
+  const classList = makeClassList();
+  const listeners = new Map();
+  let clearedTimer = null;
+  const environment = {
+    document: { documentElement: { classList } },
+    matchMedia: () => ({ matches: false }),
+    addEventListener(type, listener) {
+      listeners.set(type, listener);
+    },
+    removeEventListener(type, listener) {
+      if (listeners.get(type) === listener) listeners.delete(type);
+    },
+    setTimeout(_callback, delay) {
+      assert.equal(delay, 900);
+      return 77;
+    },
+    clearTimeout(id) {
+      clearedTimer = id;
+    }
+  };
+
+  const pending = waitForMotion(900, environment);
+  classList.toggle("reduced-motion", true);
+  listeners.get("veyrost:motionpreferencechange")();
+  await pending;
+
+  assert.equal(clearedTimer, 77);
+  assert.equal(listeners.has("veyrost:motionpreferencechange"), false);
+});
+
+test("operating-system preference changes also finish the pending wait", async () => {
+  let mediaChange = null;
+  let clearedTimer = null;
+  const media = {
+    matches: false,
+    addEventListener(_type, listener) {
+      mediaChange = listener;
+    },
+    removeEventListener(_type, listener) {
+      if (mediaChange === listener) mediaChange = null;
+    }
+  };
+  const environment = {
+    matchMedia: () => media,
+    setTimeout(_callback, delay) {
+      assert.equal(delay, 700);
+      return 88;
+    },
+    clearTimeout(id) {
+      clearedTimer = id;
+    }
+  };
+
+  const pending = waitForMotion(700, environment);
+  media.matches = true;
+  mediaChange();
+  await pending;
+  assert.equal(clearedTimer, 88);
+  assert.equal(mediaChange, null);
+});
