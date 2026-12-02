@@ -209,11 +209,13 @@ test("layout storage fails closed when browser storage is unavailable", () => {
 
 test("workspace category summaries match the currently accessible repository inventory", async () => {
   const workspace = await read("studio.html");
-  assert.match(workspace, /SkillGuard, Scancam, AURA, Miss Minutes and Android assistant projects\\./);
-  assert.match(workspace, /9 REPOSITORIES/);
-  assert.match(workspace, /WAYLINE RADIO, VEYROST Core, developer profile and SHAHRVAND\\./);
-  assert.match(workspace, /4 REPOSITORIES/);
-  assert.match(workspace, /Chashma, MiniCPM and the is-a\\.dev registry contribution\\./);
-  assert.match(workspace, /3 REPOSITORIES/);
-  assert.doesNotMatch(workspace, /COC AI Agent|VEYROST Winter Live|NektoMe TJ|Testgame/);
+  assert.ok(workspace.includes("SkillGuard, Scancam, AURA, Miss Minutes and Android assistant projects."));
+  assert.ok(workspace.includes("9 REPOSITORIES"));
+  assert.ok(workspace.includes("WAYLINE RADIO, VEYROST Core, developer profile and SHAHRVAND."));
+  assert.ok(workspace.includes("4 REPOSITORIES"));
+  assert.ok(workspace.includes("Chashma, MiniCPM and the is-a.dev registry contribution."));
+  assert.ok(workspace.includes("3 REPOSITORIES"));
+  for (const stale of ["COC AI Agent", "VEYROST Winter Live", "NektoMe TJ", "Testgame"]) {
+    assert.equal(workspace.includes(stale), false, stale + " must not appear in the current workspace summary");
+  }
 });

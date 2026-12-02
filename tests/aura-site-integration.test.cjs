@@ -69,7 +69,7 @@ test("workspace categories and project cards are movable, including the private 
 
 test("the directory contains every repository record without exposing private source links", () => {
   assert.equal(projects.length,24);
-  assert.equal(new Set(projects.map(p=>p.id)).size,28);
+  assert.equal(new Set(projects.map(p=>p.id)).size,24);
   const publicProjects=projects.filter(p=>p.visibility!=="private");
   const privateProjects=projects.filter(p=>p.visibility==="private");
   assert.equal(publicProjects.length,23);
@@ -172,8 +172,8 @@ test("menu repair sequence honors the operating-system reduced-motion preference
 
 
 test("Escape closes an open navigation and restores focus to its trigger", () => {
-  assert.match(site, /const closeMobileMenu=\\(\\{restoreFocus=false\\}=\\{\\}\\)=>\\{/);
-  assert.match(site, /const wasOpen=Boolean\\(mobile\\?\\.classList\\.contains\\("open"\\)\\)/);
-  assert.match(site, /if\\(restoreFocus&&wasOpen\\)menu\\?\\.focus\\(\\)/);
-  assert.match(site, /if\\(event\\.key==="Escape"\\)closeMobileMenu\\(\\{restoreFocus:true\\}\\)/);
+  assert.ok(site.includes("const closeMobileMenu=({restoreFocus=false}={})=>{"));
+  assert.ok(site.includes('const wasOpen=Boolean(mobile?.classList.contains("open"));'));
+  assert.ok(site.includes("if(restoreFocus&&wasOpen)menu?.focus();"));
+  assert.ok(site.includes('if(event.key==="Escape")closeMobileMenu({restoreFocus:true})'));
 });
