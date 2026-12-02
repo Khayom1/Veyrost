@@ -70,7 +70,8 @@ test("standalone 3D documentation no longer describes Spatial Lab as an iframe e
 test("full regression evidence is owned by site validation, not specialist AURA checks", () => {
   const siteWorkflow = fs.readFileSync(".github/workflows/site-validation.yml", "utf8");
   const auraWorkflow = fs.readFileSync(".github/workflows/aura-engine-tests.yml", "utf8");
-  assert.match(siteWorkflow, /node --test tests\\/\\*\\.test\\.cjs tests\\/\\*\\.test\\.mjs/);
-  assert.doesNotMatch(auraWorkflow, /node --test tests\\/\\*\\.test\\.cjs tests\\/\\*\\.test\\.mjs/);
-  assert.match(auraWorkflow, /tests\\/aura-engine\\.test\\.cjs/);
+  const fullSuite = "node --test tests/*.test.cjs tests/*.test.mjs";
+  assert.ok(siteWorkflow.includes(fullSuite));
+  assert.ok(!auraWorkflow.includes(fullSuite));
+  assert.ok(auraWorkflow.includes("tests/aura-engine.test.cjs"));
 });
