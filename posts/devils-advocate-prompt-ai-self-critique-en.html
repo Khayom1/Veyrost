@@ -4,11 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions — VEYROST Lab</title>
-<meta name="description" content="A tested three-step prompt that makes AI generate a recommendation, attack it as a Devil's Advocate, then synthesize a balanced solution. Verified to produce more robust business decisions.">
+<meta name="description" content="A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html">
 <link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html">
 <link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html">
+<link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-tg.html">
 <link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html">
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 780px; margin: 0 auto; padding: 24px; line-height: 1.7; color: #1a1a2e; background: #fafafa; }
@@ -21,15 +22,15 @@
   .back { display: inline-block; margin-bottom: 16px; color: #2563eb; text-decoration: none; font-weight: 600; }
   .other { display: inline-block; margin-top: 40px; padding: 10px 18px; background: #2563eb; color: #fff; border-radius: 8px; text-decoration: none; }
   footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 0.85rem; }
-</style>
+ .article-language-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:40px}.article-language-links a{display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none;font-weight:600}.evidence-note{margin-top:36px;padding:18px 20px;border-left:4px solid #64748b;background:#f1f5f9;border-radius:0 10px 10px 0}.evidence-note h2{margin-top:0}.evidence-note p:last-child{margin-bottom:0}</style>
 <meta property="og:title" content="The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions — VEYROST Lab">
-<meta property="og:description" content="A tested three-step prompt that makes AI generate a recommendation, attack it as a Devil's Advocate, then synthesize a balanced solution. Verified to produce more robust business decisions.">
+<meta property="og:description" content="A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.">
 <meta property="og:url" content="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="VEYROST">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions — VEYROST Lab">
-<meta name="twitter:description" content="A tested three-step prompt that makes AI generate a recommendation, attack it as a Devil's Advocate, then synthesize a balanced solution. Verified to produce more robust business decisions.">
+<meta name="twitter:description" content="A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.">
 <meta property="og:image" content="https://veyrost.is-a.dev/posts/banner-devils-advocate-prompt-ai-self-critique.jpg">
 <meta property="og:image:alt" content="The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions">
 <meta property="og:image:type" content="image/jpeg">
@@ -45,9 +46,10 @@
     "@id": "https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"
   },
   "headline": "The Devil's Advocate Prompt: How to Force AI to Critique Itself for Better Decisions",
-  "description": "A tested three-step prompt that makes AI generate a recommendation, attack it as a Devil's Advocate, then synthesize a balanced solution. Verified to produce more robust business decisions.",
+  "description": "A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.",
   "image": "https://veyrost.is-a.dev/posts/banner-devils-advocate-prompt-ai-self-critique.jpg",
   "datePublished": "2026-10-07",
+  "dateModified": "2026-12-02",
   "inLanguage": "en",
   "author": {
     "@type": "Organization",
@@ -70,7 +72,7 @@
 <article>
 <p>AI models are confident by design. Ask for a business recommendation, and you'll get a clear answer with three supporting reasons—no hesitation, no caveats. But that confidence often masks hidden assumptions, logical gaps, and biases. What if you could force the AI to argue against itself before delivering a final verdict?</p>
 
-<p>We tested a technique called <strong>Adversarial Self-Correction with Devil's Advocate Persona</strong>. The results were impressive: the AI produced a hybrid pricing recommendation that acknowledged trade-offs a standard prompt completely missed. Here's how it works and why it's now part of our workflow.</p>
+<p>We tested a technique called <strong>Adversarial Self-Correction with Devil's Advocate Persona</strong>. The archived example records a hybrid pricing recommendation. The available material does not establish that this result generalizes across models or business contexts. Here's how it works and why it's now part of our workflow.</p>
 
 <h2>The Problem with Standard Prompts</h2>
 
@@ -108,9 +110,9 @@ Step 3: As a neutral, expert advisor, synthesize the original recommendation and
 
 <p>We compared the baseline prompt (a single question) against the three-step adversarial prompt. The baseline output was a straightforward subscription recommendation with three reasons: recurring revenue, customer retention, and predictable cash flow. It was correct but shallow.</p>
 
-<p>The tested prompt produced a completely different result. After the Devil's Advocate step, the AI acknowledged that pure subscription could alienate small teams with limited budgets and that a one-time license might appeal to those who prefer ownership. The final executive summary recommended a hybrid model: <em>"subscription-first with a perpetual license buyout option, not a pure subscription play."</em> It even suggested a premium multiple (3–4x annual subscription) for the buyout.</p>
+<p>The archived output differs from the baseline description. After the Devil's Advocate step, the AI acknowledged that pure subscription could alienate small teams with limited budgets and that a one-time license might appeal to those who prefer ownership. The final executive summary recommended a hybrid model: <em>"subscription-first with a perpetual license buyout option, not a pure subscription play."</em> It even suggested a premium multiple (3–4x annual subscription) for the buyout.</p>
 
-<p>This output is more actionable and context-aware. It gives the startup a way to capture recurring revenue while addressing customer objections. The baseline never considered a hybrid approach.</p>
+<p>This output illustrates one possible synthesis; its commercial suitability would require market, cost and customer research. It gives the startup a way to capture recurring revenue while addressing customer objections. The baseline description in this single example did not mention a hybrid approach.</p>
 
 <p>One caveat: the baseline output in our test was truncated, which may have exaggerated the difference. However, the structural advantage of the adversarial prompt is clear—it consistently forces deeper analysis.</p>
 
@@ -121,8 +123,8 @@ Step 3: As a neutral, expert advisor, synthesize the original recommendation and
 <p>You can adapt the prompt by changing the business problem and the personas. For coding, for example, you might ask the AI to write a function, then critique it for edge cases, then rewrite it. The principle is the same: generate, attack, synthesize.</p>
 
 <p>Give it a try. The next time you need a robust recommendation, don't just ask—make the AI argue with itself.</p>
-</article>
-<a class="other" href="../posts/prompt-advokat-dyavola-samokritika-ii-ru.html">Русская версия</a>
+<aside class="evidence-note" role="note"><h2>Evidence and limitations</h2><p>The archive does not preserve the model provider, model name or version, sampling settings, number of repeated trials, evaluation rubric, or complete raw outputs. The hybrid pricing suggestion and the proposed 3–4× annual-subscription buyout multiple are outputs from one illustrative scenario, not validated market research, customer willingness-to-pay evidence, or a pricing recommendation.</p><p>Before using a pricing proposal, validate costs, customer research, competitor offers, licensing terms and willingness to pay. Reproducible model comparisons require documented settings, repeated trials and complete outputs.</p></aside></article>
+<nav class="article-language-links" aria-label="Article languages"><a href="../posts/prompt-advokat-dyavola-samokritika-ii-ru.html">Русская версия</a><a href="../posts/devils-advocate-prompt-ai-self-critique-tg.html">Тоҷикӣ</a></nav>
 <footer>© VEYROST — Independent AI Technology Project by Khayom Abdurahmonov</footer>
 </body>
 </html>
