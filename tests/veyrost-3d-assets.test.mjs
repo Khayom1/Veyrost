@@ -40,7 +40,8 @@ function readAsset(name) {
   }
   assert.ok(json && bin, name + " must contain JSON and BIN chunks");
   assert.equal(json.asset?.version, "2.0");
-  assert.equal(json.buffers?.[0]?.byteLength, bin.length);
+  assert.ok(json.buffers?.[0]?.byteLength <= bin.length, "embedded buffer length must fit the BIN chunk");
+  assert.ok(bin.length - json.buffers[0].byteLength <= 3, "BIN chunk may contain at most three alignment bytes");
 
   for (const view of json.bufferViews || []) {
     assert.equal(view.buffer, 0, name + " buffer views must use the embedded buffer");

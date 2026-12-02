@@ -315,8 +315,6 @@ async function boot() {
     if (typeof ResizeObserver === "function") {
       resizeObserver = new ResizeObserver(handleResize);
       resizeObserver.observe(stage);
-    } else {
-      window.addEventListener("resize", handleResize, { passive: true });
     }
 
     if (typeof mediaQuery.addEventListener === "function") mediaQuery.addEventListener("change", handleMotionChange);

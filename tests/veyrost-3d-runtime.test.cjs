@@ -1,0 +1,49 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const main = fs.readFileSync("3d/src/main.js", "utf8");
+const scene = fs.readFileSync("3d/src/scene.js", "utf8");
+const quality = fs.readFileSync("3d/src/quality.mjs", "utf8");
+
+test("runtime loads Three.js lazily and exposes a graceful startup failure", () => {
+  assert.match(main, /import\("three"\)/);
+  assert.match(main, /import\("three\/addons\/loaders\/GLTFLoader\.js"\)/);
+  assert.match(main, /showStartupFailure/);
+  assert.match(main, /webglError/);
+});
+
+test("renderer pauses when the page is hidden and handles context loss and recovery", () => {
+  assert.match(main, /document\.addEventListener\("visibilitychange", handleVisibilityChange\)/);
+  assert.match(main, /webglcontextlost/);
+  assert.match(main, /webglcontextrestored/);
+  assert.match(main, /world\?\.sequence\.pause\(\)/);
+});
+
+test("runtime disposes scene, renderer and resize observers on page exit", () => {
+  assert.match(main, /function disposeRuntime\(\)/);
+  assert.match(main, /resizeObserver\?\.disconnect\(\)/);
+  assert.match(main, /world\?\.dispose\(\)/);
+  assert.match(main, /renderer\?\.dispose\(\)/);
+});
+
+test("asset loading is abortable, size-bounded and keeps procedural fallbacks", () => {
+  assert.match(scene, /new AbortController\(\)/);
+  assert.match(scene, /MAX_ASSET_BYTES/);
+  assert.match(scene, /controller\.abort\(\)/);
+  assert.match(scene, /assetStates/);
+  assert.match(scene, /procedural fallback/);
+});
+
+test("simulation has reduced-motion behavior and no camera permission request", () => {
+  assert.match(main, /prefers-reduced-motion/);
+  assert.match(scene, /function setReducedMotion/);
+  assert.doesNotMatch(main + scene, /getUserMedia/);
+});
+
+test("automatic quality changes only after complete frame-time windows", () => {
+  assert.match(quality, /windowSize = 30/);
+  assert.match(quality, /slowWindows >= 2/);
+  assert.match(quality, /fastWindows >= 4/);
+});
