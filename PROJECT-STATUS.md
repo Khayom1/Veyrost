@@ -8,6 +8,14 @@ Shows live local time in Asia/Dushanbe (Tajikistan) as a lightweight, style-cons
 
 Conservative, reversible change. No other pages or engines modified.
 
+## Code Integrity & Bug Fixer — 2026-12-03 (follow-up)
+
+**Issue fixed:** `assets/veyrost-i18n.js` was left with empty `en`/`ru`/`tj` objects after earlier stub restorations. Language switching loaded the module but produced no visible change for RU/TJ.
+
+**Fix:** Populated essential homepage, navigation, hero, and short kicker strings (including REQUEST, BOUNDARIES, STATUS, PRINCIPLE). English remains identity; RU/TJ use clearly marked placeholders (`[RU] ...`, `[TJ] ...`). Language switch now has a visible effect on key UI text. Full professional translations remain the responsibility of the localization owner.
+
+**Verification:** Module still exports `dictionaries`. Core site script loads. No other engines or pages modified. Conservative, reversible change.
+
 ## Code Integrity & Bug Fixer — 2026-12-03
 
 **Issue fixed:** `assets/veyrost-i18n.js` was reduced to a 55-byte stub (`/* full content would be here; see local preparation */`), breaking site localization and causing i18n tests to fail (missing dictionary export and required keys including short kickers such as REQUEST).
