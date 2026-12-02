@@ -50,7 +50,17 @@ const controller = new SpatialWorldController({
   mount,
   language,
   onNavigate: navigate,
-  onStatus: state => setStatus(state === "ready" ? "3D SPATIAL MODE ACTIVE" : state)
+  onStatus: state => {
+    const messages = {
+      "maintenance-started": "repairing",
+      "service-cancelled": "repairCancelled",
+      "service-failed": "repairFailed",
+      "service-unavailable": "repairUnavailable",
+      "protected-interface-restored": "repairComplete"
+    };
+    const key = messages[state];
+    setStatus(key ? controller.copy?.[key] ?? state : state === "ready" ? controller.copy?.status ?? "3D SPATIAL MODE ACTIVE" : state);
+  }
 });
 
 // Localize the static route before WebGL initialization can fail.
