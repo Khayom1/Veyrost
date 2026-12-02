@@ -9,7 +9,7 @@ import {
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
-const corporateHead = '<title>Test</title><meta name="description" content="Test">';
+const corporateHead = '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261202-motionpref1"><script type="module" src="assets/veyrost-site.js?v=20261202-deepfix1"></script>';
 const corporateControls = '<button id="menu-toggle"></button><nav id="mobile-nav"></nav><div class="language-switch" role="group" aria-label="Interface language"><button data-lang="en" class="active" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button></div>';
 const page = (body, doctype = "<!doctype html>") => doctype + '<html lang="en"><head>' + corporateHead + '</head><body>' + corporateControls + body + '</body></html>';
 const response = (url, body, status = 200, contentType = "text/html; charset=utf-8") => ({
@@ -30,13 +30,13 @@ test("inventory counts distinguish public and restricted project records", () =>
 
 test("homepage smoke check accepts the current public inventory", () => {
   const html = page("23 public repositories VERIFIED DIRECTORY");
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/", html, counts).length, 12);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/", html, counts).length, 16);
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/index.html", html, counts).length, 12);
 });
 
 test("project directory smoke check validates counts and interactive search targets", () => {
   const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>');
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 17);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 19);
 });
 
 test("stale inventory snapshots fail instead of passing as a successful deployment", () => {
@@ -162,7 +162,7 @@ test("published route check permits the canonical index.html to root redirect", 
 test("company, research and contact pages are covered by the published-site validator", () => {
   for (const route of ["/company.html", "/research.html", "/contact.html"]) {
     const checks = validatePublishedPage("https://veyrost.is-a.dev" + route, page("<main>Corporate content</main>"), counts);
-    assert.equal(checks.length, 11);
+    assert.equal(checks.length, 13);
   }
 });
 

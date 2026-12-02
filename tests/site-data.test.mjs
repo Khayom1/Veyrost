@@ -238,3 +238,12 @@ test("all corporate pages use the refreshed stylesheet cache key", async () => {
     assert.doesNotMatch(source, /veyrost-corporate\.css\?v=20261113-repair32/);
   }
 });
+
+test("all corporate pages use the refreshed shared script cache key", async () => {
+  const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html"];
+  const sources = await Promise.all(pages.map(read));
+  for (const source of sources) {
+    assert.match(source, /assets\/veyrost-site\.js\?v=20261202-deepfix1/);
+    assert.doesNotMatch(source, /veyrost-site\.js\?v=20261202-accessibility1/);
+  }
+});
