@@ -22,8 +22,15 @@ export function distance2d(a, b) {
   return Math.hypot((a.x ?? 0) - (b.x ?? 0), (a.y ?? 0) - (b.y ?? 0));
 }
 
+function hasValidHandLandmarks(landmarks) {
+  return Array.isArray(landmarks) && landmarks.length >= 21 &&
+    landmarks.slice(0, 21).every((point) =>
+      point && Number.isFinite(point.x) && Number.isFinite(point.y)
+    );
+}
+
 export function classifyHand(landmarks, pinchThreshold = AURA_CONFIG.pinchThreshold, previousGesture = "none") {
-  if (!Array.isArray(landmarks) || landmarks.length < 21) return "none";
+  if (!hasValidHandLandmarks(landmarks)) return "none";
 
   // Normalize thumb/index distance by wrist-to-middle-knuckle length so
   // the gesture remains usable when the hand moves closer to the camera.
@@ -241,13 +248,15 @@ export class AuraController {
 
   _consume(result) {
     const landmarks = result?.landmarks?.[0];
-    if (!landmarks || landmarks.length < 21) {
+    if (!hasValidHandLandmarks(landmarks)) {
       if (this.lastGesture === "pinch") {
         this._gesture("pinch-cancel", this.lastPosition || {});
       }
       if (this.lastPosition) this._gesture("hand-lost");
       if (this.cursor) this.cursor.style.visibility = "hidden";
       this.lastGesture = "none";
+      this.gestureCandidate = "none";
+      this.gestureCandidateFrames = 0;
       this.lastPosition = null;
       this.smoothedPosition = null;
       return;

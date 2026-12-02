@@ -166,6 +166,64 @@ test("pinch must be stable for two frames before a click begins", async () => {
 });
 
 
+test("malformed or non-finite landmarks cannot produce a gesture or emergency pause", async () => {
+  const { classifyHand, AuraController } = await apiPromise;
+  const malformed = Array.from({ length: 21 }, () => ({}));
+  const nonFinite = hand();
+  nonFinite[8] = { x: 0.5, y: Number.NaN };
+  assert.equal(classifyHand(malformed), "none");
+  assert.equal(classifyHand(nonFinite), "none");
+
+  const cursor = { style: {} };
+  const controller = new AuraController({
+    video: {},
+    cursor,
+    windowRef: { innerWidth: 200, innerHeight: 100, scrollBy() {} },
+    documentRef: { dispatchEvent() {} },
+    navigatorRef: {}
+  });
+  let activations = 0;
+  controller.active = true;
+  controller._activateAt = () => { activations += 1; };
+  controller._consume({ landmarks: [nonFinite] });
+  assert.equal(activations, 0);
+  assert.equal(controller.paused, false);
+  assert.equal(cursor.style.visibility, "hidden");
+  assert.equal(controller.lastGesture, "none");
+});
+
+test("pinch stability requires consecutive frames and resets after hand loss", async () => {
+  const { AuraController } = await apiPromise;
+  const events = [];
+  const controller = new AuraController({
+    video: {},
+    cursor: { style: {} },
+    windowRef: { innerWidth: 200, innerHeight: 100, scrollBy() {} },
+    documentRef: { dispatchEvent() {} },
+    navigatorRef: {},
+    onGesture: (name) => events.push(name)
+  });
+  let activations = 0;
+  controller._activateAt = () => { activations += 1; };
+  controller.active = true;
+  const pinched = hand();
+  pinched[8] = { x: 0.52, y: 0.25 };
+  pinched[4] = { x: 0.51, y: 0.25 };
+
+  controller._consume({ landmarks: [pinched] });
+  assert.equal(controller.gestureCandidateFrames, 1);
+  controller._consume({ landmarks: [] });
+  assert.equal(controller.gestureCandidate, "none");
+  assert.equal(controller.gestureCandidateFrames, 0);
+
+  controller._consume({ landmarks: [pinched] });
+  assert.equal(activations, 0);
+  assert.equal(events.includes("pinch-start"), false);
+  controller._consume({ landmarks: [pinched] });
+  assert.equal(activations, 1);
+  assert.equal(events.includes("pinch-start"), true);
+});
+
 function deferred() {
   let resolve;
   let reject;
