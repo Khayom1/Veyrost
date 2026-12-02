@@ -1,4 +1,4 @@
-import { stageAt, wireProgress, createSequenceController } from "./sequence-contract.mjs";
+import { wireProgress, createSequenceController } from "./sequence-contract.mjs";
 import { solvePlanarTwoBone } from "./ik.mjs";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -171,6 +171,7 @@ function getHandWorld(actor,side){
   const shoulder=upper.getWorldPosition(new T.Vector3());
   const upperLength=fore.position.length(),foreLength=hand.position.length();
   const delta=target.clone().sub(shoulder),rawDistance=delta.length();
+  if(rawDistance<1e-4||upperLength<1e-4||foreLength<1e-4)return;
   const distance=clamp(rawDistance,Math.abs(upperLength-foreLength)+.015,upperLength+foreLength-.015);
   const direction=delta.normalize();
   const pole=new T.Vector3(side==="l"?-1:1,0,0);
@@ -221,7 +222,7 @@ function getHandWorld(actor,side){
   get running(){return sequenceController.snapshot().running},
   get duration(){return sequenceController.snapshot().duration},
   play(){sequenceController.play();this.lastCableUpdate=-Infinity;updatePose(0);updateCableMeshes(0);},
-  pause(){sequenceController.pause();stateLabel.textContent="SEQUENCE PAUSED";},
+  pause(){sequenceController.pause();},
   resume(){sequenceController.resume();},
   reset(){sequenceController.reset();this.lastCableUpdate=0;updatePose(0);updateCableMeshes(0);},
   advance(delta){return sequenceController.advance(delta);},
@@ -278,8 +279,7 @@ function getHandWorld(actor,side){
     break;
    }
   }
-  stateLabel.textContent=stageAt(t).replaceAll("_"," ");
-  if(t>=seq.duration){seq.running=false;stateLabel.textContent="SEQUENCE COMPLETE"}
+  if(t>=seq.duration){seq.running=false}
  }
  updatePose(0);
  function update(dt){
