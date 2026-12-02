@@ -1,0 +1,254 @@
+import { readdir, readFile, stat } from "node:fs/promises";
+import { extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const IGNORED_DIRECTORIES = new Set([".git", ".github", "node_modules", "vendor"]);
+const BASE_URL = "https://veyrost.is-a.dev";
+
+function decodeAttribute(value) {
+  return value.replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
+}
+
+function parseAttributes(tag) {
+  const attributes = new Map();
+  const pattern = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+  for (const match of tag.matchAll(pattern)) {
+    attributes.set(match[1].toLowerCase(), decodeAttribute(match[2] ?? match[3] ?? match[4] ?? ""));
+  }
+  return attributes;
+}
+
+function splitSrcset(value) {
+  return value.split(",").map((candidate) => candidate.trim().split(/\s+/, 1)[0]).filter(Boolean);
+}
+
+export function extractCssReferences(css) {
+  const source = String(css).replace(/\/\*[\s\S]*?\*\//g, "");
+  const references = [];
+  const seen = new Set();
+  const add = (value) => {
+    const normalized = decodeAttribute(String(value || "").trim());
+    if (!normalized || seen.has(normalized)) return;
+    seen.add(normalized);
+    references.push(normalized);
+  };
+
+  for (const match of source.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi)) {
+    add(match[1] ?? match[2] ?? match[3]);
+  }
+  for (const match of source.matchAll(/@import\s+(?:"([^"]+)"|'([^']+)')/gi)) {
+    add(match[1] ?? match[2]);
+  }
+  return references;
+}
+
+export function extractHtmlReferences(html, sourcePath = "index.html") {
+  const source = String(html)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/(<script\b[^>]*>)[\s\S]*?<\/script\s*>/gi, "$1")
+    .replace(/(<style\b[^>]*>)[\s\S]*?<\/style\s*>/gi, "$1");
+  const references = [];
+  const add = (value, attribute, tagName) => {
+    const normalized = String(value || "").trim();
+    if (!normalized) return;
+    references.push({ value: normalized, attribute, tagName, source: sourcePath });
+  };
+
+  for (const match of source.matchAll(/<([a-z][a-z0-9:-]*)\b[^>]*>/gi)) {
+    const tagName = match[1].toLowerCase();
+    const attributes = parseAttributes(match[0]);
+    const names = tagName === "a" || tagName === "area" || tagName === "link"
+      ? ["href"]
+      : tagName === "form"
+        ? ["action"]
+        : tagName === "object"
+          ? ["data"]
+          : tagName === "video"
+            ? ["src", "poster"]
+            : ["src", "href", "xlink:href"];
+
+    for (const name of names) {
+      if (attributes.has(name)) add(attributes.get(name), name, tagName);
+    }
+    if (attributes.has("srcset")) {
+      for (const candidate of splitSrcset(attributes.get("srcset"))) add(candidate, "srcset", tagName);
+    }
+    if (attributes.has("style")) {
+      for (const value of extractCssReferences(attributes.get("style"))) add(value, "style", tagName);
+    }
+  }
+
+  for (const value of extractCssReferences(source)) add(value, "inline-css", "style");
+  return references;
+}
+
+function collectIds(html) {
+  const source = String(html)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/(<script\b[^>]*>)[\s\S]*?<\/script\s*>/gi, "$1")
+    .replace(/(<style\b[^>]*>)[\s\S]*?<\/style\s*>/gi, "$1");
+  const ids = new Set();
+  const duplicates = new Set();
+  for (const match of source.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+    const id = decodeAttribute(match[1] ?? match[2] ?? match[3] ?? "").trim();
+    if (!id) continue;
+    if (ids.has(id)) duplicates.add(id);
+    ids.add(id);
+  }
+  return { ids, duplicates };
+}
+
+async function walk(root, directory = root) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.isDirectory() && IGNORED_DIRECTORIES.has(entry.name)) continue;
+    const fullPath = resolve(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await walk(root, fullPath));
+    else if (entry.isFile() && [".html", ".css"].includes(extname(entry.name).toLowerCase())) {
+      files.push(relative(root, fullPath).split(sep).join("/"));
+    }
+  }
+  return files;
+}
+
+function resolveReference(sourcePath, value, baseUrl) {
+  const raw = String(value || "").trim();
+  if (!raw || /^(?:mailto|tel|javascript|data|blob|sms):/i.test(raw)) return null;
+  let sourceUrl;
+  let targetUrl;
+  try {
+    sourceUrl = new URL(sourcePath, baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
+    targetUrl = new URL(raw, sourceUrl);
+  } catch {
+    return { error: "invalid_url", raw };
+  }
+  if (!["http:", "https:"].includes(targetUrl.protocol) || targetUrl.origin !== new URL(baseUrl).origin) return null;
+  if (targetUrl.username || targetUrl.password) return { error: "url_credentials", raw };
+
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(targetUrl.pathname);
+  } catch {
+    return { error: "invalid_path_encoding", raw };
+  }
+  const relativePath = decodedPath.replace(/^\/+/, "");
+  let targetPath = resolve(process.cwd(), relativePath || "index.html");
+  if (decodedPath.endsWith("/")) targetPath = resolve(targetPath, "index.html");
+  const root = resolve(process.cwd());
+  const rel = relative(root, targetPath);
+  if (rel.startsWith("..") || isAbsolute(rel)) return { error: "path_outside_repository", raw };
+  return {
+    raw,
+    targetPath,
+    targetRelativePath: rel.split(sep).join("/"),
+    fragment: targetUrl.hash ? decodeURIComponent(targetUrl.hash.slice(1)) : ""
+  };
+}
+
+export async function auditSite({ root = process.cwd(), baseUrl = BASE_URL } = {}) {
+  const absoluteRoot = resolve(root);
+  const files = await walk(absoluteRoot);
+  const htmlPaths = files.filter((file) => extname(file).toLowerCase() === ".html");
+  const cssPaths = files.filter((file) => extname(file).toLowerCase() === ".css");
+  const htmlDocuments = new Map();
+  const cssDocuments = new Map();
+
+  for (const file of htmlPaths) {
+    const content = await readFile(resolve(absoluteRoot, file), "utf8");
+    htmlDocuments.set(file, { content, ...collectIds(content) });
+  }
+  for (const file of cssPaths) cssDocuments.set(file, await readFile(resolve(absoluteRoot, file), "utf8"));
+
+  const findings = [];
+  const addFinding = (code, source, value, target, message) => findings.push({ code, source, value, target, message });
+  for (const [source, document] of htmlDocuments) {
+    for (const id of document.duplicates) {
+      addFinding("duplicate_id", source, id, source, "HTML id must be unique within a document");
+    }
+  }
+
+  const checked = new Set();
+  const checkReference = async (source, value, attribute) => {
+    const key = source + "\u0000" + value;
+    if (checked.has(key)) return;
+    checked.add(key);
+    const resolved = resolveReference(source, value, baseUrl);
+    if (!resolved) return;
+    if (resolved.error) {
+      addFinding(resolved.error, source, value, "", "Local reference cannot be resolved safely");
+      return;
+    }
+
+    let info;
+    try {
+      info = await stat(resolved.targetPath);
+      if (info.isDirectory()) {
+        const indexPath = resolve(resolved.targetPath, "index.html");
+        info = await stat(indexPath);
+        resolved.targetPath = indexPath;
+        resolved.targetRelativePath = relative(absoluteRoot, indexPath).split(sep).join("/");
+      }
+    } catch {
+      addFinding("missing_file", source, value, resolved.targetRelativePath, "Referenced local file does not exist");
+      return;
+    }
+    if (!info.isFile()) {
+      addFinding("not_a_file", source, value, resolved.targetRelativePath, "Referenced path is not a file");
+      return;
+    }
+
+    if (resolved.fragment && htmlDocuments.has(resolved.targetRelativePath)) {
+      let fragment;
+      try { fragment = decodeURIComponent(resolved.fragment); }
+      catch {
+        addFinding("invalid_fragment_encoding", source, value, resolved.targetRelativePath, "Fragment encoding is invalid");
+        return;
+      }
+      if (!htmlDocuments.get(resolved.targetRelativePath).ids.has(fragment)) {
+        addFinding("missing_fragment", source, value, resolved.targetRelativePath, "Referenced HTML fragment does not exist");
+      }
+    }
+    if (attribute === "inline-css" && extname(resolved.targetRelativePath).toLowerCase() === ".css") {
+      // The referenced stylesheet is audited independently below.
+    }
+  };
+
+  for (const [source, document] of htmlDocuments) {
+    for (const reference of extractHtmlReferences(document.content, source)) {
+      await checkReference(source, reference.value, reference.attribute);
+    }
+  }
+  for (const [source, content] of cssDocuments) {
+    for (const value of extractCssReferences(content)) await checkReference(source, value, "css-url");
+  }
+
+  findings.sort((a, b) => a.source.localeCompare(b.source) || a.code.localeCompare(b.code) || a.value.localeCompare(b.value));
+  return {
+    htmlFiles: htmlPaths.length,
+    cssFiles: cssPaths.length,
+    referencesChecked: checked.size,
+    findings
+  };
+}
+
+async function main() {
+  const result = await auditSite();
+  if (result.findings.length) {
+    for (const finding of result.findings) {
+      console.error(`FAIL ${finding.source} · ${finding.code} · ${finding.value}${finding.target ? " → " + finding.target : ""}`);
+    }
+    console.error(`FAIL ${result.findings.length} site-integrity issue(s) across ${result.htmlFiles} HTML and ${result.cssFiles} CSS files`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`PASS ${result.referencesChecked} local references across ${result.htmlFiles} HTML and ${result.cssFiles} CSS files; no missing files, fragments or duplicate IDs`);
+}
+
+const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
+if (import.meta.url === invokedPath) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
