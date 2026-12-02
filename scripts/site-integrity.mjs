@@ -78,7 +78,9 @@ export function extractHtmlReferences(html, sourcePath = "index.html") {
     }
   }
 
-  for (const value of extractCssReferences(source)) add(value, "inline-css", "style");
+  for (const style of inlineStyles) {
+    for (const value of extractCssReferences(style)) add(value, "inline-css", "style");
+  }
   return references;
 }
 
@@ -112,7 +114,7 @@ async function walk(root, directory = root) {
   return files;
 }
 
-function resolveReference(sourcePath, value, baseUrl) {
+function resolveReference(sourcePath, value, baseUrl, root) {
   const raw = String(value || "").trim();
   if (!raw || /^(?:mailto|tel|javascript|data|blob|sms):/i.test(raw)) return null;
   let sourceUrl;
@@ -133,16 +135,19 @@ function resolveReference(sourcePath, value, baseUrl) {
     return { error: "invalid_path_encoding", raw };
   }
   const relativePath = decodedPath.replace(/^\/+/, "");
-  let targetPath = resolve(process.cwd(), relativePath || "index.html");
+  const rootPath = resolve(root);
+  let targetPath = resolve(rootPath, relativePath || "index.html");
   if (decodedPath.endsWith("/")) targetPath = resolve(targetPath, "index.html");
-  const root = resolve(process.cwd());
-  const rel = relative(root, targetPath);
+  const rel = relative(rootPath, targetPath);
   if (rel.startsWith("..") || isAbsolute(rel)) return { error: "path_outside_repository", raw };
   return {
     raw,
     targetPath,
     targetRelativePath: rel.split(sep).join("/"),
-    fragment: targetUrl.hash ? decodeURIComponent(targetUrl.hash.slice(1)) : ""
+    fragment: targetUrl.hash ? (() => {
+      try { return decodeURIComponent(targetUrl.hash.slice(1)); }
+      catch { return null; }
+    })() : ""
   };
 }
 
@@ -173,7 +178,7 @@ export async function auditSite({ root = process.cwd(), baseUrl = BASE_URL } = {
     const key = source + "\u0000" + value;
     if (checked.has(key)) return;
     checked.add(key);
-    const resolved = resolveReference(source, value, baseUrl);
+    const resolved = resolveReference(source, value, baseUrl, absoluteRoot);
     if (!resolved) return;
     if (resolved.error) {
       addFinding(resolved.error, source, value, "", "Local reference cannot be resolved safely");
@@ -198,19 +203,14 @@ export async function auditSite({ root = process.cwd(), baseUrl = BASE_URL } = {
       return;
     }
 
+    if (resolved.fragment === null) {
+      addFinding("invalid_fragment_encoding", source, value, resolved.targetRelativePath, "Fragment encoding is invalid");
+      return;
+    }
     if (resolved.fragment && htmlDocuments.has(resolved.targetRelativePath)) {
-      let fragment;
-      try { fragment = decodeURIComponent(resolved.fragment); }
-      catch {
-        addFinding("invalid_fragment_encoding", source, value, resolved.targetRelativePath, "Fragment encoding is invalid");
-        return;
-      }
-      if (!htmlDocuments.get(resolved.targetRelativePath).ids.has(fragment)) {
+      if (!htmlDocuments.get(resolved.targetRelativePath).ids.has(resolved.fragment)) {
         addFinding("missing_fragment", source, value, resolved.targetRelativePath, "Referenced HTML fragment does not exist");
       }
-    }
-    if (attribute === "inline-css" && extname(resolved.targetRelativePath).toLowerCase() === ".css") {
-      // The referenced stylesheet is audited independently below.
     }
   };
 
