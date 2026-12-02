@@ -34,16 +34,41 @@ export function worldToScreen(x, y, width, height, unitsPerPixel = SPATIAL_UNITS
 }
 
 export function computeSpatialLayout(width, height) {
-  const w = Math.max(320, Math.round(finite(width, 320)));
-  const h = Math.max(400, Math.round(finite(height, 400)));
+  const w = Math.max(280, Math.round(finite(width, 280)));
+  const h = Math.max(260, Math.round(finite(height, 260)));
   const compact = w < 680;
-  const panelWidth = compact
-    ? Math.min(176, Math.max(126, (w - 44) / 2))
-    : Math.min(238, Math.max(190, w * 0.235));
-  const panelHeight = compact ? 66 : 78;
-  const centers = compact
-    ? [[0.27, 0.32], [0.73, 0.32], [0.27, 0.51], [0.73, 0.51], [0.27, 0.70], [0.73, 0.70]]
-    : [[0.18, 0.36], [0.50, 0.34], [0.82, 0.36], [0.18, 0.69], [0.50, 0.71], [0.82, 0.69]];
+  const landscapeCompact = compact && w > h * 1.2;
+  let panelWidth;
+  let panelHeight;
+  let centers;
+
+  if (landscapeCompact) {
+    panelWidth = Math.min(164, Math.max(92, (w - 56) / 3));
+    panelHeight = h < 360 ? 42 : 52;
+    const rows = h < 360 ? [0.52, 0.76] : [0.55, 0.79];
+    centers = [
+      [0.18, rows[0]], [0.50, rows[0]], [0.82, rows[0]],
+      [0.18, rows[1]], [0.50, rows[1]], [0.82, rows[1]]
+    ];
+  } else if (compact) {
+    panelWidth = Math.min(176, Math.max(126, (w - 44) / 2));
+    panelHeight = h < 360 ? 40 : h < 520 ? 52 : 66;
+    const rows = h < 360 ? [0.42, 0.59, 0.76]
+      : h < 520 ? [0.48, 0.65, 0.82]
+        : [0.39, 0.59, 0.79];
+    centers = [
+      [0.27, rows[0]], [0.73, rows[0]],
+      [0.27, rows[1]], [0.73, rows[1]],
+      [0.27, rows[2]], [0.73, rows[2]]
+    ];
+  } else {
+    panelWidth = Math.min(238, Math.max(190, w * 0.235));
+    panelHeight = 78;
+    centers = [
+      [0.18, 0.36], [0.50, 0.34], [0.82, 0.36],
+      [0.18, 0.69], [0.50, 0.71], [0.82, 0.69]
+    ];
+  }
 
   const panels = SPATIAL_PANELS.map((panel, index) => {
     const [rx, ry] = centers[index];
@@ -65,6 +90,7 @@ export function computeSpatialLayout(width, height) {
     width: w,
     height: h,
     compact,
+    landscapeCompact,
     panelWidth,
     panelHeight,
     panels,

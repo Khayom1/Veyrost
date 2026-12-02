@@ -80,3 +80,47 @@ test("saved spatial layouts preserve validated depth and remain backward compati
     { id: "home", x: 0.2, y: 0.3 }
   ] }), [{ id: "home", x: 0.2, y: 0.3 }]);
 });
+
+test("mobile portrait layout keeps all six panels clear of the centered title area", async () => {
+  const { computeSpatialLayout } = await apiPromise;
+  const layout = computeSpatialLayout(390, 844);
+  assert.equal(layout.landscapeCompact, false);
+  assert.equal(layout.panels.length, 6);
+  assert.ok(layout.panels[0].y > 160);
+  assert.ok(layout.panels[2].centerY > layout.panels[0].centerY);
+  assert.ok(layout.panels[5].y + layout.panels[5].height < 844 - 60);
+});
+
+test("short phone viewports keep panel rows inside the status-safe area", async () => {
+  const { computeSpatialLayout } = await apiPromise;
+  const layout = computeSpatialLayout(320, 400);
+  assert.equal(layout.panelHeight, 52);
+  for (const panel of layout.panels) {
+    assert.ok(panel.x >= 0 && panel.y >= 0);
+    assert.ok(panel.x + panel.width <= 320);
+    assert.ok(panel.y + panel.height <= 360);
+  }
+});
+
+test("compact landscape layout uses three columns and two rows", async () => {
+  const { computeSpatialLayout } = await apiPromise;
+  const layout = computeSpatialLayout(640, 360);
+  assert.equal(layout.landscapeCompact, true);
+  assert.equal(layout.panelHeight, 52);
+  assert.equal(layout.panels[0].centerY, layout.panels[1].centerY);
+  assert.equal(layout.panels[1].centerY, layout.panels[2].centerY);
+  assert.ok(layout.panels[0].centerX < layout.panels[1].centerX);
+  assert.ok(layout.panels[1].centerX < layout.panels[2].centerX);
+  for (const panel of layout.panels) {
+    assert.ok(panel.x >= 0 && panel.x + panel.width <= 640);
+    assert.ok(panel.y >= 0 && panel.y + panel.height <= 320);
+  }
+});
+
+test("very short compact landscape remains bounded without forcing a 400px viewport", async () => {
+  const { computeSpatialLayout } = await apiPromise;
+  const layout = computeSpatialLayout(640, 300);
+  assert.equal(layout.height, 300);
+  assert.equal(layout.panelHeight, 42);
+  for (const panel of layout.panels) assert.ok(panel.y + panel.height <= 260);
+});

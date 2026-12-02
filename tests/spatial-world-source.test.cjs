@@ -92,11 +92,26 @@ test("AURA emergency pause freezes physics and simulation time while rendering r
   assert.match(source, /setPaused\(paused\)[\s\S]*this\.paused = Boolean\(paused\)/);
 });
 
-test("Spatial Lab freezes decorative motion for reduced-motion users and removes its listener", () => {
-  assert.match(source, /matchMedia\?\.\("\(prefers-reduced-motion: reduce\)"\)/);
-  assert.match(source, /this\.reducedMotion = event\.matches === true/);
-  assert.match(source, /if \(this\.reducedMotion\) this\._resetDecorativeMotion\(\)/);
+test("Spatial Lab honors system motion settings and an explicit full-motion override", () => {
+  assert.match(source, /applyMotionPreference\(this\.window\)/);
+  assert.match(source, /isReducedMotion\(this\.window\)/);
+  assert.match(source, /veyrost:motionpreferencechange/);
   assert.match(source, /this\.paused \|\| this\.reducedMotion/);
   assert.match(source, /if \(!this\.reducedMotion\)[\s\S]*this\.core\.rotation/);
   assert.match(source, /removeEventListener\("change", this\._onMotionPreferenceChange\)/);
+  assert.match(source, /removeEventListener\("veyrost:motionpreferencechange", this\._onMotionPreferenceChange\)/);
+});
+
+test("Spatial Lab measures the rendered viewport and follows mobile browser viewport changes", () => {
+  assert.match(source, /_getViewportSize\(\)/);
+  assert.match(source, /getBoundingClientRect/);
+  assert.match(source, /visualViewport\?\.addEventListener\("resize"/);
+  assert.match(source, /visualViewport\?\.addEventListener\("scroll"/);
+  assert.match(source, /visualViewport\?\.removeEventListener\("resize"/);
+});
+
+test("default spatial panels are recomputed after orientation and viewport changes", () => {
+  assert.match(source, /const useDefaultLayout = !this\.hasCustomLayout/);
+  assert.match(source, /body\.x = definition\.x/);
+  assert.match(source, /body\.y = definition\.y/);
 });

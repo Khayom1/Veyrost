@@ -5,7 +5,7 @@ export const SPATIAL_STARTUP_TIMEOUT_MS = 15000;
 export async function bootstrapSpatialPage({
   documentRef = globalThis.document,
   windowRef = globalThis.window,
-  loadPage = () => import("./spatial-page.mjs?v=20261202-controls1"),
+  loadPage = () => import("./spatial-page.mjs?v=20261202-mobilefix1"),
   logger = globalThis.console,
   timeoutMs = SPATIAL_STARTUP_TIMEOUT_MS,
   setTimeoutRef = globalThis.setTimeout,

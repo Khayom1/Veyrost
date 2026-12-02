@@ -1,5 +1,5 @@
 import { AuraController } from "./aura-engine.mjs";
-import { SpatialWorldController } from "./spatial-world.mjs?v=20261202-controls1";
+import { SpatialWorldController } from "./spatial-world.mjs?v=20261202-mobilefix1";
 import { showSpatialFallback } from "./spatial-fallback.mjs?v=20261202-controls1";
 import { createSpatialPauseControl } from "./spatial-pause.mjs?v=20261202-controls1";
 

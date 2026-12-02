@@ -1,5 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
 import { advanceSpatialTime, clampSpatialDelta } from "./spatial-frame.mjs";
+import { applyMotionPreference, isReducedMotion } from "./assets/motion-preferences.mjs?v=20261202-mobilefix1";
 import "./matter-engine.js";
 import { DepthPhysicsWorld } from "./spatial-depth-physics.mjs";
 import { createProtectedControlRegistry, PROTECTED_CONTROL_STATES } from "./protected-control.mjs";
@@ -222,9 +223,10 @@ export class SpatialWorldController {
     this.simulationElapsed = 0;
     this.motionQuery = null;
     this.reducedMotion = false;
-    this._onMotionPreferenceChange = event => {
-      this.reducedMotion = event.matches === true;
-      if (this.reducedMotion) this._resetDecorativeMotion();
+    this._onMotionPreferenceChange = () => {
+      const next = isReducedMotion(this.window);
+      if (next && !this.reducedMotion) this._resetDecorativeMotion();
+      this.reducedMotion = next;
     };
     this.units = SPATIAL_UNITS_PER_PIXEL;
     this.storageKey = "veyrost:spatial-layout:v1";
@@ -239,16 +241,32 @@ export class SpatialWorldController {
     this._wheel = this._wheel.bind(this);
   }
 
+  _getViewportSize() {
+    let rect = null;
+    try { rect = this.mount?.getBoundingClientRect?.() ?? null; } catch (_) {}
+    const visual = this.window?.visualViewport;
+    const width = Number(rect?.width) > 0 ? rect.width
+      : Number(visual?.width) > 0 ? visual.width : this.window?.innerWidth;
+    const height = Number(rect?.height) > 0 ? rect.height
+      : Number(visual?.height) > 0 ? visual.height : this.window?.innerHeight;
+    return {
+      width: Math.max(1, Math.round(Number.isFinite(Number(width)) ? Number(width) : 1)),
+      height: Math.max(1, Math.round(Number.isFinite(Number(height)) ? Number(height) : 1)),
+      left: Number.isFinite(rect?.left) ? rect.left : 0,
+      top: Number.isFinite(rect?.top) ? rect.top : 0
+    };
+  }
+
   start() {
     if (!this.mount) throw new Error("Spatial mode requires a mount element.");
     if (this.running) return this;
+    applyMotionPreference(this.window);
     this._watchMotionPreference();
 
     const Matter = globalThis.VEYROST_MATTER;
     if (!Matter?.MatterWorld) throw new Error("Matter Engine was not loaded.");
 
-    const width = Math.max(1, this.window.innerWidth);
-    const height = Math.max(1, this.window.innerHeight);
+    const { width, height } = this._getViewportSize();
     this.physics = new Matter.MatterWorld(width, height, {
       gravity: 0,
       positionCorrection: 0.86
@@ -311,7 +329,6 @@ export class SpatialWorldController {
   _watchMotionPreference() {
     try {
       this.motionQuery = this.window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
-      this.reducedMotion = this.motionQuery?.matches === true;
       if (this.motionQuery?.addEventListener) {
         this.motionQuery.addEventListener("change", this._onMotionPreferenceChange);
       } else {
@@ -319,8 +336,9 @@ export class SpatialWorldController {
       }
     } catch (_) {
       this.motionQuery = null;
-      this.reducedMotion = false;
     }
+    this.reducedMotion = isReducedMotion(this.window);
+    this.window.addEventListener("veyrost:motionpreferencechange", this._onMotionPreferenceChange);
   }
 
   _resetDecorativeMotion() {
@@ -358,7 +376,7 @@ export class SpatialWorldController {
     this.scene.add(grid);
     this.grid = grid;
 
-    const starCount = this.window.innerWidth < 680 ? 180 : 360;
+    const starCount = this._getViewportSize().width < 680 ? 180 : 360;
     const positions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 22;
@@ -422,7 +440,8 @@ export class SpatialWorldController {
   }
 
   _buildPanels() {
-    const layout = computeSpatialLayout(this.window.innerWidth, this.window.innerHeight);
+    const { width, height } = this._getViewportSize();
+    const layout = computeSpatialLayout(width, height);
     this.layout = layout;
     for (const definition of layout.panels) {
       const group = new THREE.Group();
@@ -564,11 +583,12 @@ export class SpatialWorldController {
       new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
     );
     socket.add(frame);
+    const { width, height } = this._getViewportSize();
     const center = screenToWorld(
       definition.x + definition.width / 2,
       definition.y + definition.height / 2,
-      this.window.innerWidth,
-      this.window.innerHeight,
+      width,
+      height,
       this.units
     );
     socket.position.set(center.x, center.y, ([-0.22, 0.18, -0.12, 0.24, -0.18, 0.12][panelIndex] ?? 0) - 0.08);
@@ -1072,15 +1092,15 @@ export class SpatialWorldController {
     if (typeof ResizeObserver !== "undefined") {
       this.resizeObserver = new ResizeObserver(this._resize);
       this.resizeObserver.observe(this.mount);
-    } else {
-      this.window.addEventListener("resize", this._resize, { passive: true });
     }
+    this.window.addEventListener("resize", this._resize, { passive: true });
+    this.window.visualViewport?.addEventListener("resize", this._resize, { passive: true });
+    this.window.visualViewport?.addEventListener("scroll", this._resize, { passive: true });
   }
 
   _resize() {
     if (!this.renderer || !this.camera || this.destroyed) return;
-    const width = Math.max(1, this.window.innerWidth);
-    const height = Math.max(1, this.window.innerHeight);
+    const { width, height } = this._getViewportSize();
     this.renderer.setPixelRatio(Math.min(this.window.devicePixelRatio || 1, width < 680 ? 1.2 : 1.5));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -1092,6 +1112,7 @@ export class SpatialWorldController {
     const previousWidth = this.viewport?.width ?? width;
     const previousHeight = this.viewport?.height ?? height;
     const layout = computeSpatialLayout(width, height);
+    this.viewport = { width, height };
     this.layout = layout;
     if (this.physics) {
       const sx = width / Math.max(1, previousWidth);
@@ -1099,8 +1120,8 @@ export class SpatialWorldController {
       for (const definition of layout.panels) {
         const body = this.physics.get(definition.id);
         if (!body) continue;
-        const wasInitial = !this.hasCustomLayout && previousWidth === width && previousHeight === height;
-        if (wasInitial) {
+        const useDefaultLayout = !this.hasCustomLayout;
+        if (useDefaultLayout) {
           body.x = definition.x;
           body.y = definition.y;
           body.width = definition.width;
@@ -1135,7 +1156,6 @@ export class SpatialWorldController {
       this.physics.draggedId = null;
       this.activeDrag = null;
     }
-    this.viewport = { width, height };
     if (this.core) {
       const point = screenToWorld(layout.core.x, layout.core.y, width, height, this.units);
       this.core.position.x = point.x;
@@ -1174,7 +1194,8 @@ export class SpatialWorldController {
   }
 
   _pointerVector(x, y) {
-    return new THREE.Vector2((x / this.window.innerWidth) * 2 - 1, -(y / this.window.innerHeight) * 2 + 1);
+    const { width, height, left, top } = this._getViewportSize();
+    return new THREE.Vector2(((x - left) / width) * 2 - 1, -((y - top) / height) * 2 + 1);
   }
 
   _raycastPanel(x, y) {
@@ -1339,11 +1360,12 @@ export class SpatialWorldController {
 
   _syncPanel(body, panel) {
     if (!body || !panel) return;
+    const { width, height } = this.viewport ?? this._getViewportSize();
     const position = screenToWorld(
       body.x + body.width / 2,
       body.y + body.height / 2,
-      this.window.innerWidth,
-      this.window.innerHeight,
+      width,
+      height,
       this.units
     );
     panel.group.position.set(position.x, position.y, panel.group.userData.depth ?? 0);
@@ -1473,11 +1495,12 @@ export class SpatialWorldController {
       const parsed = JSON.parse(raw);
       const saved = validateSavedLayout(parsed);
       if (!saved) return;
+      const { width, height } = this._getViewportSize();
       for (const item of saved) {
         const body = this.physics.get(item.id);
         if (!body || body.detached) continue;
-        body.x = Math.max(0, Math.min(this.physics.width - body.width, item.x * this.window.innerWidth));
-        body.y = Math.max(0, Math.min(this.physics.height - body.height, item.y * this.window.innerHeight));
+        body.x = Math.max(0, Math.min(this.physics.width - body.width, item.x * width));
+        body.y = Math.max(0, Math.min(this.physics.height - body.height, item.y * height));
         const depthBody = this.depthPhysics?.get(item.id);
         if (depthBody && Number.isFinite(item.z)) depthBody.z = item.z;
       }
@@ -1548,6 +1571,9 @@ export class SpatialWorldController {
     }
     this.motionQuery = null;
     this.window.removeEventListener("resize", this._resize);
+    this.window.visualViewport?.removeEventListener("resize", this._resize);
+    this.window.visualViewport?.removeEventListener("scroll", this._resize);
+    this.window.removeEventListener("veyrost:motionpreferencechange", this._onMotionPreferenceChange);
     if (this.canvas) {
       this.canvas.removeEventListener("pointermove", this._pointerMove);
       this.canvas.removeEventListener("pointerdown", this._pointerDown);
