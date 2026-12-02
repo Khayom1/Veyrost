@@ -81,8 +81,8 @@ test("Supabase production deployment is manual, main-only, protected and least-p
   assert.ok(supabase.includes("supabase/setup-cli@v3.2.0"));
   assert.ok(supabase.includes("version: 3.5.0"));
   assert.ok(supabase.includes("persist-credentials: false"));
-  assert.ok(supabase.includes('supabase functions deploy veyrost-auth --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt'));
-  assert.ok(supabase.includes('supabase functions deploy veyrost-proxy --project-ref "$SUPABASE_PROJECT_REF"'));
+  assert.ok(supabase.includes('supabase functions deploy veyrost-auth --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes'));
+  assert.ok(supabase.includes('supabase functions deploy veyrost-proxy --remote="$SUPABASE_PROJECT_REF" --yes'));
   assert.ok(supabase.includes("supabase functions list --remote=\"$SUPABASE_PROJECT_REF\""));
   assert.ok(supabase.includes("cancel-in-progress: false"));
   assert.match(supabase, /permissions:\n  contents: read/);
