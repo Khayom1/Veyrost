@@ -505,4 +505,38 @@ Object.assign(tj, {"SOURCE LINK UNAVAILABLE":"Пайванди манбаъ да
 Object.assign(ru, {"Close navigation":"Закрыть навигацию"});
 Object.assign(tj, {"Close navigation":"Пӯшидани паймоиш"});
 
+Object.assign(ru, {
+  "03 / LAB NOTES": "03 / ЗАМЕТКИ ЛАБОРАТОРИИ",
+  "Practical AI methods, documented and reusable.": "Практические методы работы с ИИ: описаны и готовы к повторному использованию.",
+  "Explore VEYROST Lab notes on adversarial self-critique and structured verification. Each article is available in English and Russian.": "Изучите материалы VEYROST Lab о состязательной самокритике и структурированной проверке. Каждая статья доступна на английском и русском языках.",
+  "Counterfactual adversarial self-critique": "Контрфактическая состязательная самокритика",
+  "A prompt pattern that asks an AI model to construct and refute a plausible but incorrect alternative before refining its answer.": "Метод промптинга, который просит модель создать правдоподобную, но неверную альтернативу, опровергнуть её, а затем уточнить ответ.",
+  "Three-phase verification pipeline": "Трёхфазный конвейер проверки",
+  "A workflow that compares independent approaches, verifies each step and probes conclusions with adversarial counterexamples.": "Процесс сравнивает независимые подходы, проверяет каждый шаг и проверяет выводы состязательными контрпримерами.",
+  "Chain of contradiction": "Цепочка противоречий",
+  "A decision method that makes an AI model argue against its own proposal to expose hidden risks and conditional trade-offs.": "Метод принятия решений, который заставляет модель спорить со своим предложением, выявляя скрытые риски и условные компромиссы.",
+  "The Devil's Advocate prompt": "Промпт «Адвокат дьявола»",
+  "A three-step exercise: make a recommendation, challenge its assumptions, then synthesize a balanced result.": "Упражнение из трёх шагов: сформулировать рекомендацию, оспорить её допущения и затем синтезировать взвешенный результат.",
+  "PROMPT RESEARCH": "ИССЛЕДОВАНИЯ ПРОМПТИНГА",
+  "READ ENGLISH ↗": "ЧИТАТЬ ПО-АНГЛИЙСКИ ↗",
+  "READ RUSSIAN ↗": "ЧИТАТЬ ПО-РУССКИ ↗"
+});
+
+Object.assign(tj, {
+  "03 / LAB NOTES": "03 / ҚАЙДҲОИ ЛАБОРАТОРИЯ",
+  "Practical AI methods, documented and reusable.": "Усулҳои амалии ЗС: ҳуҷҷатшуда ва барои истифодаи такрорӣ омода.",
+  "Explore VEYROST Lab notes on adversarial self-critique and structured verification. Each article is available in English and Russian.": "Қайдҳои VEYROST Lab-ро дар бораи худтанқиди рақобатӣ ва санҷиши сохторёфта омӯзед. Ҳар мақола бо забонҳои англисӣ ва русӣ дастрас аст.",
+  "Counterfactual adversarial self-critique": "Худтанқиди рақобатии контрфактуалӣ",
+  "A prompt pattern that asks an AI model to construct and refute a plausible but incorrect alternative before refining its answer.": "Усули промпт, ки аз модели ЗС талаб мекунад ҷавоби эҳтимолан дурусти нодурустро бисозад, онро рад кунад ва сипас ҷавобашро такмил диҳад.",
+  "Three-phase verification pipeline": "Раванди санҷиши се марҳила",
+  "A workflow that compares independent approaches, verifies each step and probes conclusions with adversarial counterexamples.": "Раванди муқоисаи роҳҳои мустақил, санҷиши ҳар қадам ва озмоиши хулосаҳо бо мисолҳои зиддиятӣ.",
+  "Chain of contradiction": "Занҷири зиддият",
+  "A decision method that makes an AI model argue against its own proposal to expose hidden risks and conditional trade-offs.": "Усули қабули қарор, ки моделро водор мекунад ба пешниҳоди худаш муқобил барояд ва хавфҳои пинҳонро ошкор кунад.",
+  "The Devil's Advocate prompt": "Промпти «Адвокати шайтон»",
+  "A three-step exercise: make a recommendation, challenge its assumptions, then synthesize a balanced result.": "Машқи сеқадамӣ: тавсия додан, фарзияҳои онро зери шубҳа гузоштан ва сипас ҷамъбасти мутавозин сохтан.",
+  "PROMPT RESEARCH": "ТАДҚИҚОТИ ПРОМПТ",
+  "READ ENGLISH ↗": "ХОНДАН БА АНГЛИСӢ ↗",
+  "READ RUSSIAN ↗": "ХОНДАН БА РУСӢ ↗"
+});
+
 export const dictionaries = { en, ru, tj };

@@ -247,3 +247,31 @@ test("all corporate pages use the refreshed shared script cache key", async () =
     assert.doesNotMatch(source, /veyrost-site\.js\?v=20261202-accessibility1/);
   }
 });
+
+
+test("research page exposes all published Lab Notes in English and Russian", async () => {
+  const [research, sitemap] = await Promise.all([read("research.html"), read("sitemap.xml")]);
+  const paths = [
+    "posts/counterfactual-adversarial-self-critique-prompt-en.html",
+    "posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html",
+    "posts/three-phase-verification-prompt-en.html",
+    "posts/trehfaznaya-verifikaciya-prompt-ru.html",
+    "posts/chain-of-contradiction-prompt-technique-en.html",
+    "posts/cepochka-protivorechiy-prompt-tehnika-ru.html",
+    "posts/devils-advocate-prompt-ai-self-critique-en.html",
+    "posts/prompt-advokat-dyavola-samokritika-ii-ru.html"
+  ];
+  assert.ok(research.includes('id="lab-notes"'));
+  for (const path of paths) {
+    assert.ok(research.includes('href="' + path + '"'), "Research page is missing " + path);
+    assert.ok(sitemap.includes("https://veyrost.is-a.dev/" + path), "Sitemap is missing " + path);
+  }
+});
+
+test("Lab Notes language links remain grouped and wrap inside responsive cards", async () => {
+  const [research, styles] = await Promise.all([read("research.html"), read("assets/veyrost-corporate.css")]);
+  assert.equal((research.match(/class="card lab-note-card"/g) || []).length, 4);
+  assert.equal((research.match(/class="lab-note-links"/g) || []).length, 4);
+  assert.match(styles, /\.lab-note-card \.card-foot\{[^}]*flex-wrap:wrap/);
+  assert.match(styles, /\.lab-note-links\{[^}]*flex-wrap:wrap/);
+});
