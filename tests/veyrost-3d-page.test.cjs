@@ -73,6 +73,7 @@ test("short and landscape viewports keep the complete service overlay scroll-rea
   assert.ok(shortViewport, "short-height media query must exist");
   assert.match(shortViewport[1], /overflow-y:\s*auto/);
   assert.match(shortViewport[1], /overscroll-behavior:\s*contain/);
+  assert.match(shortViewport[1], /touch-action:\s*pan-y pinch-zoom/);
   assert.match(shortViewport[1], /pointer-events:\s*auto/);
   assert.match(shortViewport[1], /justify-content:\s*flex-start/);
   assert.match(css, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.route-links a\s*\{\s*min-height:\s*44px/);

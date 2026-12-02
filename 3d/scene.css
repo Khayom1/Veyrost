@@ -324,7 +324,7 @@ body.is-embedded .dialogue-caption {
     gap: 12px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
     pointer-events: auto;
     scrollbar-width: thin;
   }
