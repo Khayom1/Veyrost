@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-02  
 **Branch:** main  
-**Audit source:** node scripts/project-status.mjs  
+**Audit source:** `node scripts/project-status.mjs`  
 **CI:** source syntax, regression tests and source-evidence audit are required before merge.
 
 ## Current source-evidence result
@@ -17,29 +17,30 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 | Main-site AURA integration | 8 | 8 | 100.00% |
 | 3D spatial engine source | 12 | 12 | 100.00% |
 | 3D Service Simulation | 13 | 13 | 100.00% |
-| Spatial Lab service bridge integration | 9 | 9 | 100.00% |
+| Spatial Lab same-scene service integration | 10 | 10 | 100.00% |
 | Depth-axis collision physics | 6 | 6 | 100.00% |
 | Interactive depth controls | 7 | 7 | 100.00% |
 | Spatial layout persistence | 4 | 4 | 100.00% |
 | Spatial Lab controls | 2 | 2 | 100.00% |
 | Spatial Lab localization | 1 | 1 | 100.00% |
 | Protected control lifecycle | 5 | 5 | 100.00% |
-| Same-scene Spatial Lab Service Crew | 0 | 8 | 0.00% |
+| Same-scene Spatial Lab Service Crew | 7 | 8 | 87.50% |
 | Dialogue and spatial audio | 5 | 5 | 100.00% |
 | Engineering agent system | 0 | 3 | 0.00% |
 | Validation and release | 4 | 6 | 66.67% |
-| **Total** | **109** | **122** | **89.34%** |
+| **Total** | **117** | **131** | **89.31%** |
 
-- Implemented source criteria: **109 / 122**
-- Pending criteria: **13 / 122**
+- Implemented source criteria: **117 / 131**
+- Pending criteria: **14 / 131**
 - Failed source criteria: **0**
+- The one unimplemented same-scene crew criterion is physical Android/tablet/desktop acceptance; automated source checks do not substitute for device testing.
 - Any later source edit must be validated again before merge.
 
 ## What now matches the requested direction
 
 ### 3D Service Simulation — 13/13
 
-- The standalone /3d/ route is linked from Overview, Workspace and Spatial Lab and is listed in the canonical sitemap.
+- The standalone `/3d/` route is linked from Overview, Workspace and Spatial Lab and is listed in the canonical sitemap.
 - The 46-second service state machine contains nine named stages and seven individually timed cable connectors.
 - Two rigged 50-joint robot models expose Idle, Walk, Repair and Board clips; the service vehicle has independent left/right door hinges.
 - The two-bone IK solver clamps unreachable targets and rejects invalid coordinates or bone lengths.
@@ -49,8 +50,7 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 - The renderer pauses on hidden pages, handles WebGL context loss, contains render-loop exceptions, aborts pending asset fetches and disposes scene resources.
 - Procedural fallbacks remain available when a rigged asset is missing or fails its contract. Gzip and raw GLB requests each have a 12-second timeout, content-length and streaming byte limits; decoded payloads are bounded separately. Playback stays disabled until all three assets have loaded or entered fallback.
 - Read-only CI validates generated model bytes, GLB structure, bounded asset loading, sequence, IK, quality, localization, page semantics and runtime recovery.
-- The route can run inside the Spatial Lab repair dialog. The embedded route auto-starts after assets settle and sends versioned READY/COMPLETE/FAILED messages through a same-origin bridge. The parent validates iframe source, origin, token, target and version before restoring protected controls.
-- Closing the dialog, a child failure or the 30-second bootstrap timeout leaves the protected controls detached. The route-level iframe integration is not a same-scene renderer integration and is not Android-certified.
+- The standalone route retains an optional versioned same-origin bridge for explicitly configured embedding hosts. Spatial Lab does not embed the route or use that bridge; it imports the shared scene factory and mounts the same robot/vehicle scene into its own renderer.
 
 ### Corporate website and repository directory
 
@@ -72,22 +72,24 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 
 ## Critical integration boundary
 
-The Spatial Lab remains an explicitly opened experimental route. Its protected repair action now opens the existing `/3d/` robot simulation in an accessible same-origin iframe dialog rather than substituting a second set of characters. The parent holds a maintenance lock, makes the background inert, and validates exact iframe source, origin, ephemeral token, target and protocol version. The child announces readiness, starts only after all three assets settle, and reports completion once; only a trusted completion restores the protected controls. Closing, failure or bootstrap timeout leaves the controls detached. EN/RU/TJ labels follow the Spatial Lab language. This is route-level orchestration: the robot scene still renders in its own iframe canvas, not inside the Spatial Lab renderer. Physical-device acceptance remains pending under Validation.
+The Spatial Lab remains an explicitly opened experimental route. Its protected repair action opens an accessible dialog and mounts the existing service scene directly into the Spatial Lab's current Three.js scene graph and WebGL renderer. It reuses the same `3d/assets/` directory, two rigged robot characters, service vehicle, animation clips, seven-cable choreography and MENU repair interaction; it does not create a second model set or an iframe.
+
+The parent holds a maintenance lock, makes the background inert, traps dialog focus, and exposes localized stage captions and progress. Asset readiness is bounded by a 30-second parent-side timeout; each GLB transport also has its own bounded request. Missing or invalid rigged assets use explicit procedural fallbacks. Protected controls are restored only after the same-scene sequence completes and the repair preflight succeeds. Cancel, timeout, startup failure or runtime failure leaves detached controls detached. The standalone `/3d/` route retains its optional versioned same-origin message bridge for other embedding hosts, but Spatial Lab does not depend on it. Physical-device acceptance remains pending.
 
 The current physics scope is hybrid **2.5D**: Matter owns X/Y movement and a separate depth solver handles Z separation. This is not a full 6-DoF rigid-body engine.
 
 ## What remains
 
-### Same-scene Spatial Lab Service Crew — 0/8
+### Same-scene Spatial Lab Service Crew — 7/8
 
-- Move the two rigged robot models from the embedded route into the Spatial Lab renderer without duplicating their identity or asset pipeline.
-- Render service-vehicle arrival and departure in the same Spatial Lab canvas.
-- Add physical ladder extraction, unfolding and robot climbing choreography.
-- Add a same-scene tug-of-war interaction with a held detached interface component.
-- Replace the iframe-level maintenance lock with a shared same-scene crew state machine.
-- Render the seven cable reconnections inside the Spatial Lab canvas.
-- Replace the postMessage completion bridge with a direct same-scene repair transaction.
-- Complete cross-device acceptance of the same-scene workflow.
+- The existing two rigged robots and service vehicle are reused through the shared scene factory and explicit asset base URL.
+- The service vehicle arrives and departs in the Spatial Lab scene; its nine-rung roof ladder deploys and folds while both robots follow a bounded climb and return path.
+- Both robots hold the detached MENU control in a coordinated tug before seven cable connectors reconnect individually.
+- The reusable lifecycle controller waits for all three assets or procedural fallbacks and supports loading, running, pause, resume, cancellation, restart, failure recovery and disposal.
+- The maintenance lock blocks panel manipulation during repair; protected controls are restored only after sequence completion and successful repair preflight.
+- The dialog exposes localized EN/RU/TJ progress and robot dialogue, keyboard focus containment, background inert state and cancellation/failure messaging.
+- The repair overlay and scene placement adapt to mobile widths, safe areas and reduced-motion preferences.
+- **Pending (1/8):** physical Android, tablet and desktop acceptance of the complete same-scene workflow, including camera/gesture interaction, visual fidelity and sustained performance.
 
 ### Dialogue and spatial audio — 5/5
 
@@ -130,4 +132,4 @@ node --test tests/*.test.cjs tests/*.test.mjs
 node scripts/project-status.mjs
 ```
 
-A CI pass proves these automated checks passed. It does not prove the camera works reliably on every phone or that the robot simulation shares the Spatial Lab renderer.
+A CI pass proves these automated checks passed. It does not prove the camera works reliably on every phone or that the 3D scene meets sustained-performance targets on every device.
