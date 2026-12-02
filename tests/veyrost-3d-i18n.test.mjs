@@ -60,3 +60,15 @@ test("route-level accessibility labels exist in all three languages", () => {
     for (const language of serviceLanguageCodes) assert.ok(serviceTranslations[language][key], language + " missing " + key);
   }
 });
+
+
+test("embedded service copy is complete and localized across EN/RU/TJ", () => {
+  for (const language of serviceLanguageCodes) {
+    for (const key of ["embedTitle", "embedSubtitle", "embedDescription", "embedNotice", "runtimeError"]) {
+      assert.ok(translateService(language, key).length > 8, language + " missing " + key);
+    }
+  }
+  assert.match(translateService("en", "embedDescription"), /Spatial Lab/);
+  assert.match(translateService("ru", "embedDescription"), /отключёнными/);
+  assert.match(translateService("tj", "embedDescription"), /ҷудошуда/);
+});
