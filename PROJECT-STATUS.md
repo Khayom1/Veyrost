@@ -36,6 +36,20 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 
 ## What now matches the requested direction
 
+### 3D Service Simulation — 11/11
+
+- The standalone /3d/ route is linked from Overview, Workspace and Spatial Lab and is listed in the canonical sitemap.
+- The 46-second service state machine contains nine named stages and seven individually timed cable connectors.
+- Two rigged 50-joint robot models expose Idle, Walk, Repair and Board clips; the service vehicle has independent left/right door hinges.
+- The two-bone IK solver clamps unreachable targets and rejects invalid coordinates or bone lengths.
+- Automatic quality uses device hints and sustained 30-frame performance windows; manual Low Power, Balanced and Cinematic modes remain available.
+- EN/RU/TJ labels reuse the site's saved language preference.
+- Reduced-motion mode, keyboard shortcuts, accessible status/progress, 44 px touch targets and mobile safe-area spacing are implemented.
+- The renderer pauses on hidden pages, handles WebGL context loss, aborts pending asset fetches and disposes scene resources.
+- Procedural fallbacks remain available when a rigged asset is missing or fails its contract; gzip transport falls back to raw GLB.
+- Read-only CI validates generated model bytes, GLB structure, sequence, IK, quality, localization, page semantics and runtime recovery.
+- This is a separate experimental route; it is not integrated into the Spatial Lab protected-control lifecycle and is not Android-certified.
+
 ### Corporate website and repository directory
 
 - The website is a multi-page engineering portfolio, not a single-page landing page.
@@ -62,15 +76,16 @@ The current physics scope is hybrid **2.5D**: Matter owns X/Y movement and a sep
 
 ## What remains
 
-### VEYROST Service Crew — 0/8
+### Spatial Lab-integrated Service Crew — 0/8
 
-- Rigged technician characters.
-- Service vehicle arrival/departure.
+- Integrate the rigged technician and assistant models into the Spatial Lab scene.
+- Integrate service-vehicle arrival/departure into the Spatial Lab scene.
 - Physical ladder extraction, unfolding and climbing.
 - Tug-of-war with a held detached interface component.
-- Technician-controlled maintenance lock.
-- Hand-animated cable reconnection and repair.
-- Full repair sequence and interface restoration.
+- Technician-controlled maintenance lock shared with the live Spatial Lab state.
+- Connect the cable-reconnection sequence to the protected-control repair lifecycle.
+- Connect sequence completion to live MENU control restoration.
+- Complete cross-device acceptance of the integrated crew workflow.
 
 ### Dialogue and spatial audio — 0/5
 
