@@ -302,8 +302,14 @@ test("robots.txt rejects a site-wide disallow and a missing sitemap directive", 
   }), /missing the canonical sitemap directive/);
 });
 
-test("company, research and contact pages are covered by the published-site validator", () => {
-  for (const route of ["/company.html", "/research.html", "/contact.html"]) {
+test("Company route verifies the first-party founder profile CTA and retains GitHub", () => {
+  const html = page('<main><a href="person.html">OPEN PROFILE ↗</a><a href="https://github.com/Khayom1">GitHub ↗</a></main>');
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/company.html", html, counts);
+  assert.equal(checks.length, 15);
+});
+
+test("research and contact pages remain covered by the published-site validator", () => {
+  for (const route of ["/research.html", "/contact.html"]) {
     const checks = validatePublishedPage("https://veyrost.is-a.dev" + route, page("<main>Corporate content</main>"), counts);
     assert.equal(checks.length, 13);
   }

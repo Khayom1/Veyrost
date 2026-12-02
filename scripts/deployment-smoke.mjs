@@ -59,7 +59,11 @@ export function validatePublishedPage(url, html, counts) {
     requireText("AI Security & Interaction");
     requireText("Private Systems");
     requireText('data-local-toggle="reduced-motion"');
-  } else if (pathname === "/company.html" || pathname === "/research.html" || pathname === "/contact.html") {
+  } else if (pathname === "/company.html") {
+    requireText("<main");
+    requireText('href="person.html">OPEN PROFILE ↗</a>');
+    requireText('href="https://github.com/Khayom1"');
+  } else if (pathname === "/research.html" || pathname === "/contact.html") {
     requireText("<main");
   } else if (pathname === "/spatial.html") {
     requireText("DEVICE CHECK");
