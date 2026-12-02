@@ -137,3 +137,13 @@ test("successful repair never restores focus to the now-hidden repair button", (
   assert.match(world, /previous\.style\?\.display !== "none"/);
   assert.match(world, /this\.document\.getElementById\("simulation-toggle"\)/);
 });
+
+
+test("the parent waits for a trusted READY handshake and bounds bootstrap waiting", () => {
+  assert.match(world, /ready: false/);
+  assert.match(world, /}, 30000\)/);
+  assert.match(world, /event\.data\.type === SERVICE_BRIDGE_MESSAGES\.READY/);
+  assert.match(world, /session\.ready = true/);
+  assert.match(world, /clearTimeout\(this\.serviceTimer\)/);
+  assert.match(world, /if \(!session\.ready \|\| event\.data\.type !== SERVICE_BRIDGE_MESSAGES\.COMPLETE\) return/);
+});
