@@ -12,6 +12,7 @@ function createClientHarness(expiresIn = 3600) {
   let now = 1_000;
   const calls = [];
   let signInCount = 0;
+  let signInGate = null;
   let refreshCount = 0;
   let failNextSignIn = false;
   let failNextSignOut = false;
@@ -27,6 +28,7 @@ function createClientHarness(expiresIn = 3600) {
       if (body.action === "sign_in") {
         if (failNextSignIn) { failNextSignIn = false; return Response.json({error:"invalid credentials"},{status:401}); }
         signInCount += 1;
+        if (signInGate) { const gate=signInGate; signInGate=null; await gate; }
         return Response.json({access_token:signInCount===1?"user.jwt":`user-${signInCount}.jwt`,refresh_token:`refresh-${signInCount}`,expires_in:expiresIn,publishable_key:PUBLIC_KEY});
       }
       if (body.action === "refresh") {
@@ -47,7 +49,7 @@ function createClientHarness(expiresIn = 3600) {
   };
   const window = {};
   vm.runInNewContext(source, { window, fetch:fakeFetch, Headers, Response, Date:FakeDate, JSON, String, Object, Error, Number, Promise });
-  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, failNextSignOut() { failNextSignOut=true; }, failNextRefreshRequest() { failNextRefreshRequest=true; }, invalidNextRefreshPayload() { invalidNextRefreshPayload=true; }, setRefreshGate(value) { refreshGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
+  return { api:window.VeyrostBackend, calls, setNow(value) { now=value; }, failNextSignIn() { failNextSignIn=true; }, failNextSignOut() { failNextSignOut=true; }, failNextRefreshRequest() { failNextRefreshRequest=true; }, invalidNextRefreshPayload() { invalidNextRefreshPayload=true; }, setRefreshGate(value) { refreshGate=value; }, setSignInGate(value) { signInGate=value; }, setSignOutGate(value) { signOutGate=value; }, get refreshCount() { return refreshCount; } };
 }
 
 test("sign-in uses public Supabase key, then proxies requests with the user JWT only", async () => {
@@ -142,6 +144,24 @@ test("failed account switch clears the previous authenticated session", async ()
   assert.equal(h.api.accessToken(),"");
 });
 
+test("a late sign-in response is revoked locally when a newer sign-in supersedes it", async () => {
+  const h=createClientHarness();
+  let release;
+  h.setSignInGate(new Promise(resolve=>{release=resolve;}));
+  const staleRequest=h.api.signIn("first@example.com","password123");
+  await Promise.resolve();
+  await h.api.signIn("second@example.com","password123");
+  assert.equal(h.api.accessToken(),"user-2.jwt");
+  release();
+  await assert.rejects(staleRequest,error=>error.code==="auth_session_superseded");
+  const cleanup=h.calls.find(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="sign_out");
+  assert.ok(cleanup,"superseded server session must be revoked");
+  assert.equal(JSON.parse(cleanup.init.body).access_token,"user.jwt");
+  assert.equal(JSON.parse(cleanup.init.body).scope,"local");
+  assert.equal(h.api.accessToken(),"user-2.jwt");
+  assert.equal(h.api.isAuthenticated(),true);
+});
+
 test("a late refresh response cannot overwrite a newer sign-in session", async () => {
   const h=createClientHarness(1);
   await h.api.signIn("first@example.com","password123");
@@ -154,7 +174,11 @@ test("a late refresh response cannot overwrite a newer sign-in session", async (
   assert.equal(h.api.accessToken(),"user-2.jwt");
   release();
   const result=await staleRequest;
-  assert.equal(result.code,"not_configured");
+  assert.equal(result.code,"auth_session_superseded");
+  const cleanup=h.calls.find(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="sign_out");
+  assert.ok(cleanup,"superseded refresh session must be revoked");
+  assert.equal(JSON.parse(cleanup.init.body).access_token,"refreshed.jwt");
+  assert.equal(JSON.parse(cleanup.init.body).scope,"local");
   assert.equal(h.api.accessToken(),"user-2.jwt");
   assert.equal(h.api.isAuthenticated(),true);
 });
@@ -209,9 +233,9 @@ test("sign-out during refresh revokes the old session without clearing a newer a
   assert.equal(h.api.accessToken(),"user-2.jwt");
   release();
   await Promise.all([pending,signingOut]);
-  const signOutCall=h.calls.find(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="sign_out");
-  assert.ok(signOutCall,"the original session must be revoked");
-  assert.equal(JSON.parse(signOutCall.init.body).access_token,"user.jwt");
+  const signOutCalls=h.calls.filter(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="sign_out");
+  assert.ok(signOutCalls.some(x=>JSON.parse(x.init.body).access_token==="refreshed.jwt" && JSON.parse(x.init.body).scope==="local"),"the superseded rotated session must be revoked locally");
+  assert.ok(signOutCalls.some(x=>JSON.parse(x.init.body).access_token==="user.jwt"),"the original session must also be revoked by the in-progress sign-out");
   assert.equal(h.api.accessToken(),"user-2.jwt");
   assert.equal(h.api.isAuthenticated(),true);
 });

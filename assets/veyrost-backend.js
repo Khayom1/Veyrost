@@ -28,7 +28,17 @@
     try { data = await response.json(); } catch (_) {}
     if (!response.ok) throw Object.assign(new Error(data.error || "Supabase authentication failed"), { code: "auth_" + response.status, status: response.status });
     if (data.publishable_key) publishableKey = data.publishable_key;
-    if (data.access_token && expectedEpoch !== null && expectedEpoch === sessionEpoch) {
+    if (expectedEpoch !== null && expectedEpoch !== sessionEpoch) {
+      if (typeof data.access_token === "string" && data.access_token) {
+        try {
+          await authRequest({ action: "sign_out", access_token: data.access_token, scope: "local" });
+        } catch (_) {
+          throw Object.assign(new Error("A superseded authentication session could not be revoked."), { code: "auth_stale_session_cleanup_failed" });
+        }
+      }
+      throw Object.assign(new Error("Authentication request was superseded."), { code: "auth_session_superseded" });
+    }
+    if (data.access_token && expectedEpoch !== null) {
       session = {
         accessToken: data.access_token,
         refreshToken: data.refresh_token || "",

@@ -43,10 +43,12 @@ export function createAuthHandler(options:Options){
     if(action==="sign_in"){endpoint="/auth/v1/token?grant_type=password";body={email,password};}
     if(action==="refresh"){const refresh=typeof input.refresh_token==="string"?input.refresh_token:"";if(!refresh)return json({error:"refresh_token_required"},400,ch);endpoint="/auth/v1/token?grant_type=refresh_token";body={refresh_token:refresh};}
     if(action==="sign_out"){
+      const scope=input.scope===undefined?"global":input.scope;
+      if(scope!=="global"&&scope!=="local")return json({error:"invalid_sign_out_scope"},400,ch);
       const access=typeof input.access_token==="string"?input.access_token:"";
       if(access){
         try{
-          const upstream=await fetchImpl(base+"/auth/v1/logout",{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access},signal:AbortSignal.timeout(15_000),redirect:"manual"});
+          const upstream=await fetchImpl(base+"/auth/v1/logout"+(scope==="local"?"?scope=local":""),{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access},signal:AbortSignal.timeout(15_000),redirect:"manual"});
           if(!upstream.ok&&![401,403,404].includes(upstream.status))return json({error:"auth_sign_out_failed"},502,ch);
         }catch{return json({error:"auth_upstream_unavailable"},502,ch);}
       }

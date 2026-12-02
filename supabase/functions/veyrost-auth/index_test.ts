@@ -114,6 +114,20 @@ Deno.test("sign-out succeeds only after Supabase confirms session revocation",as
   assertEquals(authorization,"Bearer access.jwt");
 });
 
+Deno.test("sign-out supports local scope for a superseded session",async()=>{
+  let url="";
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async(u)=>{url=String(u);return new Response(null,{status:204});}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_out",access_token:"stale.jwt",scope:"local"})}));
+  assertEquals(r.status,200);
+  assertEquals(url,"https://project.supabase.co/auth/v1/logout?scope=local");
+});
+Deno.test("sign-out rejects unsupported scopes before calling Supabase",async()=>{
+  let called=false;
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>{called=true;return new Response(null,{status:204});}});
+  const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_out",access_token:"stale.jwt",scope:"everything"})}));
+  assertEquals(r.status,400);
+  assertEquals(called,false);
+});
 Deno.test("sign-out treats already-invalid sessions as successful global sign-out",async()=>{
   for(const status of [401,403,404]){
     const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>new Response(null,{status})});
