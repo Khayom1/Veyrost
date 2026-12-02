@@ -124,3 +124,28 @@ test("body IDs are trimmed and canonicalized without rejecting numeric zero", as
   assert.equal(world.get("0"), null);
   assert.equal(world.remove("   "), false);
 });
+
+
+test("dense anchored contact chain resolves all movable panels in one frame", async () => {
+  const DepthPhysicsWorld = await loadDepthWorld();
+  const world = new DepthPhysicsWorld({ restitution: 0, friction: 0 });
+  const bodies = [
+    world.add({ id: "protected-home", x: 0, y: 0, z: -0.22, width: 2, height: 2, depth: 0.22, mass: 2.4, anchored: true }),
+    world.add({ id: "projects", x: 0, y: 0, z: -0.02, width: 2, height: 2, depth: 0.22, mass: 1.2 }),
+    world.add({ id: "matter", x: 0, y: 0, z: -0.03, width: 2, height: 2, depth: 0.22, mass: 1.2 }),
+    world.add({ id: "founder", x: 0, y: 0, z: 0.11, width: 2, height: 2, depth: 0.22, mass: 1.2 }),
+    world.add({ id: "contact", x: 0, y: 0, z: -0.08, width: 2, height: 2, depth: 0.22, mass: 1.2 })
+  ];
+
+  assert.ok(world.step(1 / 60) > 0);
+  assert.equal(bodies[0].z, -0.22, "the protected panel must remain anchored");
+
+  for (let i = 0; i < bodies.length; i++) {
+    for (let j = i + 1; j < bodies.length; j++) {
+      assert.ok(
+        Math.abs(bodies[i].z - bodies[j].z) >= 0.219,
+        `${bodies[i].id} and ${bodies[j].id} must not retain visible depth overlap`
+      );
+    }
+  }
+});

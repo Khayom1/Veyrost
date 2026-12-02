@@ -68,6 +68,9 @@ export class DepthPhysicsWorld {
     const substeps = Math.max(1, Math.ceil(frameDelta / this.maxSubstep));
     const dt = frameDelta / substeps;
     const contacts = new Set();
+    // Contact chains need more passes as the number of overlapping panels grows.
+    // Keep the work bounded; the six-panel Spatial Lab remains inexpensive.
+    const solverIterations = Math.min(64, Math.max(this.solverIterations, bodies.length * 6));
 
     // Integrate at a bounded rate so fast bodies cannot cross a thin panel
     // between two collision checks.
@@ -84,16 +87,20 @@ export class DepthPhysicsWorld {
 
       // Revisit contacts because resolving one pair can create or expose
       // overlap with another body in the same projected X/Y region.
-      for (let pass = 0; pass < this.solverIterations; pass++) {
+      for (let pass = 0; pass < solverIterations; pass++) {
+        let needsMoreResolution = false;
         for (let i = 0; i < bodies.length; i++) {
           for (let j = i + 1; j < bodies.length; j++) {
             const a = bodies[i], b = bodies[j];
             if (!overlap2D(a, b)) continue;
             const penetration = (a.depth + b.depth) / 2 - Math.abs(a.z - b.z);
             if (penetration <= 0) continue;
-            if (this._resolve(a, b, penetration)) contacts.add(i + ":" + j);
+            const resolved = this._resolve(a, b, penetration);
+            if (resolved) contacts.add(i + ":" + j);
+            if (resolved && penetration > 0.0005) needsMoreResolution = true;
           }
         }
+        if (!needsMoreResolution) break;
       }
     }
 
