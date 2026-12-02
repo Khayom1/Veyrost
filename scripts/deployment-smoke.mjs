@@ -25,7 +25,7 @@ export function validatePublishedPage(url, html, counts) {
     checks.push(value);
   };
 
-  if (!/^<!doctype\\s+html/i.test(html.trimStart())) throw new Error(`${pathname}: missing HTML doctype`);
+  if (!/^<!doctype\s+html/i.test(html.trimStart())) throw new Error(`${pathname}: missing HTML doctype`);
   checks.push("HTML doctype");
   requireText("<html lang=");
 
