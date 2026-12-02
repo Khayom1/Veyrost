@@ -1,5 +1,13 @@
 # VEYROST Project Status
 
+## Code Integrity & Bug Fixer — 2026-12-03 (mobile to-top)
+
+**Issue fixed:** Homepage back-to-top button used a fixed `bottom:70px` that could be obscured by mobile browser chrome, home indicators, or safe-area insets on iOS/Android.
+
+**Fix:** Updated the inline style to `bottom:max(70px, env(safe-area-inset-bottom, 0px) + 16px)`. The button now respects device safe areas while remaining usable on desktop. No change to behavior, engines, or other pages.
+
+**Verification:** Pure CSS positioning change; existing scroll-visibility and smooth-scroll logic unchanged. Conservative and reversible.
+
 ## Site Expander — 2026-12-03 (back-to-top)
 
 **Addition:** Practical back-to-top button on the homepage.
