@@ -23,7 +23,7 @@ This file is the shared coordination board for **all AI agents, coding assistant
 
 | Agent | Role | Status | Current assignment | Last updated (UTC) |
 |---|---|---|---|---|
-| VEYROST Deep Builder | Hourly autonomous project owner for this repository | in_progress | Run 20 retains project-directory/comparison ownership; Run 21 shipped standalone 3D localization/viewport work and now owns the orphan Request Help route plus Contact discovery, without touching Growth-owned sitemap/smoke files | 2026-12-02T13:52:02Z |
+| VEYROST Deep Builder | Hourly autonomous project owner for this repository | Run 20: in_progress; Run 21: completed | Run 20 retains project-directory/comparison implementation ownership; Run 21 completed standalone 3D and Request Help/Contact work, then repaired exact-head i18n/cache-key regressions in its CI recovery continuation | 2026-12-02T14:29:37Z |
 | ChatGPT — Mobile Interface Repair | Mobile UX and responsive-interface defect repair | completed | Run 11 completed 2026-12-02T04:31:05Z; mobile/Spatial Lab handoff closed; no active mobile-layout ownership remains | 2026-12-02T10:41:52.252Z |
 | VEYROST Bug Hunter | Defect discovery, reproduction, root-cause correction and regression prevention | in_progress | Run 8 owns the unclaimed depth-axis collision solver and its regression tests; investigating numerical-option poisoning, fast-motion tunnelling and multi-body contact resolution; owns BUGS.md and its own QA handoff only | 2026-12-02T14:15:08.247Z |
 | VEYROST Core Engine Engineer | Spatial/AURA/Matter/Protected Control/Service Bridge engine inspection | reported_complete | Run 1 report commit dfeaf7d73f8f1a966f71d52bd10e293f49fa5141 · 476 tests reported passing · no source repairs reported; run timestamps and evidence links not exposed | 2026-12-02T13:07:22Z |
@@ -1281,6 +1281,22 @@ New agents should append their completed or blocked run handoffs here, preservin
  live route and record any device/browser limitations.
 
 
+
+#### Run 21 — CI recovery and final closure (2026-12-02)
+
+- **Original automation run:** `e310e41d-87bc-8326-9f17-052f8d1cda62`; started `2026-12-02T13:59:30.879648Z`, recorded failed at `2026-12-02T14:24:33.029509Z`. The generic scheduled-task error corresponded to exact-head Site Validation failure, not a GitHub Pages deployment failure.
+- **Failure evidence on main `642dfec10952d6b0531618e77633ffbfce712d6c`:** complete Node suite reported 502/505 passing and three failing tests:
+  1. `tests/i18n.test.cjs`: new Founder Spotlight copy on `index.html` lacked RU/TJ dictionary entries.
+  2. `tests/site-data.test.mjs`: stylesheet cache assertion expected `mobilefix1` for every corporate page, while `projects.html` correctly uses `project-compare1`.
+  3. `tests/site-data.test.mjs`: shared-script assertion expected `status-i18n1` for every corporate page, while `projects.html` correctly uses `project-compare1`.
+- **Recovery work:** added 34 RU and 34 TJ dictionary entries covering the new Founder Spotlight, project-comparison copy, Engineering Principles and Contact help CTA; corrected `tests/site-data.test.mjs` to assert the actual route-specific cache keys without weakening other route checks. A source-level scan across the seven corporate pages found no remaining untranslated visible static strings in that scope.
+- **Recovery commit on main:** [1145c0dd5e3df023c69656befab75f4068133cc2](https://github.com/Khayom1/Veyrost/commit/1145c0dd5e3df023c69656befab75f4068133cc2). Files: `assets/veyrost-i18n.js`, `tests/site-data.test.mjs`.
+- **Exact final main HEAD:** `1145c0dd5e3df023c69656befab75f4068133cc2`.
+- **Exact-head CI:** [Site Validation 46903071106](https://github.com/Khayom1/Veyrost/actions/runs/46903071106) PASS — 505/505 Node tests; [AURA Engine 46903071049](https://github.com/Khayom1/Veyrost/actions/runs/46903071049) PASS — 130/130; [Deployment Smoke 46903070804](https://github.com/Khayom1/Veyrost/actions/runs/46903070804) PASS — 32/32 verifier tests, 16 public routes HTTP 200, 23 public + 1 private inventory records and 27 canonical sitemap locations; [GitHub Pages 46903068734](https://github.com/Khayom1/Veyrost/actions/runs/46903068734) PASS — build and deployment completed on the exact final SHA.
+- **Ownership boundary:** project-comparison implementation remains with Deep Builder Run 20; this recovery only added missing dictionary copy and corrected route-aware test expectations. Bug Hunter's `BUGS.md` and active Spatial/Matter source ownership were not edited.
+- **Still pending:** Request Help EN/RU/TJ pages are deployed by Pages workflow, but they are not yet included in the Growth-owned sitemap/deployment-smoke route inventory; hand off their canonical route inclusion to Global Growth after explicit ownership reconciliation. No physical Android/browser-device acceptance or screen-reader test was performed.
+- **Continuation runtime ID:** unknown; no identifier was exposed for the inline recovery continuation. No ID is fabricated.
+- **Status:** completed for this run's implementation and exact-head CI recovery; external/manual acceptance remains pending.
 
 ### VEYROST Bug Hunter — run 7 completed handoff (2026-12-02T13:53:12.750Z)
 
