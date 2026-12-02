@@ -13,8 +13,10 @@ const disposeObject = root => {
  });
  geometries.forEach(item=>item.dispose());materials.forEach(item=>item.dispose());textures.forEach(item=>item.dispose());
 };
-export function createServiceScene(T,loader,notice){
- const scene=new T.Scene();scene.background=new T.Color(0x080d17);scene.fog=new T.FogExp2(0x080d17,.027);
+export function createServiceScene(T,loader,notice,options={}){
+ const requestedAssetBase=typeof options.assetBaseUrl==="string"&&options.assetBaseUrl.trim()?options.assetBaseUrl.trim():"./assets/";
+ const ASSET_BASE=requestedAssetBase.endsWith("/")?requestedAssetBase:requestedAssetBase+"/";
+ const scene=new T.Scene();scene.name="VEYROST_SERVICE_CREW_SCENE";scene.background=new T.Color(0x080d17);scene.fog=new T.FogExp2(0x080d17,.027);
  const camera=new T.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(8,6.2,11);camera.lookAt(0,1,0);
  const hemi=new T.HemisphereLight(0x9db8df,0x1a1d27,2.0);scene.add(hemi);
  const key=new T.DirectionalLight(0xffe1bd,4.0);key.position.set(-5,9,6);key.castShadow=true;key.shadow.mapSize.set(1536,1536);scene.add(key);
@@ -79,7 +81,7 @@ export function createServiceScene(T,loader,notice){
   const states=Object.values(assetStates);
   const loaded=states.filter(value=>value==="loaded").length;
   const fallback=states.filter(value=>value==="fallback").length;
-  notice.textContent=fallback
+  if(notice&&typeof notice==="object")notice.textContent=fallback
    ? `${loaded}/3 rigged assets loaded · ${fallback} procedural fallback active`
    : `${loaded}/3 rigged assets loaded`;
  };
@@ -113,7 +115,6 @@ export function createServiceScene(T,loader,notice){
   vehicle.userData.leftDoor=left;vehicle.userData.rightDoor=right;
   assetStates.vehicle="loaded";updateAssetNotice();
  }
- const ASSET_BASE="./assets/";
  async function loadGLBAsset(filename,onLoad,onError){
   const controller=new AbortController();
   assetControllers.add(controller);
