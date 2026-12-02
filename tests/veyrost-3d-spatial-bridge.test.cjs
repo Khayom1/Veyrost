@@ -100,8 +100,10 @@ test("startup and runtime failures notify the parent without falsely restoring c
 });
 
 test("embedded pause control can resume a paused sequence and cannot replay a completed repair", () => {
-  assert.match(serviceMain, /if \(state\.running\) world\.sequence\.pause\(\)/);
-  assert.match(serviceMain, /else if \(state\.time > 0 && !state\.completed\) world\.sequence\.resume\(\)/);
+  assert.match(serviceMain, /if \(state\.running\) pauseSequence\(\)/);
+  assert.match(serviceMain, /else if \(state\.time > 0 && !state\.completed\) resumeSequence\(\)/);
+  assert.match(serviceMain, /function pauseSequence\(\)/);
+  assert.match(serviceMain, /function resumeSequence\(\)/);
   assert.match(serviceMain, /serviceEmbed\.embedded && world\?\.getSnapshot\(\)\?\.completed/);
   assert.match(serviceMain, /pauseButton\.textContent = state\.running/);
 });

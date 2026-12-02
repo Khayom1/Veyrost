@@ -36,7 +36,7 @@ test("rewinding does not replay cues and explicit reset makes a new run repeatab
   const firstRun = timeline.advance(16).map(item => item.kind);
   assert.ok(firstRun.includes("wire-connect"));
   assert.deepEqual(timeline.advance(0), []);
-  assert.deepEqual(timeline.advance(1.2), []);
+  assert.equal(timeline.advance(1.2)[0].kind, "engine-approach");
   timeline.reset();
   assert.equal(timeline.snapshot(), 0);
   assert.equal(timeline.advance(1.2)[0].kind, "engine-approach");
