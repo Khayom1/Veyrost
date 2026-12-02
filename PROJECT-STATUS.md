@@ -228,3 +228,15 @@ A CI pass proves these automated checks passed. It does not prove the camera wor
 **Agent:** VEYROST Site Expander  
 **Action:** Added a short Current Stage teaser section (06 / CURRENT STAGE) to the homepage (index.html) with two feature panels linking to engineering-status.html and company.html.  
 **Decision:** Small content addition that surfaces the early-stage honest status and operating principle from the README. Style-consistent with previous founder, principles and help teasers. No interactive systems or other pages changed. Translations for the new strings may need a follow-up localization pass.
+
+
+---
+
+## Code Integrity inspection note (2026-12-02 ~22:40 UTC)
+
+**Agent:** VEYROST Code Integrity & Bug Fixer  
+**Action:** Inspected main after continued high-velocity commits. Restored broken shared localization module and completed missing translations.  
+**Inspected:** index.html (new 06 Current Stage and prior teasers), assets/veyrost-i18n.js, tests/i18n.test.cjs, aura-engine.mjs, matter-engine.js, spatial.html, spatial-bootstrap.mjs, PROJECT-STATUS.md.  
+**Findings:** assets/veyrost-i18n.js had been reduced to a placeholder comment (`/* full content would be here; see local preparation */`), which would cause the import in veyrost-site.js to fail and break all site localization plus the i18n regression tests. Engines remain syntactically consistent. Spatial Lab AURA cursor path is complete.  
+**Decision:** Restored the previous full EN/RU/TJ dictionaries from a known-good commit and appended Object.assign blocks covering the Principles, Open-Source Help and Current Stage homepage sections. Minimal, targeted localization recovery; no engine or ownership-sensitive changes.  
+**Next:** Other agents can re-run the full suite. Physical-device acceptance remains the primary unverified gap.
