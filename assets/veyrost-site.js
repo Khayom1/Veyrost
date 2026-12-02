@@ -44,6 +44,7 @@ document.addEventListener("click",event=>{
 import { dictionaries } from "./veyrost-i18n.js?v=20261202-inventory1";
 import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
 import { waitForMotion } from "./motion-preferences.mjs";
+import { filterProjects } from "./project-directory.mjs";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
 if(!dictionaries[language])language="en";
@@ -604,8 +605,7 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
     const query=(input?.value||"").trim().toLowerCase();
     const group=filter?.value||"All";
     const localeDictionary=dictionaries[language]||{};
-    const list=all.filter(p=>(group==="All"||p.group===group)&&
-      [p.name,p.repo,p.group,p.type,p.language,p.description,localeDictionary[p.group],localeDictionary[p.type],localeDictionary[p.status],localeDictionary[p.description]].filter(Boolean).join(" ").toLowerCase().includes(query));
+    const list=filterProjects(all,{query,group,dictionary:localeDictionary});
     projectGrid.innerHTML=list.length?list.map(p=>`
       <article class="card project-card" data-veyrost-layout-item data-layout-id="project-${p.id}">
         <div class="card-foot"><span class="tag purple">${escapeHTML(p.group)}</span><span class="tag">${escapeHTML(p.status)}</span></div>

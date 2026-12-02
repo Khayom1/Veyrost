@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { filterProjects } from "../assets/project-directory.mjs";
 
 const projects = [
@@ -60,4 +61,16 @@ test("malformed project collections fail closed without throwing", () => {
   assert.deepEqual(filterProjects([null, "invalid", { id: "valid", group: "Tools" }]), [
     { id: "valid", group: "Tools" }
   ]);
+});
+
+test("project filter options retain canonical values while labels are translated", async () => {
+  const html = await readFile(new URL("../projects.html", import.meta.url), "utf8");
+  const groups = [
+    "All", "Core platform", "Platforms", "Commerce", "AI & security",
+    "AI & interaction", "Developer tools", "Creative tools", "Data & research",
+    "Research & hardware", "Experiments", "Private systems"
+  ];
+  for (const group of groups) {
+    assert.ok(html.includes(`<option value="${group}">${group}</option>`), `missing stable option value for ${group}`);
+  }
 });
