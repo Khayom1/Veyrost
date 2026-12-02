@@ -164,8 +164,10 @@ test("the public project directory explains its private entry without claiming a
 });
 
 test("menu repair sequence honors the operating-system reduced-motion preference", () => {
-  assert.ok(site.includes('import { waitForMotion } from "./motion-preferences.mjs";'));
+  assert.ok(site.includes('import { applyMotionPreference, waitForMotion } from "./motion-preferences.mjs";'));
+  assert.ok(site.includes("applyMotionPreference(window);"));
   assert.ok(site.includes("const wait = waitForMotion;"));
+  assert.ok(site.includes("veyrost:motionpreferencechange"));
   const motionPreferences = fs.readFileSync("assets/motion-preferences.mjs", "utf8");
   assert.ok(motionPreferences.includes("prefers-reduced-motion: reduce"));
 });

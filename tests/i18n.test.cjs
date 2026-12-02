@@ -93,7 +93,7 @@ test("native select option labels are included in localization traversal", () =>
   assert.match(site, /TEXTAREA\|INPUT\)/);
   assert.doesNotMatch(site, /TEXTAREA\|INPUT\|OPTION/);
   const page = fs.readFileSync("projects.html", "utf8");
-  assert.match(page, /<option>Core platform<\/option>/);
+  assert.match(page, /<option value="Core platform">Core platform<\/option>/);
 });
 
 test("localized repository search resolves locale data inside its renderer", () => {
