@@ -9,7 +9,7 @@ const report = fs.readFileSync("PROJECT-STATUS.md", "utf8");
 test("project evidence inventory contains eleven unique 3D simulation criteria", () => {
   const ids = [...projectStatus.matchAll(/\["(SIM-\d{2})"/g)].map(match => match[1]);
   assert.equal(ids.length, 12);
-  assert.equal(new Set(ids).size, 11);
+  assert.equal(new Set(ids).size, 12);
   assert.deepEqual(ids, Array.from({ length: 12 }, (_, index) => "SIM-" + String(index + 1).padStart(2, "0")));
 });
 

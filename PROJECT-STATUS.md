@@ -36,7 +36,7 @@ The checklist uses binary source evidence. It does not measure visual quality, u
 
 ## What now matches the requested direction
 
-### 3D Service Simulation — 11/11
+### 3D Service Simulation — 12/12
 
 - The standalone /3d/ route is linked from Overview, Workspace and Spatial Lab and is listed in the canonical sitemap.
 - The 46-second service state machine contains nine named stages and seven individually timed cable connectors.
