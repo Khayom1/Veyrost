@@ -1,6 +1,9 @@
 import { createServiceScene } from "./scene.js";
 import { readServiceEmbedConfig, sendServiceBridgeMessage, SERVICE_BRIDGE_MESSAGES } from "../../service-bridge.mjs";
 import { createQualityGovernor, QUALITY_MODES } from "./quality.mjs";
+import { createDialogueDirector, getDialogueCue } from "./dialogue.mjs";
+import { createAudioTimeline } from "./audio-timeline.mjs";
+import { createSpatialAudio } from "./spatial-audio.mjs";
 import { summarizeAssetStates } from "./asset-state.mjs";
 import {
   applyServiceTranslations,
@@ -21,6 +24,9 @@ const pauseButton = byId("pause");
 const resetButton = byId("reset");
 const qualitySelect = byId("quality");
 const reducedMotionInput = byId("reduced-motion");
+const audioButton = byId("audio-toggle");
+const audioStatus = byId("audio-status");
+const dialogueCaption = byId("dialogue-caption");
 
 const serviceEmbed = readServiceEmbedConfig(new URLSearchParams(window.location.search));
 const safeStorage = (() => {
@@ -80,6 +86,11 @@ let startNotified = false;
 let completionNotified = false;
 let serviceFailureNotified = false;
 let runtimeFailed = false;
+const audioEngine = createSpatialAudio();
+const audioTimeline = createAudioTimeline();
+const dialogueDirector = createDialogueDirector();
+let audioEnabled = false;
+let audioTransition = false;
 
 function notifyServiceBridge(type, reason) {
   if (!serviceEmbed.embedded || window.parent === window) return false;
@@ -113,6 +124,10 @@ function showStartupFailure(error) {
   resetButton.disabled = true;
   qualitySelect.disabled = true;
   reducedMotionInput.disabled = true;
+  audioButton.disabled = true;
+  audioEnabled = false;
+  void audioEngine.mute();
+  updateAudioUi("audioUnavailable");
 }
 
 function showRuntimeFailure(error) {
@@ -129,6 +144,10 @@ function showRuntimeFailure(error) {
   resetButton.disabled = true;
   qualitySelect.disabled = true;
   reducedMotionInput.disabled = true;
+  audioButton.disabled = true;
+  audioEnabled = false;
+  void audioEngine.mute();
+  updateAudioUi("audioUnavailable");
   notifyServiceFailure("runtime");
 }
 
@@ -171,16 +190,119 @@ function setReducedMotion(value, persist = true) {
   return reducedMotion;
 }
 
+function updateAudioUi(statusKey = audioEnabled ? "audioEnabledNotice" : "audioMutedNotice") {
+  if (audioButton) {
+    audioButton.setAttribute("aria-pressed", String(audioEnabled));
+    audioButton.textContent = translateService(language, audioEnabled ? "audioMute" : "audioEnable");
+  }
+  if (audioStatus) audioStatus.textContent = translateService(language, statusKey);
+}
+
+function setDialogueCaption(cue) {
+  if (!dialogueCaption) return;
+  if (!cue) {
+    dialogueCaption.textContent = translateService(language, "dialogueReady");
+    return;
+  }
+  const speakerKey = cue.actor === "assistant" ? "speakerAssistant" : "speakerTechnician";
+  dialogueCaption.textContent = translateService(language, speakerKey) + ": " + cue.text;
+}
+
+function processAudioState(state) {
+  if (!state?.running) return;
+  const cue = dialogueDirector.observe(state, language);
+  if (cue) {
+    setDialogueCaption(cue);
+    if (audioEnabled) {
+      const speech = audioEngine.speak(cue, language);
+      audioEngine.playCharacterCue(cue);
+      if (!speech.spoken && speech.reason === "voice-unavailable") updateAudioUi("voiceUnavailable");
+    }
+  }
+  const events = audioTimeline.advance(state.time);
+  if (audioEnabled) {
+    for (const event of events) audioEngine.playEffect(event);
+  }
+}
+
+function startSequence() {
+  dialogueDirector.reset();
+  audioTimeline.reset();
+  setDialogueCaption(null);
+  if (audioEnabled) void audioEngine.resume();
+  world?.sequence.play();
+  refreshUi();
+}
+
+function pauseSequence() {
+  world?.sequence.pause();
+  if (audioEnabled) void audioEngine.pause();
+  refreshUi();
+}
+
+function resumeSequence() {
+  if (audioEnabled) void audioEngine.resume();
+  world?.sequence.resume();
+  refreshUi();
+}
+
+function resetSequence() {
+  world?.sequence.reset();
+  dialogueDirector.reset();
+  audioTimeline.reset();
+  setDialogueCaption(null);
+  if (audioEnabled) void audioEngine.pause();
+  refreshUi();
+}
+
+async function toggleAudio() {
+  if (audioTransition || runtimeFailed) return;
+  audioTransition = true;
+  if (audioButton) audioButton.disabled = true;
+  try {
+    if (audioEnabled) {
+      await audioEngine.mute();
+      audioEnabled = false;
+      updateAudioUi("audioMutedNotice");
+      return;
+    }
+    const result = await audioEngine.enable();
+    audioEnabled = result.enabled;
+    if (!audioEnabled) {
+      updateAudioUi("audioUnavailable");
+      return;
+    }
+    updateAudioUi(result.spatialAvailable ? "audioEnabledNotice" : "speechOnlyNotice");
+    const state = world?.getSnapshot();
+    if (state?.running) {
+      const cue = getDialogueCue(state.stage, language);
+      if (cue) {
+        setDialogueCaption(cue);
+        const speech = audioEngine.speak(cue, language);
+        audioEngine.playCharacterCue(cue);
+        if (!speech.spoken && speech.reason === "voice-unavailable") updateAudioUi("voiceUnavailable");
+      }
+    }
+  } finally {
+    audioTransition = false;
+    if (audioButton) audioButton.disabled = runtimeFailed;
+  }
+}
+
 function refreshUi() {
   if (!world) return;
   let state = world.getSnapshot();
   const assetSummary = summarizeAssetStates(state.assets);
   const assetsSettled = assetSummary.settled;
   if (serviceEmbed.embedded && assetsSettled && !embedAutoStarted && !contextLost && !runtimeFailed) {
+    dialogueDirector.reset();
+    audioTimeline.reset();
+    setDialogueCaption(null);
     world.sequence.play();
     embedAutoStarted = true;
     state = world.getSnapshot();
   }
+  processAudioState(state);
   if (serviceEmbed.embedded && state.running && !startNotified) {
     startNotified = notifyServiceBridge(SERVICE_BRIDGE_MESSAGES.STARTED);
   }
@@ -274,8 +396,10 @@ function handleVisibilityChange() {
   if (document.hidden) {
     stopLoop();
     world?.sequence.pause();
+    void audioEngine.pause();
     refreshUi();
   } else {
+    if (audioEnabled) void audioEngine.resume();
     startLoop();
   }
 }
@@ -286,6 +410,7 @@ function handleContextLost(event) {
   notifyServiceFailure("runtime");
   stopLoop();
   world?.sequence.pause();
+  void audioEngine.pause();
   setError(translateService(language, "contextLost"));
   stateLabel.textContent = translateService(language, "contextLost");
   lastStatus = stateLabel.textContent;
@@ -297,6 +422,7 @@ function handleContextRestored() {
   contextLost = false;
   renderer?.resetState?.();
   resizeRenderer();
+  if (audioEnabled) void audioEngine.resume();
   setError("");
   startLoop();
   refreshUi();
@@ -320,13 +446,11 @@ function handleKeydown(event) {
     event.preventDefault();
     const state = world?.getSnapshot();
     if (!state) return;
-    if (state.running) world.sequence.pause();
-    else if (state.time > 0 && !state.completed) world.sequence.resume();
-    else world.sequence.play();
-    refreshUi();
+    if (state.running) pauseSequence();
+    else if (state.time > 0 && !state.completed) resumeSequence();
+    else startSequence();
   } else if (!serviceEmbed.embedded && event.key.toLowerCase() === "r") {
-    world?.sequence.reset();
-    refreshUi();
+    resetSequence();
   }
 }
 
@@ -343,6 +467,7 @@ function disposeRuntime() {
   canvas?.removeEventListener("webglcontextlost", handleContextLost);
   canvas?.removeEventListener("webglcontextrestored", handleContextRestored);
   world?.dispose();
+  void audioEngine.dispose();
   renderer?.dispose();
   renderer = null;
   world = null;
@@ -371,23 +496,19 @@ async function boot() {
 
     world = createServiceScene(THREE, new loaderModule.GLTFLoader(), notice);
     world.setReducedMotion(reducedMotion);
+    updateAudioUi();
+    setDialogueCaption(null);
     qualitySelect.value = qualityMode;
     setQualityMode(qualityMode, false);
 
-    playButton.addEventListener("click", () => {
-      world.sequence.play();
-      refreshUi();
-    });
+    playButton.addEventListener("click", startSequence);
     pauseButton.addEventListener("click", () => {
       const state = world.getSnapshot();
-      if (state.running) world.sequence.pause();
-      else if (state.time > 0 && !state.completed) world.sequence.resume();
-      refreshUi();
+      if (state.running) pauseSequence();
+      else if (state.time > 0 && !state.completed) resumeSequence();
     });
-    resetButton.addEventListener("click", () => {
-      world.sequence.reset();
-      refreshUi();
-    });
+    resetButton.addEventListener("click", resetSequence);
+    audioButton.addEventListener("click", () => { void toggleAudio(); });
     qualitySelect.addEventListener("change", () => setQualityMode(qualitySelect.value));
     reducedMotionInput.addEventListener("change", () => setReducedMotion(reducedMotionInput.checked));
 
