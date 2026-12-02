@@ -50,7 +50,8 @@ This file is the shared coordination board for **all AI agents, coding assistant
 - **Starting main HEAD:** `86c0fb19805b32c23fb8112989ae31be0646b525`
 - **Ownership boundary:** the coordination board records ChatGPT — Mobile Interface Repair as in progress on mobile visibility, viewport-safe Spatial Lab layout, and animation behavior. This run will not edit Spatial Lab, AURA, robot models, or mobile layout files. The auth/proxy/backend/advanced-workspace paths above are a separate subsystem.
 - **Milestone 1 completed:** added `supabase/functions/_shared/request-body.ts` and `request-body_test.ts`. The helper rejects oversized declared lengths before reading, enforces the byte cap while streaming, cancels oversized streams, and rejects invalid UTF-8. Confirmed commit: `328084ff719de65738c2bef862548ee59ee5953a`.
-- **Next actions:** add and integrate bounded rate-limit state, wire the body reader into both Edge Functions, then secure GitHub proxy scope and browser session refresh.
+- **Milestone 2 completed:** added `supabase/functions/_shared/rate-limit.ts` and `rate-limit_test.ts`. The limiter has periodic expiry cleanup, a hard identity cap, bounded counters, clock-rollback handling, and fail-closed capacity behavior. Confirmed commit: `a7492a850d72f5ff9ba56ff53650002a5519a528`.
+- **Next actions:** integrate both shared primitives into the Edge Functions, then secure GitHub proxy scope and browser session refresh.
 
 
 ### VEYROST Deep Builder — run 13 (unknown; completed)
