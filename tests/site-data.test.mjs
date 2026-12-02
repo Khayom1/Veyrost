@@ -279,7 +279,7 @@ test("saved reduced-motion preference is loaded across corporate pages", async (
 });
 
 test("all corporate pages use the refreshed stylesheet cache key", async () => {
-  const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html"];
+  const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
   const sources = await Promise.all(pages.map(read));
   for (const source of sources) {
     assert.match(source, /assets\/veyrost-corporate\.css\?v=20261202-mobilefix1/);
@@ -288,10 +288,10 @@ test("all corporate pages use the refreshed stylesheet cache key", async () => {
 });
 
 test("all corporate pages use the refreshed shared script cache key", async () => {
-  const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html"];
+  const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
   const sources = await Promise.all(pages.map(read));
   for (const source of sources) {
-    assert.match(source, /assets\/veyrost-site\.js\?v=20261202-mobilefix1/);
+    assert.match(source, /assets\/veyrost-site\.js\?v=20261202-status-i18n1/);
     assert.doesNotMatch(source, /veyrost-site\.js\?v=20261202-accessibility1/);
   }
 });
