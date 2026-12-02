@@ -77,9 +77,9 @@ export function inspectSupabaseRelease({ rootDir = ROOT, projectRef = process.en
   record("deployment concurrency", workflow.includes("cancel-in-progress: false") && workflow.includes("supabase-production"));
   record("Supabase CLI action pin", workflow.includes("supabase/setup-cli@v3.2.0") && workflow.includes("version: " + SUPABASE_CLI_VERSION));
   record("environment-scoped access token", workflow.includes("secrets.SUPABASE_ACCESS_TOKEN") && !workflow.includes("secrets.GITHUB_TOKEN"));
-  record("auth deploy preserves public auth gateway", workflow.includes("supabase functions deploy veyrost-auth --project-ref \"$SUPABASE_PROJECT_REF\" --no-verify-jwt"));
-  record("proxy deploy preserves JWT verification", workflow.includes("supabase functions deploy veyrost-proxy --project-ref \"$SUPABASE_PROJECT_REF\"") && proxyJwt === true);
-  record("post-deploy function listing", workflow.includes("supabase functions list") && workflow.includes("veyrost-auth") && workflow.includes("veyrost-proxy"));
+  record("auth deploy preserves public auth gateway", workflow.includes("supabase functions deploy veyrost-auth --remote=\"$SUPABASE_PROJECT_REF\" --no-verify-jwt --yes"));
+  record("proxy deploy preserves JWT verification", workflow.includes("supabase functions deploy veyrost-proxy --remote=\"$SUPABASE_PROJECT_REF\" --yes") && proxyJwt === true);
+  record("post-deploy function listing", workflow.includes("supabase functions list --remote=\"$SUPABASE_PROJECT_REF\"") && workflow.includes("veyrost-auth") && workflow.includes("veyrost-proxy"));
 
   const docs = read("supabase/DEPLOYMENT.md");
   const requiredStart = docs.indexOf("## Required Edge Function secrets");
