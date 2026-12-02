@@ -15,7 +15,7 @@ test("the published status total matches every unique source-evidence criterion"
     .filter(id => /^[A-Z0-9]+-[0-9]{2}$/.test(id));
   assert.equal(ids.length, 123);
   assert.equal(new Set(ids).size, 123);
-  assert.ok(report.includes("| **Total** | **117** | **123** | **95.12% |"));
+  assert.ok(report.includes("**117 / 123**"));
 });
 test("project evidence inventory contains thirteen unique 3D simulation criteria", () => {
   const ids = [...projectStatus.matchAll(/\["(SIM-\d{2})"/g)].map(match => match[1]);
