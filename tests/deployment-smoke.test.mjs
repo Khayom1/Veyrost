@@ -115,3 +115,43 @@ test("deployment smoke workflow retries live checks on main pushes and manual ru
   assert.match(verifier, /process\.env\.SITE_SMOKE_ATTEMPTS/);
   assert.match(verifier, /process\.env\.SITE_SMOKE_DELAY_MS/);
 });
+
+test("published route check rejects same-host protocol downgrade redirects", async () => {
+  const url = "https://veyrost.is-a.dev/projects.html";
+  const downgraded = "http://veyrost.is-a.dev/projects.html";
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid"');
+  await assert.rejects(
+    checkPublishedRoute(url, {
+      counts,
+      attempts: 1,
+      fetchImpl: async () => response(downgraded, html)
+    }),
+    /Unexpected redirect origin: http:\/\/veyrost\.is-a\.dev/
+  );
+});
+
+test("published route check rejects same-origin redirects to a different page", async () => {
+  const url = "https://veyrost.is-a.dev/projects.html";
+  const html = page("23 public repositories VERIFIED DIRECTORY");
+  await assert.rejects(
+    checkPublishedRoute(url, {
+      counts,
+      attempts: 1,
+      fetchImpl: async () => response("https://veyrost.is-a.dev/", html)
+    }),
+    /Unexpected redirect path: \/$/
+  );
+});
+
+test("published route check permits the canonical index.html to root redirect", async () => {
+  const url = "https://veyrost.is-a.dev/index.html";
+  const finalUrl = "https://veyrost.is-a.dev/";
+  const html = page("23 public repositories VERIFIED DIRECTORY");
+  const result = await checkPublishedRoute(url, {
+    counts,
+    attempts: 1,
+    fetchImpl: async () => response(finalUrl, html)
+  });
+  assert.equal(result.path, "/index.html");
+  assert.equal(result.finalUrl, finalUrl);
+});

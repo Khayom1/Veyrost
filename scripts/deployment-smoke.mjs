@@ -96,9 +96,17 @@ export async function checkPublishedRoute(url, {
       }
 
       const html = await response.text();
+      const requestedUrl = new URL(url);
       const finalUrl = response.url || url;
-      if (new URL(finalUrl).hostname !== new URL(url).hostname) {
-        throw new Error(`Unexpected redirect host: ${new URL(finalUrl).hostname}`);
+      const resolvedUrl = new URL(finalUrl);
+      if (resolvedUrl.origin !== requestedUrl.origin || resolvedUrl.username || resolvedUrl.password) {
+        throw new Error(`Unexpected redirect origin: ${resolvedUrl.origin}`);
+      }
+      const requestedPath = requestedUrl.pathname || "/";
+      const finalPath = resolvedUrl.pathname || "/";
+      const canonicalIndexRedirect = requestedPath === "/index.html" && finalPath === "/";
+      if (finalPath !== requestedPath && !canonicalIndexRedirect) {
+        throw new Error(`Unexpected redirect path: ${finalPath}`);
       }
 
       const checks = validatePublishedPage(finalUrl, html, counts);
