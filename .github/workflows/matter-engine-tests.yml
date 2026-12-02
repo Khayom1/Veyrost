@@ -16,6 +16,8 @@ on:
       - 'spatial-page.mjs'
       - 'spatial.html'
       - 'supabase/**'
+      - 'assets/veyrost-backend.js'
+      - 'tests/veyrost-backend-client.test.cjs'
       - 'generate.py'
       - 'tests/matter-engine.test.cjs'
       - 'tests/matter-lab-integration.test.cjs'
@@ -67,6 +69,8 @@ jobs:
         run: |
           node -e 'const fs=require("node:fs"); const html=fs.readFileSync("index_advanced.html","utf8"); const matches=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter(x=>x[1].trim()); if(!matches.length) throw new Error("Advanced inline script not found"); fs.writeFileSync("/tmp/index-advanced-inline.js",matches[0][1]);'
           node --check /tmp/index-advanced-inline.js
+      - name: Test browser auth client lifecycle
+        run: node --test tests/veyrost-backend-client.test.cjs
       - name: Run Matter and protected-control regression tests
         run: node --test tests/matter-engine.test.cjs tests/matter-lab-integration.test.cjs tests/protected-control.test.cjs tests/protected-control-source.test.cjs tests/spatial-depth-physics.test.mjs tests/spatial-math.test.cjs tests/spatial-route.test.cjs tests/spatial-world-source.test.cjs
       - name: Set up Deno
