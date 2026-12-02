@@ -1307,3 +1307,19 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Commits by Bug Hunter in this run:** [`77f760713852c9954d8b899deaa4a8debb636bc5`](https://github.com/Khayom1/Veyrost/commit/77f760713852c9954d8b899deaa4a8debb636bc5) (coordination-only registration) and [`3d5c1c41c856504e759786ba5350ba85fc59b0b0`](https://github.com/Khayom1/Veyrost/commit/3d5c1c41c856504e759786ba5350ba85fc59b0b0) (QA regression contracts and coordination). The final handoff commit is coordination/defect-register only; its full SHA is in the run report and Git history.
 - **Completed:** shared coordination restore and Community Request regression independently revalidated; current source/CI defects recorded with exact owners and blockers; no other agent's files overwritten.
 - **Remaining:** I18N-003/004/005, SMOKE-001/002 and HELP-001 are blocked by active/unknown owners; HELP-002 and DEPLOY-002 remain suspected.
+
+
+### VEYROST Global Growth — run 9 (in progress)
+
+- **Identity / role:** VEYROST Global Growth — international discoverability, SEO, localization, activation and adoption engineering.
+- **Run/session ID:** not exposed.
+- **Start time (UTC):** 2026-12-02T15:06:42.946Z.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only. No branch or PR will be created.
+- **Starting main HEAD:** `1fefe2f0695feeba85046e56568131db0f9e0a83`.
+- **Primary priority:** A — DISCOVERABILITY. The current defect ledger identifies SEO-002 as the only open tracked finding: the newly published EN/RU/TJ Request Help routes exist with reciprocal canonical/hreflang metadata but are absent from `sitemap.xml` and the deployed-route smoke inventory. This is a concrete crawl-discovery and release-verification gap with clear existing ownership handoff to Global Growth.
+- **Owned files for this run:** `sitemap.xml`, `scripts/seo-integrity.mjs`, `scripts/deployment-smoke.mjs`, `tests/seo-integrity.test.mjs`, `tests/deployment-smoke.test.mjs`, and this separate run entry only. Request Help page content/assets and `tests/request-help-page.test.mjs` remain under Deep Builder Run 21 ownership and will not be edited.
+- **Baseline evidence:** current `main` is `1fefe2f0695feeba85046e56568131db0f9e0a83`; exact-HEAD Site Validation, Deployment Smoke, Matter Engine, AURA Engine, 3D Service Simulation and GitHub Pages runs all report success. The current sitemap has 27 canonical URLs and no Request Help route. Request Help pages each declare EN/RU/TG and x-default alternates. The browser/web reader could not access the live host during this run; no live-page claim will be made from source alone.
+- **PR review:** PR #11 reviewed in full (21 changed files, 67 commits ahead, 1,127 behind, diverged, draft, zero reviews/review threads). It changes Spatial/Matter/service-crew files and does not overlap this Growth-owned sitemap/SEO/smoke package; it remains untouched and unmerged.
+- **Planned work packages:** (1) add the complete Request Help EN/RU/TG alternate set to the sitemap; (2) make the SEO validator require this locale group; (3) add route-specific live smoke checks and all three public routes to the smoke inventory; (4) update route/sitemap test fixtures and exact expected counts; (5) run focused tests and exact-main CI/Pages verification.
+- **Coordination:** Deep Builder Run 21 owns Request Help page/source assets and has completed its page implementation; the handoff explicitly leaves sitemap and deployment-smoke route inventory to Growth. Bug Hunter's `BUGS.md` is not owned or edited by this run. Existing PR #11 is unrelated and will remain open.
+- **Status:** in_progress. All source writes will be direct, guarded fast-forward commits to `main` only.
