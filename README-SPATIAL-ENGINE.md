@@ -5,7 +5,7 @@
 The corporate website is now a multi-page engineering portfolio:
 
 - `index.html` — overview and engineering domains
-- `projects.html` — 27 public repositories plus one restricted private-project record (verified 1 Dec 2026)
+- `projects.html` — 23 public repositories plus one restricted private-project record (verified 2 Dec 2026)
 - `studio.html` — seven movable workspace categories and local preferences
 - `company.html`, `research.html`, and `contact.html` — supporting company pages
 

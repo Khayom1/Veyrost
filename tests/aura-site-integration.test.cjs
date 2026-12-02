@@ -68,11 +68,11 @@ test("workspace categories and project cards are movable, including the private 
 });
 
 test("the directory contains every repository record without exposing private source links", () => {
-  assert.equal(projects.length,28);
+  assert.equal(projects.length,24);
   assert.equal(new Set(projects.map(p=>p.id)).size,28);
   const publicProjects=projects.filter(p=>p.visibility!=="private");
   const privateProjects=projects.filter(p=>p.visibility==="private");
-  assert.equal(publicProjects.length,27);
+  assert.equal(publicProjects.length,23);
   assert.equal(privateProjects.length,1);
   for (const project of publicProjects) {
     assert.ok(project.name && project.repo && project.description);
@@ -158,9 +158,9 @@ test("mobile menus and footers do not repeat the Contact destination", () => {
 
 test("the public project directory explains its private entry without claiming a public source link", () => {
   const page=fs.readFileSync("projects.html","utf8");
-  assert.match(page,/27 public repositories and one private project record/);
+  assert.match(page,/23 public repositories and one private project record/);
   assert.match(page,/private source code and implementation details remain hidden/);
-  assert.match(page,/27 PUBLIC \+ 1 PRIVATE/);
+  assert.match(page,/23 PUBLIC \+ 1 PRIVATE/);
 });
 
 test("menu repair sequence honors the operating-system reduced-motion preference", () => {

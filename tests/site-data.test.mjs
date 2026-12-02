@@ -19,7 +19,6 @@ const { projects, projectGroups } = await import(projectModuleUrl);
 
 const expectedPublicRepos = [
   "bozorcha",
-  "nektome-tj",
   "Scancam",
   "Veyrost",
   "Khayom1",
@@ -33,14 +32,11 @@ const expectedPublicRepos = [
   "VEYROST-DEVKIT",
   "Chashma",
   "PixelForge",
-  "VEYROST-Winter-Live",
   "Aura",
   "Miss-Minutes-Assistant",
   "MiniCPM",
   "SHAHRVAND",
-  "COC-AI-Agent",
   "tokencage",
-  "Testgame",
   "Gimi",
   "MD3-Agent",
   "OpenPhoneUse",
@@ -70,9 +66,9 @@ test("portfolio inventory matches the current GitHub account snapshot", () => {
   const publicProjects = projects.filter((project) => project.visibility !== "private");
   const privateProjects = projects.filter((project) => project.visibility === "private");
 
-  assert.equal(publicProjects.length, 27);
+  assert.equal(publicProjects.length, 23);
   assert.equal(privateProjects.length, 1);
-  assert.equal(projects.length, 28);
+  assert.equal(projects.length, 24);
   assert.deepEqual(
     publicProjects.map((project) => project.repo).sort(),
     [...expectedPublicRepos].sort()
@@ -128,16 +124,16 @@ test("portfolio counts and labels agree across localized pages", async () => {
     read("README-SPATIAL-ENGINE.md")
   ]);
 
-  assert.match(home, /27 public repositories/);
+  assert.match(home, /23 public repositories/);
   assert.match(home, /VERIFIED DIRECTORY/);
-  assert.match(home, /1 Dec 2026/);
-  assert.match(projectsPage, /27 public repositories/);
-  assert.match(projectsPage, /27 PUBLIC \+ 1 PRIVATE/);
-  assert.ok(spatialReadme.includes("- `projects.html` — 27 public repositories plus one restricted private-project record"), "Spatial engine README inventory count must match the public project directory");
-  assert.match(workspace, /10 REPOSITORIES/);
+  assert.match(home, /2 Dec 2026/);
+  assert.match(projectsPage, /23 public repositories/);
+  assert.match(projectsPage, /23 PUBLIC \+ 1 PRIVATE/);
+  assert.ok(spatialReadme.includes("- `projects.html` — 23 public repositories plus one restricted private-project record"), "Spatial engine README inventory count must match the public project directory");
+  assert.match(workspace, /9 REPOSITORIES/);
   assert.match(workspace, /1 REPOSITORY/);
-  assert.match(translations, /A verified inventory snapshot of 27 public repositories/);
-  assert.doesNotMatch(translations, /A live inventory snapshot of 27 public repositories/);
+  assert.match(translations, /A verified inventory snapshot of 23 public repositories/);
+  assert.doesNotMatch(translations, /A live inventory snapshot of 23 public repositories/);
   assert.doesNotMatch(translations, /19 public repositories|19 PUBLIC \+ 1 PRIVATE/i);
 });
 
@@ -208,4 +204,16 @@ test("layout storage fails closed when browser storage is unavailable", () => {
   };
 
   assert.equal(saveLayout(storage, [layoutItem("workspace-module", "10px 20px")]), false);
+});
+
+
+test("workspace category summaries match the currently accessible repository inventory", async () => {
+  const workspace = await read("studio.html");
+  assert.match(workspace, /SkillGuard, Scancam, AURA, Miss Minutes and Android assistant projects\\./);
+  assert.match(workspace, /9 REPOSITORIES/);
+  assert.match(workspace, /WAYLINE RADIO, VEYROST Core, developer profile and SHAHRVAND\\./);
+  assert.match(workspace, /4 REPOSITORIES/);
+  assert.match(workspace, /Chashma, MiniCPM and the is-a\\.dev registry contribution\\./);
+  assert.match(workspace, /3 REPOSITORIES/);
+  assert.doesNotMatch(workspace, /COC AI Agent|VEYROST Winter Live|NektoMe TJ|Testgame/);
 });
