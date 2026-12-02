@@ -51,6 +51,9 @@ jobs:
       - name: Audit local HTML, CSS and fragment references
         run: node scripts/site-integrity.mjs
 
+      - name: Verify Supabase release contract
+        run: node scripts/supabase-release-check.mjs
+
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
