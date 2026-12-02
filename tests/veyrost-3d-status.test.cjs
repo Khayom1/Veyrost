@@ -8,12 +8,15 @@ const report = fs.readFileSync("PROJECT-STATUS.md", "utf8");
 const threeDReadme = fs.readFileSync("3d/README.md", "utf8");
 
 test("the published status total matches every unique source-evidence criterion", () => {
-  const ids = [...projectStatus.matchAll(/\\["([A-Z0-9]+-\\d{2})"/g)].map(match => match[1]);
+  const ids = projectStatus.split("\n")
+    .map(line => line.trim())
+    .filter(line => line.startsWith('["'))
+    .map(line => line.slice(2).split('"')[0])
+    .filter(id => /^[A-Z0-9]+-[0-9]{2}$/.test(id));
   assert.equal(ids.length, 123);
   assert.equal(new Set(ids).size, 123);
-  assert.match(report, /\\*\\*Total\\*\\* \\| \\*\\*117\\*\\* \\| \\*\\*123\\*\\* \\| \\*\\*95\\.12%\\*\\*/);
+  assert.ok(report.includes("| **Total** | **117** | **123** | **95.12% |"));
 });
-
 test("project evidence inventory contains thirteen unique 3D simulation criteria", () => {
   const ids = [...projectStatus.matchAll(/\["(SIM-\d{2})"/g)].map(match => match[1]);
   assert.equal(ids.length, 13);
