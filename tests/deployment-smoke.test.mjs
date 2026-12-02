@@ -7,7 +7,7 @@ import {
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
-const page = (body) => `<!doctype html><html lang="en"><head></head><body>${body}</body></html>`;
+const page = (body, doctype = "<!doctype html>") => `${doctype}<html lang="en"><head></head><body>${body}</body></html>`;
 const response = (url, body, status = 200, contentType = "text/html; charset=utf-8") => ({
   ok: status >= 200 && status < 300,
   status,
@@ -50,7 +50,7 @@ test("spatial route exposes device diagnostics and its manual check control", ()
 
 test("localized founder profiles retain canonical and reciprocal language links", () => {
   for (const route of ["/person.html", "/person-ru.html"]) {
-    const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="x-default"`);
+    const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="x-default"`, "<!DOCTYPE html>");
     assert.equal(validatePublishedPage(`https://veyrost.is-a.dev${route}`, html, counts).length, 7);
   }
 });
