@@ -28,8 +28,9 @@ function createClientHarness(expiresIn = 3600) {
       if (body.action === "sign_in") {
         if (failNextSignIn) { failNextSignIn = false; return Response.json({error:"invalid credentials"},{status:401}); }
         signInCount += 1;
+        const requestNumber=signInCount;
         if (signInGate) { const gate=signInGate; signInGate=null; await gate; }
-        return Response.json({access_token:signInCount===1?"user.jwt":`user-${signInCount}.jwt`,refresh_token:`refresh-${signInCount}`,expires_in:expiresIn,publishable_key:PUBLIC_KEY});
+        return Response.json({access_token:requestNumber===1?"user.jwt":`user-${requestNumber}.jwt`,refresh_token:`refresh-${requestNumber}`,expires_in:expiresIn,publishable_key:PUBLIC_KEY});
       }
       if (body.action === "refresh") {
         refreshCount += 1;
