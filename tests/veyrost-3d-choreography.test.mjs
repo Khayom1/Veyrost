@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SEQUENCE_DURATION, wireProgress } from "../3d/src/sequence-contract.mjs";
+import { SEQUENCE_DURATION, WIRE_CONNECTIONS, wireProgress } from "../3d/src/sequence-contract.mjs";
 import { getDialogueCue } from "../3d/src/dialogue.mjs";
 
 const scene = fs.readFileSync("3d/src/scene.js", "utf8");
@@ -33,12 +33,13 @@ test("both rigged robots hold the same moving MENU control during the tug-of-war
 
 test("the seven cable connectors remain independently timed after the handoff", () => {
   assert.equal(SEQUENCE_DURATION, 46);
-  for (let index = 0; index < 7; index += 1) {
-    const start = 14 + index * 1.8;
-    assert.equal(wireProgress(start, index), 0);
-    assert.equal(wireProgress(start + 1.1, index), 1);
+  assert.equal(WIRE_CONNECTIONS.length, 7);
+  for (const wire of WIRE_CONNECTIONS) {
+    assert.equal(wireProgress(wire.start, wire.index), 0);
+    assert.equal(wireProgress(wire.start + wire.duration, wire.index), 1);
   }
-  assert.match(scene, /const startTime=14\+i\*1\.8/);
+  assert.match(scene, /const wire=WIRE_CONNECTIONS\[i\]/);
+  assert.match(scene, /for\(const wire of WIRE_CONNECTIONS\)/);
 });
 
 test("service-scene asset loading can target the shared 3D asset directory without a DOM notice", () => {
