@@ -9,6 +9,24 @@ const dictionaries = new Function(source.replace(
   "return { en, ru, tj };"
 ))();
 const pages = ["index.html","projects.html","company.html","contact.html","research.html","studio.html","engineering-status.html"];
+test("shared localization module exports all three dictionaries and the homepage Principles copy", () => {
+  assert.ok(source.trim().length > 0, "shared localization module must not be empty");
+  assert.ok(source.includes("export const dictionaries = { en, ru, tj };"), "shared localization module must expose its named dictionary export");
+  assert.ok(dictionaries && typeof dictionaries === "object", "shared localization dictionaries must load");
+  for (const locale of ["en", "ru", "tj"]) {
+    assert.ok(dictionaries[locale] && typeof dictionaries[locale] === "object", locale + " dictionary must be present");
+  }
+  for (const key of [
+    "04 / PRINCIPLES",
+    "Short operating principles that guide product decisions across the VEYROST ecosystem.",
+    "VIEW ALL ENGINEERING PRINCIPLES ↗"
+  ]) {
+    assert.ok(Object.hasOwn(dictionaries.ru, key), "missing Russian homepage Principles translation: " + key);
+    assert.ok(Object.hasOwn(dictionaries.tj, key), "missing Tajik homepage Principles translation: " + key);
+  }
+});
+
+
 const ignored = new Set(["VEYROST","EN","RU","TJ","01","02","03","04","05","06","07","19","TG","GH","AI","CV","NET","QA","DATA","LAB","V","node scripts/project-status.mjs"]);
 const projectDataSource = fs.readFileSync("assets/projects-data.js", "utf8");
 const { projects: projectRecords } = new Function(projectDataSource
