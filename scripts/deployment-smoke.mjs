@@ -540,6 +540,78 @@ export async function checkPublishedRoute(url, {
   throw new Error(`${url} failed after ${attempts} attempts: ${lastError?.message || "unknown error"}`);
 }
 
+
+export async function checkPublishedNotFoundPage({
+  baseUrl = process.env.SITE_BASE_URL || "https://veyrost.is-a.dev",
+  fetchImpl = fetch,
+  probePath = "/__veyrost_404_probe__",
+  attempts = 5,
+  delayMs = 5000,
+  wait = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms))
+} = {}) {
+  if (typeof probePath !== "string" || !probePath.startsWith("/") || probePath.startsWith("//")) {
+    throw new TypeError("Not-found probe path must be a same-origin absolute path");
+  }
+  const requestedUrl = new URL(probePath, baseUrl);
+  const expectedOrigin = new URL(baseUrl).origin;
+  if (requestedUrl.origin !== expectedOrigin || requestedUrl.pathname !== probePath) {
+    throw new Error("Not-found probe must remain on the canonical site origin and path");
+  }
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const response = await fetchImpl(requestedUrl.toString(), {
+        method: "GET",
+        redirect: "follow",
+        headers: { accept: "text/html", "cache-control": "no-cache", pragma: "no-cache" },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (response.status !== 404) throw new Error("Expected HTTP 404, received " + response.status);
+      const contentType = response.headers?.get?.("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("text/html")) {
+        throw new Error("Unexpected 404 content type: " + (contentType || "missing"));
+      }
+      const html = await response.text();
+      const finalUrl = response.url || requestedUrl.toString();
+      const resolvedUrl = new URL(finalUrl);
+      if (resolvedUrl.origin !== expectedOrigin || resolvedUrl.username || resolvedUrl.password) {
+        throw new Error("Unexpected 404 redirect origin: " + resolvedUrl.origin);
+      }
+      if (![probePath, "/404.html"].includes(resolvedUrl.pathname)) {
+        throw new Error("Unexpected 404 redirect path: " + resolvedUrl.pathname);
+      }
+      const markers = [
+        "<!doctype html>",
+        '<meta name="robots" content="noindex, nofollow">',
+        'id="main"',
+        "data-locale-text",
+        'data-lang="en"',
+        'data-lang="ru"',
+        'data-lang="tj"',
+        "assets/veyrost-404.css",
+        "assets/veyrost-404.mjs",
+        'href="/projects.html"',
+        'href="/request-help.html"',
+        'href="/contact.html"',
+        "THIS ROUTE DOESN'T EXIST.",
+        "ЭТОЙ СТРАНИЦЫ НЕТ.",
+        "ИН САҲИФА ВУҶУД НАДОРАД."
+      ];
+      for (const marker of markers) {
+        if (!html.includes(marker)) throw new Error("404 page is missing required marker " + marker);
+      }
+      if (/<link\b[^>]*rel=["']canonical["']/i.test(html)) {
+        throw new Error("404 page must not publish a canonical URL");
+      }
+      return { path: probePath, status: 404, finalUrl, checks: markers };
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts) await wait(delayMs);
+    }
+  }
+  throw new Error("Custom 404 verification failed after " + attempts + " attempts: " + (lastError?.message || "unknown error"));
+}
+
 async function loadInventory() {
   const sourcePath = new URL("../assets/projects-data.js", import.meta.url);
   const source = await readFile(sourcePath, "utf8");
@@ -594,7 +666,10 @@ export async function verifySite({
         checkPublishedRobots({ baseUrl, fetchImpl })
       ])
     : Promise.resolve(null);
-  const [results, seo] = await Promise.all([routeResults, seoResults]);
+  const notFoundResult = checkPublishedNotFoundPage({
+    baseUrl, fetchImpl, attempts, delayMs, ...(wait ? { wait } : {})
+  });
+  const [results, seo, notFound] = await Promise.all([routeResults, seoResults, notFoundResult]);
 
   if (seo) {
     console.log("PASS sitemap.xml · " + seo[0].count + " canonical locations · " + seo[0].checkedPages + " published HTML pages checked");
@@ -603,6 +678,7 @@ export async function verifySite({
   for (const result of results) {
     console.log("PASS " + result.path + " · HTTP " + result.status + " · " + result.checks.length + " assertions · " + result.assets.length + " first-party assets");
   }
+  console.log("PASS custom 404 · HTTP " + notFound.status + " · " + notFound.checks.length + " assertions · noindex + EN/RU/TJ navigation");
   console.log(`PASS ${results.length} public routes · ${counts.publicCount} public + ${counts.privateCount} private inventory records`);
   return results;
 }

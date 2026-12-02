@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   checkPublishedRoute,
+  checkPublishedNotFoundPage,
   getInventoryCounts,
   validatePublishedPage,
   verifySite,
@@ -20,6 +21,14 @@ const corporateHead = (assets = defaultCorporateAssets) => '<title>Test</title><
 const corporateControls = '<button id="menu-toggle"></button><nav id="mobile-nav"></nav><div class="language-switch" role="group" aria-label="Interface language"><button data-lang="en" class="active" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button></div>';
 const page = (body, doctype = "<!doctype html>", assets = defaultCorporateAssets) => doctype + '<html lang="en"><head>' + corporateHead(assets) + '</head><body>' + corporateControls + body + '</body></html>';
 const supportCta = '<a class="community-request-link" data-community-request-link href="https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md" target="_blank" rel="noopener noreferrer"><span>PROJECT SUPPORT</span> ↗</a>';
+const notFoundHtml = [
+  '<!doctype html><html lang="en"><head><meta name="robots" content="noindex, nofollow">',
+  '<link rel="stylesheet" href="/assets/veyrost-404.css"><script type="module" src="/assets/veyrost-404.mjs"></script></head>',
+  '<body><main id="main"><div data-locale-text data-en="ERROR / 404" data-ru="ОШИБКА / 404" data-tj="ХАТО / 404">ERROR / 404</div>',
+  '<h1 data-locale-text data-en="THIS ROUTE DOESN\'T EXIST." data-ru="ЭТОЙ СТРАНИЦЫ НЕТ." data-tj="ИН САҲИФА ВУҶУД НАДОРАД.">THIS ROUTE DOESN\'T EXIST.</h1>',
+  '<button data-lang="en" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button>',
+  '<a href="/">Home</a><a href="/projects.html">Projects</a><a href="/contact.html">Contact</a><a href="/request-help.html">Help</a></main></body></html>'
+].join("");
 const researchPage = (route, lang, heading) => page([
   '<main>' + heading + '</main>',
   'rel="canonical" href="https://veyrost.is-a.dev' + route + '"',
@@ -411,6 +420,37 @@ test("studio smoke check requires the reduced-motion preference control", () => 
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/studio.html", html, counts).length, 16);
 });
 
+
+test("custom not-found verification requires HTTP 404 and the localized noindex page", async () => {
+  const result = await checkPublishedNotFoundPage({
+    attempts: 1,
+    fetchImpl: async url => response(url, notFoundHtml, 404)
+  });
+  assert.equal(result.status, 404);
+  assert.ok(result.checks.includes('data-lang="tj"'));
+  assert.ok(result.checks.includes("THIS ROUTE DOESN'T EXIST."));
+});
+
+test("custom not-found verification rejects a soft 404 served with HTTP 200", async () => {
+  await assert.rejects(checkPublishedNotFoundPage({
+    attempts: 1,
+    fetchImpl: async url => response(url, notFoundHtml, 200)
+  }), /Expected HTTP 404, received 200/);
+});
+
+test("custom not-found verification rejects missing Tajik copy and canonical leakage", async () => {
+  const missingLocale = notFoundHtml.replaceAll("ИН САҲИФА ВУҶУД НАДОРАД.", "");
+  await assert.rejects(checkPublishedNotFoundPage({
+    attempts: 1,
+    fetchImpl: async url => response(url, missingLocale, 404)
+  }), /ИН САҲИФА ВУҶУД НАДОРАД/);
+  const canonical = notFoundHtml.replace("</head>", '<link rel="canonical" href="https://veyrost.is-a.dev/"></head>');
+  await assert.rejects(checkPublishedNotFoundPage({
+    attempts: 1,
+    fetchImpl: async url => response(url, canonical, 404)
+  }), /must not publish a canonical URL/);
+});
+
 test("full deployment verification covers every corporate page and the spatial experiences", async () => {
   const routes = {
     "/": "23 public repositories VERIFIED DIRECTORY " + supportCta,
@@ -441,6 +481,7 @@ test("full deployment verification covers every corporate page and the spatial e
     verifySeo: false,
     fetchImpl: async (url) => {
       const path = new URL(url).pathname;
+      if (path === "/__veyrost_404_probe__") return response(url, notFoundHtml, 404);
       const research = {
         "/research.html": researchPage("/research.html", "en", "UNDERSTAND."),
         "/research-ru.html": researchPage("/research-ru.html", "ru", "ИЗУЧАТЬ."),

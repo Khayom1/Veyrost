@@ -1,0 +1,155 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { bindNotFoundPage, normalizeNotFoundLocale } from "../assets/veyrost-404.mjs";
+
+function fakeElement(dataset = {}) {
+  const attributes = new Map();
+  const listeners = new Map();
+  const classes = new Set();
+  return {
+    dataset,
+    textContent: "",
+    content: "",
+    disabled: true,
+    attributes,
+    classList: {
+      toggle(name, enabled) {
+        if (enabled) classes.add(name);
+        else classes.delete(name);
+      },
+      contains(name) { return classes.has(name); }
+    },
+    setAttribute(name, value) { attributes.set(name, String(value)); },
+    addEventListener(name, callback) { listeners.set(name, callback); },
+    trigger(name) { listeners.get(name)?.(); },
+    getAttribute(name) { return attributes.get(name); }
+  };
+}
+
+function fakeDocument() {
+  const text = [fakeElement({ en: "ERROR / 404", ru: "ОШИБКА / 404", tj: "ХАТО / 404" })];
+  const aria = [fakeElement({
+    ariaEn: "VEYROST home",
+    ariaRu: "Главная VEYROST",
+    ariaTj: "Саҳифаи асосии VEYROST"
+  })];
+  const hrefs = [fakeElement({
+    hrefEn: "/research.html",
+    hrefRu: "/research-ru.html",
+    hrefTj: "/research-tg.html"
+  })];
+  const buttons = ["en", "ru", "tj"].map(lang => fakeElement({ lang }));
+  const group = fakeElement();
+  const description = fakeElement({
+    descriptionEn: "Page not found on VEYROST.",
+    descriptionRu: "Страница VEYROST не найдена.",
+    descriptionTj: "Саҳифаи VEYROST ёфт нашуд."
+  });
+  const documentRef = {
+    documentElement: { lang: "" },
+    title: "",
+    querySelectorAll(selector) {
+      if (selector === "[data-locale-text]") return text;
+      if (selector === "[data-locale-aria]") return aria;
+      if (selector === "[data-locale-href]") return hrefs;
+      if (selector === "[data-lang]") return buttons;
+      return [];
+    },
+    querySelector(selector) {
+      if (selector === "[data-language-group]") return group;
+      if (selector === 'meta[name="description"]') return description;
+      return null;
+    }
+  };
+  return { documentRef, text, aria, hrefs, buttons, group, description };
+}
+
+test("not-found locale normalization accepts the site's Tajik code and falls back safely", () => {
+  assert.equal(normalizeNotFoundLocale("en"), "en");
+  assert.equal(normalizeNotFoundLocale("ru"), "ru");
+  assert.equal(normalizeNotFoundLocale("tj"), "tj");
+  assert.equal(normalizeNotFoundLocale("tg"), "tj");
+  assert.equal(normalizeNotFoundLocale("fr"), "en");
+  assert.equal(normalizeNotFoundLocale(null), "en");
+});
+
+test("saved locale initializes localized copy, document language, route and accessible state", () => {
+  const fake = fakeDocument();
+  const values = new Map([["veyrost-language", "tj"]]);
+  const storage = {
+    getItem(key) { return values.get(key); },
+    setItem(key, value) { values.set(key, value); }
+  };
+  const controller = bindNotFoundPage({ documentRef: fake.documentRef, storage });
+  assert.equal(controller.locale, "tj");
+  assert.equal(fake.documentRef.documentElement.lang, "tg");
+  assert.equal(fake.documentRef.title, "Саҳифа ёфт нашуд · VEYROST");
+  assert.equal(fake.text[0].textContent, "ХАТО / 404");
+  assert.equal(fake.aria[0].getAttribute("aria-label"), "Саҳифаи асосии VEYROST");
+  assert.equal(fake.hrefs[0].getAttribute("href"), "/research-tg.html");
+  assert.equal(fake.group.getAttribute("aria-label"), "Забони интерфейс");
+  assert.equal(fake.description.content, "Саҳифаи VEYROST ёфт нашуд.");
+  assert.equal(fake.buttons[2].getAttribute("aria-pressed"), "true");
+  assert.equal(fake.buttons[0].getAttribute("aria-pressed"), "false");
+  assert.equal(fake.buttons[2].disabled, false);
+});
+
+test("language buttons update copy, localized route mapping and saved preference", () => {
+  const fake = fakeDocument();
+  const values = new Map();
+  const storage = {
+    getItem(key) { return values.get(key) || null; },
+    setItem(key, value) { values.set(key, value); }
+  };
+  const controller = bindNotFoundPage({ documentRef: fake.documentRef, storage });
+  fake.buttons[1].trigger("click");
+  assert.equal(controller.locale, "ru");
+  assert.equal(fake.documentRef.documentElement.lang, "ru");
+  assert.equal(fake.documentRef.title, "Страница не найдена · VEYROST");
+  assert.equal(fake.text[0].textContent, "ОШИБКА / 404");
+  assert.equal(fake.hrefs[0].getAttribute("href"), "/research-ru.html");
+  assert.equal(fake.buttons[1].getAttribute("aria-pressed"), "true");
+  assert.equal(fake.buttons[0].classList.contains("active"), false);
+  assert.equal(values.get("veyrost-language"), "ru");
+});
+
+test("storage denial does not prevent the not-found page from initializing or switching", () => {
+  const fake = fakeDocument();
+  const storage = {
+    getItem() { throw new Error("storage denied"); },
+    setItem() { throw new Error("storage denied"); }
+  };
+  const controller = bindNotFoundPage({ documentRef: fake.documentRef, storage });
+  assert.equal(controller.locale, "en");
+  assert.doesNotThrow(() => fake.buttons[2].trigger("click"));
+  assert.equal(controller.locale, "tj");
+  assert.equal(fake.documentRef.documentElement.lang, "tg");
+});
+
+test("not-found binding safely handles an unavailable document", () => {
+  const controller = bindNotFoundPage({ documentRef: null, storage: null });
+  assert.equal(controller.locale, "en");
+  assert.equal(controller.apply("ru"), "en");
+});
+
+test("404 page is localized, root-safe, noindex and excluded from the sitemap", async () => {
+  const html = await readFile(new URL("../404.html", import.meta.url), "utf8");
+  const sitemap = await readFile(new URL("../sitemap.xml", import.meta.url), "utf8");
+  assert.match(html, /^<!doctype html>/i);
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(html, /href="\/assets\/veyrost-404\.css"/);
+  assert.match(html, /src="\/assets\/veyrost-404\.mjs"/);
+  assert.match(html, /id="main"/);
+  for (const locale of ["en", "ru", "tj"]) assert.match(html, new RegExp('data-lang="' + locale + '"'));
+  assert.match(html, /data-en="THIS ROUTE DOESN'T EXIST\."/);
+  assert.match(html, /data-ru="ЭТОЙ СТРАНИЦЫ НЕТ\."/);
+  assert.match(html, /data-tj="ИН САҲИФА ВУҶУД НАДОРАД\."/);
+  assert.match(html, /data-href-ru="\/research-ru\.html"/);
+  assert.match(html, /data-href-tj="\/request-help-tg\.html"/);
+  for (const path of ["/", "/projects.html", "/contact.html", "/request-help.html", "/engineering-status.html", "/3d/"]) {
+    assert.ok(html.includes('href="' + path + '"'), "missing destination " + path);
+  }
+  assert.doesNotMatch(sitemap, /404\.html|__veyrost_404_probe__/);
+});
