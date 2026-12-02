@@ -31,3 +31,17 @@ Deno.test("invalid UTF-8 auth bodies fail closed",async()=>{
   const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:new Uint8Array([0xc3,0x28])}));
   assertEquals(r.status,400);
 });
+
+Deno.test("auth limiter prefers the edge-provided client IP over spoofed forwarded values",async()=>{
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({access_token:"x"})});
+  const make=(spoof:string)=>new Request("https://edge.test",{method:"POST",headers:{"cf-connecting-ip":"203.0.113.9","x-forwarded-for":spoof,"apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})});
+  for(let i=0;i<8;i++)assertEquals((await h(make("198.51.100."+i))).status,200);
+  assertEquals((await h(make("192.0.2.99"))).status,429);
+});
+
+Deno.test("auth limiter uses the rightmost forwarded address when no edge client IP is supplied",async()=>{
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({access_token:"x"})});
+  const make=(spoof:string)=>new Request("https://edge.test",{method:"POST",headers:{"x-forwarded-for":spoof+", 203.0.113.10","apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})});
+  for(let i=0;i<8;i++)assertEquals((await h(make("198.51.100."+i))).status,200);
+  assertEquals((await h(make("192.0.2.99"))).status,429);
+});

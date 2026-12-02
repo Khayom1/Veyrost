@@ -20,7 +20,8 @@ export function createAuthHandler(options:Options){
     if(ch["access-control-allow-origin"]==="null")return json({error:"origin_not_allowed"},403,ch);
     if(req.method==="OPTIONS")return new Response("ok",{status:200,headers:ch});
     if(req.method!=="POST")return json({error:"method_not_allowed"},405,ch);
-    const ip=(req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim().slice(0,80);
+    const forwarded=req.headers.get("x-forwarded-for")||"";
+    const ip=(req.headers.get("cf-connecting-ip")||forwarded.split(",").pop()||"unknown").trim().slice(0,80)||"unknown";
     const rate=limiter.consume(ip,now(),8);
     if(rate==="limited")return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
     if(rate==="capacity")return json({error:"rate_limit_capacity_reached"},503,{...ch,"retry-after":"60"});
