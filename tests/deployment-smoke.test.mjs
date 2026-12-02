@@ -72,7 +72,7 @@ test("project directory smoke check rejects the obsolete shared cache keys", () 
   const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards);
   assert.throws(
     () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
-    /missing expected marker "assets\\/veyrost-corporate\\.css\\?v=20261202-project-compare1"/
+    (error) => error.message.includes('missing expected marker "assets/veyrost-corporate.css?v=20261202-project-compare1"')
   );
 });
 
