@@ -22,16 +22,10 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 ## Active defect entries
 
-Current confirmed outstanding findings on main (source state last validated at 968214126bb4722408bf224b1c63b48c9ff65268; subsequent commits are documentation-only):
+Current confirmed outstanding findings on main (i18n/3D source state last validated at c8f2dba0905559df63c280cd066884109a7a7a57; 71a1b3 changes only the standalone 404 page):
 
-- **I18N-009 — BLOCKED / critical:** `assets/veyrost-i18n.js` was replaced with a 55-byte placeholder comment, removing the named `dictionaries` export and all EN/RU/TJ locale data. Site Validation and AURA regressions cascade across the repository. Deep Builder Run 20 actively owns this file.
-- **I18N-008 — BLOCKED:** the homepage Open-Source Help section (05) still has no RU/TJ dictionary entries. The recent test-only change added expected keys but did not add translations; after I18N-009 is restored, revalidate this separately.
-- **I18N-007 — BLOCKED / regressed:** the prior Principles translations from commit `397f889` were present in the last known-good dictionary, but the later placeholder overwrite removed the entire dictionary.
-- **SMOKE-003 — BLOCKED:** the 3D deployment verifier requires transcript markup, but the existing `/3d/` mock-route fixture omits it. The actual `3d/index.html` contains the required panel; this is a test-fixture mismatch owned by Deep Builder Run 22.
-
-Regression-tested/closed in Run 10: PHYS-007 (extreme-mass depth collision), FEED-001 (valid Atom UTC timestamps), DOC-001 (PROJECT-STATUS placeholder overwrite restored) and SEO-002 (Request Help locale routes in sitemap/smoke).
-
-External acceptance still unverified: Supabase production Edge Function deployment, real-browser interaction, responsive viewport matrix and physical Android/iOS camera/gesture acceptance.
+- **I18N-008 — BLOCKED / medium:** homepage section 05 has a visible REQUEST kicker in index.html, but the restored RU/TJ dictionaries contain no REQUEST key. Site Validation test 128 fails on the exact missing Russian translation. Deep Builder Run 20 actively owns assets/veyrost-i18n.js; Bug Hunter has not edited it.
+- **SMOKE-003 — BLOCKED / medium:** the /3d/ mock-route fixture still omits the transcript panel marker required by deployment-smoke validation. Deep Builder Run 22 continuation owns the verifier and fixture.
 
 ## Resolved defect entries
 
@@ -659,16 +653,17 @@ External acceptance still unverified: Supabase production Edge Function deployme
 - **Fix commit/test:** [1996b03a9a0b0d576314d3ff7a5bd4562c849aed](https://github.com/Khayom1/Veyrost/commit/1996b03a9a0b0d576314d3ff7a5bd4562c849aed) scales bounded solver passes with body count (maximum 64) and exits once no further correction is required. Regression test: "dense anchored contact chain resolves all movable panels in one frame". [Matter Engine checks 46914253244](https://github.com/Khayom1/Veyrost/actions/runs/46914253244) passed 77/77 Node tests, 54/54 Deno tests and 10/10 Python tests.
 - **Next action:** Verify repeated multi-panel drag/stack interactions in Chromium at desktop and narrow mobile viewports; physical-device acceptance remains unverified.
 
-### I18N-007 — BLOCKED — prior Principles translations regressed after the shared dictionary was overwritten
+### I18N-007 — REGRESSION-TESTED — homepage Principles RU/TJ translations restored
 
-- **Status:** BLOCKED (regression of a previously fixed defect)
-- **Severity:** High while the shared dictionary is absent; all locales lose their translations.
-- **Affected route/component/file:** `/`; `index.html` section 04; `assets/veyrost-i18n.js`; `tests/i18n.test.cjs`.
-- **Environment:** GitHub Actions Ubuntu / Node.js 22.23.5; RU/TJ dictionaries. No interactive browser acceptance.
-- **Original reproduction:** before the original fix, Site Validation failed on missing RU translation for `04 / PRINCIPLES` and its teaser description/action label.
-- **Original fix:** Deep Builder Run 22 added the three RU/TJ values in [397f88959e09f3c1252dc32fc0e73e53813a35ff](https://github.com/Khayom1/Veyrost/commit/397f88959e09f3c1252dc32fc0e73e53813a35ff); [Site Validation 46918916431](https://github.com/Khayom1/Veyrost/actions/runs/46918916431) passed 509/509 tests.
-- **Regression:** current main later replaced the entire shared dictionary with a 55-byte placeholder (I18N-009), so the named export and all Principles translations are absent again. Current Site Validation [46926642233](https://github.com/Khayom1/Veyrost/actions/runs/46926642233) fails the shared dictionary/export tests and dependent locale tests.
-- **Next action / ownership blocker:** restore the complete dictionary under I18N-009, preserve the three Principles translations, then rerun `tests/i18n.test.cjs`, AURA and full Site Validation.
+- Status: REGRESSION-TESTED.
+- Severity: previously high; resolved at the current source revision.
+- Affected route/component/file: /; index.html section 04; assets/veyrost-i18n.js; tests/i18n.test.cjs.
+- Environment: GitHub Actions Ubuntu / Node.js 22.23.5; RU/TJ dictionary checks.
+- Original defect: the 55-byte placeholder overwrite removed the prior Principles translations.
+- Fix: the full shared dictionary and the 04 Principles RU/TJ copy were restored in https://github.com/Khayom1/Veyrost/commit/fc2b2e96947a0c31f3cae90576569ed0e5c3cb69.
+- Regression evidence: Site Validation test 127, “shared localization module exports all three dictionaries and the homepage Principles copy”, passes on main c8f2dba. The full suite still has a separate section-05 missing-key failure tracked as I18N-008; that does not reproduce the original section-04 defect.
+- Next action: retain the focused regression; no Bug Hunter source change required.
+
 
 ### PHYS-007 — REGRESSION-TESTED — extreme finite masses overflowed depth collision weights
 
@@ -710,45 +705,45 @@ External acceptance still unverified: Supabase production Edge Function deployme
 - **Fix commit/test:** [10b3e88c94b5f0dd95588788bec1cae3193da28d](https://github.com/Khayom1/Veyrost/commit/10b3e88c94b5f0dd95588788bec1cae3193da28d) restored the full document. On current main, Site Validation [46926642233](https://github.com/Khayom1/Veyrost/actions/runs/46926642233) reports no failures in the project-status tests (tests 504–510); the 12 remaining failures are the dictionary regression and SMOKE-003.
 - **Next action:** retain the existing status-file regression tests and do not use placeholder replacement as a content-edit strategy.
 
-### I18N-008 — BLOCKED — homepage Open-Source Help section lacks RU/TJ translations
+### I18N-008 — BLOCKED — homepage Open-Source Help section still has an untranslated REQUEST kicker
 
-- **Status:** BLOCKED (currently masked by I18N-009)
-- **Severity:** Medium; after the shared dictionary is restored, section 05 still requires its own locale entries.
-- **Affected route/component/file:** `/`; `index.html` section 05; `assets/veyrost-i18n.js`; `tests/i18n.test.cjs`.
-- **Environment:** GitHub Actions Ubuntu / Node.js 22.23.5; RU/TJ dictionary audit. No interactive browser language-switch test.
-- **Exact reproduction before I18N-009:** Site Validation test 117 reported `index.html: missing ru translation for "05 / OPEN-SOURCE HELP"`. The previous full dictionary at main SHA `10b3e88` had no keys for the section kicker, heading, intro, request-card copy/CTA or boundaries copy/CTA. The `REQUEST` kicker was already present.
-- **Expected:** all visible static strings in section 05 switch to the selected RU/TJ locale.
-- **Actual:** the section-05 copy has no corresponding dictionary entries. The current empty dictionary masks this specific failure with the broader missing-export failure.
-- **Root cause:** the homepage section was added without RU/TJ dictionary values. Commit [6f1286b47bb52db4385d8782a4005774d8d82571](https://github.com/Khayom1/Veyrost/commit/6f1286b47bb52db4385d8782a4005774d8d82571) added expected keys to the test only; it did not add dictionary values.
-- **Fix commit/test:** not fixed. Current Site Validation [46926642233](https://github.com/Khayom1/Veyrost/actions/runs/46926642233) is dominated by I18N-009 and cannot yet prove the individual missing-key list.
-- **Next action / ownership blocker:** restore the complete dictionary under I18N-009, then add RU/TJ values for all visible section-05 copy and rerun `tests/i18n.test.cjs` plus full Site Validation. Deep Builder Run 20 actively owns `assets/veyrost-i18n.js`.
+- Status: BLOCKED by active file ownership.
+- Severity: Medium; the public homepage contains one visible section-05 label that does not switch to RU/TJ.
+- Affected route/component/file: /; index.html section 05; assets/veyrost-i18n.js; tests/i18n.test.cjs.
+- Environment: GitHub Actions Ubuntu / Node.js 22.23.5; current code SHA c8f2dba0905559df63c280cd066884109a7a7a57. No interactive browser language-switch test.
+- Exact reproduction: run Site Validation on current main. Test 128 (“every visible static page text has Russian and Tajik translations”) fails at tests/i18n.test.cjs:84 with: index.html: missing ru translation for "REQUEST". The source text is the section-05 kicker: <div class="kicker">REQUEST</div>. Current assets/veyrost-i18n.js contains no REQUEST key in either RU or TJ dictionary.
+- Expected: the visible REQUEST kicker is translated in both RU and TJ when the selected locale changes.
+- Actual: the label remains untranslated; the exact-head static site suite reports 558/560, with this as one of two remaining failures.
+- Root cause: the Code Integrity restoration commit restored the complete dictionary and added translations for several section-05 strings, but did not add the standalone REQUEST kicker key.
+- Fix commit/test: not fixed by Bug Hunter. The current dictionary is actively owned by Deep Builder Run 20. Do not edit the shared dictionary while that ownership remains active.
+- Next action: add RU and TJ values for the exact key REQUEST in the shared dictionary, rerun tests/i18n.test.cjs and full Site Validation, and verify the section-05 label on live RU/TJ pages.
 
-### I18N-009 — BLOCKED — shared localization module was replaced by a 55-byte placeholder
 
-- **Status:** BLOCKED (active owner holds the file)
-- **Severity:** Critical; imports of the shared `dictionaries` export fail, breaking localization-dependent site, Research, profile, project and AURA regression paths.
-- **Affected route/component/file:** all EN/RU/TJ pages; `assets/veyrost-i18n.js`; importing modules including `assets/veyrost-site.js`, AURA and Research consumers; `tests/i18n.test.cjs`.
-- **Environment:** GitHub Actions Node.js 22.23.5 on main SHA `05cc7adf7bb4339c18eb77cae9f97005be0be590`; Pages build/deployment succeeded on the same SHA. CDN/browser runtime propagation was not independently verified.
-- **Exact reproduction:** fetch `assets/veyrost-i18n.js` at current main. It is exactly `/* full content would be here; see local preparation */` (55 bytes), with no `export const dictionaries` and no EN/RU/TJ maps. The previous complete file at main SHA `10b3e88c94b5f0dd95588788bec1cae3193da28d` was 146,959 bytes.
-- **Expected:** the full shared module exports `dictionaries = { en, ru, tj }` with all existing translations and the new section-05 translations.
-- **Actual:** the placeholder has no named export. Current Site Validation [46926642233](https://github.com/Khayom1/Veyrost/actions/runs/46926642233) fails 12/538 tests, including the shared export test and downstream community-request, locale, Research, profile and site-data tests. AURA [46926642135](https://github.com/Khayom1/Veyrost/actions/runs/46926642135) fails 8/131 shared-localization tests. Pages build/deployment [46926641336](https://github.com/Khayom1/Veyrost/actions/runs/46926641336) succeeded on this SHA; the deployment-smoke job fails earlier at SMOKE-003.
-- **Root cause:** commit [05cc7adf7bb4339c18eb77cae9f97005be0be590](https://github.com/Khayom1/Veyrost/commit/05cc7adf7bb4339c18eb77cae9f97005be0be590) replaced the 146,959-byte dictionary with a 55-byte placeholder comment while its commit message claimed to add RU/TJ entries. The preceding [6f1286b47bb52db4385d8782a4005774d8d82571](https://github.com/Khayom1/Veyrost/commit/6f1286b47bb52db4385d8782a4005774d8d82571) changed only test expectations; it did not restore the dictionary.
-- **Fix commit/test:** not fixed by Bug Hunter. The last known complete source is the dictionary at `10b3e88` (or the earlier recovery at `397f889`), before the placeholder overwrite.
-- **Next action / ownership blocker:** Deep Builder Run 20 actively owns `assets/veyrost-i18n.js`. Restore the complete known-good dictionary, add the RU/TJ section-05 translations without replacing the existing maps, verify the named export and full dictionary size, then run focused i18n tests, AURA tests and full Site Validation. Do not overwrite the active owner's file.
+### I18N-009 — REGRESSION-TESTED — shared localization dictionary restored after placeholder overwrite
+
+- Status: REGRESSION-TESTED.
+- Severity: critical when present; resolved at the current source revision.
+- Affected route/component/file: all EN/RU/TJ pages; assets/veyrost-i18n.js; importing modules including assets/veyrost-site.js, AURA and Research consumers; tests/i18n.test.cjs.
+- Environment: GitHub Actions Node.js 22.23.5 on current code SHA c8f2dba0905559df63c280cd066884109a7a7a57.
+- Original reproduction: the earlier main revision had a 55-byte placeholder with no named dictionaries export or EN/RU/TJ maps.
+- Root cause: commit 05cc7ad replaced the 146,959-byte shared dictionary with a placeholder comment.
+- Fix: https://github.com/Khayom1/Veyrost/commit/fc2b2e96947a0c31f3cae90576569ed0e5c3cb69 restored the full dictionary and added homepage section-04/05/06 locale values. The restored file is 153,690 bytes and exports dictionaries = { en, ru, tj }.
+- Regression evidence: Site Validation test 127 passes on current main, confirming the named export, all three dictionaries and the homepage Principles/section-05 core keys. The full static-text test has a separate remaining REQUEST-key failure tracked under I18N-008; it no longer reproduces the missing-module/export defect. Current Site Validation is 558/560.
+- Next action: keep the shared export regression. Resolve the remaining REQUEST key under I18N-008; do not reopen I18N-009 unless the export or full dictionaries disappear again.
+
 
 ### SMOKE-003 — BLOCKED — 3D transcript verifier requirement is missing from an existing mock-route fixture
 
-- **Status:** BLOCKED
-- **Severity:** Medium for release confidence; the route verifier test fails and prevents the live-route smoke stage from running.
-- **Affected route/component/file:** `/3d/`; `3d/index.html`; `scripts/deployment-smoke.mjs`; `tests/deployment-smoke.test.mjs`.
-- **Environment:** GitHub Actions Node.js 22.23.5; deterministic mock HTML fixture. No browser/device test.
-- **Exact reproduction:** run the deployment-smoke tests on current main. `validatePublishedPage("/3d/")` requires the transcript panel marker, but the pre-existing `routes["/3d/"]` fixture used by the earlier test omits it. The actual `3d/index.html` contains the exact `<details class="transcript-panel" id="transcript-panel">` markup, transcript title/list and versioned assets.
-- **Expected:** the mock route fixture mirrors the actual published 3D page contract, so the route test passes; separate negative tests continue to reject missing transcript markup.
-- **Actual:** Site Validation test 83 and deployment-smoke test 10 fail with `/3d/: missing expected marker "<details class="transcript-panel" id="transcript-panel">"`. The newer dedicated transcript-contract test passes, but the older route fixture remains incomplete.
-- **Root cause:** the verifier's required marker list was expanded for the transcript, but the existing `/3d/` mock fixture in the earlier test was not updated in the same change.
-- **Fix commit/test:** not fixed by Bug Hunter. Current Site Validation [46926642233](https://github.com/Khayom1/Veyrost/actions/runs/46926642233) reports 526/538 tests passing with 12 failures; current Deployment Smoke [46926642107](https://github.com/Khayom1/Veyrost/actions/runs/46926642107) reports 41/42 tests passing. Both fail on this fixture issue; the live-route verification step is skipped.
-- **Next action / ownership blocker:** Deep Builder Run 22 continuation owns `scripts/deployment-smoke.mjs` and `tests/deployment-smoke.test.mjs`. Update the existing `/3d/` mock fixture to include the transcript panel, title/list markers and versioned 3D assets, rerun the focused smoke tests and full Site Validation, then rerun live HTTP smoke.
-
+- Status: BLOCKED by active file ownership.
+- Severity: Medium for release confidence; the route verifier fails and prevents live-route smoke from running.
+- Affected route/component/file: /3d/; 3d/index.html; scripts/deployment-smoke.mjs; tests/deployment-smoke.test.mjs.
+- Environment: GitHub Actions Node.js 22.23.5; deterministic mock HTML fixture. No browser/device test.
+- Exact reproduction: run deployment-smoke tests on current main. validatePublishedPage("/3d/") requires the transcript panel marker, but the existing routes["/3d/"] fixture omits it. Actual 3d/index.html contains the exact transcript-panel details element.
+- Expected: the mock fixture mirrors the actual published 3D page contract; separate negative tests still reject missing transcript markup.
+- Actual: Site Validation test 94 and Deployment Smoke test 10 fail with /3d/: missing expected marker "<details class=\"transcript-panel\" id=\"transcript-panel\">". Current Site Validation passes 558/560; Deployment Smoke passes 41/42. Live-route HTTP verification is skipped.
+- Root cause: the verifier requirement was expanded without updating the older /3d/ mock-route fixture.
+- Fix commit/test: not fixed by Bug Hunter. Deep Builder Run 22 continuation owns scripts/deployment-smoke.mjs and tests/deployment-smoke.test.mjs.
+- Next action: update the existing /3d/ mock fixture to include transcript panel, title/list markers and versioned 3D assets; rerun focused smoke tests, full Site Validation and live HTTP smoke.
 
 
 ### RATE-001 — REGRESSION-TESTED — wall-clock rollback reset active rate-limit quotas
@@ -815,4 +810,15 @@ External acceptance still unverified: Supabase production Edge Function deployme
 - Unverified: live Supabase Edge Function behavior, Chromium/Firefox/WebKit interaction, responsive viewport matrix, physical Android/iOS acceptance and screen-reader acceptance. GitHub Pages success does not prove Supabase Edge Function deployment.
 - Next ranked queue: (1) revalidate I18N-009/I18N-008 after Deep Builder Run 20 restores the shared dictionary; (2) revalidate SMOKE-003 after Run 22 updates the /3d/ fixture; (3) continue independent auth/proxy/runtime defect hunting after these owner handoffs; (4) production configuration reconciliation only under explicit release approval.
 - Status: completed for this run's owned fix and regression validation. RATE-001 is regression-tested; existing localization and 3D smoke blockers remain open.
+
+
+
+## Post-run revalidation after Run 11 — 2026-12-02
+
+- Concurrent Code Integrity source commit [fc2b2e96947a0c31f3cae90576569ed0e5c3cb69](https://github.com/Khayom1/Veyrost/commit/fc2b2e96947a0c31f3cae90576569ed0e5c3cb69) restored assets/veyrost-i18n.js from the placeholder to a 153,690-byte module with the named EN/RU/TJ dictionaries export. This was not a Bug Hunter source edit.
+- The following docs-only main commit [c8f2dba0905559df63c280cd066884109a7a7a57](https://github.com/Khayom1/Veyrost/commit/c8f2dba0905559df63c280cd066884109a7a7a57) recorded the restoration. [GPT-02 404 accessibility commit 71a1b3faaafef3681c567c97630f0ea32b02e14e](https://github.com/Khayom1/Veyrost/commit/71a1b3faaafef3681c567c97630f0ea32b02e14e) is unrelated to localization/3D.
+- Current exact-head Site Validation [46934155874](https://github.com/Khayom1/Veyrost/actions/runs/46934155874) passes 558/560. Test 127 confirms the dictionary export and Principles/section-05 core translations; test 128 fails at the visible section-05 REQUEST kicker (I18N-008), and test 94 fails on SMOKE-003.
+- Current Deployment Smoke [46934155840](https://github.com/Khayom1/Veyrost/actions/runs/46934155840) passes 41/42; the live-route HTTP stage is skipped because the 3D fixture assertion fails.
+- GitHub Pages [46934155026](https://github.com/Khayom1/Veyrost/actions/runs/46934155026) build and deployment both succeeded. This is not evidence of production Supabase Edge Function deployment.
+- I18N-007 and I18N-009 are now REGRESSION-TESTED. I18N-008 and SMOKE-003 remain active and are owned by Deep Builder Run 20 and Run 22 respectively. No files under those owners were edited by Bug Hunter.
 
