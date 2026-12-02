@@ -24,7 +24,7 @@ test("dialogue and spatial audio has five independently auditable source criteri
   const ids = [...projectStatus.matchAll(/\["(AUD-\d{2})"/g)].map(match => match[1]);
   assert.deepEqual(ids, ["AUD-01", "AUD-02", "AUD-03", "AUD-04", "AUD-05"]);
   assert.match(report, /Dialogue and spatial audio\s*\|\s*5\s*\|\s*5/);
-  assert.match(report, /109 \/ 127/);
+  assert.match(report, /109 \/ 122/);
   assert.match(report, /HRTF/);
   assert.match(report, /Tajik.*tg/);
 });
@@ -33,6 +33,6 @@ test("project status distinguishes route-level repair integration from same-scen
   assert.match(report, /3D Service Simulation\s*\|\s*13\s*\|\s*13/);
   assert.match(report, /Spatial Lab service bridge integration\s*\|\s*9\s*\|\s*9/);
   assert.match(report, /Same-scene Spatial Lab Service Crew\s*\|\s*0\s*\|\s*8/);
-  assert.match(report, /109 \/ 127/);
+  assert.match(report, /109 \/ 122/);
   assert.match(report, /same-origin iframe/);
 });
