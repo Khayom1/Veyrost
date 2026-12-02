@@ -90,15 +90,18 @@ test("sitemap publishes all three localized profiles with reciprocal language al
 test("profile language navigation exposes all locales and marks the current page", () => {
   for (const file of PROFILES) {
     const html = read(file);
-    const match = html.match(/<nav class="language-nav" aria-label="[^"]+">([\\s\\S]*?)<\\/nav>/);
-    assert.ok(match, file + " must expose visible language navigation");
-    const links = [...match[1].matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/g)];
+    const navStart = html.indexOf('<nav class="language-nav"');
+    assert.notEqual(navStart, -1, file + " must expose visible language navigation");
+    const navEnd = html.indexOf("</nav>", navStart);
+    assert.ok(navEnd > navStart, file + " language navigation must close");
+    const nav = html.slice(navStart, navEnd + "</nav>".length);
+    const links = nav.match(/<a[^>]*>/g) || [];
     assert.equal(links.length, 3, file + " must expose exactly three locale links");
     for (const [language, route] of [["en","person.html"],["ru","person-ru.html"],["tg","person-tg.html"]]) {
-      assert.ok(links.some(([,attrs]) => attrs.includes('href="' + route + '"') && attrs.includes('lang="' + language + '"') && attrs.includes('hreflang="' + language + '"')), file + " " + language + " navigation link");
+      assert.ok(links.some((tag) => tag.includes('href="' + route + '"') && tag.includes('lang="' + language + '"') && tag.includes('hreflang="' + language + '"')), file + " " + language + " navigation link");
     }
-    const current = links.filter(([,attrs]) => attrs.includes('aria-current="page"'));
+    const current = links.filter((tag) => tag.includes('aria-current="page"'));
     assert.equal(current.length, 1, file + " must mark exactly one current locale");
-    assert.ok(current[0][1].includes('href="' + file + '"'), file + " current locale must match its URL");
+    assert.ok(current[0].includes('href="' + file + '"'), file + " current locale must match its URL");
   }
 });

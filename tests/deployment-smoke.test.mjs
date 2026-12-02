@@ -248,6 +248,27 @@ test("sitemap requires unique canonical same-origin routes and verifies publishe
   assert.equal(checked.length, 11);
 });
 
+test("sitemap retries while a newly published locale route is still propagating", async () => {
+  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"];
+  const toXml = (items) => '<urlset>' + items.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
+  const staleXml = toXml(paths.filter(path => path !== "/person-tg.html"));
+  const currentXml = toXml(paths);
+  let calls = 0;
+  const result = await checkPublishedSitemap({
+    verifyPages: false,
+    attempts: 2,
+    delayMs: 0,
+    wait: async () => {},
+    fetchImpl: async (url) => {
+      calls += 1;
+      return response(url, calls === 1 ? staleXml : currentXml, 200, "application/xml; charset=utf-8");
+    }
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.count, 12);
+  assert.ok(result.paths.includes("/person-tg.html"));
+});
+
 test("sitemap rejects duplicate and off-origin locations", async () => {
   const duplicatePaths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/contact.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/"];
   const duplicate = '<urlset>' + duplicatePaths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';

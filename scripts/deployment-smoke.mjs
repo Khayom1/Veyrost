@@ -239,7 +239,7 @@ export async function checkPublishedAsset(url, options = {}) {
   throw new Error(url + " failed after " + attempts + " attempts: " + (lastError?.message || "unknown error"));
 }
 
-export async function checkPublishedSitemap({
+async function checkPublishedSitemapOnce({
   baseUrl = "https://veyrost.is-a.dev",
   fetchImpl = fetch,
   verifyPages = true,
@@ -291,6 +291,37 @@ export async function checkPublishedSitemap({
     ? await mapWithConcurrency(pageUrls, concurrency, (url) => checkPublishedAsset(url, { fetchImpl, attempts: 2, delayMs: 500 }))
     : [];
   return { url: sitemapUrl, count: canonical.length, paths: [...paths].sort(), checkedPages: checkedPages.length };
+}
+
+export async function checkPublishedSitemap(options = {}) {
+  const {
+    attempts = 5,
+    delayMs = 1000,
+    wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    ...onceOptions
+  } = options;
+  const maxAttempts = Math.max(1, Math.min(30, Number.isInteger(attempts) ? attempts : 5));
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await checkPublishedSitemapOnce(onceOptions);
+    } catch (error) {
+      lastError = error;
+      const message = String(error?.message || error);
+      const retryable =
+        message.includes("Sitemap is missing required routes") ||
+        message.includes("Sitemap is missing expected public route coverage") ||
+        message.includes("Sitemap returned HTTP 404") ||
+        message.includes("Sitemap returned HTTP 5") ||
+        message.includes("Sitemap has unexpected content type") ||
+        message.includes("Sitemap is missing its urlset root") ||
+        message.includes("HTTP 404") ||
+        message.includes("HTTP 5");
+      if (!retryable || attempt === maxAttempts) throw error;
+      await wait(delayMs);
+    }
+  }
+  throw lastError;
 }
 
 export async function checkPublishedRobots({
@@ -474,7 +505,7 @@ export async function verifySite({
   )));
   const seoResults = verifySeo
     ? Promise.all([
-        checkPublishedSitemap({ baseUrl, fetchImpl, verifyPages: verifySitemapPages, concurrency: assetConcurrency }),
+        checkPublishedSitemap({ baseUrl, fetchImpl, verifyPages: verifySitemapPages, concurrency: assetConcurrency, attempts, delayMs, ...(wait ? { wait } : {}) }),
         checkPublishedRobots({ baseUrl, fetchImpl })
       ])
     : Promise.resolve(null);
