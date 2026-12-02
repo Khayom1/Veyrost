@@ -50,11 +50,11 @@ function fixture() {
     "          version: 3.5.0",
     "      - env:",
     "          SUPABASE_ACCESS_TOKEN: " + "$" + "{{ secrets.SUPABASE_ACCESS_TOKEN }}",
-    "        run: supabase functions deploy veyrost-auth --project-ref \"$SUPABASE_PROJECT_REF\" --no-verify-jwt",
+    "        run: supabase functions deploy veyrost-auth --remote=\"$SUPABASE_PROJECT_REF\" --no-verify-jwt --yes",
     "      - env:",
     "          SUPABASE_ACCESS_TOKEN: " + "$" + "{{ secrets.SUPABASE_ACCESS_TOKEN }}",
-    "        run: supabase functions deploy veyrost-proxy --project-ref \"$SUPABASE_PROJECT_REF\"",
-    "      - run: supabase functions list --project-ref \"$SUPABASE_PROJECT_REF\""
+    "        run: supabase functions deploy veyrost-proxy --remote=\"$SUPABASE_PROJECT_REF\" --yes",
+    "      - run: supabase functions list --remote=\"$SUPABASE_PROJECT_REF\""
   ].join("\n"));
   put("supabase/DEPLOYMENT.md", [
     "## Required Edge Function secrets",
