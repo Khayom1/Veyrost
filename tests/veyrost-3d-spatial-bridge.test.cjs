@@ -147,3 +147,14 @@ test("the parent waits for a trusted READY handshake and bounds bootstrap waitin
   assert.match(world, /clearTimeout\(this\.serviceTimer\)/);
   assert.match(world, /if \(!session\.ready \|\| event\.data\.type !== SERVICE_BRIDGE_MESSAGES\.COMPLETE\) return/);
 });
+
+
+test("protected repair preflights every detached control before beginning the transaction", () => {
+  const repair = methodBody(world, "  repairDetachedControls() {", "  _hasDetachedProtectedControl()");
+  const preflight = repair.indexOf("records.some(record => !record.body || !record.depthBody)");
+  const begin = repair.indexOf("record.control.beginRepair()");
+  const physics = repair.indexOf("this.physics.repair(record.id)");
+  const commit = repair.indexOf("record.control.completeRepair()");
+  assert.ok(preflight >= 0 && begin > preflight && physics > begin && commit > physics);
+  assert.match(repair, /for \(const control of started\) control\.cancelRepair\(\)/);
+});

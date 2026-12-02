@@ -936,27 +936,49 @@ export class SpatialWorldController {
   }
 
   repairDetachedControls() {
-    let repaired = 0;
-    for (const [id, control] of this.protectedControls) {
-      const body = this.physics?.get(id);
-      const depthBody = this.depthPhysics?.get(id);
-      if (!body || !depthBody || !control.beginRepair()) continue;
-      body.vx = 0;
-      body.vy = 0;
-      body.dragging = false;
-      if (!this.physics.repair(id)) {
-        control.cancelRepair();
-        continue;
+    const pending = [...this.protectedControls.entries()].filter(([, control]) =>
+      control.snapshot().state === PROTECTED_CONTROL_STATES.DETACHED
+    );
+    if (!pending.length) return 0;
+    const records = pending.map(([id, control]) => ({
+      id,
+      control,
+      body: this.physics?.get(id),
+      depthBody: this.depthPhysics?.get(id)
+    }));
+    if (records.some(record => !record.body || !record.depthBody)) return 0;
+
+    const started = [];
+    for (const record of records) {
+      if (!record.control.beginRepair()) {
+        for (const control of started) control.cancelRepair();
+        return 0;
       }
-      depthBody.anchored = true;
-      depthBody.z = depthBody.initialZ;
-      depthBody.velocityZ = 0;
+      started.push(record.control);
+    }
+
+    try {
+      for (const record of records) {
+        record.body.vx = 0;
+        record.body.vy = 0;
+        record.body.dragging = false;
+        if (!this.physics.repair(record.id)) throw new Error("Protected control physics could not be restored.");
+        record.depthBody.anchored = true;
+        record.depthBody.z = record.depthBody.initialZ;
+        record.depthBody.velocityZ = 0;
+      }
+      for (const record of records) {
+        if (!record.control.completeRepair()) throw new Error("Protected control state could not be committed.");
+      }
+    } catch (error) {
+      for (const control of started) control.cancelRepair();
+      return 0;
+    }
+
+    for (const record of records) {
+      const { id, depthBody } = record;
       const depthPanel = this.panelGroups.get(id);
       if (depthPanel) depthPanel.group.userData.depth = depthBody.z;
-      if (!control.completeRepair()) {
-        control.cancelRepair();
-        continue;
-      }
       const socket = this.protectedSockets.get(id);
       if (socket) socket.visible = false;
       const panel = this.panelGroups.get(id);
@@ -964,17 +986,14 @@ export class SpatialWorldController {
         panel.group.visible = true;
         panel.group.scale.set(1, 1, 1);
       }
-      repaired += 1;
     }
     if (this.repairButton && !this._hasDetachedProtectedControl()) {
       this.repairButton.style.display = "none";
     }
-    if (repaired) {
-      this.selectedId = null;
-      this._refreshDepthControl();
-      this.saveLayout();
-    }
-    return repaired;
+    this.selectedId = null;
+    this._refreshDepthControl();
+    this.saveLayout();
+    return records.length;
   }
 
   _hasDetachedProtectedControl() {
