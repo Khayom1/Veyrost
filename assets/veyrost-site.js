@@ -210,14 +210,6 @@ function restorePositions(){
   let positions;
   try{positions=readLayout(window.localStorage)}catch(_){positions=Object.create(null)}
   movable().forEach(el=>{
-    // The primary navigation control is structural, never a user-positioned card.
-    // Ignore stale saved offsets so it cannot disappear beyond the viewport.
-    if(el.id==="menu-toggle"){
-      el.style.translate="0px 0px";
-      el.style.removeProperty("transform");
-      el.style.removeProperty("scale");
-      return;
-    }
     const {x,y}=getLayoutOffset(positions,el.dataset.layoutId);
     el.style.translate=x+"px "+y+"px";
   });
