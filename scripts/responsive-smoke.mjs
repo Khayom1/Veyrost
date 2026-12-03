@@ -76,6 +76,8 @@ try {
           const visible = (element) => {
             const style = getComputedStyle(element);
             const rect = element.getBoundingClientRect();
+            const keyboardSkipNav = element.closest(".spatial-keyboard-nav");
+            if (keyboardSkipNav && getComputedStyle(keyboardSkipNav).clipPath !== "none") return false;
             return style.display !== "none" &&
               style.visibility !== "hidden" &&
               Number(style.opacity) > 0 &&
