@@ -1,5 +1,14 @@
 # VEYROST Project Status
 
+## Site Expander — 2026-12-03 (back-to-top on projects)
+
+**Addition:** Practical back-to-top button on the projects page.
+
+The projects directory is a long page with many repository cards, search, filters and a compare feature. Added a small fixed control matching the homepage, company and research versions: appears after scrolling, smooth scroll to top, respects mobile safe-area insets. Pure client-side, no external dependencies, style-consistent. Useful for navigating the complete inventory. Fits the useful-before-impressive principle.
+
+Conservative, reversible change. No engines or other pages modified.
+
+
 ## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 2)
 
 **Inspection:** Re-reviewed main branch key files after recent Site Expander additions (index.html, company.html, research.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, PROJECT-STATUS.md, BUGS.md).
