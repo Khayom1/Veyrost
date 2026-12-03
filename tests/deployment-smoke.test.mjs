@@ -17,7 +17,7 @@ import {
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
-const defaultCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261203-interface-final1", js: "assets/veyrost-site.js?v=20261203-interface-final1" };
+const defaultCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261203-interface-final2", js: "assets/veyrost-site.js?v=20261203-interface-final2" };
 const projectCorporateAssets = defaultCorporateAssets;
 const obsoleteCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261202-project-compare1", js: "assets/veyrost-site.js?v=20261202-project-compare1" };
 const corporateHead = (assets = defaultCorporateAssets) => '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="' + assets.css + '"><script type="module" src="' + assets.js + '"></script>';
@@ -93,7 +93,7 @@ const requestHelpPage = (route, locale, lang, heading, disclaimer) => {
     '<title>Request open-source help · VEYROST</title><meta name="description" content="Request open-source help">' +
     '<link rel="canonical" href="https://veyrost.is-a.dev' + route + '">' + alternates +
     '<link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/request-help.html">' +
-    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261203-interface-final1">' +
+    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261203-interface-final2">' +
     '<link rel="stylesheet" href="assets/request-help.css"><script type="module" src="assets/request-help-locale.mjs"></script>' +
     '</head><body><header><div class="language-switch request-help-language-switch">' + navigation + '</div></header>' +
     '<main><h1>' + heading + '</h1><p>' + disclaimer + '</p>' +
@@ -170,7 +170,7 @@ test("project directory smoke check rejects the obsolete shared cache keys", () 
   const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, obsoleteCorporateAssets);
   assert.throws(
     () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
-    (error) => error.message.includes('missing expected marker "assets/veyrost-corporate.css?v=20261203-interface-final1"')
+    (error) => error.message.includes('missing expected marker "assets/veyrost-corporate.css?v=20261203-interface-final2"')
   );
 });
 
@@ -193,7 +193,7 @@ test("stale inventory snapshots fail instead of passing as a successful deployme
 test("engineering status route exposes the source-evidence summary and shared locale controls", () => {
   const html = page("ENGINEERING STATUS / TRANSPARENCY SOURCE EVIDENCE 121 of 127 criteria implemented. Audit date: 2 December 2026. Failed source criteria: 0. Pending: 6. 0/3 — planning, audit and guarded implementation agents are not yet present in the repository.");
   const checks = validatePublishedPage("https://veyrost.is-a.dev/engineering-status.html", html, counts);
-  assert.ok(checks.includes("assets/veyrost-site.js?v=20261203-interface-final1"));
+  assert.ok(checks.includes("assets/veyrost-site.js?v=20261203-interface-final2"));
 });
 
 test("spatial route exposes device diagnostics and its manual check control", () => {
@@ -368,8 +368,8 @@ test("published route verification checks its first-party CSS and JavaScript ass
   const url = "https://veyrost.is-a.dev/";
   const html = page("23 public repositories VERIFIED DIRECTORY " + supportCta);
   const types = new Map([
-    ["https://veyrost.is-a.dev/assets/veyrost-corporate.css?v=20261203-interface-final1", "text/css"],
-    ["https://veyrost.is-a.dev/assets/veyrost-site.js?v=20261203-interface-final1", "text/javascript"]
+    ["https://veyrost.is-a.dev/assets/veyrost-corporate.css?v=20261203-interface-final2", "text/css"],
+    ["https://veyrost.is-a.dev/assets/veyrost-site.js?v=20261203-interface-final2", "text/javascript"]
   ]);
   const result = await checkPublishedRoute(url, {
     counts,
