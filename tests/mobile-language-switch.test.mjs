@@ -33,71 +33,37 @@ function createParent(name, children = []) {
   return parent;
 }
 
-test("the single language selector moves into the mobile menu and returns to the header", () => {
+test("the single language selector remains in the visible header at mobile and desktop widths", () => {
   const switcher = { name: "language-switch", parentElement: null };
   const aura = { name: "aura" };
-  const edit = { name: "edit" };
-  const header = createParent("header-actions", [switcher, aura, edit]);
-  const home = { name: "home" };
-  const divider = { name: "divider" };
-  const settings = { name: "settings" };
-  const nav = createParent("mobile-nav", [home, divider, settings]);
-  nav.settingsLink = settings;
-  const listeners = new Map();
-  const media = {
-    matches: true,
-    addEventListener(type, callback) { listeners.set(type, callback); },
-    removeEventListener(type) { listeners.delete(type); }
-  };
-  const windowRef = {
-    innerWidth: 390,
-    matchMedia: () => media
-  };
-
-  const dispose = bindResponsiveLanguageSwitch({
-    switcher,
-    headerActions: header,
-    mobileNav: nav,
-    windowRef
-  });
-
-  assert.deepEqual(header.children.map(node => node.name), ["aura", "edit"]);
-  assert.deepEqual(nav.children.map(node => node.name), ["home", "divider", "language-switch", "settings"]);
-
+  const header = createParent("header-actions", [switcher, aura]);
+  const nav = createParent("mobile-nav", []);
+  const media = { matches: true, addEventListener() {}, removeEventListener() {} };
+  const windowRef = { innerWidth: 390, matchMedia: () => media };
+  const dispose = bindResponsiveLanguageSwitch({ switcher, headerActions: header, mobileNav: nav, windowRef });
+  assert.equal(switcher.parentElement, header);
+  assert.deepEqual(nav.children, []);
   media.matches = false;
-  listeners.get("change")();
-  assert.deepEqual(header.children.map(node => node.name), ["language-switch", "aura", "edit"]);
-  assert.deepEqual(nav.children.map(node => node.name), ["home", "divider", "settings"]);
-
+  assert.equal(switcher.parentElement, header);
   dispose();
-  assert.equal(listeners.size, 0);
 });
 
-test("resize fallback relocates the selector when matchMedia is unavailable", () => {
+test("resize does not relocate the language selector into the collapsed menu", () => {
   const switcher = { name: "language-switch", parentElement: null };
   const header = createParent("header-actions", [switcher]);
-  const settings = { name: "settings" };
-  const nav = createParent("mobile-nav", [settings]);
-  nav.settingsLink = settings;
+  const nav = createParent("mobile-nav", []);
   let resize;
   const windowRef = {
     innerWidth: 390,
     addEventListener(type, callback) { if (type === "resize") resize = callback; },
     removeEventListener() { resize = null; }
   };
-
-  const dispose = bindResponsiveLanguageSwitch({
-    switcher,
-    headerActions: header,
-    mobileNav: nav,
-    windowRef
-  });
-  assert.equal(switcher.parentElement, nav);
-
-  windowRef.innerWidth = 1024;
-  resize();
+  const dispose = bindResponsiveLanguageSwitch({ switcher, headerActions: header, mobileNav: nav, windowRef });
   assert.equal(switcher.parentElement, header);
-
+  windowRef.innerWidth = 1024;
+  resize?.();
+  assert.equal(switcher.parentElement, header);
+  assert.deepEqual(nav.children, []);
   dispose();
   assert.equal(resize, null);
 });
@@ -108,13 +74,13 @@ test("missing page elements are a safe no-op", () => {
   assert.doesNotThrow(dispose);
 });
 
-test("the corporate mobile menu exposes a 44px EN/RU/TJ selector", async () => {
+test("the mobile header keeps a visible, touch-friendly EN/RU/TJ selector", async () => {
   const css = await readFile(new URL("../assets/veyrost-corporate.css", import.meta.url), "utf8");
   const html = await readFile(new URL("../projects.html", import.meta.url), "utf8");
   const mobileRules = css.slice(css.indexOf("@media(max-width:760px)"));
-  assert.match(mobileRules, /#mobile-nav \.language-switch\{[^}]*display:flex!important/);
-  assert.match(mobileRules, /#mobile-nav \.language-switch button\{[^}]*min-width:44px[^}]*min-height:44px/);
-  assert.ok(mobileRules.includes("#mobile-nav.mobile-nav.open{max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px);overflow-y:auto;"), "mobile menu remains scrollable in short landscape viewports");
+  assert.match(css, /\.site-header \.header-actions \.language-switch\{display:flex!important;visibility:visible!important/);
+  assert.match(css, /\.site-header \.header-actions \.language-switch button\{min-width:32px;min-height:40px/);
+  assert.match(css, /html,body\{width:100%;max-width:100%;min-width:0;overflow-x:hidden\}/);
   assert.match(html, /class="language-switch" role="group" aria-label="Interface language"/);
   assert.deepEqual([...html.matchAll(/data-lang="(en|ru|tj)"/g)].map(match => match[1]), ["en", "ru", "tj"]);
 });
