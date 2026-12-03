@@ -411,14 +411,6 @@ menuRepairButton.addEventListener("click",async()=>{
     Object.assign(el.style,{position:"fixed",left:x+"px",top:robotStartY+"px",right:"auto",bottom:"auto",width:robotSize+"px",height:"auto",margin:"0",transform:"none",translate:"none",opacity:"0",zIndex:"2147483647",pointerEvents:"none"});
   }
   const move=(el,x,y)=>{el.style.left=x+"px";el.style.top=y+"px";};
-  let crew3D=null;
-  try{
-    const {mountTechnicianCrew3D}=await import("./technician-crew-3d.mjs?v=20261203-glb-crew2");
-    crew3D=await mountTechnicianCrew3D({overlay,vehicle,robots:[techA,techB]});
-  }catch(error){
-    // Keep the proven SVG crew as a safe fallback when WebGL or a model asset is unavailable.
-    console.warn("VEYROST 3D technician crew unavailable; using the lightweight crew fallback.",error);
-  }
   try{
     await wait(80);
     vehicle.style.left=vehicleX+"px";
@@ -530,7 +522,6 @@ menuRepairButton.addEventListener("click",async()=>{
   }catch(error){
     menu.style.visibility="";console.error("VEYROST repair animation:",error);
   }finally{
-    crew3D?.destroy();
     overlay.remove();menu.style.visibility="";menu.style.transition="";menuRepairing=false;menuRepairButton.disabled=false;menuRepairNotice.classList.remove("is-repairing");
     if(menuIsDetached())updateMenuRepairNotice();else updateMenuRepairNotice();
   }
