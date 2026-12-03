@@ -697,3 +697,12 @@ html.reduced-motion *::after {
 .language-switch[data-active-language="tj"] [data-lang]:not([data-lang="tj"]){
   color:#8792a5!important;background:transparent!important;box-shadow:none!important;
 }
+
+/* Keep the two primary header controls directly hit-testable on touch screens. */
+.site-header .header-actions #aura-toggle,
+.site-header .header-actions #layout-toggle{
+  position:relative!important;
+  z-index:1001!important;
+  pointer-events:auto!important;
+  touch-action:manipulation!important;
+}
