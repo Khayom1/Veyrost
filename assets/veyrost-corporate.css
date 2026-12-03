@@ -726,3 +726,57 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
  .site-header .header-actions .language-switch{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
  .site-header .header-actions .language-switch button{min-height:40px;touch-action:manipulation}
 }
+
+
+/* Responsive acceptance fixes: reliable touch targets and compact contact actions. */
+#copy-email{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-width:44px!important;
+  min-height:44px!important;
+  padding:6px!important;
+  touch-action:manipulation;
+}
+@media(max-width:900px){
+  .site-header .header-actions .language-switch{
+    flex:0 0 auto!important;
+    flex-shrink:0!important;
+    gap:3px!important;
+  }
+  .site-header .header-actions .language-switch button{
+    box-sizing:border-box!important;
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    flex:0 0 44px!important;
+    width:44px!important;
+    min-width:44px!important;
+    max-width:44px!important;
+    min-height:44px!important;
+    padding:8px 4px!important;
+    font-size:10px!important;
+    touch-action:manipulation!important;
+  }
+  .site-header .header-actions #aura-toggle,
+  .site-header .header-actions #layout-toggle{
+    min-height:44px!important;
+    touch-action:manipulation!important;
+  }
+}
+@media(max-width:360px){
+  .site-header .header-inner{gap:4px!important}
+  .site-header .header-actions{gap:3px!important}
+  .site-header .header-actions .language-switch button{
+    flex-basis:42px!important;
+    width:42px!important;
+    min-width:42px!important;
+    max-width:42px!important;
+  }
+}
+.project-card .tag,
+.project-meta .tag{
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
