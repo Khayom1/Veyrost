@@ -719,3 +719,10 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
 @media(max-width:380px){
  .site-header .header-actions .language-switch button{min-width:27px;min-height:38px;padding:5px 3px}
 }
+
+
+/* The language selector remains visible throughout the complete mobile breakpoint. */
+@media(max-width:760px){
+ .site-header .header-actions .language-switch{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+ .site-header .header-actions .language-switch button{min-height:40px;touch-action:manipulation}
+}
