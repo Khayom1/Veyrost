@@ -203,8 +203,11 @@
       align-items: center;
     }
 
+    .profile-image { min-width: 0; width: 100%; max-width: 320px; }
+
     .profile-image img {
       width: 100%;
+      max-width: 100%;
       display: block;
       border-radius: 16px;
       border: 1px solid #292929;
@@ -312,11 +315,17 @@
       font-size: 14px;
     }
 
-    @media (max-width: 750px) {
+    @media (max-width: 800px) {
 
       .profile {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
       }
+
+      .profile > * { min-width: 0; }
+      .profile-image { width: min(100%, 320px); min-width: 0; }
+      .profile-image img { width: 100%; max-width: 100%; height: auto; }
+      h1, .subtitle, .intro { overflow-wrap: anywhere; }
 
       .profile-image {
         max-width: 320px;
