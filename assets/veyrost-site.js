@@ -42,7 +42,7 @@ document.addEventListener("click",event=>{
   closeMobileMenu();
 });
 // Complete site localization: translate every rendered text node, not only navigation labels.
-import { dictionaries } from "./veyrost-i18n.js?v=20261202-status-i18n1";
+import { dictionaries } from "./veyrost-i18n.js?v=20261203-i18n-fix2";
 import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
 import { applyMotionPreference, waitForMotion } from "./motion-preferences.mjs?v=20261202-mobilefix1";
 
