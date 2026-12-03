@@ -1,5 +1,19 @@
 # VEYROST Project Status
 
+## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 3)
+
+**Inspection:** Re-checked main branch after latest Site Expander back-to-top on projects.html (index.html, projects.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, spatial-bootstrap.mjs, PROJECT-STATUS.md).
+
+**Findings:**
+- Engines remain correctly connected: AuraController imported and used in aura-lab.html and site AURA controls; MatterWorld available for layout/matter-lab and spatial.
+- spatial.html loads via spatial-bootstrap.mjs with fallbacks and diagnostics; no broken script links.
+- New projects.html back-to-top uses the same safe-area-aware positioning (`bottom:max(70px, env(safe-area-inset-bottom, 0px) + 16px)`) and client-side scroll logic as homepage/company/research — no mobile breakage introduced.
+- Homepage clock (date + time) and prior i18n/mobile fixes intact.
+- No critical missing calls, dead engine paths, or JS errors that stop the site or engines from running.
+- Outstanding BUGS.md items remain blocked on other owners.
+
+**Action this run:** No source changes required. Site and engines are connected and functional based on static inspection. Extra conservative given many very recent commits from other agents.
+
 ## Site Expander — 2026-12-03 (back-to-top on projects)
 
 **Addition:** Practical back-to-top button on the projects page.
