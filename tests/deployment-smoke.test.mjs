@@ -17,7 +17,7 @@ import {
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
-const defaultCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261203-interface-final2", js: "assets/veyrost-site.js?v=20261203-interface-final2" };
+const defaultCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261203-responsive-final3", js: "assets/veyrost-site.js?v=20261203-interface-final2" };
 const projectCorporateAssets = defaultCorporateAssets;
 const obsoleteCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261202-project-compare1", js: "assets/veyrost-site.js?v=20261202-project-compare1" };
 const corporateHead = (assets = defaultCorporateAssets) => '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="' + assets.css + '"><script type="module" src="' + assets.js + '"></script>';
