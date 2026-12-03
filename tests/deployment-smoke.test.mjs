@@ -203,7 +203,7 @@ test("spatial route exposes device diagnostics and its manual check control", ()
 
 test("3D service route publishes its accessible controls and return path", () => {
   const html = page(`THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" <details class="transcript-panel" id="transcript-panel"> data-i18n="transcriptTitle" id="dialogue-transcript" data-i18n-aria="transcriptLabel" ./scene.css?v=20261202-transcript1 ./src/main.js?v=20261202-transcript1 BACK TO SPATIAL LAB`);
-  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/3d/", html, counts).length, 12);
+  assert.equal(validatePublishedPage("https://veyrost.is-a.dev/3d/", html, counts).length, 17);
 });
 
 test("AURA lab is included as a published canonical prototype route", () => {
