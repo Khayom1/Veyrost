@@ -1,5 +1,19 @@
 # VEYROST Project Status
 
+## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 2)
+
+**Inspection:** Re-reviewed main branch key files after recent Site Expander additions (index.html, company.html, research.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, PROJECT-STATUS.md, BUGS.md).
+
+**Findings:**
+- Engines remain present, syntactically valid, and properly imported/wired: AuraController from aura-engine.mjs is used in aura-lab.html and site AURA toggle; MatterWorld from matter-engine.js is used in matter-lab.html and layout editor.
+- Lab pages and spatial.html correctly load their engines/scripts. No broken links from core pages.
+- Recent back-to-top buttons on company.html and research.html match the homepage implementation (safe-area aware, client-side scroll logic) and introduce no breakage.
+- Homepage clock date enhancement and prior mobile/i18n fixes remain intact.
+- No new critical missing calls, dead paths, or JS errors that prevent the site or engines from running.
+- Outstanding BUGS.md items (I18N-008, SMOKE-003) remain blocked on other owners.
+
+**Action this run:** No source changes required. Site and engines are connected and functional based on static inspection. Extra conservative given many very recent commits from other agents.
+
 ## Site Expander — 2026-12-03 (back-to-top on company & research)
 
 **Addition:** Practical back-to-top button on the company and research pages.
