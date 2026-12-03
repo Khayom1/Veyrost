@@ -607,6 +607,8 @@ document.addEventListener("pointermove",event=>moveDrag(event.clientX,event.clie
 document.addEventListener("pointerup",()=>{if(drag?.source==="pointer")finishDrag()});
 document.addEventListener("pointercancel",()=>{if(drag?.source==="pointer")finishDrag()});
 document.addEventListener("click",event=>{
+  // Functional header controls must remain interactive while layout editing is enabled.
+  if(event.target?.closest?.("#aura-toggle,#layout-toggle,.language-switch"))return;
   const menuTarget=event.target?.closest?.("#menu-toggle");
   if(menuTarget&&(menuTarget.dataset.detached==="true"||editMode)){
     event.preventDefault();event.stopImmediatePropagation();return;
@@ -656,9 +658,28 @@ if(video&&cursor&&auraButton){
     },
     onCursorMove:({x,y})=>moveDrag(x,y,"hand")
   });
-  auraButton.addEventListener("click",async()=>{
-    if(controller.active){if(drag?.source==="hand")finishDrag();await controller.stop();return}
-    try{await controller.start()}catch(error){toast(error?.message||"AURA could not start.");}
+  auraButton.addEventListener("click",async(event)=>{
+    event.preventDefault();
+    event.stopPropagation();
+    if(auraButton.disabled)return;
+    auraButton.disabled=true;
+    try{
+      if(controller.active){
+        if(drag?.source==="hand")finishDrag();
+        await controller.stop();
+      }else{
+        await controller.start();
+      }
+    }catch(error){
+      const message=error?.message||"AURA could not start.";
+      if(status){status.style.display="block";status.textContent=message;}
+      toast(message);
+      auraButton.disabled=false;
+      auraButton.setAttribute("aria-pressed","false");
+      auraButton.classList.remove("active");
+    }finally{
+      if(controller&&!controller.starting)auraButton.disabled=false;
+    }
   });
   window.addEventListener("pagehide",()=>{setEditMode(false);void controller.stop({notify:false})});
 }
