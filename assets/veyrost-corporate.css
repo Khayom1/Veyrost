@@ -626,3 +626,57 @@ html.reduced-motion *::after {
 .project-compare-remove{width:100%;margin-top:8px}
 @media(max-width:760px){.project-compare-bar{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}.project-compare-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.project-compare-actions .button,.project-compare-clear{width:100%;min-width:0;white-space:normal}.project-compare-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);padding:16px}.project-compare-columns{grid-template-columns:minmax(0,1fr)}.project-compare-column{padding:14px}}
 @media(max-width:380px){.project-compare-summary{grid-template-columns:1fr;gap:5px}.project-compare-summary small{grid-column:1}.project-compare-actions{grid-template-columns:1fr}.project-compare-header{gap:8px}}
+
+
+/* 2026-12-03: clear selected-language state and restore readable mobile hierarchy. */
+.language-switch button.active,
+.language-switch button[aria-pressed="true"]{
+  color:#fff!important;
+  background:linear-gradient(135deg,#7668d8,#3c7990)!important;
+  box-shadow:0 0 0 1px #b7adff88,0 3px 12px #0006!important;
+  font-weight:700!important;
+}
+.language-switch button:focus-visible{outline:2px solid #65dff3;outline-offset:3px}
+@media(max-width:900px){
+  .container{width:calc(100% - 36px)}
+  .page-hero{padding:48px 0 38px}
+  .hero-grid{grid-template-columns:minmax(0,1fr);gap:24px}
+  .hero-title{font-size:clamp(38px,8vw,64px);line-height:1.02}
+  .hero-copy{font-size:14px;line-height:1.7}
+  .hero-aside{width:100%;max-width:none}
+  .card-grid,.project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .section{padding:42px 0}
+  .section-head{align-items:flex-start}
+}
+@media(max-width:600px){
+  .site-header{height:auto;min-height:64px}
+  .header-inner{min-height:64px;height:auto;flex-wrap:nowrap;width:calc(100% - 20px);gap:7px}
+  .brand{min-width:30px}
+  .brand-name,.brand-sub{display:none!important}
+  .header-actions{min-width:0;gap:4px;flex:1 1 auto;justify-content:flex-end}
+  .header-actions .language-switch{display:flex!important;flex:0 0 auto}
+  .language-switch button{min-width:30px;min-height:34px;padding:6px 5px;font-size:9px}
+  .aura-btn,.edit-btn{min-height:34px;padding:5px 6px;font-size:7px;letter-spacing:0}
+  .container{width:calc(100% - 28px)}
+  .hero-title{font-size:clamp(35px,10vw,48px)}
+  .hero-actions{display:grid;grid-template-columns:1fr;gap:8px}
+  .hero-actions .button{display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center}
+  .card-grid,.project-grid,.split{grid-template-columns:minmax(0,1fr)}
+  .card{min-height:0;padding:18px}
+  .section{padding:36px 0}
+  .section-head{display:block}
+  .section-head h2{font-size:26px;line-height:1.15}
+  .section-head p{font-size:12px;line-height:1.65;margin-top:10px}
+  .feature-panel{padding:19px}
+  .feature-panel h3{font-size:19px}
+  .company-banner{padding:20px}
+  .footer-links{gap:12px}
+  .footer-bottom{font-size:9px;line-height:1.6}
+}
+@media(max-width:380px){
+  .site-header .header-inner{gap:4px;width:calc(100% - 12px)}
+  .site-header .menu-toggle{width:29px;height:29px;flex-basis:29px}
+  .site-header .brand-mark{width:27px;height:27px}
+  .language-switch button{min-width:26px;font-size:8px}
+  .aura-btn,.edit-btn{font-size:6px;padding:5px 4px}
+}
