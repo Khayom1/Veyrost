@@ -55,8 +55,8 @@ export function validatePublishedPage(url, html, counts) {
   if (corporateRoutes.has(pathname)) {
     requireText("<title>");
     const corporateAssets = pathname === "/projects.html"
-      ? { css: "assets/veyrost-corporate.css?v=20261202-project-compare1", js: "assets/veyrost-site.js?v=20261202-project-compare1" }
-      : { css: "assets/veyrost-corporate.css?v=20261202-mobilefix1", js: "assets/veyrost-site.js?v=20261202-status-i18n1" };
+      ? { css: "assets/veyrost-corporate.css?v=20261203-interface-final1", js: "assets/veyrost-site.js?v=20261203-interface-final1" }
+      : { css: "assets/veyrost-corporate.css?v=20261203-interface-final1", js: "assets/veyrost-site.js?v=20261203-interface-final1" };
     requireText(corporateAssets.css);
     requireText(corporateAssets.js);
     requireText('<meta name="description"');
@@ -99,10 +99,10 @@ export function validatePublishedPage(url, html, counts) {
   } else if (researchRoutes.has(pathname)) {
     const researchRoute = researchRoutes.get(pathname);
     requireText("<title>");
-    requireText("assets/veyrost-corporate.css?v=20261202-mobilefix1");
+    requireText("assets/veyrost-corporate.css?v=20261203-interface-final1");
     requireText("assets/research-locales.css");
     requireText("assets/research-locales.mjs");
-    requireText("assets/veyrost-site.js?v=20261202-status-i18n1");
+    requireText("assets/veyrost-site.js?v=20261203-interface-final1");
     requireText('<meta name="description"');
     requireText('id="menu-toggle"');
     requireText('id="mobile-nav"');
@@ -126,7 +126,7 @@ export function validatePublishedPage(url, html, counts) {
     const helpRoute = requestHelpRoutes.get(pathname);
     requireText("<title>");
     requireText('<meta name="description"');
-    requireText("assets/veyrost-corporate.css?v=20261202-mobilefix1");
+    requireText("assets/veyrost-corporate.css?v=20261203-interface-final1");
     requireText("assets/request-help.css");
     requireText("assets/request-help-locale.mjs");
     requireText(`<html lang="${helpRoute.lang}" data-request-help-locale="${helpRoute.locale}">`);
