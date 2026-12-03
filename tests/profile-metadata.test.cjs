@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ORIGIN = "https://veyrost.is-a.dev";
-const AVATAR = "https://veyrost.is-a.dev/assets/veyrost-mark.svg";
+const AVATAR = "https://veyrost.is-a.dev/assets/veyrost-emblem.svg";
 const PROFILES = ["person.html", "person-ru.html", "person-tg.html"];
 const LANGUAGES = { "person.html": "en", "person-ru.html": "ru", "person-tg.html": "tg" };
 
