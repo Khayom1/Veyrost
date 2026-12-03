@@ -99,6 +99,13 @@ test("shared script binds all three language buttons and keeps selectors valid",
   assert.ok(css.includes("@media(max-width:760px)") && css.includes(".language-switch{display:flex}"));
 });
 
+test("MOVE ITEMS is exclusive to the homepage and never appears on secondary routes", () => {
+  assert.match(html, /id="layout-toggle"/);
+  for (const page of ["projects.html","studio.html","company.html","research.html","contact.html","engineering-status.html"]) {
+    assert.doesNotMatch(fs.readFileSync(page, "utf8"), /id="layout-toggle"/, page + " must not expose the homepage layout editor");
+  }
+});
+
 test("navigation menu and settings entry are visible and available on every page", () => {
   for (const page of ["index.html","projects.html","studio.html","company.html","research.html","contact.html"]) {
     const html = fs.readFileSync(page, "utf8");
