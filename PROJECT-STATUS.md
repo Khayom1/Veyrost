@@ -1,5 +1,13 @@
 # VEYROST Project Status
 
+## Site Expander — 2026-12-03 (back-to-top on company & research)
+
+**Addition:** Practical back-to-top button on the company and research pages.
+
+A small fixed control matching the homepage version: appears after scrolling, smooth scroll to top, respects mobile safe-area insets. Pure client-side, no external dependencies, style-consistent. Useful on these longer content pages. Fits the useful-before-impressive principle.
+
+Conservative, reversible change. No engines or other pages modified.
+
 ## Code Integrity & Bug Fixer — 2026-12-03 (inspection run)
 
 **Inspection:** Reviewed main branch key files (index.html, index_advanced.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, spatial-*.mjs, assets/veyrost-site.js, assets/veyrost-i18n.js, PROJECT-STATUS.md, BUGS.md).
