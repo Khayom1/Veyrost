@@ -680,3 +680,20 @@ html.reduced-motion *::after {
   .language-switch button{min-width:26px;font-size:8px}
   .aura-btn,.edit-btn{font-size:6px;padding:5px 4px}
 }
+
+
+/* Language selector state is driven by the active locale, not DOM position. */
+.language-switch[data-active-language="en"] [data-lang="en"],
+.language-switch[data-active-language="ru"] [data-lang="ru"],
+.language-switch[data-active-language="tj"] [data-lang="tj"],
+.language-switch [data-language-selected="true"]{
+  color:#fff!important;
+  background:linear-gradient(135deg,#7668d8,#3c7990)!important;
+  box-shadow:0 0 0 1px #b7adff88,0 3px 12px #0006!important;
+  font-weight:800!important;
+}
+.language-switch[data-active-language="en"] [data-lang]:not([data-lang="en"]),
+.language-switch[data-active-language="ru"] [data-lang]:not([data-lang="ru"]),
+.language-switch[data-active-language="tj"] [data-lang]:not([data-lang="tj"]){
+  color:#8792a5!important;background:transparent!important;box-shadow:none!important;
+}
