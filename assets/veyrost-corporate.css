@@ -780,3 +780,51 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
   white-space:normal;
   overflow-wrap:anywhere;
 }
+
+
+/* Native range inputs and preference switches need a real touch hit area. */
+#mass,#elasticity{
+  box-sizing:border-box;
+  width:100%;
+  min-height:44px;
+  height:44px;
+  padding:0;
+  touch-action:pan-y;
+}
+.switch{
+  box-sizing:border-box!important;
+  position:relative!important;
+  flex:0 0 52px!important;
+  width:52px!important;
+  min-width:52px!important;
+  max-width:52px!important;
+  height:44px!important;
+  min-height:44px!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:22px!important;
+  background:transparent!important;
+  touch-action:manipulation;
+}
+.switch:before{
+  content:"";
+  position:absolute;
+  left:4px;
+  top:12px;
+  width:36px;
+  height:20px;
+  border:1px solid #465064;
+  border-radius:20px;
+  background:#222a38;
+  transition:background .2s,border-color .2s;
+}
+.switch:after{
+  left:8px!important;
+  top:15px!important;
+  width:14px!important;
+  height:14px!important;
+  z-index:1;
+}
+.switch[aria-checked=true]{background:transparent!important;border-color:transparent!important}
+.switch[aria-checked=true]:before{background:#6355a7;border-color:#9385ec}
+.switch[aria-checked=true]:after{left:26px!important}
