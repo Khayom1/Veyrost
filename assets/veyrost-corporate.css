@@ -706,3 +706,44 @@ html.reduced-motion *::after {
   pointer-events:auto!important;
   touch-action:manipulation!important;
 }
+
+
+/* Primary navigation recovery: Menu is a fixed structural header control. */
+.site-header .header-inner > #menu-toggle{
+  display:inline-flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+  position:relative!important;
+  inset:auto!important;
+  order:0!important;
+  flex:0 0 38px!important;
+  width:38px!important;
+  min-width:38px!important;
+  height:38px!important;
+  min-height:38px!important;
+  margin:0!important;
+  align-self:center!important;
+  z-index:10060!important;
+  color:#eef1fb!important;
+  background:#111722!important;
+  border:1px solid var(--line)!important;
+}
+.site-header .header-inner > #menu-toggle span{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1;
+  width:19px!important;
+  height:2px!important;
+  min-height:2px!important;
+  background:currentColor!important;
+}
+@media(max-width:600px){
+  .site-header .header-inner > #menu-toggle{
+    flex:0 0 34px!important;
+    width:34px!important;
+    min-width:34px!important;
+    height:34px!important;
+    min-height:34px!important;
+  }
+}
