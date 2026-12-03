@@ -65,7 +65,7 @@ test("resize does not relocate the language selector into the collapsed menu", (
   assert.equal(switcher.parentElement, header);
   assert.deepEqual(nav.children, []);
   dispose();
-  assert.equal(resize, null);
+  assert.equal(resize, undefined);
 });
 
 test("missing page elements are a safe no-op", () => {
