@@ -88,12 +88,12 @@ test("the directory contains every repository record without exposing private so
 });
 
 test("shared script binds all three language buttons and keeps selectors valid", () => {
-  assert.ok(site.includes('$$("[data-lang]").forEach(button=>button.addEventListener("click"'));
+  assert.ok(site.includes('const button=event.target?.closest?.("[data-lang]")'));
   assert.equal(site.includes("$$$"), false);
   assert.equal(/^\\s*\\$\\("\\[data-lang\\]"\\)/m.test(site), false);
   for (const locale of ["en","ru","tj"]) assert.ok(html.includes('data-lang="' + locale + '"'));
   assert.ok(site.includes('const auraTarget=event.target?.closest?.("#aura-toggle")'));
-  assert.ok(site.includes('editButton?.addEventListener("click"'));
+  assert.ok(site.includes('const editTarget=event.target?.closest?.("#layout-toggle")'));
   assert.ok(css.includes("@media(max-width:760px)") && css.includes(".language-switch{display:flex}"));
 });
 
