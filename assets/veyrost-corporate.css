@@ -855,3 +855,67 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
   .site-header .aura-btn{width:39px!important;min-width:39px!important;padding:0 4px!important}
   .site-header .edit-btn{width:43px!important;min-width:43px!important;padding:0 4px!important}
 }
+
+
+/* VEYROST header refresh: compact globe menu and consistent AURA control. */
+.site-header .header-actions{align-items:center;gap:9px}
+.site-header .language-switch{position:relative;display:flex;align-items:center;flex:0 0 auto}
+.site-header .language-trigger{
+ display:inline-flex!important;align-items:center;justify-content:center;gap:7px;
+ min-width:76px;height:38px;padding:0 11px!important;border:1px solid #46516b!important;
+ border-radius:12px!important;color:#e9edff!important;
+ background:linear-gradient(145deg,#171d2a,#0c111a)!important;
+ box-shadow:inset 0 1px 0 #ffffff10,0 5px 16px #0005!important;
+ font:700 11px/1 'DM Mono',monospace!important;letter-spacing:.06em!important;
+}
+.site-header .language-trigger svg:first-child{color:#a9b5ff}
+.site-header .language-trigger[aria-expanded="true"]{border-color:#9b8cff!important;box-shadow:0 0 0 3px #9b8cff20,0 8px 22px #0008!important}
+.site-header .language-chevron{transition:transform .18s ease}
+.site-header .language-trigger[aria-expanded="true"] .language-chevron{transform:rotate(180deg)}
+.site-header .language-menu{
+ position:absolute;top:calc(100% + 9px);right:0;z-index:1200;width:174px;padding:6px;
+ border:1px solid #424d67;border-radius:14px;
+ background:linear-gradient(155deg,#171d2bfa,#090e17fa);
+ box-shadow:0 14px 36px #000b, inset 0 1px 0 #ffffff0c;
+ backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+}
+.site-header .language-menu[hidden]{display:none!important}
+.site-header .language-menu button{
+ display:grid!important;grid-template-columns:24px 1fr 22px;align-items:center;gap:8px;
+ width:100%;height:40px;min-height:40px;padding:0 9px!important;margin:2px 0;
+ border:1px solid transparent!important;border-radius:9px!important;
+ background:transparent!important;color:#dce4f5!important;text-align:left;
+ font:500 12px/1.1 system-ui,sans-serif!important;letter-spacing:0!important;
+}
+.site-header .language-menu button:hover,.site-header .language-menu button[aria-pressed="true"]{
+ border-color:#7770bd88!important;background:linear-gradient(100deg,#7765d933,#47cce522)!important;color:#fff!important;
+}
+.site-header .language-flag{font-size:16px;line-height:1}
+.site-header .language-code{justify-self:end;color:#aab4ce;font:600 9px/1 'DM Mono',monospace}
+.site-header .aura-btn{
+ display:inline-flex!important;align-items:center;justify-content:center;gap:7px;
+ min-width:76px;height:38px;padding:0 11px!important;border:1px solid #286b78!important;
+ border-radius:12px!important;color:#b8f5f4!important;
+ background:linear-gradient(145deg,#10242b,#0b151d)!important;
+ box-shadow:inset 0 1px 0 #ffffff10,0 5px 16px #0005!important;
+ font:700 10px/1 'DM Mono',monospace!important;letter-spacing:.07em!important;
+}
+.site-header .aura-btn::before{content:"";width:7px;height:7px;border-radius:50%;background:#6b8791;box-shadow:0 0 0 3px #6b879122}
+.site-header .aura-btn[aria-pressed="true"]{border-color:#58d9d0!important;background:linear-gradient(145deg,#123a3b,#10232d)!important;color:#bffff5!important;box-shadow:0 0 0 3px #58d9d01c,0 0 18px #3dd9d044!important}
+.site-header .aura-btn[aria-pressed="true"]::before{background:#65f2d4;box-shadow:0 0 10px #65f2d4}
+@media(max-width:760px){
+ .site-header{height:62px!important;min-height:62px}
+ .site-header .header-inner{width:calc(100% - 20px)!important;gap:6px!important}
+ .site-header .header-actions{gap:5px!important;max-width:none!important;margin-left:auto!important}
+ .site-header .language-trigger,.site-header .aura-btn{height:34px!important;min-height:34px!important;padding:0 8px!important;gap:5px!important;border-radius:10px!important}
+ .site-header .language-trigger{min-width:61px!important;font-size:10px!important}
+ .site-header .language-trigger svg:first-child{width:16px;height:16px}
+ .site-header .aura-btn{min-width:60px!important;font-size:9px!important}
+ .site-header .language-menu{width:162px;top:calc(100% + 7px)}
+}
+@media(max-width:380px){
+ .site-header .header-inner{gap:4px!important}
+ .site-header .header-actions{gap:4px!important}
+ .site-header .language-trigger{min-width:55px!important;padding:0 6px!important}
+ .site-header .aura-btn{min-width:54px!important;padding:0 6px!important}
+}
