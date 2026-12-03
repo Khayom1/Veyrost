@@ -158,7 +158,9 @@ function syncLanguageControls(){
     button.setAttribute("aria-pressed",active?"true":"false");
     button.toggleAttribute("data-language-selected",active);
   });
-  $$(".language-switch").forEach(group=>group.setAttribute("data-active-language",selected));
+  $(".language-switch").forEach(group=>group.setAttribute("data-active-language",selected));
+  const current=$("#language-current"); if(current) current.textContent=selected.toUpperCase();
+  const trigger=$("#language-menu-toggle"); if(trigger) trigger.setAttribute("aria-label",({en:"Language: English",ru:"Язык: русский",tj:"Забон: тоҷикӣ"})[selected]||"Choose language");
 }
 function applyLanguage(){
   translateDocument();
@@ -177,12 +179,22 @@ function applyLanguage(){
   const aura=$("#aura-toggle");
   if(aura){const state=aura.getAttribute("aria-pressed")==="true";aura.textContent=state?(translations[language]||translations.en).auraOn:(translations[language]||translations.en).auraOff;}
 }
+const languageTrigger=$("#language-menu-toggle"), languageMenu=$("#language-menu");
+function closeLanguageMenu(){if(languageMenu)languageMenu.hidden=true;languageTrigger?.setAttribute("aria-expanded","false");}
+languageTrigger?.addEventListener("click",event=>{
+  event.preventDefault();event.stopPropagation();
+  const opening=languageMenu?.hidden===true;
+  if(languageMenu)languageMenu.hidden=!opening;
+  languageTrigger.setAttribute("aria-expanded",String(opening));
+});
+document.addEventListener("click",event=>{if(!event.target?.closest?.(".language-switch"))closeLanguageMenu();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"){closeLanguageMenu();languageTrigger?.focus();}});
 document.addEventListener("click",event=>{
   const button=event.target?.closest?.("[data-lang]");
   if(!button)return;
   const next=String(button.dataset.lang||"en").toLowerCase();
   if(!dictionaries[next])return;
-  language=next;
+  language=next; closeLanguageMenu();
   try{localStorage.setItem("veyrost-language",language)}catch(_){}
   applyLanguage();
 },true);
