@@ -1,6 +1,5 @@
 // Functional localization dictionaries restored by Code Integrity agent (2026-12-03).
-// EN values are identity (source text). RU/TJ use marked placeholders for visible strings
-// so language switching has a visible effect. Full professional translations pending.
+// Complete, human-readable interface translations. Unknown text safely remains in English.
 const en = {
   "Open navigation": "Open navigation",
   "Close navigation": "Close navigation",
@@ -97,4 +96,51 @@ const tj = {
   "Limited capacity. No guarantees.": "[TJ] Иқтидори маҳдуд. Бе кафолат.",
   "Tajikistan": "[TJ] Тоҷикистон"
 };
+
+Object.assign(ru, {
+  "Open navigation":"Открыть меню","Close navigation":"Закрыть меню","Overview":"Обзор","Projects":"Проекты","Workspace":"Рабочее пространство","Company":"Компания","Research":"Исследования","Contact":"Контакты","Settings":"Настройки",
+  "AURA OFF":"AURA ВЫКЛ.","AURA ON":"AURA ВКЛ.","MOVE ITEMS":"ПЕРЕМЕСТИТЬ БЛОКИ",
+  "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN":"НЕЗАВИСИМАЯ ТЕХНОЛОГИЧЕСКАЯ ИНИЦИАТИВА · ТАДЖИКИСТАН","ENGINEERING":"ИНЖЕНЕРИЯ","WHAT'S NEXT.":"ЧТО ДАЛЬШЕ.",
+  "VEYROST is an independent engineering ecosystem: focused products, applied research and software systems built around real problems. One platform connects every project, discipline and experiment.":"VEYROST — независимая инженерная экосистема: продукты, прикладные исследования и программные системы для решения реальных задач. Одна платформа объединяет проекты, направления и эксперименты.",
+  "EXPLORE THE PORTFOLIO ↗":"ИЗУЧИТЬ ПОРТФОЛИО ↗","OUR ENGINEERING MODEL":"НАША ИНЖЕНЕРНАЯ МОДЕЛЬ","OPEN WORKSPACE":"ОТКРЫТЬ РАБОЧЕЕ ПРОСТРАНСТВО",
+  "ECOSYSTEM SNAPSHOT":"СОСТОЯНИЕ ЭКОСИСТЕМЫ","VERIFIED DIRECTORY":"ПРОВЕРЕННЫЙ КАТАЛОГ","23 public repositories":"23 публичных репозитория",
+  "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN":"НЕЗАВИСИМАЯ ТЕХНОЛОГИЧЕСКАЯ ИНИЦИАТИВА · ТАДЖИКИСТАН",
+  "Many systems. One engineering direction.":"Множество систем. Единое инженерное направление.","VEYROST is not a single application. It is a connected portfolio of practical tools, platform experiments and research-led software projects.":"VEYROST — не одно приложение, а связанная экосистема практических инструментов, платформенных экспериментов и исследовательских программных проектов.",
+  "Core Platform":"Основная платформа","The central company website, identity, project directory and configurable workspace.":"Корпоративный сайт, идентичность, каталог проектов и настраиваемое рабочее пространство.",
+  "Products & Platforms":"Продукты и платформы","Commerce, multi-tenant broadcasting and digital experiences designed for real workflows.":"Коммерческие решения, многопользовательское вещание и цифровые продукты для реальных рабочих процессов.",
+  "AI & Security":"ИИ и безопасность","Local-first inspection and interaction systems for AI skills, hand tracking and agent workflows.":"Локальные системы анализа и взаимодействия для ИИ-навыков, отслеживания рук и рабочих процессов агентов.",
+  "Developer Systems":"Инструменты разработчика","Repository quality, network diagnostics, keyboard recovery and mobile command-line tools.":"Контроль качества репозиториев, диагностика сетей, восстановление клавиатуры и мобильные инструменты командной строки.",
+  "Creative Interfaces":"Креативные интерфейсы","Multilingual typography, expressive UI and small interactive experiences.":"Многоязычная типографика, выразительные интерфейсы и интерактивные проекты.",
+  "Research & Prototyping":"Исследования и прототипирование","Computer vision, structured datasets, hardware-roadmap research and experimental builds.":"Компьютерное зрение, структурированные наборы данных, исследования аппаратных платформ и экспериментальные разработки.",
+  "Focused products. Measurable purpose.":"Целевые продукты. Измеримая польза.","VIEW 23 PUBLIC REPOSITORIES ↗":"ПОСМОТРЕТЬ 23 ПУБЛИЧНЫХ РЕПОЗИТОРИЯ ↗",
+  "Inspect the skill bundle — not just its headline file.":"Проверяйте весь набор навыков, а не только главный файл.","One radio network. Separate company stations.":"Одна радиосеть. Отдельные станции компаний.",
+  "Two technicians. Seven cable connections. One restored control.":"Два техника. Семь кабельных соединений. Управление восстановлено.",
+  "Organize the ecosystem your way.":"Организуйте экосистему по-своему.","Independent by design.":"Независимость — часть нашей архитектуры.",
+  "Khayom Abdurahmonov":"Хайём Абдураҳмонов","Tajikistan · 2026":"Таджикистан · 2026","Useful before impressive.":"Сначала польза, затем впечатление.",
+  "Have a concrete need?":"Есть конкретная задача?","Describe the problem.":"Опишите проблему.","Limited capacity. No guarantees.":"Ресурсы ограничены. Гарантий нет.",
+  "REQUEST":"ЗАПРОС","BOUNDARIES":"ОГРАНИЧЕНИЯ","STATUS":"СТАТУС","PRINCIPLE":"ПРИНЦИП","Tajikistan":"Таджикистан"
+});
+Object.assign(tj, {
+  "Open navigation":"Кушодани меню","Close navigation":"Пӯшидани меню","Overview":"Шарҳи умумӣ","Projects":"Лоиҳаҳо","Workspace":"Фазои корӣ","Company":"Ширкат","Research":"Таҳқиқот","Contact":"Тамос","Settings":"Танзимот",
+  "AURA OFF":"AURA ХОМӮШ","AURA ON":"AURA ФАЪОЛ","MOVE ITEMS":"ҶОЙИ ҚИСМҲОРО ИВАЗ КУН",
+  "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN":"ТАШАББУСИ МУСТАҚИЛИ ТЕХНОЛОГӢ · ТОҶИКИСТОН","ENGINEERING":"МУҲАНДИСӢ","WHAT'S NEXT.":"БАЪД ЧӢ МЕШАВАД.",
+  "VEYROST is an independent engineering ecosystem: focused products, applied research and software systems built around real problems. One platform connects every project, discipline and experiment.":"VEYROST экосистемаи мустақили муҳандисӣ мебошад: маҳсулот, таҳқиқоти амалӣ ва системаҳои нармафзор барои ҳалли масъалаҳои воқеӣ. Як платформа ҳамаи лоиҳаҳо ва самтҳоро муттаҳид мекунад.",
+  "EXPLORE THE PORTFOLIO ↗":"ПОРТФЕЛРО БИНЕД ↗","OUR ENGINEERING MODEL":"МОДЕЛИ МУҲАНДИСИИ МО","OPEN WORKSPACE":"КУШОДАНИ ФАЗОИ КОРӢ",
+  "ECOSYSTEM SNAPSHOT":"ВАЗЪИ ЭКОСИСТЕМА","VERIFIED DIRECTORY":"ФЕҲРИСТИ САНҶИДАШУДА","23 public repositories":"23 репозитории кушода",
+  "Many systems. One engineering direction.":"Системаҳои зиёд. Як самти муҳандисӣ.","VEYROST is not a single application. It is a connected portfolio of practical tools, platform experiments and research-led software projects.":"VEYROST як барнома нест. Он маҷмӯи пайвастаи абзорҳои амалӣ, таҷрибаҳои платформавӣ ва лоиҳаҳои нармафзорӣ мебошад.",
+  "Core Platform":"Платформаи асосӣ","The central company website, identity, project directory and configurable workspace.":"Сомонаи асосӣ, ҳувият, феҳристи лоиҳаҳо ва фазои кории танзимшаванда.",
+  "Products & Platforms":"Маҳсулот ва платформаҳо","Commerce, multi-tenant broadcasting and digital experiences designed for real workflows.":"Тиҷорати рақамӣ, пахши бисёркорбарӣ ва таҷрибаҳои рақамӣ барои равандҳои воқеӣ.",
+  "AI & Security":"Зеҳни сунъӣ ва амният","Local-first inspection and interaction systems for AI skills, hand tracking and agent workflows.":"Системаҳои маҳаллӣ барои санҷиши малакаҳои AI, пайгирии даст ва кори агентҳо.",
+  "Developer Systems":"Системаҳои таҳиягарон","Repository quality, network diagnostics, keyboard recovery and mobile command-line tools.":"Назорати сифати репозиторий, ташхиси шабака, барқарорсозии клавиатура ва абзорҳои мобилии сатри фармон.",
+  "Creative Interfaces":"Интерфейсҳои эҷодӣ","Multilingual typography, expressive UI and small interactive experiences.":"Ҳуруфчинии бисёрзабона, интерфейсҳои муосир ва таҷрибаҳои интерактивӣ.",
+  "Research & Prototyping":"Таҳқиқот ва прототипсозӣ","Computer vision, structured datasets, hardware-roadmap research and experimental builds.":"Биниши компютерӣ, маҷмӯи додаҳо, таҳқиқоти сахтафзор ва таҳияҳои таҷрибавӣ.",
+  "Focused products. Measurable purpose.":"Маҳсулоти мақсаднок. Натиҷаи ченшаванда.","VIEW 23 PUBLIC REPOSITORIES ↗":"ДИДАНИ 23 РЕПОЗИТОРИИ КУШОДА ↗",
+  "Inspect the skill bundle — not just its headline file.":"Тамоми маҷмӯи skill-ҳоро санҷед, на танҳо файли асосиро.","One radio network. Separate company stations.":"Як шабакаи радио. Истгоҳҳои алоҳидаи ширкатҳо.",
+  "Two technicians. Seven cable connections. One restored control.":"Ду техник. Ҳафт пайвасти кабелӣ. Идоракунӣ барқарор шуд.",
+  "Organize the ecosystem your way.":"Экосистемаро мувофиқи хоҳиши худ ташкил кунед.","Independent by design.":"Мустақилият дар тарҳи мо.",
+  "Khayom Abdurahmonov":"Хайём Абдураҳмонов","Tajikistan · 2026":"Тоҷикистон · 2026","Useful before impressive.":"Аввал фоида, баъд намоиш.",
+  "Have a concrete need?":"Масъалаи мушаххас доред?","Describe the problem.":"Масъаларо тавсиф кунед.","Limited capacity. No guarantees.":"Имконият маҳдуд аст. Кафолат дода намешавад.",
+  "REQUEST":"ДАРХОСТ","BOUNDARIES":"МАҲДУДИЯТҲО","STATUS":"ҲОЛАТ","PRINCIPLE":"ПРИНСИП","Tajikistan":"Тоҷикистон"
+});
+
 export const dictionaries = { en, ru, tj };
