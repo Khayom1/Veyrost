@@ -77,5 +77,13 @@ jobs:
         run: node --test tests/*.test.cjs tests/*.test.mjs
 
 
+      - name: Install Chromium for responsive browser testing
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+
+      - name: Audit every public page across mobile, tablet and desktop viewports
+        run: node scripts/responsive-smoke.mjs
+
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
