@@ -283,9 +283,10 @@ test("all corporate pages use the refreshed stylesheet cache key", async () => {
   const sources = await Promise.all(pages.map(read));
   for (const [index, source] of sources.entries()) {
     const page = pages[index];
-    const cacheKey = page === "projects.html" ? "project-compare1" : "mobilefix1";
+    const cacheKey = page === "projects.html" ? "project-compare1" : page === "index.html" ? "glb-crew1" : "mobilefix1";
+    const cacheVersion = page === "index.html" ? "20261203" : "20261202";
     assert.ok(
-      source.includes(`assets/veyrost-corporate.css?v=20261202-${cacheKey}`),
+      source.includes(`assets/veyrost-corporate.css?v=${cacheVersion}-${cacheKey}`),
       `${page} must load its current route-specific stylesheet cache key`
     );
     assert.doesNotMatch(source, /veyrost-corporate\.css\?v=20261113-repair32/);
