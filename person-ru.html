@@ -344,6 +344,18 @@
       }
     }
 
+
+    @media(max-width:420px){
+      .container{width:calc(100% - 32px);max-width:100%}
+      header,section,footer{min-width:0}
+      h2,h3,.text,.card,.card strong,.card span,.links a{
+        min-width:0;
+        max-width:100%;
+        overflow-wrap:anywhere;
+      }
+      h3{font-size:clamp(25px,8vw,32px);line-height:1.15}
+      .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+    }
   </style>
 
 <meta property="og:site_name" content="VEYROST">
