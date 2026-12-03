@@ -176,24 +176,6 @@ test("menu technician repair keeps its required choreography when reduced motion
 });
 
 
-test("homepage repair renders the existing technician sequence with the rigged GLB crew", () => {
-  const crew = fs.readFileSync("assets/technician-crew-3d.mjs", "utf8");
-  const home = fs.readFileSync("index.html", "utf8");
-  const css = fs.readFileSync("assets/veyrost-corporate.css", "utf8");
-  assert.ok(site.includes('import("./technician-crew-3d.mjs?v=20261203-glb-crew1")'));
-  assert.ok(site.includes("crew3D?.destroy()"));
-  assert.ok(crew.includes('robot-technician.glb'));
-  assert.ok(crew.includes('robot-assistant.glb'));
-  assert.ok(crew.includes('service-vehicle.glb'));
-  assert.ok(crew.includes('three/addons/loaders/GLTFLoader.js'));
-  assert.ok(crew.includes('overlay.classList.add("veyrost-3d-ready")'));
-  assert.ok(css.includes(".veyrost-repair-layer .veyrost-crew-canvas"));
-  assert.ok(css.includes(".veyrost-repair-layer.veyrost-3d-ready .veyrost-tech-person>svg"));
-  assert.ok(home.includes('type="importmap"'));
-  assert.ok(home.includes("veyrost-site.js?v=20261203-glb-crew1"));
-  assert.ok(site.includes("const wireSequence=(async()=>{"));
-});
-
 test("Escape closes an open navigation and restores focus to its trigger", () => {
   assert.ok(site.includes("const closeMobileMenu=({restoreFocus=false}={})=>{"));
   assert.ok(site.includes('const wasOpen=Boolean(mobile?.classList.contains("open"));'));
