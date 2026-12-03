@@ -152,13 +152,13 @@ function translateDocument(){
 function syncLanguageControls(){
   const selected=String(language||"en").toLowerCase();
   document.documentElement.dataset.activeLanguage=selected;
-  $("[data-lang]").forEach(button=>{
+  $$("[data-lang]").forEach(button=>{
     const active=String(button.dataset.lang||"").toLowerCase()===selected;
     button.classList.toggle("active",active);
     button.setAttribute("aria-pressed",active?"true":"false");
     button.toggleAttribute("data-language-selected",active);
   });
-  $(".language-switch").forEach(group=>group.setAttribute("data-active-language",selected));
+  $$(".language-switch").forEach(group=>group.setAttribute("data-active-language",selected));
 }
 function applyLanguage(){
   translateDocument();
