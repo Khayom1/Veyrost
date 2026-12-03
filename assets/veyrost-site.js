@@ -149,8 +149,20 @@ function translateDocument(){
   document.documentElement.lang=language==="tj"?"tg":language;
   document.documentElement.dataset.language=language;
 }
+function syncLanguageControls(){
+  const selected=String(language||"en").toLowerCase();
+  document.documentElement.dataset.activeLanguage=selected;
+  $("[data-lang]").forEach(button=>{
+    const active=String(button.dataset.lang||"").toLowerCase()===selected;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-pressed",active?"true":"false");
+    button.toggleAttribute("data-language-selected",active);
+  });
+  $(".language-switch").forEach(group=>group.setAttribute("data-active-language",selected));
+}
 function applyLanguage(){
   translateDocument();
+  syncLanguageControls();
   menu?.setAttribute("aria-label",navigationLabel(Boolean(mobile?.classList.contains("open"))));
   const t=dictionaries[language]||dictionaries.en;
   const edit=$("#layout-toggle");
@@ -165,13 +177,15 @@ function applyLanguage(){
   const aura=$("#aura-toggle");
   if(aura){const state=aura.getAttribute("aria-pressed")==="true";aura.textContent=state?(translations[language]||translations.en).auraOn:(translations[language]||translations.en).auraOff;}
 }
-$$("[data-lang]").forEach(button=>button.addEventListener("click",()=>{
-  const next=button.dataset.lang||"en";
+document.addEventListener("click",event=>{
+  const button=event.target?.closest?.("[data-lang]");
+  if(!button)return;
+  const next=String(button.dataset.lang||"en").toLowerCase();
   if(!dictionaries[next])return;
   language=next;
   try{localStorage.setItem("veyrost-language",language)}catch(_){}
   applyLanguage();
-}));
+},true);
 applyLanguage();
 // Keep the existing EN/RU/TJ control reachable on phones by placing the same
 // control inside the mobile menu; return it to the header at desktop widths.
