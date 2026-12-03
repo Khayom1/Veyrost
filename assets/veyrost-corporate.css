@@ -706,3 +706,18 @@ html.reduced-motion *::after {
   pointer-events:auto!important;
   touch-action:manipulation!important;
 }
+
+
+/* Rigged GLB crew rendered over the existing menu-repair choreography. */
+.veyrost-repair-layer .veyrost-crew-canvas{
+  position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;
+  display:block!important;z-index:2147483646!important;pointer-events:none!important;
+  background:transparent!important;touch-action:none!important;
+}
+.veyrost-repair-layer.veyrost-3d-ready .veyrost-tech-person>svg,
+.veyrost-repair-layer.veyrost-3d-ready .veyrost-tech-person>span,
+.veyrost-repair-layer.veyrost-3d-ready .veyrost-tech-person>.robot-ground-shadow,
+.veyrost-repair-layer.veyrost-3d-ready .veyrost-tech-vehicle>svg,
+.veyrost-repair-layer.veyrost-3d-ready .veyrost-tech-vehicle>span{
+  visibility:hidden!important;opacity:0!important;
+}
