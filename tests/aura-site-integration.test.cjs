@@ -101,7 +101,7 @@ test("shared script binds all three language buttons and keeps selectors valid",
 
 test("MOVE ITEMS is exclusive to the homepage and never appears on secondary routes", () => {
   assert.match(html, /id="layout-toggle"/);
-  for (const page of ["projects.html","studio.html","company.html","research.html","contact.html","engineering-status.html"]) {
+  for (const page of ["projects.html","studio.html","company.html","research.html","research-ru.html","research-tg.html","contact.html","engineering-status.html","spatial.html","person.html","person-ru.html","person-tg.html","aura-lab.html","request-help.html","request-help-ru.html","request-help-tg.html"]) {
     assert.doesNotMatch(fs.readFileSync(page, "utf8"), /id="layout-toggle"/, page + " must not expose the homepage layout editor");
   }
 });
