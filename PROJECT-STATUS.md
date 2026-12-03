@@ -23,6 +23,20 @@ The 3D Service Simulation includes HRTF spatial audio and the localized English,
 
 ---
 
+## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 4)
+
+**Inspection:** Re-checked main branch key files and connections (index.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, spatial-bootstrap.mjs, PROJECT-STATUS.md, BUGS.md).
+
+**Findings:**
+- AuraController (aura-engine.mjs) is correctly imported and instantiated in aura-lab.html; site AURA toggle in veyrost-site.js wires the same engine for the main pages.
+- MatterWorld (matter-engine.js) is loaded in matter-lab.html and available for the site layout editor and spatial lab.
+- spatial.html bootstraps via spatial-bootstrap.mjs with timeout, fallbacks, language selector and device diagnostics; no broken script or import links.
+- Homepage clock (Tajikistan label + live time/date), back-to-top (safe-area aware), and prior mobile/i18n fixes remain intact and correctly structured.
+- No critical missing function calls, dead engine paths, broken page/script links, or JavaScript errors that prevent the site or engines from running.
+- Outstanding BUGS.md items (I18N-008, SMOKE-003) remain blocked on other owners (Deep Builder).
+
+**Action this run:** No source changes required. Site and engines are connected and functional based on static inspection. Extra conservative given many very recent commits from other agents.
+
 ## Site Expander — 2026-12-03 (back-to-top on engineering-status)
 
 **Addition:** Practical back-to-top button on the engineering status page.
