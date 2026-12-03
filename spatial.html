@@ -91,6 +91,26 @@ button,a,select{min-height:44px;padding:7px 6px;font-size:7px}
 .status{bottom:max(6px,env(safe-area-inset-bottom));font-size:8px;padding:6px 9px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+@media(max-width:600px){
+  .spatial-keyboard-nav:focus-within{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    left:10px!important;
+    right:auto!important;
+    width:calc(100vw - 20px)!important;
+    max-width:calc(100vw - 20px)!important;
+    min-width:0!important;
+  }
+  .spatial-keyboard-nav:focus-within a{
+    display:flex!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow-wrap:anywhere!important;
+    white-space:normal!important;
+  }
+}
 </style><meta property="og:title" content="Spatial Workspace · VEYROST">
 <meta property="og:description" content="Experimental VEYROST 3D spatial workspace with Matter-backed panel physics and optional AURA hand interaction.">
 <meta property="og:url" content="https://veyrost.is-a.dev/spatial.html">
