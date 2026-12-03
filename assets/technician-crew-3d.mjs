@@ -100,6 +100,7 @@ function makeVehicle(gltf, proxy, scene) {
   return {
     proxy, anchor, model, leftDoor, rightDoor,
     shadow: createShadow(scene, 88, 10, 0.16),
+    targetWidth: 220,
     leftDoorBase: leftDoor.rotation.y,
     rightDoorBase: rightDoor.rotation.y
   };
@@ -139,7 +140,7 @@ export async function mountTechnicianCrew3D({ overlay, vehicle, robots }) {
     powerPreference: "low-power",
     premultipliedAlpha: true
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 760 ? 1 : 1.25));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -163,6 +164,7 @@ export async function mountTechnicianCrew3D({ overlay, vehicle, robots }) {
   let frame = 0;
   let disposed = false;
   let lastFrame = 0;
+  let lastPaint = 0;
   let width = window.innerWidth;
   let height = window.innerHeight;
 
@@ -200,13 +202,14 @@ export async function mountTechnicianCrew3D({ overlay, vehicle, robots }) {
     ];
     overlay.classList.add("veyrost-3d-ready");
 
-    const syncAnchor = (proxy, anchor, shadow, z, isVehicle = false) => {
+    const syncAnchor = (proxy, anchor, shadow, z, baseDimension, isVehicle = false) => {
       const rect = proxy.getBoundingClientRect();
       const opacity = clamp(Number.parseFloat(getComputedStyle(proxy).opacity) || 0, 0, 1);
       anchor.visible = opacity > 0.015 && rect.width > 0 && rect.height > 0;
       if (!anchor.visible) return opacity;
       anchor.position.set(rect.left + rect.width / 2, height - rect.bottom, z);
-      anchor.scale.setScalar(1);
+      const renderedDimension = isVehicle ? rect.width : rect.height;
+      anchor.scale.setScalar(clamp(renderedDimension / baseDimension, 0.25, 1.4));
       shadow.position.set(rect.left + rect.width / 2, height - rect.bottom + 2, z - 4);
       shadow.visible = true;
       shadow.material.opacity = (isVehicle ? 0.14 : 0.2) * opacity;
@@ -219,16 +222,17 @@ export async function mountTechnicianCrew3D({ overlay, vehicle, robots }) {
       frame = window.requestAnimationFrame(render);
       const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
       lastFrame = timestamp;
-      if (document.hidden) return;
+      if (document.hidden || timestamp - lastPaint < 1000 / 40) return;
+      lastPaint = timestamp;
 
-      syncAnchor(vehicleActor.proxy, vehicleActor.anchor, vehicleActor.shadow, -2, true);
+      syncAnchor(vehicleActor.proxy, vehicleActor.anchor, vehicleActor.shadow, -2, vehicleActor.targetWidth, true);
       const doorsOpen = vehicleActor.proxy.classList.contains("is-door-open");
       const doorTarget = doorsOpen ? 0.92 : 0;
       vehicleActor.leftDoor.rotation.y += (vehicleActor.leftDoorBase + doorTarget - vehicleActor.leftDoor.rotation.y) * Math.min(1, dt * 7);
       vehicleActor.rightDoor.rotation.y += (vehicleActor.rightDoorBase - doorTarget - vehicleActor.rightDoor.rotation.y) * Math.min(1, dt * 7);
 
       for (const actor of actors) {
-        syncAnchor(actor.proxy, actor.anchor, actor.shadow, actor.z);
+        syncAnchor(actor.proxy, actor.anchor, actor.shadow, actor.z, actor.targetHeight);
         syncAction(actor);
         actor.mixer.update(dt);
         const reachClass = Array.from(actor.proxy.classList).find((name) => /^wire-reach-[0-6]$/.test(name));
