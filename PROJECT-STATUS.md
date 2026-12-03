@@ -23,6 +23,14 @@ The 3D Service Simulation includes HRTF spatial audio and the localized English,
 
 ---
 
+## Site Expander — 2026-12-03 (back-to-top on engineering-status)
+
+**Addition:** Practical back-to-top button on the engineering status page.
+
+The status page presents source-evidence progress, area breakdowns and pending items. Added a small fixed control matching the homepage, company, research and projects versions: appears after scrolling, smooth scroll to top, respects mobile safe-area insets. Pure client-side, no external dependencies, style-consistent. Useful for navigating the transparency page. Fits the useful-before-impressive principle.
+
+Conservative, reversible change. No engines or other pages modified.
+
 ## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 3)
 
 **Inspection:** Re-checked main branch after latest Site Expander back-to-top on projects.html (index.html, projects.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, spatial-bootstrap.mjs, PROJECT-STATUS.md).
