@@ -580,7 +580,7 @@ function setEditMode(value){
   if(editMode)initButtonPhysics();
   else {finishDrag();clearButtonPhysics();}
 }
-editButton?.addEventListener("click",()=>setEditMode(!editMode));
+// Header control activation is delegated in the capture phase below.
 window.addEventListener("veyrost:reset-layout",()=>{
   drag=null;
   setEditMode(false);
@@ -606,9 +606,42 @@ document.addEventListener("pointerdown",event=>{
 document.addEventListener("pointermove",event=>moveDrag(event.clientX,event.clientY,"pointer"));
 document.addEventListener("pointerup",()=>{if(drag?.source==="pointer")finishDrag()});
 document.addEventListener("pointercancel",()=>{if(drag?.source==="pointer")finishDrag()});
+async function activateAuraControl(){
+  if(!controller||!auraButton||auraButton.disabled)return;
+  auraButton.disabled=true;
+  try{
+    if(controller.active){
+      if(drag?.source==="hand")finishDrag();
+      await controller.stop();
+    }else{
+      await controller.start();
+    }
+  }catch(error){
+    const message=error?.message||"AURA could not start.";
+    if(status){status.style.display="block";status.textContent=message;}
+    toast(message);
+    auraButton.disabled=false;
+    auraButton.setAttribute("aria-pressed","false");
+    auraButton.classList.remove("active");
+  }finally{
+    if(controller&&!controller.starting)auraButton.disabled=false;
+  }
+}
 document.addEventListener("click",event=>{
-  // Functional header controls must remain interactive while layout editing is enabled.
-  if(event.target?.closest?.("#aura-toggle,#layout-toggle,.language-switch"))return;
+  const editTarget=event.target?.closest?.("#layout-toggle");
+  if(editTarget){
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    setEditMode(!editMode);
+    return;
+  }
+  const auraTarget=event.target?.closest?.("#aura-toggle");
+  if(auraTarget){
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    void activateAuraControl();
+    return;
+  }
   const menuTarget=event.target?.closest?.("#menu-toggle");
   if(menuTarget&&(menuTarget.dataset.detached==="true"||editMode)){
     event.preventDefault();event.stopImmediatePropagation();return;
@@ -658,29 +691,7 @@ if(video&&cursor&&auraButton){
     },
     onCursorMove:({x,y})=>moveDrag(x,y,"hand")
   });
-  auraButton.addEventListener("click",async(event)=>{
-    event.preventDefault();
-    event.stopPropagation();
-    if(auraButton.disabled)return;
-    auraButton.disabled=true;
-    try{
-      if(controller.active){
-        if(drag?.source==="hand")finishDrag();
-        await controller.stop();
-      }else{
-        await controller.start();
-      }
-    }catch(error){
-      const message=error?.message||"AURA could not start.";
-      if(status){status.style.display="block";status.textContent=message;}
-      toast(message);
-      auraButton.disabled=false;
-      auraButton.setAttribute("aria-pressed","false");
-      auraButton.classList.remove("active");
-    }finally{
-      if(controller&&!controller.starting)auraButton.disabled=false;
-    }
-  });
+  // AURA activation is delegated in the capture phase below.
   window.addEventListener("pagehide",()=>{setEditMode(false);void controller.stop({notify:false})});
 }
 if(editButton){editButton.hidden=false;editButton.classList.add("visible");}
