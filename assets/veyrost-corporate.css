@@ -919,3 +919,6 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
  .site-header .language-trigger{min-width:55px!important;padding:0 6px!important}
  .site-header .aura-btn{min-width:54px!important;padding:0 6px!important}
 }
+
+.site-header .language-menu button{display:flex!important;justify-content:center!important;align-items:center!important;text-align:center!important}
+.site-header .language-menu .language-code{justify-self:auto;font-size:12px!important;letter-spacing:.12em!important}
