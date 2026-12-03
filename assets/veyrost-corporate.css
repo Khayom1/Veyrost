@@ -828,3 +828,30 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
 .switch[aria-checked=true]{background:transparent!important;border-color:transparent!important}
 .switch[aria-checked=true]:before{background:#6355a7;border-color:#9385ec}
 .switch[aria-checked=true]:after{left:26px!important}
+
+
+/* Compact, stable mobile header controls — prevents long localized labels from expanding the toolbar. */
+@media screen and (max-width:760px){
+  .site-header{height:62px!important;min-height:62px}
+  .site-header .header-inner{width:calc(100% - 24px)!important;gap:7px!important;justify-content:flex-start!important}
+  .site-header .menu-toggle{width:34px!important;height:34px!important;flex:0 0 34px!important;border-radius:10px!important}
+  .site-header .brand{display:flex!important;flex:0 0 32px!important;width:32px!important;min-width:32px!important;gap:0!important}
+  .site-header .brand-mark{width:32px!important;height:32px!important;flex:0 0 32px!important}
+  .site-header .brand-name,.site-header .brand-sub{display:none!important}
+  .site-header .header-actions{display:flex!important;flex:0 1 auto!important;min-width:0!important;width:auto!important;margin-left:auto!important;gap:4px!important;align-items:center!important}
+  .site-header .language-switch{display:flex!important;flex:0 0 auto!important;height:30px!important;align-items:center!important;gap:1px!important;padding:2px!important;border-radius:8px!important}
+  .site-header .language-switch button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 23px!important;width:23px!important;min-width:23px!important;max-width:23px!important;height:25px!important;min-height:25px!important;padding:0!important;margin:0!important;font:500 8px/1 'DM Mono',monospace!important;letter-spacing:0!important;border-radius:6px!important}
+  .site-header .aura-btn,.site-header .edit-btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;height:30px!important;min-height:30px!important;max-height:30px!important;padding:0 7px!important;margin:0!important;border-radius:8px!important;font:700 7px/1 'DM Mono',monospace!important;letter-spacing:.025em!important;white-space:nowrap!important;transform:none!important}
+  .site-header .aura-btn{width:43px!important;min-width:43px!important}
+  .site-header .edit-btn{width:49px!important;min-width:49px!important}
+  .site-header .aura-btn[aria-pressed="true"]{background:#65dff326!important;border-color:#65dff3!important;box-shadow:0 0 14px #65dff326}
+  .site-header .edit-btn[aria-pressed="true"]{background:#a88fff35!important;border-color:#b9a6ff!important;box-shadow:0 0 14px #a88fff24}
+}
+@media screen and (max-width:380px){
+  .site-header .header-inner{width:calc(100% - 16px)!important;gap:5px!important}
+  .site-header .menu-toggle{width:32px!important;height:32px!important;flex-basis:32px!important}
+  .site-header .brand,.site-header .brand-mark{width:29px!important;min-width:29px!important;height:29px!important;flex-basis:29px!important}
+  .site-header .language-switch button{width:21px!important;min-width:21px!important;max-width:21px!important}
+  .site-header .aura-btn{width:39px!important;min-width:39px!important;padding:0 4px!important}
+  .site-header .edit-btn{width:43px!important;min-width:43px!important;padding:0 4px!important}
+}
