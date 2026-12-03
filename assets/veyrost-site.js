@@ -210,9 +210,18 @@ function restorePositions(){
   let positions;
   try{positions=readLayout(window.localStorage)}catch(_){positions=Object.create(null)}
   movable().forEach(el=>{
+    // The primary Menu control belongs to the header and must never inherit
+    // a stale user-saved drag offset from an earlier layout-edit session.
+    if(el===menu){
+      el.style.translate="0px 0px";
+      return;
+    }
     const {x,y}=getLayoutOffset(positions,el.dataset.layoutId);
     el.style.translate=x+"px "+y+"px";
   });
+  // Persist the restored home position so the displaced coordinates are
+  // removed from this device's saved layout, not merely hidden for this load.
+  try{saveLayout(window.localStorage,movable())}catch(_){}
 }
 function savePositions({notify=true}={}){
   let saved=false;
