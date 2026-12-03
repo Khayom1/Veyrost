@@ -191,7 +191,7 @@ test("stale inventory snapshots fail instead of passing as a successful deployme
 });
 
 test("engineering status route exposes the source-evidence summary and shared locale controls", () => {
-  const html = page("ENGINEERING STATUS / TRANSPARENCY SOURCE EVIDENCE 121 of 127 criteria implemented. Audit date: 2 December 2026. Failed source criteria: 0. Pending: 6. 0/3 — planning, audit and guarded implementation agents are not yet present in the repository.");
+  const html = page("ENGINEERING STATUS / TRANSPARENCY SOURCE EVIDENCE 121 of 127 criteria implemented. Audit date: 3 December 2026. Failed source criteria: 0. Pending: 6. 0/3 — planning, audit and guarded implementation agents are not yet present in the repository.");
   const checks = validatePublishedPage("https://veyrost.is-a.dev/engineering-status.html", html, counts);
   assert.ok(checks.includes("assets/veyrost-site.js?v=20261203-interface-final2"));
 });
@@ -209,6 +209,13 @@ test("3D service route publishes its accessible controls and return path", () =>
 test("AURA lab is included as a published canonical prototype route", () => {
   const html = page('rel="canonical" href="https://veyrost.is-a.dev/aura-lab.html"');
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/aura-lab.html", html, counts).length, 6);
+});
+
+test("Matter Lab is a canonical route with all core interaction controls", () => {
+  const html = '<!doctype html><html lang="en"><head><title>VEYROST MATTER ENGINE — Lab</title><meta name="description" content="Matter Lab"><link rel="canonical" href="https://veyrost.is-a.dev/matter-lab.html"></head><body><main id="workspace"><button id="matterToggle"></button><button id="auraVisualToggle"></button><button id="saveLayout"></button><button id="resetLayout"></button><button id="restoreControls"></button><script src="matter-engine.js"></script></main></body></html>';
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/matter-lab.html", html, counts);
+  assert.ok(checks.includes("matter-engine.js"));
+  assert.ok(checks.includes('id="restoreControls"'));
 });
 
 test("localized founder profiles retain canonical, reciprocal hreflang and visible language navigation", () => {
@@ -388,7 +395,7 @@ test("published route verification checks its first-party CSS and JavaScript ass
 
 
 test("sitemap requires unique canonical same-origin routes and verifies published HTML locations", async () => {
-  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/posts/article.html"];
+  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/matter-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/posts/article.html"];
   const xml = '<urlset>' + paths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   const checked = [];
   const result = await checkPublishedSitemap({
@@ -401,12 +408,12 @@ test("sitemap requires unique canonical same-origin routes and verifies publishe
     }
   });
   assert.equal(result.count, paths.length);
-  assert.equal(result.checkedPages, 17);
-  assert.equal(checked.length, 17);
+  assert.equal(result.checkedPages, 18);
+  assert.equal(checked.length, 18);
 });
 
 test("sitemap retries while a newly published locale route is still propagating", async () => {
-  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html"];
+  const paths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/matter-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html"];
   const toXml = (items) => '<urlset>' + items.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   const staleXml = toXml(paths.filter(path => path !== "/request-help-tg.html"));
   const currentXml = toXml(paths);
@@ -422,19 +429,19 @@ test("sitemap retries while a newly published locale route is still propagating"
     }
   });
   assert.equal(calls, 2);
-  assert.equal(result.count, 18);
+  assert.equal(result.count, 19);
   assert.ok(result.paths.includes("/person-tg.html"));
   assert.ok(result.paths.includes("/request-help-tg.html"));
 });
 
 test("sitemap rejects duplicate and off-origin locations", async () => {
-  const duplicatePaths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/"];
+  const duplicatePaths = ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/matter-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/"];
   const duplicate = '<urlset>' + duplicatePaths.map(path => '<url><loc>https://veyrost.is-a.dev' + path + '</loc></url>').join("") + '</urlset>';
   await assert.rejects(checkPublishedSitemap({
     verifyPages: false,
     fetchImpl: async url => response(url, duplicate, 200, "application/xml")
   }), /duplicate locations/);
-  const offOrigin = '<urlset>' + ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html"].map(path => '<url><loc>' + (path === "/aura-lab.html" ? "https://evil.example/aura-lab.html" : "https://veyrost.is-a.dev" + path) + '</loc></url>').join("") + '</urlset>';
+  const offOrigin = '<urlset>' + ["/", "/projects.html", "/studio.html", "/company.html", "/research.html", "/research-ru.html", "/research-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/matter-lab.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html"].map(path => '<url><loc>' + (path === "/aura-lab.html" ? "https://evil.example/aura-lab.html" : "https://veyrost.is-a.dev" + path) + '</loc></url>').join("") + '</urlset>';
   await assert.rejects(checkPublishedSitemap({
     verifyPages: false,
     fetchImpl: async url => response(url, offOrigin, 200, "application/xml")
@@ -538,8 +545,9 @@ test("full deployment verification covers every corporate page and the spatial e
     "/request-help.html": "",
     "/request-help-ru.html": "",
     "/request-help-tg.html": "",
-    "/engineering-status.html": "ENGINEERING STATUS / TRANSPARENCY SOURCE EVIDENCE 121 of 127 criteria implemented. Audit date: 2 December 2026. Failed source criteria: 0. Pending: 6. 0/3 — planning, audit and guarded implementation agents are not yet present in the repository.",
+    "/engineering-status.html": "ENGINEERING STATUS / TRANSPARENCY SOURCE EVIDENCE 121 of 127 criteria implemented. Audit date: 3 December 2026. Failed source criteria: 0. Pending: 6. 0/3 — planning, audit and guarded implementation agents are not yet present in the repository.",
     "/aura-lab.html": 'rel="canonical" href="https://veyrost.is-a.dev/aura-lab.html"',
+    "/matter-lab.html": '<title>VEYROST MATTER ENGINE — Lab</title> <meta name="description" id="workspace" id="matterToggle" id="auraVisualToggle" id="saveLayout" id="resetLayout" id="restoreControls" matter-engine.js rel="canonical" href="https://veyrost.is-a.dev/matter-lab.html"',
     "/spatial.html": "DEVICE CHECK DEVICE READINESS RUN CHECKS",
     "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" <details class="transcript-panel" id="transcript-panel"> data-i18n="transcriptTitle" id="dialogue-transcript" data-i18n-aria="transcriptLabel" ./scene.css?v=20261202-transcript1 ./src/main.js?v=20261202-transcript1 BACK TO SPATIAL LAB',
     "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
@@ -569,7 +577,7 @@ test("full deployment verification covers every corporate page and the spatial e
       return response(url, html);
     }
   });
-  assert.equal(results.length, 31);
+  assert.equal(results.length, 32);
   assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
 });
 

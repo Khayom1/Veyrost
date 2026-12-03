@@ -152,8 +152,20 @@ export function validatePublishedPage(url, html, counts) {
     requireText("ENGINEERING STATUS / TRANSPARENCY");
     requireText("SOURCE EVIDENCE");
     requireText("121 of 127 criteria implemented.");
-    requireText("Audit date: 2 December 2026. Failed source criteria: 0. Pending: 6.");
+    requireText("Audit date: 3 December 2026. Failed source criteria: 0. Pending: 6.");
     requireText("0/3 — planning, audit and guarded implementation agents are not yet present in the repository.");
+  } else if (pathname === "/matter-lab.html") {
+    requireText("<title>VEYROST MATTER ENGINE — Lab</title>");
+    requireText('<meta name="description"');
+    requireText('rel="canonical"');
+    requireText('href="https://veyrost.is-a.dev/matter-lab.html"');
+    requireText('id="workspace"');
+    requireText('id="matterToggle"');
+    requireText('id="auraVisualToggle"');
+    requireText('id="saveLayout"');
+    requireText('id="resetLayout"');
+    requireText('id="restoreControls"');
+    requireText("matter-engine.js");
   } else if (pathname === "/spatial.html") {
     requireText("DEVICE CHECK");
     requireText("DEVICE READINESS");
@@ -404,7 +416,7 @@ async function checkPublishedSitemapOnce({
   const paths = new Set(urls.map((url) => url.pathname));
   const required = [
     "/", "/projects.html", "/studio.html", "/company.html", "/research.html",
-    "/research-ru.html", "/research-tg.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html"
+    "/research-ru.html", "/research-tg.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/matter-lab.html"
   ];
   const missing = required.filter((path) => !paths.has(path));
   if (missing.length) throw new Error("Sitemap is missing required routes: " + missing.join(", "));
@@ -857,6 +869,7 @@ export async function verifySite({
     "/contact.html",
     "/engineering-status.html",
     "/aura-lab.html",
+    "/matter-lab.html",
     "/spatial.html",
     "/3d/",
     "/person.html",
