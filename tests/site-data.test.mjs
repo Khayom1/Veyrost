@@ -282,7 +282,7 @@ test("all corporate pages share the current versioned stylesheet", async () => {
   const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
   const sources = await Promise.all(pages.map(read));
   for (const [index, source] of sources.entries()) {
-    assert.ok(source.includes("assets/veyrost-corporate.css?v=20261203-emblem-mobile-v2"), pages[index] + " must load the shared current stylesheet");
+    assert.ok(source.includes("assets/veyrost-corporate.css?v=20261203-globe-menu-v1"), pages[index] + " must load the shared current stylesheet");
     assert.doesNotMatch(source, /veyrost-corporate\.css\?v=20261113-repair32/);
   }
 });
@@ -291,7 +291,7 @@ test("all corporate pages share the current versioned script", async () => {
   const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
   const sources = await Promise.all(pages.map(read));
   for (const [index, source] of sources.entries()) {
-    assert.ok(source.includes("assets/veyrost-site.js?v=20261203-compact-controls-v1"), pages[index] + " must load the shared current script");
+    assert.ok(source.includes("assets/veyrost-site.js?v=20261203-globe-menu-v1"), pages[index] + " must load the shared current script");
     assert.doesNotMatch(source, /veyrost-site\.js\?v=20261202-accessibility1/);
   }
 });
