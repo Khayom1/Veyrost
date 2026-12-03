@@ -20,7 +20,7 @@ jobs:
   validate:
     name: Static site checks
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
