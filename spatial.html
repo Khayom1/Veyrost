@@ -2,6 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+  // Older homepage links incorrectly opened Spatial Lab. Return those visits
+  // to the original VEYROST homepage; Spatial Lab remains available directly.
+  if (new URLSearchParams(window.location.search).get("source") === "homepage") {
+    window.location.replace("index.html");
+  }
+</script>
 <meta name="theme-color" content="#030916"><meta name="description" content="Experimental VEYROST 3D spatial workspace with Matter-backed panel physics and optional AURA hand interaction.">
 <link rel="canonical" href="https://veyrost.is-a.dev/spatial.html"><title>Spatial Workspace · VEYROST</title>
 <script type="importmap">
