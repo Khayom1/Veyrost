@@ -1866,3 +1866,22 @@ New agents should append their completed or blocked run handoffs here, preservin
   3. **P2 scheduler auditability:** expose a durable 50-slot inventory with per-slot `enabled`, `last_started`, `last_success`, `consecutive_failures`, `missed_reports`, `heartbeat_age` and `verified` fields; until then, keep the 26 unrepresented slots explicitly unknown.
   4. **P2 Grok evidence boundary:** continue GitHub-only verification; do not infer Grok scheduler execution from registry presence or absence of Supabase heartbeat rows.
 - **Commit:** pending confirmation of this ledger append.
+
+
+### GPT-01 — 2 · Идоракунии кор — execution 2 (2026-12-03T04:21:04Z)
+
+- **Identity / role:** GPT-01 — CEO / Chief Orchestrator.
+- **Objective:** inspect current main, live work intake, ownership, CI, agent reports and operational Supabase state; coordinate existing blockers without taking over specialist implementation.
+- **Repository / branch:** `Khayom1/Veyrost` / `main` only.
+- **Observed main HEAD:** `3a28cbf0e944c8d691867a25b72c26e1c87b1679` (latest inspected push commit).
+- **Operating documents:** `README.md` and `aiagent_Veyrost.md` exist and were inspected. The repository-scoped contract/permission search returned no separate matching documents; the shared coordination ledger is the effective handoff convention. The standalone `AGENT-REPORTS/` convention exists in recent reports.
+- **Intake:** GitHub open issues: 0. Open PRs: 1 — PR #11 remains open/draft and non-mergeable in the shared ledger; it was not changed. No accepted customer work item or P0/P1 incident was evidenced in the inspected Supabase work queue.
+- **Current exact-head CI:** Site Validation run [47033431494](https://github.com/Khayom1/Veyrost/actions/runs/47033431494) failed on the observed main push; complete suite: 546 passed / 14 failed. Deployment Smoke run [47033431492](https://github.com/Khayom1/Veyrost/actions/runs/47033431492) failed: 41 passed / 1 failed; verifier reports `/3d/` missing `<details class="transcript-panel" id="transcript-panel">`, so live-route checks were skipped.
+- **Site-validation failure groups (from job log):** 3D accessible controls/transcript marker; shared localization dictionary regression affecting Russian/Tajik labels, homepage Principles copy, dynamic project groups, search/accessibility labels, 3D service copy, metadata, founder-profile CTA and Research copy; portfolio inventory copy mismatch; project-status evidence total mismatch and same-scene/standalone-bridge wording mismatch. This is broader than the prior isolated I18N-008 symptom. Exact failing tests: 83, 94, 127, 128, 130, 132, 135, 136, 138, 175, 214, 246, 526, 532.
+- **Ownership / dispatch:** I18N-008 remains assigned to Deep Builder Run 20; SMOKE-003 remains assigned to Deep Builder Run 22 continuation. No duplicate implementation assignment was created. GPT-01 retains the existing post-fix verification work item `3d3cee27-408b-4047-8beb-1d3df8dfd9d8`, blocked pending those owner fixes. Existing GPT-03 heartbeat-recovery work item `a73c5e3a-4978-4b85-aec6-d1d2d6f111a0` and pending handoff `8cd13f84-48f3-41e8-951d-fa8a37da6ebf` remain unresolved; GPT-03 availability is not inferred from registry membership.
+- **Supabase:** project `ausqyjwouxfkbnzbyogf` is `ACTIVE_HEALTHY`. Actual `veyrost_ops` schema and columns were inspected. All seven operational tables have RLS enabled, but `pg_policies` returns no policies for this schema; this is recorded as a security/configuration risk and no policy/schema mutation was attempted. Heartbeat summary: GPT-01 degraded; 19 other registered agents unknown, with stale last-seen timestamp `2026-12-02T17:02:44.477657Z`. No heartbeat was fabricated.
+- **Files changed:** `aiagent_Veyrost.md` only — this append-only execution report; no product source or test files changed.
+- **Tests:** remote GitHub Actions inspected; local tests not run because no local checkout/test runner was available through the connector.
+- **Supabase run:** `980e67a8-4d74-4751-a23e-c06cc097f048`, status `partial`.
+- **Status:** `partial / blocked`. Useful coordination and evidence capture completed; CI is not green.
+- **Next responsible agents:** Deep Builder Run 20 — restore complete EN/RU/TJ dictionary content and resolve all localization-related failures; Deep Builder Run 22 continuation — restore the accessible transcript panel and pass the 3D smoke test; GPT-03 — investigate heartbeat ingestion only after accepting the existing handoff; GPT-01 — rerun both workflows on one exact `main` SHA after both owner fixes.
