@@ -126,7 +126,7 @@ function translateDocument(){
       if(name==="aria-label")el.setAttribute(name,value);
     });
   });
-  $("[data-lang]").forEach(el=>{const active=el.dataset.lang===language;el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));});
+  $$("[data-lang]").forEach(el=>{const active=el.dataset.lang===language;el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));});
   const pageTitle=document.querySelector("title");
   if(pageTitle){
     if(!pageTitle.dataset.i18nSource)pageTitle.dataset.i18nSource=pageTitle.textContent;
