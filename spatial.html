@@ -33,7 +33,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #8ce
 #spatial-language{min-width:72px;padding:10px 11px;cursor:pointer}
 button:disabled{opacity:.48;cursor:wait}
 .spatial-keyboard-nav{position:fixed;z-index:60;top:max(60px,env(safe-area-inset-top));left:10px;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.spatial-keyboard-nav:focus-within{display:flex;flex-wrap:wrap;gap:8px;width:min(420px,calc(100vw - 20px));height:auto;padding:10px;overflow:visible;clip-path:none;white-space:normal;border:1px solid rgba(112,221,255,.35);border-radius:16px;background:rgba(5,20,35,.96);box-shadow:0 10px 32px rgba(0,0,0,.4)}
+.spatial-keyboard-nav:focus-within{display:flex;flex-wrap:wrap;gap:8px;width:min(420px,calc(100vw - 20px));height:auto;padding:10px;overflow:visible;clip-path:none;white-space:normal;border:1px solid rgba(112,221,255,.35);border-radius:16px;background:rgba(5,20,35,.96);box-shadow:0 10px 32px rgba(0,0,0,.4)}.spatial-keyboard-nav:focus-within{max-width:calc(100vw - 20px);min-width:0}.spatial-keyboard-nav:focus-within a{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .spatial-keyboard-nav a{min-height:44px;display:inline-flex;align-items:center}
 button.primary{background:#0b5269;border-color:#58d9f4}button[aria-pressed=true]{background:#164b55;border-color:#74eaff}
 .info{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100vw - 36px));text-align:center;pointer-events:none;text-shadow:0 2px 16px #000}
