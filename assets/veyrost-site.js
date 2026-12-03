@@ -49,7 +49,7 @@ import { applyMotionPreference, waitForMotion } from "./motion-preferences.mjs?v
 applyMotionPreference(window);
 import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
 import { normalizeComparisonIds, toggleComparisonId, resolveComparisonProjects, PROJECT_COMPARE_LIMIT } from "./project-compare.mjs?v=20261202-project-compare1";
-import { bindResponsiveLanguageSwitch } from "./responsive-language-switch.mjs";
+import { bindResponsiveLanguageSwitch } from "./responsive-language-switch.mjs?v=20261203-header-visible1";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
 if(!dictionaries[language])language="en";
