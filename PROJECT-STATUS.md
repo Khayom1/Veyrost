@@ -19,7 +19,7 @@ This is an equal-weight, binary source-evidence checklist. It reports implementa
 
 The one remaining Service Crew gate is physical Android, tablet and desktop acceptance. The three Engineering agent system criteria remain pending until the shared operational bridge and end-to-end agent execution are verified. The two Validation and release gates remain external acceptance work; CI success alone is not a physical-device or production deployment claim.
 
-The 3D Service Simulation includes HRTF spatial audio and the localized English, Russian and Tajik (tg) dialogue timeline. The Spatial Lab same-scene integration mounts the existing service scene directly into the Spatial Lab's current Three.js scene graph and WebGL renderer. The optional versioned same-origin message bridge remains available for other hosts; it is not a same-origin iframe dialog.
+The 3D Service Simulation includes HRTF spatial audio and the localized English, Russian and Tajik (tg) dialogue timeline. The Spatial Lab same-scene integration mounts the existing service scene directly into the Spatial Lab's current Three.js scene graph and WebGL renderer. The optional versioned same-origin message bridge remains available for other hosts; the bridge is not rendered through an iframe.
 
 ---
 
