@@ -93,7 +93,7 @@ const requestHelpPage = (route, locale, lang, heading, disclaimer) => {
     '<title>Request open-source help · VEYROST</title><meta name="description" content="Request open-source help">' +
     '<link rel="canonical" href="https://veyrost.is-a.dev' + route + '">' + alternates +
     '<link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/request-help.html">' +
-    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261203-interface-final2">' +
+    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261203-responsive-final3">' +
     '<link rel="stylesheet" href="assets/request-help.css"><script type="module" src="assets/request-help-locale.mjs"></script>' +
     '</head><body><header><div class="language-switch request-help-language-switch">' + navigation + '</div></header>' +
     '<main><h1>' + heading + '</h1><p>' + disclaimer + '</p>' +
@@ -170,7 +170,7 @@ test("project directory smoke check rejects the obsolete shared cache keys", () 
   const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, obsoleteCorporateAssets);
   assert.throws(
     () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
-    (error) => error.message.includes('missing expected marker "assets/veyrost-corporate.css?v=20261203-interface-final2"')
+    (error) => error.message.includes('missing expected marker "assets/veyrost-corporate.css?v=20261203-responsive-final3"')
   );
 });
 
@@ -375,7 +375,7 @@ test("published route verification checks its first-party CSS and JavaScript ass
   const url = "https://veyrost.is-a.dev/";
   const html = page("23 public repositories VERIFIED DIRECTORY " + supportCta);
   const types = new Map([
-    ["https://veyrost.is-a.dev/assets/veyrost-corporate.css?v=20261203-interface-final2", "text/css"],
+    ["https://veyrost.is-a.dev/assets/veyrost-corporate.css?v=20261203-responsive-final3", "text/css"],
     ["https://veyrost.is-a.dev/assets/veyrost-site.js?v=20261203-interface-final2", "text/javascript"]
   ]);
   const result = await checkPublishedRoute(url, {
