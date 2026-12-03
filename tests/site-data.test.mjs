@@ -298,7 +298,7 @@ test("all corporate pages use the refreshed shared script cache key", async () =
   const sources = await Promise.all(pages.map(read));
   for (const [index, source] of sources.entries()) {
     const page = pages[index];
-    const cacheKey = page === "projects.html" ? "project-compare1" : "status-i18n1";
+    const cacheKey = page === "projects.html" ? "project-compare1" : page === "index.html" ? "glb-crew2" : "status-i18n1";
     assert.ok(
       source.includes(`assets/veyrost-site.js?v=20261202-${cacheKey}`),
       `${page} must load its current route-specific shared-script cache key`
