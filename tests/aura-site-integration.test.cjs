@@ -94,6 +94,8 @@ test("shared script binds all three language buttons and keeps selectors valid",
   for (const locale of ["en","ru","tj"]) assert.ok(html.includes('data-lang="' + locale + '"'));
   assert.ok(site.includes('const auraTarget=event.target?.closest?.("#aura-toggle")'));
   assert.ok(site.includes('const editTarget=event.target?.closest?.("#layout-toggle")'));
+  assert.ok(site.includes("setEditMode(!editMode);"));
+  assert.ok(!site.includes('window.location.assign("spatial.html?source=homepage")'));
   assert.ok(css.includes("@media(max-width:760px)") && css.includes(".language-switch{display:flex}"));
 });
 
