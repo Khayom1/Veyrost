@@ -39,7 +39,7 @@ test("camera is hidden and exactly one conventional arrow cursor is mounted", ()
 
 test("shared AURA controller requests access only after the user activates the button", () => {
   assert.match(site, /import \{ AuraController \} from "\.\.\/aura-engine\.mjs"/);
-  assert.match(site, /auraButton\.addEventListener\("click"/);
+  assert.match(site, /document\.addEventListener\("click",event=>\{[\s\S]*?const auraTarget=event\.target\?\.closest\?\.\("#aura-toggle"\)/);
   assert.match(site, /await controller\.start\(\)/);
   assert.match(site, /await controller\.stop\(\)/);
   assert.match(auraEngine, /getUserMedia/);
@@ -92,7 +92,7 @@ test("shared script binds all three language buttons and keeps selectors valid",
   assert.equal(site.includes("$$$"), false);
   assert.equal(/^\\s*\\$\\("\\[data-lang\\]"\\)/m.test(site), false);
   for (const locale of ["en","ru","tj"]) assert.ok(html.includes('data-lang="' + locale + '"'));
-  assert.ok(site.includes('auraButton.addEventListener("click"'));
+  assert.ok(site.includes('const auraTarget=event.target?.closest?.("#aura-toggle")'));
   assert.ok(site.includes('editButton?.addEventListener("click"'));
   assert.ok(css.includes("@media(max-width:760px)") && css.includes(".language-switch{display:flex}"));
 });
