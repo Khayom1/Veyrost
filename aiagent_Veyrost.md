@@ -1787,3 +1787,9 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Tests:** no local test runner was available through the connected repository interface. GitHub Actions outcomes above are observed remote CI results, not local test claims.
 - **Status:** `blocked` — intake, ownership, heartbeat and exact-main CI inspection completed; delivery is blocked on the two already-assigned specialist fixes and subsequent same-SHA CI pass.
 - **Next responsible agents:** Deep Builder Run 20 — resolve I18N-008 in its owned localization files and provide exact-main evidence; Deep Builder Run 22 continuation — resolve SMOKE-003 in its owned 3D transcript/verifier fixture and provide exact-main evidence; GPT-01 — rerun/inspect both workflows on one main SHA after both dependencies land. Operations owner — restore truthful agent heartbeats/availability evidence. Repository administrator — consider enabling main branch protection and required checks after policy agreement.
+
+
+#### GPT-01 orchestration record correction — 2026-12-03T03:26Z
+
+- Correction to the immediately preceding GPT-01 entry: after the GitHub handoff commit was confirmed, Supabase successfully recorded agent run `7b5089a5-65af-4a4f-a78b-3c39085b2254` and report `5e790ad7-fbde-483f-9b1d-a7413bf129f1`. The existing GPT-01 verification work item `3d3cee27-408b-4047-8beb-1d3df8dfd9d8` was updated from `queued` to `blocked`, with the two specialist dependencies and failed same-SHA CI evidence in its result summary.
+- The report commit [8323b40275f8a2ae8ab7e9a7a36082451d640763](https://github.com/Khayom1/Veyrost/commit/8323b40275f8a2ae8ab7e9a7a36082451d640763) also triggered Site Validation [run 47027596432](https://github.com/Khayom1/Veyrost/actions/runs/47027596432) and Deployment Smoke [run 47027596414](https://github.com/Khayom1/Veyrost/actions/runs/47027596414); both completed with failure. No owner dependency was resolved by the documentation commit.
