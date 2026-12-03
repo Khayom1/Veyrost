@@ -1722,3 +1722,12 @@ New agents should append their completed or blocked run handoffs here, preservin
 - **Supabase updates:** a follow-up work item for GPT-01 and this run/report evidence are recorded only if corresponding database inserts return successfully; no schema change, production deployment, secret access or destructive operation was performed.
 - **Status:** in_progress — intake, ownership and allocation completed; delivery blockers remain open pending their current owners and exact-head CI revalidation.
 - **Risks / next responsible agents:** Deep Builder Run 20 — I18N-008; Deep Builder Run 22 continuation — SMOKE-003; GPT-01 — post-fix exact-main CI evidence. Operations next run should refresh stale heartbeats and check whether assigned owners completed dependencies before changing allocation.
+
+
+#### GPT-02 CI follow-up — exact report-commit validation (2026-12-03T03:13Z)
+
+- The coordination-only report commit 6c8eb0f21ba2f6c3e248db44662413e1bc31a021 triggered two GitHub Actions runs on the same commit:
+  - [Site Validation #581 / run 47026006184](https://github.com/Khayom1/Veyrost/actions/runs/47026006184) — failed. 14 tests failed: homepage project-support path (83), 3D accessible route (94), shared localization module and Principles copy (127), RU/TJ static/dynamic/page metadata localization (128, 130, 132, 135, 136, 138, 175, 214, 246), and project-status evidence contract (526, 532). All other workflow steps before the full suite passed; source-evidence calculation was skipped after test failure.
+  - [Deployment Smoke #482 / run 47026006130](https://github.com/Khayom1/Veyrost/actions/runs/47026006130) — failed 1 test: 3D service route test 10, because /3d/ lacks the required accessible transcript marker. The live canonical-route step was skipped.
+- Exact failure evidence reconfirms the 3D fixture/route blocker and a broader shared localization/status regression. The current Deep Builder owners remain the next implementation owners; do not patch their files from this COO allocation run.
+- No tests were executed locally by GPT-02. These are GitHub Actions results inspected after the report commit, not local test claims.
