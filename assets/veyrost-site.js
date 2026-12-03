@@ -340,7 +340,10 @@ function updateMenuRepairNotice(){
   document.documentElement.classList.toggle("veyrost-menu-detached",detached);
 }
 let menuRepairing=false;
-const wait = waitForMotion;
+// The technician repair is a required visual sequence, not decorative motion.
+ // Keep its choreography running even when the OS requests reduced motion;
+ // otherwise every awaited step resolves immediately and the menu teleports home.
+ const wait = ms => new Promise(resolve => window.setTimeout(resolve, Math.max(0, Number(ms) || 0)));
 const moveTo = (el,x,y,walking=false) => {
   el.classList.toggle("is-walking",walking);
   el.style.left=x+"px"; el.style.top=y+"px";
