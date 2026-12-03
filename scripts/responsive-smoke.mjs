@@ -95,7 +95,7 @@ try {
               const rect = element.getBoundingClientRect();
               const label = element.tagName.toLowerCase() +
                 (typeof element.className === "string" && element.className.trim()
-                  ? "." + element.className.trim().split(/\\s+/).slice(0, 2).join(".")
+                  ? "." + element.className.trim().split(/\s+/).slice(0, 2).join(".")
                   : "") +
                 (element.id ? "#" + element.id : "");
               return `${label} [left=${Math.round(rect.left)}, right=${Math.round(rect.right)}]`;
@@ -122,7 +122,7 @@ try {
           };
         });
 
-        if (!/width\\s*=\\s*device-width/i.test(layout.viewport)) {
+        if (!/width\s*=\s*device-width/i.test(layout.viewport)) {
           record("viewport_meta", file, width, `Missing width=device-width (found: ${layout.viewport || "none"})`);
         }
         if (layout.rootWidth > width + 1 || layout.bodyWidth > width + 1) {
