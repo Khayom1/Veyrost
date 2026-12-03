@@ -413,7 +413,7 @@ menuRepairButton.addEventListener("click",async()=>{
   const move=(el,x,y)=>{el.style.left=x+"px";el.style.top=y+"px";};
   let crew3D=null;
   try{
-    const {mountTechnicianCrew3D}=await import("./technician-crew-3d.mjs?v=20261203-glb-crew1");
+    const {mountTechnicianCrew3D}=await import("./technician-crew-3d.mjs?v=20261203-glb-crew2");
     crew3D=await mountTechnicianCrew3D({overlay,vehicle,robots:[techA,techB]});
   }catch(error){
     // Keep the proven SVG crew as a safe fallback when WebGL or a model asset is unavailable.
