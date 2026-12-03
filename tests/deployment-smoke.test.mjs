@@ -17,8 +17,8 @@ import {
 } from "../scripts/deployment-smoke.mjs";
 
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
-const defaultCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261202-mobilefix1", js: "assets/veyrost-site.js?v=20261202-status-i18n1" };
-const projectCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261202-project-compare1", js: "assets/veyrost-site.js?v=20261202-project-compare1" };
+const defaultCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261203-interface-final1", js: "assets/veyrost-site.js?v=20261203-interface-final1" };
+const projectCorporateAssets = defaultCorporateAssets;
 const corporateHead = (assets = defaultCorporateAssets) => '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="' + assets.css + '"><script type="module" src="' + assets.js + '"></script>';
 const corporateControls = '<button id="menu-toggle"></button><nav id="mobile-nav"></nav><div class="language-switch" role="group" aria-label="Interface language"><button data-lang="en" class="active" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button></div>';
 const page = (body, doctype = "<!doctype html>", assets = defaultCorporateAssets) => doctype + '<html lang="en"><head>' + corporateHead(assets) + '</head><body>' + corporateControls + body + '</body></html>';
@@ -201,7 +201,7 @@ test("spatial route exposes device diagnostics and its manual check control", ()
 });
 
 test("3D service route publishes its accessible controls and return path", () => {
-  const html = page('THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" BACK TO SPATIAL LAB');
+  const html = page(`THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" <details class="transcript-panel" id="transcript-panel"> data-i18n="transcriptTitle" id="dialogue-transcript" data-i18n-aria="transcriptLabel" ./scene.css?v=20261202-transcript1 ./src/main.js?v=20261202-transcript1 BACK TO SPATIAL LAB`);
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/3d/", html, counts).length, 12);
 });
 
