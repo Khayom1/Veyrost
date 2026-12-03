@@ -1,5 +1,28 @@
 # VEYROST Project Status
 
+## Current source-evidence summary — 2026-12-03
+
+**Implemented source criteria: 121 / 127 (95.28%)**  
+**Pending: 6**  
+**Failed: 0**
+
+This is an equal-weight, binary source-evidence checklist. It reports implementation visible in repository source, not effort, visual quality, real-device acceptance, or production readiness.
+
+| Evidence group | Implemented | Total | Pending | Failed |
+|---|---:|---:|---:|---:|
+| 3D Service Simulation | 16 | 16 | 0 | 0 |
+| Spatial Lab same-scene service integration | 11 | 11 | 0 | 0 |
+| Same-scene Spatial Lab Service Crew | 7 | 8 | 1 | 0 |
+| Dialogue and spatial audio | 5 | 5 | 0 | 0 |
+| Engineering agent system | 0 | 3 | 3 | 0 |
+| Validation and release | 4 | 6 | 2 | 0 |
+
+The one remaining Service Crew gate is physical Android, tablet and desktop acceptance. The three Engineering agent system criteria remain pending until the shared operational bridge and end-to-end agent execution are verified. The two Validation and release gates remain external acceptance work; CI success alone is not a physical-device or production deployment claim.
+
+The 3D Service Simulation includes HRTF spatial audio and the localized English, Russian and Tajik (tg) dialogue timeline. The Spatial Lab same-scene integration mounts the existing service scene directly into the Spatial Lab's current Three.js scene graph and WebGL renderer. The optional versioned same-origin message bridge remains available for other hosts; it is not a same-origin iframe dialog.
+
+---
+
 ## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 3)
 
 **Inspection:** Re-checked main branch after latest Site Expander back-to-top on projects.html (index.html, projects.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, spatial-bootstrap.mjs, PROJECT-STATUS.md).
