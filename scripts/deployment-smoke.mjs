@@ -55,8 +55,8 @@ export function validatePublishedPage(url, html, counts) {
   if (corporateRoutes.has(pathname)) {
     requireText("<title>");
     const corporateAssets = pathname === "/projects.html"
-      ? { css: "assets/veyrost-corporate.css?v=20261203-interface-final2", js: "assets/veyrost-site.js?v=20261203-interface-final2" }
-      : { css: "assets/veyrost-corporate.css?v=20261203-interface-final2", js: "assets/veyrost-site.js?v=20261203-interface-final2" };
+      ? { css: "assets/veyrost-corporate.css?v=20261203-responsive-final3", js: "assets/veyrost-site.js?v=20261203-interface-final2" }
+      : { css: "assets/veyrost-corporate.css?v=20261203-responsive-final3", js: "assets/veyrost-site.js?v=20261203-interface-final2" };
     requireText(corporateAssets.css);
     requireText(corporateAssets.js);
     requireText('<meta name="description"');
@@ -99,7 +99,7 @@ export function validatePublishedPage(url, html, counts) {
   } else if (researchRoutes.has(pathname)) {
     const researchRoute = researchRoutes.get(pathname);
     requireText("<title>");
-    requireText("assets/veyrost-corporate.css?v=20261203-interface-final2");
+    requireText("assets/veyrost-corporate.css?v=20261203-responsive-final3");
     requireText("assets/research-locales.css");
     requireText("assets/research-locales.mjs");
     requireText("assets/veyrost-site.js?v=20261203-interface-final2");
@@ -126,7 +126,7 @@ export function validatePublishedPage(url, html, counts) {
     const helpRoute = requestHelpRoutes.get(pathname);
     requireText("<title>");
     requireText('<meta name="description"');
-    requireText("assets/veyrost-corporate.css?v=20261203-interface-final2");
+    requireText("assets/veyrost-corporate.css?v=20261203-responsive-final3");
     requireText("assets/request-help.css");
     requireText("assets/request-help-locale.mjs");
     requireText(`<html lang="${helpRoute.lang}" data-request-help-locale="${helpRoute.locale}">`);
