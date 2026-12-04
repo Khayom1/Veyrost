@@ -25,11 +25,17 @@ function equalSecret(a: string, b: string): boolean {
 }
 function identify(token: string, env: Env): string | null {
   let matched: string | null = null;
+  let matchCount = 0;
   for (const item of AUTOMATIONS) {
     const expected = env.get(item.secretName) || "";
-    if (expected.length >= 32 && equalSecret(token, expected)) matched = item.label;
+    if (expected.length >= 32 && equalSecret(token, expected)) {
+      matched = item.label;
+      matchCount++;
+    }
   }
-  return matched;
+  // A duplicated secret must never silently grant one automation another
+  // automation's identity. Fail closed until all three credentials are unique.
+  return matchCount === 1 ? matched : null;
 }
 function safeObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
