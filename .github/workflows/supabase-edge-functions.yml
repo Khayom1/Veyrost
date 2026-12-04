@@ -25,11 +25,11 @@ jobs:
     name: Deploy authenticated Edge Functions
     environment:
       name: production
-      url: https://supabase.com/dashboard/project/bgfcpnlxztziigrsyuqp/functions
+      url: https://supabase.com/dashboard/project/ausqyjwouxfkbnzbyogf/functions
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SUPABASE_PROJECT_REF: bgfcpnlxztziigrsyuqp
+      SUPABASE_PROJECT_REF: ausqyjwouxfkbnzbyogf
     steps:
       - name: Check out main without persisting a write token
         uses: actions/checkout@v7
