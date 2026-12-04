@@ -24,10 +24,19 @@ This is the single shared handoff ledger for confirmed and suspected defects. So
 
 Current confirmed outstanding findings on main (i18n/3D source state last validated at c8f2dba0905559df63c280cd066884109a7a7a57; 71a1b3 changes only the standalone 404 page):
 
-- **I18N-008 — BLOCKED / medium:** homepage section 05 has a visible REQUEST kicker in index.html, but the restored RU/TJ dictionaries contain no REQUEST key. Site Validation test 128 fails on the exact missing Russian translation. Deep Builder Run 20 actively owns assets/veyrost-i18n.js; Bug Hunter has not edited it.
 - **SMOKE-003 — BLOCKED / medium:** the /3d/ mock-route fixture still omits the transcript panel marker required by deployment-smoke validation. Deep Builder Run 22 continuation owns the verifier and fixture.
 
 ## Resolved defect entries
+
+### I18N-008 — REGRESSION-TESTED — homepage REQUEST kicker has complete locale coverage
+
+- **Affected route/component/file:** homepage section 05 (index.html) and shared dictionaries in assets/veyrost-i18n.js.
+- **Original finding:** the defect register claimed the visible REQUEST kicker lacked Russian and Tajik dictionary entries.
+- **Current source evidence:** the current main dictionary explicitly defines REQUEST as REQUEST (English), ЗАПРОС (Russian) and ДАРХОСТ (Tajik). The visible homepage kicker uses the exact key.
+- **Regression evidence:** tests/i18n.test.cjs already checks every visible static page string against RU/TJ dictionaries; Site Validation run [47287822721](https://github.com/Khayom1/Veyrost/actions/runs/47287822721) passed on exact main SHA de5152e3345bda3385d933f78e3b7b94649f6d29. This change adds a dedicated assertion for the exact key and all three values; its PR validation is pending.
+- **Conclusion:** no product dictionary repair is needed on current main. The previous active defect entry was stale relative to the current source and passing suite.
+- **Next action:** retain the focused regression assertion and verify it in PR CI.
+
 
 ### AUTH-001 — REGRESSION-TESTED — sign-out hid failed server-side session revocation
 
