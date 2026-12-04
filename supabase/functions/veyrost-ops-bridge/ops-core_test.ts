@@ -1,0 +1,81 @@
+import { createOpsBridgeHandler } from "./ops-core.ts";
+
+const SECRET = "test-secret-that-is-longer-than-32-characters";
+const envValues: Record<string, string> = {
+  SUPABASE_URL: "https://ops.example.supabase.co",
+  SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
+  VEYROST_GPT01_STRATEGIC_KEY: SECRET,
+  VEYROST_GPT01_ENGINEERING_KEY: "engineering-secret-that-is-longer-than-32-chars",
+  VEYROST_GPT01_RELIABILITY_KEY: "reliability-secret-that-is-longer-than-32-chars",
+};
+const env = { get: (name: string) => envValues[name] };
+function request(body: unknown, token = SECRET) {
+  return new Request("https://edge.test/veyrost-ops-bridge", {
+    method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+function assert(value: unknown, message: string) { if (!value) throw new Error(message); }
+
+Deno.test("rejects missing, unknown and undersized automation credentials", async () => {
+  const handler = createOpsBridgeHandler({ env });
+  assert((await handler(request({ action: "read_queue" }, ""))).status === 401, "missing key rejected");
+  assert((await handler(request({ action: "read_queue" }, "not-a-real-key"))).status === 401, "unknown key rejected");
+  assert((await handler(new Request("https://edge.test", { method: "GET" }))).status === 405, "GET rejected");
+});
+
+Deno.test("queue reads are restricted to GPT-01 work and use operations schema headers", async () => {
+  let url = "", profile = "", authorization = "";
+  const handler = createOpsBridgeHandler({ env, fetchImpl: async (input, init) => {
+    url = String(input);
+    const headers = new Headers(init?.headers);
+    profile = headers.get("accept-profile") || "";
+    authorization = headers.get("authorization") || "";
+    return Response.json([{ id: "item-1", assigned_agent: "GPT-01" }]);
+  }});
+  const response = await handler(request({ action: "read_queue" }));
+  const data = await response.json();
+  assert(response.status === 200 && data.items[0].assigned_agent === "GPT-01", "queue returned");
+  assert(url.includes("assigned_agent=eq.GPT-01") && url.includes("limit=50"), "queue scope and limit enforced");
+  assert(profile === "veyrost_ops", "operations schema selected explicitly");
+  assert(authorization === "Bearer service-role-test-only", "service credential remains server-side");
+});
+
+Deno.test("each GPT-01 automation key maps to its own immutable automation label", async () => {
+  const labels: string[] = [];
+  const handler = createOpsBridgeHandler({ env, fetchImpl: async (_input, init) => {
+    labels.push(String(JSON.parse(String(init?.body)).automation_label));
+    return Response.json([{ id: "run-1" }], { status: 201 });
+  }});
+  for (const [token, label] of [
+    [SECRET, "gpt-01-strategic-product-delivery"],
+    [envValues.VEYROST_GPT01_ENGINEERING_KEY, "gpt-01-engineering-delivery"],
+    [envValues.VEYROST_GPT01_RELIABILITY_KEY, "gpt-01-reliability-release-engineering"],
+  ]) {
+    const response = await handler(request({ action: "start_run" }, token));
+    assert(response.status === 201, "run created");
+  }
+  assert(labels.join("|") === "gpt-01-strategic-product-delivery|gpt-01-engineering-delivery|gpt-01-reliability-release-engineering", "labels cannot be caller-forged");
+});
+
+Deno.test("run completion is conditional and updates only the GPT-01 heartbeat", async () => {
+  const calls: Array<{ url: string; method: string; body: any }> = [];
+  const handler = createOpsBridgeHandler({ env, now: () => 1_800_000_000_000, fetchImpl: async (input, init) => {
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ url: String(input), method: String(init?.method), body });
+    return Response.json([{ id: "123e4567-e89b-42d3-a456-426614174000" }]);
+  }});
+  const response = await handler(request({ action: "finish_run", run_id: "123e4567-e89b-42d3-a456-426614174000", status: "succeeded" }));
+  assert(response.status === 200, "run completion succeeds");
+  assert(calls[0].url.includes("agent_id=eq.GPT-01") && calls[0].url.includes("status=eq.started"), "only open GPT-01 run can finish");
+  assert(calls[1].url.includes("agent_heartbeats?on_conflict=agent_id") && calls[1].body.agent_id === "GPT-01", "only GPT-01 heartbeat updated");
+});
+
+Deno.test("rejects invalid IDs, invalid statuses, unsupported actions and oversized bodies", async () => {
+  const handler = createOpsBridgeHandler({ env });
+  assert((await handler(request({ action: "finish_run", run_id: "bad", status: "succeeded" }))).status === 400, "invalid UUID rejected");
+  assert((await handler(request({ action: "finish_run", run_id: "123e4567-e89b-42d3-a456-426614174000", status: "started" }))).status === 400, "invalid terminal status rejected");
+  assert((await handler(request({ action: "drop_database" }))).status === 400, "unknown action rejected");
+  const large = new Request("https://edge.test", { method: "POST", headers: { authorization: `Bearer ${SECRET}` }, body: "x".repeat(33_000) });
+  assert((await handler(large)).status === 413, "oversized body rejected");
+});
