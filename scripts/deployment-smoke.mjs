@@ -154,6 +154,23 @@ export function validatePublishedPage(url, html, counts) {
     requireText("<main");
   } else if (pathname === "/contact.html") {
     requireText("<main");
+  } else if (pathname === "/orders.html") {
+    requireText("<title>Start a project · VEYROST</title>");
+    requireText('<meta name="description"');
+    requireVersionedAsset("assets/veyrost-corporate.css");
+    requireText('rel="canonical"');
+    requireText('href="https://veyrost.is-a.dev/orders.html"');
+    requireText('id="auth-form"');
+    requireText('id="order-form"');
+    requireText('id="order"');
+    requireText('id="my-orders"');
+    requireText('data-lang="en"');
+    requireText('data-lang="ru"');
+    requireText('data-lang="tj"');
+    requireText("supabase.auth.signUp");
+    requireText("supabase.auth.signInWithPassword");
+    requireText('signInWithOAuth({provider:"google"');
+    requireText('supabase.from("orders").insert');
   } else if (pathname === "/engineering-status.html") {
     requireText("ENGINEERING STATUS / TRANSPARENCY");
     requireText("SOURCE EVIDENCE");
@@ -873,6 +890,7 @@ export async function verifySite({
     "/request-help-ru.html",
     "/request-help-tg.html",
     "/contact.html",
+    "/orders.html",
     "/engineering-status.html",
     "/aura-lab.html",
     "/matter-lab.html",
