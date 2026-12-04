@@ -614,7 +614,7 @@ test("full deployment verification covers every corporate page and the spatial e
       return response(url, html);
     }
   });
-  assert.equal(results.length, 33);
+  assert.equal(results.length, Object.keys(routes).length, "published route results must match the canonical route inventory");
   assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
 });
 
