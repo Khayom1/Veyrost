@@ -6,7 +6,7 @@ function json(data:unknown,status:number,headers:HeadersInit={}){return new Resp
 function publicKey(env:Env):string{
   const direct=env.get("SUPABASE_PUBLISHABLE_KEY")||env.get("VEYROST_SUPABASE_PUBLISHABLE_KEY");if(direct)return direct;
   const raw=env.get("SUPABASE_PUBLISHABLE_KEYS");if(raw){try{const x=JSON.parse(raw);if(typeof x.default==="string")return x.default;}catch{}}
-  return env.get("SUPABASE_ANON_KEY")||"";
+  return env.get("SUPABASE_ANON_KEY")||"sb_publishable_ALKlho-Snz1qsAADSyiB_Q_bTUQFGsL";
 }
 function cors(origin:string|null,env:Env):Record<string,string>{
   const configured=env.get("VEYROST_ALLOWED_ORIGINS");
