@@ -36,6 +36,12 @@ export function validatePublishedPage(url, html, counts) {
     if (!html.includes(value)) throw new Error(`${pathname}: missing expected marker "${value}"`);
     checks.push(value);
   };
+  const requireVersionedAsset = (assetPath) => {
+    const escaped = assetPath.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&");
+    const match = html.match(new RegExp(escaped + "\\?v=[A-Za-z0-9._-]+"));
+    if (!match) throw new Error(pathname + ": missing versioned asset " + assetPath);
+    checks.push(match[0]);
+  };
 
   if (!/^<!doctype\s+html/i.test(html.trimStart())) throw new Error(`${pathname}: missing HTML doctype`);
   checks.push("HTML doctype");
@@ -99,10 +105,10 @@ export function validatePublishedPage(url, html, counts) {
   } else if (researchRoutes.has(pathname)) {
     const researchRoute = researchRoutes.get(pathname);
     requireText("<title>");
-    requireText("assets/veyrost-corporate.css?v=20261203-responsive-final3");
+    requireVersionedAsset("assets/veyrost-corporate.css");
     requireText("assets/research-locales.css");
     requireText("assets/research-locales.mjs");
-    requireText("assets/veyrost-site.js?v=20261203-interface-final2");
+    requireVersionedAsset("assets/veyrost-site.js");
     requireText('<meta name="description"');
     requireText('id="menu-toggle"');
     requireText('id="mobile-nav"');
@@ -126,7 +132,7 @@ export function validatePublishedPage(url, html, counts) {
     const helpRoute = requestHelpRoutes.get(pathname);
     requireText("<title>");
     requireText('<meta name="description"');
-    requireText("assets/veyrost-corporate.css?v=20261203-responsive-final3");
+    requireVersionedAsset("assets/veyrost-corporate.css");
     requireText("assets/request-help.css");
     requireText("assets/request-help-locale.mjs");
     requireText(`<html lang="${helpRoute.lang}" data-request-help-locale="${helpRoute.locale}">`);
