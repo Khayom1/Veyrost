@@ -41,7 +41,7 @@ The Supabase gateway JWT check is disabled only for this function because it aut
 Run the Deno tests:
 
 ```sh
-deno test --allow-env supabase/functions/veyrost-ops-bridge/ops-core_test.ts
+deno test supabase/functions/veyrost-ops-bridge/ops-core_test.ts
 ```
 
 The tests use mocked PostgREST responses and test credentials. They do not access production data. Deployment and live acceptance remain separate gates.
