@@ -58,6 +58,13 @@ test("internal queue payload excludes customer contact and project-description P
   assert.doesNotMatch(enqueue, /new\.(customer_email|contact_value|description|customer_name|budget_min)/);
 });
 
+test("staff order review exposes customer brief/contact details and safe terminal-state updates", () => {
+  assert.match(html, /customer_email,preferred_contact,contact_value,project_title,description/);
+  assert.match(html, /class="staffcontact"/);
+  assert.match(html, /class="brief"/);
+  assert.match(html, /\[o\.status,\.\.\.allowed\]/);
+});
+
 test("order status transitions and event history are enforced in the database", () => {
   assert.match(migration, /create or replace function veyrost_ops\.record_order_change/);
   assert.match(migration, /invalid_order_status_transition/);
