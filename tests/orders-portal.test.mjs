@@ -82,5 +82,5 @@ test("customer order tables grant only intended authenticated operations and rev
   assert.match(hardening, /grant select, insert, update on table public\.orders to authenticated/i);
   assert.match(hardening, /grant select on table public\.order_events to authenticated/i);
   assert.match(hardening, /revoke truncate, trigger, references on table public\.order_staff, public\.orders, public\.order_events\s+from anon, authenticated/i);
-  assert.doesNotMatch(hardening, /grant\s+[^;]*\b(truncate|trigger|references)\b[^;]*to\s+authenticated/i);
+  assert.doesNotMatch(hardening, /grant\s+[^;]*\b(maintain|truncate|trigger|references)\b[^;]*to\s+authenticated/i, "high-impact table privileges must never be restored to authenticated");
 });
