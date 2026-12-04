@@ -111,3 +111,10 @@ Deno.test("report writes are append-only and label the originating automation", 
   assert(stored.agent_id === "GPT-01" && stored.evidence.automation_label === "gpt-01-strategic-product-delivery", "report ownership and label fixed by server");
   assert(stored.evidence.sha === "abc", "caller evidence preserved");
 });
+
+Deno.test("rate limits failed authentication attempts before key identification", async () => {
+  const handler = createOpsBridgeHandler({ env });
+  let last = 0;
+  for (let i = 0; i < 31; i++) last = (await handler(request({ action: "read_queue" }, "invalid-token"))).status;
+  assert(last === 429, "repeated invalid keys are rate limited");
+});
