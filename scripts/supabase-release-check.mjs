@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const SUPABASE_PROJECT_ID = "bgfcpnlxztziigrsyuqp";
+export const SUPABASE_PROJECT_ID = "ausqyjwouxfkbnzbyogf";
 export const SUPABASE_CLI_VERSION = "3.5.0";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
