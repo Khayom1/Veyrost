@@ -88,17 +88,27 @@ Deno.test("refuses to attach a run or report to work owned by another agent", as
   assert(run.status === 403 && report.status === 403, "foreign work item must not be linked");
 });
 
-Deno.test("heartbeat automation label cannot be spoofed by request details", async () => {
-  let stored: any = null;
+Deno.test("each automation writes a distinct, server-derived heartbeat identity", async () => {
+  const stored: any[] = [];
   const handler = createOpsBridgeHandler({ env, fetchImpl: async (_input, init) => {
-    stored = JSON.parse(String(init?.body));
-    return Response.json([stored]);
+    stored.push(JSON.parse(String(init?.body)));
+    return Response.json([stored[stored.length - 1]]);
   }});
-  const response = await handler(request({ action: "heartbeat", details: { automation_label: "forged", note: "ok" } }));
-  assert(response.status === 200, "heartbeat succeeds");
-  assert(stored.automation_label === "gpt-01-strategic-product-delivery", "heartbeat key is server-derived");
-  assert(stored.agent_id === "GPT-01", "heartbeat is scoped to GPT-01");
-  assert(stored.details.note === "ok", "non-sensitive details preserved");
+  const credentials = [
+    [SECRET, "gpt-01-strategic-product-delivery"],
+    [envValues.VEYROST_GPT01_ENGINEERING_KEY, "gpt-01-engineering-delivery"],
+    [envValues.VEYROST_GPT01_RELIABILITY_KEY, "gpt-01-reliability-release-engineering"],
+  ];
+  for (const [token, label] of credentials) {
+    const response = await handler(request({ action: "heartbeat", details: { automation_label: "forged", note: "ok" } }, token));
+    assert(response.status === 200, "heartbeat succeeds for each automation");
+    assert(stored[stored.length - 1].automation_label === label, "heartbeat key is derived from credential");
+    assert(stored[stored.length - 1].agent_id === "GPT-01", "heartbeat is scoped to GPT-01");
+    assert(stored[stored.length - 1].details.automation_label === label, "details label cannot be forged");
+    assert(stored[stored.length - 1].details.note === "ok", "non-sensitive details preserved");
+  }
+  assert(new Set(stored.map((row) => row.automation_label)).size === 3, "three independent heartbeat rows are produced");
+  assert(stored.every((row) => row.agent_id === "GPT-01"), "all heartbeat rows retain the parent agent identity");
 });
 
 Deno.test("report writes are append-only and label the originating automation", async () => {
