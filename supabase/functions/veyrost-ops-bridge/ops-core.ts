@@ -121,17 +121,15 @@ export function createOpsBridgeHandler(options: Options) {
 
       if (action === "finish_run") {
         if (typeof input.run_id !== "string" || !UUID.test(input.run_id) || !RUN_STATES.has(String(input.status))) return json({ error: "invalid_run_completion" }, 400);
-        const rows = await db(`agent_runs?id=eq.${input.run_id}&agent_id=eq.GPT-01&automation_label=eq.${encodeURIComponent(label)}&status=eq.started&select=id`, "PATCH", {
-          status: input.status, finished_at: new Date(t).toISOString(),
-          summary: typeof input.summary === "string" ? input.summary.slice(0, 4000) : null,
-          evidence: safeObject(input.evidence) ? input.evidence : {},
-        }, "return=representation");
-        if (!Array.isArray(rows) || rows.length !== 1) return json({ error: "run_not_found_or_already_finished" }, 409);
-        await db("automation_heartbeats?on_conflict=agent_id,automation_label", "POST", {
-          agent_id: "GPT-01", automation_label: label, last_seen_at: new Date(t).toISOString(), last_run_id: input.run_id,
-          health_status: input.status === "succeeded" ? "healthy" : "degraded",
-          details: { automation_label: label, last_status: input.status },
-        }, "resolution=merge-duplicates,return=minimal");
+        const completed = await db("rpc/complete_gpt01_run", "POST", {
+          p_run_id: input.run_id,
+          p_automation_label: label,
+          p_status: input.status,
+          p_finished_at: new Date(t).toISOString(),
+          p_summary: typeof input.summary === "string" ? input.summary.slice(0, 4000) : null,
+          p_evidence: safeObject(input.evidence) ? input.evidence : {},
+        });
+        if (completed !== true) return json({ error: "run_not_found_or_already_finished" }, 409);
         return json({ ok: true, run_id: input.run_id, status: input.status });
       }
 
