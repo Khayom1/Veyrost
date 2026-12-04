@@ -58,17 +58,36 @@ Deno.test("each GPT-01 automation key maps to its own immutable automation label
   assert(labels.join("|") === "gpt-01-strategic-product-delivery|gpt-01-engineering-delivery|gpt-01-reliability-release-engineering", "labels cannot be caller-forged");
 });
 
-Deno.test("run completion is conditional and updates only the GPT-01 heartbeat", async () => {
+Deno.test("run completion delegates run and heartbeat writes to one atomic database operation", async () => {
   const calls: Array<{ url: string; method: string; body: any }> = [];
   const handler = createOpsBridgeHandler({ env, now: () => 1_800_000_000_000, fetchImpl: async (input, init) => {
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     calls.push({ url: String(input), method: String(init?.method), body });
-    return Response.json([{ id: "123e4567-e89b-42d3-a456-426614174000" }]);
+    return Response.json(true);
+  }});
+  const response = await handler(request({ action: "finish_run", run_id: "123e4567-e89b-42d3-a456-426614174000", status: "succeeded", summary: "done", evidence: { sha: "abc" } }));
+  assert(response.status === 200, "run completion succeeds");
+  assert(calls.length === 1, "completion uses exactly one database request");
+  assert(calls[0].url.endsWith("/rest/v1/rpc/complete_gpt01_run") && calls[0].method === "POST", "completion uses the atomic RPC");
+  assert(calls[0].body.p_run_id === "123e4567-e89b-42d3-a456-426614174000", "run id passed to transaction");
+  assert(calls[0].body.p_automation_label === "gpt-01-strategic-product-delivery", "automation identity is server-derived");
+  assert(calls[0].body.p_status === "succeeded" && calls[0].body.p_summary === "done" && calls[0].body.p_evidence.sha === "abc", "completion metadata passed intact");
+});
+
+Deno.test("atomic completion returns conflict when the run is missing or already closed", async () => {
+  const handler = createOpsBridgeHandler({ env, fetchImpl: async () => Response.json(false) });
+  const response = await handler(request({ action: "finish_run", run_id: "123e4567-e89b-42d3-a456-426614174000", status: "succeeded" }));
+  assert(response.status === 409, "missing or previously completed run is a conflict");
+});
+
+Deno.test("atomic completion does not report success when the database transaction fails", async () => {
+  let calls = 0;
+  const handler = createOpsBridgeHandler({ env, fetchImpl: async () => {
+    calls++;
+    return new Response("database error", { status: 500 });
   }});
   const response = await handler(request({ action: "finish_run", run_id: "123e4567-e89b-42d3-a456-426614174000", status: "succeeded" }));
-  assert(response.status === 200, "run completion succeeds");
-  assert(calls[0].url.includes("agent_id=eq.GPT-01") && calls[0].url.includes("status=eq.started"), "only open GPT-01 run can finish");
-  assert(calls[1].url.includes("automation_heartbeats?on_conflict=agent_id,automation_label") && calls[1].body.agent_id === "GPT-01" && calls[1].body.automation_label === "gpt-01-strategic-product-delivery", "only GPT-01 heartbeat updated");
+  assert(response.status === 503 && calls === 1, "failed transaction is surfaced without a second write");
 });
 
 Deno.test("rejects invalid IDs, invalid statuses, unsupported actions and oversized bodies", async () => {
