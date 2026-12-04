@@ -578,6 +578,7 @@ test("full deployment verification covers every corporate page and the spatial e
     "/research-ru.html": "Исследования",
     "/research-tg.html": "Таҳқиқот",
     "/contact.html": "<main>Contact</main>",
+    "/orders.html": '<title>Start a project · VEYROST</title> <meta name="description" content="Project intake"> <link rel="canonical" href="https://veyrost.is-a.dev/orders.html"> <link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261204-order-portal1"> id="auth-form" id="order-form" id="order" id="my-orders" data-lang="en" data-lang="ru" data-lang="tj" supabase.auth.signUp supabase.auth.signInWithPassword signInWithOAuth({provider:"google" supabase.from("orders").insert',
     "/request-help.html": "",
     "/request-help-ru.html": "",
     "/request-help-tg.html": "",
@@ -609,7 +610,7 @@ test("full deployment verification covers every corporate page and the spatial e
         "/research-ru.html": researchPage("/research-ru.html", "ru", "ИЗУЧАТЬ."),
         "/research-tg.html": researchPage("/research-tg.html", "tg", "ФАҲМЕД.")
       };
-      const html = research[path] || requestHelpHtml[path] || (path === "/projects.html" ? page(routes[path] || "", undefined, projectCorporateAssets) : page(routes[path] || ""));
+      const html = research[path] || requestHelpHtml[path] || (path === "/projects.html" || path === "/orders.html" ? page(routes[path] || "", undefined, projectCorporateAssets) : page(routes[path] || ""));
       return response(url, html);
     }
   });
