@@ -37,7 +37,7 @@ export function validatePublishedPage(url, html, counts) {
     checks.push(value);
   };
   const requireVersionedAsset = (assetPath) => {
-    const escaped = assetPath.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&");
+    const escaped = assetPath.replaceAll(".", "\\.");
     const match = html.match(new RegExp(escaped + "\\?v=[A-Za-z0-9._-]+"));
     if (!match) throw new Error(pathname + ": missing versioned asset " + assetPath);
     checks.push(match[0]);
