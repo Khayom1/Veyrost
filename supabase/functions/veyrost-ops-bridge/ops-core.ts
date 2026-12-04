@@ -8,7 +8,8 @@ const AUTOMATIONS: Automation[] = [
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RUN_STATES = new Set(["succeeded", "failed", "partial", "skipped"]);
-// Keep the exposed report types aligned with the live agent_reports CHECK constraint; handoff remains outside this GPT-01 bridge.\nconst REPORT_TYPES = new Set(["audit", "progress", "incident", "research", "release", "customer_delivery"]);
+// Keep the exposed report types aligned with the live agent_reports CHECK constraint; handoff remains outside this GPT-01 bridge.
+const REPORT_TYPES = new Set(["audit", "progress", "incident", "research", "release", "customer_delivery"]);
 const SEVERITIES = new Set(["info", "low", "medium", "high", "critical"]);
 
 function json(data: unknown, status = 200) {
