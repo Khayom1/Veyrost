@@ -63,8 +63,8 @@ export function validatePublishedPage(url, html, counts) {
     const corporateAssets = pathname === "/projects.html"
       ? { css: "assets/veyrost-corporate.css?v=20261203-responsive-final3", js: "assets/veyrost-site.js?v=20261203-interface-final2" }
       : { css: "assets/veyrost-corporate.css?v=20261203-responsive-final3", js: "assets/veyrost-site.js?v=20261203-interface-final2" };
-    requireText(corporateAssets.css);
-    requireText(corporateAssets.js);
+    requireVersionedAsset("assets/veyrost-corporate.css");
+    requireVersionedAsset("assets/veyrost-site.js");
     requireText('<meta name="description"');
     requireText('id="menu-toggle"');
     requireText('id="mobile-nav"');
