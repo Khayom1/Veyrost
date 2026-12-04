@@ -63,6 +63,8 @@ test("staff order review exposes customer brief/contact details and safe termina
   assert.match(html, /class="staffcontact"/);
   assert.match(html, /class="brief"/);
   assert.match(html, /\[o\.status,\.\.\.allowed\]/);
+  assert.match(html, /\$\$\("\[data-i\]"\)\.forEach/);
+  assert.match(html, /\$\$\("#orders-nav a"\)\.forEach/);
 });
 
 test("order status transitions and event history are enforced in the database", () => {
