@@ -161,6 +161,23 @@ test("homepage smoke check rejects a missing Project Support path", () => {
   );
 });
 
+test("customer order portal publishes its secure registration and order submission flow", () => {
+  const html = '<!doctype html><html lang="en"><head><title>Start a project · VEYROST</title>' +
+    '<meta name="description" content="Start a VEYROST project">' +
+    '<link rel="canonical" href="https://veyrost.is-a.dev/orders.html">' +
+    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261204-order-portal1"></head><body>' +
+    'id="auth-form" id="order-form" id="order" id="my-orders" ' +
+    'data-lang="en" data-lang="ru" data-lang="tj" ' +
+    'supabase.auth.signUp supabase.auth.signInWithPassword signInWithOAuth({provider:"google" ' +
+    'supabase.from("orders").insert</body></html>';
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/orders.html", html, counts);
+  assert.ok(checks.includes("id=\"order\""));
+  assert.throws(
+    () => validatePublishedPage("https://veyrost.is-a.dev/orders.html", html.replace('id="my-orders"', 'id="requests"'), counts),
+    /missing expected marker "id="my-orders""/
+  );
+});
+
 test("project directory smoke check validates counts and interactive search targets", () => {
   const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, projectCorporateAssets);
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 20);
