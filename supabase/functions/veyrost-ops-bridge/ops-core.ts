@@ -47,7 +47,7 @@ export function createOpsBridgeHandler(options: Options) {
   const authFailures = new Map<string, { start: number; count: number }>();
 
   async function db(path: string, method = "GET", body?: unknown, prefer?: string) {
-    const url = (options.env.get("SUPABASE_URL") || "").replace(/\\/+$/, "");
+    const url = (options.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
     const key = options.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     if (!url || !key) throw new Error("database_not_configured");
     const headers = new Headers({ apikey: key, authorization: `Bearer ${key}`, "accept-profile": "veyrost_ops", "content-profile": "veyrost_ops" });
@@ -64,7 +64,7 @@ export function createOpsBridgeHandler(options: Options) {
     const trustedClientIp = request.headers.get("cf-connecting-ip")?.trim();
     const ip = trustedClientIp && !trustedClientIp.includes(",") ? trustedClientIp.slice(0, 80) : "unknown";
     const t = now();
-    const match = /^Bearer ([^\\s]+)$/i.exec(request.headers.get("authorization") || "");
+    const match = /^Bearer ([^\s]+)$/i.exec(request.headers.get("authorization") || "");
     const token = match?.[1] || "";
     const label = token.length > 0 && token.length <= 512 ? identify(token, options.env) : null;
     if (!label) {
