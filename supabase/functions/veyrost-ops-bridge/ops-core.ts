@@ -66,17 +66,19 @@ export function createOpsBridgeHandler(options: Options) {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
     const ip = (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "unknown").trim().slice(0, 80);
     const t = now();
-    const failureWindow = authFailures.get(ip);
-    if (!failureWindow && authFailures.size >= 10_000) return json({ error: "rate_limit_capacity_reached" }, 503);
-    if (!failureWindow || t - failureWindow.start >= 60_000) authFailures.set(ip, { start: t, count: 1 });
-    else if (failureWindow.count >= 30) return json({ error: "rate_limit_exceeded" }, 429);
-    else failureWindow.count++;
-
-    const match = /^Bearer ([^\s]+)$/i.exec(request.headers.get("authorization") || "");
+    const match = /^Bearer ([^\\s]+)$/i.exec(request.headers.get("authorization") || "");
     const token = match?.[1] || "";
-    if (!token || token.length > 512) return json({ error: "unauthorized" }, 401);
-    const label = identify(token, options.env);
-    if (!label) return json({ error: "unauthorized" }, 401);
+    const label = token.length > 0 && token.length <= 512 ? identify(token, options.env) : null;
+    if (!label) {
+      const failureWindow = authFailures.get(ip);
+      if (!failureWindow && authFailures.size >= 10_000) return json({ error: "rate_limit_capacity_reached" }, 503);
+      if (!failureWindow || t - failureWindow.start >= 60_000) authFailures.set(ip, { start: t, count: 1 });
+      else if (failureWindow.count >= 30) return json({ error: "rate_limit_exceeded" }, 429);
+      else failureWindow.count++;
+      return json({ error: "unauthorized" }, 401);
+    }
+    // Valid credentials must not consume the failed-authentication budget.
+    authFailures.delete(ip);
 
     const key = label;
     const window = windows.get(key);
