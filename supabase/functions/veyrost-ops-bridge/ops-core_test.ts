@@ -79,3 +79,35 @@ Deno.test("rejects invalid IDs, invalid statuses, unsupported actions and oversi
   const large = new Request("https://edge.test", { method: "POST", headers: { authorization: `Bearer ${SECRET}` }, body: "x".repeat(33_000) });
   assert((await handler(large)).status === 413, "oversized body rejected");
 });
+
+Deno.test("refuses to attach a run or report to work owned by another agent", async () => {
+  const handler = createOpsBridgeHandler({ env, fetchImpl: async () => Response.json([]) });
+  const id = "123e4567-e89b-42d3-a456-426614174000";
+  const run = await handler(request({ action: "start_run", work_item_id: id }));
+  const report = await handler(request({ action: "write_report", title: "Evidence", report_type: "audit", work_item_id: id }));
+  assert(run.status === 403 && report.status === 403, "foreign work item must not be linked");
+});
+
+Deno.test("heartbeat automation label cannot be spoofed by request details", async () => {
+  let stored: any = null;
+  const handler = createOpsBridgeHandler({ env, fetchImpl: async (_input, init) => {
+    stored = JSON.parse(String(init?.body));
+    return Response.json([stored]);
+  }});
+  const response = await handler(request({ action: "heartbeat", details: { automation_label: "forged", note: "ok" } }));
+  assert(response.status === 200, "heartbeat succeeds");
+  assert(stored.details.automation_label === "gpt-01-strategic-product-delivery", "label is server-derived");
+  assert(stored.details.note === "ok", "non-sensitive details preserved");
+});
+
+Deno.test("report writes are append-only and label the originating automation", async () => {
+  let stored: any = null;
+  const handler = createOpsBridgeHandler({ env, fetchImpl: async (_input, init) => {
+    stored = JSON.parse(String(init?.body));
+    return Response.json([{ id: "report-1", title: stored.title }], { status: 201 });
+  }});
+  const response = await handler(request({ action: "write_report", title: "Strategic delivery", report_type: "progress", severity: "info", body: "Evidence", evidence: { sha: "abc" } }));
+  assert(response.status === 201, "report created");
+  assert(stored.agent_id === "GPT-01" && stored.evidence.automation_label === "gpt-01-strategic-product-delivery", "report ownership and label fixed by server");
+  assert(stored.evidence.sha === "abc", "caller evidence preserved");
+});
