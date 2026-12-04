@@ -5,7 +5,13 @@ VEYROST uses two Supabase Edge Functions:
 - `veyrost-auth` is the public authentication bootstrap for sign-up, sign-in, refresh and sign-out. The Supabase gateway must not require a user JWT for this function (`verify_jwt = false`).
 - `veyrost-proxy` requires a valid Supabase user JWT at the gateway (`verify_jwt = true`) and routes only allowlisted external APIs. The handler also validates the authenticated role and subject.
 
-The project reference is `bgfcpnlxztziigrsyuqp`, matching `supabase/config.toml`.
+The project reference is `ausqyjwouxfkbnzbyogf`, matching `supabase/config.toml`.
+
+## Customer order portal
+
+The customer portal is published at https://veyrost.is-a.dev/orders.html. The database migration creates public.orders, public.order_events and public.order_staff with Row Level Security. Each new submission creates a veyrost_ops.work_items item with task_type=customer, source_system=customer_portal, priority 95 and assigned_agent=GPT-01. The queue contains identifiers and the order reference only; customer details remain in the protected order tables.
+
+Email/password registration supports Gmail addresses. Google OAuth requires a Google OAuth Client ID and Client Secret in Supabase Authentication → Providers → Google; follow GOOGLE-AUTH.md. No Gmail mailbox or Drive access is requested.
 
 ## Required Edge Function secrets
 
@@ -51,12 +57,12 @@ See [the release checklist](RELEASE-CHECKLIST.md) for the operational sequence a
 If the GitHub Actions environment is not configured, an operator can deploy from a trusted local machine:
 
 1. Install Supabase CLI `3.5.0` and authenticate with `supabase login`.
-2. Link the project: `supabase link --project-ref bgfcpnlxztziigrsyuqp`.
+2. Link the project: `supabase link --project-ref ausqyjwouxfkbnzbyogf`.
 3. Set the provider secrets listed above in the Supabase Dashboard or with a local gitignored `.env` file and `supabase secrets set --env-file .env`. Never commit that file or paste secret values into chat.
 4. From the repository root, run `node scripts/supabase-release-check.mjs`.
-5. Deploy auth: `supabase functions deploy veyrost-auth --remote=bgfcpnlxztziigrsyuqp --no-verify-jwt --yes`.
-6. Deploy proxy: `supabase functions deploy veyrost-proxy --remote=bgfcpnlxztziigrsyuqp --yes`.
-7. Confirm both names with `supabase functions list --remote=bgfcpnlxztziigrsyuqp` and complete the post-deployment checks above.
+5. Deploy auth: `supabase functions deploy veyrost-auth --remote=ausqyjwouxfkbnzbyogf --no-verify-jwt --yes`.
+6. Deploy proxy: `supabase functions deploy veyrost-proxy --remote=ausqyjwouxfkbnzbyogf --yes`.
+7. Confirm both names with `supabase functions list --remote=ausqyjwouxfkbnzbyogf` and complete the post-deployment checks above.
 
 Do not run the proxy deployment with `--no-verify-jwt`.
 
