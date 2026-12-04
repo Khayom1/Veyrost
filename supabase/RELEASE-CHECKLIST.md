@@ -2,6 +2,15 @@
 
 Use this checklist for the two Edge Functions only. The public website's GitHub Pages deployment is independent of Supabase function deployment.
 
+## Customer order portal
+
+- [ ] Confirm migration 20261204230000_create_customer_order_portal.sql is applied to project ausqyjwouxfkbnzbyogf.
+- [ ] Confirm RLS is enabled on public.orders, public.order_events and public.order_staff.
+- [ ] Confirm customers can read only their own orders and event history.
+- [ ] Confirm only order_staff users can read all orders or update order status.
+- [ ] Confirm each new order creates a GPT-01 work item with priority 95 and source customer_portal.
+- [ ] Verify email signup/confirmation and Google OAuth after provider credentials are configured.
+
 ## Before deployment
 
 - [ ] Confirm the intended release is committed to `main`.
