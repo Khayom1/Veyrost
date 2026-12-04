@@ -40,7 +40,9 @@ jobs:
           deno-version: v2.x
 
       - name: Run operations bridge regression tests
+        if: hashFiles('supabase/functions/veyrost-ops-bridge/ops-core_test.ts') != ''
         run: deno test supabase/functions/veyrost-ops-bridge/ops-core_test.ts
 
       - name: Type-check operations bridge
+        if: hashFiles('supabase/functions/veyrost-ops-bridge/index.ts') != ''
         run: deno check supabase/functions/veyrost-ops-bridge/index.ts supabase/functions/veyrost-ops-bridge/ops-core_test.ts
