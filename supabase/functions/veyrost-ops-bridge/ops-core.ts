@@ -64,7 +64,11 @@ export function createOpsBridgeHandler(options: Options) {
 
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-    const ip = (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "unknown").trim().slice(0, 80);
+    // Cloudflare supplies cf-connecting-ip at the Edge boundary. Never trust
+    // caller-controlled forwarding headers: accepting x-forwarded-for here
+    // lets unauthenticated clients rotate identities and bypass the IP budget.
+    const trustedClientIp = request.headers.get("cf-connecting-ip")?.trim();
+    const ip = trustedClientIp && !trustedClientIp.includes(",") ? trustedClientIp.slice(0, 80) : "unknown";
     const t = now();
     const match = /^Bearer ([^\s]+)$/i.exec(request.headers.get("authorization") || "");
     const token = match?.[1] || "";

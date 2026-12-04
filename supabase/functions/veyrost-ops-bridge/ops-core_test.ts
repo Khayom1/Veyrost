@@ -180,3 +180,31 @@ Deno.test("expired failed-authentication buckets are reclaimed at capacity", asy
   }));
   assert(afterExpiry.status === 401, "expired buckets are reclaimed instead of permanently exhausting capacity");
 });
+
+
+Deno.test("untrusted x-forwarded-for cannot rotate failed-authentication buckets", async () => {
+  const handler = createOpsBridgeHandler({ env });
+  let last = 0;
+  for (let i = 0; i < 31; i++) {
+    last = (await handler(new Request("https://edge.test/veyrost-ops-bridge", {
+      method: "POST",
+      headers: { authorization: "Bearer invalid-token", "x-forwarded-for": "198.51.100." + i },
+      body: JSON.stringify({ action: "read_queue" }),
+    }))).status;
+  }
+  assert(last === 429, "spoofed forwarding addresses share the unknown-source budget");
+});
+
+Deno.test("trusted Cloudflare client addresses retain independent failure budgets", async () => {
+  const handler = createOpsBridgeHandler({ env });
+  for (const ip of ["198.51.100.10", "198.51.100.11"]) {
+    for (let i = 0; i < 30; i++) {
+      const response = await handler(new Request("https://edge.test/veyrost-ops-bridge", {
+        method: "POST",
+        headers: { authorization: "Bearer invalid-token", "cf-connecting-ip": ip },
+        body: JSON.stringify({ action: "read_queue" }),
+      }));
+      assert(response.status === 401, "each trusted address receives its own budget");
+    }
+  }
+});
