@@ -1,5 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-
 type Env = { get(name: string): string | undefined };
 type Options = { env: Env; fetchImpl?: typeof fetch; now?: () => number };
 type Automation = { label: string; secretName: string };
