@@ -5,3 +5,7 @@ verify_jwt = false
 
 [functions.veyrost-proxy]
 verify_jwt = true
+
+# Operations-only bridge. Deploy explicitly with --project-ref ausqyjwouxfkbnzbyogf.
+[functions.veyrost-ops-bridge]
+verify_jwt = false
