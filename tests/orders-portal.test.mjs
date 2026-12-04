@@ -73,3 +73,14 @@ test("order status transitions and event history are enforced in the database", 
   assert.match(migration, /create trigger record_order_change/);
   assert.match(html, /from\("order_events"\)\.select/);
 });
+
+
+test("customer order tables grant only intended authenticated operations and revoke truncate", () => {
+  const hardening = readFileSync(resolve(root, "supabase/migrations/20261205010000_harden_customer_order_table_privileges.sql"), "utf8");
+  assert.match(hardening, /revoke all privileges on table public\\.order_staff, public\\.orders, public\\.order_events\\s+from anon, authenticated/i);
+  assert.match(hardening, /grant select on table public\\.order_staff to authenticated/i);
+  assert.match(hardening, /grant select, insert, update on table public\\.orders to authenticated/i);
+  assert.match(hardening, /grant select on table public\\.order_events to authenticated/i);
+  assert.match(hardening, /revoke truncate, trigger, references on table public\\.order_staff, public\\.orders, public\\.order_events\\s+from anon, authenticated/i);
+  assert.doesNotMatch(hardening, /grant\\s+[^;]*\\b(truncate|trigger|references)\\b[^;]*to\\s+authenticated/i);
+});
