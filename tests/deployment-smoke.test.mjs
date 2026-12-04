@@ -19,7 +19,7 @@ import {
 const counts = { publicCount: 23, privateCount: 1, totalCount: 24 };
 const defaultCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261203-responsive-final3", js: "assets/veyrost-site.js?v=20261203-interface-final2" };
 const projectCorporateAssets = defaultCorporateAssets;
-const obsoleteCorporateAssets = { css: "assets/veyrost-corporate.css?v=20261202-project-compare1", js: "assets/veyrost-site.js?v=20261202-project-compare1" };
+const obsoleteCorporateAssets = { css: "assets/veyrost-corporate.css", js: "assets/veyrost-site.js" };
 const corporateHead = (assets = defaultCorporateAssets) => '<title>Test</title><meta name="description" content="Test"><link rel="stylesheet" href="' + assets.css + '"><script type="module" src="' + assets.js + '"></script>';
 const corporateControls = '<button id="menu-toggle"></button><nav id="mobile-nav"></nav><div class="language-switch" role="group" aria-label="Interface language"><button data-lang="en" class="active" aria-pressed="true">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="tj" aria-pressed="false">TJ</button></div>';
 const page = (body, doctype = "<!doctype html>", assets = defaultCorporateAssets) => doctype + '<html lang="en"><head>' + corporateHead(assets) + '</head><body>' + corporateControls + body + '</body></html>';
@@ -166,11 +166,22 @@ test("project directory smoke check validates counts and interactive search targ
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 20);
 });
 
-test("project directory smoke check rejects the obsolete shared cache keys", () => {
+test("corporate routes accept independently versioned first-party assets", () => {
+  const assets = {
+    css: "assets/veyrost-corporate.css?v=20261204-independent-css",
+    js: "assets/veyrost-site.js?v=20261204-independent-js"
+  };
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, assets);
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts);
+  assert.ok(checks.includes(assets.css));
+  assert.ok(checks.includes(assets.js));
+});
+
+test("project directory smoke check rejects unversioned first-party assets", () => {
   const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, obsoleteCorporateAssets);
   assert.throws(
     () => validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts),
-    (error) => error.message.includes('missing expected marker "assets/veyrost-corporate.css?v=20261203-responsive-final3"')
+    /missing versioned asset/
   );
 });
 
@@ -481,6 +492,14 @@ test("all three localized Research routes have canonical, reciprocal locale navi
   }
   const contactChecks = validatePublishedPage("https://veyrost.is-a.dev/contact.html", page("<main>Corporate content</main>"), counts);
   assert.equal(contactChecks.length, 13);
+});
+
+test("localized research routes accept independently versioned corporate assets", () => {
+  const html = researchPage("/research-tg.html", "tg", "ФАҲМЕД.")
+    .replace("assets/veyrost-corporate.css?v=20261203-responsive-final3", "assets/veyrost-corporate.css?v=20261203-native-svg-brand1")
+    .replace("assets/veyrost-site.js?v=20261203-interface-final2", "assets/veyrost-site.js?v=20261203-interface-final2");
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/research-tg.html", html, counts);
+  assert.ok(checks.includes("assets/veyrost-corporate.css?v=20261203-native-svg-brand1"));
 });
 
 test("studio smoke check requires the reduced-motion preference control", () => {
