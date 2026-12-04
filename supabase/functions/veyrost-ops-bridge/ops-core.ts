@@ -127,8 +127,8 @@ export function createOpsBridgeHandler(options: Options) {
           evidence: safeObject(input.evidence) ? input.evidence : {},
         }, "return=representation");
         if (!Array.isArray(rows) || rows.length !== 1) return json({ error: "run_not_found_or_already_finished" }, 409);
-        await db("agent_heartbeats?on_conflict=agent_id", "POST", {
-          agent_id: "GPT-01", last_seen_at: new Date(t).toISOString(), last_run_id: input.run_id,
+        await db("automation_heartbeats?on_conflict=agent_id,automation_label", "POST", {
+          agent_id: "GPT-01", automation_label: label, last_seen_at: new Date(t).toISOString(), last_run_id: input.run_id,
           health_status: input.status === "succeeded" ? "healthy" : "degraded",
           details: { automation_label: label, last_status: input.status },
         }, "resolution=merge-duplicates,return=minimal");
@@ -160,8 +160,8 @@ export function createOpsBridgeHandler(options: Options) {
       if (action === "heartbeat") {
         const health = String(input.health_status || "healthy");
         if (!new Set(["healthy", "degraded", "offline", "unknown"]).has(health)) return json({ error: "invalid_health_status" }, 400);
-        const rows = await db("agent_heartbeats?on_conflict=agent_id", "POST", {
-          agent_id: "GPT-01", last_seen_at: new Date(t).toISOString(), health_status: health,
+        const rows = await db("automation_heartbeats?on_conflict=agent_id,automation_label", "POST", {
+          agent_id: "GPT-01", automation_label: label, last_seen_at: new Date(t).toISOString(), health_status: health,
           details: { ...(safeObject(input.details) ? input.details : {}), automation_label: label },
         }, "resolution=merge-duplicates,return=representation");
         return json({ ok: true, heartbeat: Array.isArray(rows) ? rows[0] : rows });
