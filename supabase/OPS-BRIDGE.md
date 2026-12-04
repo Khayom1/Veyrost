@@ -12,7 +12,7 @@ All requests are POST JSON with `Authorization: Bearer <automation-key>`.
 - `write_report`: appends an audit report with the server-derived automation label in evidence.
 - `heartbeat`: upserts only the GPT-01 heartbeat.
 
-The function cannot create work items, assign other agents, access customer records, modify registry entries, or execute arbitrary SQL.
+Heartbeats are stored by the composite key `(agent_id, automation_label)`, so the three GPT-01 schedules cannot overwrite one another. The legacy agent-level heartbeat is not used as per-automation telemetry. The function cannot create work items, assign other agents, access customer records, modify registry entries, or execute arbitrary SQL.
 
 ## Required server secrets
 
