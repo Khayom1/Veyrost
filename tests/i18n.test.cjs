@@ -74,7 +74,7 @@ function localComparisonLocaleBlock(site, locale) {
 
 test("homepage open-source help REQUEST kicker has explicit EN, RU and TJ translations", () => {
   const homepage = fs.readFileSync("index.html", "utf8");
-  assert.match(homepage, /<div class="kicker">REQUEST<\\/div>/);
+  assert.ok(homepage.includes('<div class="kicker">REQUEST</div>'));
   assert.equal(dictionaries.en["REQUEST"], "REQUEST");
   assert.equal(dictionaries.ru["REQUEST"], "ЗАПРОС");
   assert.equal(dictionaries.tj["REQUEST"], "ДАРХОСТ");
