@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auditSeo } from "../scripts/seo-integrity.mjs";
@@ -76,7 +76,7 @@ async function fixture(t) {
 test("published sitemap pages have exact self-canonicals and reciprocal locale annotations", async () => {
   const result = await auditSeo({ root: process.cwd() });
   assert.deepEqual(result.findings, []);
-  assert.equal(result.pageCount, 31);
+  const sitemapSource = await readFile(join(process.cwd(), "sitemap.xml"), "utf8");\n  const sitemapEntryCount = [...sitemapSource.matchAll(/<loc>/g)].length;\n  assert.equal(result.pageCount, sitemapEntryCount, "SEO audit page count must track the current sitemap rather than a stale fixed total");
   assert.equal(result.localizedPageCount, 21);
   assert.equal(result.profilePageCount, 3);
   assert.equal(result.projectDirectoryItemCount, 23);
