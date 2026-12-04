@@ -6,7 +6,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "assets", "veyrost-backend.js"), "utf8");
-const PUBLIC_KEY = "sb_publishable_EZp3LgM4zcqtFKBUkphGaQ_FmWpyOWz";
+const PUBLIC_KEY = "sb_publishable_ALKlho-Snz1qsAADSyiB_Q_bTUQFGsL";
 
 function createClientHarness(expiresIn = 3600) {
   let now = 1_000;
