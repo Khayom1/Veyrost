@@ -70,8 +70,18 @@ export function createOpsBridgeHandler(options: Options) {
     const token = match?.[1] || "";
     const label = token.length > 0 && token.length <= 512 ? identify(token, options.env) : null;
     if (!label) {
-      const failureWindow = authFailures.get(ip);
-      if (!failureWindow && authFailures.size >= 10_000) return json({ error: "rate_limit_capacity_reached" }, 503);
+      let failureWindow = authFailures.get(ip);
+      if (!failureWindow && authFailures.size >= 10_000) {
+        // Expired client buckets must not permanently exhaust this isolate's
+        // bounded map after a burst of one-off source addresses.
+        for (const [source, bucket] of authFailures) {
+          if (t - bucket.start >= 60_000) authFailures.delete(source);
+        }
+        failureWindow = authFailures.get(ip);
+        if (!failureWindow && authFailures.size >= 10_000) {
+          return json({ error: "rate_limit_capacity_reached" }, 503);
+        }
+      }
       if (!failureWindow || t - failureWindow.start >= 60_000) authFailures.set(ip, { start: t, count: 1 });
       else if (failureWindow.count >= 30) return json({ error: "rate_limit_exceeded" }, 429);
       else failureWindow.count++;
