@@ -118,3 +118,15 @@ Deno.test("rate limits failed authentication attempts before key identification"
   for (let i = 0; i < 31; i++) last = (await handler(request({ action: "read_queue" }, "invalid-token"))).status;
   assert(last === 429, "repeated invalid keys are rate limited");
 });
+
+
+Deno.test("valid requests do not consume the failed-authentication rate limit", async () => {
+  const handler = createOpsBridgeHandler({ env, fetchImpl: async () => Response.json([]) });
+  let last = 0;
+  for (let i = 0; i < 35; i++) {
+    last = (await handler(request({ action: "heartbeat" }))).status;
+  }
+  assert(last === 200, "valid calls remain governed by the separate automation limit");
+  const invalid = await handler(request({ action: "heartbeat" }, "invalid-token"));
+  assert(invalid.status === 401, "a first invalid key is still rejected normally");
+});
