@@ -1,0 +1,45 @@
+name: GPT-01 operations bridge validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/functions/veyrost-ops-bridge/**"
+      - "supabase/migrations/*gpt01*"
+      - ".github/workflows/ops-bridge-validation.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "supabase/functions/veyrost-ops-bridge/**"
+      - "supabase/migrations/*gpt01*"
+      - ".github/workflows/ops-bridge-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-bridge-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deno:
+    name: Deno tests and type checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run operations bridge regression tests
+        run: deno test --deny-env --deny-read --deny-write --deny-net supabase/functions/veyrost-ops-bridge/ops-core_test.ts
+
+      - name: Type-check operations bridge
+        run: deno check supabase/functions/veyrost-ops-bridge/index.ts supabase/functions/veyrost-ops-bridge/ops-core_test.ts
