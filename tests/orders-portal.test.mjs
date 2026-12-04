@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+import { getDushanbeDate } from "../assets/order-date.mjs";
 const html = readFileSync(resolve(root, "orders.html"), "utf8");
 const migration = readFileSync(resolve(root, "supabase/migrations/20261204230000_create_customer_order_portal.sql"), "utf8");
 const moduleSource = html.match(/<script type="module">([\s\S]*?)<\/script>/i)?.[1] || "";
@@ -72,4 +73,16 @@ test("order status transitions and event history are enforced in the database", 
   assert.match(migration, /invalid_order_status_transition/);
   assert.match(migration, /create trigger record_order_change/);
   assert.match(html, /from\("order_events"\)\.select/);
+});
+
+test("deadline minimum follows the Tajikistan calendar across the UTC date boundary", () => {
+  assert.equal(getDushanbeDate(new Date("2026-12-04T18:59:59.000Z")), "2026-12-04");
+  assert.equal(getDushanbeDate(new Date("2026-12-04T19:00:00.000Z")), "2026-12-05");
+  assert.equal(getDushanbeDate(new Date("2026-12-05T00:00:00.000Z")), "2026-12-05");
+});
+
+test("order portal uses the tested Dushanbe date helper for its deadline minimum", () => {
+  assert.match(html, /import \{ getDushanbeDate \} from "\.\/assets\/order-date\.mjs"/);
+  assert.match(html, /\$\("#deadline"\)\.min=getDushanbeDate\(\)/);
+  assert.doesNotMatch(html, /\$\("#deadline"\)\.min=new Date\(\)\.toISOString\(\)/);
 });
