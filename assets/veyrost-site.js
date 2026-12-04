@@ -158,7 +158,7 @@ function syncLanguageControls(){
     button.setAttribute("aria-pressed",active?"true":"false");
     button.toggleAttribute("data-language-selected",active);
   });
-  $$$".language-switch").forEach(group=>group.setAttribute("data-active-language",selected));
+  $$(".language-switch").forEach(group=>group.setAttribute("data-active-language",selected));
   const current=$("#language-current"); if(current) current.textContent=selected.toUpperCase();
   const trigger=$("#language-menu-toggle"); if(trigger) trigger.setAttribute("aria-label",({en:"Language: English",ru:"Язык: русский",tj:"Забон: тоҷикӣ"})[selected]||"Choose language");
 }
