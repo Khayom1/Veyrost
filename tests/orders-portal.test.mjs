@@ -31,7 +31,9 @@ test("customer request captures required scope, contact, consent and idempotency
   assert.match(html, /minlength="30"/);
   assert.match(html, /maxlength="5000"/);
   assert.match(html, /privacy_consent_at:new Date\(\)\.toISOString\(\)/);
-  assert.match(html, /idempotency_key:crypto\.randomUUID\(\)/);
+  assert.match(html, /let lang="en",user=null,staff=false,lastOrders=\[\],lastEvents=\[\],pendingOrderKey=null/);
+  assert.match(html, /pendingOrderKey=crypto\.randomUUID\(\)/);
+  assert.match(html, /eq\("idempotency_key",pendingOrderKey\)/);
   assert.match(html, /from\("orders"\)\.insert/);
 });
 
