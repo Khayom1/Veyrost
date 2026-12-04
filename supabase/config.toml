@@ -1,4 +1,4 @@
-project_id = "bgfcpnlxztziigrsyuqp"
+project_id = "ausqyjwouxfkbnzbyogf"
 
 [functions.veyrost-auth]
 verify_jwt = false
