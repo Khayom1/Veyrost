@@ -72,6 +72,14 @@ function localComparisonLocaleBlock(site, locale) {
   return site.slice(start, end < 0 ? site.length : end);
 }
 
+test("homepage open-source help REQUEST kicker has explicit EN, RU and TJ translations", () => {
+  const homepage = fs.readFileSync("index.html", "utf8");
+  assert.match(homepage, /<div class="kicker">REQUEST<\\/div>/);
+  assert.equal(dictionaries.en["REQUEST"], "REQUEST");
+  assert.equal(dictionaries.ru["REQUEST"], "ЗАПРОС");
+  assert.equal(dictionaries.tj["REQUEST"], "ДАРХОСТ");
+});
+
 test("every visible static page text has Russian and Tajik translations", () => {
   for (const page of pages) {
     const html = fs.readFileSync(page, "utf8");
