@@ -160,3 +160,23 @@ Deno.test("valid requests do not consume the failed-authentication rate limit", 
   const invalid = await handler(request({ action: "heartbeat" }, "invalid-token"));
   assert(invalid.status === 401, "a first invalid key is still rejected normally");
 });
+
+Deno.test("expired failed-authentication buckets are reclaimed at capacity", async () => {
+  let clock = 1_800_000_000_000;
+  const handler = createOpsBridgeHandler({ env, now: () => clock });
+  for (let i = 0; i < 10_000; i++) {
+    const response = await handler(new Request("https://edge.test/veyrost-ops-bridge", {
+      method: "POST",
+      headers: { authorization: "Bearer invalid-token", "cf-connecting-ip": `198.51.100.${i}` },
+      body: JSON.stringify({ action: "read_queue" }),
+    }));
+    assert(response.status === 401, "each new source is initially rejected");
+  }
+  clock += 60_000;
+  const afterExpiry = await handler(new Request("https://edge.test/veyrost-ops-bridge", {
+    method: "POST",
+    headers: { authorization: "Bearer invalid-token", "cf-connecting-ip": "203.0.113.10" },
+    body: JSON.stringify({ action: "read_queue" }),
+  }));
+  assert(afterExpiry.status === 401, "expired buckets are reclaimed instead of permanently exhausting capacity");
+});
