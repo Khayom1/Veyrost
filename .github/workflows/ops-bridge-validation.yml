@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - main
+      - 'reliability/**'
     paths:
       - "supabase/functions/veyrost-ops-bridge/**"
       - "supabase/migrations/*gpt01*"
