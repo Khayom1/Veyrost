@@ -614,7 +614,7 @@ test("full deployment verification covers every corporate page and the spatial e
       return response(url, html);
     }
   });
-  assert.equal(results.length, 32);
+  assert.equal(results.length, 33);
   assert.deepEqual(results.map((result) => result.path).sort(), Object.keys(routes).sort());
 });
 
