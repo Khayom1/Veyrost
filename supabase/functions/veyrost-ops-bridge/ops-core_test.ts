@@ -227,16 +227,16 @@ Deno.test("trusted Cloudflare client addresses retain independent failure budget
   }
 });
 
-Deno.test("report types are rejected before database writes when absent from the live schema contract", async () => {
+Deno.test("incident report type accepted by the live schema contract reaches PostgREST", async () => {
   let databaseCalls = 0;
   const handler = createOpsBridgeHandler({ env, fetchImpl: async () => {
     databaseCalls++;
     return Response.json([{ id: "report-1" }], { status: 201 });
   }});
-  const unsupported = await handler(request({ action: "write_report", title: "Incident report", report_type: "incident", severity: "high" }));
-  assert(unsupported.status === 400, "schema-unsupported incident type is rejected as client input");
-  assert(databaseCalls === 0, "invalid report type never reaches PostgREST");
+  const incident = await handler(request({ action: "write_report", title: "Incident report", report_type: "incident", severity: "high" }));
+  assert(incident.status === 201, "schema-supported incident type is accepted");
+  assert(databaseCalls === 1, "valid incident report reaches PostgREST");
   const supported = await handler(request({ action: "write_report", title: "Audit report", report_type: "audit", severity: "info" }));
-  assert(supported.status === 201, "schema-supported report type is accepted");
-  assert(databaseCalls === 1, "only the valid report reaches PostgREST");
+  assert(supported.status === 201, "schema-supported audit report is accepted");
+  assert(databaseCalls === 2, "both valid reports reach PostgREST");
 });
