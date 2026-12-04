@@ -68,7 +68,7 @@ Deno.test("run completion is conditional and updates only the GPT-01 heartbeat",
   const response = await handler(request({ action: "finish_run", run_id: "123e4567-e89b-42d3-a456-426614174000", status: "succeeded" }));
   assert(response.status === 200, "run completion succeeds");
   assert(calls[0].url.includes("agent_id=eq.GPT-01") && calls[0].url.includes("status=eq.started"), "only open GPT-01 run can finish");
-  assert(calls[1].url.includes("agent_heartbeats?on_conflict=agent_id") && calls[1].body.agent_id === "GPT-01", "only GPT-01 heartbeat updated");
+  assert(calls[1].url.includes("automation_heartbeats?on_conflict=agent_id,automation_label") && calls[1].body.agent_id === "GPT-01" && calls[1].body.automation_label === "gpt-01-strategic-product-delivery", "only GPT-01 heartbeat updated");
 });
 
 Deno.test("rejects invalid IDs, invalid statuses, unsupported actions and oversized bodies", async () => {
@@ -96,7 +96,8 @@ Deno.test("heartbeat automation label cannot be spoofed by request details", asy
   }});
   const response = await handler(request({ action: "heartbeat", details: { automation_label: "forged", note: "ok" } }));
   assert(response.status === 200, "heartbeat succeeds");
-  assert(stored.details.automation_label === "gpt-01-strategic-product-delivery", "label is server-derived");
+  assert(stored.automation_label === "gpt-01-strategic-product-delivery", "heartbeat key is server-derived");
+  assert(stored.agent_id === "GPT-01", "heartbeat is scoped to GPT-01");
   assert(stored.details.note === "ok", "non-sensitive details preserved");
 });
 
