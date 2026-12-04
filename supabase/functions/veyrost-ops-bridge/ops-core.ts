@@ -24,11 +24,12 @@ function equalSecret(a: string, b: string): boolean {
   return diff === 0;
 }
 function identify(token: string, env: Env): string | null {
+  let matched: string | null = null;
   for (const item of AUTOMATIONS) {
     const expected = env.get(item.secretName) || "";
-    if (expected.length >= 32 && equalSecret(token, expected)) return item.label;
+    if (expected.length >= 32 && equalSecret(token, expected)) matched = item.label;
   }
-  return null;
+  return matched;
 }
 function safeObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -38,6 +39,7 @@ export function createOpsBridgeHandler(options: Options) {
   const fetchImpl = options.fetchImpl || fetch;
   const now = options.now || Date.now;
   const windows = new Map<string, { start: number; count: number }>();
+  const authFailures = new Map<string, { start: number; count: number }>();
 
   async function db(path: string, method = "GET", body?: unknown, prefer?: string) {
     const url = (options.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
@@ -62,13 +64,21 @@ export function createOpsBridgeHandler(options: Options) {
 
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-    const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    const ip = (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "unknown").trim().slice(0, 80);
+    const t = now();
+    const failureWindow = authFailures.get(ip);
+    if (!failureWindow && authFailures.size >= 10_000) return json({ error: "rate_limit_capacity_reached" }, 503);
+    if (!failureWindow || t - failureWindow.start >= 60_000) authFailures.set(ip, { start: t, count: 1 });
+    else if (failureWindow.count >= 30) return json({ error: "rate_limit_exceeded" }, 429);
+    else failureWindow.count++;
+
+    const match = /^Bearer ([^\s]+)$/i.exec(request.headers.get("authorization") || "");
+    const token = match?.[1] || "";
     if (!token || token.length > 512) return json({ error: "unauthorized" }, 401);
     const label = identify(token, options.env);
     if (!label) return json({ error: "unauthorized" }, 401);
 
     const key = label;
-    const t = now();
     const window = windows.get(key);
     if (!window || t - window.start >= 60_000) windows.set(key, { start: t, count: 1 });
     else if (window.count >= 60) return json({ error: "rate_limit_exceeded" }, 429);
