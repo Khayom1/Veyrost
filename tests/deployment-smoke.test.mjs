@@ -483,6 +483,14 @@ test("all three localized Research routes have canonical, reciprocal locale navi
   assert.equal(contactChecks.length, 13);
 });
 
+test("localized research routes accept independently versioned corporate assets", () => {
+  const html = researchPage("/research-tg.html", "tg", "ФАҲМЕД.")
+    .replace("assets/veyrost-corporate.css?v=20261203-responsive-final3", "assets/veyrost-corporate.css?v=20261203-native-svg-brand1")
+    .replace("assets/veyrost-site.js?v=20261203-interface-final2", "assets/veyrost-site.js?v=20261203-interface-final2");
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/research-tg.html", html, counts);
+  assert.ok(checks.includes("assets/veyrost-corporate.css?v=20261203-native-svg-brand1"));
+});
+
 test("studio smoke check requires the reduced-motion preference control", () => {
   const html = page('id="workspace-settings" AI Security & Interaction Private Systems data-local-toggle="reduced-motion"');
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/studio.html", html, counts).length, 16);
