@@ -66,7 +66,7 @@ export function createOpsBridgeHandler(options: Options) {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
     const ip = (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "unknown").trim().slice(0, 80);
     const t = now();
-    const match = /^Bearer ([^\\s]+)$/i.exec(request.headers.get("authorization") || "");
+    const match = /^Bearer ([^\s]+)$/i.exec(request.headers.get("authorization") || "");
     const token = match?.[1] || "";
     const label = token.length > 0 && token.length <= 512 ? identify(token, options.env) : null;
     if (!label) {
