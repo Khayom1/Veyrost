@@ -42,7 +42,7 @@ Deno.test("queue reads are restricted to GPT-01 work and use operations schema h
 });
 
 Deno.test("rejects a credential configured for more than one automation", async () => {
-  const duplicatedValues = {
+  const duplicatedValues: Record<string, string> = {
     ...envValues,
     VEYROST_GPT01_ENGINEERING_KEY: SECRET,
   };
