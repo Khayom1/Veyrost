@@ -13,7 +13,7 @@ function projectPublishableKey(env:Env):string {
   if(direct)return direct;
   const raw=env.get("SUPABASE_PUBLISHABLE_KEYS");
   if(raw){try{const parsed=JSON.parse(raw);if(typeof parsed.default==="string")return parsed.default;}catch{}}
-  return env.get("SUPABASE_ANON_KEY")||"";
+  return env.get("SUPABASE_ANON_KEY")||"sb_publishable_ALKlho-Snz1qsAADSyiB_Q_bTUQFGsL";
 }
 function decodeClaims(token:string):Record<string,unknown>|null {
   try {
