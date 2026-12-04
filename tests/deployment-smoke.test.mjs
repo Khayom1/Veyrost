@@ -166,6 +166,17 @@ test("project directory smoke check validates counts and interactive search targ
   assert.equal(validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts).length, 20);
 });
 
+test("corporate routes accept independently versioned first-party assets", () => {
+  const assets = {
+    css: "assets/veyrost-corporate.css?v=20261204-independent-css",
+    js: "assets/veyrost-site.js?v=20261204-independent-js"
+  };
+  const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, assets);
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/projects.html", html, counts);
+  assert.ok(checks.includes(assets.css));
+  assert.ok(checks.includes(assets.js));
+});
+
 test("project directory smoke check rejects unversioned first-party assets", () => {
   const html = page('23 public repositories 23 PUBLIC + 1 PRIVATE id="project-search" id="project-grid" id="project-filter" <option value="All">All</option> <option value="Commerce">Commerce</option>' + projectCards, undefined, obsoleteCorporateAssets);
   assert.throws(
