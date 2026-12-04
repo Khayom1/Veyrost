@@ -1,5 +1,10 @@
 # VEYROST
 
+## Customer orders and project requests
+
+**[Place an order / start a project](https://veyrost.is-a.dev/orders.html)** — submit a project brief, create an account, track review status and receive updates. Scope, price and delivery terms are agreed after review; submission is not automatic acceptance.
+
+
 <p align="center">
   <strong>TECHNOLOGY · INTELLIGENCE · INDEPENDENT ENGINEERING</strong><br>
   <em>Build useful technology. Connect ideas. Engineer what comes next.</em>
