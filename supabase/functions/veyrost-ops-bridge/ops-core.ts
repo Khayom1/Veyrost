@@ -97,6 +97,10 @@ export function createOpsBridgeHandler(options: Options) {
       if (action === "start_run") {
         const workItemId = input.work_item_id;
         if (workItemId !== undefined && (typeof workItemId !== "string" || !UUID.test(workItemId))) return json({ error: "invalid_work_item_id" }, 400);
+        if (typeof workItemId === "string") {
+          const owned = await db(`work_items?id=eq.${workItemId}&assigned_agent=eq.GPT-01&select=id&limit=1`);
+          if (!Array.isArray(owned) || owned.length !== 1) return json({ error: "work_item_not_owned_by_gpt01" }, 403);
+        }
         const rows = await db("agent_runs?select=id,agent_id,automation_label,status,started_at", "POST", {
           agent_id: "GPT-01", automation_label: label, status: "started",
           ...(workItemId ? { work_item_id: workItemId } : {}),
@@ -127,6 +131,10 @@ export function createOpsBridgeHandler(options: Options) {
           return json({ error: "invalid_report" }, 400);
         }
         if (input.work_item_id !== undefined && (typeof input.work_item_id !== "string" || !UUID.test(input.work_item_id))) return json({ error: "invalid_work_item_id" }, 400);
+        if (typeof input.work_item_id === "string") {
+          const owned = await db(`work_items?id=eq.${input.work_item_id}&assigned_agent=eq.GPT-01&select=id&limit=1`);
+          if (!Array.isArray(owned) || owned.length !== 1) return json({ error: "work_item_not_owned_by_gpt01" }, 403);
+        }
         const rows = await db("agent_reports?select=id,agent_id,title,report_type,severity,created_at", "POST", {
           agent_id: "GPT-01", title: input.title.trim(), body: typeof input.body === "string" ? input.body.slice(0, 20_000) : "",
           report_type: input.report_type, severity: input.severity || "info",
@@ -144,7 +152,7 @@ export function createOpsBridgeHandler(options: Options) {
         if (!new Set(["healthy", "degraded", "offline", "unknown"]).has(health)) return json({ error: "invalid_health_status" }, 400);
         const rows = await db("agent_heartbeats?on_conflict=agent_id", "POST", {
           agent_id: "GPT-01", last_seen_at: new Date(t).toISOString(), health_status: health,
-          details: { automation_label: label, ...(safeObject(input.details) ? input.details : {}) },
+          details: { ...(safeObject(input.details) ? input.details : {}), automation_label: label },
         }, "resolution=merge-duplicates,return=representation");
         return json({ ok: true, heartbeat: Array.isArray(rows) ? rows[0] : rows });
       }
