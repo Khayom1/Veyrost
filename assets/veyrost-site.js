@@ -118,7 +118,7 @@ function translateDocument(){
       if(el.hasAttribute(name)&&saved[name]===undefined)saved[name]=el.getAttribute(name);
       const source=saved[name];
       if(!source)return;
-      const labelKeys={home:"Overview",projects:"Projects",studio:"Workspace",company:"Company",research:"Research",contact:"Contact",auraOff:"AURA OFF",auraOn:"AURA ON",move:"MOVE ITEMS"};
+      const labelKeys={home:"Overview",projects:"Projects",studio:"Workspace",company:"Company",research:"Research",contact:"Contact",orders:"Orders",auraOff:"AURA OFF",auraOn:"AURA ON",move:"MOVE ITEMS"};
       const key=name==="data-label"?(labelKeys[source]||source):source;
       const value=dict[key]??dictionaries.en[key]??key;
       if(name==="data-label")el.dataset.label=source;
