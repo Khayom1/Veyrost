@@ -41,6 +41,24 @@ Deno.test("queue reads are restricted to GPT-01 work and use operations schema h
   assert(authorization === "Bearer service-role-test-only", "service credential remains server-side");
 });
 
+Deno.test("rejects a credential configured for more than one automation", async () => {
+  const duplicatedValues = {
+    ...envValues,
+    VEYROST_GPT01_ENGINEERING_KEY: SECRET,
+  };
+  let databaseCalls = 0;
+  const handler = createOpsBridgeHandler({
+    env: { get: (name: string) => duplicatedValues[name] },
+    fetchImpl: async () => {
+      databaseCalls++;
+      return Response.json([]);
+    },
+  });
+  const response = await handler(request({ action: "read_queue" }));
+  assert(response.status === 401, "ambiguous shared credential is rejected");
+  assert(databaseCalls === 0, "ambiguous credential cannot reach the database");
+});
+
 Deno.test("each GPT-01 automation key maps to its own immutable automation label", async () => {
   const labels: string[] = [];
   const handler = createOpsBridgeHandler({ env, fetchImpl: async (_input, init) => {
