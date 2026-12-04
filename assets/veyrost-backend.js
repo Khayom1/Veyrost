@@ -1,13 +1,13 @@
 (function () {
   "use strict";
-  const BASE = "https://bgfcpnlxztziigrsyuqp.supabase.co/functions/v1";
+  const BASE = "https://ausqyjwouxfkbnzbyogf.supabase.co/functions/v1";
   const AUTH_URL = BASE + "/veyrost-auth";
   const PROXY_URL = BASE + "/veyrost-proxy";
   let session = null;
   let sessionEpoch = 0;
   let refreshInFlight = null;
   // Supabase publishable keys are intentionally public; provider credentials stay server-side.
-  let publishableKey = "sb_publishable_EZp3LgM4zcqtFKBUkphGaQ_FmWpyOWz";
+  let publishableKey = "sb_publishable_ALKlho-Snz1qsAADSyiB_Q_bTUQFGsL";
 
   function setPublishableKey(value) {
     const candidate = String(value || "").trim();
