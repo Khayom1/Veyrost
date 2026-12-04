@@ -1,0 +1,157 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+type Env = { get(name: string): string | undefined };
+type Options = { env: Env; fetchImpl?: typeof fetch; now?: () => number };
+type Automation = { label: string; secretName: string };
+const AUTOMATIONS: Automation[] = [
+  { label: "gpt-01-strategic-product-delivery", secretName: "VEYROST_GPT01_STRATEGIC_KEY" },
+  { label: "gpt-01-engineering-delivery", secretName: "VEYROST_GPT01_ENGINEERING_KEY" },
+  { label: "gpt-01-reliability-release-engineering", secretName: "VEYROST_GPT01_RELIABILITY_KEY" },
+];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RUN_STATES = new Set(["succeeded", "failed", "partial", "skipped"]);
+const REPORT_TYPES = new Set(["audit", "progress", "incident", "research", "release", "customer_delivery"]);
+const SEVERITIES = new Set(["info", "low", "medium", "high", "critical"]);
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+  });
+}
+function equalSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function identify(token: string, env: Env): string | null {
+  for (const item of AUTOMATIONS) {
+    const expected = env.get(item.secretName) || "";
+    if (expected.length >= 32 && equalSecret(token, expected)) return item.label;
+  }
+  return null;
+}
+function safeObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+export function createOpsBridgeHandler(options: Options) {
+  const fetchImpl = options.fetchImpl || fetch;
+  const now = options.now || Date.now;
+  const windows = new Map<string, { start: number; count: number }>();
+
+  async function db(path: string, method = "GET", body?: unknown, prefer?: string) {
+    const url = (options.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
+    const key = options.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!url || !key) throw new Error("database_not_configured");
+    const headers = new Headers({
+      apikey: key,
+      authorization: `Bearer ${key}`,
+      "accept-profile": "veyrost_ops",
+      "content-profile": "veyrost_ops",
+    });
+    if (body !== undefined) headers.set("content-type", "application/json");
+    if (prefer) headers.set("prefer", prefer);
+    const response = await fetchImpl(`${url}/rest/v1/${path}`, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(12_000), redirect: "error",
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`database_request_failed_${response.status}`);
+    return text ? JSON.parse(text) : null;
+  }
+
+  return async (request: Request): Promise<Response> => {
+    if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+    const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    if (!token || token.length > 512) return json({ error: "unauthorized" }, 401);
+    const label = identify(token, options.env);
+    if (!label) return json({ error: "unauthorized" }, 401);
+
+    const key = label;
+    const t = now();
+    const window = windows.get(key);
+    if (!window || t - window.start >= 60_000) windows.set(key, { start: t, count: 1 });
+    else if (window.count >= 60) return json({ error: "rate_limit_exceeded" }, 429);
+    else window.count++;
+
+    const length = Number(request.headers.get("content-length") || 0);
+    if (length > 32_768) return json({ error: "request_too_large" }, 413);
+    let input: Record<string, unknown>;
+    try {
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > 32_768) return json({ error: "request_too_large" }, 413);
+      const parsed = JSON.parse(raw);
+      if (!safeObject(parsed)) return json({ error: "invalid_body" }, 400);
+      input = parsed;
+    } catch { return json({ error: "invalid_json" }, 400); }
+
+    const action = input.action;
+    try {
+      if (action === "read_queue") {
+        const rows = await db("work_items?select=id,task_type,title,description,status,priority,assigned_agent,github_repo,github_issue_number,created_at,updated_at&assigned_agent=eq.GPT-01&status=in.(queued,claimed,in_progress,blocked,review)&order=priority.asc,created_at.asc&limit=50");
+        return json({ ok: true, automation: label, items: rows });
+      }
+
+      if (action === "start_run") {
+        const workItemId = input.work_item_id;
+        if (workItemId !== undefined && (typeof workItemId !== "string" || !UUID.test(workItemId))) return json({ error: "invalid_work_item_id" }, 400);
+        const rows = await db("agent_runs?select=id,agent_id,automation_label,status,started_at", "POST", {
+          agent_id: "GPT-01", automation_label: label, status: "started",
+          ...(workItemId ? { work_item_id: workItemId } : {}),
+          evidence: { source: "gpt01_ops_bridge" },
+        }, "return=representation");
+        return json({ ok: true, run: Array.isArray(rows) ? rows[0] : rows }, 201);
+      }
+
+      if (action === "finish_run") {
+        if (typeof input.run_id !== "string" || !UUID.test(input.run_id) || !RUN_STATES.has(String(input.status))) return json({ error: "invalid_run_completion" }, 400);
+        const rows = await db(`agent_runs?id=eq.${input.run_id}&agent_id=eq.GPT-01&automation_label=eq.${encodeURIComponent(label)}&status=eq.started&select=id`, "PATCH", {
+          status: input.status, finished_at: new Date(t).toISOString(),
+          summary: typeof input.summary === "string" ? input.summary.slice(0, 4000) : null,
+          evidence: safeObject(input.evidence) ? input.evidence : {},
+        }, "return=representation");
+        if (!Array.isArray(rows) || rows.length !== 1) return json({ error: "run_not_found_or_already_finished" }, 409);
+        await db("agent_heartbeats?on_conflict=agent_id", "POST", {
+          agent_id: "GPT-01", last_seen_at: new Date(t).toISOString(), last_run_id: input.run_id,
+          health_status: input.status === "succeeded" ? "healthy" : "degraded",
+          details: { automation_label: label, last_status: input.status },
+        }, "resolution=merge-duplicates,return=minimal");
+        return json({ ok: true, run_id: input.run_id, status: input.status });
+      }
+
+      if (action === "write_report") {
+        if (typeof input.title !== "string" || input.title.trim().length < 3 || input.title.length > 240 ||
+            !REPORT_TYPES.has(String(input.report_type)) || !SEVERITIES.has(String(input.severity ?? "info"))) {
+          return json({ error: "invalid_report" }, 400);
+        }
+        if (input.work_item_id !== undefined && (typeof input.work_item_id !== "string" || !UUID.test(input.work_item_id))) return json({ error: "invalid_work_item_id" }, 400);
+        const rows = await db("agent_reports?select=id,agent_id,title,report_type,severity,created_at", "POST", {
+          agent_id: "GPT-01", title: input.title.trim(), body: typeof input.body === "string" ? input.body.slice(0, 20_000) : "",
+          report_type: input.report_type, severity: input.severity || "info",
+          ...(input.work_item_id ? { work_item_id: input.work_item_id } : {}),
+          github_repo: "Khayom1/Veyrost",
+          ...(typeof input.github_ref === "string" ? { github_ref: input.github_ref.slice(0, 200) } : {}),
+          ...(typeof input.external_url === "string" ? { external_url: input.external_url.slice(0, 1000) } : {}),
+          evidence: { ...(safeObject(input.evidence) ? input.evidence : {}), automation_label: label },
+        }, "return=representation");
+        return json({ ok: true, report: Array.isArray(rows) ? rows[0] : rows }, 201);
+      }
+
+      if (action === "heartbeat") {
+        const health = String(input.health_status || "healthy");
+        if (!new Set(["healthy", "degraded", "offline", "unknown"]).has(health)) return json({ error: "invalid_health_status" }, 400);
+        const rows = await db("agent_heartbeats?on_conflict=agent_id", "POST", {
+          agent_id: "GPT-01", last_seen_at: new Date(t).toISOString(), health_status: health,
+          details: { automation_label: label, ...(safeObject(input.details) ? input.details : {}) },
+        }, "resolution=merge-duplicates,return=representation");
+        return json({ ok: true, heartbeat: Array.isArray(rows) ? rows[0] : rows });
+      }
+      return json({ error: "unsupported_action" }, 400);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "internal_error";
+      return json({ error: message.startsWith("database_request_failed_") ? "database_unavailable" : message === "database_not_configured" ? message : "internal_error" }, 503);
+    }
+  };
+}
