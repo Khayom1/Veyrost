@@ -68,6 +68,7 @@ test("the global header exposes the same navigation and three locale controls on
  assert.match(css,/\.vyr-global-language/);
  assert.match(css,/\.vyr-global-menu-panel/);
  assert.match(shell,/veyrost:languagechange/);
+ assert.ok(shell.includes("a[hreflang]"), "static locale links on research pages must be handled");
  assert.match(shell,/localStorage\.setItem\("veyrost-language",next\)/);
 });
 
