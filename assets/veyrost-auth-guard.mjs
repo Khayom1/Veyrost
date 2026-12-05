@@ -42,6 +42,8 @@ async function protectPage() {
       goToAccount();
       return;
     }
+    const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assurance.error || (assurance.data.nextLevel === "aal2" && assurance.data.currentLevel !== "aal2")) { goToAccount(); return; }
     if (consumeVerifiedDestination()) return;
     root.classList.remove("veyrost-auth-pending");
     supabase.auth.onAuthStateChange((event, nextSession) => {
