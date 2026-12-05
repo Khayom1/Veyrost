@@ -36,6 +36,12 @@ export function validatePublishedPage(url, html, counts) {
     if (!html.includes(value)) throw new Error(`${pathname}: missing expected marker "${value}"`);
     checks.push(value);
   };
+  const requireClass = (className) => {
+    const found = [...html.matchAll(/class=["']([^"']*)["']/g)]
+      .some(([, value]) => value.split(/\\s+/).includes(className));
+    if (!found) throw new Error(pathname + ": missing class token " + className);
+    checks.push("class token " + className);
+  };
   const requireVersionedAsset = (assetPath) => {
     const escaped = assetPath.replaceAll(".", "\\.");
     const match = html.match(new RegExp(escaped + "\\?v=[A-Za-z0-9._-]+"));
@@ -180,7 +186,7 @@ export function validatePublishedPage(url, html, counts) {
     requireText('id="order-form"');
     requireText('id="order"');
     requireText('id="my-orders"');
-    requireText('class="account-summary-panel"');
+    requireClass("account-summary-panel");
     requireText('data-lang="en"');
     requireText('data-lang="ru"');
     requireText('data-lang="tj"');
