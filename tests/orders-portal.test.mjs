@@ -77,3 +77,22 @@ test("order status transitions and event history are enforced in the database", 
   assert.match(migration, /create trigger record_order_change/);
   assert.match(html, /from\("order_events"\)\.select/);
 });
+
+test("customer order table grants are least-privilege and PostgreSQL 17 MAINTAIN is revoked", () => {
+  const hardening = readFileSync(resolve(root, "supabase/migrations/20261205010000_harden_customer_order_table_privileges.sql"), "utf8");
+  assert.match(hardening, /revoke all privileges on table public\\.order_staff, public\\.orders, public\\.order_events\\s+from anon, authenticated/i);
+  assert.match(hardening, /grant select on table public\\.order_staff to authenticated/i);
+  assert.match(hardening, /grant select, insert, update on table public\\.orders to authenticated/i);
+  assert.match(hardening, /grant select on table public\\.order_events to authenticated/i);
+  assert.match(hardening, /revoke truncate, trigger, references, maintain on table public\\.order_staff, public\\.orders, public\\.order_events\\s+from anon, authenticated/i);
+  assert.doesNotMatch(hardening, /grant\\s+[^;]*\\b(maintain|truncate|trigger|references)\\b[^;]*to\\s+authenticated/i);
+});
+
+test("customer order privilege verifier covers the complete 48-case effective privilege contract", () => {
+  const verifier = readFileSync(resolve(root, "supabase/verification/customer_order_privileges.sql"), "utf8");
+  for (const role of ["anon", "authenticated"]) assert.ok(verifier.includes("'" + role + "'"));
+  for (const table of ["orders", "order_staff", "order_events"]) assert.ok(verifier.includes("'" + table + "'"));
+  for (const privilege of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"]) assert.ok(verifier.includes("'" + privilege + "'"));
+  assert.match(verifier, /has_table_privilege/i);
+  assert.match(verifier, /actual_privilege\\s+is distinct from\\s+expected_privilege/i);
+});
