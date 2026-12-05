@@ -33,7 +33,7 @@ test("effective privilege verifier enumerates 48 unique role/table/privilege con
 });
 
 test("expected authenticated operations remain narrowly scoped", () => {
-  const allowed = (table) => [...verifier.matchAll(new RegExp("\\('authenticated', '" + table + "', '(SELECT|INSERT|UPDATE|DELETE|TRUNCATE|REFERENCES|TRIGGER|MAINTAIN)', true\\)", "g"))].map(([, , privilege]) => privilege);
+  const allowed = (table) => [...verifier.matchAll(new RegExp("\\('authenticated', '" + table + "', '(SELECT|INSERT|UPDATE|DELETE|TRUNCATE|REFERENCES|TRIGGER|MAINTAIN)', true\\)", "g"))].map(([, , , privilege]) => privilege);
   assert.deepEqual(new Set(allowed("orders")), new Set(["SELECT", "INSERT", "UPDATE"]));
   assert.deepEqual(new Set(allowed("order_staff")), new Set(["SELECT"]));
   assert.deepEqual(new Set(allowed("order_events")), new Set(["SELECT"]));
