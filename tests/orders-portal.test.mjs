@@ -8,7 +8,7 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(resolve(root, "orders.html"), "utf8");
 const migration = readFileSync(resolve(root, "supabase/migrations/20261204230000_create_customer_order_portal.sql"), "utf8");
-const moduleSource = html.match(/<script type="module">([\s\S]*?)<\/script>/i)?.[1] || "";
+const moduleSource = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/i)?.[1] || "";
 
 test("order portal module has valid JavaScript module syntax", () => {
   assert.ok(moduleSource.length > 1000, "inline order module should be present");
@@ -17,9 +17,9 @@ test("order portal module has valid JavaScript module syntax", () => {
 });
 
 test("email registration, login, Google OAuth and confirmation callback are wired", () => {
-  assert.match(html, /supabase\.auth\.signUp/);
-  assert.match(html, /supabase\.auth\.signInWithPassword/);
-  assert.match(html, /signInWithOAuth\(\{provider:"google"/);
+  assert.match(html, /supabase\\.auth\\.signUp/);
+  assert.match(html, /supabase\\.auth\\.signInWithPassword/);
+  assert.match(html, /signInWithOAuth\\(\\{provider:"google"/);
   assert.match(html, /emailRedirectTo/);
   assert.match(html, /detectSessionInUrl:true/);
 });
@@ -30,23 +30,23 @@ test("customer request captures required scope, contact, consent and idempotency
   }
   assert.match(html, /minlength="30"/);
   assert.match(html, /maxlength="5000"/);
-  assert.match(html, /privacy_consent_at:new Date\(\)\.toISOString\(\)/);
-  assert.match(html, /let lang="en",user=null,staff=false,lastOrders=\[\],lastEvents=\[\],pendingOrderKey=null/);
-  assert.match(html, /pendingOrderKey=crypto\.randomUUID\(\)/);
-  assert.match(html, /eq\("idempotency_key",pendingOrderKey\)/);
-  assert.match(html, /from\("orders"\)\.insert/);
+  assert.match(html, /privacy_consent_at:new Date\\(\\)\\.toISOString\\(\\)/);
+  assert.match(html, /let lang="en",user=null,staff=false,lastOrders=\\[\\],lastEvents=\\[\\],pendingOrderKey=null/);
+  assert.match(html, /pendingOrderKey=crypto\\.randomUUID\\(\\)/);
+  assert.match(html, /eq\\("idempotency_key",pendingOrderKey\\)/);
+  assert.match(html, /from\\("orders"\\)\\.insert/);
 });
 
 test("customer data is protected by RLS and new orders are queued to GPT-01", () => {
-  assert.match(migration, /alter table public\.orders enable row level security/);
-  assert.match(migration, /alter table public\.order_events enable row level security/);
+  assert.match(migration, /alter table public\\.orders enable row level security/);
+  assert.match(migration, /alter table public\\.order_events enable row level security/);
   assert.match(migration, /orders_read_customer_or_staff/);
   assert.match(migration, /orders_submit_own/);
   assert.match(migration, /order_events_read_related/);
   assert.match(migration, /assigned_agent,created_by,source_system,source_ref,github_repo,idempotency_key,payload/);
   assert.match(migration, /'queued',95,'GPT-01'/);
   assert.match(migration, /'customer_portal'/);
-  assert.match(migration, /order:'\|\|new\.id::text/);
+  assert.match(migration, /order:'\\|\\|new\\.id::text/);
 });
 
 test("internal queue payload excludes customer contact and project-description PII", () => {
@@ -54,33 +54,43 @@ test("internal queue payload excludes customer contact and project-description P
   const end = migration.indexOf("create or replace function veyrost_ops.record_order_change()", start);
   assert.ok(start >= 0 && end > start);
   const enqueue = migration.slice(start, end);
-  assert.match(enqueue, /jsonb_build_object\('order_id',new\.id,'order_number',new\.order_number,'customer_id',new\.customer_id\)/);
-  assert.doesNotMatch(enqueue, /new\.(customer_email|contact_value|description|customer_name|budget_min)/);
+  assert.match(enqueue, /jsonb_build_object\\('order_id',new\\.id,'order_number',new\\.order_number,'customer_id',new\\.customer_id\\)/);
+  assert.doesNotMatch(enqueue, /new\\.(customer_email|contact_value|description|customer_name|budget_min)/);
 });
 
 test("staff order review exposes customer brief/contact details and safe terminal-state updates", () => {
   assert.match(html, /customer_email,preferred_contact,contact_value,project_title,description/);
   assert.match(html, /class="staffcontact"/);
   assert.match(html, /class="brief"/);
-  assert.match(html, /\[o\.status,\.\.\.allowed\]/);
-  assert.match(html, /\$\$\("\[data-i\]"\)\.forEach/);
-  assert.match(html, /\$\$\("#orders-nav a"\)\.forEach/);
+  assert.match(html, /\\[o\\.status,\\.\\.\\.allowed\\]/);
+  assert.match(html, /\\$\\$\\("\\[data-i\\]"\\)\\.forEach/);
+  assert.match(html, /\\$\\$\\("#orders-nav a"\\)\\.forEach/);
 });
 
 test("order status transitions and event history are enforced in the database", () => {
-  assert.match(migration, /create or replace function veyrost_ops\.record_order_change/);
+  assert.match(migration, /create or replace function veyrost_ops\\.record_order_change/);
   assert.match(migration, /invalid_order_status_transition/);
   assert.match(migration, /create trigger record_order_change/);
-  assert.match(html, /from\("order_events"\)\.select/);
+  assert.match(html, /from\\("order_events"\\)\\.select/);
 });
 
-
-test("customer order tables grant only intended authenticated operations and revoke truncate", () => {
+test("customer order tables grant only intended authenticated operations and revoke high-impact privileges", () => {
   const hardening = readFileSync(resolve(root, "supabase/migrations/20261205010000_harden_customer_order_table_privileges.sql"), "utf8");
-  assert.match(hardening, /revoke all privileges on table public\.order_staff, public\.orders, public\.order_events\s+from anon, authenticated/i);
-  assert.match(hardening, /grant select on table public\.order_staff to authenticated/i);
-  assert.match(hardening, /grant select, insert, update on table public\.orders to authenticated/i);
-  assert.match(hardening, /grant select on table public\.order_events to authenticated/i);
-  assert.match(hardening, /revoke truncate, trigger, references on table public\.order_staff, public\.orders, public\.order_events\s+from anon, authenticated/i);
-  assert.doesNotMatch(hardening, /grant\s+[^;]*\b(maintain|truncate|trigger|references)\b[^;]*to\s+authenticated/i, "high-impact table privileges must never be restored to authenticated");
+  assert.match(hardening, /revoke all privileges on table public\\.order_staff, public\\.orders, public\\.order_events\\s+from anon, authenticated/i);
+  assert.match(hardening, /grant select on table public\\.order_staff to authenticated/i);
+  assert.match(hardening, /grant select, insert, update on table public\\.orders to authenticated/i);
+  assert.match(hardening, /grant select on table public\\.order_events to authenticated/i);
+  assert.match(hardening, /revoke truncate, trigger, references, maintain on table public\\.order_staff, public\\.orders, public\\.order_events\\s+from anon, authenticated/i);
+  assert.doesNotMatch(hardening, /grant\\s+[^;]*\\b(maintain|truncate|trigger|references)\\b[^;]*to\\s+authenticated/i, "high-impact table privileges must never be restored to authenticated");
+});
+
+test("live privilege verifier checks the complete role/table privilege matrix", () => {
+  const verifier = readFileSync(resolve(root, "supabase/verification/customer_order_privileges.sql"), "utf8");
+  for (const role of ["anon", "authenticated"]) assert.ok(verifier.includes("'" + role + "'"));
+  for (const table of ["orders", "order_staff", "order_events"]) assert.ok(verifier.includes("'" + table + "'"));
+  for (const privilege of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"]) {
+    assert.ok(verifier.includes("'" + privilege + "'"), "missing privilege check: " + privilege);
+  }
+  assert.match(verifier, /has_table_privilege/i);
+  assert.match(verifier, /actual_privilege\\s+is distinct from\\s+expected_privilege/i);
 });
