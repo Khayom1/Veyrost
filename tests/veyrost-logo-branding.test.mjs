@@ -17,18 +17,19 @@ async function walk(dir) {
 }
 await walk(root);
 
-test("all public HTML routes use the canonical VEYROST PNG for favicon and touch icon", async () => {
+test("all public HTML routes use the canonical self-contained SVG favicon and keep PNG compatibility icons", async () => {
   const routes = htmlFiles.filter(path => path !== "googlecd88ff81f0b6c527.html");
   for (const path of routes) {
     const html = await read(path);
     const prefix = path.startsWith("3d/") || path.startsWith("posts/") ? "../assets/" : "assets/";
     assert.ok(html.includes(`rel="icon" type="image/png" sizes="256x256" href="${prefix}veyrost-emblem.png"`), path + " favicon");
     assert.ok(html.includes(`rel="apple-touch-icon" href="${prefix}veyrost-emblem.png"`), path + " touch icon");
-    assert.doesNotMatch(html, /veyrost-(?:emblem|mark|symbol)\.svg/, path + " must not reference legacy logo artwork");
+    assert.ok(html.includes(`rel="icon" type="image/svg+xml" sizes="any" href="${prefix}veyrost-emblem.svg"`), path + " SVG favicon");
+    assert.doesNotMatch(html, /<img\b[^>]*src="[^"]*veyrost-emblem\.png"/, path + " must use SVG for visible emblem");
   }
 });
 
-test("the optimized original logo is one valid 256px PNG shared by legacy SVG aliases", async () => {
+test("PNG compatibility icon and self-contained SVG aliases", async () => {
   const png = await readFile(resolve(root, "assets/veyrost-emblem.png"));
   assert.equal(png.toString("ascii", 1, 4), "PNG");
   assert.equal(png.readUInt32BE(16), 256);
@@ -36,6 +37,7 @@ test("the optimized original logo is one valid 256px PNG shared by legacy SVG al
 
   for (const alias of ["veyrost-emblem.svg", "veyrost-mark.svg", "veyrost-symbol.svg"]) {
     const source = await read("assets/" + alias);
-    assert.match(source, /<image href="veyrost-emblem\.png"/);
+    assert.match(source, /<image\b[^>]*href="data:image\/webp;base64,/);
+    assert.equal(source, await read("assets/veyrost-emblem.svg"));
   }
 });

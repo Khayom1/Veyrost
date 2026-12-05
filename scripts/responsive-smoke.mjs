@@ -38,18 +38,31 @@ try {
   await waitForServer(server);
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ deviceScaleFactor: 1 });
+  // Use an isolated synthetic session so the responsive audit checks the requested
+  // private page, not a redirect to Account. No real accounts or writes are used.
+  await context.route("**/assets/veyrost-auth-client.mjs", route => route.fulfill({contentType:"application/javascript", body:`
+    export const SUPABASE_URL="https://test.invalid", SUPABASE_PUBLISHABLE_KEY="mock";
+    const user={id:"00000000-0000-4000-8000-000000000001",email:"layout@example.invalid",email_confirmed_at:"2026-12-05T00:00:00Z",user_metadata:{}};
+    const session={user};
+    const query=()=>{const q={};for(const m of ["select","eq","in","order","limit","range"])q[m]=()=>q;q.maybeSingle=async()=>({data:null,error:null});q.then=(ok,fail)=>Promise.resolve({data:[],error:null}).then(ok,fail);return q};
+    export const supabase={auth:{getUser:async()=>({data:{user},error:null}),getSession:async()=>({data:{session},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"},error:null})},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:query};
+  `}));
   const page = await context.newPage();
   page.setDefaultNavigationTimeout(20000);
 
-  const pages = (await readdir(ROOT, { withFileTypes: true }))
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".html") && !EXCLUDED_PAGES.has(entry.name))
-    .map((entry) => entry.name)
-    .sort();
+  // Include translated articles and the separate 3D entry point.
+  const pages = [];
+  for (const dir of ["", "posts", "3d"]) {
+    for (const entry of await readdir(resolve(ROOT, dir), { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith(".html") && !EXCLUDED_PAGES.has(entry.name)) pages.push(dir ? dir + "/" + entry.name : entry.name);
+    }
+  }
+  pages.sort();
 
   totals.pages = pages.length;
 
   for (const file of pages) {
-    const route = `/${encodeURIComponent(file)}`;
+    const route = "/" + file.split("/").map(encodeURIComponent).join("/");
     let routeErrors = [];
     let routeJsErrors = [];
     const onResponse = (response) => {
@@ -70,9 +83,22 @@ try {
           record("route_status", file, width, `Expected HTTP 200, received ${response?.status() ?? "no response"}`);
           continue;
         }
-        await page.waitForTimeout(35);
+        await page.waitForFunction(() => !document.documentElement.classList.contains("veyrost-auth-pending"), {timeout: 8000});
+        await page.waitForTimeout(50);
 
-        const layout = await page.evaluate(() => {
+        const layout = await page.evaluate(async () => {
+          const emblem = new Image();
+          emblem.src = new URL("/assets/veyrost-emblem.svg", location.origin).href;
+          let emblemValid = false;
+          try {
+            await emblem.decode();
+            const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
+            const ctx=canvas.getContext("2d");ctx.drawImage(emblem,0,0,128,128);
+            const pixels=ctx.getImageData(0,0,128,128).data;
+            let bright=0;for(let i=0;i<pixels.length;i+=4){if(pixels[i+3]>0&&pixels[i+2]>100&&pixels[i+2]>pixels[i]+15)bright++;}
+            emblemValid=bright>50;
+          } catch {}
+
           const visible = (element) => {
             const style = getComputedStyle(element);
             const rect = element.getBoundingClientRect();
@@ -117,6 +143,7 @@ try {
           const viewport = document.querySelector('meta[name="viewport"]')?.content || "";
           return {
             viewport,
+            emblemValid,
             rootWidth: document.documentElement.scrollWidth,
             bodyWidth: document.body.scrollWidth,
             offenders,
@@ -124,6 +151,7 @@ try {
           };
         });
 
+        if (!layout.emblemValid) record("logo_decode", file, width, "Official emblem failed image decoding or is blank");
         if (!/width\s*=\s*device-width/i.test(layout.viewport)) {
           record("viewport_meta", file, width, `Missing width=device-width (found: ${layout.viewport || "none"})`);
         }

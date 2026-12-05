@@ -1,0 +1,8 @@
+/* Single owner-approved emblem; no geometric approximation. */
+.brand-mark img{display:block!important;width:100%!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:inherit;}
+.brand-mark{overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+  .brand-mark img{transition:filter .2s ease,transform .2s ease}
+  .brand:hover .brand-mark img,.brand:focus-visible .brand-mark img{filter:brightness(1.12);transform:scale(1.04)}
+}
+@media(prefers-reduced-motion:reduce){.brand-mark img{animation:none!important;transition:none!important}}
