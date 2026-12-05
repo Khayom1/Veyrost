@@ -89,7 +89,7 @@ test("account page uses shared PKCE auth, validated registration, confirmation r
   assert.match(account, /password-toggle/);
   assert.match(account, /captureLegacyDestination/);
   assert.match(account, /history\.replaceState/);
-  assert.match(account, /searchParams\.delete\("next"\)/);
+  assert.match(account, /params\.delete\("next"\)/);
   assert.match(guard, /getPendingDestination/);
   assert.match(guard, /isConfirmedUser/);
   assert.match(guard, /safeNextPath/);
