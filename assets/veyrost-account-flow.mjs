@@ -1,0 +1,83 @@
+export const AUTH_PENDING_NEXT_KEY = "veyrost-auth-next";
+export const AUTH_PENDING_TTL_MS = 48 * 60 * 60 * 1000;
+export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 72;
+
+export function normalizeEmail(value) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+export function isValidEmail(value) {
+  const email = normalizeEmail(value);
+  return email.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/u.test(email);
+}
+
+export function validateAccountForm({ email, password, fullName = "", confirmPassword = "", mode = "login" } = {}) {
+  if (!isValidEmail(email)) return "emailRequired";
+  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+    return "passwordRequired";
+  }
+  if (mode === "register") {
+    const name = typeof fullName === "string" ? fullName.trim() : "";
+    if (name.length < 2 || name.length > 120) return "nameRequired";
+    if (password !== confirmPassword) return "passwordMismatch";
+  }
+  return "";
+}
+
+export function safeNextPath(value, origin = "https://veyrost.is-a.dev") {
+  if (typeof value !== "string") return "/index.html";
+  const candidate = value.trim();
+  if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\\\") || /[\\u0000-\\u001f\\u007f]/u.test(candidate)) {
+    return "/index.html";
+  }
+  try {
+    const base = new URL(origin);
+    const target = new URL(candidate, base);
+    if (target.origin !== base.origin || target.pathname === "/account.html") return "/index.html";
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return "/index.html";
+  }
+}
+
+export function getPendingDestination(rawValue, now = Date.now(), origin = "https://veyrost.is-a.dev") {
+  try {
+    const saved = JSON.parse(rawValue || "null");
+    if (!saved || typeof saved.path !== "string" || !Number.isFinite(saved.createdAt)) return null;
+    const age = now - saved.createdAt;
+    if (age < 0 || age > AUTH_PENDING_TTL_MS) return null;
+    return safeNextPath(saved.path, origin);
+  } catch {
+    return null;
+  }
+}
+
+export function isConfirmedUser(user) {
+  return Boolean(user && (user.email_confirmed_at || user.confirmed_at));
+}
+
+export function authErrorKey(error) {
+  const code = String(error?.code || error?.error_code || "").toLowerCase();
+  const message = String(error?.message || error?.msg || "").toLowerCase();
+  const combined = code + " " + message;
+
+  if (/email_not_confirmed|email not confirmed|email confirmation required/u.test(combined)) return "emailNotConfirmed";
+  if (/otp_expired|otp_disabled|expired.{0,30}(link|token)|invalid.{0,30}(link|token)|link.{0,30}(expired|invalid)/u.test(combined)) return "confirmationExpired";
+  if (/over_request_rate_limit|rate.?limit|too many requests|429/u.test(combined)) return "rateLimited";
+  if (/invalid_login_credentials|invalid credentials|invalid email or password/u.test(combined)) return "invalidCredentials";
+  if (/user_already_exists|already registered|user exists/u.test(combined)) return "registrationNotice";
+  if (/failed to fetch|network|timeout|timed out|fetch error/u.test(combined)) return "networkError";
+  return "sendFailed";
+}
+
+export function authRedirectErrorKey(search = "", hash = "") {
+  const query = String(search || "").replace(/^\\?/u, "");
+  const fragment = String(hash || "").replace(/^#/u, "");
+  const params = new URLSearchParams([query, fragment].filter(Boolean).join("&"));
+  if (!params.has("error") && !params.has("error_code") && !params.has("error_description")) return "";
+  return authErrorKey({
+    code: params.get("error_code") || params.get("error") || "",
+    message: params.get("error_description") || ""
+  });
+}
