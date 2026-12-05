@@ -70,7 +70,9 @@ export function authErrorKey(error) {
   if (/provider_disabled|provider_not_enabled|provider.*not enabled|unsupported provider|google.{0,30}(not configured|disabled)/u.test(combined)) return "googleUnavailable";
   if (/code_verifier_not_found|flow_state_not_found|pkce.{0,30}verifier|verifier.{0,30}(missing|not found)/u.test(combined)) return "confirmationSameBrowser";
   if (/otp_expired|otp_disabled|expired.{0,30}(link|token)|invalid.{0,30}(link|token)|link.{0,30}(expired|invalid)/u.test(combined)) return "confirmationExpired";
-  if (/over_request_rate_limit|rate.?limit|too many requests|429/u.test(combined)) return "rateLimited";
+  if (Number(error?.status) === 429 || /over_request_rate_limit|rate.?limit|too many requests|429/u.test(combined)) return "rateLimited";
+  if (/captcha|turnstile/u.test(combined)) return "captchaRequired";
+  if (/smtp|sending (confirmation|recovery|email)|email (delivery|sending)|email_not_allowed|email_address_not_authorized/u.test(combined)) return "emailDeliveryFailed";
   if (/invalid_login_credentials|invalid_credentials|invalid credentials|invalid email or password/u.test(combined)) return "invalidCredentials";
   if (/user_already_exists|already registered|user exists/u.test(combined)) return "registrationNotice";
   if (/failed to fetch|network|timeout|timed out|fetch error/u.test(combined)) return "networkError";

@@ -124,5 +124,8 @@ test("protected pages verify user with Auth server and signup does not distingui
   assert.match(guard, /supabase\.auth\.getUser\(\)/);
   assert.doesNotMatch(guard, /supabase\.auth\.getSession\(\)/);
   assert.doesNotMatch(account, /identities\?\.length/);
-  assert.match(account, /registerMode&&key==="registrationNotice"/);
+  assert.match(account, /submittingRegistration&&key==="registrationNotice"/);
 });
+
+
+test("mail transport, CAPTCHA and bare rate-limit errors remain actionable",()=>{assert.equal(authErrorKey({message:"Error sending confirmation email"}),"emailDeliveryFailed");assert.equal(authErrorKey({message:"captcha verification failed"}),"captchaRequired");assert.equal(authErrorKey({status:429}),"rateLimited")});
