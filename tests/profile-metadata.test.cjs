@@ -42,12 +42,12 @@ test("all three founder profile pages expose reciprocal EN/RU/TJ hreflang links"
   }
 });
 
-test("profile image and social preview use the canonical VEYROST PNG identity", () => {
+test("profile image uses the canonical SVG and social preview uses the compatible PNG", () => {
   for (const file of PROFILES) {
     const html = read(file);
     const imageTag = html.match(/<div class="profile-image">[\s\S]*?<img\b[^>]*>/i);
     assert.ok(imageTag, file + " must include a profile image");
-    assert.ok(imageTag[0].includes('src="' + AVATAR + '"'), file + " profile image source");
+    assert.ok(imageTag[0].includes('src="' + AVATAR.replace(/\.png$/, ".svg") + '"'), file + " profile image source");
     assert.ok(html.includes('property="og:image"'), file + " Open Graph image");
     assert.ok(html.includes('content="' + AVATAR + '"'), file + " social image URL");
     assert.ok(!html.includes("khayom-abdurahmonov.jpg"), file + " must not reference the missing portrait file");

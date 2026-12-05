@@ -47,6 +47,12 @@ try {
     const query=()=>{const q={};for(const m of ["select","eq","in","order","limit","range"])q[m]=()=>q;q.maybeSingle=async()=>({data:null,error:null});q.then=(ok,fail)=>Promise.resolve({data:[],error:null}).then(ok,fail);return q};
     export const supabase={auth:{getUser:async()=>({data:{user},error:null}),getSession:async()=>({data:{session},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"},error:null})},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:query};
   `}));
+  await context.addInitScript(() => {
+    // Each localized route must be tested directly, not redirected by an earlier
+    // viewport's saved language preference.
+    const locale=/-ru\.html$/.test(location.pathname)?"ru":/-tg\.html$/.test(location.pathname)?"tj":"en";
+    try { localStorage.setItem("veyrost-language",locale); } catch {}
+  });
   const page = await context.newPage();
   page.setDefaultNavigationTimeout(20000);
 
@@ -83,7 +89,7 @@ try {
           record("route_status", file, width, `Expected HTTP 200, received ${response?.status() ?? "no response"}`);
           continue;
         }
-        await page.waitForFunction(() => !document.documentElement.classList.contains("veyrost-auth-pending"), {timeout: 8000});
+        await page.waitForFunction(() => !document.documentElement.classList.contains("veyrost-auth-pending"), null, {timeout: 8000});
         await page.waitForTimeout(50);
 
         const layout = await page.evaluate(async () => {

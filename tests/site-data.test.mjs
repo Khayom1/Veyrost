@@ -282,7 +282,7 @@ test("all corporate pages share the current versioned stylesheet", async () => {
   const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
   const sources = await Promise.all(pages.map(read));
   for (const [index, source] of sources.entries()) {
-    assert.ok(source.includes("assets/veyrost-corporate.css?v=20261203-globe-menu-v2"), pages[index] + " must load the shared current stylesheet");
+    assert.ok(source.includes("assets/veyrost-corporate.css?v=20261205-brand4"), pages[index] + " must load the shared current stylesheet");
     assert.doesNotMatch(source, /veyrost-corporate\.css\?v=20261113-repair32/);
   }
 });

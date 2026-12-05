@@ -37,7 +37,10 @@ test("PNG compatibility icon and self-contained SVG aliases", async () => {
 
   for (const alias of ["veyrost-emblem.svg", "veyrost-mark.svg", "veyrost-symbol.svg"]) {
     const source = await read("assets/" + alias);
-    assert.match(source, /<image\b[^>]*href="data:image\/webp;base64,/);
+    assert.match(source, /<image\b[^>]*href="data:image\/png;base64,/);
     assert.equal(source, await read("assets/veyrost-emblem.svg"));
   }
 });
+
+
+test("official emblem embeds the complete owner-approved source rather than a redrawn mark",async()=>{const source=await read("assets/veyrost-emblem.svg");const encoded=source.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert.ok(encoded);const png=Buffer.from(encoded,"base64");assert.equal(png.toString("ascii",1,4),"PNG");assert.equal(png.readUInt32BE(16),1536);assert.equal(png.readUInt32BE(20),1024);assert.match(source,/viewBox="400 100 736 736"/);});

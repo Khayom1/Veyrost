@@ -6,3 +6,5 @@
   .brand:hover .brand-mark img,.brand:focus-visible .brand-mark img{filter:brightness(1.12);transform:scale(1.04)}
 }
 @media(prefers-reduced-motion:reduce){.brand-mark img{animation:none!important;transition:none!important}}
+
+html.reduced-motion .brand-mark img{animation:none!important;transition:none!important;transform:none!important}
