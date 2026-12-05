@@ -61,12 +61,11 @@ test("internal queue payload excludes customer contact and project-description P
 });
 
 test("language switching iterates locale controls with a collection selector", () => {
-  const setLang = moduleSource.match(/function setLang\\(l\\)\\{([\\s\\S]*?)\\n/);
+  const setLang = moduleSource.match(/function setLang\(l\)\{([\s\S]*?)\n/);
   assert.ok(setLang, "setLang handler should exist");
-  assert.match(setLang[0], /(?:\\$\\$\\("\\[data-lang\\]"\\)|document\\.querySelectorAll\\("\\[data-lang\\]"\\))\\.forEach/);
-  assert.doesNotMatch(setLang[0], /(?<!\\$)\\$\\("\\[data-lang\\]"\\)\\.forEach/);
+  assert.match(setLang[0], /(?:\$\$\("\[data-lang\]"\)|document\.querySelectorAll\("\[data-lang\]"\))\.forEach/);
+  assert.doesNotMatch(setLang[0], /(?<!\$)\$\("\[data-lang\]"\)\.forEach/);
 });
-
 test("staff order review exposes customer brief/contact details and safe terminal-state updates", () => {
   assert.match(html, /customer_email,preferred_contact,contact_value,project_title,description/);
   assert.match(html, /class="staffcontact"/);
