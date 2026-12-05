@@ -35,7 +35,7 @@ test("orders page relies on the shared account and has no broken auth anchor",()
  assert.ok(module.length>1000);
  assert.doesNotMatch(html,/href="#auth"/);
  assert.doesNotMatch(module,/\$\("#auth"\)|\$\("#google"\)|\$\("#auth-form"\)/);
- const ids=new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(m=>m[1]));
+ const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
  const selectors=[...new Set([...module.matchAll(/\$\("#([^"]+)"\)/g)].map(m=>m[1]))];
  assert.deepEqual(selectors.filter(id=>!ids.has(id)),[],"every static DOM selector used by orders must exist");
  assert.match(module,/from\("order_events"\)\.select/);
