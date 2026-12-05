@@ -98,6 +98,7 @@ test("order form labels, service choices and automatic status messages are local
   assert.match(orderModule,/lex\[lang\]\.customerMessagePlaceholder/);
   assert.match(orderModule,/lex\[lang\]\.deadline/);
   assert.match(orderModule,/const placeholders=lang==="ru"/);
+  assert.match(orderModule,/setLang\(lang\);/);
 });
 
 test("order status transitions and event history are enforced by database triggers", () => {
