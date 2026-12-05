@@ -9,7 +9,9 @@ Use this checklist for the two Edge Functions only. The public website's GitHub 
 - [ ] Confirm customers can read only their own orders and event history.
 - [ ] Confirm only order_staff users can read all orders or update order status.
 - [ ] Confirm each new order creates a GPT-01 work item with priority 95 and source customer_portal.
-- [ ] Verify email signup/confirmation and Google OAuth after provider credentials are configured.
+- [ ] Verify the central account flow at `https://veyrost.is-a.dev/account.html` with email signup, confirmation, sign-in, recovery and sign-out.
+- [ ] Add `https://veyrost.is-a.dev/account.html` to Supabase Auth Redirect URLs.
+- [ ] Verify Google OAuth only after Google Client ID/Secret are saved and account.html is an allowed redirect.
 
 ## Before deployment
 
