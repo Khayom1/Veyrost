@@ -86,7 +86,9 @@ export function mountSpatialLanguageSelector({ documentRef = globalThis.document
     };
     documentRef.title = copy.title;
     setText("spatial-title", copy.spatialTitle);
-    setText("spatial-help", copy.help);\n    setText("spatial-orders", copy.nav.orders);\n    setText("spatial-account", copy.nav.account);
+    setText("spatial-help", copy.help);
+    setText("spatial-orders", copy.nav.orders);
+    setText("spatial-account", copy.nav.account);
     setText("reset-layout", copy.reset);
     setText("exit-3d", copy.exit);
     setText("service-simulation", copy.serviceCrew);
