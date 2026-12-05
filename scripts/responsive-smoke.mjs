@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
+import { evaluateResponsiveLayout } from "./responsive-smoke-helpers.mjs";
 
 const ROOT = process.cwd();
 const PORT = 4173;
@@ -72,7 +73,7 @@ try {
         }
         await page.waitForTimeout(35);
 
-        const layout = await page.evaluate(() => {
+        const layout = await evaluateResponsiveLayout(page, route, () => {
           const visible = (element) => {
             const style = getComputedStyle(element);
             const rect = element.getBoundingClientRect();
