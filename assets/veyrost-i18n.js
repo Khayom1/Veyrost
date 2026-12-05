@@ -747,3 +747,6 @@ Object.assign(tj, {"REQUEST":"ДАРХОСТ","BOUNDARIES":"МАҲДУДИЯТҲ
 Object.assign(ru, {"Orders":"Заказы","Start a project":"Начать проект","Place an order":"Оформить заказ","START A PROJECT ↗":"НАЧАТЬ ПРОЕКТ ↗","PLACE AN ORDER ↗":"ОФОРМИТЬ ЗАКАЗ ↗"});
 Object.assign(tj, {"Orders":"Фармоишҳо","Start a project":"Лоиҳаро оғоз кунед","Place an order":"Фармоиш гузоред","START A PROJECT ↗":"ЛОИҲАРО ОҒОЗ КУНЕД ↗","PLACE AN ORDER ↗":"ФАРМОИШ ДИҲЕД ↗"});
 export const dictionaries = { en, ru, tj };
+
+Object.assign(ru, {"Account":"Аккаунт"});
+Object.assign(tj, {"Account":"Ҳисоб"});
