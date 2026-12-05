@@ -100,7 +100,7 @@
   position: absolute;
   right: 8px;
   min-width: 54px;
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 8px;
   border: 0;
   border-radius: 7px;
@@ -179,6 +179,10 @@
 
 .account-page .account-tabs {
   margin-bottom: 16px;
+}
+
+.account-page .account-tabs button {
+  min-height: 44px;
 }
 
 .account-page .account-submit {
@@ -260,7 +264,7 @@
   }
 
   .account-page .account-tabs button {
-    min-height: 43px;
+    min-height: 44px;
   }
 }
 
