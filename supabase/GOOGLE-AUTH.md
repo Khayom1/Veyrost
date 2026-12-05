@@ -15,7 +15,7 @@ The portal supports email/password registration for any valid email address, inc
 1. Open Authentication → Sign In / Providers → Google in the Veyrost project.
 2. Enable Google and paste the Client ID and Client Secret.
 3. Set Site URL to https://veyrost.is-a.dev.
-4. Add https://veyrost.is-a.dev/orders.html to the Redirect URLs allow list.
+4. Add https://veyrost.is-a.dev/account.html to the Redirect URLs allow list.
 5. Keep email confirmation enabled and configure production email delivery.
 
 Never put the Google Client Secret, service-role key or another server secret in the website source. The browser contains only the Supabase publishable key.
