@@ -1908,3 +1908,10 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 ### ChatGPT — owner-directed site reliability audit (2026-12-05)
 - Active scope: current founder-profile deployment contract and shared website navigation accessibility; owner explicitly directed site-wide repair. Registration/SMTP and other engines excluded. Baseline: 801dc3b0762a6b42fba3037a7caae97d9ad6f184. Site Validation passed; deployment smoke failed on obsolete founder-profile language-nav marker. Preserve current language dropdown and reciprocal links.
+
+
+### ChatGPT — owner-directed site reliability audit: handoff (2026-12-05)
+- Status: partial; code changes committed. Source commits: 294b6987f5769aa8c26842c55577afadb14eff7e and ae88434d769b084e7187942a41a83ae91ff6b269. Registration/SMTP intentionally unchanged per owner request.
+- Fixed stale profile deployment assertions, navigation Escape focus behavior, localized clipboard feedback, duplicate back-to-top control and functional local compact-workspace mode; added regression checks. The first commit exposed an obsolete exact-string test assertion, corrected by the second commit.
+- On ae88434d769b084e7187942a41a83ae91ff6b269: AURA checks 47479731520 passed. Site Validation 47479731525 passed syntax, local references, SEO, release preflight, sitemap, Atom feeds and full Node suite; Chromium responsive audit and overall conclusion pending when inspected. Deployment Smoke 47479731536 in progress. No physical-device or authenticated end-to-end verification claimed. No schema, credentials or auth settings changed.
+- Scope released. Continue release verification on exact code SHA; do not mark production healthy until deployment smoke and responsive checks complete.
