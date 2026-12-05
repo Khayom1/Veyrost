@@ -31,7 +31,7 @@ test("account-first flow uses one shared Supabase PKCE session",()=>{
  assert.match(guard,/goToAccount\(/);
 });
 test("orders page relies on the shared account and has no broken auth anchor",()=>{
- const html=read("orders.html"),module=html.match(/<script type="module">([\s\S]*?)<\\/script>/i)?.[1]||"";
+ const html=read("orders.html"),module=html.match(/<script type="module">([\s\S]*?)<\/script>/i)?.[1]||"";
  assert.ok(module.length>1000);
  assert.doesNotMatch(html,/href="#auth"/);
  assert.doesNotMatch(module,/\$\("#auth"\)|\$\("#google"\)|\$\("#auth-form"\)/);
