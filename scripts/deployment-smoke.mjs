@@ -154,23 +154,45 @@ export function validatePublishedPage(url, html, counts) {
     requireText("<main");
   } else if (pathname === "/contact.html") {
     requireText("<main");
+  } else if (pathname === "/account.html") {
+    requireText("<title>Account access · VEYROST</title>");
+    requireText('<meta name="robots" content="noindex,nofollow">');
+    requireVersionedAsset("assets/veyrost-corporate.css");
+    requireText('rel="canonical"');
+    requireText('href="https://veyrost.is-a.dev/account.html"');
+    requireText('id="auth-form"');
+    requireText('id="tab-register"');
+    requireText('id="tab-login"');
+    requireText("supabase.auth.signUp");
+    requireText("supabase.auth.signInWithPassword");
+    requireText("emailRedirectTo");
+    requireText("assets/veyrost-auth-client.mjs");
+    requireText('data-lang="en"');
+    requireText('data-lang="ru"');
+    requireText('data-lang="tj"');
   } else if (pathname === "/orders.html") {
     requireText("<title>Start a project · VEYROST</title>");
     requireText('<meta name="description"');
     requireVersionedAsset("assets/veyrost-corporate.css");
     requireText('rel="canonical"');
     requireText('href="https://veyrost.is-a.dev/orders.html"');
-    requireText('id="auth-form"');
+    requireText('id="auth-state"');
     requireText('id="order-form"');
     requireText('id="order"');
     requireText('id="my-orders"');
+    requireText('class="account-summary-panel"');
     requireText('data-lang="en"');
     requireText('data-lang="ru"');
     requireText('data-lang="tj"');
-    requireText("supabase.auth.signUp");
-    requireText("supabase.auth.signInWithPassword");
-    requireText('signInWithOAuth({provider:"google"');
+    requireText("assets/veyrost-auth-guard.mjs");
+    requireText("assets/veyrost-auth-client.mjs");
+    requireText('href="account.html"');
     requireText('supabase.from("orders").insert');
+    requireText('from("order_events").select');
+    requireText("progressMarkup");
+    if (html.includes('id="auth-form"') || html.includes('id="google"')) {
+      throw new Error(pathname + ": duplicate authentication controls must live only on account.html");
+    }
   } else if (pathname === "/engineering-status.html") {
     requireText("ENGINEERING STATUS / TRANSPARENCY");
     requireText("SOURCE EVIDENCE");
@@ -891,6 +913,7 @@ export async function verifySite({
     "/request-help-tg.html",
     "/contact.html",
     "/orders.html",
+    "/account.html",
     "/engineering-status.html",
     "/aura-lab.html",
     "/matter-lab.html",

@@ -161,15 +161,25 @@ test("homepage smoke check rejects a missing Project Support path", () => {
   );
 });
 
-test("customer order portal publishes its secure registration and order submission flow", () => {
+test("account page owns registration and login before entering the site", () => {
+  const html = '<!doctype html><html lang="en"><head><title>Account access · VEYROST</title>' +
+    '<meta name="robots" content="noindex,nofollow">' +
+    '<link rel="canonical" href="https://veyrost.is-a.dev/account.html">' +
+    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261205-unified-account1"></head><body>' +
+    'id="auth-form" id="tab-register" id="tab-login" supabase.auth.signUp supabase.auth.signInWithPassword ' +
+    'emailRedirectTo assets/veyrost-auth-client.mjs data-lang="en" data-lang="ru" data-lang="tj"</body></html>';
+  const checks = validatePublishedPage("https://veyrost.is-a.dev/account.html", html, counts);
+  assert.ok(checks.includes("id=\"auth-form\""));
+});
+
+test("order portal uses the shared account and publishes customer status tracking", () => {
   const html = '<!doctype html><html lang="en"><head><title>Start a project · VEYROST</title>' +
     '<meta name="description" content="Start a VEYROST project">' +
     '<link rel="canonical" href="https://veyrost.is-a.dev/orders.html">' +
-    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261204-order-portal1"></head><body>' +
-    'id="auth-form" id="order-form" id="order" id="my-orders" ' +
-    'data-lang="en" data-lang="ru" data-lang="tj" ' +
-    'supabase.auth.signUp supabase.auth.signInWithPassword signInWithOAuth({provider:"google" ' +
-    'supabase.from("orders").insert</body></html>';
+    '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261205-unified-account1"></head><body>' +
+    'class="account-summary-panel" id="auth-state" id="order-form" id="order" id="my-orders" ' +
+    'data-lang="en" data-lang="ru" data-lang="tj" assets/veyrost-auth-guard.mjs assets/veyrost-auth-client.mjs ' +
+    'href="account.html" supabase.from("orders").insert from("order_events").select progressMarkup</body></html>';
   const checks = validatePublishedPage("https://veyrost.is-a.dev/orders.html", html, counts);
   assert.ok(checks.includes("id=\"order\""));
   assert.throws(
@@ -578,7 +588,8 @@ test("full deployment verification covers every corporate page and the spatial e
     "/research-ru.html": "Исследования",
     "/research-tg.html": "Таҳқиқот",
     "/contact.html": "<main>Contact</main>",
-    "/orders.html": '<title>Start a project · VEYROST</title> <meta name="description" content="Project intake"> <link rel="canonical" href="https://veyrost.is-a.dev/orders.html"> <link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261204-order-portal1"> id="auth-form" id="order-form" id="order" id="my-orders" data-lang="en" data-lang="ru" data-lang="tj" supabase.auth.signUp supabase.auth.signInWithPassword signInWithOAuth({provider:"google" supabase.from("orders").insert',
+    "/orders.html": '<title>Start a project · VEYROST</title> <meta name="description" content="Project intake"> <link rel="canonical" href="https://veyrost.is-a.dev/orders.html"> <link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261205-unified-account1"> class="account-summary-panel" id="auth-state" id="order-form" id="order" id="my-orders" data-lang="en" data-lang="ru" data-lang="tj" assets/veyrost-auth-guard.mjs assets/veyrost-auth-client.mjs href="account.html" supabase.from("orders").insert from("order_events").select progressMarkup',
+    "/account.html": '<title>Account access · VEYROST</title> <meta name="robots" content="noindex,nofollow"> <link rel="canonical" href="https://veyrost.is-a.dev/account.html"> <link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261205-unified-account1"> id="auth-form" id="tab-register" id="tab-login" supabase.auth.signUp supabase.auth.signInWithPassword emailRedirectTo assets/veyrost-auth-client.mjs data-lang="en" data-lang="ru" data-lang="tj"',
     "/request-help.html": "",
     "/request-help-ru.html": "",
     "/request-help-tg.html": "",
