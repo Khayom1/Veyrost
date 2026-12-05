@@ -41,6 +41,6 @@ test("verifier is read-only and defines the exact allowed authenticated operatio
 
 function rowsFor(role, table) {
   return [...verifier.matchAll(new RegExp("\\('" + role + "', '" + table + "', '(SELECT|INSERT|UPDATE|DELETE|TRUNCATE|REFERENCES|TRIGGER|MAINTAIN)', (true|false)\\)", "g"))]
-    .filter(([, , , , expected]) => expected === "true")
-    .map(([, , , privilege]) => privilege);
+    .filter(([, , expected]) => expected === "true")
+    .map(([, privilege]) => privilege);
 }
