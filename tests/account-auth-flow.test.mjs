@@ -56,6 +56,8 @@ test("authentication errors map to recoverable localized states", () => {
   assert.equal(authErrorKey({ message: "Failed to fetch" }), "networkError");
   assert.equal(authErrorKey({ code: "user_already_exists" }), "registrationNotice");
   assert.equal(authErrorKey({ message: "Unsupported provider: provider is not enabled" }), "googleUnavailable");
+  assert.equal(authErrorKey({ code: "access_denied" }), "authCancelled");
+  assert.equal(authRedirectErrorKey("?error=access_denied", ""), "authCancelled");
   assert.equal(authRedirectErrorKey("?error_code=otp_expired", ""), "confirmationExpired");
   assert.equal(authRedirectErrorKey("", ""), "");
 });
