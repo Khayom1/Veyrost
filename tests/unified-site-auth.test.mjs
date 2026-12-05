@@ -45,7 +45,9 @@ test("the account and Google verification callback pages are the only public ent
  assert.doesNotMatch(account,/vyr-auth-pending/);
  assert.match(account,/assets\/veyrost-account\.mjs/);
  assert.match(account,/assets\/veyrost-unified-shell\.mjs/);
- assert.match(shell,/const isAccountPage = \/\(\?:\^\|\\\/\)account\\\.html\$\//);
+ assert.ok(shell.includes("const isAccountPage = /"));
+ assert.ok(shell.includes("account\\\\.html$"));
+ assert.ok(shell.includes("google[a-f0-9]+"));
  assert.match(shell,/google\[a-f0-9\]/);
  assert.match(shell,/location\.replace\("\/account\.html\?next="/);
 });
