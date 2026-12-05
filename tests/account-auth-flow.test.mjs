@@ -10,6 +10,7 @@ import {
   isValidEmail,
   normalizeEmail,
   safeNextPath,
+  serializePendingDestination,
   validateAccountForm,
 } from "../assets/veyrost-account-flow.mjs";
 
@@ -27,8 +28,8 @@ test("registration validation requires a valid email, password, name and matchin
   assert.equal(validateAccountForm({ email: "bad", password: "password123" }), "emailRequired");
   assert.equal(validateAccountForm({ email: "user@example.com", password: "short" }), "passwordRequired");
   assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "A", confirmPassword: "password123" }), "nameRequired");
-  assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "User Name", confirmPassword: "different123" }), "passwordMismatch");
-  assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "User Name", confirmPassword: "password123" }), "");
+  assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "User Name" }), "");
+  assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "User Name", confirmPassword: "different123" }), "", "registration uses one password field rather than asking users to repeat it");
 });
 
 test("post-auth redirects remain on the VEYROST origin", () => {
@@ -37,6 +38,14 @@ test("post-auth redirects remain on the VEYROST origin", () => {
   assert.equal(safeNextPath("//evil.example/path", ORIGIN), "/index.html");
   assert.equal(safeNextPath("/\\\\evil.example/path", ORIGIN), "/index.html");
   assert.equal(safeNextPath("/account.html?next=/orders.html", ORIGIN), "/index.html");
+});
+
+test("pending destination is serialized without exposing it in the account URL", () => {
+  const now = 1_800_000_000_000;
+  const record = JSON.parse(serializePendingDestination("/orders.html?filter=open", now, ORIGIN));
+  assert.deepEqual(record, { path: "/orders.html?filter=open", createdAt: now });
+  const fallback = JSON.parse(serializePendingDestination("https://evil.example/path", now, ORIGIN));
+  assert.equal(fallback.path, "/index.html");
 });
 
 test("pending destination expires and rejects malformed storage", () => {
@@ -76,9 +85,16 @@ test("account page uses shared PKCE auth, validated registration, confirmation r
   const styles = await readFile(new URL("../assets/veyrost-account.css", import.meta.url), "utf8");
   assert.match(account, /veyrost-account-flow\.mjs/);
   assert.match(account, /validateAccountForm/);
+  assert.doesNotMatch(account, /confirm-password|confirm-wrap/);
+  assert.match(account, /password-toggle/);
+  assert.match(account, /captureLegacyDestination/);
+  assert.match(account, /history\.replaceState/);
+  assert.match(account, /searchParams\.delete\("next"\)/);
   assert.match(guard, /getPendingDestination/);
   assert.match(guard, /isConfirmedUser/);
   assert.match(guard, /safeNextPath/);
+  assert.match(guard, /serializePendingDestination/);
+  assert.doesNotMatch(guard, /searchParams\.set\(["\x27](?:next|reason)/);
   assert.match(account, /data:\{full_name:name\}/);
   assert.match(account, /supabase\.auth\.signUp/);
   assert.match(account, /supabase\.auth\.signInWithPassword/);
@@ -91,6 +107,8 @@ test("account page uses shared PKCE auth, validated registration, confirmation r
   assert.match(account, /googleUnavailable/);
   assert.match(styles, /\.account-page \[hidden\]\s*\{\s*display:\s*none\s*!important/s);
   assert.match(styles, /\.account-google/);
+  assert.match(styles, /\.account-password-toggle/);
+  assert.match(styles, /\.account-intro\s*\{\s*display:\s*none/s);
   assert.match(account, /authRedirectErrorKey/);
   assert.match(account, /setNotice\(key,"error"\)/);
   assert.match(account, /emailRedirectTo:new URL\("\/orders\.html",location\.origin\)\.href/);
