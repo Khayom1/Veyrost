@@ -17,16 +17,13 @@ test("public table defaults deny anon and authenticated for postgres-created tab
   );
 });
 
-test("public table defaults deny anon and authenticated for supabase_admin-created tables", () => {
-  assert.match(
-    migration,
-    /alter default privileges for role supabase_admin in schema public\s+revoke all privileges on tables from anon, authenticated/i,
-  );
+test("migration does not attempt to change supabase_admin defaults without role membership", () => {
+  assert.doesNotMatch(migration, /alter default privileges for role supabase_admin/i);
 });
 
-test("default-ACL migration is narrowly scoped and does not alter managed schemas or other object types", () => {
+test("default-ACL migration is narrowly scoped to one public TABLE default ACL", () => {
   const executableSql = migration.replace(/^\s*--.*$/gm, "").trim();
-  assert.equal((executableSql.match(/;/g) || []).length, 2);
-  assert.equal((executableSql.match(/alter default privileges/gi) || []).length, 2);
+  assert.equal((executableSql.match(/;/g) || []).length, 1);
+  assert.equal((executableSql.match(/alter default privileges/gi) || []).length, 1);
   assert.doesNotMatch(executableSql, /global|on sequences|on functions|schema (?:storage|graphql)/i);
 });
