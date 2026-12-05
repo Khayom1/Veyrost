@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve, relative, sep } from "node:path";
 
@@ -34,6 +35,7 @@ test("PNG compatibility icon and self-contained SVG aliases", async () => {
   assert.equal(png.toString("ascii", 1, 4), "PNG");
   assert.equal(png.readUInt32BE(16), 256);
   assert.equal(png.readUInt32BE(20), 256);
+  assert.equal(createHash("sha256").update(png).digest("hex"),"1f2b18f143c2688053e978b643dc132396161f3551c631b1cfc0dc744425b76b");
 
   for (const alias of ["veyrost-emblem.svg", "veyrost-mark.svg", "veyrost-symbol.svg"]) {
     const source = await read("assets/" + alias);
@@ -43,4 +45,4 @@ test("PNG compatibility icon and self-contained SVG aliases", async () => {
 });
 
 
-test("official emblem embeds the complete owner-approved source rather than a redrawn mark",async()=>{const source=await read("assets/veyrost-emblem.svg");const encoded=source.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert.ok(encoded);const png=Buffer.from(encoded,"base64");assert.equal(png.toString("ascii",1,4),"PNG");assert.equal(png.readUInt32BE(16),1536);assert.equal(png.readUInt32BE(20),1024);assert.match(source,/viewBox="400 100 736 736"/);});
+test("official emblem embeds the complete owner-approved source rather than a redrawn mark",async()=>{const source=await read("assets/veyrost-emblem.svg");const encoded=source.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert.ok(encoded);const png=Buffer.from(encoded,"base64");assert.equal(png.toString("ascii",1,4),"PNG");assert.equal(png.readUInt32BE(16),1536);assert.equal(png.readUInt32BE(20),1024);assert.equal(createHash("sha256").update(png).digest("hex"),"f76fdbe9c9ab1a0427d090562e4a20be21e9195833441529a84050597fbc8015");assert.match(source,/viewBox="400 100 736 736"/);});
