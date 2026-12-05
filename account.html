@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080a10"><meta name="description" content="Register or sign in to your VEYROST account.">
+<link rel="canonical" href="https://veyrost.is-a.dev/account.html">
+<link rel="icon" href="assets/veyrost-emblem.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261205-auth-shell">
+<link rel="stylesheet" href="assets/veyrost-unified.css?v=20261205-auth-shell">
+<title>Account · VEYROST</title>
+</head>
+<body class="vyr-account-page">
+<main class="vyr-account-wrap">
+  <section class="vyr-account-heading">
+    <p class="vyr-account-eyebrow" data-account-copy="eyebrow">ACCESS / VEYROST ID</p>
+    <h1 data-account-copy="title">Your VEYROST account</h1>
+    <p data-account-copy="lead">Register or sign in once. Your account then opens the entire VEYROST website and keeps your project requests together.</p>
+  </section>
+
+  <div class="vyr-account-grid">
+    <section class="vyr-account-card" aria-labelledby="account-form-title">
+      <div id="vyr-account-auth">
+        <h2 id="account-form-title" data-account-copy="welcome">Welcome to VEYROST</h2>
+        <div class="vyr-account-tabs" role="tablist" aria-label="Account access">
+          <button id="vyr-account-signin-tab" type="button" role="tab" aria-selected="true">Sign in</button>
+          <button id="vyr-account-signup-tab" type="button" role="tab" aria-selected="false">Create account</button>
+        </div>
+        <form id="vyr-account-form" class="vyr-account-form">
+          <label id="vyr-account-name-wrap" class="vyr-account-field" hidden><span data-account-copy="name">Full name</span><input id="vyr-account-name" type="text" autocomplete="name" minlength="2" maxlength="120"></label>
+          <label class="vyr-account-field"><span data-account-copy="email">Email address</span><input id="vyr-account-email" type="email" autocomplete="email" required maxlength="254" placeholder="you@gmail.com"></label>
+          <label class="vyr-account-field"><span data-account-copy="password">Password</span><input id="vyr-account-password" type="password" autocomplete="current-password" required minlength="8" maxlength="72"></label>
+          <button class="vyr-account-submit" id="vyr-account-submit" type="submit">Sign in securely</button>
+        </form>
+        <button class="vyr-account-text-button" id="vyr-account-reset" type="button" data-account-copy="forgot">Forgot your password?</button>
+        <div class="vyr-account-divider"><span>OR</span></div>
+        <button class="vyr-account-google" id="vyr-account-google" type="button"><span aria-hidden="true">G</span><span data-account-copy="google">Continue with Google</span></button>
+        <div class="vyr-account-message" id="vyr-account-message" role="status" aria-live="polite"></div>
+      </div>
+
+      <section id="vyr-account-profile" class="vyr-account-profile" hidden>
+        <h2 data-account-copy="signedIn">You are signed in</h2>
+        <strong id="vyr-account-profile-email"></strong>
+        <p data-account-copy="accountReady">Your VEYROST account is active. You can now enter the website and track your project requests.</p>
+        <a href="/orders.html#my-orders" data-account-copy="viewOrders">View my orders</a>
+        <button class="vyr-account-submit" id="vyr-account-enter" type="button" data-account-copy="enter">Enter VEYROST</button>
+        <button class="vyr-account-secondary" id="vyr-account-profile-signout" type="button" data-account-copy="signout">Sign out</button>
+      </section>
+
+      <form id="vyr-account-recovery" class="vyr-account-recovery" hidden>
+        <h2 data-account-copy="newPassword">Set a new password</h2>
+        <label class="vyr-account-field"><span data-account-copy="newPassword">New password</span><input id="vyr-account-new-password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+        <button class="vyr-account-submit" type="submit" data-account-copy="updatePassword">Update password</button>
+      </form>
+    </section>
+
+    <aside class="vyr-account-card vyr-account-side">
+      <p class="vyr-account-eyebrow" data-account-copy="why">ONE ACCOUNT / ALL PAGES</p>
+      <h2 data-account-copy="sideTitle">One sign-in. One consistent website.</h2>
+      <p data-account-copy="sideLead">The same account works across the project directory, workspace, research, contact page and order tracking.</p>
+      <ul>
+        <li data-account-copy="benefit1">Create an order and follow every status update.</li>
+        <li data-account-copy="benefit2">Keep your project details and messages in one place.</li>
+        <li data-account-copy="benefit3">Sign out once to protect your account on shared devices.</li>
+      </ul>
+    </aside>
+  </div>
+</main>
+<script type="module" src="assets/veyrost-account.mjs?v=20261205-auth-shell"></script>
+<script type="module" src="assets/veyrost-unified-shell.mjs?v=20261205-auth-shell"></script>
+</body>
+</html>
