@@ -95,7 +95,10 @@ test("portfolio, press and project pages publish consistent Open Graph and Twitt
 test("localized Person structured data uses the same profile image as Open Graph", async () => {
   for (const page of ["person.html", "person-ru.html", "person-tg.html"]) {
     const html = await readFile(new URL("../" + page, import.meta.url), "utf8");
-    const block = html.match(/<script type="application\\/ld\\+json">([\\s\\S]*?)<\\/script>/i)?.[1];
+    const marker = '<script type="application/ld+json">';
+    const start = html.indexOf(marker);
+    const end = html.indexOf("</script>", start);
+    const block = start >= 0 && end > start ? html.slice(start + marker.length, end) : null;
     assert.ok(block, page + " must include ProfilePage JSON-LD");
     const profile = JSON.parse(block);
     const image = metaContent(html, "property", "og:image");
