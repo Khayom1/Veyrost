@@ -8,3 +8,5 @@ document.addEventListener("click",e=>{if(nav?.classList.contains("open")&&!e.tar
 const trigger=$("#language-menu-toggle"),languageMenu=$("#language-menu");
 function closeLanguage(){if(languageMenu)languageMenu.hidden=true;trigger?.setAttribute("aria-expanded","false");}
 trigger?.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();const open=languageMenu?.hidden===true;if(languageMenu)languageMenu.hidden=!open;trigger.setAttribute("aria-expanded",String(open));});
+
+languageMenu?.querySelectorAll("a,button").forEach(control=>control.addEventListener("click",closeLanguage));
