@@ -30,6 +30,13 @@ test("shared localization module exports all three dictionaries and the homepage
 });
 
 
+test("media and portfolio footer links have explicit Russian and Tajik translations", () => {
+  assert.equal(dictionaries.ru["Media & Press Center"], "Медиа и пресс-центр");
+  assert.equal(dictionaries.tj["Media & Press Center"], "Маркази ВАО ва матбуот");
+  assert.equal(dictionaries.ru["Project portfolio"], "Портфолио проектов");
+  assert.equal(dictionaries.tj["Project portfolio"], "Феҳристи лоиҳаҳо");
+});
+
 const ignored = new Set(["VEYROST","EN","RU","TJ","01","02","03","04","05","06","07","19","TG","GH","AI","CV","NET","QA","DATA","LAB","V","node scripts/project-status.mjs"]);
 const projectDataSource = fs.readFileSync("assets/projects-data.js", "utf8");
 const { projects: projectRecords } = new Function(projectDataSource

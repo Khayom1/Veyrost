@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auditSeo } from "../scripts/seo-integrity.mjs";
@@ -73,10 +73,43 @@ async function fixture(t) {
   return root;
 }
 
+function metaContent(html, attribute, name) {
+  const tag = html.match(new RegExp(`<meta\\b(?=[^>]*\\b${attribute}=["']${name}["'])[^>]*>`, "i"))?.[0];
+  return tag?.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? null;
+}
+
+test("portfolio, press and project pages publish consistent Open Graph and Twitter metadata", async () => {
+  const pages = ["portfolio.html", "press.html", "project-aura.html", "project-bozorcha.html", "project-shahrvand.html", "project-skillguard.html", "project-veyrost-devkit.html"];
+  for (const page of pages) {
+    const html = await readFile(new URL("../" + page, import.meta.url), "utf8");
+    const title = metaContent(html, "property", "og:title");
+    const description = metaContent(html, "property", "og:description");
+    assert.ok(title, page + " must define og:title");
+    assert.ok(description, page + " must define og:description");
+    assert.equal(metaContent(html, "property", "og:site_name"), "VEYROST", page + " must identify the publisher");
+    assert.equal(metaContent(html, "name", "twitter:title"), title, page + " Twitter title must match Open Graph");
+    assert.equal(metaContent(html, "name", "twitter:description"), description, page + " Twitter description must match Open Graph");
+  }
+});
+
+test("localized Person structured data uses the same profile image as Open Graph", async () => {
+  for (const page of ["person.html", "person-ru.html", "person-tg.html"]) {
+    const html = await readFile(new URL("../" + page, import.meta.url), "utf8");
+    const marker = '<script type="application/ld+json">';
+    const start = html.indexOf(marker);
+    const end = html.indexOf("</script>", start);
+    const block = start >= 0 && end > start ? html.slice(start + marker.length, end) : null;
+    assert.ok(block, page + " must include ProfilePage JSON-LD");
+    const profile = JSON.parse(block);
+    const image = metaContent(html, "property", "og:image");
+    assert.equal(profile.mainEntity?.image, image, page + " Person image must match Open Graph");
+  }
+});
+
 test("published sitemap pages have exact self-canonicals and reciprocal locale annotations", async () => {
   const result = await auditSeo({ root: process.cwd() });
   assert.deepEqual(result.findings, []);
-  assert.equal(result.pageCount, 33);
+  assert.equal(result.pageCount, 40);
   assert.equal(result.localizedPageCount, 24);
   assert.equal(result.profilePageCount, 3);
   assert.equal(result.projectDirectoryItemCount, 23);
