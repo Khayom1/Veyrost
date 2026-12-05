@@ -263,3 +263,8 @@
     min-height: 43px;
   }
 }
+
+/* Accessible security actions on touch screens. */
+.account-page #forgot-password { min-height: 44px; padding: 10px 12px; }
+.account-page #security-panel button, .account-page #account-ready button { min-height: 44px; }
+.account-page #mfa-secret { overflow-wrap: anywhere; user-select: all; }
