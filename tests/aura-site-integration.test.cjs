@@ -212,7 +212,7 @@ test("language controls expose accessible group semantics and active locale stat
     if (page === "research.html") {
       assert.match(source, /class="language-switch research-language-switch" role="group" aria-label="Interface language"/);
       assert.match(source, /id="language-menu-toggle"/);
-      assert.match(source, /id="language-menu"[\\s\\S]*?<a href="research.html" hreflang="en" lang="en" aria-current="page">English/);
+      assert.ok(source.includes('id="language-menu"') && source.includes('<a href="research.html" hreflang="en" lang="en" aria-current="page">English'));
       assert.match(source, /<a href="research-ru.html" hreflang="ru" lang="ru">Русский/);
       assert.match(source, /<a href="research-tg.html" hreflang="tg" lang="tg">Тоҷикӣ/);
       continue;
