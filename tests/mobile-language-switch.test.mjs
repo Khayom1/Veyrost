@@ -79,7 +79,8 @@ test("the mobile header keeps a visible, touch-friendly EN/RU/TJ selector", asyn
   const html = await readFile(new URL("../projects.html", import.meta.url), "utf8");
   const mobileRules = css.slice(css.indexOf("@media(max-width:760px)"));
   assert.match(css, /\.site-header \.header-actions \.language-switch\{display:flex!important;visibility:visible!important/);
-  assert.match(css, /\.site-header \.header-actions \.language-switch button\{min-width:32px;min-height:40px/);
+  assert.match(css, /\.site-header \.language-switch \.language-trigger\{[^}]*min-height:44px!important/);
+  assert.match(css, /\.site-header \.language-switch \.language-menu :is\(button,a\)\{[^}]*width:100%!important[^}]*min-height:44px!important/);
   assert.match(css, /html,body\{width:100%;max-width:100%;min-width:0;overflow-x:hidden\}/);
   assert.match(html, /class="language-switch" role="group" aria-label="Interface language"/);
   assert.deepEqual([...html.matchAll(/data-lang="(en|ru|tj)"/g)].map(match => match[1]), ["en", "ru", "tj"]);

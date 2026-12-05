@@ -65,7 +65,8 @@ test("staff order review exposes customer brief/contact details and safe termina
   assert.match(html, /class="staffcontact"/);
   assert.match(html, /class="brief"/);
   assert.match(html, /\[o\.status,\.\.\.allowed\]/);
-  assert.match(html, /\$\$\("\[data-i\]"\)\.forEach/);
+  assert.match(html, /const englishContent=new Map\(\$\$\("\[data-i\]"\)\.map/);
+  assert.match(html, /for\(const \[n,original\] of englishContent\)/);
   assert.match(html, /id="mobile-nav"/);
   assert.match(html, /account-summary-panel/);
   assert.doesNotMatch(html, /id="tab-up"/);
