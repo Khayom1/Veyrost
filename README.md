@@ -1,5 +1,9 @@
 # VEYROST
 
+## VEYROST account and access
+
+[Open the account page](https://veyrost.is-a.dev/account.html) to create an account or sign in. A single account and session is used across the website; order history is available from [Orders](https://veyrost.is-a.dev/orders.html).
+
 ## Customer orders and project requests
 
 **[Place an order / start a project](https://veyrost.is-a.dev/orders.html)** — submit a project brief, create an account, track review status and receive updates. Scope, price and delivery terms are agreed after review; submission is not automatic acceptance.
