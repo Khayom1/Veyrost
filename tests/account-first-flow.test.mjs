@@ -27,7 +27,7 @@ test("account-first flow uses one shared Supabase PKCE session",()=>{
  assert.match(account,/emailRedirectTo/);
  assert.match(client,/flowType:\s*"pkce"/);
  assert.match(client,/storageKey:\s*AUTH_STORAGE_KEY/);
- assert.match(guard,/supabase\.auth\.getSession\(\)/);
+ assert.match(guard,/supabase\.auth\.getUser\(\)/);
  assert.match(guard,/goToAccount\(/);
  assert.match(guard,/serializePendingDestination/);
  assert.doesNotMatch(guard,/searchParams\.set\(["\x27](?:next|reason)/);
