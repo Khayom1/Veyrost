@@ -7,19 +7,20 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const migration = readFileSync(resolve(root, "supabase/migrations/20261205101500_revoke_public_sequence_function_defaults.sql"), "utf8");
 const verifier = readFileSync(resolve(root, "supabase/verification/public_default_object_privileges.sql"), "utf8");
+const executableMigration = migration.replace(/^\s*--.*$/gm, "");
 
 test("postgres public sequence defaults are revoked for API roles", () => {
-  assert.match(migration, /alter default privileges for role postgres in schema public[\s\S]*revoke all on sequences from anon, authenticated/i);
+  assert.match(executableMigration, /alter default privileges for role postgres in schema public[\s\S]*revoke all on sequences from anon, authenticated/i);
 });
 
 test("postgres public function EXECUTE defaults are revoked for API roles", () => {
-  assert.match(migration, /alter default privileges for role postgres in schema public[\s\S]*revoke execute on functions from anon, authenticated/i);
+  assert.match(executableMigration, /alter default privileges for role postgres in schema public[\s\S]*revoke execute on functions from anon, authenticated/i);
 });
 
 test("default ACL migration does not alter existing objects or managed creator roles", () => {
-  assert.doesNotMatch(migration, /grant\s/i);
-  assert.doesNotMatch(migration, /revoke[\s\S]*on (all )?tables/i);
-  assert.doesNotMatch(migration, /supabase_admin|storage|graphql|veyrost_ops/i);
+  assert.doesNotMatch(executableMigration, /grant\s/i);
+  assert.doesNotMatch(executableMigration, /revoke[\s\S]*on (all )?tables/i);
+  assert.doesNotMatch(executableMigration, /supabase_admin|storage|graphql|veyrost_ops/i);
 });
 
 test("read-only verifier scopes postgres public sequence/function defaults and API grantees", () => {
