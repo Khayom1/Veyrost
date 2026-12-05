@@ -154,4 +154,11 @@
   <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/services-tg.html"/>
   <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/services.html"/>
   </url>
+  <url><loc>https://veyrost.is-a.dev/press.html</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.is-a.dev/portfolio.html</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.is-a.dev/project-shahrvand.html</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.is-a.dev/project-bozorcha.html</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.is-a.dev/project-aura.html</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.is-a.dev/project-skillguard.html</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.is-a.dev/project-veyrost-devkit.html</loc><lastmod>2026-12-05</lastmod></url>
 </urlset>
