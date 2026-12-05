@@ -1,50 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-labelledby="title desc">
-<title id="title">VEYROST emblem</title>
-<desc id="desc">Three connected hexagonal modules containing a mountain, circuit traces and a DNA helix around a radiant four-point star.</desc>
-<defs>
- <linearGradient id="edge" x1="104" y1="88" x2="410" y2="420" gradientUnits="userSpaceOnUse"><stop stop-color="#27D9FF"/><stop offset=".48" stop-color="#D9F7FF"/><stop offset="1" stop-color="#9B63FF"/></linearGradient>
- <linearGradient id="cyan" x1="132" y1="130" x2="340" y2="340" gradientUnits="userSpaceOnUse"><stop stop-color="#08D8FF"/><stop offset="1" stop-color="#74E8FF"/></linearGradient>
- <linearGradient id="violet" x1="260" y1="105" x2="398" y2="415" gradientUnits="userSpaceOnUse"><stop stop-color="#DDFBFF"/><stop offset=".52" stop-color="#A7B9FF"/><stop offset="1" stop-color="#9C55FF"/></linearGradient>
- <linearGradient id="white" x1="192" y1="170" x2="322" y2="350" gradientUnits="userSpaceOnUse"><stop stop-color="#F7FFFF"/><stop offset=".55" stop-color="#8BEAFF"/><stop offset="1" stop-color="#B58BFF"/></linearGradient>
- <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8" result="b"/><feColorMatrix in="b" type="matrix" values="0 0 0 0 .12 0 0 0 0 .62 0 0 0 0 1 0 0 0 .78 0" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-</defs>
-<g filter="url(#glow)" stroke="url(#edge)" stroke-width="18" stroke-linejoin="round" stroke-linecap="round">
- <path d="M256 47 365 110V226L333 244M179 244 147 226V110L256 47Z"/>
- <path d="M139 238 239 296V414L139 472 39 414V296L139 238Z" transform="translate(37 -3)"/>
- <path d="M373 238 473 296V414L373 472 273 414V296L373 238Z" transform="translate(-37 -3)"/>
-</g>
-<!-- mountain / summit module -->
-<g filter="url(#soft)" stroke="url(#white)" stroke-linecap="round" stroke-linejoin="round">
- <path d="m164 190 48-31 25 12 45-55 57 68 19-5 34 22-54-13-26-23-20 8-10-17-27 31-20-8-30 20-41-9Z" stroke-width="5" fill="#14233B" fill-opacity=".24"/>
- <path d="m238 171 44-55 9 22-16 20" stroke-width="4"/>
-</g>
-<!-- left module: circuit / silicon traces -->
-<g filter="url(#soft)" stroke="url(#cyan)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
- <path d="M101 361 147 315V286L177 258"/>
- <path d="M119 389 164 344V319L193 291"/>
- <path d="M139 414 184 369H218L236 351"/>
- <path d="M159 432 197 394H246"/>
- <g fill="#9CEEFF" stroke="#4BDFFF" stroke-width="3"><circle cx="178" cy="258" r="8"/><circle cx="193" cy="291" r="8"/><circle cx="236" cy="351" r="8"/><circle cx="246" cy="394" r="8"/></g>
-</g>
-<!-- right module: DNA double helix -->
-<g filter="url(#soft)" stroke="url(#violet)" stroke-width="5" stroke-linecap="round" fill="none">
- <path d="M355 427c-3-29 25-48 44-65 23-21 34-42 24-66-8-20-28-27-47-21-22 7-36 31-33 55 4 27 25 44 48 58 20 12 37 30 34 53"/>
- <path d="M355 427c3-29-25-48-44-65-23-21-34-42-24-66 8-20 28-27 47-21 22 7 36 31 33 55-4 27-25 44-48 58-20 12-37 30-34 53"/>
- <path d="m316 299 51 30m-59-1 52 31m-39-5 48 28m-67-3 50 29m-32-4 39 25"/>
-</g>
-<!-- segmented central compass ring -->
-<g filter="url(#glow)" stroke-linecap="round" fill="none">
- <path d="M245 173a84 84 0 0 0-70 43" stroke="url(#cyan)" stroke-width="12"/>
- <path d="M267 173a84 84 0 0 1 70 43" stroke="url(#white)" stroke-width="12"/>
- <path d="M337 296a84 84 0 0 1-42 70" stroke="url(#violet)" stroke-width="12"/>
- <path d="M217 366a84 84 0 0 1-42-70" stroke="url(#cyan)" stroke-width="12"/>
- <path d="M203 220a66 66 0 0 0-15 26m121-26a66 66 0 0 1 15 26m-121 50a66 66 0 0 0 15 26m91-26a66 66 0 0 1-15 26" stroke="url(#white)" stroke-width="4" opacity=".9"/>
-</g>
-<!-- four-point star / central light -->
-<g filter="url(#glow)">
- <path d="M256 187 270 242 325 256 270 270 256 325 242 270 187 256 242 242Z" fill="url(#white)" stroke="#DDFBFF" stroke-width="2"/>
- <path d="M256 215 263 249 297 256 263 263 256 297 249 263 215 256 249 249Z" fill="#F5FFFF"/>
- <circle cx="256" cy="256" r="5" fill="#fff"/>
-</g>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+<title id="title">VEYROST</title>
+<desc id="desc">The original VEYROST emblem: mountain, circuit and DNA motifs around a central star.</desc>
+<image href="veyrost-emblem.png" width="256" height="256" preserveAspectRatio="xMidYMid meet"/>
 </svg>
