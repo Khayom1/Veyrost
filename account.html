@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080a10"><meta name="robots" content="noindex,nofollow">
-<meta name="description" content="Sign in or create your VEYROST account before entering the platform.">
+<meta name="description" content="Sign in to VEYROST to manage projects, service requests and account settings.">
 <link rel="canonical" href="https://veyrost.is-a.dev/account.html"><link rel="icon" href="assets/veyrost-emblem.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261205-account-pro1">
 <link rel="stylesheet" href="assets/veyrost-account.css?v=20261205-account-pro1">
@@ -17,7 +17,7 @@
 <div id="language-menu" class="language-menu" role="menu" aria-label="Select language" hidden><button type="button" role="menuitem" data-lang="en" class="active" aria-pressed="true">English</button><button type="button" role="menuitem" data-lang="ru" aria-pressed="false">Русский</button><button type="button" role="menuitem" data-lang="tj" aria-pressed="false">Тоҷикӣ</button></div>
 </div></div></div></header>
 <main class="account-shell">
-<section class="account-intro"><p class="eyebrow" data-i="eyebrow">VEYROST WORKSPACE</p><h1 data-i="hero">Manage your<br><span>VEYROST workspace.</span></h1><p data-i="intro">Access project activity, service requests and account information through a single secure workspace.</p><div class="account-points"><div class="account-point"><b>01</b><span data-i="point1">Project workspace</span></div><div class="account-point"><b>02</b><span data-i="point2">Service requests</span></div><div class="account-point"><b>03</b><span data-i="point3">Account management</span></div></div></section>
+<section class="account-intro"><p class="eyebrow" data-i="eyebrow">VEYROST WORKSPACE</p><h1 data-i="hero">Manage your<br><span>VEYROST workspace.</span></h1><p data-i="intro">Access project activity, service requests and account information through a single secure workspace.</p><div class="account-points"><div class="account-point"><b aria-hidden="true">✓</b><span data-i="point1">Project workspace</span></div><div class="account-point"><b aria-hidden="true">✓</b><span data-i="point2">Service requests</span></div><div class="account-point"><b aria-hidden="true">✓</b><span data-i="point3">Account management</span></div></div></section>
 <section class="account-card" aria-labelledby="account-title">
 <div id="auth-panel"><p class="eyebrow" data-i="eyebrow2">ACCOUNT ACCESS</p><h2 id="account-title" data-i="title">Sign in to VEYROST</h2><p class="account-muted" data-i="subtitle">Access projects, service requests and account settings.</p>
 <div class="account-tabs"><button id="tab-login" type="button" aria-pressed="true" data-i="loginTab">Sign in</button><button id="tab-register" type="button" aria-pressed="false" data-i="registerTab">Create account</button></div>
@@ -110,7 +110,7 @@ try{
 });
 $("auth-form").addEventListener("submit",async e=>{
 e.preventDefault();
-const email=normalizeEmail($("email").value),password=$("password").value,name=$("full-name").value.trim();
+const email=normalizeEmail($("email").value),password=$("password").value,name=$("full-name").value.trim(),destination=requestedNext();
 lastEmail=email;
 const validation=validateAccountForm({email,password,fullName:name,mode:registerMode?"register":"login"});
 if(validation){setNotice(validation,"error");return;}
@@ -119,12 +119,12 @@ button.disabled=true;
 button.setAttribute("aria-busy","true");
 try{
  if(registerMode){
-  savePendingNext(requestedNext());
+  savePendingNext(destination);
   const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:new URL("/orders.html",location.origin).href}});
   if(error)throw error;
   if(data.session?.user&&isConfirmedUser(data.session.user)){
    showSession(data.session);
-   continueTo(requestedNext());
+   continueTo(destination);
    return;
   }
   setNotice(data.user?.identities?.length===0?"registrationNotice":"checkMail","success");
@@ -138,7 +138,7 @@ try{
    return;
   }
   setNotice("welcome","success");
-  continueTo(requestedNext());
+  continueTo(destination);
  }
 }catch(error){
  const key=authErrorKey(error);
@@ -178,6 +178,6 @@ captureLegacyDestination();
 setLanguage(lang);mode(false);
 const redirectError=authRedirectErrorKey(location.search,location.hash);if(redirectError){setNotice(redirectError,"error");$("resend").hidden=true;}
 (async()=>{const {data,error}=await supabase.auth.getSession();if(error){setNotice(authErrorKey(error),"error");return;}if(showSession(data.session)){const target=readPendingNext();if(target)continueTo(target);}})();
-supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user&&showSession(session)){const target=readPendingNext();if(target)continueTo(target);}});
+supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user)showSession(session);});
 </script>
 </body></html>
