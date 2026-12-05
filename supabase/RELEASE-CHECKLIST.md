@@ -11,6 +11,22 @@ Use this checklist for the two Edge Functions only. The public website's GitHub 
 - [ ] Confirm each new order creates a GPT-01 work item with priority 95 and source customer_portal.
 - [ ] Verify email signup/confirmation and Google OAuth after provider credentials are configured.
 
+## Customer-order table privileges
+
+- [ ] Confirm migration `20261205010000_harden_customer_order_table_privileges.sql` is applied after review and merge.
+- [ ] Run `supabase/verification/customer_order_privileges.sql` against the production project; it must return zero rows across 48 effective privilege cases.
+- [ ] Confirm `anon` has no table privileges on `orders`, `order_staff` or `order_events`.
+- [ ] Confirm `authenticated` has only SELECT on `order_staff` and `order_events`, and SELECT/INSERT/UPDATE on `orders`; DELETE, TRUNCATE, REFERENCES, TRIGGER and MAINTAIN remain denied.
+- [ ] Smoke-test customer submission, own-order reads, staff review and status updates after the migration.
+
+## Future public-table defaults
+
+- [ ] Confirm migration `20261205020000_revoke_public_table_default_acl.sql` is applied after review and merge.
+- [ ] Verify schema-scoped default table privileges for both `postgres` and `supabase_admin` no longer grant table privileges to `anon` or `authenticated`.
+- [ ] Confirm no global default table ACL grants remain for PUBLIC, `anon` or `authenticated`.
+- [ ] For every future public table, add explicit least-privilege GRANT statements only after its RLS policies and intended access paths are defined.
+- [ ] Do not extend this migration to sequences, functions, `storage`, `graphql` or `graphql_public` without a separate dependency review.
+
 ## Before deployment
 
 - [ ] Confirm the intended release is committed to `main`.
