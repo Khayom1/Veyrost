@@ -86,6 +86,20 @@ test("customers can see an ordered visual progress track and refreshed status hi
   assert.match(orderModule, /window\.setInterval\(\(\)=>\{if\(user&&document\.visibilityState==="visible"\)load\(\);\},30000\)/);
 });
 
+test("order form labels, service choices and automatic status messages are localized",()=>{
+  assert.match(html,/data-i="website"/);
+  assert.match(html,/data-i="web_app"/);
+  assert.match(html,/data-i="telegram_bot"/);
+  assert.match(html,/data-i="email"/);
+  assert.match(html,/data-i="phone"/);
+  assert.match(moduleSource,/function localizeAutomaticMessage/);
+  assert.match(moduleSource,/automaticEventMessages/);
+  assert.match(moduleSource,/lex\[lang\]\.orderStatus/);
+  assert.match(moduleSource,/lex\[lang\]\.customerMessagePlaceholder/);
+  assert.match(moduleSource,/lex\[lang\]\.deadline/);
+  assert.match(moduleSource,/const placeholders=lang==="ru"/);
+});
+
 test("order status transitions and event history are enforced by database triggers", () => {
   assert.match(migration, /create or replace function veyrost_ops\.record_order_change/);
   assert.match(migration, /invalid_order_status_transition/);
