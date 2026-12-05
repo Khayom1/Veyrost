@@ -42,7 +42,7 @@ document.addEventListener("click",event=>{
   closeMobileMenu();
 });
 // Complete site localization: translate every rendered text node, not only navigation labels.
-import { dictionaries } from "./veyrost-i18n.js?v=20261203-complete-dictionary1";
+import { dictionaries } from "./veyrost-i18n.js?v=20261205-public1";
 import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
 import { applyMotionPreference } from "./motion-preferences.mjs?v=20261202-mobilefix1";
 import { createRepairMission, repairDelay, clampPoint, verifyRestoredMenu } from "./repair-mission.mjs?v=1";
@@ -166,6 +166,8 @@ function syncLanguageControls(){
 function applyLanguage(){
   translateDocument();
   syncLanguageControls();
+  const serviceGuide = document.querySelector("[data-service-guide]");
+  if (serviceGuide) serviceGuide.href = {en:"services.html", ru:"services-ru.html", tj:"services-tg.html"}[language];
   menu?.setAttribute("aria-label",navigationLabel(Boolean(mobile?.classList.contains("open"))));
   const t=dictionaries[language]||dictionaries.en;
   const edit=$("#layout-toggle");

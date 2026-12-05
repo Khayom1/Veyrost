@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const DEFAULT_BASE_URL = "https://veyrost.is-a.dev";
 const REQUIRED_LOCALE_GROUPS = [
+  { en: "/services.html", ru: "/services-ru.html", tg: "/services-tg.html" },
   { en: "/request-help.html", ru: "/request-help-ru.html", tg: "/request-help-tg.html" },
   { en: "/person.html", ru: "/person-ru.html", tg: "/person-tg.html" },
   { en: "/research.html", ru: "/research-ru.html", tg: "/research-tg.html" },

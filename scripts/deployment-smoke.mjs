@@ -461,7 +461,7 @@ async function checkPublishedSitemapOnce({
   if (new Set(canonical).size !== canonical.length) throw new Error("Sitemap contains duplicate locations");
   const paths = new Set(urls.map((url) => url.pathname));
   const required = [
-    "/", "/projects.html", "/studio.html", "/company.html", "/research.html",
+    "/", "/projects.html", "/company.html", "/research.html",
     "/research-ru.html", "/research-tg.html", "/request-help.html", "/request-help-ru.html", "/request-help-tg.html", "/contact.html", "/engineering-status.html", "/spatial.html", "/3d/", "/person.html", "/person-ru.html", "/person-tg.html", "/aura-lab.html", "/matter-lab.html"
   ];
   const missing = required.filter((path) => !paths.has(path));

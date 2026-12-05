@@ -140,7 +140,7 @@ test("sitemap contains only canonical-host URLs and all core pages", async () =>
   const required = [
     "https://veyrost.is-a.dev/",
     "https://veyrost.is-a.dev/projects.html",
-    "https://veyrost.is-a.dev/studio.html",
+    "https://veyrost.is-a.dev/services.html",
     "https://veyrost.is-a.dev/company.html",
     "https://veyrost.is-a.dev/research.html",
     "https://veyrost.is-a.dev/contact.html",
@@ -291,7 +291,7 @@ test("all corporate pages share the current versioned script", async () => {
   const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
   const sources = await Promise.all(pages.map(read));
   for (const [index, source] of sources.entries()) {
-    assert.ok(source.includes("assets/veyrost-site.js?v=20261203-globe-menu-v1"), pages[index] + " must load the shared current script");
+    assert.ok(source.includes("assets/veyrost-site.js?v=20261205-public1"), pages[index] + " must load the shared current script");
     assert.doesNotMatch(source, /veyrost-site\.js\?v=20261202-accessibility1/);
   }
 });

@@ -746,5 +746,22 @@ Object.assign(ru, {"REQUEST":"ЗАПРОС","BOUNDARIES":"ОГРАНИЧЕНИЯ
 Object.assign(tj, {"REQUEST":"ДАРХОСТ","BOUNDARIES":"МАҲДУДИЯТҲО","STATUS":"ҲОЛАТ","PRINCIPLE":"ПРИНСИП","Tajikistan":"Тоҷикистон","A verified inventory snapshot of 23 public repositories":"Намунаи тасдиқшудаи феҳрист бо 23 репозитории кушода","--:--":"--:--","07 / INTERACTIVE EXPERIENCES":"07 / ТАҶРИБАҲОИ ИНТЕРАКТИВӢ","Browser experiments. Optional interaction.":"Таҷрибаҳои браузерӣ. Фаъолсозии ихтиёрӣ.","Experimental 3D and spatial interfaces remain separate routes. They demonstrate engineering concepts without claiming production readiness.":"Интерфейсҳои таҷрибавии 3D ва фазоӣ дар саҳифаҳои алоҳида мемонанд. Онҳо консепсияҳои муҳандисиро нишон медиҳанд, на маҳсулоти барои истифодаи истеҳсолӣ омодаро.","3D SERVICE":"ХИЗМАТРАСОНИИ 3D","Service sequence with robots.":"Сенарияи хизматрасонӣ бо роботҳо.","A deterministic 46-second sequence with two rigged technicians, seven cable connections and quality controls. Reduced-motion mode available.":"Сенарияи муайяни 46-сониягӣ бо ду техникаи аниматсияшуда, ҳафт пайвасти кабелӣ ва назорати сифат. Реҷаи кам кардани ҳаракат дастрас аст.","OPEN 3D SIMULATION ↗":"КУШОДАНИ СИМУЛЯТСИЯИ 3D ↗","SPATIAL LAB":"ОЗМОИШГОҲИ ФАЗОӢ","Hand-controlled workspace.":"Фазои корӣ бо идоракунии дастӣ.","Interactive 3D workspace with AURA hand interaction and protected navigation. Experimental browser experience.":"Фазои интерактивии 3D бо идоракунии дастии AURA ва навигатсияи муҳофизатшуда. Таҷрибаи озмоишӣ дар браузер.","OPEN SPATIAL LAB ↗":"КУШОДАНИ ОЗМОИШГОҲИ ФАЗОӢ ↗","↑ TOP":"↑ БА БОЛО","COPY":"НУСХАБАРДОРӢ","SUBSCRIBE TO ATOM FEED ↗":"ОБУНА ШУДАН БА ЛЕНТАИ ATOM ↗"});
 Object.assign(ru, {"Orders":"Заказы","Account":"Аккаунт","English":"Английский","Русский":"Русский","Тоҷикӣ":"Таджикский","Start a project":"Начать проект","Place an order":"Оформить заказ","START A PROJECT ↗":"НАЧАТЬ ПРОЕКТ ↗","PLACE AN ORDER ↗":"ОФОРМИТЬ ЗАКАЗ ↗"});
 Object.assign(tj, {"Orders":"Фармоишҳо","Account":"Ҳисоб","English":"Англисӣ","Русский":"Русӣ","Тоҷикӣ":"Тоҷикӣ","Start a project":"Лоиҳаро оғоз кунед","Place an order":"Фармоиш гузоред","START A PROJECT ↗":"ЛОИҲАРО ОҒОЗ КУНЕД ↗","PLACE AN ORDER ↗":"ФАРМОИШ ДИҲЕД ↗"});
+Object.assign(ru, {
+  "VEYROST · Websites, apps and automation in Tajikistan": "VEYROST · Сайты, приложения и автоматизация в Таджикистане",
+  "VEYROST is an independent software studio founded by Khayom Abdurahmonov in Tajikistan. Explore its work and discuss a website, mobile app or Telegram bot.": "VEYROST — независимая студия разработки из Таджикистана, основанная Хайёмом Абдурахмоновым. Посмотрите проекты и обсудите сайт, приложение или Telegram-бота.",
+  "Websites, apps and automation": "Сайты, приложения и автоматизация",
+  "VEYROST is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov. We build websites, Android apps and Telegram bots for people and businesses.": "VEYROST — независимая студия разработки в Таджикистане. Её основал Хайём Абдурахмонов. Мы создаём сайты, Android-приложения и Telegram-ботов для людей и бизнеса.",
+  "VEYROST · TAJIKISTAN": "VEYROST · ТАДЖИКИСТАН",
+  "Explore services ↗": "Посмотреть услуги ↗"
+});
+Object.assign(tj, {
+  "VEYROST · Websites, apps and automation in Tajikistan": "VEYROST · Сохтани сомона, барнома ва бот дар Тоҷикистон",
+  "VEYROST is an independent software studio founded by Khayom Abdurahmonov in Tajikistan. Explore its work and discuss a website, mobile app or Telegram bot.": "VEYROST студияи мустақили барномасозӣ дар Тоҷикистон аст. Хайём Абдураҳмонов онро таъсис додааст. Бо лоиҳаҳо шинос шавед ва сохтани сомона, барнома ё боти Telegram-ро баррасӣ кунед.",
+  "Websites, apps and automation": "Сомонаҳо, барномаҳо ва автоматикунонӣ",
+  "VEYROST is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov. We build websites, Android apps and Telegram bots for people and businesses.": "VEYROST студияи мустақили барномасозӣ дар Тоҷикистон аст. Онро Хайём Абдураҳмонов таъсис додааст. Мо барои шахсони алоҳида ва соҳибкорон сомона, барномаи Android ва боти Telegram месозем.",
+  "VEYROST · TAJIKISTAN": "VEYROST · ТОҶИКИСТОН",
+  "Explore services ↗": "Дидани хизматҳо ↗"
+});
+
 export const dictionaries = { en, ru, tj };
 

@@ -1,16 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve, relative, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 const root=resolve(new URL("..",import.meta.url).pathname);
 const read=path=>readFileSync(resolve(root,path),"utf8");
-const htmlFiles=[];
-function walk(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){const full=resolve(dir,entry.name);if(entry.isDirectory())walk(full);else if(entry.isFile()&&entry.name.endsWith(".html"))htmlFiles.push(relative(root,full).split(sep).join("/"));}}
-walk(root);
-test("one account gate protects every application and article page",()=>{
- const excluded=new Set(["account.html","404.html","googlecd88ff81f0b6c527.html"]);
- const unprotected=htmlFiles.filter(path=>!excluded.has(path)&&!read(path).includes("veyrost-auth-guard.mjs"));
- assert.deepEqual(unprotected,[],"every application route must pass through the shared account gate");
+test("indexable pages render for guests and private application routes require an account", () => {
+  const protectedRoutes = ["orders.html", "dashboard.html", "developer-tools.html", "studio.html"];
+  for (const path of protectedRoutes) {
+    assert.match(read(path), /veyrost-auth-guard\.mjs/, path);
+  }
+  const urls = [...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)];
+  const publicRoutes = urls.map(([, url]) => {
+    const path = new URL(url).pathname.slice(1);
+    return !path || path.endsWith("/") ? path + "index.html" : path;
+  });
+  for (const path of ["index.html", "services.html", "services-ru.html", "services-tg.html", "contact.html"]) {
+    assert.ok(publicRoutes.includes(path), path + " must appear in the sitemap");
+  }
+  for (const path of publicRoutes) {
+    assert.doesNotMatch(read(path), /veyrost-auth-(?:guard|pending)/, path);
+  }
 });
 test("all localized article routes share one persistent language preference",()=>{
  const source=read("assets/article-language.mjs");

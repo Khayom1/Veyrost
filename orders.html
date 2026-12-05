@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><meta name="robots" content="noindex,follow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080a10"><meta name="description" content="Start a VEYROST project. Submit a brief, register securely and track your request.">
 <link rel="canonical" href="https://veyrost.is-a.dev/orders.html"><link rel="icon" type="image/png" sizes="256x256" href="assets/veyrost-emblem.png">
@@ -93,7 +93,7 @@ const t=k=>lex[lang][k]||k;
 function say(id,text,kind="info"){const n=$("#"+id);n.textContent=text;n.dataset.kind=kind;}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function dt(v){try{return new Intl.DateTimeFormat(lang==="tj"?"tg-TJ":lang==="ru"?"ru-RU":"en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Dushanbe"}).format(new Date(v));}catch{return v||"—";}}
-const englishContent=new Map($("[data-i]").map(n=>[n,n.dataset.i==="heroTitle"?n.innerHTML:n.textContent]));
+const englishContent=new Map($$("[data-i]").map(n=>[n,n.dataset.i==="heroTitle"?n.innerHTML:n.textContent]));
 function accountCopy(){const heading=$('[data-i="signToContinue"]');heading.textContent=user?({en:"Your account is ready.",ru:"Ваш аккаунт готов.",tj:"Ҳисоби шумо фаъол аст."}[lang]):({en:"Sign in to continue.",ru:"Войдите, чтобы продолжить.",tj:"Барои идома ворид шавед."}[lang]);}
 function setLang(l){if(!Object.hasOwn(lex,l))return;lang=l;try{localStorage.setItem("veyrost-language",l);}catch{};document.documentElement.lang=l==="tj"?"tg":l;document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===l)));$("#language-current").textContent=l.toUpperCase();$("#language-menu").hidden=true;$("#language-menu-toggle").setAttribute("aria-expanded","false");
  const translations={
