@@ -38,7 +38,7 @@ export function validatePublishedPage(url, html, counts) {
   };
   const requireClass = (className) => {
     const found = [...html.matchAll(/class=["']([^"']*)["']/g)]
-      .some(([, value]) => value.split(/\\s+/).includes(className));
+      .some(([, value]) => value.split(/\s+/).includes(className));
     if (!found) throw new Error(pathname + ": missing class token " + className);
     checks.push("class token " + className);
   };
