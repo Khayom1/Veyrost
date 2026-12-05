@@ -8,20 +8,33 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(resolve(root, "orders.html"), "utf8");
 const migration = readFileSync(resolve(root, "supabase/migrations/20261204230000_create_customer_order_portal.sql"), "utf8");
-const moduleSource = html.match(/<script type="module">([\s\S]*?)<\/script>/i)?.[1] || "";
+const authPage = readFileSync(resolve(root, "account.html"), "utf8");
+const authModule = readFileSync(resolve(root, "assets/veyrost-auth.mjs"), "utf8");
+const orderModule = html.match(/<script type="module">([\s\S]*?)<\/script>/i)?.[1] || "";
 
-test("order portal module has valid JavaScript module syntax", () => {
-  assert.ok(moduleSource.length > 1000, "inline order module should be present");
-  const check = spawnSync(process.execPath, ["--check", "--input-type=module"], { input: moduleSource, encoding: "utf8" });
+test("order portal inline module has valid JavaScript module syntax", () => {
+  assert.ok(orderModule.length > 1000, "order page module should be present");
+  const check = spawnSync(process.execPath, ["--check", "--input-type=module"], { input: orderModule, encoding: "utf8" });
   assert.equal(check.status, 0, check.stderr || check.stdout);
 });
 
-test("email registration, login, Google OAuth and confirmation callback are wired", () => {
-  assert.match(html, /supabase\.auth\.signUp/);
-  assert.match(html, /supabase\.auth\.signInWithPassword/);
-  assert.match(html, /signInWithOAuth\(\{provider:"google"/);
-  assert.match(html, /emailRedirectTo/);
-  assert.match(html, /detectSessionInUrl:true/);
+test("orders use the one shared Supabase session and do not collect credentials a second time", () => {
+  assert.match(orderModule, /import \{ supabase \} from "\.\/assets\/veyrost-auth\.mjs"/);
+  assert.match(authModule, /storageKey: "veyrost-orders-auth"/);
+  assert.match(orderModule, /from\("orders"\)\.insert/);
+  assert.doesNotMatch(html, /supabase\.auth\.(?:signUp|signInWithPassword|signInWithOAuth)/);
+  assert.doesNotMatch(html, /id="(?:auth-form|auth-submit|google|password|email)"/);
+});
+
+test("the central account page provides registration, sign-in, Google OAuth and recovery", () => {
+  const module = readFileSync(resolve(root, "assets/veyrost-account.mjs"), "utf8");
+  assert.match(module, /supabase\.auth\.signUp/);
+  assert.match(module, /supabase\.auth\.signInWithPassword/);
+  assert.match(module, /signInWithOAuth\(\{provider:"google"/);
+  assert.match(module, /resetPasswordForEmail/);
+  assert.match(module, /updateUser\(\{password\}\)/);
+  assert.match(authPage, /id="vyr-account-form"/);
+  assert.match(authPage, /id="vyr-account-google"/);
 });
 
 test("customer request captures required scope, contact, consent and idempotency", () => {
@@ -30,11 +43,10 @@ test("customer request captures required scope, contact, consent and idempotency
   }
   assert.match(html, /minlength="30"/);
   assert.match(html, /maxlength="5000"/);
-  assert.match(html, /privacy_consent_at:new Date\(\)\.toISOString\(\)/);
-  assert.match(html, /let lang="en",user=null,staff=false,lastOrders=\[\],lastEvents=\[\],pendingOrderKey=null/);
-  assert.match(html, /pendingOrderKey=crypto\.randomUUID\(\)/);
-  assert.match(html, /eq\("idempotency_key",pendingOrderKey\)/);
-  assert.match(html, /from\("orders"\)\.insert/);
+  assert.match(orderModule, /privacy_consent_at:new Date\(\)\.toISOString\(\)/);
+  assert.match(orderModule, /pendingOrderKey=crypto\.randomUUID\(\)/);
+  assert.match(orderModule, /eq\("idempotency_key",pendingOrderKey\)/);
+  assert.match(orderModule, /from\("orders"\)\.insert/);
 });
 
 test("customer data is protected by RLS and new orders are queued to GPT-01", () => {
@@ -58,18 +70,24 @@ test("internal queue payload excludes customer contact and project-description P
   assert.doesNotMatch(enqueue, /new\.(customer_email|contact_value|description|customer_name|budget_min)/);
 });
 
-test("staff order review exposes customer brief/contact details and safe terminal-state updates", () => {
-  assert.match(html, /customer_email,preferred_contact,contact_value,project_title,description/);
-  assert.match(html, /class="staffcontact"/);
-  assert.match(html, /class="brief"/);
-  assert.match(html, /\[o\.status,\.\.\.allowed\]/);
-  assert.match(html, /\$\$\("\[data-i\]"\)\.forEach/);
-  assert.match(html, /\$\$\("#orders-nav a"\)\.forEach/);
+test("staff order review exposes the customer brief, contact details and safe status transitions", () => {
+  assert.match(orderModule, /customer_email,preferred_contact,contact_value,project_title,description/);
+  assert.match(orderModule, /class="staffcontact"/);
+  assert.match(orderModule, /class="brief"/);
+  assert.match(orderModule, /\[o\.status,\.\.\.allowed\]/);
+  assert.match(orderModule, /from\("order_staff"\)/);
+  assert.match(orderModule, /from\("orders"\)\.update\(\{status:next,customer_message:note\}\)/);
 });
 
-test("order status transitions and event history are enforced in the database", () => {
+test("customers can see an ordered visual progress track and refreshed status history", () => {
+  assert.match(orderModule, /const stages=\["submitted","reviewing","accepted","in_progress","completed"\]/);
+  assert.match(orderModule, /class="order-progress"/);
+  assert.match(orderModule, /from\("order_events"\)\.select/);
+  assert.match(orderModule, /window\.setInterval\(\(\)=>\{if\(user&&document\.visibilityState==="visible"\)load\(\);\},30000\)/);
+});
+
+test("order status transitions and event history are enforced by database triggers", () => {
   assert.match(migration, /create or replace function veyrost_ops\.record_order_change/);
   assert.match(migration, /invalid_order_status_transition/);
   assert.match(migration, /create trigger record_order_change/);
-  assert.match(html, /from\("order_events"\)\.select/);
 });
