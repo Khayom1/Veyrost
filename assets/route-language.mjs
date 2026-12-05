@@ -10,7 +10,7 @@ if(routes){
  if(!saved){try{localStorage.setItem("veyrost-language",selected);}catch{}}
  if(saved&&selected!==current)location.replace(routes[selected]);
  document.addEventListener("click",event=>{
-  const link=event.target?.closest?.(".language-nav a[hreflang]");
+  const link=event.target?.closest?.(".language-menu a[hreflang]");
   if(!link)return;
   const next=normalize(link.getAttribute("hreflang"));
   try{localStorage.setItem("veyrost-language",next);}catch{}
