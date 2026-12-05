@@ -5,7 +5,7 @@ export const SPATIAL_LANGUAGE_COPY = Object.freeze({
     spatialTitle: "VEYROST / SPATIAL INTERFACE", help: "Point to a panel. Pinch and drag to move it. Release to open.",
     worldLabel: "VEYROST three-dimensional workspace", canvasLabel: "Interactive VEYROST three-dimensional workspace",
     navLabel: "Keyboard navigation for Spatial Lab",
-    nav: { home: "HOME", projects: "PROJECTS", aiSystems: "AI SYSTEMS", matter: "MATTER LAB", founder: "FOUNDER", contact: "CONTACT" },
+    nav: { home: "HOME", projects: "PROJECTS", aiSystems: "AI SYSTEMS", matter: "MATTER LAB", founder: "FOUNDER", contact: "CONTACT" , orders:"ORDERS", account:"ACCOUNT"},
     reset: "RESET LAYOUT", resetStatus: "SPATIAL LAYOUT RESET", exit: "EXIT 3D",
     auraOn: "AURA ON", auraOff: "AURA OFF", pause: "PAUSE", resume: "RESUME",
     pauseLabel: "Pause or resume the 3D simulation", diagnostics: "DEVICE CHECK",
@@ -21,7 +21,7 @@ export const SPATIAL_LANGUAGE_COPY = Object.freeze({
     worldLabel: "Трёхмерное рабочее пространство VEYROST",
     canvasLabel: "Интерактивное трёхмерное рабочее пространство VEYROST",
     navLabel: "Клавиатурная навигация по Spatial Lab",
-    nav: { home: "ГЛАВНАЯ", projects: "ПРОЕКТЫ", aiSystems: "СИСТЕМЫ ИИ", matter: "MATTER LAB", founder: "ОСНОВАТЕЛЬ", contact: "КОНТАКТЫ" },
+    nav: { home: "ГЛАВНАЯ", projects: "ПРОЕКТЫ", aiSystems: "СИСТЕМЫ ИИ", matter: "MATTER LAB", founder: "ОСНОВАТЕЛЬ", contact: "КОНТАКТЫ" , orders:"ЗАКАЗЫ", account:"АККАУНТ"},
     reset: "СБРОСИТЬ РАСКЛАДКУ", resetStatus: "РАСКЛАДКА ПРОСТРАНСТВА СБРОШЕНА",
     exit: "ВЫЙТИ ИЗ 3D", auraOn: "AURA ВКЛ", auraOff: "AURA ВЫКЛ",
     pause: "ПАУЗА", resume: "ПРОДОЛЖИТЬ", pauseLabel: "Приостановить или продолжить 3D-сцену",
@@ -37,7 +37,7 @@ export const SPATIAL_LANGUAGE_COPY = Object.freeze({
     worldLabel: "Муҳити кории сеандозаи VEYROST",
     canvasLabel: "Муҳити интерактивии сеандозаи VEYROST",
     navLabel: "Навигатсия бо клавиатура дар Spatial Lab",
-    nav: { home: "АСОСӢ", projects: "ЛОИҲАҲО", aiSystems: "СИСТЕМАҲОИ AI", matter: "MATTER LAB", founder: "МУАССИС", contact: "ТАМОС" },
+    nav: { home: "АСОСӢ", projects: "ЛОИҲАҲО", aiSystems: "СИСТЕМАҲОИ AI", matter: "MATTER LAB", founder: "МУАССИС", contact: "ТАМОС" , orders:"ФАРМОИШҲО", account:"ҲИСОБ"},
     reset: "БАРҚАРОРИ ЧИДАШ", resetStatus: "ҶОЙГИРИИ ФАЗОӢ БА ҲОЛАТИ АВВАЛ БАРГАШТ",
     exit: "БАРОМАД АЗ 3D", auraOn: "AURA ФАЪОЛ", auraOff: "AURA ҒАЙРИФАЪОЛ",
     pause: "ТАВАҚҚУФ", resume: "ИДОМА", pauseLabel: "Таваққуф ё идомаи симулятсияи 3D",
@@ -86,7 +86,7 @@ export function mountSpatialLanguageSelector({ documentRef = globalThis.document
     };
     documentRef.title = copy.title;
     setText("spatial-title", copy.spatialTitle);
-    setText("spatial-help", copy.help);
+    setText("spatial-help", copy.help);\n    setText("spatial-orders", copy.orders);\n    setText("spatial-account", copy.account);
     setText("reset-layout", copy.reset);
     setText("exit-3d", copy.exit);
     setText("service-simulation", copy.serviceCrew);
