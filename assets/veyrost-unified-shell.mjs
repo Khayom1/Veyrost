@@ -161,7 +161,7 @@ function buildShell(session) {
     window.dispatchEvent(new CustomEvent("veyrost:languagechange",{detail:{language:next}}));
   };
   function legacyVariant(next){
-    const variants=[...document.querySelectorAll('link[rel="alternate"][hreflang], [data-request-help-language], [data-article-locale]')];
+    const variants=[...document.querySelectorAll('link[rel="alternate"][hreflang], a[hreflang], [data-request-help-language], [data-article-locale]')];
     const alias=next==="tj"?"tg":next;
     return variants.find(node=>{
       const locale=(node.getAttribute("hreflang")||node.dataset.requestHelpLanguage||node.dataset.articleLocale||"").toLowerCase();
