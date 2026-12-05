@@ -79,3 +79,10 @@ The proxy intentionally supports **public repository reads only**. It does not r
 The browser stores no provider API key, GitHub token, Google key, Supabase secret/service-role key, or auth password. The Supabase publishable key is public by design and is embedded in the client; the user access/refresh token exists only in page memory for the current tab. Reloading the page signs the user out and requires sign-in again.
 
 Custom provider hosts are disabled until an explicit server-side route and secret are reviewed and added to the proxy allowlist. Gmail and Google Drive remain unavailable until OAuth consent and scopes are implemented; they are not routed through a fake API-key path.
+
+
+## Customer-order table privilege acceptance
+
+Row-level security does not replace PostgreSQL table privileges. Before accepting the customer-order release, apply migration `20261205010000_harden_customer_order_table_privileges.sql` through the guarded production migration path. It revokes broad grants from `anon` and `authenticated`, then restores only the portal operations: authenticated SELECT on `order_staff` and `order_events`, plus SELECT/INSERT/UPDATE on `orders`. It explicitly denies TRUNCATE, TRIGGER, REFERENCES and MAINTAIN.
+
+After migration, run `supabase/verification/customer_order_privileges.sql` against the production project. It must return zero rows across 48 role/table/privilege cases. Then smoke-test customer submission, customer-owned reads, staff review and status updates. Do not widen grants to compensate for an application error; revise the explicit contract and verifier together if a genuine requirement changes.
