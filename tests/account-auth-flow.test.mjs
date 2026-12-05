@@ -24,7 +24,7 @@ test("email normalization and validation are deterministic", () => {
   assert.equal(isValidEmail("x".repeat(250) + "@example.com"), false);
 });
 
-test("registration validation requires a valid email, password, name and matching confirmation", () => {
+test("registration validation requires a valid email, password and full name", () => {
   assert.equal(validateAccountForm({ email: "bad", password: "password123" }), "emailRequired");
   assert.equal(validateAccountForm({ email: "user@example.com", password: "short" }), "passwordRequired");
   assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "A", confirmPassword: "password123" }), "nameRequired");
