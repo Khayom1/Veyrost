@@ -21,9 +21,18 @@ Use this checklist for the two Edge Functions only. The public website's GitHub 
 
 ## Future public-table defaults
 
-- [ ] Confirm migration `20261205020000_revoke_public_table_default_acl.sql` is applied after review and merge.
-- [ ] Verify schema-scoped default table privileges for both `postgres` and `supabase_admin` no longer grant table privileges to `anon` or `authenticated`.
-- [ ] Confirm no global default table ACL grants remain for PUBLIC, `anon` or `authenticated`.
+- [ ] Confirm migration `20261205020000_revoke_public_table_default_acl.sql` is applied after review and merge; it changes only the `postgres` creator role.
+- [ ] Verify the `postgres` schema-scoped default TABLE ACL no longer grants table privileges to `anon` or `authenticated`.
+- [ ] The live migration identity is not a member of `supabase_admin`; do not include that role in the ordinary migration. Its default ACL requires a separately authorized session that is superuser or a member of `supabase_admin`.
+- [ ] Only in that separately authorized session, execute the following narrowly scoped statement after approval:
+
+```sql
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  REVOKE ALL PRIVILEGES ON TABLES FROM anon, authenticated;
+```
+
+- [ ] Re-query `pg_default_acl` after both owner-scoped changes and verify no schema-scoped default TABLE grants remain for `anon` or `authenticated` in `public`.
+- [ ] Confirm no global default TABLE ACL grants remain for PUBLIC, `anon` or `authenticated`.
 - [ ] For every future public table, add explicit least-privilege GRANT statements only after its RLS policies and intended access paths are defined.
 - [ ] Do not extend this migration to sequences, functions, `storage`, `graphql` or `graphql_public` without a separate dependency review.
 
