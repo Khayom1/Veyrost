@@ -9,7 +9,7 @@ export function normalizeEmail(value) {
 
 export function isValidEmail(value) {
   const email = normalizeEmail(value);
-  return email.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/u.test(email);
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(email);
 }
 
 export function validateAccountForm({ email, password, fullName = "", confirmPassword = "", mode = "login" } = {}) {
@@ -28,7 +28,7 @@ export function validateAccountForm({ email, password, fullName = "", confirmPas
 export function safeNextPath(value, origin = "https://veyrost.is-a.dev") {
   if (typeof value !== "string") return "/index.html";
   const candidate = value.trim();
-  if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\\\") || /[\\u0000-\\u001f\\u007f]/u.test(candidate)) {
+  if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\") || /[\u0000-\u001f\u007f]/u.test(candidate)) {
     return "/index.html";
   }
   try {
@@ -72,7 +72,7 @@ export function authErrorKey(error) {
 }
 
 export function authRedirectErrorKey(search = "", hash = "") {
-  const query = String(search || "").replace(/^\\?/u, "");
+  const query = String(search || "").replace(/^\?/u, "");
   const fragment = String(hash || "").replace(/^#/u, "");
   const params = new URLSearchParams([query, fragment].filter(Boolean).join("&"));
   if (!params.has("error") && !params.has("error_code") && !params.has("error_description")) return "";
