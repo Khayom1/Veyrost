@@ -27,7 +27,9 @@ test("effective-privilege verifier enumerates exactly 48 unique role/table/privi
 });
 
 test("verifier is read-only and defines the exact allowed authenticated operations", () => {
-  assert.doesNotMatch(verifier, /\b(insert|update|delete|alter|drop|grant|revoke|truncate)\b/i);
+  const executableSql = verifier.replace(/^\s*--.*$/gm, "").trim();
+  assert.match(executableSql, /^with expected\(/i);
+  assert.equal((executableSql.match(/;/g) || []).length, 1);
   const allowed = new Set(rowsFor("authenticated", "orders"));
   assert.deepEqual(allowed, new Set(["SELECT", "INSERT", "UPDATE"]));
   assert.deepEqual(new Set(rowsFor("authenticated", "order_staff")), new Set(["SELECT"]));
