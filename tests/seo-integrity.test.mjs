@@ -109,7 +109,7 @@ test("localized Person structured data uses the same profile image as Open Graph
 test("published sitemap pages have exact self-canonicals and reciprocal locale annotations", async () => {
   const result = await auditSeo({ root: process.cwd() });
   assert.deepEqual(result.findings, []);
-  assert.equal(result.pageCount, 33);
+  assert.equal(result.pageCount, 40);
   assert.equal(result.localizedPageCount, 24);
   assert.equal(result.profilePageCount, 3);
   assert.equal(result.projectDirectoryItemCount, 23);
