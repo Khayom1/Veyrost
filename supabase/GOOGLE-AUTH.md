@@ -1,23 +1,51 @@
-# Google sign-in setup for VEYROST Orders
+# Google sign-in setup for VEYROST
 
-The portal supports email/password registration for any valid email address, including Gmail. Google OAuth is wired into the page, but the Supabase project requires its own Google OAuth Client ID and Client Secret before sign-in can complete.
+The VEYROST account page now includes one Google button for both sign-in and registration. Supabase Auth creates the user on the first successful Google authorization and reuses the same account on later sign-ins. Supabase can automatically link a verified Google identity to an existing account with the same email address.
 
-## Google Cloud
+The browser uses the shared Supabase PKCE client and returns to `https://veyrost.is-a.dev/account.html`. The user's saved destination is restored after the callback. The app requests basic Google sign-in only; it does not request Gmail inbox or Google Drive access.
 
-1. Create or select a Google Cloud project for VEYROST.
-2. Configure the Google Auth Platform consent screen and create an OAuth 2.0 Web application client.
-3. Add https://veyrost.is-a.dev as an Authorized JavaScript origin.
-4. Add this exact Authorized redirect URI: https://ausqyjwouxfkbnzbyogf.supabase.co/auth/v1/callback
-5. Copy the Google Client ID and Client Secret.
+**Activation requirement:** the frontend integration is committed, but Google OAuth cannot complete until a Google OAuth Web Client ID and Client Secret are created and configured in the Supabase project. Never put the client secret in this repository or in browser code.
 
-## Supabase
+## 1. Google Cloud
 
-1. Open Authentication → Sign In / Providers → Google in the Veyrost project.
-2. Enable Google and paste the Client ID and Client Secret.
-3. Set Site URL to https://veyrost.is-a.dev.
-4. Add https://veyrost.is-a.dev/orders.html to the Redirect URLs allow list.
-5. Keep email confirmation enabled and configure production email delivery.
+1. Open [Google Cloud Console](https://console.cloud.google.com/).
+2. Create or select a project for VEYROST.
+3. Configure Google Auth Platform and its consent screen. Choose the audience appropriate for the intended users.
+4. Create an OAuth 2.0 Client ID with application type **Web application**.
+5. Add this authorized JavaScript origin:
+   `https://veyrost.is-a.dev`
+6. Add this exact authorized redirect URI:
+   `https://ausqyjwouxfkbnzbyogf.supabase.co/auth/v1/callback`
+7. Copy the Client ID and Client Secret. Keep the secret private.
 
-Never put the Google Client Secret, service-role key or another server secret in the website source. The browser contains only the Supabase publishable key.
+## 2. Supabase Authentication
 
-Gmail-address registration with email and password uses Supabase Auth. Google sign-in remains pending these credentials. The portal does not request Gmail mailbox or Google Drive access.
+Open the [VEYROST Supabase project](https://supabase.com/dashboard/project/ausqyjwouxfkbnzbyogf/auth/providers).
+
+1. Go to **Authentication → Sign In / Providers → Google**.
+2. Enable Google.
+3. Paste the Google Client ID and Client Secret and save.
+4. Open **Authentication → URL Configuration**.
+5. Set **Site URL** to `https://veyrost.is-a.dev`.
+6. Add both URLs to **Redirect URLs**:
+   - `https://veyrost.is-a.dev/account.html`
+   - `https://veyrost.is-a.dev/orders.html`
+
+The account URL is used by Google OAuth. The orders URL is used after email confirmation. If additional application routes are introduced as auth callback destinations, add their exact URLs to this allow list before using them.
+
+## 3. Expected user experience
+
+- **Google:** the user selects a Google account and is returned to the previously requested VEYROST page. On first authorization, Supabase creates the account; later authorizations reuse it.
+- **Email registration:** the user enters full name, email, password and password confirmation once, then confirms the email.
+- **Email sign-in:** only email and password are shown. Full name and password confirmation are hidden and are not required.
+- **Persistent session:** Supabase stores the session in the shared browser storage and refreshes it automatically. A user who is already signed in should not be asked to fill the form again.
+- **Orders:** the same Supabase user ID owns the customer's orders. Google and email sign-in must resolve to the same verified email identity to avoid duplicate accounts.
+
+## Security
+
+Never put the Google Client Secret, Supabase service-role key or another server secret in the website source. The browser contains only the Supabase publishable key. Google authentication does not grant VEYROST access to the user's Gmail mailbox or Drive.
+
+References:
+- [Supabase Google sign-in guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+- [Supabase identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking)
+- [Supabase redirect URL configuration](https://supabase.com/docs/guides/auth/redirect-urls)
