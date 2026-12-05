@@ -39,11 +39,15 @@
         <nav class="route-links" aria-label="Related VEYROST pages" data-i18n-aria="relatedPages">
           <a href="../spatial.html" data-i18n="backSpatial">BACK TO SPATIAL LAB</a>
           <a href="../index.html" data-i18n="home">VEYROST HOME</a>
-          <div class="service-language-switch" role="group" aria-label="Interface language" data-i18n-aria="languageLabel">
-            <button type="button" data-service-language="en" aria-pressed="true" data-i18n-aria="languageEnglish">EN</button>
-            <button type="button" data-service-language="ru" aria-pressed="false" data-i18n-aria="languageRussian">RU</button>
-            <button type="button" data-service-language="tj" aria-pressed="false" data-i18n-aria="languageTajik">TJ</button>
-          </div>
+          <a href="../orders.html" data-i18n="orders">ORDERS</a>
+          <a href="../account.html" data-i18n="account">ACCOUNT</a>
+          <div class="language-switch service-language-switch" role="group" aria-label="Interface language" data-i18n-aria="languageLabel">
+<button id="language-menu-toggle" class="language-trigger" type="button" aria-label="Choose language" aria-haspopup="true" aria-expanded="false" aria-controls="language-menu"><span id="language-current">EN</span><svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg></button>
+<div id="language-menu" class="language-menu" role="menu" aria-label="Select language" hidden>
+<button type="button" role="menuitem" data-service-language="en" aria-pressed="true" data-i18n-aria="languageEnglish">English<span class="language-code">EN</span></button>
+<button type="button" role="menuitem" data-service-language="ru" aria-pressed="false" data-i18n-aria="languageRussian">Russian<span class="language-code">RU</span></button>
+<button type="button" role="menuitem" data-service-language="tj" aria-pressed="false" data-i18n-aria="languageTajik">Tajik<span class="language-code">TJ</span></button>
+</div></div>
         </nav>
       </header>
 
@@ -147,5 +151,6 @@
     </div>
   </main>
   <script type="module" src="./src/main.js?v=20261202-transcript1"></script>
+<script type="module" src="../assets/site-shell.mjs"></script>
 </body>
 </html>
