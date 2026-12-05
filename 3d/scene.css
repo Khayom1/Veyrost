@@ -167,7 +167,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #6fdce8, #b9a8f
 .quality-control select { max-width: 132px; min-height: 28px; border: 0; background: transparent; color: #f3f7ff; font-size: 9px; font-weight: 800; }
 .quality-control option { background: #101827; color: #f3f7ff; }
 .motion-control { cursor: pointer; color: #cdd8e8; }
-.motion-control input { width: 17px; height: 17px; margin: 0; accent-color: #82e6f2; }
+.motion-control input { width: 24px; height: 24px; margin: 0; accent-color: #82e6f2; }
 .notice, .error-message { margin: 10px 2px 0; color: #91a9c1; font: 10px/1.5 ui-monospace, monospace; }
 .error-message { color: #ffd1d9; }
 .error-message[hidden] { display: none; }
