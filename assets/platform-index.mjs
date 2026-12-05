@@ -108,5 +108,70 @@ export default [
     "path": "account.html",
     "title": "Account · Аккаунт · Ҳисоб",
     "keywords": "login"
+  },
+  {
+    "path": "posts/cepochka-protivorechiy-prompt-tehnika-ru.html",
+    "title": "cepochka protivorechiy prompt tehnika ru",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/chain-of-contradiction-prompt-technique-en.html",
+    "title": "chain of contradiction prompt technique en",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/chain-of-contradiction-prompt-technique-tg.html",
+    "title": "chain of contradiction prompt technique tg",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/counterfactual-adversarial-self-critique-prompt-en.html",
+    "title": "counterfactual adversarial self critique prompt en",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/counterfactual-adversarial-self-critique-prompt-tg.html",
+    "title": "counterfactual adversarial self critique prompt tg",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/devils-advocate-prompt-ai-self-critique-en.html",
+    "title": "devils advocate prompt ai self critique en",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/devils-advocate-prompt-ai-self-critique-tg.html",
+    "title": "devils advocate prompt ai self critique tg",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html",
+    "title": "kontrfakticheskaya sostyazatelnaya samokritika pro ru",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/prompt-advokat-dyavola-samokritika-ii-ru.html",
+    "title": "prompt advokat dyavola samokritika ii ru",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/three-phase-verification-prompt-en.html",
+    "title": "three phase verification prompt en",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/three-phase-verification-prompt-tg.html",
+    "title": "three phase verification prompt tg",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "posts/trehfaznaya-verifikaciya-prompt-ru.html",
+    "title": "trehfaznaya verifikaciya prompt ru",
+    "keywords": "Research · Таҳқиқот · Исследования"
+  },
+  {
+    "path": "dashboard.html",
+    "title": "Dashboard · Панель · Панели шахсӣ",
+    "keywords": "orders activity notifications"
   }
 ];
