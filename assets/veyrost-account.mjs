@@ -89,10 +89,6 @@ $("#vyr-account-recovery").addEventListener("submit",async event=>{
   setMessage(t("passwordChanged"),"success");
 });
 $("#vyr-account-enter").addEventListener("click",redirectAfterAuth);
-$("#vyr-account-profile-signout").addEventListener("click",async()=>{
-  const {error}=await supabase.auth.signOut({scope:"local"});
-  if(error)setMessage(error.message,"error");else{updateSession(null);setMode("signin");setMessage(t("signed"));}
-});
 document.querySelectorAll("[data-account-copy]").forEach(node=>node.addEventListener("veyrost:languagechange",()=>translatePage()));
 window.addEventListener("veyrost:languagechange",event=>{
   if(copy[event.detail?.language]){language=event.detail.language;translatePage();}
