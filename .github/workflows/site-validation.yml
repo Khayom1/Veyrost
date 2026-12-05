@@ -82,6 +82,9 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
 
+      - name: Verify account interactions with SDK failure and mocked signup
+        run: node scripts/account-interaction-smoke.mjs
+
       - name: Audit every public page across mobile, tablet and desktop viewports
         run: node scripts/responsive-smoke.mjs
 

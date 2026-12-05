@@ -43,6 +43,14 @@
 </section>
 </main>
 <footer class="account-footer">© 2026 VEYROST · <span data-i="footer">One account for the entire platform</span></footer>
+<script>
+(function(){
+  const form=document.getElementById("auth-form"),status=document.getElementById("auth-connection"),retry=document.getElementById("auth-retry");
+  form.addEventListener("submit",function(e){if(!form.dataset.uiReady){e.preventDefault();status.textContent="Account interface unavailable. Reload and try again.";retry.hidden=false;}});
+  retry.addEventListener("click",()=>location.reload());
+  setTimeout(()=>{if(!form.dataset.uiReady){status.textContent="Account interface unavailable. Reload and try again.";retry.hidden=false;}},18000);
+})();
+</script>
 <script type="module">
 let supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY;
 let authReady=false;
@@ -52,7 +60,12 @@ let captchaToken="",captchaWidget=null,captchaBusy=false;
 function resetCaptcha(){captchaToken="";try{if(captchaWidget!==null)window.turnstile?.reset(captchaWidget);}catch{setNotice("captchaRequired","error");}}
 function takeCaptcha(){if(!authReady){setNotice("networkError","error");return null;}if(captchaBusy||!captchaToken){setNotice("captchaRequired","error");return null;}captchaBusy=true;const token=captchaToken;captchaToken="";return token;}
 function releaseCaptcha(){captchaBusy=false;resetCaptcha();}
-function loadCaptcha(){const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;script.onload=()=>{captchaWidget=window.turnstile.render("#auth-turnstile",{sitekey:"0x4AAAAAAGgpvqXJ-eWiZszm",theme:"auto",size:"flexible",callback:token=>{captchaToken=token;},"expired-callback":()=>{captchaToken="";},"error-callback":()=>{captchaToken="";return true;}});};script.onerror=()=>setNotice("captchaRequired","error");document.head.append(script);}
+function loadCaptcha(){
+ const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;
+ const fail=()=>{captchaToken="";setNotice("captchaRequired","error");$("auth-retry").hidden=false;};
+ script.onload=()=>{try{captchaWidget=window.turnstile.render("#auth-turnstile",{sitekey:"0x4AAAAAAGgpvqXJ-eWiZszm",theme:"auto",size:"flexible",callback:token=>{captchaToken=token;$("auth-retry").hidden=true;},"expired-callback":()=>{captchaToken="";},"error-callback":()=>{fail();return true;}});}catch{fail();}};
+ script.onerror=fail;document.head.append(script);
+}
 
 const languageKey = "veyrost-language";
 const nextKey = AUTH_PENDING_NEXT_KEY;
@@ -75,7 +88,7 @@ try{localStorage.setItem(languageKey,lang);}catch{}
 document.documentElement.lang=lang==="tj"?"tg":lang;
 document.querySelectorAll("[data-lang]").forEach(b=>{const active=b.dataset.lang===lang;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
 $("language-current").textContent=lang.toUpperCase();
-$("full-name").placeholder=text("fullNamePlaceholder");$("password").placeholder=text("passwordPlaceholder");$("password-toggle-label").textContent=text(passwordVisible?"hidePassword":"showPassword");$("password-toggle").setAttribute("aria-label",text(passwordVisible?"hidePassword":"showPassword"));
+$("full-name").placeholder=text("fullNamePlaceholder");$("password").placeholder=registerMode?({en:"At least 12 characters",ru:"Не менее 12 символов",tj:"Ҳадди ақал 12 аломат"}[lang]):text("passwordPlaceholder");$("password-toggle-label").textContent=text(passwordVisible?"hidePassword":"showPassword");$("password-toggle").setAttribute("aria-label",text(passwordVisible?"hidePassword":"showPassword"));
 document.querySelectorAll("[data-i]").forEach(n=>{const value=text(n.dataset.i);if(n.dataset.i==="hero")n.innerHTML=value;else n.textContent=value;});
 $("auth-submit").textContent=registerMode?text("register"):text("login");
 $("tab-login").setAttribute("aria-pressed",String(!registerMode));
@@ -216,7 +229,7 @@ function captureLegacyDestination(){
 }
 captureLegacyDestination();
 setLanguage(lang);mode(false);
-$("auth-retry").addEventListener("click",()=>location.reload());
+$("auth-form").dataset.uiReady="true";
 const redirectError=authRedirectErrorKey(location.search,location.hash);if(redirectError){setNotice(redirectError,"error");$("resend").hidden=true;}
 let recoveryMode=new URLSearchParams(location.search).get("recovery")==="1",factorId=null,enrolling=false;
 function strongPassword(p){return typeof p==="string"&&[...p].length>=12&&new TextEncoder().encode(p).length<=72;}
