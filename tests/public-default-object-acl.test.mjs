@@ -24,7 +24,7 @@ test("default ACL migration does not alter existing objects or managed creator r
   assert.doesNotMatch(executableMigration, /supabase_admin|storage|graphql|veyrost_ops/i);
 });
 
-test("read-only verifier detects schema API grants and inherited global PUBLIC function EXECUTE", () => {
+test("read-only verifier detects schema API grants and implicit or explicit global PUBLIC function EXECUTE", () => {
   assert.match(verifier, /d\.defaclrole = 'postgres'::regrole/i);
   assert.match(verifier, /n\.nspname = 'public'/i);
   assert.match(verifier, /d\.defaclobjtype in \('S', 'f'\)/i);
@@ -32,8 +32,9 @@ test("read-only verifier detects schema API grants and inherited global PUBLIC f
   assert.match(verifier, /to_regrole\('authenticated'\)/i);
   assert.match(verifier, /d\.defaclnamespace = 0/i);
   assert.match(verifier, /acl\.grantee = 0/i);
+  assert.match(verifier, /acldefault\('f', creator\.role_oid\)/i);
   assert.match(verifier, /global_public_function_defaults/i);
   assert.match(verifier, /union all/i);
-  assert.match(verifier, /aclexplode\(d\.defaclacl\)/i);
+  assert.match(verifier, /aclexplode\(/i);
   assert.match(verifier, /expected output: zero rows/i);
 });
