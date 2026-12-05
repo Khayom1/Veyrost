@@ -9,25 +9,25 @@ const migration = readFileSync(resolve(root, "supabase/migrations/20261205101500
 const verifier = readFileSync(resolve(root, "supabase/verification/public_default_object_privileges.sql"), "utf8");
 
 test("postgres public sequence defaults are revoked for API roles", () => {
-  assert.match(migration, /alter default privileges for role postgres in schema public[\\s\\S]*revoke all on sequences from anon, authenticated/i);
+  assert.match(migration, /alter default privileges for role postgres in schema public[\s\S]*revoke all on sequences from anon, authenticated/i);
 });
 
 test("postgres public function EXECUTE defaults are revoked for API roles", () => {
-  assert.match(migration, /alter default privileges for role postgres in schema public[\\s\\S]*revoke execute on functions from anon, authenticated/i);
+  assert.match(migration, /alter default privileges for role postgres in schema public[\s\S]*revoke execute on functions from anon, authenticated/i);
 });
 
 test("default ACL migration does not alter existing objects or managed creator roles", () => {
-  assert.doesNotMatch(migration, /grant\\s/i);
-  assert.doesNotMatch(migration, /revoke[\\s\\S]*on (all )?tables/i);
+  assert.doesNotMatch(migration, /grant\s/i);
+  assert.doesNotMatch(migration, /revoke[\s\S]*on (all )?tables/i);
   assert.doesNotMatch(migration, /supabase_admin|storage|graphql|veyrost_ops/i);
 });
 
 test("read-only verifier scopes postgres public sequence/function defaults and API grantees", () => {
-  assert.match(verifier, /d\\.defaclrole = 'postgres'::regrole/i);
-  assert.match(verifier, /n\\.nspname = 'public'/i);
-  assert.match(verifier, /d\\.defaclobjtype in \\('S', 'f'\\)/i);
-  assert.match(verifier, /to_regrole\\('anon'\\)/i);
-  assert.match(verifier, /to_regrole\\('authenticated'\\)/i);
-  assert.match(verifier, /aclexplode\\(d\\.defaclacl\\)/i);
+  assert.match(verifier, /d\.defaclrole = 'postgres'::regrole/i);
+  assert.match(verifier, /n\.nspname = 'public'/i);
+  assert.match(verifier, /d\.defaclobjtype in \('S', 'f'\)/i);
+  assert.match(verifier, /to_regrole\('anon'\)/i);
+  assert.match(verifier, /to_regrole\('authenticated'\)/i);
+  assert.match(verifier, /aclexplode\(d\.defaclacl\)/i);
   assert.match(verifier, /expected output: zero rows/i);
 });
