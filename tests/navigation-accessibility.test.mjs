@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("shared navigation returns focus only when an open menu is dismissed", async()=>{
+ const shell=await readFile(new URL("../assets/site-shell.mjs",import.meta.url),"utf8");
+ const site=await readFile(new URL("../assets/veyrost-site.js",import.meta.url),"utf8");
+ assert.match(shell,/if\(restore&&open\)menu\?\.focus\(\)/);
+ assert.match(shell,/if\(restore&&open\)trigger\?\.focus\(\)/);
+ assert.match(site,/event.key==="Escape"&&languageMenu\?\.hidden===false/);
+});
+test("contact copy gives localized feedback without overwriting the button label",async()=>{
+ const html=await readFile(new URL("../contact.html",import.meta.url),"utf8");
+ assert.match(html,/await navigator\.clipboard\.writeText\(email\)/);
+ assert.match(html,/status\.textContent=text\[success\?0:1\]/);
+ assert.doesNotMatch(html,/btn\.textContent\s*=/);
+});

@@ -244,7 +244,8 @@ export function validatePublishedPage(url, html, counts) {
     requireText('hreflang="ru"');
     requireText('hreflang="tg"');
     requireText('hreflang="x-default"');
-    requireText('class="language-nav"');
+    requireText('id="language-menu-toggle"');
+    requireText('id="language-menu"');
     requireText('href="person.html"');
     requireText('href="person-ru.html"');
     requireText('href="person-tg.html"');

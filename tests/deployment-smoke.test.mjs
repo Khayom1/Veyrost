@@ -258,8 +258,9 @@ test("Matter Lab is a canonical route with all core interaction controls", () =>
 
 test("localized founder profiles retain canonical, reciprocal hreflang and visible language navigation", () => {
   for (const route of ["/person.html", "/person-ru.html", "/person-tg.html"]) {
-    const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"`, "<!DOCTYPE html>");
-    assert.equal(validatePublishedPage(`https://veyrost.is-a.dev${route}`, html, counts).length, 13);
+    const html = page(`rel="canonical" href="https://veyrost.is-a.dev${route}" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" id="language-menu-toggle" id="language-menu" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"`, "<!DOCTYPE html>");
+    assert.equal(validatePublishedPage(`https://veyrost.is-a.dev${route}`, html, counts).length, 14);
+    assert.throws(() => validatePublishedPage(`https://veyrost.is-a.dev${route}`, html.replace('id="language-menu-toggle"', ''), counts), /language-menu-toggle/);
   }
 });
 
@@ -598,9 +599,9 @@ test("full deployment verification covers every corporate page and the spatial e
     "/matter-lab.html": '<title>VEYROST MATTER ENGINE — Lab</title> <meta name="description" id="workspace" id="matterToggle" id="auraVisualToggle" id="saveLayout" id="resetLayout" id="restoreControls" matter-engine.js rel="canonical" href="https://veyrost.is-a.dev/matter-lab.html"',
     "/spatial.html": "DEVICE CHECK DEVICE READINESS RUN CHECKS",
     "/3d/": 'THE SERVICE CREW id="scene" id="service-controls" id="play" id="reduced-motion" id="audio-toggle" aria-pressed="false" id="audio-status" id="dialogue-caption" <details class="transcript-panel" id="transcript-panel"> data-i18n="transcriptTitle" id="dialogue-transcript" data-i18n-aria="transcriptLabel" ./scene.css?v=20261202-transcript1 ./src/main.js?v=20261202-transcript1 BACK TO SPATIAL LAB',
-    "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
-    "/person-ru.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-ru.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
-    "/person-tg.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-tg.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" class="language-nav" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
+    "/person.html": 'rel="canonical" href="https://veyrost.is-a.dev/person.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" id="language-menu-toggle" id="language-menu" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
+    "/person-ru.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-ru.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" id="language-menu-toggle" id="language-menu" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
+    "/person-tg.html": 'rel="canonical" href="https://veyrost.is-a.dev/person-tg.html" hreflang="en" hreflang="ru" hreflang="tg" hreflang="x-default" id="language-menu-toggle" id="language-menu" href="person.html" href="person-ru.html" href="person-tg.html" aria-current="page"',
     ...Object.fromEntries(articleEntries.map(entry => [entry.path, "ARTICLE"]))
   };
   const results = await verifySite({

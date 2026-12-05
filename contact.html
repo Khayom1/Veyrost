@@ -49,24 +49,23 @@
 <div id="site-toast" class="toast" role="status" aria-live="polite"></div><script type="module" src="assets/veyrost-site.js?v=20261203-globe-menu-v1"></script><script type="module" src="assets/request-help-locale.mjs"></script>
 <script>
 (function(){
-  const btn = document.getElementById('copy-email');
-  if (!btn) return;
-  const email = 'prafessorittiloot@gmail.com';
-  btn.addEventListener('click', function(){
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(email).then(function(){
-        const original = btn.textContent;
-        btn.textContent = 'COPIED';
-        btn.style.opacity = '1';
-        setTimeout(function(){ btn.textContent = original; btn.style.opacity = '0.75'; }, 1600);
-      }).catch(function(){
-        btn.textContent = 'FAILED';
-        setTimeout(function(){ btn.textContent = 'COPY'; }, 1600);
-      });
-    } else {
-      btn.textContent = 'UNAVAILABLE';
-      setTimeout(function(){ btn.textContent = 'COPY'; }, 1600);
-    }
+  const btn=document.getElementById("copy-email");
+  if(!btn)return;
+  const email="prafessorittiloot@gmail.com";
+  const labels={en:["Email copied.","Could not copy. Select the email address manually."],ru:["Адрес скопирован.","Не удалось скопировать. Выделите адрес вручную."],tg:["Суроға нусхабардорӣ шуд.","Нусхабардорӣ нашуд. Суроғаро дастӣ интихоб кунед."]};
+  btn.addEventListener("click",async function(){
+    const text=labels[document.documentElement.lang]||labels.en;
+    const status=document.getElementById("site-toast");
+    if(!status)return;
+    let success=false;
+    btn.disabled=true;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(email);success=true;}}
+    catch{}
+    finally{btn.disabled=false;}
+    clearTimeout(window.__veyrostToastTimer);
+    status.textContent=text[success?0:1];
+    status.classList.add("show");
+    window.__veyrostToastTimer=setTimeout(()=>status.classList.remove("show"),3000);
   });
 })();
 </script>

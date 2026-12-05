@@ -35,7 +35,7 @@ menu?.addEventListener("click",(event)=>{
   menu.setAttribute("aria-label",navigationLabel(open));
 });
 $$("[data-close-menu]").forEach(link=>link.addEventListener("click",closeMobileMenu));
-document.addEventListener("keydown",event=>{if(event.key==="Escape")closeMobileMenu({restoreFocus:true})});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&languageMenu?.hidden!==false&&mobile?.classList.contains("open")){event.preventDefault();closeMobileMenu({restoreFocus:true});}});
 document.addEventListener("click",event=>{
   if(!mobile?.classList.contains("open"))return;
   if(event.target?.closest?.("#mobile-nav,#menu-toggle"))return;
@@ -188,7 +188,7 @@ languageTrigger?.addEventListener("click",event=>{
   languageTrigger.setAttribute("aria-expanded",String(opening));
 });
 document.addEventListener("click",event=>{if(!event.target?.closest?.(".language-switch"))closeLanguageMenu();});
-document.addEventListener("keydown",event=>{if(event.key==="Escape"){closeLanguageMenu();languageTrigger?.focus();}});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&languageMenu?.hidden===false){event.preventDefault();closeLanguageMenu();languageTrigger?.focus();}});
 document.addEventListener("click",event=>{
   const button=event.target?.closest?.("[data-lang]");
   if(!button)return;
