@@ -29,6 +29,9 @@ test("account-first flow uses one shared Supabase PKCE session",()=>{
  assert.match(client,/storageKey:\s*AUTH_STORAGE_KEY/);
  assert.match(guard,/supabase\.auth\.getSession\(\)/);
  assert.match(guard,/goToAccount\(/);
+ assert.match(guard,/serializePendingDestination/);
+ assert.doesNotMatch(guard,/searchParams\.set\(["\x27](?:next|reason)/);
+ assert.match(guard,/location\.replace\(accountPath\)/);
 });
 test("orders page relies on the shared account and has no broken auth anchor",()=>{
  const html=read("orders.html"),module=html.match(/<script type="module">([\s\S]*?)<\/script>/i)?.[1]||"";
