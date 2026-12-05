@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  AUTH_PENDING_TTL_MS,
+  authErrorKey,
+  authRedirectErrorKey,
+  getPendingDestination,
+  isConfirmedUser,
+  isValidEmail,
+  normalizeEmail,
+  safeNextPath,
+  validateAccountForm,
+} from "../assets/veyrost-account-flow.mjs";
+
+const ORIGIN = "https://veyrost.is-a.dev";
+
+test("email normalization and validation are deterministic", () => {
+  assert.equal(normalizeEmail("  USER@Example.COM  "), "user@example.com");
+  assert.equal(isValidEmail(" user@example.com "), true);
+  assert.equal(isValidEmail("user@localhost"), false);
+  assert.equal(isValidEmail("user @example.com"), false);
+  assert.equal(isValidEmail("x".repeat(250) + "@example.com"), false);
+});
+
+test("registration validation requires a valid email, password, name and matching confirmation", () => {
+  assert.equal(validateAccountForm({ email: "bad", password: "password123" }), "emailRequired");
+  assert.equal(validateAccountForm({ email: "user@example.com", password: "short" }), "passwordRequired");
+  assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "A", confirmPassword: "password123" }), "nameRequired");
+  assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "User Name", confirmPassword: "different123" }), "passwordMismatch");
+  assert.equal(validateAccountForm({ email: "user@example.com", password: "password123", mode: "register", fullName: "User Name", confirmPassword: "password123" }), "");
+});
+
+test("post-auth redirects remain on the VEYROST origin", () => {
+  assert.equal(safeNextPath("/orders.html?tab=active#latest", ORIGIN), "/orders.html?tab=active#latest");
+  assert.equal(safeNextPath("https://evil.example/path", ORIGIN), "/index.html");
+  assert.equal(safeNextPath("//evil.example/path", ORIGIN), "/index.html");
+  assert.equal(safeNextPath("/\\\\evil.example/path", ORIGIN), "/index.html");
+  assert.equal(safeNextPath("/account.html?next=/orders.html", ORIGIN), "/index.html");
+});
+
+test("pending destination expires and rejects malformed storage", () => {
+  const now = 1_800_000_000_000;
+  const saved = JSON.stringify({ path: "/orders.html", createdAt: now });
+  assert.equal(getPendingDestination(saved, now, ORIGIN), "/orders.html");
+  assert.equal(getPendingDestination(saved, now + AUTH_PENDING_TTL_MS + 1, ORIGIN), null);
+  assert.equal(getPendingDestination("{broken", now, ORIGIN), null);
+  assert.equal(getPendingDestination(JSON.stringify({ path: "https://evil.example", createdAt: now }), now, ORIGIN), "/index.html");
+});
+
+test("authentication errors map to recoverable localized states", () => {
+  assert.equal(authErrorKey({ code: "email_not_confirmed" }), "emailNotConfirmed");
+  assert.equal(authErrorKey({ message: "Email link is invalid or has expired" }), "confirmationExpired");
+  assert.equal(authErrorKey({ status: 429, message: "Too many requests" }), "rateLimited");
+  assert.equal(authErrorKey({ code: "invalid_login_credentials" }), "invalidCredentials");
+  assert.equal(authErrorKey({ message: "Failed to fetch" }), "networkError");
+  assert.equal(authErrorKey({ code: "user_already_exists" }), "registrationNotice");
+  assert.equal(authRedirectErrorKey("?error_code=otp_expired", ""), "confirmationExpired");
+  assert.equal(authRedirectErrorKey("", ""), "");
+});
+
+test("only confirmed Supabase users unlock the platform", () => {
+  assert.equal(isConfirmedUser({ email_confirmed_at: "2026-12-05T00:00:00Z" }), true);
+  assert.equal(isConfirmedUser({ confirmed_at: "2026-12-05T00:00:00Z" }), true);
+  assert.equal(isConfirmedUser({ email: "user@example.com" }), false);
+  assert.equal(isConfirmedUser(null), false);
+});
+
+test("account page uses shared PKCE auth, validated registration, confirmation recovery and neutral signup messaging", async () => {
+  const account = await readFile(new URL("../account.html", import.meta.url), "utf8");
+  const client = await readFile(new URL("../assets/veyrost-auth-client.mjs", import.meta.url), "utf8");
+  assert.match(account, /veyrost-account-flow\.mjs/);
+  assert.match(account, /validateAccountForm/);
+  assert.match(account, /data:\{full_name:name\}/);
+  assert.match(account, /supabase\.auth\.signUp/);
+  assert.match(account, /supabase\.auth\.signInWithPassword/);
+  assert.match(account, /supabase\.auth\.resend/);
+  assert.match(account, /authRedirectErrorKey/);
+  assert.match(account, /setNotice\(key,"error"\)/);
+  assert.match(account, /emailRedirectTo:new URL\("\/orders\.html",location\.origin\)\.href/);
+  assert.match(client, /flowType:\s*"pkce"/);
+  assert.match(client, /detectSessionInUrl:\s*true/);
+  assert.match(client, /persistSession:\s*true/);
+});
