@@ -92,12 +92,12 @@ test("order form labels, service choices and automatic status messages are local
   assert.match(html,/data-i="telegram_bot"/);
   assert.match(html,/data-i="email"/);
   assert.match(html,/data-i="phone"/);
-  assert.match(moduleSource,/function localizeAutomaticMessage/);
-  assert.match(moduleSource,/automaticEventMessages/);
-  assert.match(moduleSource,/lex\[lang\]\.orderStatus/);
-  assert.match(moduleSource,/lex\[lang\]\.customerMessagePlaceholder/);
-  assert.match(moduleSource,/lex\[lang\]\.deadline/);
-  assert.match(moduleSource,/const placeholders=lang==="ru"/);
+  assert.match(orderModule,/function localizeAutomaticMessage/);
+  assert.match(orderModule,/automaticEventMessages/);
+  assert.match(orderModule,/lex\[lang\]\.orderStatus/);
+  assert.match(orderModule,/lex\[lang\]\.customerMessagePlaceholder/);
+  assert.match(orderModule,/lex\[lang\]\.deadline/);
+  assert.match(orderModule,/const placeholders=lang==="ru"/);
 });
 
 test("order status transitions and event history are enforced by database triggers", () => {
