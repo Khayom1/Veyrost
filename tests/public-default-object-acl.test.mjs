@@ -13,7 +13,8 @@ test("postgres public sequence defaults are revoked for API roles", () => {
   assert.match(executableMigration, /alter default privileges for role postgres in schema public[\s\S]*revoke all on sequences from anon, authenticated/i);
 });
 
-test("postgres public function EXECUTE defaults are revoked for API roles", () => {
+test("postgres global PUBLIC and public-schema function EXECUTE defaults are revoked", () => {
+  assert.match(executableMigration, /alter default privileges for role postgres\s+revoke execute on functions from public/i);
   assert.match(executableMigration, /alter default privileges for role postgres in schema public[\s\S]*revoke execute on functions from anon, authenticated/i);
 });
 
@@ -23,12 +24,16 @@ test("default ACL migration does not alter existing objects or managed creator r
   assert.doesNotMatch(executableMigration, /supabase_admin|storage|graphql|veyrost_ops/i);
 });
 
-test("read-only verifier scopes postgres public sequence/function defaults and API grantees", () => {
+test("read-only verifier detects schema API grants and inherited global PUBLIC function EXECUTE", () => {
   assert.match(verifier, /d\.defaclrole = 'postgres'::regrole/i);
   assert.match(verifier, /n\.nspname = 'public'/i);
   assert.match(verifier, /d\.defaclobjtype in \('S', 'f'\)/i);
   assert.match(verifier, /to_regrole\('anon'\)/i);
   assert.match(verifier, /to_regrole\('authenticated'\)/i);
+  assert.match(verifier, /d\.defaclnamespace = 0/i);
+  assert.match(verifier, /acl\.grantee = 0/i);
+  assert.match(verifier, /global_public_function_defaults/i);
+  assert.match(verifier, /union all/i);
   assert.match(verifier, /aclexplode\(d\.defaclacl\)/i);
   assert.match(verifier, /expected output: zero rows/i);
 });
