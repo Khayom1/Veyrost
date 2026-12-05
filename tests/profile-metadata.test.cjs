@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ORIGIN = "https://veyrost.is-a.dev";
-const AVATAR = "https://veyrost.is-a.dev/assets/veyrost-emblem.svg";
+const AVATAR = "https://veyrost.is-a.dev/assets/veyrost-emblem.png";
 const PROFILES = ["person.html", "person-ru.html", "person-tg.html"];
 const LANGUAGES = { "person.html": "en", "person-ru.html": "ru", "person-tg.html": "tg" };
 
@@ -42,7 +42,7 @@ test("all three founder profile pages expose reciprocal EN/RU/TJ hreflang links"
   }
 });
 
-test("profile image and social preview use the native VEYROST SVG identity", () => {
+test("profile image and social preview use the canonical VEYROST PNG identity", () => {
   for (const file of PROFILES) {
     const html = read(file);
     const imageTag = html.match(/<div class="profile-image">[\s\S]*?<img\b[^>]*>/i);
