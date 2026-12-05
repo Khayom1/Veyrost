@@ -45,6 +45,7 @@ document.addEventListener("click",event=>{
 import { dictionaries } from "./veyrost-i18n.js?v=20261203-complete-dictionary1";
 import { readLayout, getLayoutOffset, saveLayout } from "./layout-storage.mjs";
 import { applyMotionPreference } from "./motion-preferences.mjs?v=20261202-mobilefix1";
+import { createRepairMission, repairDelay, clampPoint, verifyRestoredMenu } from "./repair-mission.mjs?v=1";
 
 applyMotionPreference(window);
 import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
@@ -350,11 +351,19 @@ function updateMenuRepairNotice(){
   menuRepairButton.textContent=t.repairMenu;
   document.documentElement.classList.toggle("veyrost-menu-detached",detached);
 }
-let menuRepairing=false;
-// The technician repair is a required visual sequence, not decorative motion.
- // Keep its choreography running even when the OS requests reduced motion;
- // otherwise every awaited step resolves immediately and the menu teleports home.
- const wait = ms => new Promise(resolve => window.setTimeout(resolve, Math.max(0, Number(ms) || 0)));
+let menuRepairing=false,activeRepair=null;
+function restoreMenuControl(){
+  // Clear the detached state before leaving the editor, so the normal layout
+  // and event handlers are restored together even if the visual mission fails.
+  drag=null;detachedMenuState=false;twoStepArmed.delete(menu);
+  menu.style.translate="0px 0px";menu.style.visibility="";menu.style.transition="";
+  setEditMode(false);updateMenuRepairNotice();closeMobileMenu();captureMenuHomePosition();
+  savePositions({notify:false});
+  return verifyRestoredMenu(menu,mobile,window.innerWidth);
+}
+function reduceRepairMotion(){
+  return document.documentElement.classList.contains("reduced-motion")||window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+}
 const moveTo = (el,x,y,walking=false) => {
   el.classList.toggle("is-walking",walking);
   el.style.left=x+"px"; el.style.top=y+"px";
@@ -362,12 +371,21 @@ const moveTo = (el,x,y,walking=false) => {
 menuRepairButton.addEventListener("click",async()=>{
   if(!menu||menuRepairing||!menuIsDetached())return;
   menuRepairing=true;menuRepairButton.disabled=true;menuRepairNotice.classList.add("is-repairing");
+  const aborter=new AbortController();activeRepair=aborter;
+  const stop=()=>aborter.abort(),wait=ms=>repairDelay(ms,aborter.signal,window);
+  const onKey=event=>{if(event.key==="Escape"){event.preventDefault();stop();}};
+  const onMotion=()=>{if(reduceRepairMotion())stop();};
+  let overlay=null,mission=null,restored=false;
+  try{
+  if(reduceRepairMotion()){restored=restoreMenuControl();return;}
+  // Finish any active drag before taking the geometry snapshot.
+  finishDrag();
   const rect=menu.getBoundingClientRect();
   const translateParts=(menu.style.translate||"0px 0px").trim().split(/\s+/);
   const deltaX=Number.parseFloat(translateParts[0])||0;
   const deltaY=Number.parseFloat(translateParts[1])||0;
   const targetX=rect.left-deltaX,targetY=rect.top-deltaY;
-  const overlay=document.createElement("div");overlay.className="veyrost-repair-layer";overlay.setAttribute("aria-hidden","true");
+  overlay=document.createElement("div");overlay.className="veyrost-repair-layer";overlay.setAttribute("aria-hidden","true");
   const vehicle=document.createElement("div");vehicle.className="veyrost-tech-vehicle";
   vehicle.innerHTML='<svg viewBox="0 0 220 100" aria-hidden="true"><path d="M16 58h126l24-29h26l15 29h7v20H16z" fill="#17263a" stroke="#7de6ed" stroke-width="2"/><path d="M145 57l22-24h22l12 24z" fill="#233d54" stroke="#9defff" stroke-width="2"/><path d="M20 64h186" stroke="#a9b8d2" stroke-width="3"/><rect x="28" y="38" width="76" height="22" rx="5" fill="#26354c" stroke="#9b91ff" stroke-width="2"/><path d="M39 49h53M39 55h33" stroke="#8de8ed" stroke-width="2"/><circle cx="52" cy="80" r="13" fill="#080d17" stroke="#9da9c1" stroke-width="4"/><circle cx="52" cy="80" r="4" fill="#70e7df"/><circle cx="176" cy="80" r="13" fill="#080d17" stroke="#9da9c1" stroke-width="4"/><circle cx="176" cy="80" r="4" fill="#70e7df"/><path d="M4 65h12M207 65h10" stroke="#6fe6d0" stroke-width="4" stroke-linecap="round"/><g class="vehicle-door vehicle-door-a"><path d="M42 39h39l-2 35H42z" fill="#21384a" stroke="#8de8ed" stroke-width="1.5"/><path d="M46 43h30v12H46z" fill="#102333" stroke="#6faec2" stroke-width="1"/><path d="M76 59v11" stroke="#a9fff1" stroke-width="1.8" stroke-linecap="round"/><circle cx="76" cy="59" r="1.7" fill="#a9fff1"/></g><g class="vehicle-door vehicle-door-b"><path d="M122 39h39v35h-37z" fill="#21384a" stroke="#8de8ed" stroke-width="1.5"/><path d="M127 43h29v12h-29z" fill="#102333" stroke="#6faec2" stroke-width="1"/><path d="M127 59v11" stroke="#a9fff1" stroke-width="1.8" stroke-linecap="round"/><circle cx="127" cy="59" r="1.7" fill="#a9fff1"/></g></svg><span>VEYROST SERVICE UNIT</span>';
   const makeTechnician=(number,accent)=>{
@@ -400,33 +418,43 @@ menuRepairButton.addEventListener("click",async()=>{
   carried.setAttribute("aria-hidden","true");carried.tabIndex=-1;
   Object.assign(carried.style,{position:"fixed",left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px",margin:"0",zIndex:"2147483647",pointerEvents:"none",translate:"none",transform:"none",transition:"left 1450ms cubic-bezier(.2,.75,.2,1),top 1450ms cubic-bezier(.2,.75,.2,1),opacity 250ms ease"});
   overlay.append(vehicle,techA,techB,carried);document.documentElement.append(overlay);
-  const vw=window.innerWidth,vh=window.innerHeight,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  mission=createRepairMission(document,language,stop);document.documentElement.append(mission.panel);
+  mission.stage("diagnose");mission.skip.focus({preventScroll:true});
+  document.addEventListener("keydown",onKey);
+  window.addEventListener("resize",stop,{passive:true});window.addEventListener("scroll",stop,{passive:true});
+  window.addEventListener("pagehide",stop,{once:true});window.addEventListener("veyrost:motionpreferencechange",onMotion);
+  const vw=window.innerWidth,vh=window.innerHeight,clamp=clampPoint;
+  const targetLeft=clamp(rect.left,4,vw-rect.width-4),targetTop=clamp(rect.top,4,vh-rect.height-4);
+  carried.style.left=targetLeft+"px";carried.style.top=targetTop+"px";
+  menu.style.visibility="hidden";
   const robotSize=vw<=760?58:82;
   const robotWidth=robotSize,robotHeight=Math.round(robotSize*1.16);
-  const vehicleWidth=220,vehicleHeight=100;
-  const lineY=clamp(rect.top+rect.height/2-vehicleHeight/2,12,Math.max(12,vh-vehicleHeight-12));
+  const vehicleWidth=Math.min(220,vw-16),vehicleHeight=100;
+  const lineY=clamp(targetTop+rect.height/2-vehicleHeight/2,12,Math.max(12,vh-vehicleHeight-12));
   // The service vehicle enters from the right on the same horizontal level as the detached MENU.
-  const vehicleX=clamp(rect.right+14,8,Math.max(8,vw-vehicleWidth-8));
+  const vehicleX=clamp(targetLeft+rect.width+14,8,Math.max(8,vw-vehicleWidth-8));
   const startVehicleX=vw+vehicleWidth+24;
   // Door anchors are measured from the parked vehicle's cabin, not the viewport edges.
   const doorAX=vehicleX+38,doorBX=vehicleX+124;
   const cabinY=lineY+7;
   const robotStartY=cabinY;
   const robotExitY=lineY+vehicleHeight-robotSize+8;
-  const robotAX=clamp(rect.left-robotWidth-8,4,Math.max(4,vw-robotWidth-4));
-  const robotBX=clamp(rect.right+8,4,Math.max(4,vw-robotWidth-4));
-  const robotAY=clamp(rect.top+rect.height/2-robotHeight/2,4,Math.max(4,vh-robotHeight-4));
+  const robotAX=clamp(targetLeft-robotWidth-8,4,Math.max(4,vw-robotWidth-4));
+  const robotBX=clamp(targetLeft+rect.width+8,4,Math.max(4,vw-robotWidth-4));
+  const robotAY=clamp(targetTop+rect.height/2-robotHeight/2,4,Math.max(4,vh-robotHeight-4));
   const robotBY=robotAY;
   vehicle.style.left=startVehicleX+"px";vehicle.style.top=lineY+"px";
   for(const [el,x] of [[techA,doorAX],[techB,doorBX]]){
     Object.assign(el.style,{position:"fixed",left:x+"px",top:robotStartY+"px",right:"auto",bottom:"auto",width:robotSize+"px",height:"auto",margin:"0",transform:"none",translate:"none",opacity:"0",zIndex:"2147483647",pointerEvents:"none"});
   }
   const move=(el,x,y)=>{el.style.left=x+"px";el.style.top=y+"px";};
-  try{
+  await wait(500);
+    mission.stage("dispatch");
     await wait(80);
     vehicle.style.left=vehicleX+"px";
     await wait(1580);
     vehicle.classList.add("is-parked");
+    mission.stage("approach");
     // Open both side doors before the robots step down from the cabin.
     await wait(180);
     vehicle.classList.add("is-door-open");
@@ -443,10 +471,11 @@ menuRepairButton.addEventListener("click",async()=>{
     move(techA,robotAX,robotAY);move(techB,robotBX,robotBY);
     await wait(780);
     techA.classList.remove("is-walking");techB.classList.remove("is-walking");
+    mission.stage("repair");
     // Robot B starts the individual seven-cable reconnection while Robot A grips and transports MENU.
     menu.style.visibility="hidden";
-    const homeX=(menuHomePosition?.left??(targetX+window.scrollX))-window.scrollX;
-    const homeY=(menuHomePosition?.top??(targetY+window.scrollY))-window.scrollY;
+    const homeX=clamp(targetX,0,vw-rect.width);
+    const homeY=clamp(targetY,0,vh-rect.height);
     techB.classList.add("is-wiring");
     // Place the cable technician immediately beside the opening, on its left.
     // Its right-hand tool then reaches toward the exposed cable roots instead of working in empty space.
@@ -455,21 +484,21 @@ menuRepairButton.addEventListener("click",async()=>{
     move(techB,wireRobotX,wireRobotY);
 
     // Bring the carrier directly behind MENU. Both articulated grippers reach around its edges.
-    const carryX=clamp(rect.left+rect.width/2-robotWidth/2,4,vw-robotWidth-4);
-    const carryY=clamp(rect.top-robotHeight+35,4,vh-robotHeight-4);
+    const carryX=clamp(targetLeft+rect.width/2-robotWidth/2,4,vw-robotWidth-4);
+    const carryY=clamp(targetTop-robotHeight+35,4,vh-robotHeight-4);
     move(techA,carryX,carryY);
     await wait(720);
     techA.classList.add("is-grabbing");
     await wait(260);
     carried.style.transition="left 260ms ease,top 260ms cubic-bezier(.2,.8,.2,1),transform 260ms ease";
     carried.classList.add("is-lifting");
-    carried.style.top=(rect.top-12)+"px";
+    carried.style.top=clamp(targetTop-12,0,vh-rect.height)+"px";
     await wait(320);
     techA.classList.remove("is-grabbing");
     techA.classList.add("is-carrying");
     carried.style.transition="left 1850ms cubic-bezier(.22,.72,.25,1),top 1850ms cubic-bezier(.22,.72,.25,1),transform 260ms ease";
-    const destinationX=homeX+menuHomePosition.width/2-rect.width/2;
-    const destinationY=homeY+menuHomePosition.height/2-rect.height/2;
+    const destinationX=homeX;
+    const destinationY=homeY;
     carried.style.left=destinationX+"px";
     carried.style.top=destinationY+"px";
     move(techA,clamp(destinationX+rect.width/2-robotWidth/2,4,vw-robotWidth-4),clamp(destinationY-robotHeight+35,4,vh-robotHeight-4));
@@ -483,7 +512,8 @@ menuRepairButton.addEventListener("click",async()=>{
         lead?.classList.add("is-connecting");
         await wait(420);
         lead?.classList.remove("is-connecting");
-        lead?.classList.add("is-connected");
+        if(!lead)throw new Error("Missing simulated cable "+letters[i]);
+        lead.classList.add("is-connected");mission.connect(i+1);
         techB.classList.remove("is-wire-reach");
         await wait(140);
       }
@@ -492,7 +522,7 @@ menuRepairButton.addEventListener("click",async()=>{
       detachedMenuWires?.classList.add("is-reconnecting");
     })();
 
-    await wait(1900);
+    await Promise.all([wait(1900),wireSequence]);
     techA.classList.remove("is-carrying");
     techA.classList.add("is-setting-down");
     carried.classList.remove("is-lifting");
@@ -501,7 +531,7 @@ menuRepairButton.addEventListener("click",async()=>{
     await wait(400);
     techA.classList.remove("is-setting-down");
     techA.classList.add("is-working");
-    await wireSequence;
+    mission.stage("verify");
     const repairFx=document.createElement("div");repairFx.className="veyrost-menu-repair-fx";
     repairFx.innerHTML='<svg viewBox="0 0 120 90" aria-hidden="true"><path d="M19 22l10 10-8 8-10-10a14 14 0 0018 18l28 28 9-9-28-28a14 14 0 00-19-17zM91 8l-8 8 7 7-18 18 7 7 18-18 7 7 8-8-21-21z" fill="none" stroke="#8ff4e4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 4v12M44 11l7 8M76 11l-7 8M60 66v15M47 70l-7 8M73 70l7 8" stroke="#d7fbff" stroke-width="3" stroke-linecap="round"/></svg><span>7 CABLES • RECONNECTED</span>';
     Object.assign(repairFx.style,{position:"fixed",left:(homeX+rect.width/2-60)+"px",top:(homeY+rect.height/2-45)+"px",width:"120px",height:"90px",zIndex:"2147483647",pointerEvents:"none"});
@@ -510,8 +540,9 @@ menuRepairButton.addEventListener("click",async()=>{
     repairFx.classList.add("is-complete");
     await wait(500);
     // Reveal the real MENU only after the repair sequence is complete.
-    menu.style.transition="none";menu.style.translate="0px 0px";menu.style.visibility="";
-    detachedMenuState=false;menu.dataset.detached="false";updateMenuRepairNotice();savePositions({notify:false});
+    restored=restoreMenuControl();
+    if(!restored)throw new Error("Menu position or navigation verification failed");
+    mission.stage("depart");
     carried.style.opacity="0";
     await wait(260);
     techA.classList.remove("is-working");techB.classList.remove("is-working");
@@ -529,12 +560,21 @@ menuRepairButton.addEventListener("click",async()=>{
     await wait(480);
     vehicle.classList.add("is-driving-away");vehicle.style.left=startVehicleX+"px";
     await wait(1250);
-    toast((translations[language]||translations.en).menuRestored);
+    mission.stage("complete");
+    await wait(650);
   }catch(error){
-    menu.style.visibility="";console.error("VEYROST repair animation:",error);
+    if(!aborter.signal.aborted)console.error("VEYROST repair animation:",error);
   }finally{
-    overlay.remove();menu.style.visibility="";menu.style.transition="";menuRepairing=false;menuRepairButton.disabled=false;menuRepairNotice.classList.remove("is-repairing");
-    if(menuIsDetached())updateMenuRepairNotice();else updateMenuRepairNotice();
+    aborter.abort();
+    document.removeEventListener("keydown",onKey);window.removeEventListener("resize",stop);window.removeEventListener("scroll",stop);
+    window.removeEventListener("pagehide",stop);window.removeEventListener("veyrost:motionpreferencechange",onMotion);
+    overlay?.remove();mission?.close();
+    try{if(!restored)restored=restoreMenuControl();}finally{
+      menu.style.visibility="";menu.style.transition="";menuRepairing=false;activeRepair=null;menuRepairButton.disabled=false;menuRepairNotice.classList.remove("is-repairing");
+      updateMenuRepairNotice();
+    }
+    if(restored){menu.focus({preventScroll:true});toast((translations[language]||translations.en).menuRestored);}
+    else toast(({en:"Menu reset. Reload the page if navigation remains unavailable.",ru:"Меню сброшено. Обновите страницу, если навигация недоступна.",tj:"Меню барқарор карда шуд. Агар навигатсия дастнорас бошад, саҳифаро нав кунед."})[language]||"Menu reset. Reload if needed.");
   }
 });
 
@@ -543,7 +583,7 @@ function offset(el){
   return {x:Number.parseFloat(a[0])||0,y:Number.parseFloat(a[1])||0};
 }
 function startDrag(x,y,source){
-  if(!editMode||drag)return false;
+  if(!editMode||drag||menuRepairing)return false;
   const hit=document.elementFromPoint(x,y),button=hit?.closest?.("button");
   const el=button&&physicalBodies.has(button)?button:hit?.closest?.("[data-veyrost-layout-item]");
   if(!el)return false;
@@ -592,11 +632,12 @@ function setEditMode(value){
   if(editHint)editHint.hidden=!editMode;
   
   if(editMode)initButtonPhysics();
-  else {finishDrag();clearButtonPhysics();restorePositions();}
+  else {finishDrag();clearButtonPhysics();restorePositions();if(!menuRepairing&&menuIsDetached()){detachedMenuState=false;twoStepArmed.delete(menu);updateMenuRepairNotice();captureMenuHomePosition();}}
 }
 // Header control activation is delegated in the capture phase below.
 window.addEventListener("veyrost:reset-layout",()=>{
-  drag=null;
+  activeRepair?.abort();
+  drag=null;detachedMenuState=false;twoStepArmed.delete(menu);updateMenuRepairNotice();
   setEditMode(false);
   movable().forEach(el=>{el.style.translate="0px 0px"});
   if(!menuIsDetached())captureMenuHomePosition();
@@ -646,7 +687,7 @@ document.addEventListener("click",event=>{
   if(editTarget){
     event.preventDefault();
     event.stopImmediatePropagation();
-    setEditMode(!editMode);
+    if(!menuRepairing)setEditMode(!editMode);
     return;
   }
   const auraTarget=event.target?.closest?.("#aura-toggle");

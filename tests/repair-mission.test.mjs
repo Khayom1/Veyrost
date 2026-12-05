@@ -1,0 +1,5 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {repairDelay,clampPoint,verifyRestoredMenu,REPAIR_STAGES} from "../assets/repair-mission.mjs";
+test("repair cancellation stops timers and rejects pending animation steps",async()=>{const a=new AbortController();const pending=repairDelay(10000,a.signal);a.abort();await assert.rejects(pending,/interrupted/);await assert.rejects(repairDelay(1,a.signal),/interrupted/);await repairDelay(1,new AbortController().signal);});
+test("repair mission bounds geometry and checks real navigation state",()=>{assert.equal(clampPoint(-50,4,200),4);assert.equal(clampPoint(300,4,200),200);assert.equal(clampPoint(300,4,-10),4);const menu={dataset:{detached:"false"},tabIndex:0,getBoundingClientRect:()=>({left:10,right:54,width:44,height:44}),getAttribute:key=>key==="aria-disabled"?"false":"mobile-nav"};assert.equal(verifyRestoredMenu(menu,{id:"mobile-nav"},320),true);assert.equal(verifyRestoredMenu(menu,{id:"wrong"},320),false);menu.dataset.detached="true";assert.equal(verifyRestoredMenu(menu,{id:"mobile-nav"},320),false);assert.equal(REPAIR_STAGES.length,7);});

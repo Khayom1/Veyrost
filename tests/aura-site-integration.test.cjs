@@ -172,11 +172,12 @@ test("the public project directory explains its private entry without claiming a
   assert.match(page,/23 PUBLIC \+ 1 PRIVATE/);
 });
 
-test("menu technician repair keeps its required choreography when reduced motion is enabled", () => {
+test("menu technician repair offers a nonanimated recovery path and staged choreography", () => {
   assert.ok(site.includes('import { applyMotionPreference } from "./motion-preferences.mjs?v=20261202-mobilefix1";'));
   assert.ok(site.includes("applyMotionPreference(window);"));
-  assert.ok(site.includes("const wait = ms => new Promise(resolve => window.setTimeout(resolve, Math.max(0, Number(ms) || 0)));"));
-  assert.ok(site.includes("every awaited step resolves immediately and the menu teleports home"));
+  assert.match(site,/wait=ms=>repairDelay\(ms,aborter.signal,window\)/);
+  assert.match(site,/if\(reduceRepairMotion\(\)\)\{restored=restoreMenuControl\(\);return;\}/);
+  assert.match(site,/if\(!restored\)restored=restoreMenuControl\(\)/);
   assert.ok(site.includes("const makeTechnician=(number,accent)=>"));
   assert.ok(site.includes("const wireSequence=(async()=>{"));
   assert.ok(site.includes("Reveal the real MENU only after the repair sequence is complete."));
