@@ -177,11 +177,16 @@ test("order portal uses the shared account and publishes customer status trackin
     '<meta name="description" content="Start a VEYROST project">' +
     '<link rel="canonical" href="https://veyrost.is-a.dev/orders.html">' +
     '<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261205-unified-account1"></head><body>' +
-    'class="account-summary-panel" id="auth-state" id="order-form" id="order" id="my-orders" ' +
+    'class="panel account-summary-panel" id="auth-state" id="order-form" id="order" id="my-orders" ' +
     'data-lang="en" data-lang="ru" data-lang="tj" assets/veyrost-auth-guard.mjs assets/veyrost-auth-client.mjs ' +
     'href="account.html" supabase.from("orders").insert from("order_events").select progressMarkup</body></html>';
   const checks = validatePublishedPage("https://veyrost.is-a.dev/orders.html", html, counts);
   assert.ok(checks.includes("id=\"order\""));
+  assert.ok(checks.includes("account-summary-panel"));
+  assert.throws(
+    () => validatePublishedPage("https://veyrost.is-a.dev/orders.html", html.replace('class="panel account-summary-panel"', 'class="panel"'), counts),
+    /missing expected marker "account-summary-panel"/
+  );
   assert.throws(
     () => validatePublishedPage("https://veyrost.is-a.dev/orders.html", html.replace('id="my-orders"', 'id="requests"'), counts),
     /missing expected marker "id="my-orders""/
