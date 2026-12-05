@@ -75,7 +75,7 @@ async function fixture(t) {
 
 function metaContent(html, attribute, name) {
   const tag = html.match(new RegExp(`<meta\\b(?=[^>]*\\b${attribute}=["']${name}["'])[^>]*>`, "i"))?.[0];
-  return tag?.match(/\\bcontent=["']([^"']*)["']/i)?.[1] ?? null;
+  return tag?.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? null;
 }
 
 test("portfolio, press and project pages publish consistent Open Graph and Twitter metadata", async () => {
