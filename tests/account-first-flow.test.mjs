@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve, relative, sep } from "node:path";
+const root=resolve(new URL("..",import.meta.url).pathname);
+const read=path=>readFileSync(resolve(root,path),"utf8");
+const htmlFiles=[];
+function walk(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){const full=resolve(dir,entry.name);if(entry.isDirectory())walk(full);else if(entry.isFile()&&entry.name.endsWith(".html"))htmlFiles.push(relative(root,full).split(sep).join("/"));}}
+walk(root);
+test("one account gate protects every application and article page",()=>{
+ const excluded=new Set(["account.html","404.html","googlecd88ff81f0b6c527.html"]);
+ const unprotected=htmlFiles.filter(path=>!excluded.has(path)&&!read(path).includes("veyrost-auth-guard.mjs"));
+ assert.deepEqual(unprotected,[],"every application route must pass through the shared account gate");
+});
+test("all localized article routes share one persistent language preference",()=>{
+ const source=read("assets/article-language.mjs");
+ assert.match(source,/ARTICLE_LANGUAGE_STORAGE_KEY="veyrost-language"/);
+ assert.match(source,/group&&saved&&selected!==current/);
+ assert.match(source,/windowRef\.location\.replace\(target\)/);
+ assert.match(source,/link\.addEventListener\?\.\("click",\(\)=>persist\(locale\)\)/);
+ assert.doesNotMatch(source,/persist\(current\);\s*const links/,"a route must not overwrite an existing user language preference");
+});
+test("account-first flow uses one shared Supabase PKCE session",()=>{
+ const account=read("account.html"),client=read("assets/veyrost-auth-client.mjs"),guard=read("assets/veyrost-auth-guard.mjs");
+ assert.match(account,/supabase\.auth\.signUp/);
+ assert.match(account,/supabase\.auth\.signInWithPassword/);
+ assert.match(account,/emailRedirectTo/);
+ assert.match(client,/flowType:\s*"pkce"/);
+ assert.match(client,/storageKey:\s*AUTH_STORAGE_KEY/);
+ assert.match(guard,/supabase\.auth\.getSession\(\)/);
+ assert.match(guard,/goToAccount\(/);
+});
+test("orders page relies on the shared account and has no broken auth anchor",()=>{
+ const html=read("orders.html"),module=html.match(/<script type="module">([\s\S]*?)<\\/script>/i)?.[1]||"";
+ assert.ok(module.length>1000);
+ assert.doesNotMatch(html,/href="#auth"/);
+ assert.doesNotMatch(module,/\$\("#auth"\)|\$\("#google"\)|\$\("#auth-form"\)/);
+ const ids=new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(m=>m[1]));
+ const selectors=[...new Set([...module.matchAll(/\$\("#([^"]+)"\)/g)].map(m=>m[1]))];
+ assert.deepEqual(selectors.filter(id=>!ids.has(id)),[],"every static DOM selector used by orders must exist");
+ assert.match(module,/from\("order_events"\)\.select/);
+ assert.match(module,/progressMarkup/);
+});
+test("main navigation exposes the same Orders and Account destinations",()=>{
+ for(const path of ["index.html","projects.html","company.html","contact.html","studio.html","engineering-status.html","research.html","request-help.html","orders.html"]){
+  const html=read(path);
+  assert.match(html,/href="orders\.html"/i, path+" must link to Orders");
+  assert.match(html,/href="account\.html"/i, path+" must link to Account");
+ }
+});
