@@ -55,6 +55,7 @@ test("authentication errors map to recoverable localized states", () => {
   assert.equal(authErrorKey({ code: "invalid_login_credentials" }), "invalidCredentials");
   assert.equal(authErrorKey({ message: "Failed to fetch" }), "networkError");
   assert.equal(authErrorKey({ code: "user_already_exists" }), "registrationNotice");
+  assert.equal(authErrorKey({ message: "Unsupported provider: provider is not enabled" }), "googleUnavailable");
   assert.equal(authRedirectErrorKey("?error_code=otp_expired", ""), "confirmationExpired");
   assert.equal(authRedirectErrorKey("", ""), "");
 });
@@ -70,6 +71,7 @@ test("account page uses shared PKCE auth, validated registration, confirmation r
   const account = await readFile(new URL("../account.html", import.meta.url), "utf8");
   const client = await readFile(new URL("../assets/veyrost-auth-client.mjs", import.meta.url), "utf8");
   const guard = await readFile(new URL("../assets/veyrost-auth-guard.mjs", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../assets/veyrost-account.css", import.meta.url), "utf8");
   assert.match(account, /veyrost-account-flow\.mjs/);
   assert.match(account, /validateAccountForm/);
   assert.match(guard, /getPendingDestination/);
@@ -79,6 +81,14 @@ test("account page uses shared PKCE auth, validated registration, confirmation r
   assert.match(account, /supabase\.auth\.signUp/);
   assert.match(account, /supabase\.auth\.signInWithPassword/);
   assert.match(account, /supabase\.auth\.resend/);
+  assert.match(account, /id="google-signin"/);
+  assert.match(account, /supabase\.auth\.signInWithOAuth/);
+  assert.match(account, /provider:"google"/);
+  assert.match(account, /redirectTo:oauthRedirectUrl\(\)/);
+  assert.match(account, /queryParams:\{prompt:"select_account"\}/);
+  assert.match(account, /googleUnavailable/);
+  assert.match(styles, /\.account-page \[hidden\]\s*\{\s*display:\s*none\s*!important/s);
+  assert.match(styles, /\.account-google/);
   assert.match(account, /authRedirectErrorKey/);
   assert.match(account, /setNotice\(key,"error"\)/);
   assert.match(account, /emailRedirectTo:new URL\("\/orders\.html",location\.origin\)\.href/);
