@@ -176,7 +176,7 @@ test("menu technician repair offers a nonanimated recovery path and staged chore
   assert.ok(site.includes('import { applyMotionPreference } from "./motion-preferences.mjs?v=20261202-mobilefix1";'));
   assert.ok(site.includes("applyMotionPreference(window);"));
   assert.match(site,/wait=ms=>repairDelay\(ms,aborter.signal,window\)/);
-  assert.match(site,/if\(reduceRepairMotion\(\)\)\{restored=restoreMenuControl\(\);return;\}/);
+  assert.match(site,/Always show the mission/);
   assert.match(site,/if\(!restored\)restored=restoreMenuControl\(\)/);
   assert.ok(site.includes("const makeTechnician=(number,accent)=>"));
   assert.ok(site.includes("const wireSequence=(async()=>{"));

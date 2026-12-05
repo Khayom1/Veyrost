@@ -374,10 +374,10 @@ menuRepairButton.addEventListener("click",async()=>{
   const aborter=new AbortController();activeRepair=aborter;
   const stop=()=>aborter.abort(),wait=ms=>repairDelay(ms,aborter.signal,window);
   const onKey=event=>{if(event.key==="Escape"){event.preventDefault();stop();}};
-  const onMotion=()=>{if(reduceRepairMotion())stop();};
+  const onMotion=()=>{/* The explicit repair request remains active. */};
   let overlay=null,mission=null,restored=false;
   try{
-  if(reduceRepairMotion()){restored=restoreMenuControl();return;}
+  // Repair is explicitly requested by the user. Always show the mission; the skip control provides instant recovery.
   // Finish any active drag before taking the geometry snapshot.
   finishDrag();
   const rect=menu.getBoundingClientRect();
@@ -421,7 +421,8 @@ menuRepairButton.addEventListener("click",async()=>{
   mission=createRepairMission(document,language,stop);document.documentElement.append(mission.panel);
   mission.stage("diagnose");mission.skip.focus({preventScroll:true});
   document.addEventListener("keydown",onKey);
-  window.addEventListener("resize",stop,{passive:true});window.addEventListener("scroll",stop,{passive:true});
+  const initialWidth=window.innerWidth;const onResize=()=>{if(Math.abs(window.innerWidth-initialWidth)>32)stop();};
+  window.addEventListener("resize",onResize,{passive:true});aborter.signal.addEventListener("abort",()=>window.removeEventListener("resize",onResize),{once:true});
   window.addEventListener("pagehide",stop,{once:true});window.addEventListener("veyrost:motionpreferencechange",onMotion);
   const vw=window.innerWidth,vh=window.innerHeight,clamp=clampPoint;
   const targetLeft=clamp(rect.left,4,vw-rect.width-4),targetTop=clamp(rect.top,4,vh-rect.height-4);
@@ -566,7 +567,7 @@ menuRepairButton.addEventListener("click",async()=>{
     if(!aborter.signal.aborted)console.error("VEYROST repair animation:",error);
   }finally{
     aborter.abort();
-    document.removeEventListener("keydown",onKey);window.removeEventListener("resize",stop);window.removeEventListener("scroll",stop);
+    document.removeEventListener("keydown",onKey);
     window.removeEventListener("pagehide",stop);window.removeEventListener("veyrost:motionpreferencechange",onMotion);
     overlay?.remove();mission?.close();
     try{if(!restored)restored=restoreMenuControl();}finally{
@@ -632,7 +633,7 @@ function setEditMode(value){
   if(editHint)editHint.hidden=!editMode;
   
   if(editMode)initButtonPhysics();
-  else {finishDrag();clearButtonPhysics();restorePositions();if(!menuRepairing&&menuIsDetached()){detachedMenuState=false;twoStepArmed.delete(menu);updateMenuRepairNotice();captureMenuHomePosition();}}
+  else {finishDrag();clearButtonPhysics();restorePositions();}
 }
 // Header control activation is delegated in the capture phase below.
 window.addEventListener("veyrost:reset-layout",()=>{
@@ -643,8 +644,8 @@ window.addEventListener("veyrost:reset-layout",()=>{
   if(!menuIsDetached())captureMenuHomePosition();
 });
 document.addEventListener("pointerdown",event=>{
-  if(!editMode||event.button!==0)return;
-  if(event.target?.closest?.("#layout-toggle"))return;
+  if(!editMode||menuRepairing||event.button!==0)return;
+  if(event.target?.closest?.("#layout-toggle,#menu-repair-notice,.vr-repair-console"))return;
   const physicalButton=event.target?.closest?.("button");
   const target=physicalButton&&physicalBodies.has(physicalButton)?physicalButton:event.target?.closest?.("[data-veyrost-layout-item]");
   if(!target)return;
@@ -683,6 +684,7 @@ async function activateAuraControl(){
   }
 }
 document.addEventListener("click",event=>{
+  if(event.target?.closest?.("#menu-repair-notice,.vr-repair-console"))return;
   const editTarget=event.target?.closest?.("#layout-toggle");
   if(editTarget){
     event.preventDefault();

@@ -22,10 +22,10 @@ async function run(width,reduced,method){
   await page.locator("#menu-repair-notice").waitFor({state:"visible"});
   assert.equal(await menu.getAttribute("data-detached"),"true");
   await page.locator(".menu-repair-button").click();
-  if(!reduced){
+  {
     const console=page.locator(".vr-repair-console");
     await console.waitFor({state:"visible"});
-    if(method==="skip")await console.locator(".vr-repair-skip").click();
+    if(method==="skip"||reduced)await console.locator(".vr-repair-skip").click();
     if(method==="resize")await page.setViewportSize({width:width+40,height:844});
     if(method==="full"){
       await page.waitForFunction(()=>document.querySelectorAll(".vr-repair-wire-grid .is-connected").length===7,null,{timeout:20000});

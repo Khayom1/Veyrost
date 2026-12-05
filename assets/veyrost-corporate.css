@@ -1028,3 +1028,7 @@ html:not(.veyrost-layout-editing) [data-veyrost-layout-item]{translate:none!impo
 .veyrost-repair-layer .veyrost-tech-person.is-wiring{filter:drop-shadow(0 0 7px #a98cff66)}
 @media(max-width:420px){.vr-repair-console{padding:10px;gap:5px;inset:auto 8px max(8px,env(safe-area-inset-bottom)) 8px;width:auto;max-height:42dvh}.vr-repair-hint{display:none}.vr-repair-roles span{padding:3px}}
 @media(prefers-reduced-motion:reduce){.vr-repair-console *{animation:none!important;transition:none!important}}
+
+/* Explicitly requested repair remains visible even with decorative motion disabled. */
+html.reduced-motion .veyrost-repair-layer .veyrost-tech-vehicle,html.reduced-motion .veyrost-repair-layer .veyrost-tech-person,html.reduced-motion .veyrost-repair-layer .veyrost-carried-menu{transition: left 650ms ease,top 650ms ease,opacity 180ms ease!important}
+@media(prefers-reduced-motion:reduce){html:not(.veyrost-motion-full) .veyrost-repair-layer :is(.veyrost-tech-vehicle,.veyrost-tech-person,.veyrost-carried-menu){transition:left 650ms ease,top 650ms ease,opacity 180ms ease!important}}
