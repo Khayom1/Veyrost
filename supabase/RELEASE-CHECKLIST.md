@@ -52,7 +52,7 @@ Supabase deploys the two functions separately; the workflow is not an atomic tra
 
 - Do not remove the legacy Supabase `GITHUB_TOKEN` secret yet.
 - Inspect the failed workflow step and Supabase function logs.
-- Correct the issue on `main`, rerun the preflight and dispatch the workflow again.
+- Correct the issue on `main`, rerun the preflight and dispatch the production workflow again.
 - Do not assume that a successful auth step means the proxy has been updated.
 
 ## Rollback
@@ -67,3 +67,18 @@ Rollback is a forward-only source change on `main`, followed by the same guarded
 6. Repeat the post-deployment checks. Keep the legacy token removed once the secure proxy is confirmed deployed.
 
 A workflow failure or a successful GitHub Pages deployment is not evidence that Supabase production functions have been updated.
+
+## Future public-table defaults
+
+- [ ] Apply migration `20261205020000_revoke_public_table_default_acl.sql` after review; it changes only `postgres`-owned TABLE defaults in `public`.
+- [ ] Verify the `postgres`-owned schema-scoped default TABLE privileges no longer grant access to `anon` or `authenticated`.
+- [ ] The connected migration identity is not a member of `supabase_admin`; do not attempt to alter its defaults through the ordinary migration.
+- [ ] After separate authorization, execute the following as a superuser or a role with membership in `supabase_admin`:
+
+```sql
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  REVOKE ALL PRIVILEGES ON TABLES FROM anon, authenticated;
+```
+
+- [ ] Re-query `pg_default_acl` and verify both creator roles have no schema-scoped TABLE defaults for `anon` or `authenticated`.
+- [ ] Keep sequences, functions, Storage, GraphQL and other managed schemas outside this migration pending separate dependency review.
