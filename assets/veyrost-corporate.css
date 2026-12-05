@@ -977,3 +977,13 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
 
 .site-header .language-menu a{display:grid;grid-template-columns:1fr 22px;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 9px;margin:2px 0;border:1px solid transparent;border-radius:9px;color:#dce4f5;text-align:left;text-decoration:none;font:500 12px/1.1 system-ui,sans-serif}
 .site-header .language-menu a:hover,.site-header .language-menu a[aria-current="page"]{border-color:#7770bd88;background:#a99aff18;color:#fff}
+
+.order-progress{margin:17px 0 13px;padding:14px;border:1px solid #ffffff14;border-radius:12px;background:#0b111b}
+.progress-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:0;margin:0;list-style:none;border:0}
+.progress-steps li{display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;color:#738097;text-align:center;font-size:9px;line-height:1.35}
+.progress-dot{display:grid;place-items:center;width:25px;height:25px;border:1px solid #ffffff20;border-radius:50%;background:#151e2a;color:#9ba9bd;font:700 9px 'DM Mono'}
+.progress-steps li.done .progress-dot,.progress-steps li.current .progress-dot{border-color:#68d9e8aa;background:#17313c;color:#a8f1ef}
+.progress-steps li.current{color:#edf2fc;font-weight:700}
+.status-explanation{margin:12px 0 0;color:#aab7ca;font-size:11px;line-height:1.65}
+.order-progress.is-terminal{border-color:#ff9b9b44}.order-progress.is-terminal .status-explanation{color:#ffb8b8}
+@media(max-width:520px){.order-progress{padding:11px 7px}.progress-steps{gap:2px}.progress-steps li{font-size:8px}.progress-dot{width:22px;height:22px}.status-explanation{font-size:10px}}
