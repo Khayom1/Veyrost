@@ -90,7 +90,7 @@ test("deadline minimum follows the Tajikistan calendar across the UTC date bound
 });
 
 test("order portal uses the tested Dushanbe date helper for its deadline minimum", () => {
-  assert.match(html, /import \\{ getDushanbeDate \\} from "\\.\\/assets\\/order-date\\.mjs"/);
-  assert.match(html, /\\$\\("#deadline"\\)\\.min=getDushanbeDate\\(\\)/);
-  assert.doesNotMatch(html, /\\$\\("#deadline"\\)\\.min=new Date\\(\\)\\.toISOString\\(\\)/);
+  assert.ok(html.includes('import { getDushanbeDate } from "./assets/order-date.mjs"'));
+  assert.ok(html.includes('$("#deadline").min=getDushanbeDate()'));
+  assert.ok(!html.includes('$("#deadline").min=new Date().toISOString()'));
 });
