@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>VEYROST — GitHub cover export</title>
+<style>body{margin:0;background:#080a10;color:#f0f4ff;font:16px system-ui,sans-serif}main{max-width:1000px;padding:30px 18px;margin:auto}img{width:100%;height:auto;display:block;border-radius:12px;border:1px solid #29394c}h1{font-size:24px}p{color:#b1c2d5;line-height:1.5}button{background:#d7efff;color:#081324;border:0;border-radius:9px;padding:14px 20px;font:600 16px system-ui;cursor:pointer}button:disabled{opacity:.5}a{color:#79d5ff}#status{min-height:1.5em}</style>
+<main><h1>VEYROST · Social preview</h1><p>Official repository artwork · 1280 × 640 pixels</p><img id="cover" src="veyrost-social-preview.svg" alt="VEYROST Engineering Group social preview"><p><button id="export" disabled>Export PNG</button></p><p id="status" role="status">Loading artwork…</p><p>Upload the exported PNG under <a href="https://github.com/Khayom1/Veyrost/settings">GitHub Settings → General → Social preview</a>.</p></main>
+<script>
+const image=document.getElementById('cover'),button=document.getElementById('export'),status=document.getElementById('status');
+async function ready(){try{await image.decode();button.disabled=false;status.textContent='Ready to export.'}catch(e){status.textContent='Artwork could not be loaded.'}}
+ready();
+button.onclick=async()=>{button.disabled=true;try{const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=640;canvas.getContext('2d').drawImage(image,0,0,1280,640);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('PNG conversion failed');let file=blob,name='VEYROST-social-preview.png';if(blob.size>=1000000){file=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));name='VEYROST-social-preview.jpg';if(!file||file.size>=1000000)throw Error('Image exceeds GitHub size limit');}const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent='Exported '+name+' · '+Math.round(file.size/1024)+' KB';}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
+</script></html>
