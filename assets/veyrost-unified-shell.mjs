@@ -17,10 +17,11 @@ function safeNext(value) {
   try { const parsed = new URL(value, location.origin); return parsed.origin === location.origin ? parsed.pathname + parsed.search + parsed.hash : "/index.html"; }
   catch { return "/index.html"; }
 }
+const explicitRouteLanguage = /-(ru|tg)\\.html$/i.test(path) ? path.match(/-(ru|tg)\\.html$/i)[1].toLowerCase() : "";
 let language = "en";
 try {
   const saved = localStorage.getItem("veyrost-language");
-  language = LANGS.includes(saved) ? saved : (document.documentElement.lang === "tg" ? "tj" : LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : "en");
+  language = explicitRouteLanguage ? (explicitRouteLanguage === "tg" ? "tj" : explicitRouteLanguage) : LANGS.includes(saved) ? saved : (document.documentElement.lang === "tg" ? "tj" : LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : "en");
 } catch {}
 if (!LANGS.includes(language)) language = "en";
 
@@ -30,7 +31,7 @@ function buildShell(session) {
   legacyControls.setAttribute("aria-hidden","true");
   document.body.appendChild(legacyControls);
 
-  const legacyHeader = document.querySelector("body > header");
+  const legacyHeader = document.querySelector("body > header") || document.querySelector("header.topbar,header.hud,header.top,header.site-header,header.request-help-header,header.ohead");
   const profileHeader = Boolean(legacyHeader?.querySelector(".profile"));
   if (legacyHeader) {
     const selectors = [
@@ -46,7 +47,7 @@ function buildShell(session) {
       const existing = document.createElement("div");
       existing.className = "vyr-global-action-slot";
       existing.setAttribute("aria-label","Page tools");
-      for (const selector of ["#aura-toggle","#layout-toggle","#menuLock","#settingsLock","#spatial-diagnostics-toggle","#simulation-toggle","#reset-layout","#service-simulation","#exit-3d","#back-link"]) {
+      for (const selector of ["#aura-toggle","#layout-toggle","#menuLock","#settingsLock","#spatial-diagnostics-toggle","#simulation-toggle","#reset-layout","#service-simulation","#exit-3d","#back-link",'a[href="../spatial.html"]','a[href="../index.html"]']) {
         legacyHeader.querySelectorAll(selector).forEach(node => existing.appendChild(node));
       }
       window.__veyrostActionSlot = existing;
@@ -58,8 +59,8 @@ function buildShell(session) {
     }
   }
   const otherLanguageControls = [
-    ".language-switch",".language-nav",".service-language-switch",
-    "[data-article-locale]","#aura-language","#spatial-language"
+    ".language-switch",".language-nav",".service-language-switch",".lang",".olang",
+    ".not-found-language","[data-article-locale]","#aura-language","#spatial-language"
   ];
   for (const selector of otherLanguageControls) {
     document.querySelectorAll(selector).forEach(node => {
@@ -150,33 +151,53 @@ function buildShell(session) {
     header.querySelector("#vyr-global-menu").setAttribute("aria-label",STRINGS[next].menu);
     window.dispatchEvent(new CustomEvent("veyrost:languagechange",{detail:{language:next}}));
   };
+  function legacyVariant(next){
+    const variants=[...document.querySelectorAll('link[rel="alternate"][hreflang], [data-request-help-language], [data-article-locale]')];
+    const alias=next==="tj"?"tg":next;
+    return variants.find(node=>{
+      const locale=(node.getAttribute("hreflang")||node.dataset.requestHelpLanguage||node.dataset.articleLocale||"").toLowerCase();
+      return locale===alias;
+    })||null;
+  }
+  function applyNativeLanguage(next){
+    const langSelect=legacyControls.querySelector("#aura-language,#spatial-language");
+    if(langSelect){
+      langSelect.value=next;
+      langSelect.dispatchEvent(new Event("change",{bubbles:true}));
+    }else{
+      const oldButton=legacyControls.querySelector('[data-service-language="'+next+'"],[data-lang="'+next+'"],[data-language="'+next+'"]');
+      if(oldButton)oldButton.click();
+    }
+    document.documentElement.lang=next==="tj"?"tg":next;
+    window.dispatchEvent(new CustomEvent("veyrost:languagechange",{detail:{language:next}}));
+    window.__veyrostUpdateLanguage?.(next);
+  }
   header.querySelectorAll("[data-vyr-language]").forEach(button=>button.addEventListener("click",()=>{
     const next=button.dataset.vyrLanguage;
     if(!LANGS.includes(next))return;
     try{localStorage.setItem("veyrost-language",next);}catch{}
-    const variants = [
-      ...document.querySelectorAll('link[rel="alternate"][hreflang], [data-request-help-language], [data-article-locale]')
-    ];
-    const alias = next==="tj"?"tg":next;
-    const matching = variants.find(node=>{
-      const lang=(node.getAttribute("hreflang") || node.dataset.requestHelpLanguage || node.dataset.articleLocale || "").toLowerCase();
-      return lang===alias || (next==="tj" && lang==="tj");
-    });
+    const matching=legacyVariant(next);
     if(matching){
       const target=matching.getAttribute("href");
-      if(target){location.assign(new URL(target,location.href).href);return;}
+      if(target){
+        const destination=new URL(target,location.href);
+        if(destination.href!==location.href){location.assign(destination.href);return;}
+      }
     }
-    const langSelect=legacyControls.querySelector("#aura-language,#spatial-language");
-    if(langSelect){
-      langSelect.value=next;langSelect.dispatchEvent(new Event("change",{bubbles:true}));
-    }else{
-      const oldButton=legacyControls.querySelector('[data-service-language="'+next+'"],[data-lang="'+next+'"],[data-language="'+next+'"]');
-      if(oldButton)oldButton.click();
-      else window.dispatchEvent(new CustomEvent("veyrost:languagechange",{detail:{language:next}}));
-    }
-    document.documentElement.lang=next==="tj"?"tg":next;
-    window.__veyrostUpdateLanguage?.(next);
+    applyNativeLanguage(next);
   }));
+  const initialVariant=legacyVariant(language);
+  if(initialVariant && !/(?:^|\\/)(?:account|index|orders)\\.html$/i.test(path)){
+    const target=initialVariant.getAttribute("href");
+    if(target){
+      const destination=new URL(target,location.href);
+      if(destination.href!==location.href && document.documentElement.lang.toLowerCase()!== (language==="tj"?"tg":language)){
+        location.replace(destination.href);
+        return;
+      }
+    }
+  }
+  applyNativeLanguage(language);
 
   window.__veyrostUpdateAccount?.(session);
 }
