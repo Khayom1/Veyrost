@@ -25,7 +25,17 @@ label{display:block;color:#bdc8d9;font-size:11px}label>span{display:block;margin
 @media(max-width:820px){.ohgrid{grid-template-columns:1fr}.layout{grid-template-columns:1fr}.aside{max-width:630px}}
 @media(max-width:640px){.oc{width:calc(100% - 26px)}.ohead .header-inner{width:calc(100% - 24px);min-height:68px}.on{gap:12px;flex-wrap:wrap}.on nav{gap:12px}.on nav a{font-size:10px}.ohgrid{gap:25px}.ohero{padding:48px 0 40px}.ohero h1{font-size:clamp(47px,13vw,68px)}.stepsgrid{grid-template-columns:1fr}.steps article{border-right:0;border-bottom:1px solid var(--ol);padding:12px 5px}.steps article:last-child{border-bottom:0}.secthead{align-items:start;flex-direction:column}.workspace{padding-top:40px}.panel{padding:17px}.formgrid{grid-template-columns:1fr}.span2{grid-column:auto}.budget{grid-template-columns:1fr 1fr 82px}.cardhead{flex-direction:column}.tools{grid-template-columns:1fr}.omobile{display:inline-flex}.on{position:relative}.on nav{display:none;position:absolute;top:calc(100% + 8px);right:52px;z-index:2000;min-width:190px;flex-direction:column;align-items:stretch;gap:0;padding:8px;border:1px solid var(--ol);border-radius:12px;background:#101723;box-shadow:0 15px 40px #0008}.on nav.open{display:flex}.on nav a{display:flex!important;padding:12px}}
 </style>
-</head>
+<style>
+.order-progress{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:17px 0 7px}
+.order-progress span{position:relative;display:grid;justify-items:center;gap:6px;min-width:0;color:#6e7d93;text-align:center}
+.order-progress i{display:block;width:100%;height:4px;border-radius:8px;background:#273247}
+.order-progress span.done i,.order-progress span.current i{background:linear-gradient(90deg,#68d9e8,#9a91ff)}
+.order-progress b{font:9px 'DM Mono',monospace;font-weight:500;overflow-wrap:anywhere}
+.order-progress span.done b,.order-progress span.current b{color:#cbd6e8}
+.order-progress span.current b{color:#8fe1e9}
+.order-progress span.terminal i{background:#7b5360}
+@media(max-width:480px){.order-progress b{font-size:7px}.order-progress{gap:3px}}
+</style></head>
 <body class="orders">
 <header class="site-header ohead"><div class="header-inner">
 <a class="brand" href="index.html" aria-label="VEYROST home"><span class="brand-mark"><img src="assets/veyrost-emblem.svg" alt="" width="34" height="34"></span><span class="brand-name">VEYROST<span class="brand-sub">ENGINEERING GROUP</span></span></a>
@@ -38,15 +48,9 @@ label{display:block;color:#bdc8d9;font-size:11px}label>span{display:block;margin
 <section class="steps"><div class="oc stepsgrid"><article><small>01 / SUBMIT</small><h2 data-i="step1">Describe</h2><p data-i="step1body">Share the problem, audience and outcome you expect.</p></article><article><small>02 / REVIEW</small><h2 data-i="step2">Evaluate</h2><p data-i="step2body">The project lead checks feasibility, scope, timing and available capacity.</p></article><article><small>03 / AGREE</small><h2 data-i="step3">Confirm</h2><p data-i="step3body">You receive a clear response before any work or payment is agreed.</p></article></div></section>
 <section class="oc workspace"><div class="secthead"><div><p class="ey" data-i="account">01 / YOUR ACCOUNT</p><h2 data-i="signToContinue">Sign in to continue.</h2></div><p data-i="accountExplain">Register with an email address, including Gmail, or use Google sign-in when enabled.</p></div>
 <div class="layout">
-<section class="panel"><div class="panelhead"><span class="stepno">A</span><div><p class="kicker">ACCOUNT ACCESS</p><h3 data-i="accountTitle">Your VEYROST account</h3></div></div>
-<div id="auth-state" class="authstate" hidden><span class="avatar" id="avatar">V</span><div class="emailcopy"><b id="user-email"></b><small data-i="secure">Signed in securely</small></div><button class="btn quiet" id="signout" type="button" data-i="signout">Sign out</button></div>
-<div id="auth-form"><div class="tabs"><button id="tab-in" class="active" type="button" data-i="signin">Sign in</button><button id="tab-up" type="button" data-i="signup">Create account</button></div>
-<form id="auth"><label id="name-wrap" hidden><span data-i="name">Full name</span><input id="name" autocomplete="name" maxlength="120"></label>
-<label><span data-i="email">Email address</span><input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@gmail.com"></label>
-<label style="margin-top:14px"><span data-i="password">Password</span><input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="At least 8 characters"></label>
-<button class="btn primary full" id="auth-submit" type="submit">Sign in securely</button></form>
-<div class="divider"><span>OR</span></div><button class="btn google full" id="google" type="button"><span class="gmark">G</span><span data-i="google">Continue with Google</span></button>
-<p class="note" data-i="authNote">Your password is handled by Supabase Auth and is never stored in VEYROST order records.</p></div>
+<section class="panel"><div class="panelhead"><span class="stepno">A</span><div><p class="kicker" data-i="account">YOUR ACCOUNT</p><h3 data-i="accountTitle">Your VEYROST account</h3></div></div>
+<div id="auth-state" class="authstate" hidden><span class="avatar" id="avatar">V</span><div class="emailcopy"><b id="user-email"></b><small data-i="secure">Signed in securely</small></div><a class="btn quiet" href="/account.html" data-i="accountSettings">Account settings</a></div>
+<p class="note" data-i="accountDescription">Your VEYROST account is shared across the website. Manage sign-in and security from Account settings.</p>
 <div class="message" id="auth-message" role="status" aria-live="polite"></div></section>
 
 <section class="panel" id="order-form"><div class="panelhead"><span class="stepno">B</span><div><p class="kicker">NEW REQUEST</p><h3 data-i="projectTitle">Tell us about the project</h3></div></div>
@@ -72,8 +76,7 @@ label{display:block;color:#bdc8d9;font-size:11px}label>span{display:block;margin
 <footer class="footer"><div class="container"><div class="footer-top"><div><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/veyrost-emblem.svg" alt="" width="34" height="34"></span><span class="brand-name">VEYROST<span class="brand-sub">ENGINEERING GROUP</span></span></a><p class="muted" style="font-size:11px">Independent technology initiative · Tajikistan</p></div><div class="footer-links"><a href="projects.html">Projects</a><a href="orders.html">Orders</a><a href="contact.html">Contact</a><a href="https://github.com/Khayom1/Veyrost" target="_blank" rel="noopener">GitHub ↗</a></div></div><div class="footer-bottom"><span>© 2026 VEYROST</span><span>Project intake · Account-based tracking</span></div></div></footer>
 
 <script type="module">
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
-const supabase=createClient("https://ausqyjwouxfkbnzbyogf.supabase.co","sb_publishable_ALKlho-Snz1qsAADSyiB_Q_bTUQFGsL",{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:localStorage,storageKey:"veyrost-orders-auth"}});
+import { supabase } from "./assets/veyrost-auth.mjs";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const transitions={submitted:["reviewing","accepted","awaiting_customer","rejected","cancelled"],reviewing:["accepted","awaiting_customer","rejected","cancelled"],accepted:["in_progress","awaiting_customer","cancelled"],in_progress:["awaiting_customer","completed","cancelled"],awaiting_customer:["reviewing","in_progress","cancelled"],completed:[],rejected:[],cancelled:[]};
 const lex={
@@ -97,13 +100,19 @@ function setLang(l){lang=l;try{localStorage.setItem("veyrost-language",l);}catch
  render(lastOrders,lastEvents,staff);
 }
 $$("[data-lang]").forEach(b=>b.addEventListener("click",()=>setLang(b.dataset.lang)));
-function mode(signup){$("#name-wrap").hidden=!signup;$("#tab-up").classList.toggle("active",signup);$("#tab-in").classList.toggle("active",!signup);$("#name").required=signup;$("#password").autocomplete=signup?"new-password":"current-password";$("#auth-submit").textContent=signup?t("signup"):t("signin");}
-$("#tab-in").onclick=()=>mode(false);$("#tab-up").onclick=()=>mode(true);
 function who(u){return u?.user_metadata?.full_name||u?.user_metadata?.name||u?.email?.split("@")[0]||"";}
-function authUI(session){user=session?.user||null;const yes=!!user;$("#auth-form").hidden=yes;$("#auth-state").hidden=!yes;$("#gate").hidden=yes;$("#order").hidden=!yes;if(yes){$("#user-email").textContent=user.email||"";$("#avatar").textContent=(who(user)[0]||"V").toUpperCase();if($("#contact-method").value==="email")$("#contact-value").value=user.email||"";}}
-$("#auth").addEventListener("submit",async e=>{e.preventDefault();const up=!$("#name-wrap").hidden,button=$("#auth-submit");button.disabled=true;try{let r;if(up){const n=$("#name").value.trim();if(n.length<2)throw Error("Enter a valid full name");r=await supabase.auth.signUp({email:$("#email").value.trim(),password:$("#password").value,options:{data:{full_name:n},emailRedirectTo:location.href.split("#")[0]}});}else r=await supabase.auth.signInWithPassword({email:$("#email").value.trim(),password:$("#password").value});if(r.error)throw r.error;say("auth-message",up&&!r.data.session?lex[lang].mail:lex[lang].welcome,"info");}catch(err){say("auth-message",err.message,"error");}finally{button.disabled=false;button.textContent=up?t("signup"):t("signin");}});
-$("#google").onclick=async()=>{const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.href.split("#")[0],queryParams:{prompt:"select_account"}}});if(error)say("auth-message",lex[lang].googleOff+" "+error.message,"error");};
-$("#signout").onclick=async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error)say("auth-message",error.message,"error");};
+function authUI(session){
+ user=session?.user||null;
+ const yes=Boolean(user);
+ $("#auth-state").hidden=!yes;
+ $("#gate").hidden=yes;
+ $("#order").hidden=!yes;
+ if(yes){
+  $("#user-email").textContent=user.email||"";
+  $("#avatar").textContent=(who(user)[0]||"V").toUpperCase();
+  if($("#contact-method").value==="email")$("#contact-value").value=user.email||"";
+ }
+}
 $("#details").addEventListener("input",e=>$("#detail-count").textContent=e.target.value.length+" / 5000");
 $("#contact-method").onchange=()=>{const m=$("#contact-method").value,field=$("#contact-value");$("#contact-label").textContent=m==="email"?"Email address":m==="telegram"?"Telegram":"Phone";field.type=m==="email"?"email":m==="phone"?"tel":"text";field.placeholder=m==="email"?"you@gmail.com":m==="telegram"?"@username":"+992 …";field.value=m==="email"?(user?.email||""):"";};
 $("#deadline").min=new Date().toISOString().slice(0,10);
@@ -119,10 +128,14 @@ function render(rows,events,admin){
   const statusOptions=[o.status,...allowed].map(s=>'<option value="'+esc(s)+'">'+esc(lex[lang][s]||s)+'</option>').join("");
   const budget=o.budget_min==null&&o.budget_max==null?"—":String(o.budget_min??"0")+"–"+String(o.budget_max??"∞")+" "+esc(o.budget_currency);
   const due=o.deadline?'<span>Deadline: '+esc(o.deadline)+'</span>':'';
+  const stages=["submitted","reviewing","accepted","in_progress","completed"];
+  const stageIndex=({submitted:0,reviewing:1,awaiting_customer:1,accepted:2,in_progress:3,completed:4,rejected:1,cancelled:1})[o.status]??0;
+  const terminal=["rejected","cancelled"].includes(o.status);
+  const progress='<div class="order-progress" role="list" aria-label="Order progress">'+stages.map((key,i)=>'<span role="listitem" class="'+(i<stageIndex?'done':i===stageIndex?'current':'')+(terminal?' terminal':'')+'"><i></i><b>'+esc(lex[lang][key]||key)+'</b></span>').join("")+'</div>';
   const customerBrief='<div class="brief"><p>'+esc(o.description)+'</p></div>';
   const staffContact=admin?'<div class="staffcontact"><strong>'+esc(o.customer_name)+'</strong><a href="mailto:'+esc(o.customer_email)+'">'+esc(o.customer_email)+'</a><span>'+esc(o.preferred_contact)+': '+esc(o.contact_value)+'</span></div>':'';
   const staffUi=admin?'<div class="tools"><label><span>Order status</span><select data-next="'+esc(o.id)+'">'+statusOptions+'</select></label><label><span>'+esc(lex[lang].ask)+'</span><input data-note="'+esc(o.id)+'" maxlength="700" placeholder="Message the customer"></label><button class="btn primary" data-save="'+esc(o.id)+'">'+esc(lex[lang].update)+'</button></div>':'';
-  return '<article class="ordercard"><div class="cardhead"><div><div class="ref">'+esc(o.order_number)+'</div><h3>'+esc(o.project_title)+'</h3></div><span class="status">'+esc(lex[lang][o.status]||o.status)+'</span></div><div class="meta"><span>'+esc(lex[lang].service)+": "+esc(lex[lang][o.service_type]||o.service_type)+'</span><span>'+esc(lex[lang].created)+": "+esc(dt(o.created_at))+'</span><span>'+esc(lex[lang].budget)+": "+budget+'</span>'+due+'</div>'+customerBrief+staffContact+'<ol class="timeline">'+(hist||'<li>—</li>')+'</ol>'+staffUi+'</article>';
+  return '<article class="ordercard"><div class="cardhead"><div><div class="ref">'+esc(o.order_number)+'</div><h3>'+esc(o.project_title)+'</h3></div><span class="status" data-order-status="'+esc(o.status)+'">'+esc(lex[lang][o.status]||o.status)+'</span></div><div class="meta"><span>'+esc(lex[lang].service)+": "+esc(lex[lang][o.service_type]||o.service_type)+'</span><span>'+esc(lex[lang].created)+": "+esc(dt(o.created_at))+'</span><span>'+esc(lex[lang].budget)+": "+budget+'</span>'+due+'</div>'+progress+customerBrief+staffContact+'<ol class="timeline">'+(hist||'<li>—</li>')+'</ol>'+staffUi+'</article>';
  }).join("");
  if(admin)$$("[data-save]").forEach(b=>b.onclick=async()=>{
   const id=b.dataset.save,next=$('[data-next="'+id+'"]').value,note=$('[data-note="'+id+'"]').value.trim();
@@ -132,9 +145,9 @@ function render(rows,events,admin){
   else{say("submit-message",lex[lang].save,"success");await load();}
  });
 }
-async function load(){if(!user)return;$("#orders").innerHTML='<div class="empty">'+lex[lang].load+'</div>';const s=await supabase.from("order_staff").select("role").eq("user_id",user.id).eq("is_active",true).maybeSingle();staff=!!s.data?.role;$("#staff").hidden=!staff;const {data,error}=await supabase.from("orders").select("id,order_number,customer_name,customer_email,preferred_contact,contact_value,project_title,description,service_type,status,budget_min,budget_max,budget_currency,deadline,created_at").order("created_at",{ascending:false});if(error){$("#orders").textContent=error.message;return;}let ev=[];if(data?.length){const out=await supabase.from("order_events").select("id,order_id,event_type,message,created_at").in("order_id",data.map(o=>o.id)).order("created_at");ev=out.data||[];}lastOrders=data||[];lastEvents=ev;render(lastOrders,lastEvents,staff);}
+async function load(){if(!user)return;$("#orders").innerHTML='<div class="empty">'+lex[lang].load+'</div>';const s=await supabase.from("order_staff").select("role").eq("user_id",user.id).eq("is_active",true).maybeSingle();staff=!!s.data?.role;$("#staff").hidden=!staff;const {data,error}=await supabase.from("orders").select("id,order_number,customer_name,customer_email,preferred_contact,contact_value,project_title,description,service_type,status,budget_min,budget_max,budget_currency,deadline,created_at,updated_at").order("created_at",{ascending:false});if(error){$("#orders").textContent=error.message;return;}let ev=[];if(data?.length){const out=await supabase.from("order_events").select("id,order_id,event_type,message,created_at").in("order_id",data.map(o=>o.id)).order("created_at");ev=out.data||[];}lastOrders=data||[];lastEvents=ev;render(lastOrders,lastEvents,staff);}
 supabase.auth.onAuthStateChange((event,session)=>{authUI(session);if(user)setTimeout(load,0);else{$("#staff").hidden=true;$("#orders").innerHTML='<div class="empty">'+lex[lang].empty+'</div>';}});
-async function start(){mode(false);const {data,error}=await supabase.auth.getSession();if(error)say("auth-message",error.message,"error");authUI(data.session);if(user)await load();}
+async function start(){const {data,error}=await supabase.auth.getSession();if(error)say("submit-message",error.message,"error");authUI(data?.session||null);if(user)await load();}
 start();
 </script>
 </body>
