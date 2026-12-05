@@ -132,6 +132,7 @@ function buildShell(session) {
   const updateAccount=nextSession=>{
     const user=nextSession?.user;
     signOut.hidden=!user;
+    signOut.textContent=STRINGS[language].signout;
     accountLabel.textContent=user?.email || STRINGS[language].account;
     header.querySelector(".vyr-global-account").setAttribute("aria-label",user?.email ? "Account: "+user.email : STRINGS[language].signin);
   };
@@ -148,6 +149,7 @@ function buildShell(session) {
     for(const button of header.querySelectorAll("[data-vyr-language]"))button.setAttribute("aria-pressed",String(button.dataset.vyrLanguage===next));
     for(const link of header.querySelectorAll("[data-vyr-nav]"))link.textContent=STRINGS[next][link.dataset.vyrNav]||link.textContent;
     if(!session)accountLabel.textContent=STRINGS[next].account;
+    signOut.textContent=STRINGS[next].signout;
     header.querySelector("#vyr-global-menu").setAttribute("aria-label",STRINGS[next].menu);
     window.dispatchEvent(new CustomEvent("veyrost:languagechange",{detail:{language:next}}));
   };
