@@ -16,12 +16,14 @@ test("order portal module has valid JavaScript module syntax", () => {
   assert.equal(check.status, 0, check.stderr || check.stdout);
 });
 
-test("email registration, login, Google OAuth and confirmation callback are wired", () => {
-  assert.match(html, /supabase\.auth\.signUp/);
-  assert.match(html, /supabase\.auth\.signInWithPassword/);
-  assert.match(html, /signInWithOAuth\(\{provider:"google"/);
-  assert.match(html, /emailRedirectTo/);
-  assert.match(html, /detectSessionInUrl:true/);
+test("account-first registration, login and shared confirmation callback are wired", () => {
+  const account = readFileSync(resolve(root, "account.html"), "utf8");
+  const authClient = readFileSync(resolve(root, "assets/veyrost-auth-client.mjs"), "utf8");
+  assert.match(account, /supabase\.auth\.signUp/);
+  assert.match(account, /supabase\.auth\.signInWithPassword/);
+  assert.match(account, /emailRedirectTo/);
+  assert.match(authClient, /detectSessionInUrl:\s*true/);
+  assert.match(html, /import \{ supabase \} from "\.\/assets\/veyrost-auth-client\.mjs"/);
 });
 
 test("customer request captures required scope, contact, consent and idempotency", () => {
@@ -64,7 +66,9 @@ test("staff order review exposes customer brief/contact details and safe termina
   assert.match(html, /class="brief"/);
   assert.match(html, /\[o\.status,\.\.\.allowed\]/);
   assert.match(html, /\$\$\("\[data-i\]"\)\.forEach/);
-  assert.match(html, /\$\$\("#orders-nav a"\)\.forEach/);
+  assert.match(html, /id="mobile-nav"/);
+  assert.match(html, /assets\/site-shell\.mjs/);
+  assert.match(html, /data-i="navOrders"/);
 });
 
 test("order status transitions and event history are enforced in the database", () => {

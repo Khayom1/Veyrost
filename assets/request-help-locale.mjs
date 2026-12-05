@@ -16,7 +16,7 @@ export function bindRequestHelpLocale({documentRef=globalThis.document,windowRef
  if(readPreference(store)&&routeLocale!==selected&&windowRef?.location?.replace)windowRef.location.replace(PAGE_BY_LOCALE[selected]);
  const links=[...documentRef.querySelectorAll("[data-request-help-link]")],languageLinks=[...documentRef.querySelectorAll("[data-request-help-language]")];
  const locale=()=>normalizeRequestHelpLocale(readPreference(store)||root.dataset?.language||root.dataset?.requestHelpLocale||root.lang);
- const sync=()=>{const key=locale();for(const link of links){const label=requestHelpCtaForLocale(key);link.setAttribute("href",requestHelpPageForLocale(key));link.textContent=label;link.setAttribute("aria-label",label.replace(/\\s*↗$/,""));}};
+ const sync=()=>{const key=locale();for(const link of links){const label=requestHelpCtaForLocale(key);link.setAttribute("href",requestHelpPageForLocale(key));link.textContent=label;link.setAttribute("aria-label",label.replace(/\s*↗$/,""));}};
  const handlers=languageLinks.map(link=>{const onClick=()=>writePreference(store,normalizeRequestHelpLocale(link.dataset?.requestHelpLanguage));link.addEventListener("click",onClick);return{link,onClick};});
  windowRef?.addEventListener("veyrost:languagechange",sync);sync();
  return()=>{windowRef?.removeEventListener("veyrost:languagechange",sync);for(const {link,onClick} of handlers)link.removeEventListener("click",onClick);};
