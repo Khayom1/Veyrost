@@ -32,6 +32,7 @@
 <label id="name-wrap" hidden><span data-i="name">Full name</span><input id="full-name" name="name" autocomplete="name" maxlength="120"></label>
 <label><span data-i="email">Email address</span><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com"></label>
 <label><span data-i="password">Password</span><div class="account-password-field"><input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="At least 8 characters"><button id="password-toggle" class="account-password-toggle" type="button" aria-label="Show password" aria-pressed="false"><span id="password-toggle-label" data-i="showPassword">Show</span></button></div></label>
+<div id="auth-turnstile" aria-label="Security verification"></div>
 <button class="account-submit" id="auth-submit" type="submit" data-i="login">SIGN IN</button></form>
 <button id="forgot-password" class="account-resend" type="button" data-i="forgot">Forgot password?</button>
 <div id="auth-message" class="account-message" role="status" aria-live="polite" data-kind="info" hidden></div>
@@ -46,12 +47,19 @@
 import { supabase } from "./assets/veyrost-auth-client.mjs";
 import { AUTH_PENDING_NEXT_KEY, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm } from "./assets/veyrost-account-flow.mjs";
 const $ = id => document.getElementById(id);
+let captchaToken="",captchaWidget=null,captchaBusy=false;
+function resetCaptcha(){captchaToken="";if(captchaWidget!==null)window.turnstile?.reset(captchaWidget);}
+function takeCaptcha(){if(captchaBusy||!captchaToken){setNotice("captchaRequired","error");return null;}captchaBusy=true;const token=captchaToken;captchaToken="";return token;}
+function releaseCaptcha(){captchaBusy=false;resetCaptcha();}
+function loadCaptcha(){const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;script.onload=()=>{captchaWidget=window.turnstile.render("#auth-turnstile",{sitekey:"0x4AAAAAAGgpvqXJ-eWiZszm",theme:"auto",size:"flexible",callback:token=>{captchaToken=token;},"expired-callback":()=>{captchaToken="";},"error-callback":()=>{captchaToken="";return true;}});};script.onerror=()=>setNotice("captchaRequired","error");document.head.append(script);}
+
 const languageKey = "veyrost-language";
 const nextKey = AUTH_PENDING_NEXT_KEY;
 const routes = {en:{eyebrow:"VEYROST WORKSPACE",eyebrow2:"ACCOUNT ACCESS",hero:"Manage your<br><span>VEYROST workspace.</span>",intro:"Access project activity, service requests and account information through a single secure workspace.",point1:"Project workspace",point2:"Service requests",point3:"Account management",title:"Sign in to VEYROST",subtitle:"Access projects, service requests and account settings.",loginTab:"Sign in",registerTab:"Create account",name:"Full name",email:"Email address",password:"Password",login:"SIGN IN",register:"CREATE ACCOUNT",showPassword:"Show",hidePassword:"Hide",messageDefault:"Email verification is required to activate a new account.",resend:"Resend confirmation email",signedIn:"You are signed in as",readyText:"Your account is active. You can now open any section of VEYROST and track your projects from Orders.",enter:"ENTER VEYROST",orders:"MY ORDERS",signout:"Sign out",googleButton:"Continue with Google",googleDivider:"OR CONTINUE WITH EMAIL",googleUnavailable:"Google sign-in is not enabled yet. Configure the Google provider in Supabase to activate it.",authCancelled:"Google sign-in was cancelled. You can try again or use email.",fullNamePlaceholder:"Your full name",passwordPlaceholder:"At least 8 characters",footer:"Secure access to VEYROST services",checkMail:"If this address can be registered, a confirmation email will arrive shortly. Check your inbox and spam folder.",registrationNotice:"If this address is awaiting confirmation, use the option below to request another email.",invalidCredentials:"The email address or password is incorrect.",emailNotConfirmed:"Confirm your email address before signing in. You can request a new confirmation email below.",confirmationSameBrowser:"Open the confirmation link in the same browser and device where you started registration. Otherwise, restart registration and confirm the new email link there.",confirmationExpired:"This confirmation link has expired or has already been used. Request a new email.",rateLimited:"Too many attempts. Wait a little before trying again.",networkError:"A connection problem occurred. Check your internet connection and try again.",welcome:"You are signed in. Opening your requested page…",passwordMismatch:"The passwords do not match.",nameRequired:"Enter your full name.",emailRequired:"Enter a valid email address.",passwordRequired:"Use a password with at least 8 characters.",sendFailed:"Could not complete authentication.",resendSent:"A new confirmation email has been requested.",resendFailed:"Could not resend the confirmation email."},
 ru:{eyebrow:"РАБОЧЕЕ ПРОСТРАНСТВО VEYROST",eyebrow2:"ДОСТУП К АККАУНТУ",hero:"Управляйте<br><span>пространством VEYROST.</span>",intro:"Управляйте проектами, запросами на услуги и данными аккаунта в едином защищённом пространстве.",point1:"Рабочее пространство проектов",point2:"Запросы на услуги",point3:"Управление аккаунтом",title:"Вход в VEYROST",subtitle:"Доступ к проектам, запросам на услуги и настройкам аккаунта.",loginTab:"Войти",registerTab:"Создать аккаунт",name:"Полное имя",email:"Электронная почта",password:"Пароль",login:"ВОЙТИ",register:"СОЗДАТЬ АККАУНТ",showPassword:"Показать",hidePassword:"Скрыть",messageDefault:"Для активации нового аккаунта необходимо подтвердить электронную почту.",resend:"Отправить письмо повторно",signedIn:"Вы вошли как",readyText:"Аккаунт активен. Теперь доступны все разделы VEYROST и отслеживание заказов.",enter:"ОТКРЫТЬ VEYROST",orders:"МОИ ЗАКАЗЫ",signout:"Выйти",googleButton:"Продолжить с Google",googleDivider:"ИЛИ ВОЙТИ ЧЕРЕЗ ПОЧТУ",googleUnavailable:"Вход через Google пока не включён. Настройте провайдера Google в Supabase.",authCancelled:"Вход через Google отменён. Можно попробовать снова или войти по почте.",fullNamePlaceholder:"Имя и фамилия",passwordPlaceholder:"Не менее 8 символов",footer:"Защищённый доступ к сервисам VEYROST",checkMail:"Если для этого адреса доступна регистрация, письмо подтверждения придёт в ближайшее время. Проверьте входящие и папку «Спам».",registrationNotice:"Если этот адрес ожидает подтверждения, запросите повторное письмо ниже.",invalidCredentials:"Неверный адрес электронной почты или пароль.",emailNotConfirmed:"Подтвердите адрес электронной почты перед входом. Ниже можно запросить новое письмо.",confirmationSameBrowser:"Откройте ссылку подтверждения в том же браузере и на том же устройстве, где начали регистрацию. Иначе начните регистрацию заново и подтвердите новое письмо там же.",confirmationExpired:"Ссылка подтверждения устарела или уже использована. Запросите новое письмо.",rateLimited:"Слишком много попыток. Подождите немного и повторите.",networkError:"Проблема с подключением. Проверьте интернет и повторите попытку.",welcome:"Вход выполнен. Открываем запрошенную страницу…",passwordMismatch:"Пароли не совпадают.",nameRequired:"Введите полное имя.",emailRequired:"Введите корректный адрес почты.",passwordRequired:"Пароль должен содержать не менее 8 символов.",sendFailed:"Не удалось выполнить вход.",resendSent:"Запрошена повторная отправка письма.",resendFailed:"Не удалось отправить письмо повторно."},
 tj:{eyebrow:"МУҲИТИ КОРИИ VEYROST",eyebrow2:"ДАСТРАСӢ БА ҲИСОБ",hero:"Муҳити кории<br><span>VEYROST-ро идора кунед.</span>",intro:"Лоиҳаҳо, дархостҳои хизматрасонӣ ва маълумоти ҳисобро аз як муҳити кории муҳофизатшуда идора кунед.",point1:"Муҳити кории лоиҳаҳо",point2:"Дархостҳои хизматрасонӣ",point3:"Идоракунии ҳисоб",title:"Воридшавӣ ба VEYROST",subtitle:"Дастрасӣ ба лоиҳаҳо, дархостҳои хизматрасонӣ ва танзимоти ҳисоб.",loginTab:"Ворид шудан",registerTab:"Сабти ном",name:"Ному насаб",email:"Почтаи электронӣ",password:"Рамз",login:"ВОРОД ШАВЕД",register:"ҲИСОБ СОЗЕД",showPassword:"Намоиш",hidePassword:"Пинҳон",messageDefault:"Барои фаъол кардани ҳисоб почтаи электрониро тасдиқ кардан лозим аст.",resend:"Боз фиристодани паёми тасдиқ",signedIn:"Шумо ворид шудед:",readyText:"Ҳисоб фаъол аст. Акнун ҳамаи бахшҳои VEYROST ва пайгирии фармоишҳо дастрасанд.",enter:"ВОРИД ШУДАН БА VEYROST",orders:"ФАРМОИШҲОИ МАН",signout:"Баромадан",googleButton:"Идома бо Google",googleDivider:"Ё ТАВАССУТИ ПОЧТА ВОРИД ШАВЕД",googleUnavailable:"Воридшавӣ тавассути Google ҳоло фаъол нест. Провайдери Google-ро дар Supabase танзим кунед.",authCancelled:"Воридшавӣ тавассути Google бекор шуд. Боз кӯшиш кунед ё аз почта истифода баред.",fullNamePlaceholder:"Ному насаб",passwordPlaceholder:"Ҳадди ақал 8 аломат",footer:"Дастрасии муҳофизатшуда ба хизматрасониҳои VEYROST",checkMail:"Агар барои ин суроға сабти ном дастрас бошад, паёми тасдиқӣ ба зудӣ меояд. Қуттии воридотӣ ва спамро санҷед.",registrationNotice:"Агар ин суроға тасдиқро интизор бошад, аз тугмаи поён паёми нав дархост кунед.",invalidCredentials:"Суроғаи почта ё рамз нодуруст аст.",emailNotConfirmed:"Пеш аз воридшавӣ почтаи электрониро тасдиқ кунед. Метавонед паёми нав дархост кунед.",confirmationSameBrowser:"Пайванди тасдиқро дар ҳамон браузер ва дастгоҳе кушоед, ки сабти номро оғоз кардед. Дар акси ҳол, сабти номро аз нав оғоз карда, паёми навро дар ҳамон ҷо тасдиқ кунед.",confirmationExpired:"Пайванди тасдиқ муҳлаташ гузаштааст ё аллакай истифода шудааст. Пайванди нав дархост кунед.",rateLimited:"Дархостҳо аз ҳад зиёд шуданд. Каме интизор шуда, боз кӯшиш кунед.",networkError:"Мушкилоти пайвастшавӣ. Интернетро санҷида, бори дигар кӯшиш кунед.",welcome:"Ворид шудед. Саҳифаи дархостшударо мекушоем…",passwordMismatch:"Рамзҳо мувофиқат намекунанд.",nameRequired:"Ному насабро ворид кунед.",emailRequired:"Суроғаи дурусти почтаро ворид кунед.",passwordRequired:"Рамз бояд ҳадди ақал 8 аломат дошта бошад.",sendFailed:"Воридшавӣ анҷом нашуд.",resendSent:"Барои аз нав фиристодани паёми тасдиқ дархост шуд.",resendFailed:"Паёми тасдиқ дубора фиристода нашуд."}};
 const securityLabels={en:{forgot:"Forgot password?",security:"Account security",newPassword:"New password (12–72 bytes)",savePassword:"Save password",code:"Authenticator code",verify:"Verify",saveProfile:"Save profile",enableMfa:"Set up authenticator",revoke:"Sign out other devices",exportData:"Export account data",resetSent:"If the address is eligible, a reset email will arrive.",done:"Completed",failed:"Could not complete the request.",mfaPrompt:"Enter your authenticator code.",mfaSetup:"Add this secret to your authenticator app:",passwordRule:"Use at least 12 characters and at most 72 UTF-8 bytes."},ru:{forgot:"Забыли пароль?",security:"Безопасность аккаунта",newPassword:"Новый пароль (12–72 байта)",savePassword:"Сохранить пароль",code:"Код аутентификатора",verify:"Подтвердить",saveProfile:"Сохранить профиль",enableMfa:"Настроить аутентификатор",revoke:"Выйти на других устройствах",exportData:"Экспорт данных",resetSent:"Если адрес подходит, придёт письмо для сброса.",done:"Готово",failed:"Не удалось выполнить запрос.",mfaPrompt:"Введите код аутентификатора.",mfaSetup:"Добавьте этот секрет в приложение-аутентификатор:",passwordRule:"Не менее 12 символов и не более 72 байт UTF-8."},tj:{forgot:"Рамзро фаромӯш кардед?",security:"Амнияти ҳисоб",newPassword:"Рамзи нав (12–72 байт)",savePassword:"Сабти рамз",code:"Рамзи тасдиқкунанда",verify:"Тасдиқ",saveProfile:"Сабти профил",enableMfa:"Танзими тасдиқи дуқадамӣ",revoke:"Баромадан аз дастгоҳҳои дигар",exportData:"Содироти маълумот",resetSent:"Агар суроға мувофиқ бошад, паёми барқароркунӣ меояд.",done:"Иҷро шуд",failed:"Дархост иҷро нашуд.",mfaPrompt:"Рамзи тасдиқкунандаро ворид кунед.",mfaSetup:"Ин калидро ба барномаи тасдиқкунанда илова кунед:",passwordRule:"Ҳадди ақал 12 аломат ва ҳадди аксар 72 байти UTF-8."}};for(const k of Object.keys(routes))Object.assign(routes[k],securityLabels[k]);
+for(const [locale,label] of Object.entries({en:"Complete the security verification and try again.",ru:"Пройдите проверку безопасности и повторите попытку.",tj:"Санҷиши амниятиро анҷом дода, дубора кӯшиш кунед."}))routes[locale].captchaRequired=label;
 let lang="en", registerMode=false, lastEmail="", passwordVisible=false;
 try{const saved=localStorage.getItem(languageKey);if(saved&&routes[saved])lang=saved;}catch{}
 function text(key){return routes[lang][key]||routes.en[key]||key;}
@@ -119,13 +127,14 @@ lastEmail=email;
 const validation=validateAccountForm({email,password,fullName:name,mode:registerMode?"register":"login"});
 if(validation){setNotice(validation,"error");return;}
 if(registerMode&&!strongPassword(password)){setNotice("passwordRule","error");return;}
+const captcha=takeCaptcha();if(!captcha)return;
 const button=$("auth-submit");
 button.disabled=true;
 button.setAttribute("aria-busy","true");
 try{
  if(registerMode){
   savePendingNext(destination);
-  const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:new URL("/orders.html",location.origin).href}});
+  const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},captchaToken:captcha,emailRedirectTo:new URL("/orders.html",location.origin).href}});
   if(error)throw error;
   if(data.session?.user&&isConfirmedUser(data.session.user)){
    showSession(data.session);
@@ -135,7 +144,7 @@ try{
   setNotice("checkMail","success");
   $("resend").hidden=false;
  }else{
-  const {data,error}=await supabase.auth.signInWithPassword({email,password});
+  const {data,error}=await supabase.auth.signInWithPassword({email,password,options:{captchaToken:captcha}});
   if(error)throw error;
   if(!data.session?.user||!isConfirmedUser(data.session.user)){
    $("resend").hidden=false;
@@ -157,21 +166,23 @@ try{
 }finally{
  button.disabled=false;
  button.removeAttribute("aria-busy");
+ releaseCaptcha();
 }
 });
 $("resend").addEventListener("click",async()=>{
 const email=normalizeEmail(lastEmail||$("email").value);
 if(!isValidEmail(email)){setNotice("emailRequired","error");return;}
 lastEmail=email;
+const captcha=takeCaptcha();if(!captcha)return;
 const button=$("resend");
 button.disabled=true;
 try{
- const {error}=await supabase.auth.resend({type:"signup",email,options:{emailRedirectTo:new URL("/orders.html",location.origin).href}});
+ const {error}=await supabase.auth.resend({type:"signup",email,options:{captchaToken:captcha,emailRedirectTo:new URL("/orders.html",location.origin).href}});
  if(error)throw error;
  setNotice("resendSent","success");
 }catch(error){
  setNotice(authErrorKey(error),"error");
-}finally{button.disabled=false;}
+}finally{button.disabled=false;releaseCaptcha();}
 });
 $("signout").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error)setNotice(authErrorKey(error),"error");else{$("account-ready").hidden=true;$("auth-panel").hidden=false;mode(false);setNotice("messageDefault","info");}});
 function captureLegacyDestination(){
@@ -185,7 +196,7 @@ function captureLegacyDestination(){
  }
 }
 captureLegacyDestination();
-setLanguage(lang);mode(false);
+setLanguage(lang);mode(false);loadCaptcha();
 const redirectError=authRedirectErrorKey(location.search,location.hash);if(redirectError){setNotice(redirectError,"error");$("resend").hidden=true;}
 let recoveryMode=new URLSearchParams(location.search).get("recovery")==="1",factorId=null,enrolling=false;
 function strongPassword(p){return typeof p==="string"&&[...p].length>=12&&new TextEncoder().encode(p).length<=72;}
@@ -201,7 +212,7 @@ async function checkMfa(){
 }
 function action(id,fn,status="account-status"){const el=$(id);el.addEventListener(el.tagName==="FORM"?"submit":"click",async e=>{e.preventDefault();const controls=el.tagName==="FORM"?[...el.querySelectorAll("button")]:[el];if(controls.some(b=>b.disabled))return;controls.forEach(b=>b.disabled=true);try{await fn();}catch{$(status).textContent=text("failed");}finally{controls.forEach(b=>b.disabled=false);}});}
 function must(result){if(result.error)throw result.error;return result.data;}
-$("forgot-password").addEventListener("click",async()=>{const b=$("forgot-password"),email=normalizeEmail($("email").value);if(!isValidEmail(email)){setNotice("emailRequired","error");return;}b.disabled=true;try{const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:new URL("/account.html?recovery=1",location.origin).href});if(error&&error.status===429){setNotice("rateLimited","error");return;}setNotice("resetSent","success");}catch{setNotice("networkError","error");}finally{b.disabled=false;}});
+$("forgot-password").addEventListener("click",async()=>{const b=$("forgot-password"),email=normalizeEmail($("email").value);if(!isValidEmail(email)){setNotice("emailRequired","error");return;}const captcha=takeCaptcha();if(!captcha)return;b.disabled=true;try{const {error}=await supabase.auth.resetPasswordForEmail(email,{captchaToken:captcha,redirectTo:new URL("/account.html?recovery=1",location.origin).href});if(error&&error.status===429){setNotice("rateLimited","error");return;}setNotice("resetSent","success");}catch{setNotice("networkError","error");}finally{b.disabled=false;releaseCaptcha();}});
 action("reset-form",async()=>{const p=$("new-password").value;if(!strongPassword(p)){$("security-message").textContent=text("passwordRule");return;}if(!recoveryMode)throw Error("Not recovery");must(await supabase.auth.getUser());must(await supabase.auth.updateUser({password:p}));$("new-password").value="";must(await supabase.auth.signOut({scope:"global"}));location.replace("/account.html");},"security-message");
 action("security-exit",async()=>{must(await supabase.auth.signOut({scope:"local"}));location.replace("/account.html");},"security-message");
 action("mfa-form",async()=>{if(!factorId)throw Error("No factor");must(await supabase.auth.mfa.challengeAndVerify({factorId,code:$("mfa-code").value}));$("mfa-code").value="";$("mfa-secret").textContent="";if(enrolling){enrolling=false;location.replace("/account.html");}else if(recoveryMode){securityView("reset","newPassword");}else await continueTo(requestedNext());},"security-message");
