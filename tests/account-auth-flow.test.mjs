@@ -116,3 +116,13 @@ test("account page uses shared PKCE auth, validated registration, confirmation r
   assert.match(client, /detectSessionInUrl:\s*true/);
   assert.match(client, /persistSession:\s*true/);
 });
+
+
+test("protected pages verify user with Auth server and signup does not distinguish duplicate identities", async () => {
+  const guard = await readFile(new URL("../assets/veyrost-auth-guard.mjs", import.meta.url), "utf8");
+  const account = await readFile(new URL("../account.html", import.meta.url), "utf8");
+  assert.match(guard, /supabase\.auth\.getUser\(\)/);
+  assert.doesNotMatch(guard, /supabase\.auth\.getSession\(\)/);
+  assert.doesNotMatch(account, /identities\?\.length/);
+  assert.match(account, /registerMode&&key==="registrationNotice"/);
+});

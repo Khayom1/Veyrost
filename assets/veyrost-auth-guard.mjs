@@ -37,16 +37,15 @@ function consumeVerifiedDestination() {
 async function protectPage() {
   root.classList.add("veyrost-auth-pending");
   try {
-    const { data, error } = await supabase.auth.getSession();
-    const session = data?.session;
-    if (error || !isConfirmedUser(session?.user)) {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !isConfirmedUser(data?.user)) {
       goToAccount();
       return;
     }
     if (consumeVerifiedDestination()) return;
     root.classList.remove("veyrost-auth-pending");
     supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === "SIGNED_OUT" || (event === "USER_UPDATED" && !isConfirmedUser(nextSession?.user))) {
+      if (event === "SIGNED_OUT" || !isConfirmedUser(nextSession?.user)) {
         goToAccount();
       }
     });

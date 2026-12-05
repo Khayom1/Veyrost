@@ -128,7 +128,7 @@ try{
    continueTo(destination);
    return;
   }
-  setNotice(data.user?.identities?.length===0?"registrationNotice":"checkMail","success");
+  setNotice("checkMail","success");
   $("resend").hidden=false;
  }else{
   const {data,error}=await supabase.auth.signInWithPassword({email,password});
@@ -143,6 +143,11 @@ try{
  }
 }catch(error){
  const key=authErrorKey(error);
+ if(registerMode&&key==="registrationNotice"){
+  setNotice("checkMail","success");
+  $("resend").hidden=false;
+  return;
+ }
  if(key==="emailNotConfirmed"||key==="confirmationExpired"||registerMode)$("resend").hidden=false;
  setNotice(key,"error");
 }finally{
@@ -164,7 +169,7 @@ try{
  setNotice(authErrorKey(error),"error");
 }finally{button.disabled=false;}
 });
-$("signout").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error)setMessage(error.message,"error");else{$("account-ready").hidden=true;$("auth-panel").hidden=false;mode(false);setNotice("messageDefault","info");}});
+$("signout").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error)setNotice(authErrorKey(error),"error");else{$("account-ready").hidden=true;$("auth-panel").hidden=false;mode(false);setNotice("messageDefault","info");}});
 function captureLegacyDestination(){
  const params=new URLSearchParams(location.search);
  const legacy=params.get("next");
