@@ -38,9 +38,9 @@ try {
   await waitForServer(server);
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ deviceScaleFactor: 1 });
-  // Seed a test-only persisted Supabase session so the protected public routes
-  // render during the responsive audit. This token is synthetic and is never
-  // sent to Supabase as an authenticated request; only local layout is tested.
+  // Seed a test-only persisted session so protected routes render during the
+  // responsive audit. Its JWT is synthetic and cannot authenticate to Supabase.
+  // Intercept the REST API below so no test data or invalid token reaches production.
   await context.addInitScript(() => {
     try {
       const now = Math.floor(Date.now() / 1000);
@@ -76,6 +76,11 @@ try {
       localStorage.setItem("veyrost-orders-auth", JSON.stringify(session));
     } catch {}
   });
+  await context.route("https://ausqyjwouxfkbnzbyogf.supabase.co/rest/v1/**", route => route.fulfill({
+    status: 200,
+    headers: { "content-type": "application/json", "content-range": "0-0/0" },
+    body: "[]"
+  }));
   const page = await context.newPage();
   page.setDefaultNavigationTimeout(20000);
 
