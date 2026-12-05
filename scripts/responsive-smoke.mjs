@@ -54,9 +54,9 @@ try {
         session_id: "11111111-1111-4111-8111-111111111112"
       };
       const encoded = btoa(JSON.stringify(payload))
-        .replace(/\\+/g, "-")
-        .replace(/\\//g, "_")
-        .replace(/=+$/g, "");
+        .replaceAll("+", "-")
+        .replaceAll("/", "_")
+        .replaceAll("=", "");
       const session = {
         access_token: "eyJhbGciOiJub25lIn0." + encoded + ".responsive-smoke",
         token_type: "bearer",
