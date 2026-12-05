@@ -37,19 +37,22 @@ footer{border-top:1px solid var(--line);padding:20px 0;color:#7f8ca2;font-size:1
 <meta name="twitter:title" content="VEYROST AURA — Hand Control Lab">
 <meta name="twitter:description" content="VEYROST AURA hand-control prototype. Private, browser-local hand tracking.">
 <script>document.documentElement.classList.add("veyrost-auth-pending");</script><style>.veyrost-auth-pending body{visibility:hidden!important}</style><script type="module" src="assets/veyrost-auth-guard.mjs"></script>
+<link rel="stylesheet" href="assets/veyrost-corporate.css?v=20261205-unified-shell2">
 </head>
 <body>
-<header class="top wrap">
-<a class="brand" href="index.html" aria-label="VEYROST AURA"><span>VEYROST</span><small id="brand-subtitle">AURA / HAND CONTROL LAB</small></a>
-<div class="top-actions">
-<label class="sr-only" id="aura-language-label" for="aura-language">Language</label>
-<select id="aura-language" class="language-select" aria-label="Language">
-<option value="en">EN</option><option value="ru">RU</option><option value="tj">TJ</option>
-</select>
-<span id="aura-language-feedback" class="language-feedback" role="status" aria-live="polite"></span>
-<a class="back" id="back-link" href="index.html">← Main website</a>
-</div>
-</header>
+<header class="site-header aura-platform-header"><div class="header-inner">
+<button id="menu-toggle" class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="mobile-nav" aria-expanded="false"><span></span><span></span><span></span></button>
+<a class="brand" href="index.html" aria-label="VEYROST home"><span class="brand-mark"><img src="assets/veyrost-emblem.svg" alt="" width="34" height="34"></span><span class="brand-name">VEYROST<span class="brand-sub">ENGINEERING GROUP</span></span></a>
+<div class="header-actions"><div class="language-switch" role="group" aria-label="Interface language">
+<button id="language-menu-toggle" class="language-trigger" type="button" aria-label="Choose language" aria-haspopup="true" aria-expanded="false" aria-controls="language-menu"><span id="language-current">EN</span><svg class="language-chevron" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg></button>
+<div id="language-menu" class="language-menu" role="menu" aria-label="Select language" hidden>
+<button type="button" role="menuitem" data-lab-language="en" aria-pressed="true"><span>English</span><span class="language-code">EN</span></button>
+<button type="button" role="menuitem" data-lab-language="ru" aria-pressed="false"><span>Русский</span><span class="language-code">RU</span></button>
+<button type="button" role="menuitem" data-lab-language="tj" aria-pressed="false"><span>Тоҷикӣ</span><span class="language-code">TJ</span></button>
+</div></div><span id="aura-language-feedback" class="language-feedback" role="status" aria-live="polite"></span></div></div>
+<nav id="mobile-nav" class="mobile-nav" aria-label="Main navigation" aria-hidden="true">
+<a href="index.html" data-close-menu>Overview</a><a href="projects.html" data-close-menu>Projects</a><a href="orders.html" data-close-menu>Orders</a><a href="studio.html" data-close-menu>Workspace</a><a href="company.html" data-close-menu>Company</a><a href="research.html" data-close-menu>Research</a><a href="contact.html" data-close-menu>Contact</a><a href="account.html" data-close-menu>Account</a>
+</nav></header><div class="sr-only" aria-hidden="false"><label class="sr-only" id="aura-language-label" for="aura-language">Language</label><select id="aura-language" data-platform-language-select class="language-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="tj">TJ</option></select></div>
 <main class="wrap">
 <section class="hero">
 <div><div class="eyebrow" id="eyebrow">SPATIAL INPUT SYSTEM / PROTOTYPE 01</div><h1><span class="hero-title-first" id="hero-title-line-one">Control the interface.</span><br><span id="hero-title-line-two">Without touching it.</span></h1><p class="lead" id="hero-lead">AURA turns your front camera into a local hand-tracking input. Start the camera, hold one hand in view and test the gesture controls below.</p></div>
@@ -186,5 +189,7 @@ stopButton.addEventListener("click", () => {
   void controller.stop();
 });
 </script>
+<script type="module" src="assets/site-shell.mjs"></script>
+<script type="module" src="assets/lab-language-menu.mjs"></script>
 </body>
 </html>
