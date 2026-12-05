@@ -132,7 +132,7 @@ function setLang(l){lang=l;try{localStorage.setItem("veyrost-language",l);}catch
  if(lang==="ru"||lang==="tj")$("#orders").setAttribute("aria-label",lang==="ru"?"Ваши заявки":"Фармоишҳои шумо");
  render(lastOrders,lastEvents,staff);
 }
-$("[data-lang]").forEach(b=>b.addEventListener("click",()=>setLang(b.dataset.lang)));
+$$("[data-lang]").forEach(b=>b.addEventListener("click",()=>setLang(b.dataset.lang)));
 setLang(lang);
 function who(u){return u?.user_metadata?.full_name||u?.user_metadata?.name||u?.email?.split("@")[0]||"";}
 function authUI(session){
