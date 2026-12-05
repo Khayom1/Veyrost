@@ -12,7 +12,7 @@ export function isValidEmail(value) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(email);
 }
 
-export function validateAccountForm({ email, password, fullName = "", confirmPassword = "", mode = "login" } = {}) {
+export function validateAccountForm({ email, password, fullName = "", mode = "login" } = {}) {
   if (!isValidEmail(email)) return "emailRequired";
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
     return "passwordRequired";
@@ -20,7 +20,6 @@ export function validateAccountForm({ email, password, fullName = "", confirmPas
   if (mode === "register") {
     const name = typeof fullName === "string" ? fullName.trim() : "";
     if (name.length < 2 || name.length > 120) return "nameRequired";
-    if (password !== confirmPassword) return "passwordMismatch";
   }
   return "";
 }
@@ -39,6 +38,10 @@ export function safeNextPath(value, origin = "https://veyrost.is-a.dev") {
   } catch {
     return "/index.html";
   }
+}
+
+export function serializePendingDestination(value, now = Date.now(), origin = "https://veyrost.is-a.dev") {
+  return JSON.stringify({ path: safeNextPath(value, origin), createdAt: now });
 }
 
 export function getPendingDestination(rawValue, now = Date.now(), origin = "https://veyrost.is-a.dev") {
