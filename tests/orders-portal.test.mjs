@@ -64,7 +64,7 @@ test("language switching iterates every locale button using a collection selecto
   const setLang = moduleSource.match(/function setLang\(l\)\{([\s\S]*?)\n/);
   assert.ok(setLang, "setLang handler should exist");
   assert.match(setLang[0], /\$\$\("\[data-lang\]"\)\.forEach/);
-  assert.doesNotMatch(setLang[0], /\$\("\[data-lang\]"\)\.forEach/);
+  assert.doesNotMatch(setLang[0], /(?<!\$)\$\("\[data-lang\]"\)\.forEach/);
 });
 
 test("staff order review exposes customer brief/contact details and safe terminal-state updates", () => {
