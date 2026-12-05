@@ -84,3 +84,182 @@
     transition: none;
   }
 }
+
+/* Product-grade account form behavior */
+.account-password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.account-password-field input {
+  padding-right: 76px;
+}
+
+.account-password-toggle {
+  position: absolute;
+  right: 8px;
+  min-width: 54px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #82dce7;
+  font: 600 11px 'DM Sans', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.account-password-toggle:hover {
+  background: rgba(130, 220, 231, .09);
+  color: #c3f4f7;
+}
+
+.account-password-toggle:focus-visible {
+  outline: 2px solid #83e5ec;
+  outline-offset: 2px;
+}
+
+.account-message[hidden] {
+  display: none !important;
+}
+
+.account-page .account-shell {
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 440px);
+  gap: clamp(32px, 5vw, 72px);
+}
+
+.account-page .account-intro h1 {
+  max-width: 650px;
+  font-size: clamp(42px, 5.5vw, 64px);
+  line-height: 1.03;
+  letter-spacing: -.055em;
+}
+
+.account-page .account-points {
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.account-page .account-point {
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.account-page .account-point b {
+  flex-basis: 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+}
+
+.account-page .account-card {
+  padding: clamp(22px, 3vw, 30px);
+  border-color: rgba(255,255,255,.13);
+  border-radius: 16px;
+  background: #111824;
+  box-shadow: 0 20px 60px rgba(0,0,0,.24);
+  backdrop-filter: none;
+}
+
+.account-page .account-card h2 {
+  margin-top: 5px;
+  font-size: 27px;
+  letter-spacing: -.035em;
+}
+
+.account-page .account-muted {
+  margin-bottom: 22px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.account-page .account-tabs {
+  margin-bottom: 16px;
+}
+
+.account-page .account-submit {
+  min-height: 49px;
+  margin-top: 16px;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 12px;
+  letter-spacing: .01em;
+}
+
+.account-page .account-message {
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.account-page .account-social {
+  gap: 12px;
+  margin: 15px 0 18px;
+}
+
+.account-page .account-google {
+  min-height: 47px;
+  border-color: rgba(255,255,255,.12);
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  font-size: 12px;
+}
+
+.account-page .account-social-divider {
+  font-size: 9px;
+  letter-spacing: .1em;
+}
+
+.account-page .account-form label {
+  margin: 15px 0;
+  font-size: 12px;
+}
+
+.account-page .account-form label span {
+  margin-bottom: 8px;
+}
+
+.account-page .account-form input {
+  min-height: 48px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+@media (max-width: 820px) {
+  .account-page .account-shell {
+    display: block;
+    width: min(440px, calc(100% - 32px));
+    min-height: calc(100dvh - 140px);
+    padding: 26px 0 34px;
+  }
+
+  .account-page .account-intro {
+    display: none;
+  }
+
+  .account-page .account-card {
+    width: 100%;
+    padding: 22px;
+    border-radius: 15px;
+  }
+}
+
+@media (max-width: 460px) {
+  .account-page .account-shell {
+    width: calc(100% - 28px);
+    padding: 18px 0 26px;
+  }
+
+  .account-page .account-card {
+    padding: 19px 17px;
+  }
+
+  .account-page .account-card h2 {
+    font-size: 24px;
+  }
+
+  .account-page .account-tabs button {
+    min-height: 43px;
+  }
+}
