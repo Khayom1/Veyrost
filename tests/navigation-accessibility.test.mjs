@@ -27,3 +27,6 @@ test("one accessible back-to-top control and functional compact workspace prefer
 });
 
 test("published cards cannot inherit freeform pixel offsets across viewport changes",async()=>{const site=await readFile(new URL("../assets/veyrost-site.js",import.meta.url),"utf8");const css=await readFile(new URL("../assets/veyrost-corporate.css",import.meta.url),"utf8");assert.match(site,/else \{finishDrag\(\);clearButtonPhysics\(\);restorePositions\(\);\}/);assert.match(css,/html:not\(\.veyrost-layout-editing\) \[data-veyrost-layout-item\]\{translate:none!important/);});
+
+
+test("shared motion uses progressive enhancement and respects reduced motion",async()=>{const css=await readFile(new URL("../assets/veyrost-brand.css",import.meta.url),"utf8");assert.match(css,/@supports\(animation-timeline:view\(\)\)/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);assert.match(css,/html\.reduced-motion/);assert.match(css,/@keyframes vr-arrive\{from\{opacity:\.45\}to\{opacity:1\}\}/);assert.doesNotMatch(css,/@keyframes vr-arrive[^\n]*translate/);});

@@ -11,3 +11,31 @@ html.reduced-motion .brand-mark img{animation:none!important;transition:none!imp
 
 /* A descendant's forced visibility must never override the authentication loading gate. */
 html.veyrost-auth-pending body{opacity:0!important;pointer-events:none!important}
+
+/* VEYROST motion system: bounded, non-layout-changing effects.
+   Content remains readable without JavaScript or animation support. */
+:root{--vr-motion-fast:140ms;--vr-motion-standard:240ms;--vr-motion-ease:cubic-bezier(.2,.75,.25,1)}
+@keyframes vr-arrive{from{opacity:.45}to{opacity:1}}
+@keyframes vr-menu-arrive{from{opacity:.4}to{opacity:1}}
+@keyframes vr-emblem-arrive{from{filter:brightness(.75)}55%{filter:brightness(1.22)}to{filter:brightness(1)}}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.reduced-motion):not(.veyrost-auth-pending):not(.veyrost-layout-editing) :is(.page-hero,.hero-aside,.section-head){animation:vr-arrive 420ms var(--vr-motion-ease) both}
+ html:not(.reduced-motion):not(.veyrost-auth-pending) .site-header .brand-mark img{animation:vr-emblem-arrive 850ms ease-out}
+ html:not(.reduced-motion):not(.veyrost-auth-pending) .site-header .language-menu:not([hidden]),html:not(.reduced-motion):not(.veyrost-auth-pending) .vp-dialog[open]{animation:vr-menu-arrive 180ms var(--vr-motion-ease)}
+ html:not(.reduced-motion) :is(.button,.btn,.arrow-link,.vp-trigger,.account-submit){transition:background-color var(--vr-motion-fast),border-color var(--vr-motion-fast),box-shadow var(--vr-motion-fast),color var(--vr-motion-fast)}
+ html:not(.reduced-motion) :is(.card,.feature-panel,.workspace-module){transition:border-color var(--vr-motion-standard),box-shadow var(--vr-motion-standard)}
+ html:not(.reduced-motion) :is(.button,.btn,.vp-trigger,.account-submit):active{filter:brightness(.85)}
+ html:not(.reduced-motion) :is(input,textarea,select):focus-visible{transition:box-shadow var(--vr-motion-fast),border-color var(--vr-motion-fast)}
+ @media(hover:hover) and (pointer:fine){
+  html:not(.reduced-motion):not(.veyrost-layout-editing) :is(.card,.feature-panel,.workspace-module):hover{border-color:#8c9be080;box-shadow:0 8px 24px #0002}
+  html:not(.reduced-motion) :is(.button,.btn,.account-submit):hover{box-shadow:0 0 0 2px #8c9be040}
+ }
+ /* Scroll entry is progressive enhancement; no hidden content or translated cards. */
+ @supports(animation-timeline:view()){
+  html:not(.reduced-motion):not(.veyrost-auth-pending):not(.veyrost-layout-editing) :is(.card,.feature-panel,.workspace-module){animation:vr-arrive linear both;animation-timeline:view();animation-range:entry 0% entry 55%}
+ }
+}
+html.reduced-motion :is(.page-hero,.hero-aside,.section-head,.card,.feature-panel,.workspace-module,.brand-mark img,.language-menu,.vp-dialog){animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){
+ :is(.page-hero,.hero-aside,.section-head,.card,.feature-panel,.workspace-module,.brand-mark img,.language-menu,.vp-dialog){animation:none!important;transition:none!important}
+}
