@@ -72,7 +72,7 @@ try {
         }
         await page.waitForTimeout(35);
 
-        const layout = await page.evaluate(() => {
+        const layout = await evaluateResponsiveLayout(page, route, () => {
           const visible = (element) => {
             const style = getComputedStyle(element);
             const rect = element.getBoundingClientRect();
