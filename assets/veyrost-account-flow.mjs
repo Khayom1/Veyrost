@@ -63,6 +63,7 @@ export function authErrorKey(error) {
   const combined = code + " " + message;
 
   if (/email_not_confirmed|email not confirmed|email confirmation required/u.test(combined)) return "emailNotConfirmed";
+  if (/provider.*not enabled|unsupported provider|google.{0,30}(not configured|disabled)/u.test(combined)) return "googleUnavailable";
   if (/code_verifier_not_found|flow_state_not_found|pkce.{0,30}verifier|verifier.{0,30}(missing|not found)/u.test(combined)) return "confirmationSameBrowser";
   if (/otp_expired|otp_disabled|expired.{0,30}(link|token)|invalid.{0,30}(link|token)|link.{0,30}(expired|invalid)/u.test(combined)) return "confirmationExpired";
   if (/over_request_rate_limit|rate.?limit|too many requests|429/u.test(combined)) return "rateLimited";
