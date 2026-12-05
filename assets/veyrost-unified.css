@@ -1,4 +1,5 @@
 html.vyr-auth-pending body{visibility:hidden!important}
+html.vyr-auth-pending::before{content:"VEYROST · CHECKING ACCOUNT";position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#080a10;color:#8fa1b8;font:600 10px "DM Mono",monospace;letter-spacing:.16em}
 .vyr-global-header{position:sticky;top:0;z-index:12000;min-height:66px;border-bottom:1px solid #ffffff17;background:rgba(8,11,18,.94);backdrop-filter:blur(18px);color:#edf2fc;font-family:'DM Sans',system-ui,sans-serif}
 .vyr-global-header *{box-sizing:border-box}
 .vyr-global-inner{position:relative;display:flex;align-items:center;gap:12px;width:min(1460px,calc(100% - 32px));min-height:66px;margin:0 auto}
