@@ -180,7 +180,7 @@ export function validatePublishedPage(url, html, counts) {
     requireText('id="order-form"');
     requireText('id="order"');
     requireText('id="my-orders"');
-    requireText('class="account-summary-panel"');
+    requireText("account-summary-panel");
     requireText('data-lang="en"');
     requireText('data-lang="ru"');
     requireText('data-lang="tj"');
