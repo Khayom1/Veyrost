@@ -69,8 +69,12 @@ test("only confirmed Supabase users unlock the platform", () => {
 test("account page uses shared PKCE auth, validated registration, confirmation recovery and neutral signup messaging", async () => {
   const account = await readFile(new URL("../account.html", import.meta.url), "utf8");
   const client = await readFile(new URL("../assets/veyrost-auth-client.mjs", import.meta.url), "utf8");
+  const guard = await readFile(new URL("../assets/veyrost-auth-guard.mjs", import.meta.url), "utf8");
   assert.match(account, /veyrost-account-flow\.mjs/);
   assert.match(account, /validateAccountForm/);
+  assert.match(guard, /getPendingDestination/);
+  assert.match(guard, /isConfirmedUser/);
+  assert.match(guard, /safeNextPath/);
   assert.match(account, /data:\{full_name:name\}/);
   assert.match(account, /supabase\.auth\.signUp/);
   assert.match(account, /supabase\.auth\.signInWithPassword/);
