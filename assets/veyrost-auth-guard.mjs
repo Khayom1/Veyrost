@@ -1,17 +1,13 @@
 import { supabase } from "./veyrost-auth-client.mjs";
+import { AUTH_PENDING_NEXT_KEY, getPendingDestination, isConfirmedUser, safeNextPath } from "./veyrost-account-flow.mjs";
 
 const root = document.documentElement;
-const nextKey = "veyrost-auth-next";
+const nextKey = AUTH_PENDING_NEXT_KEY;
 const accountPath = "/account.html";
 const currentPath = () => location.pathname + location.search + location.hash;
 
 function safeNext(value) {
-  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/index.html";
-  try {
-    const target = new URL(value, location.origin);
-    if (target.origin !== location.origin || target.pathname === accountPath) return "/index.html";
-    return target.pathname + target.search + target.hash;
-  } catch { return "/index.html"; }
+  return safeNextPath(value, location.origin);
 }
 
 function goToAccount(reason = "") {
@@ -23,14 +19,14 @@ function goToAccount(reason = "") {
 
 function consumeVerifiedDestination() {
   if (!location.pathname.endsWith("/orders.html")) return false;
-  let value;
-  try { value = JSON.parse(localStorage.getItem(nextKey) || "null"); } catch { value = null; }
-  if (!value || typeof value.path !== "string" || !Number.isFinite(value.createdAt) || Date.now() - value.createdAt > 48 * 60 * 60 * 1000) {
+  let raw = null;
+  try { raw = localStorage.getItem(nextKey); } catch {}
+  const target = getPendingDestination(raw, Date.now(), location.origin);
+  if (!target) {
     try { localStorage.removeItem(nextKey); } catch {}
     return false;
   }
   try { localStorage.removeItem(nextKey); } catch {}
-  const target = safeNext(value.path);
   if (target !== currentPath()) {
     location.replace(target);
     return true;
@@ -43,14 +39,14 @@ async function protectPage() {
   try {
     const { data, error } = await supabase.auth.getSession();
     const session = data?.session;
-    if (error || !session?.user || !session.user.email_confirmed_at) {
+    if (error || !isConfirmedUser(session?.user)) {
       goToAccount(error ? "auth-unavailable" : "sign-in-required");
       return;
     }
     if (consumeVerifiedDestination()) return;
     root.classList.remove("veyrost-auth-pending");
     supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === "SIGNED_OUT" || (event === "USER_UPDATED" && !nextSession?.user?.email_confirmed_at)) {
+      if (event === "SIGNED_OUT" || (event === "USER_UPDATED" && !isConfirmedUser(nextSession?.user))) {
         goToAccount("session-ended");
       }
     });
