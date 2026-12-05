@@ -15,3 +15,13 @@ test("contact copy gives localized feedback without overwriting the button label
  assert.match(html,/status\.textContent=text\[success\?0:1\]/);
  assert.doesNotMatch(html,/btn\.textContent\s*=/);
 });
+
+test("one accessible back-to-top control and functional compact workspace preference",async()=>{
+ const home=await readFile(new URL("../index.html",import.meta.url),"utf8");
+ const site=await readFile(new URL("../assets/veyrost-site.js",import.meta.url),"utf8");
+ const css=await readFile(new URL("../assets/veyrost-corporate.css",import.meta.url),"utf8");
+ assert.doesNotMatch(home,/id="to-top"/);
+ assert.match(site,/btn\.tabIndex = show \? 0 : -1/);
+ assert.match(site,/classList\.toggle\("veyrost-compact",next\)/);
+ assert.match(css,/\.veyrost-compact \.workspace-grid/);
+});

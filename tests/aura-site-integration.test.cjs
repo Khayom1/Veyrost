@@ -187,7 +187,8 @@ test("Escape closes an open navigation and restores focus to its trigger", () =>
   assert.ok(site.includes("const closeMobileMenu=({restoreFocus=false}={})=>{"));
   assert.ok(site.includes('const wasOpen=Boolean(mobile?.classList.contains("open"));'));
   assert.ok(site.includes("if(restoreFocus&&wasOpen)menu?.focus();"));
-  assert.ok(site.includes('if(event.key==="Escape")closeMobileMenu({restoreFocus:true})'));
+  assert.match(site,/event.key==="Escape"&&languageMenu\?\.hidden!==false&&mobile\?\.classList\.contains\("open"\)/);
+  assert.match(site,/closeMobileMenu\(\{restoreFocus:true\}\)/);
 });
 
 test("project cards validate repository URLs before creating external links", () => {

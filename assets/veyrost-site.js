@@ -802,6 +802,7 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
 }
 
 // Settings switches are deliberately local preferences, not fake cloud controls.
+try{document.documentElement.classList.toggle("veyrost-compact",localStorage.getItem("veyrost-setting:compact-layout")==="true");}catch{}
 $$("[data-local-toggle]").forEach(button=>{
   const key="veyrost-setting:"+button.dataset.localToggle;
   let saved=null;
@@ -812,11 +813,13 @@ $$("[data-local-toggle]").forEach(button=>{
   }
   const value=saved===null?(systemReducedMotion||button.dataset.default==="true"):saved==="true";
   button.setAttribute("aria-checked",String(value));
+  if(button.dataset.localToggle==="compact-layout")document.documentElement.classList.toggle("veyrost-compact",value);
   button.addEventListener("click",()=>{
     const next=button.getAttribute("aria-checked")!=="true";
     button.setAttribute("aria-checked",String(next));
     let persisted=true;
     try{localStorage.setItem(key,String(next))}catch(_){persisted=false}
+    if(button.dataset.localToggle==="compact-layout")document.documentElement.classList.toggle("veyrost-compact",next);
     if(button.dataset.localToggle==="reduced-motion"){
       document.documentElement.classList.toggle("reduced-motion",next);
       document.documentElement.classList.toggle("veyrost-motion-full",!next);
@@ -829,12 +832,13 @@ $$("[data-local-toggle]").forEach(button=>{
 // Back-to-top button (site expander addition)
 (function() {
   const btn = document.createElement('button');
+  btn.type = 'button';
   btn.id = 'back-to-top';
   btn.setAttribute('aria-label', 'Back to top');
   btn.textContent = '↑';
   btn.style.cssText = `
     position: fixed;
-    bottom: 28px;
+    bottom: max(28px, env(safe-area-inset-bottom, 0px) + 12px);
     right: 28px;
     width: 46px;
     height: 46px;
@@ -853,18 +857,25 @@ $$("[data-local-toggle]").forEach(button=>{
     box-shadow: 0 4px 20px #00000040;
   `;
   document.body.appendChild(btn);
+  const label=()=>btn.setAttribute("aria-label",({en:"Back to top",ru:"Наверх",tj:"Ба боло"})[language]||"Back to top");
+  window.addEventListener("veyrost:languagechange",label);label();
 
   const toggle = () => {
     const show = window.scrollY > 380;
     btn.style.opacity = show ? '1' : '0';
     btn.style.pointerEvents = show ? 'auto' : 'none';
+    btn.tabIndex = show ? 0 : -1;
+    btn.setAttribute('aria-hidden', String(!show));
     btn.style.transform = show ? 'translateY(0)' : 'translateY(8px)';
   };
   window.addEventListener('scroll', toggle, { passive: true });
   toggle();
 
   btn.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const reduced=document.documentElement.classList.contains("reduced-motion");
+    window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
+    const heading=document.querySelector("main h1");
+    if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
   });
 
   btn.addEventListener('mouseenter', () => { btn.style.background = '#1a2030'; });

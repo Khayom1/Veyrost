@@ -987,3 +987,10 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
 .status-explanation{margin:12px 0 0;color:#aab7ca;font-size:11px;line-height:1.65}
 .order-progress.is-terminal{border-color:#ff9b9b44}.order-progress.is-terminal .status-explanation{color:#ffb8b8}
 @media(max-width:520px){.order-progress{padding:11px 7px}.progress-steps{gap:2px}.progress-steps li{font-size:8px}.progress-dot{width:22px;height:22px}.status-explanation{font-size:10px}}
+
+/* Local compact workspace preference; preserve touch target dimensions. */
+.veyrost-compact .studio-layout{gap:10px}
+.veyrost-compact .workspace-grid{gap:8px}
+.veyrost-compact .workspace-module{min-height:0;padding:14px}
+.veyrost-compact .studio-canvas{padding:12px;min-height:0}
+.veyrost-compact .studio-tool{gap:8px;padding-block:8px}
