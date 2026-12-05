@@ -67,7 +67,9 @@ test("staff order review exposes customer brief/contact details and safe termina
   assert.match(html, /\[o\.status,\.\.\.allowed\]/);
   assert.match(html, /\$\$\("\[data-i\]"\)\.forEach/);
   assert.match(html, /id="mobile-nav"/);
-  assert.match(html, /account-summary-panel/);\n  assert.doesNotMatch(html, /id="tab-up"/);\n  assert.doesNotMatch(html, /id="google"/);
+  assert.match(html, /account-summary-panel/);
+  assert.doesNotMatch(html, /id="tab-up"/);
+  assert.doesNotMatch(html, /id="google"/);
   assert.match(html, /assets\/site-shell\.mjs/);
   assert.match(html, /data-i="navOrders"/);
 });
