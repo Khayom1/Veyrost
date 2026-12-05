@@ -1,13 +1,15 @@
 -- Read-only acceptance check. Expected output: zero rows.
--- Scope: public-schema defaults for objects created by postgres only.
--- supabase_admin is intentionally excluded: the migration role cannot alter its
--- defaults without membership/authority, and managed schemas are out of scope.
+-- Scope: postgres-created public objects plus the global PUBLIC function default.
+-- The global PUBLIC check is required because PostgreSQL's built-in function
+-- EXECUTE default is inherited by every schema; a per-schema REVOKE cannot
+-- cancel that global grant.
+-- supabase_admin and managed-schema-specific defaults are intentionally excluded.
 with target_roles(role_oid, role_name) as (
   values
     (to_regrole('anon')::oid, 'anon'::text),
     (to_regrole('authenticated')::oid, 'authenticated'::text)
 ),
-exposed_defaults as (
+public_schema_api_defaults as (
   select
     d.defaclrole::regrole::text as creator_role,
     d.defaclobjtype as object_type,
@@ -20,7 +22,24 @@ exposed_defaults as (
   where d.defaclrole = 'postgres'::regrole
     and n.nspname = 'public'
     and d.defaclobjtype in ('S', 'f')
+),
+global_public_function_defaults as (
+  select
+    d.defaclrole::regrole::text as creator_role,
+    d.defaclobjtype as object_type,
+    'PUBLIC'::text as grantee,
+    acl.privilege_type
+  from pg_default_acl d
+  cross join lateral aclexplode(d.defaclacl) acl
+  where d.defaclrole = 'postgres'::regrole
+    and d.defaclnamespace = 0
+    and d.defaclobjtype = 'f'
+    and acl.grantee = 0
+    and acl.privilege_type = 'EXECUTE'
 )
 select creator_role, object_type, grantee, privilege_type
-from exposed_defaults
+from public_schema_api_defaults
+union all
+select creator_role, object_type, grantee, privilege_type
+from global_public_function_defaults
 order by object_type, grantee, privilege_type;
