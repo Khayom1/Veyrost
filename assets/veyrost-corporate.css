@@ -994,3 +994,10 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
 .veyrost-compact .workspace-module{min-height:0;padding:14px}
 .veyrost-compact .studio-canvas{padding:12px;min-height:0}
 .veyrost-compact .studio-tool{gap:8px;padding-block:8px}
+
+.site-header .language-switch .language-menu:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:4px!important;width:min(190px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important}
+.site-header .language-switch .language-menu :is(button,a){display:flex!important;justify-content:space-between!important;align-items:center!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:44px!important;height:auto!important;padding:9px 10px!important;margin:0!important;gap:8px!important;font:500 13px/1.25 system-ui,sans-serif!important;white-space:normal!important;text-align:start!important}
+.site-header .language-switch .language-menu .language-code{flex-shrink:0!important;font-size:10px!important}
+.site-header .language-switch .language-menu :is(button,a)>span:only-child{margin-inline:auto}
+.site-header .language-switch .language-trigger{width:auto!important;max-width:none!important;min-height:44px!important}
+.site-header .language-switch .language-menu[hidden]{display:none!important}

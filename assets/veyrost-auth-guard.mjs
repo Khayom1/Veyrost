@@ -10,7 +10,9 @@ function safeNext(value) {
   return safeNextPath(value, location.origin);
 }
 
+let redirecting=false;
 function goToAccount() {
+  if(redirecting)return;redirecting=true;
   try {
     localStorage.setItem(nextKey, serializePendingDestination(currentPath(), Date.now(), location.origin));
   } catch {}
@@ -62,7 +64,7 @@ async function protectPage() {
     if (consumeVerifiedDestination()) return;
     root.classList.remove("veyrost-auth-pending");
     supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === "SIGNED_OUT" || !isConfirmedUser(nextSession?.user)) {
+      if (event === "SIGNED_OUT" || (event === "USER_UPDATED" && nextSession?.user && !isConfirmedUser(nextSession.user))) {
         goToAccount();
       }
     });
