@@ -8,3 +8,6 @@
 @media(prefers-reduced-motion:reduce){.brand-mark img{animation:none!important;transition:none!important}}
 
 html.reduced-motion .brand-mark img{animation:none!important;transition:none!important;transform:none!important}
+
+/* A descendant's forced visibility must never override the authentication loading gate. */
+html.veyrost-auth-pending body{opacity:0!important;pointer-events:none!important}

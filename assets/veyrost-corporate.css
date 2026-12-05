@@ -938,7 +938,7 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
 
 
 /* Authentication gate and account-first entry flow */
-.veyrost-auth-pending body{visibility:hidden!important}
+.veyrost-auth-pending body{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
 .account-page{min-height:100vh;background:radial-gradient(ellipse at 15% 15%,#22345a44,transparent 34%),radial-gradient(ellipse at 85% 55%,#1d6b7130,transparent 35%),#080a10;color:#edf2fc}
 .account-header .header-inner{min-height:76px}
 .account-shell{width:min(1080px,calc(100% - 32px));min-height:calc(100vh - 150px);margin:auto;padding:64px 0;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:46px}
