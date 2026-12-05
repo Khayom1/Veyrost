@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { getDushanbeDate } from "../assets/order-date.mjs";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -79,4 +80,17 @@ test("order status transitions and event history are enforced in the database", 
   assert.match(migration, /invalid_order_status_transition/);
   assert.match(migration, /create trigger record_order_change/);
   assert.match(html, /from\("order_events"\)\.select/);
+});
+
+
+test("deadline minimum follows the Tajikistan calendar across the UTC date boundary", () => {
+  assert.equal(getDushanbeDate(new Date("2026-12-04T18:59:59.000Z")), "2026-12-04");
+  assert.equal(getDushanbeDate(new Date("2026-12-04T19:00:00.000Z")), "2026-12-05");
+  assert.equal(getDushanbeDate(new Date("2026-12-05T00:00:00.000Z")), "2026-12-05");
+});
+
+test("order portal uses the tested Dushanbe date helper for its deadline minimum", () => {
+  assert.match(html, /import \{ getDushanbeDate \} from "\.\/assets\/order-date\.mjs"/);
+  assert.match(html, /\$\("#deadline"\)\.min=getDushanbeDate\(\)/);
+  assert.doesNotMatch(html, /\$\("#deadline"\)\.min=new Date\(\)\.toISOString\(\)/);
 });
