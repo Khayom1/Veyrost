@@ -13,5 +13,5 @@ revoke all privileges on table public.order_staff, public.orders, public.order_e
   from anon;
 
 -- Explicitly document the high-impact capabilities this migration removes.
-revoke truncate, trigger, references on table public.order_staff, public.orders, public.order_events
+revoke truncate, trigger, references, maintain on table public.order_staff, public.orders, public.order_events
   from anon, authenticated;
