@@ -17,7 +17,7 @@ function safeNext(value) {
   try { const parsed = new URL(value, location.origin); return parsed.origin === location.origin ? parsed.pathname + parsed.search + parsed.hash : "/index.html"; }
   catch { return "/index.html"; }
 }
-const explicitRouteLanguage = /-(ru|tg)\\.html$/i.test(path) ? path.match(/-(ru|tg)\\.html$/i)[1].toLowerCase() : "";
+const explicitRouteLanguage = path.endsWith("-ru.html") ? "ru" : path.endsWith("-tg.html") ? "tj" : "";
 let language = "en";
 try {
   const saved = localStorage.getItem("veyrost-language");
@@ -43,7 +43,7 @@ function buildShell(session) {
     for (const selector of selectors) {
       legacyHeader.querySelectorAll(selector).forEach(node => legacyControls.appendChild(node));
     }
-    if (legacyHeader.querySelector("#aura-toggle,#layout-toggle,#menuLock,#settingsLock,#spatial-diagnostics-toggle,#simulation-toggle,#reset-layout,#service-simulation,#exit-3d,#back-link")) {
+    if (legacyHeader.querySelector("#aura-toggle,#layout-toggle,#menuLock,#settingsLock,#spatial-diagnostics-toggle,#simulation-toggle,#reset-layout,#service-simulation,#exit-3d,#back-link") || legacyHeader.querySelector('a[href="../spatial.html"],a[href="../index.html"]')) {
       const existing = document.createElement("div");
       existing.className = "vyr-global-action-slot";
       existing.setAttribute("aria-label","Page tools");
@@ -187,7 +187,7 @@ function buildShell(session) {
     applyNativeLanguage(next);
   }));
   const initialVariant=legacyVariant(language);
-  if(initialVariant && !/(?:^|\\/)(?:account|index|orders)\\.html$/i.test(path)){
+  if(initialVariant && path !== "/account.html" && path !== "/index.html" && path !== "/orders.html"){
     const target=initialVariant.getAttribute("href");
     if(target){
       const destination=new URL(target,location.href);
