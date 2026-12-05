@@ -1,4 +1,4 @@
-import { supabase } from "./veyrost-auth-client.mjs";
+let supabase;
 import { AUTH_PENDING_NEXT_KEY, getPendingDestination, isConfirmedUser, safeNextPath, serializePendingDestination } from "./veyrost-account-flow.mjs";
 
 const root = document.documentElement;
@@ -34,15 +34,30 @@ function consumeVerifiedDestination() {
   return false;
 }
 
+function showUnavailable() {
+  const copy={en:["Sign-in service is unavailable","Your private data remains protected. Retry the connection or open your account.","Retry","Account"],ru:["Сервис входа недоступен","Ваши данные защищены. Повторите подключение или откройте аккаунт.","Повторить","Аккаунт"],tg:["Хизматрасонии воридшавӣ дастнорас аст","Маълумоти хусусии шумо муҳофизат шудааст. Дубора кӯшиш кунед ё ҳисобро кушоед.","Дубора","Ҳисоб"]};
+  const t=copy[root.lang==="tj"?"tg":root.lang]||copy.en;
+  const panel=document.createElement("main"),heading=document.createElement("h1"),message=document.createElement("p"),retry=document.createElement("button"),account=document.createElement("a");
+  panel.style.cssText="max-width:36rem;margin:12vh auto;padding:24px;font:16px system-ui;line-height:1.6;overflow-wrap:anywhere";
+  heading.textContent=t[0];message.textContent=t[1];retry.textContent=t[2];retry.type="button";retry.addEventListener("click",()=>location.reload());account.href=accountPath;account.textContent=t[3];account.style.marginInlineStart="16px";panel.append(heading,message,retry,account);
+  document.body.replaceChildren(panel);root.classList.remove("veyrost-auth-pending");
+}
+function temporaryFailure(error){
+  const status=Number(error?.status);
+  return error?.name==="AuthRetryableFetchError"||status===0||status>=500||status===429;
+}
 async function protectPage() {
   root.classList.add("veyrost-auth-pending");
   try {
+    ({supabase}=await import("./veyrost-auth-client.mjs"));
     const { data, error } = await supabase.auth.getUser();
+    if (error && temporaryFailure(error)) { showUnavailable(); return; }
     if (error || !isConfirmedUser(data?.user)) {
       goToAccount();
       return;
     }
     const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assurance.error && temporaryFailure(assurance.error)) { showUnavailable(); return; }
     if (assurance.error || (assurance.data.nextLevel === "aal2" && assurance.data.currentLevel !== "aal2")) { goToAccount(); return; }
     if (consumeVerifiedDestination()) return;
     root.classList.remove("veyrost-auth-pending");
@@ -52,7 +67,7 @@ async function protectPage() {
       }
     });
   } catch {
-    goToAccount();
+    showUnavailable();
   }
 }
 
