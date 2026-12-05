@@ -1004,3 +1004,7 @@ html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
 
 /* Prevent legacy inline language tabs from shrinking the current dropdown trigger. */
 .site-header .language-switch .language-trigger{flex:0 0 auto!important;min-height:44px!important;white-space:nowrap!important}
+
+/* Published layouts must remain in flow; freeform movement is an editor-only preview. */
+html:not(.veyrost-layout-editing) [data-veyrost-layout-item]{translate:none!important;scale:none!important;clip-path:none!important}
+.split,.card-grid{min-width:0}.split>*,.card-grid>*{min-width:0;overflow-wrap:anywhere}

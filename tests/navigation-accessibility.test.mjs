@@ -25,3 +25,5 @@ test("one accessible back-to-top control and functional compact workspace prefer
  assert.match(site,/classList\.toggle\("veyrost-compact",next\)/);
  assert.match(css,/\.veyrost-compact \.workspace-grid/);
 });
+
+test("published cards cannot inherit freeform pixel offsets across viewport changes",async()=>{const site=await readFile(new URL("../assets/veyrost-site.js",import.meta.url),"utf8");const css=await readFile(new URL("../assets/veyrost-corporate.css",import.meta.url),"utf8");assert.match(site,/else \{finishDrag\(\);clearButtonPhysics\(\);restorePositions\(\);\}/);assert.match(css,/html:not\(\.veyrost-layout-editing\) \[data-veyrost-layout-item\]\{translate:none!important/);});

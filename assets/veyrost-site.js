@@ -219,20 +219,10 @@ function registerMovable(){
 }
 function restorePositions(){
   registerMovable();
-  let positions;
-  try{positions=readLayout(window.localStorage)}catch(_){positions=Object.create(null)}
-  movable().forEach(el=>{
-    // The primary Menu control belongs to the header and must never inherit
-    // a stale user-saved drag offset from an earlier layout-edit session.
-    if(el===menu){
-      el.style.translate="0px 0px";
-      return;
-    }
-    const {x,y}=getLayoutOffset(positions,el.dataset.layoutId);
-    el.style.translate=x+"px "+y+"px";
-  });
-  // Persist the restored home position so the displaced coordinates are
-  // removed from this device's saved layout, not merely hidden for this load.
+  // Arbitrary pixel offsets are unsafe across viewport and content changes.
+  // Keep the published layout in normal document flow outside the editor.
+  if(document.documentElement.classList.contains("veyrost-layout-editing"))return;
+  movable().forEach(el=>{el.style.translate="0px 0px"});
   try{saveLayout(window.localStorage,movable())}catch(_){}
 }
 function savePositions({notify=true}={}){
@@ -602,7 +592,7 @@ function setEditMode(value){
   if(editHint)editHint.hidden=!editMode;
   
   if(editMode)initButtonPhysics();
-  else {finishDrag();clearButtonPhysics();}
+  else {finishDrag();clearButtonPhysics();restorePositions();}
 }
 // Header control activation is delegated in the capture phase below.
 window.addEventListener("veyrost:reset-layout",()=>{
@@ -680,7 +670,7 @@ restorePositions();
 const captureInitialMenuHome=()=>{if(!menuIsDetached())captureMenuHomePosition();};
 requestAnimationFrame(()=>requestAnimationFrame(captureInitialMenuHome));
 if(document.fonts?.ready)document.fonts.ready.then(captureInitialMenuHome).catch(()=>{});
-window.addEventListener("resize",()=>{if(!menuIsDetached())captureMenuHomePosition();},{passive:true});
+window.addEventListener("resize",()=>{if(!editMode)restorePositions();if(!menuIsDetached())captureMenuHomePosition();},{passive:true});
 // MENU lives in a sticky header: refresh its true home coordinates after page scrolling,
 // so a first locked tap followed by scrolling cannot leave the wall opening off-screen.
 window.addEventListener("scroll",()=>{if(!menuIsDetached())captureMenuHomePosition();},{passive:true});
