@@ -48,6 +48,8 @@ function syncLanguageButtons() {
   for (const button of languageButtons) {
     button.setAttribute("aria-pressed", String(button.dataset.serviceLanguage === language));
   }
+  const current = document.querySelector("#language-current");
+  if (current) current.textContent = language.toUpperCase();
 }
 document.documentElement.lang = language === "tj" ? "tg" : language;
 document.documentElement.dataset.language = language;

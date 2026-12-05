@@ -1,4 +1,4 @@
-const select=document.querySelector("[data-platform-language-select]");
+const select=document.querySelector("[data-platform-language-select]")||document.querySelector("#aura-language")||document.querySelector("#spatial-language");
 const buttons=[...document.querySelectorAll("[data-lab-language]")];
 const current=document.querySelector("#language-current");
 const menu=document.querySelector("#language-menu");
