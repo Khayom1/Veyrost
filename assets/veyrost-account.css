@@ -1,0 +1,86 @@
+/* Account page interaction fixes and social authentication. */
+.account-page [hidden] {
+  display: none !important;
+}
+
+.account-social {
+  display: grid;
+  gap: 12px;
+  margin: 17px 0 19px;
+}
+
+.account-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, .19);
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #172033;
+  font: 700 12px 'DM Sans', system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease, opacity .16s ease;
+}
+
+.account-google:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+
+.account-google:focus-visible {
+  outline: 2px solid #83e5ec;
+  outline-offset: 3px;
+}
+
+.account-google:disabled {
+  opacity: .62;
+  cursor: wait;
+  transform: none;
+}
+
+.account-google svg {
+  display: block;
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+}
+
+.account-social-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #8290a5;
+  font: 700 9px 'DM Mono', monospace;
+  letter-spacing: .12em;
+  text-align: center;
+}
+
+.account-social-divider::before,
+.account-social-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1 1 auto;
+  background: rgba(255, 255, 255, .12);
+}
+
+.account-google-note {
+  margin: -5px 0 0;
+  color: #8492a6;
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.account-google-note[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-google {
+    transition: none;
+  }
+}
