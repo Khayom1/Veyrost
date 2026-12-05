@@ -38,6 +38,44 @@ try {
   await waitForServer(server);
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ deviceScaleFactor: 1 });
+  // Seed a test-only persisted Supabase session so the protected public routes
+  // render during the responsive audit. This token is synthetic and is never
+  // sent to Supabase as an authenticated request; only local layout is tested.
+  await context.addInitScript(() => {
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      const payload = {
+        sub: "11111111-1111-4111-8111-111111111111",
+        aud: "authenticated",
+        role: "authenticated",
+        email: "responsive-smoke@example.invalid",
+        iat: now,
+        exp: now + 86400,
+        session_id: "11111111-1111-4111-8111-111111111112"
+      };
+      const encoded = btoa(JSON.stringify(payload))
+        .replace(/\\+/g, "-")
+        .replace(/\\//g, "_")
+        .replace(/=+$/g, "");
+      const session = {
+        access_token: "eyJhbGciOiJub25lIn0." + encoded + ".responsive-smoke",
+        token_type: "bearer",
+        expires_in: 86400,
+        expires_at: now + 86400,
+        refresh_token: "responsive-smoke-refresh",
+        user: {
+          id: payload.sub,
+          aud: "authenticated",
+          role: "authenticated",
+          email: payload.email,
+          app_metadata: { provider: "email", providers: ["email"] },
+          user_metadata: { full_name: "Responsive Smoke Test" },
+          created_at: new Date().toISOString()
+        }
+      };
+      localStorage.setItem("veyrost-orders-auth", JSON.stringify(session));
+    } catch {}
+  });
   const page = await context.newPage();
   page.setDefaultNavigationTimeout(20000);
 
