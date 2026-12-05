@@ -45,7 +45,7 @@ test("all three founder profile pages expose reciprocal EN/RU/TJ hreflang links"
 test("profile image and social preview use the native VEYROST SVG identity", () => {
   for (const file of PROFILES) {
     const html = read(file);
-    const imageTag = html.match(/<img\b[^>]*>/i);
+    const imageTag = html.match(/<div class="profile-image">[\s\S]*?<img\b[^>]*>/i);
     assert.ok(imageTag, file + " must include a profile image");
     assert.ok(imageTag[0].includes('src="' + AVATAR + '"'), file + " profile image source");
     assert.ok(html.includes('property="og:image"'), file + " Open Graph image");
@@ -87,20 +87,20 @@ test("sitemap publishes all three localized profiles with reciprocal language al
   }
 });
 
-test("profile language navigation exposes all locales and marks the current page", () => {
+test("profile language dropdown exposes all locales and marks the current page", () => {
   for (const file of PROFILES) {
     const html = read(file);
-    const navStart = html.indexOf('<nav class="language-nav"');
-    assert.notEqual(navStart, -1, file + " must expose visible language navigation");
-    const navEnd = html.indexOf("</nav>", navStart);
-    assert.ok(navEnd > navStart, file + " language navigation must close");
-    const nav = html.slice(navStart, navEnd + "</nav>".length);
-    const links = nav.match(/<a[^>]*>/g) || [];
+    const menuStart = html.indexOf('<div id="language-menu" class="language-menu"');
+    assert.notEqual(menuStart, -1, file + " must expose a language dropdown");
+    const menuEnd = html.indexOf("</div>", menuStart);
+    assert.ok(menuEnd > menuStart, file + " language dropdown must close");
+    const menu = html.slice(menuStart, menuEnd + "</div>".length);
+    const links = menu.match(/<a[^>]*>/g) || [];
     assert.equal(links.length, 3, file + " must expose exactly three locale links");
     for (const [language, route] of [["en","person.html"],["ru","person-ru.html"],["tg","person-tg.html"]]) {
-      assert.ok(links.some((tag) => tag.includes('href="' + route + '"') && tag.includes('lang="' + language + '"') && tag.includes('hreflang="' + language + '"')), file + " " + language + " navigation link");
+      assert.ok(links.some(tag => tag.includes('href="' + route + '"') && tag.includes('lang="' + language + '"') && tag.includes('hreflang="' + language + '"')), file + " " + language + " dropdown link");
     }
-    const current = links.filter((tag) => tag.includes('aria-current="page"'));
+    const current = links.filter(tag => tag.includes('aria-current="page"'));
     assert.equal(current.length, 1, file + " must mark exactly one current locale");
     assert.ok(current[0].includes('href="' + file + '"'), file + " current locale must match its URL");
   }
