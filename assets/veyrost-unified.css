@@ -1,0 +1,69 @@
+html.vyr-auth-pending body{visibility:hidden!important}
+html.vyr-auth-pending::before{content:"VEYROST · CHECKING ACCOUNT";position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#080a10;color:#8fa1b8;font:600 10px "DM Mono",monospace;letter-spacing:.16em}
+.vyr-global-header{position:sticky;top:0;z-index:12000;min-height:66px;border-bottom:1px solid #ffffff17;background:rgba(8,11,18,.94);backdrop-filter:blur(18px);color:#edf2fc;font-family:'DM Sans',system-ui,sans-serif}
+.vyr-global-header *{box-sizing:border-box}
+.vyr-global-inner{position:relative;display:flex;align-items:center;gap:12px;width:min(1460px,calc(100% - 32px));min-height:66px;margin:0 auto}
+.vyr-global-brand{display:inline-flex;align-items:center;gap:10px;min-width:0;color:#edf2fc;text-decoration:none;flex-shrink:0}
+.vyr-global-brand img{display:block;width:34px;height:34px;object-fit:contain}
+.vyr-global-brand strong{display:block;font:700 13px 'Space Grotesk',system-ui,sans-serif;letter-spacing:.16em}
+.vyr-global-brand small{display:block;margin-top:2px;color:#748095;font:8px 'DM Mono',monospace;letter-spacing:.17em}
+.vyr-global-menu-button,.vyr-global-language button,.vyr-global-account,.vyr-global-signout,.vyr-global-action-slot button,.vyr-global-action-slot a{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 11px;border:1px solid #ffffff20;border-radius:9px;background:#121a27;color:#dce5f3;font:700 10px 'DM Mono',monospace;letter-spacing:.035em;text-decoration:none;white-space:nowrap;cursor:pointer}
+.vyr-global-menu-button{margin-left:auto;min-width:40px;font-size:15px}
+.vyr-global-menu-button[aria-expanded=true],.vyr-global-account:hover,.vyr-global-signout:hover,.vyr-global-language button:hover{border-color:#72dce8aa;background:#172534}
+.vyr-global-language{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid #ffffff1b;border-radius:10px;background:#0c121c}
+.vyr-global-language button{min-width:36px;min-height:30px;padding:0 8px;border:0;background:transparent;color:#8794a8}
+.vyr-global-language button[aria-pressed=true]{background:#30354b;color:#fff}
+.vyr-global-menu-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:12001;display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:4px;width:min(440px,calc(100vw - 28px));padding:9px;border:1px solid #ffffff20;border-radius:14px;background:#101722;box-shadow:0 18px 50px #0008}
+.vyr-global-menu-panel[hidden]{display:none}
+.vyr-global-menu-panel a{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#aebbd0;font-size:12px;text-decoration:none}
+.vyr-global-menu-panel a:hover,.vyr-global-menu-panel a[aria-current=page],.vyr-global-menu-panel [data-vyr-menu-signout]:hover{background:#202b3c;color:#fff}
+.vyr-global-menu-panel [data-vyr-menu-account],.vyr-global-menu-panel [data-vyr-menu-signout]{display:none}
+.vyr-global-menu-panel [data-vyr-menu-signout]{width:100%;min-height:42px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#aebbd0;font:400 12px 'DM Sans',system-ui;text-align:left;cursor:pointer}
+.vyr-global-menu-panel [data-vyr-menu-signout][hidden]{display:none!important}
+.vyr-global-account{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.vyr-global-account span{overflow:hidden;text-overflow:ellipsis}
+.vyr-global-signout{background:transparent;color:#b2bdce}
+.vyr-global-action-slot{display:flex;align-items:center;gap:6px;min-width:0;max-width:36vw;overflow-x:auto;scrollbar-width:none}
+.vyr-global-action-slot::-webkit-scrollbar{display:none}
+.vyr-global-action-slot button,.vyr-global-action-slot a{min-width:36px;min-height:36px;padding:0 10px;font-size:9px;letter-spacing:.025em}
+.vyr-global-action-slot #aura-toggle{border-color:#65dff35c;color:#a6f1ff;background:#65dff30b}
+.vyr-global-action-slot #layout-toggle{border-color:#a88fff77;background:#a88fff16;color:#d5caff}
+.vyr-global-action-slot #service-simulation,.vyr-global-action-slot #exit-3d,.vyr-global-action-slot #back-link{color:#c7d4e7}
+.vyr-global-menu-panel a:focus-visible,.vyr-global-header button:focus-visible,.vyr-global-header a:focus-visible{outline:2px solid #68d9e8;outline-offset:3px}
+.vyr-legacy-header-hidden{display:none!important}
+.vyr-legacy-controls{display:none!important}
+.vyr-legacy-controls *{pointer-events:auto!important}
+.vyr-account-page{min-height:100vh;background:#080a10;color:#edf2fc}
+.vyr-account-wrap{width:min(1000px,calc(100% - 32px));margin:0 auto;padding:clamp(34px,7vh,72px) 0 70px}
+.vyr-account-heading{max-width:660px;margin:0 auto 25px;text-align:center}
+.vyr-account-eyebrow{margin:0 0 12px;color:#68d9e8;font:10px 'DM Mono',monospace;letter-spacing:.15em;text-transform:uppercase}
+.vyr-account-heading h1{margin:0;font:700 clamp(32px,6vw,52px)/1.02 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.06em}
+.vyr-account-heading p{margin:16px auto 0;max-width:600px;color:#9eabc0;font-size:13px;line-height:1.75}
+.vyr-account-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.75fr);gap:15px;align-items:start}
+.vyr-account-card{padding:clamp(18px,3vw,28px);border:1px solid #ffffff1c;border-radius:18px;background:linear-gradient(145deg,#151d2b,#0d131d);box-shadow:0 18px 55px #0003}
+.vyr-account-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:20px;border:1px solid #ffffff18;border-radius:10px;background:#080d15}
+.vyr-account-tabs button{min-height:38px;border:0;border-radius:7px;background:transparent;color:#91a0b4;font:600 11px 'DM Sans',system-ui;cursor:pointer}
+.vyr-account-tabs button[aria-selected=true]{background:#293348;color:#fff}
+.vyr-account-field{display:block;margin-top:14px;color:#bdc8d9;font-size:11px}
+.vyr-account-field span{display:block;margin-bottom:7px}
+.vyr-account-field input{width:100%;min-height:45px;padding:11px 12px;border:1px solid #ffffff22;border-radius:9px;outline:0;background:#090f18;color:#edf2fc;font:12px 'DM Sans',system-ui}
+.vyr-account-field input:focus{border-color:#68d9e8aa;box-shadow:0 0 0 3px #68d9e81a}
+.vyr-account-submit,.vyr-account-google,.vyr-account-secondary{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:44px;margin-top:18px;padding:0 15px;border:1px solid transparent;border-radius:9px;cursor:pointer;text-decoration:none;font:700 10px 'DM Mono',monospace;letter-spacing:.04em}
+.vyr-account-submit{background:linear-gradient(100deg,#71dce6,#8fa1ff);color:#071019}
+.vyr-account-google,.vyr-account-secondary{border-color:#ffffff22;background:#101722;color:#eaf0f8}
+.vyr-account-submit:disabled,.vyr-account-google:disabled{opacity:.55;cursor:wait}
+.vyr-account-divider{display:flex;align-items:center;gap:12px;margin-top:18px;color:#748095;font:9px 'DM Mono'}
+.vyr-account-divider:before,.vyr-account-divider:after{content:"";height:1px;flex:1;background:#ffffff20}
+.vyr-account-text-button{display:block;margin:12px 0 0 auto;padding:4px 0;border:0;background:none;color:#9de2e9;font:10px 'DM Sans',system-ui;cursor:pointer}
+.vyr-account-message{min-height:20px;margin-top:13px;color:#9ddfc4;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.vyr-account-message[data-kind=error]{color:#ff9c9c}.vyr-account-message[data-kind=info]{color:#a2ddea}
+.vyr-account-side h2{margin:0 0 12px;font:600 20px 'Space Grotesk',system-ui;letter-spacing:-.04em}
+.vyr-account-side p,.vyr-account-side li{color:#9ca9bd;font-size:11px;line-height:1.75}
+.vyr-account-side ul{padding-left:17px;margin:15px 0 0}
+.vyr-account-profile{display:grid;gap:12px}
+.vyr-account-profile strong{font-size:14px;overflow-wrap:anywhere}
+.vyr-account-profile a{color:#8ee1e8;font-size:11px}
+.vyr-account-profile[hidden],.vyr-account-form[hidden],.vyr-account-recovery[hidden]{display:none!important}
+@media(max-width:900px){.vyr-global-account,.vyr-global-signout{display:none}.vyr-global-menu-panel [data-vyr-menu-account]{display:flex}.vyr-global-menu-panel [data-vyr-menu-signout]:not([hidden]){display:flex}.vyr-global-inner{gap:8px;flex-wrap:wrap;align-content:center}.vyr-global-action-slot{position:relative;left:auto;right:auto;top:auto;flex:1 0 100%;max-width:none;min-height:38px;margin-top:0;padding:3px 0;background:rgba(8,11,18,.96);overflow-x:auto;flex-wrap:wrap}}
+@media(max-width:680px){.vyr-global-account,.vyr-global-signout{display:none}.vyr-global-menu-panel [data-vyr-menu-account]{display:flex}.vyr-global-menu-panel [data-vyr-menu-signout]:not([hidden]){display:flex}.vyr-global-inner{width:calc(100% - 22px);min-height:62px;gap:6px;flex-wrap:wrap;align-content:center}.vyr-global-header{min-height:62px}.vyr-global-brand img{width:30px;height:30px}.vyr-global-brand strong{font-size:11px}.vyr-global-brand small{font-size:7px}.vyr-global-menu-button{min-width:35px;min-height:35px;padding:0 8px}.vyr-global-language{gap:1px;padding:2px}.vyr-global-language button{min-width:29px;min-height:29px;padding:0 5px;font-size:9px}.vyr-global-account{max-width:94px;min-height:35px;padding:0 7px;font-size:9px}.vyr-global-signout{min-height:35px;padding:0 7px;font-size:9px}.vyr-global-action-slot{position:relative;left:auto;right:auto;top:auto;flex:1 0 100%;max-width:none;min-height:38px;margin-top:0;padding:3px 0;background:rgba(8,11,18,.96);overflow-x:auto;flex-wrap:wrap}.vyr-global-menu-panel{top:calc(100% + 8px);left:0;right:0;width:auto;grid-template-columns:repeat(2,minmax(0,1fr))}.vyr-global-menu-panel a{font-size:11px}.vyr-account-grid{grid-template-columns:1fr}.vyr-account-wrap{padding-top:34px}}
+@media(max-width:380px){.vyr-global-brand small{display:none}.vyr-global-brand strong{letter-spacing:.1em}.vyr-global-action-slot{gap:4px}.vyr-global-action-slot button,.vyr-global-action-slot a{padding:0 8px}}
