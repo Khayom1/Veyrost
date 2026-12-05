@@ -86,6 +86,8 @@ function buildShell(session) {
       <button class="vyr-global-signout" id="vyr-global-signout" type="button" hidden>Sign out</button>
       <div id="vyr-global-action-mount"></div>
       <nav class="vyr-global-menu-panel" id="vyr-global-menu-panel" aria-label="Main navigation" hidden>
+        <a href="/account.html" data-vyr-nav="account" data-vyr-menu-account>Account</a>
+        <button type="button" data-vyr-menu-signout hidden>Sign out</button>
         <a href="/index.html" data-vyr-nav="overview">Overview</a>
         <a href="/projects.html" data-vyr-nav="projects">Projects</a>
         <a href="/orders.html" data-vyr-nav="orders">Orders</a>
@@ -119,19 +121,23 @@ function buildShell(session) {
       header.querySelector("#vyr-global-menu").setAttribute("aria-expanded","false");
     }
   });
-  header.querySelector("#vyr-global-signout").addEventListener("click",async()=>{
-    const button=header.querySelector("#vyr-global-signout");
+  const menuSignOut=header.querySelector("[data-vyr-menu-signout]");
+  async function signOutFrom(button){
     button.disabled=true;
     const {error}=await supabase.auth.signOut({scope:"local"});
     if(error){button.disabled=false;button.textContent=error.message;}
     else location.replace("/account.html");
-  });
+  }
+  header.querySelector("#vyr-global-signout").addEventListener("click",event=>signOutFrom(event.currentTarget));
+  menuSignOut.addEventListener("click",event=>signOutFrom(event.currentTarget));
 
   const accountLabel=header.querySelector("#vyr-global-account-label");
   const signOut=header.querySelector("#vyr-global-signout");
   const updateAccount=nextSession=>{
     const user=nextSession?.user;
     signOut.hidden=!user;
+    menuSignOut.hidden=!user;
+    menuSignOut.textContent=STRINGS[language].signout;
     signOut.textContent=STRINGS[language].signout;
     accountLabel.textContent=user?.email || STRINGS[language].account;
     header.querySelector(".vyr-global-account").setAttribute("aria-label",user?.email ? "Account: "+user.email : STRINGS[language].signin);
@@ -150,6 +156,7 @@ function buildShell(session) {
     for(const link of header.querySelectorAll("[data-vyr-nav]"))link.textContent=STRINGS[next][link.dataset.vyrNav]||link.textContent;
     if(!session)accountLabel.textContent=STRINGS[next].account;
     signOut.textContent=STRINGS[next].signout;
+    menuSignOut.textContent=STRINGS[next].signout;
     header.querySelector("#vyr-global-menu").setAttribute("aria-label",STRINGS[next].menu);
     window.dispatchEvent(new CustomEvent("veyrost:languagechange",{detail:{language:next}}));
   };
