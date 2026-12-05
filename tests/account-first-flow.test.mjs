@@ -51,3 +51,6 @@ test("main navigation exposes the same Orders and Account destinations",()=>{
   assert.match(html,/href="account\.html"/i, path+" must link to Account");
  }
 });
+
+
+test("orders restores original English labels after switching locale and reflects verified account state",()=>{const html=read("orders.html");assert.match(html,/const englishContent=new Map/);assert.match(html,/n.textContent=lang==="en"\?original/);assert.match(html,/function authUI\(session\)\{user=session\?\.user\|\|null;accountCopy\(\)/);});

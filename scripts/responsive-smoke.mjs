@@ -158,6 +158,19 @@ try {
         });
 
         if (!layout.emblemValid) record("logo_decode", file, width, "Official emblem failed image decoding or is blank");
+        if (file==="orders.html" && width<=768) {
+          await page.locator("#language-menu-toggle").click();
+          const menu=await page.locator("#language-menu").evaluate(element=>{
+            const options=[...element.querySelectorAll("button,a")].map(node=>node.getBoundingClientRect());
+            const rect=element.getBoundingClientRect();
+            return !element.hidden&&rect.left>=0&&rect.right<=innerWidth+1&&options.length===3&&options.every((r,i)=>r.height>=44&&(!i||r.top>=options[i-1].bottom-1));
+          });
+          if(!menu)record("language_menu",file,width,"Language options overlap, are clipped or have undersized touch targets");
+          await page.locator('#language-menu [data-lang="tj"]').click();
+          await page.locator("#language-menu-toggle").click();
+          await page.locator('#language-menu [data-lang="en"]').click();
+          if(!(await page.locator('[data-i="heroTitle"]').textContent()).includes("START SOMETHING"))record("locale_restore",file,width,"English text did not restore");
+        }
         if (!/width\s*=\s*device-width/i.test(layout.viewport)) {
           record("viewport_meta", file, width, `Missing width=device-width (found: ${layout.viewport || "none"})`);
         }
