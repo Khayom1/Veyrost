@@ -75,6 +75,16 @@ test("staff order review exposes customer brief/contact details and safe termina
   assert.match(html, /data-i="navOrders"/);
 });
 
+test("staff order controls localize status and customer-message prompts in all supported languages", () => {
+  assert.ok(html.includes("<span>'+esc(lex[lang].status)+'</span>"));
+  assert.ok(html.includes('placeholder="'+esc(lex[lang].askPlaceholder)+'"'));
+  for (const value of [
+    'askPlaceholder:"Message the customer"',
+    'askPlaceholder:"Сообщение клиенту"',
+    'askPlaceholder:"Ба муштарӣ паём нависед"'
+  ]) assert.ok(html.includes(value), `missing staff prompt translation: ${value}`);
+});
+
 test("order status transitions and event history are enforced in the database", () => {
   assert.match(migration, /create or replace function veyrost_ops\.record_order_change/);
   assert.match(migration, /invalid_order_status_transition/);
