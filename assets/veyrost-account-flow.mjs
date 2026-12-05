@@ -89,3 +89,8 @@ export function authRedirectErrorKey(search = "", hash = "") {
     message: params.get("error_description") || ""
   });
 }
+
+// Only a positive runtime setting authorizes showing an OAuth provider.
+export function isOAuthProviderEnabled(settings, provider) {
+  return typeof provider === "string" && Object.hasOwn(settings?.external ?? {}, provider) && settings.external[provider] === true;
+}

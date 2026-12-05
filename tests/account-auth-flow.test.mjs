@@ -7,6 +7,7 @@ import {
   authRedirectErrorKey,
   getPendingDestination,
   isConfirmedUser,
+  isOAuthProviderEnabled,
   isValidEmail,
   normalizeEmail,
   safeNextPath,
@@ -129,3 +130,7 @@ test("protected pages verify user with Auth server and signup does not distingui
 
 
 test("mail transport, CAPTCHA and bare rate-limit errors remain actionable",()=>{assert.equal(authErrorKey({message:"Error sending confirmation email"}),"emailDeliveryFailed");assert.equal(authErrorKey({message:"captcha verification failed"}),"captchaRequired");assert.equal(authErrorKey({status:429}),"rateLimited")});
+
+
+test("OAuth is offered only when the runtime provider explicitly enables it",()=>{for(const x of [null,{}, {external:{google:false}},{external:{google:"true"}}])assert.equal(isOAuthProviderEnabled(x,"google"),false);assert.equal(isOAuthProviderEnabled({external:{google:true}},"google"),true)});
+test("Google starts hidden and checks runtime settings before redirecting",async()=>{const html=await readFile(new URL("../account.html",import.meta.url),"utf8");assert.match(html,/id="google-signin"[^>]*hidden disabled/);assert.match(html,/\/auth\/v1\/settings/);assert.match(html,/if\(!\(await refreshGoogleAvailability\(\)\)\)/)});
