@@ -30,11 +30,13 @@ Open the [VEYROST Supabase project](https://supabase.com/dashboard/project/ausqy
 5. Keep the legacy **Site URL** until the new deployment passes login and order tests, then set **Site URL** to `https://veyrost.com`.
 6. Authorize these exact **Redirect URLs**, keeping the legacy entries until retirement:
    - `https://veyrost.com/account.html`
+   - `https://veyrost.com/account.html?recovery=1`
    - `https://veyrost.com/orders.html`
    - `https://veyrost.is-a.dev/account.html`
+   - `https://veyrost.is-a.dev/account.html?recovery=1`
    - `https://veyrost.is-a.dev/orders.html`
 
-The account URL is used by Google OAuth. The orders URL is used after email confirmation. If additional application routes are introduced as auth callback destinations, add their exact URLs to this allow list before using them.
+The account page handles Google OAuth and email confirmations; password-reset emails include `?recovery=1`. Preserve the orders URLs as already configured for legacy compatibility. If additional application routes are introduced as auth callback destinations, add their exact URLs to this allow list before using them.
 
 ## 3. Expected user experience
 
