@@ -65,6 +65,7 @@ const ROUTES = Object.freeze([
   "assets/veyrost-auth-guard.mjs",
   "assets/veyrost-backend.js",
   "assets/veyrost-brand.css",
+  "assets/veyrost-portal-ui.css",
   "assets/veyrost-corporate.css",
   "assets/veyrost-ecosystem.svg",
   "assets/veyrost-emblem.png",

@@ -82,6 +82,8 @@ export async function checkPublicEdge(fetcher = fetch) {
     }],
 
     ["apex home", () => html("/")],
+    ["unified portal design stylesheet",async()=>{const r=await request(origin+"/assets/veyrost-portal-ui.css?v=20261206-unified1");assert.equal(r.status,200);assert.match(r.headers.get("content-type")||"",/text\/css/);assert.match(await r.text(),/VEYROST portal design system/)}],
+    ...["/","/projects","/services","/contact","/orders","/dashboard","/moderator","/research","/studio","/privacy","/press","/person","/projects/shahrvand"].map(path=>["unified design "+path,async()=>{const r=await request(origin+path);assert.equal(r.status,200);const b=await r.text();assert.match(b,/data-vr-ui-release="20261206-unified1"/);assert.match(b,/data-vr-ui="[^"]+"/)}]),
     ["official company newsroom", () => page("/company", body => {
       assert.match(body, /id="company-newsroom-style"/);
       for (const id of ["news","status","roadmap","about","media"]) assert.ok(body.includes('id="'+id+'"'), "company section "+id);
