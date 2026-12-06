@@ -8,6 +8,7 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(resolve(root, "orders.html"), "utf8");
 const migration = readFileSync(resolve(root, "supabase/migrations/20261204230000_create_customer_order_portal.sql"), "utf8");
+const hardening = readFileSync(resolve(root, "supabase/migrations/20261206041129_customer_portal_server_only_updates.sql"), "utf8");
 const moduleSource = html.match(/<script type="module">([\s\S]*?)<\/script>/i)?.[1] || "";
 
 test("order portal module has valid JavaScript module syntax", () => {
@@ -32,8 +33,8 @@ test("customer request captures required scope, contact, consent and idempotency
   }
   assert.match(html, /minlength="30"/);
   assert.match(html, /maxlength="5000"/);
-  assert.match(html, /privacy_consent_at:new Date\(\)\.toISOString\(\)/);
-  assert.match(html, /let lang="en",user=null,staff=false,lastOrders=\[\],lastEvents=\[\],pendingOrderKey=null/);
+  assert.match(html, /payload\.privacy_consent_at=new Date\(\)\.toISOString\(\)/);
+  assert.match(html, /let lang="en",user=null,lastOrders=\[\],lastEvents=\[\],pendingOrderKey=null/);
   assert.match(html, /pendingOrderKey=crypto\.randomUUID\(\)/);
   assert.match(html, /eq\("idempotency_key",pendingOrderKey\)/);
   assert.match(html, /from\("orders"\)\.insert/);
@@ -60,21 +61,25 @@ test("internal queue payload excludes customer contact and project-description P
   assert.doesNotMatch(enqueue, /new\.(customer_email|contact_value|description|customer_name|budget_min)/);
 });
 
-test("staff order review exposes customer brief/contact details and safe terminal-state updates", () => {
-  assert.match(html, /customer_email,preferred_contact,contact_value,project_title,description/);
-  assert.match(html, /class="staffcontact"/);
+test("customer tracking never exposes internal order references, contact records or staff controls", () => {
+  assert.doesNotMatch(moduleSource, /GPT-01|o\.order_number|o\.customer_email|o\.contact_value|data-save|from\("order_staff"\)|from\("orders"\)\.update/);
+  assert.match(moduleSource, /eq\("customer_id",owner\)/);
+  assert.match(html, /class="customer-updates"/);
   assert.match(html, /class="brief"/);
-  assert.match(html, /\[o\.status,\.\.\.allowed\]/);
-  assert.match(html, /const englishContent=new Map\(\$\$\("\[data-i\]"\)\.map/);
-  assert.match(html, /for\(const \[n,original\] of englishContent\)/);
+  assert.match(html, /aria-current="step"/);
+  assert.match(moduleSource, /!\$\("#consent"\)\.checked/);
   assert.match(html, /id="mobile-nav"/);
-  assert.match(html, /account-summary-panel/);
-  assert.doesNotMatch(html, /id="tab-up"/);
-  assert.doesNotMatch(html, /id="google"/);
   assert.match(html, /assets\/site-shell\.mjs/);
-  assert.match(html, /data-i="navOrders"/);
 });
-
+test("production grants and policies enforce server-only official updates and owner-only reads", () => {
+  assert.match(hardening, /alter policy "orders_read_customer_or_staff" on public\.orders using \(customer_id=\(select auth\.uid\(\)\)\)/);
+  assert.match(hardening, /alter policy "orders_staff_update" on public\.orders using \(false\) with check \(false\)/);
+  assert.match(hardening, /revoke all privileges on public\.orders, public\.order_events from public, anon, authenticated/);
+  assert.doesNotMatch(hardening, /grant update/i);
+  const orderRead = hardening.match(/grant select \(([^)]+)\) on public\.orders to authenticated/)[1];
+  for (const forbidden of ["order_number","customer_email","customer_name","contact_value","assigned_agent","work_item_id","customer_message"]) assert.ok(!orderRead.split(",").includes(forbidden));
+  assert.match(hardening, /grant insert \(customer_name,preferred_contact,contact_value,/);
+});
 test("order status transitions and event history are enforced in the database", () => {
   assert.match(migration, /create or replace function veyrost_ops\.record_order_change/);
   assert.match(migration, /invalid_order_status_transition/);
