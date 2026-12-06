@@ -1,10 +1,15 @@
-name: VEYROST new-domain public smoke
+name: VEYROST production public smoke
 
 on:
   push:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      include_legacy:
+        description: Include temporary legacy-host compatibility checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   verify-public-edge:
     if: ${{ github.ref == 'refs/heads/main' }}
-    name: Verify new public domain and transitional routes
+    name: Verify canonical production domain
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -30,4 +35,11 @@ jobs:
         with:
           node-version: 22
       - name: Run bounded public-only HTTPS checks
-        run: node scripts/new-domain-smoke.mjs
+        env:
+          INCLUDE_LEGACY: ${{ inputs.include_legacy || false }}
+        run: |
+          if [ "$INCLUDE_LEGACY" = true ]; then
+            node scripts/new-domain-smoke.mjs --include-legacy
+          else
+            node scripts/new-domain-smoke.mjs
+          fi

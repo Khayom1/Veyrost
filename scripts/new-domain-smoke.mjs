@@ -10,7 +10,7 @@ const timeoutMs = 10_000;
 const robotsMeta = /<meta\b(?=[^>]*\bname=["'](?:robots|googlebot)["'])(?=[^>]*\bcontent=["'][^"']*\bnoindex\b)[^>]*>/i;
 const canonicalTag = /<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>/gi;
 
-export async function checkPublicEdge(fetcher = fetch) {
+export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false } = {}) {
   const request = (url) => fetcher(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
   const page = async (path, inspect) => {
     const response = await request(origin + path);
@@ -73,6 +73,16 @@ export async function checkPublicEdge(fetcher = fetch) {
       [slug + " primary CORS", () => preflight(slug, origin, true)],
       [slug + " rejects unrelated origin", () => preflight(slug, "https://example.invalid", false)]
     ]),
+    ["anonymous VRC access is denied", async () => {
+      const client = await request(origin + "/assets/veyrost-auth-client.mjs");
+      assert.equal(client.status, 200);
+      const key = (await client.text()).match(/SUPABASE_PUBLISHABLE_KEY\\s*=\\s*["'](sb_publishable_[A-Za-z0-9_-]+)["']/)?.[1];
+      assert.ok(key, "public key declaration missing");
+      const response = await apiRequest("/rest/v1/rpc/vrc_wallet", {
+        method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: "{}"
+      });
+      assert.ok([401,403].includes(response.status), "anonymous wallet RPC must be denied");
+    }],
     ["proxy requires authenticated request", async () => {
       const response = await apiRequest("/functions/v1/veyrost-proxy", {
         method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },
@@ -112,6 +122,7 @@ export async function checkPublicEdge(fetcher = fetch) {
       assert.equal(response.status, 200, "catalog must load on the primary origin");
       assert.match(await response.text(), /Add Cars/);
     }],
+    ...(includeLegacy ? [
     ["ADDCARS legacy navigation guard deployed", async () => {
       const response = await request("https://veyrost.is-a.dev/add-cars/");
       if (response.status === 308 || response.status === 301) {
@@ -128,6 +139,7 @@ export async function checkPublicEdge(fetcher = fetch) {
       assert.equal(response.status, 200);
       assert.match(await response.text(), /id="veyrost-legacy-migration"/, "legacy guard must be deployed");
     }]),
+    ] : []),
     ["ADDCARS legacy file alias", () => redirect(origin + "/add-cars/index.html?lang=tg", 308, origin + "/add-cars/?lang=tg")],
     ["projects", () => html("/projects")],
     ...["/services", "/services-ru", "/services-tg", "/contact", "/privacy", "/terms",
@@ -222,7 +234,7 @@ export async function checkPublicEdge(fetcher = fetch) {
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   for (let i = 1; i <= attempts; i++) {
-    const results = await checkPublicEdge();
+    const results = await checkPublicEdge(fetch, { includeLegacy: process.argv.includes("--include-legacy") });
     console.log("Public HTTPS checkpoint " + i + "/" + attempts);
     for (const check of results) console.log((check.error ? "FAIL " + check.name + ": " + check.error : "PASS " + check.name));
     if (results.every((check) => !check.error)) break;

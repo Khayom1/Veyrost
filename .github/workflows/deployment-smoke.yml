@@ -1,9 +1,6 @@
-name: VEYROST deployment smoke test
+name: VEYROST legacy compatibility (manual)
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -24,6 +21,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -33,7 +31,7 @@ jobs:
       - name: Test deployment verifier
         run: node --test tests/deployment-smoke.test.mjs
 
-      - name: Verify canonical live routes
+      - name: Verify transitional legacy deployment (until retirement)
         env:
           SITE_BASE_URL: https://veyrost.is-a.dev
           SITE_SMOKE_ATTEMPTS: 20
