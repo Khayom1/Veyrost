@@ -55,10 +55,14 @@ export async function checkPublicEdge(fetcher = fetch) {
     ["legacy orders guard", () => redirect(origin + "/orders.html?lang=tg", 302, legacy + "/orders.html?lang=tg", true)],
   ];
   const outcomes = await Promise.allSettled(checks.map(([, run]) => run()));
-  return outcomes.map((result, i) => ({
-    name: checks[i][0],
-    error: result.status === "rejected" ? String(result.reason?.message || result.reason) : null,
-  }));
+  return outcomes.map((result, i) => {
+    if (result.status === "fulfilled") return { name: checks[i][0], error: null };
+    const cause = result.reason?.cause;
+    const codes = [...new Set([cause?.code, ...(Array.isArray(cause?.errors) ? cause.errors.map((error) => error?.code) : [])])]
+      .filter((code) => typeof code === "string" && /^[A-Z_0-9-]+$/.test(code));
+    const detail = codes.length ? " [" + codes.join(", ") + "]" : "";
+    return { name: checks[i][0], error: String(result.reason?.message || result.reason) + detail };
+  });
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
