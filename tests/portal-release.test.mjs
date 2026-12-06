@@ -61,3 +61,24 @@ test("migration guard temporarily sends only transaction routes to the legacy or
   assert.equal(preview.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.equal(await preview.text(), "/orders.html");
 });
+
+test("activated portal serves four same-origin pages, canonicalizes aliases and forbids caching/indexing", async () => {
+  const env = { PORTAL_LAUNCH_MODE: "live", ASSETS: { async fetch(request) {
+    const path = new URL(request.url);
+    return new Response(path.pathname + path.search);
+  } } };
+  for (const route of ["account", "orders", "dashboard", "moderator"]) {
+    const suffix = "?lang=tg&next=%2Forders.html";
+    const canonical = await worker.fetch(new Request("https://veyrost.com/" + route + ".html" + suffix), env);
+    assert.equal(canonical.status, 200);
+    assert.match(canonical.headers.get("X-Robots-Tag"), /\bnoindex\b/);
+    assert.match(canonical.headers.get("Cache-Control"), /\bno-store\b/);
+    assert.equal(await canonical.text(), "/" + route + ".html" + suffix);
+    const alias = await worker.fetch(new Request("https://veyrost.com/" + route.toUpperCase() + "/" + suffix), env);
+    assert.equal(alias.status, 308);
+    assert.equal(alias.headers.get("Location"), "https://veyrost.com/" + route + ".html" + suffix);
+  }
+  const home = await worker.fetch(new Request("https://veyrost.com/"), env);
+  assert.equal(home.status, 200);
+  assert.equal(home.headers.get("X-Robots-Tag"), null);
+});

@@ -12,3 +12,7 @@ Provider reference: [Cloudflare Workers static assets](https://developers.cloudf
 ## Temporary production guard
 
 While new-origin Supabase, Google OAuth and Turnstile are not verified, the apex temporarily redirects account, orders, moderator and dashboard routes to the respective legacy `.html` path, preserving the query string. These redirects are explicitly temporary, uncached and marked noindex. The preview still serves the staged pages for controlled testing; the other public pages remain on the apex. Do not remove this guard until end-to-end new-host registration (including confirmation and recovery), Google OAuth, API calls, orders and moderator-role checks pass without creating or exposing live customer data. Then deploy and recheck the apex flows, keeping the legacy host available until signoff.
+
+### Transaction route switch
+
+The Worker leaves the four transaction pages on the legacy host unless its `PORTAL_LAUNCH_MODE` text binding is exactly `live`. Set the binding only in a reviewed Worker version after the signed-in apex tests, live email delivery and administrator MFA checks have passed. Keep the legacy host and its auth callbacks active. Verify the activated version with `node scripts/new-domain-smoke.mjs --launched`; until then, run the script without the flag. If any protected page or callback regresses, restore the previously verified guarded version. No data migration or account reset is required.

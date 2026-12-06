@@ -11,7 +11,7 @@ const timeoutMs = 10_000;
 const robotsMeta = /<meta\b(?=[^>]*\bname=["'](?:robots|googlebot)["'])(?=[^>]*\bcontent=["'][^"']*\bnoindex\b)[^>]*>/i;
 const canonicalTag = /<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>/gi;
 
-export async function checkPublicEdge(fetcher = fetch) {
+export async function checkPublicEdge(fetcher = fetch, { launched = false } = {}) {
   const request = (url) => fetcher(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
   const page = async (path, inspect) => {
     const response = await request(origin + path);
@@ -51,8 +51,19 @@ export async function checkPublicEdge(fetcher = fetch) {
       assert.equal(response.status, 404);
     }],
     ["www canonical redirect", () => redirect("https://www.veyrost.com/projects.html?lang=tg", 308, origin + "/projects.html?lang=tg")],
+    ...(launched ? [
+      ...["account", "orders", "dashboard", "moderator"].map((page) => [page + " same-origin", async () => {
+        const response = await request(origin + "/" + page + ".html");
+        assert.equal(response.status, 200, "portal page status");
+        assert.match(response.headers.get("x-robots-tag") ?? "", /\bnoindex\b/i);
+        assert.match(response.headers.get("cache-control") ?? "", /\bno-store\b/i);
+        assert.match(await response.text(), robotsMeta, "portal HTML must also be noindex");
+      }]),
+      ["portal alias", () => redirect(origin + "/account?lang=tg", 308, origin + "/account.html?lang=tg", true)],
+    ] : [
     ["legacy account guard", () => redirect(origin + "/account.html?next=%2Fprojects.html", 302, legacy + "/account.html?next=%2Fprojects.html", true)],
-    ["legacy orders guard", () => redirect(origin + "/orders.html?lang=tg", 302, legacy + "/orders.html?lang=tg", true)],
+    ["legacy orders guard", () => redirect(origin + "/orders.html?lang=tg", 302, legacy + "/orders.html?lang=tg", true)]
+    ]),
   ];
   const outcomes = await Promise.allSettled(checks.map(([, run]) => run()));
   return outcomes.map((result, i) => {
@@ -67,7 +78,7 @@ export async function checkPublicEdge(fetcher = fetch) {
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   for (let i = 1; i <= attempts; i++) {
-    const results = await checkPublicEdge();
+    const results = await checkPublicEdge(fetch, { launched: process.argv.includes("--launched") });
     console.log("Public HTTPS checkpoint " + i + "/" + attempts);
     for (const check of results) console.log((check.error ? "FAIL " + check.name + ": " + check.error : "PASS " + check.name));
     if (results.every((check) => !check.error)) break;
