@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
-const html=readFileSync(new URL("../add-cars/index.html",import.meta.url),"utf8");
+const html=readFileSync(new URL("../add-cars/demo.html",import.meta.url),"utf8");
 const js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 test("Add Cars inline JavaScript compiles and IDs are unique",()=>{
  assert.doesNotThrow(()=>new vm.Script(js));
@@ -20,4 +20,17 @@ test("catalog filters and sorting operate on real demo data",()=>{
  fields.max.value="";fields.sort.value="low";assert.equal(vm.runInContext("filtered()[0].price",ctx),79000);
  fields.sort.value="high";assert.equal(vm.runInContext("filtered()[0].price",ctx),259000);
  fields.city.value="Душанбе";assert.equal(vm.runInContext("filtered().length",ctx),2);
+});
+
+test("shared catalog frontend and permissions",()=>{
+ const page=readFileSync(new URL("../add-cars/index.html",import.meta.url),"utf8");
+ const sql=readFileSync(new URL("../supabase/migrations/20261206055304_add_cars_shared_catalog.sql",import.meta.url),"utf8");
+ assert.match(page,/supabase\.from\("add_cars_listings"\)/);
+ assert.match(page,/\.eq\("status","approved"\)/);
+ assert.match(page,/supabase\.rpc\("add_cars_moderation_decide"/);
+ assert.match(page,/function preparePhoto/);
+ assert.match(sql,/enable row level security/);
+ assert.match(sql,/status='approved' and not sold/);
+ assert.match(sql,/seller_id=\(select auth\.uid\(\)\)/);
+ assert.match(sql,/new\.status:='pending'/);
 });
