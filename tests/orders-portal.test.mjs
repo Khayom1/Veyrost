@@ -142,3 +142,17 @@ test("proactive coachmarks use contextual triggers and dismissible local state",
  assert.match(moduleSource,/showSmartTip\("replySent"/);
  assert.match(moduleSource,/showSmartTip\("tracking"/);
 });
+
+test("one active order, private questionnaires and moderator access are enforced",()=>{
+ const migration=readFileSync(resolve(root,"supabase/migrations/20261206052813_single_active_order_and_moderated_questionnaires.sql"),"utf8");
+ for(const term of ["orders_one_active_per_customer","order_active_exists","questionnaire_read_own","questionnaire_required","mark_questionnaire_answered","customer_id<>u","moderator_access_required","aal2","security invoker","questionnaire_already_created"])assert.ok(migration.includes(term),term);
+ for(const id of ["active-order-lock","service-showcase-cards","community-support"])assert.ok(html.includes('id="'+id+'"'),id);
+ assert.match(html,/account\.html\?next=%2Forders\.html%23order-form/);
+ assert.match(moduleSource,/function questionnaireMarkup/);
+ assert.match(moduleSource,/function syncIntakeAvailability/);
+ assert.match(moduleSource,/from\("order_questionnaires"\)\.select/);
+ assert.match(moduleSource,/JSON\.stringify\(answers\)/);
+ const moderator=readFileSync(resolve(root,"moderator.html"),"utf8");
+ assert.match(moderator,/supabase\.rpc\("moderator_order_queue"\)/);
+ assert.match(moderator,/supabase\.rpc\("moderator_review_order"/);
+});
