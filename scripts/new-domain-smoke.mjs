@@ -183,6 +183,12 @@ export async function checkPublicEdge(fetcher = fetch) {
     ["retired internal artwork exporter is not public",async()=>{
       const r=await request(origin+"/assets/veyrost-social-preview.html");assert.equal(r.status,404);
     }],
+    ["internal release sources are not publicly served", async () => {
+      for (const path of ["/hosting/PORTAL-MIGRATION.md", "/supabase/config.toml", "/scripts/portal-release.mjs", "/.git/config"]) {
+        const response = await request(origin + path);
+        assert.equal(response.status, 404, "internal source must not be served");
+      }
+    }],
     ["genuine 404", async () => {
       const response = await request(origin + "/missing-page-for-deployment-smoke");
       assert.equal(response.status, 404);

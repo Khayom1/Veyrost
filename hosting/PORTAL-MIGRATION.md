@@ -13,3 +13,9 @@ Every ordinary published HTML page on the legacy GitHub Pages hostname has a fix
 ## Browser security gate
 
 The sensitive account, orders, dashboard and moderator HTML responses use a restrictive CSP with SHA-256 hashes computed from trusted static inline scripts, an explicit network allowlist, disabled inline event attributes, and device permission restrictions. The general portal retains its baseline CSP until its lab and third-party dependencies are separately audited. Never calculate hashes from customer-supplied HTML. Static asset changes require the CSP browser test and public HTTPS checkpoint. A CSP is defense in depth, not a substitute for server authorization.
+
+## Private source cutover
+
+The production Worker is direct-uploaded with an explicit static asset binding and custom domains veyrost.com and www.veyrost.com. The production workers.dev hostname and public preview URLs must stay disabled. GitHub source control is not the production host. The public smoke checks deny internal source paths. CI checkouts should not persist credentials.
+
+Before changing GitHub visibility or disabling Pages, confirm provider Site URL and redirect allowlists, then exercise signup, resend, recovery, Google OAuth and existing callback compatibility using a dedicated test account. Record the verified production version and rollback target. Do not disable legacy Pages or change DNS until that gate passes. Change repository visibility in GitHub Settings using an authorized administrator; existing public copies are not made private retroactively. Review public documentation links and keep independently licensed open-source projects separate. Do not store deployment secrets in Git or public CI logs. Recheck primary HTTPS, Auth and VRC after the cutover.
