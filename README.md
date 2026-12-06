@@ -2,9 +2,13 @@
 
 **[VEYROST](https://veyrost.com/) is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, Android apps, Telegram bots and workflow automation. This repository is the source code for the studio’s website and client portal, not a standalone personal AI assistant.
 
+## Official company updates
+
+[Company & newsroom](https://veyrost.com/company) — dated announcements, documented product status, roadmap and official contact links. Update the dated news and roadmap sections in `company.html`, including the RU/TJ translations, and verify the production URL after publishing. Do not publish customer data, unverified metrics or promised release dates.
+
 ## Customer orders and project requests
 
-**[Place an order / start a project](https://veyrost.is-a.dev/orders.html)** — submit a project brief, create an account, track review status and receive updates. Scope, price and delivery terms are agreed after review; submission is not automatic acceptance.
+**[Place an order / start a project](https://veyrost.com/orders)** — submit a project brief, create an account, track review status and receive updates. Scope, price and delivery terms are agreed after review; submission is not automatic acceptance.
 
 
 <p align="center">
@@ -17,7 +21,7 @@
   <a href="https://github.com/Khayom1/Veyrost"><img src="https://img.shields.io/badge/Platform-VEYROST-171923?style=for-the-badge&logo=github" alt="VEYROST"></a>
   <a href="https://github.com/Khayom1/SkillGuard"><img src="https://img.shields.io/badge/AI%20Security-SkillGuard-8b7cf6?style=for-the-badge" alt="SkillGuard"></a>
   <a href="https://github.com/Khayom1/VEYROST-DEVKIT"><img src="https://img.shields.io/badge/Engineering-DEVKIT-46b9d4?style=for-the-badge" alt="VEYROST DEVKIT"></a>
-  <a href="https://veyrost.is-a.dev/request-help.html"><img src="https://img.shields.io/badge/Request-Open--Source%20Help-10b981?style=for-the-badge" alt="Request open-source help"></a>
+  <a href="https://veyrost.com/request-help"><img src="https://img.shields.io/badge/Request-Open--Source%20Help-10b981?style=for-the-badge" alt="Request open-source help"></a>
 </p>
 
 <p align="center">
@@ -32,7 +36,7 @@
 
 Have a concrete need? Submit a public request. Selected work is published as open source so everyone benefits.
 
-- **[Request form (English)](https://veyrost.is-a.dev/request-help.html)**
+- **[Request form (English)](https://veyrost.com/request-help)**
 - **[GitHub Help Request template](https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md)**
 - Russian / Tajik versions available on the site.
 
@@ -95,8 +99,8 @@ VEYROST is an independent, early-stage technology initiative. SkillGuard and VEY
 
 ## Interactive engineering experiences
 
-- **[3D Service Simulation](https://veyrost.is-a.dev/3d/)** — a separate 46-second 3D service sequence with two rigged technical robots, seven cable connections, a service vehicle, mobile quality controls, localized robot dialogue, always-visible captions and opt-in spatial sound effects. Device speech voices are optional; the experience remains usable without them. It is an experimental browser experience, not an Android-certified product.
-- **[Spatial Lab](https://veyrost.is-a.dev/spatial.html)** — the existing interactive 3D workspace with AURA hand interaction and protected navigation controls. It remains a separate route and is not replaced by the service simulation.
+- **[3D Service Simulation](https://veyrost.com/3d/)** — a separate 46-second 3D service sequence with two rigged technical robots, seven cable connections, a service vehicle, mobile quality controls, localized robot dialogue, always-visible captions and opt-in spatial sound effects. Device speech voices are optional; the experience remains usable without them. It is an experimental browser experience, not an Android-certified product.
+- **[Spatial Lab](https://veyrost.com/spatial)** — the existing interactive 3D workspace with AURA hand interaction and protected navigation controls. It remains a separate route and is not replaced by the service simulation.
 
 ## CI and release verification
 
@@ -115,7 +119,7 @@ VEYROST is an independent, early-stage technology initiative. SkillGuard and VEY
 - **Central repository:** https://github.com/Khayom1/Veyrost
 - **SkillGuard:** https://github.com/Khayom1/SkillGuard
 - **VEYROST-DEVKIT:** https://github.com/Khayom1/VEYROST-DEVKIT
-- **Request open-source help:** https://veyrost.is-a.dev/request-help.html
+- **Request open-source help:** https://veyrost.com/request-help
 - **Founder:** https://github.com/Khayom1
 
 ## Founder

@@ -82,6 +82,13 @@ export async function checkPublicEdge(fetcher = fetch) {
     }],
 
     ["apex home", () => html("/")],
+    ["official company newsroom", () => page("/company", body => {
+      assert.match(body, /id="company-newsroom-style"/);
+      for (const id of ["news","status","roadmap","about","media"]) assert.ok(body.includes('id="'+id+'"'), "company section "+id);
+      assert.ok(body.includes('datetime="2026-12-06"'), "dated announcement");
+      assert.match(body, /https:\/\/veyrost\.com\/company/);
+      assert.doesNotMatch(body, /(?:href|src)="https:\/\/veyrost\.is-a\.dev/);
+    })],
     ["production account workspace and clean Auth module", async () => {
       const response = await request(origin + "/account");
       assert.equal(response.status, 200);
