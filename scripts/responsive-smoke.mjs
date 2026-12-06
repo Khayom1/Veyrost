@@ -45,7 +45,7 @@ try {
     const user={id:"00000000-0000-4000-8000-000000000001",email:"layout@example.invalid",email_confirmed_at:"2026-12-05T00:00:00Z",user_metadata:{}};
     const session={user};
     const query=()=>{const q={};for(const m of ["select","eq","in","order","limit","range"])q[m]=()=>q;q.maybeSingle=async()=>({data:null,error:null});q.then=(ok,fail)=>Promise.resolve({data:[],error:null}).then(ok,fail);return q};
-    export const supabase={auth:{getUser:async()=>({data:{user},error:null}),getSession:async()=>({data:{session},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"},error:null})},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:query};
+    export const supabase={auth:{getUser:async()=>({data:{user},error:null}),getSession:async()=>({data:{session},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"},error:null})},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:query,rpc:async()=>({data:null,error:{message:"Staff access required"}})};
   `}));
   await context.addInitScript(() => {
     // Each localized route must be tested directly, not redirected by an earlier
@@ -58,7 +58,7 @@ try {
 
   // Include translated articles and the separate 3D entry point.
   const pages = [];
-  for (const dir of ["", "posts", "3d"]) {
+  for (const dir of ["", "posts", "3d", "add-cars"]) {
     for (const entry of await readdir(resolve(ROOT, dir), { withFileTypes: true })) {
       if (entry.isFile() && entry.name.endsWith(".html") && !EXCLUDED_PAGES.has(entry.name)) pages.push(dir ? dir + "/" + entry.name : entry.name);
     }

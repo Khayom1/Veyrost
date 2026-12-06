@@ -112,7 +112,7 @@ test("account page uses shared PKCE auth, validated registration, confirmation r
   assert.match(styles, /\.account-intro\s*\{\s*display:\s*none/s);
   assert.match(account, /authRedirectErrorKey/);
   assert.match(account, /setNotice\(key,"error"\)/);
-  assert.match(account, /emailRedirectTo:new URL\("\/orders\.html",location\.origin\)\.href/);
+  assert.match(account, /emailRedirectTo:new URL\("\/account\.html",location\.origin\)\.href/);
   assert.match(client, /flowType:\s*"pkce"/);
   assert.match(client, /detectSessionInUrl:\s*true/);
   assert.match(client, /persistSession:\s*true/);

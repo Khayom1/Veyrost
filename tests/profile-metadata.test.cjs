@@ -67,7 +67,8 @@ test("ProfilePage structured data agrees with canonical URLs and organization id
     assert.equal(data.inLanguage, LANGUAGES[file]);
     assert.equal(data.mainEntity["@id"], ORIGIN + "/person.html#person");
     assert.equal(data.mainEntity.name, "Khayom Abdurahmonov");
-    assert.equal(data.mainEntity.image, AVATAR);
+    assert.notEqual(data.mainEntity.image, AVATAR, "Organization emblem must not be presented as a personal portrait");
+    assert.equal(data.mainEntity.image, undefined, "No personal portrait is published");
     assert.ok(data.mainEntity.sameAs.includes("https://github.com/Khayom1"));
     assert.equal(data.mainEntity.worksFor.url, ORIGIN + "/");
   }

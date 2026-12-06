@@ -62,7 +62,7 @@ test("main navigation exposes the same Orders and Account destinations",()=>{
 });
 
 
-test("orders restores original English labels after switching locale and reflects verified account state",()=>{const html=read("orders.html");assert.match(html,/const englishContent=new Map/);assert.match(html,/n.textContent=lang==="en"\?original/);assert.match(html,/function authUI\(session\)\{user=session\?\.user\|\|null;accountCopy\(\)/);});
+test("orders restores original English labels after switching locale and reflects verified account state",()=>{const html=read("orders.html");assert.match(html,/const englishContent=new Map/);assert.match(html,/n.textContent=lang==="en"\?original/);assert.match(html,/function authUI\(session\)\{const next=session\?\.user\|\|null;if\(user\?\.id!==next\?\.id\)/);assert.match(html,/user=next;accountCopy\(\)/);assert.match(html,/lastOrders=\[\];lastEvents=\[\];lastReplies=\[\]/);});
 
 
 test("auth loading gate hides even descendants with forced visibility",()=>{const css=read("assets/veyrost-brand.css");assert.match(css,/html\.veyrost-auth-pending body\{opacity:0!important;pointer-events:none!important\}/);});
