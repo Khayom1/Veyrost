@@ -1,0 +1,33 @@
+name: VEYROST new-domain public smoke
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: new-domain-public-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-public-edge:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    name: Verify new public domain and transitional routes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the source revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Run bounded public-only HTTPS checks
+        run: node scripts/new-domain-smoke.mjs
