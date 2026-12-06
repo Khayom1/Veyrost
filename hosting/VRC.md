@@ -1,0 +1,7 @@
+# VEYROST Coin (VRC)
+
+VRC is an internal, nontransferable, free request allowance. No monetary value, purchase, cash-out, exchange, blockchain, or investment feature. Confirmed accounts receive a 100-credit monthly allowance plus 20 one-time welcome credits, including existing accounts. Monthly allowance refills to 100 at the next calendar month in Asia/Dushanbe on first use; unused monthly credits expire. Bonus credits persist. New project requests cost 20 credits; existing orders, replies, tracking and account access remain free. A rejected request refunds bonus credits and current-period monthly credits once; expired monthly credits do not carry forward. Actual project pricing remains a separate agreement.
+
+Tasks: profile completion +10 once, first completed project +20 once, verified automatically. Social links are optional, not rewarded; no verification by screenshot or self-attestation and no requirement to disclose third-party credentials. The wallet is private and server-managed; order debit and order creation share one database transaction. No public balance-changing endpoint. Existing single-active-order and spam protections remain unchanged.
+
+Rollout: apply the migration only after review of the actual orders schema, deploy the wallet UI, verify the role grants, account ownership, order debit/refund, monthly refill, duplicate handling and accessibility. No production data should be removed. To suspend charging if needed, disable only the VRC charge trigger via an authorized migration while preserving all ledgers.
