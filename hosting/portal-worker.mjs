@@ -13,6 +13,16 @@ export default {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     }
     const preview = url.hostname !== productionHost;
+    // Temporary migration guard: keep live transactions on the proven legacy origin.
+    const legacyRoute = url.pathname.match(/^\/(account|orders|moderator|dashboard)(?:\.html)?\/?$/i);
+    if (!preview && legacyRoute) {
+      const legacy = new URL("/" + legacyRoute[1].toLowerCase() + ".html", "https://veyrost.is-a.dev");
+      legacy.search = url.search;
+      return new Response(null, {
+        status: 302,
+        headers: { Location: legacy.href, "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }
+      });
+    }
     const assetPath = indexRoutes.get(url.pathname);
     if (assetPath) url.pathname = assetPath;
     const asset = await env.ASSETS.fetch(new Request(url, request));

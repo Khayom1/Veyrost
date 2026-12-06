@@ -8,3 +8,7 @@ This is the full first-party static portal release, not the migration bridge or 
 4. Check production with `SITE_BASE_URL=https://veyrost.com node scripts/deployment-smoke.mjs` and compare legacy checks. Verify valid HTTPS, canonical page and sitemap URLs, private-page noindex, and site ownership on the new domain via Search Console. Submit the apex sitemap only after the full site is live. The old HTML-verification file is deliberately not copied; it does not establish ownership of the new domain. If a production check fails, restore the previously active Worker route/version and keep the legacy host intact.
 
 Provider reference: [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/) and [HTML handling](https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/).
+
+## Temporary production guard
+
+While new-origin Supabase, Google OAuth and Turnstile are not verified, the apex temporarily redirects account, orders, moderator and dashboard routes to the respective legacy `.html` path, preserving the query string. These redirects are explicitly temporary, uncached and marked noindex. The preview still serves the staged pages for controlled testing; the other public pages remain on the apex. Do not remove this guard until end-to-end new-host registration (including confirmation and recovery), Google OAuth, API calls, orders and moderator-role checks pass without creating or exposing live customer data. Then deploy and recheck the apex flows, keeping the legacy host available until signoff.

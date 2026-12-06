@@ -34,11 +34,30 @@ test("Workers preview is noindex and preserves .html, query strings and actual 4
   const preview = await worker.fetch(new Request("https://example.workers.dev/?lang=tg"), proxy);
   assert.equal(preview.headers.get("X-Robots-Tag"), "noindex, nofollow");
   assert.equal(await preview.text(), "/index.html?lang=tg");
-  const account = await worker.fetch(new Request("https://veyrost.com/account.html?next=%2Forders.html"), proxy);
-  assert.equal(account.headers.get("X-Robots-Tag"), null);
+  const account = await worker.fetch(new Request("https://example.workers.dev/account.html?next=%2Forders.html"), proxy);
+  assert.equal(account.headers.get("X-Robots-Tag"), "noindex, nofollow");
   assert.equal(await account.text(), "/account.html?next=%2Forders.html");
   const redirect = await worker.fetch(new Request("https://www.veyrost.com/orders.html?x=y"), proxy);
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get("location"), "https://veyrost.com/orders.html?x=y");
   assert.equal((await worker.fetch(new Request("https://veyrost.com/missing"), proxy)).status, 404);
+});
+
+test("migration guard temporarily sends only transaction routes to the legacy origin", async () => {
+  const proxy = { ASSETS: { async fetch(request) { return new Response(new URL(request.url).pathname); } } };
+  for (const path of ["/account", "/ORDERS.html/", "/moderator.html", "/dashboard/"]) {
+    const response = await worker.fetch(new Request("https://veyrost.com" + path + "?next=%2Forders.html"), proxy);
+    const route = path.split("/")[1].toLowerCase().replace(/\.html$/, "");
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), "https://veyrost.is-a.dev/" + route + ".html?next=%2Forders.html");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex");
+  }
+  const publicPage = await worker.fetch(new Request("https://veyrost.com/projects.html"), proxy);
+  assert.equal(publicPage.status, 200);
+  assert.equal(await publicPage.text(), "/projects.html");
+  const preview = await worker.fetch(new Request("https://preview.workers.dev/orders.html"), proxy);
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get("x-robots-tag"), "noindex, nofollow");
+  assert.equal(await preview.text(), "/orders.html");
 });
