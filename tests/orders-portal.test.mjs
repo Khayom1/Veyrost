@@ -156,3 +156,18 @@ test("one active order, private questionnaires and moderator access are enforced
  assert.match(moderator,/supabase\.rpc\("moderator_order_queue"\)/);
  assert.match(moderator,/supabase\.rpc\("moderator_review_order"/);
 });
+
+test("questionnaire uses simple prompts, examples and explicit unknown answers after review",()=>{
+ const guard=readFileSync(resolve(root,"supabase/migrations/20261206054546_questionnaire_only_after_review.sql"),"utf8");
+ assert.ok(guard.includes("old_status<>'reviewing'"));
+ assert.ok(guard.includes("questionnaire_duplicate_questions"));
+ assert.match(moduleSource,/function splitQuestion/);
+ assert.match(moduleSource,/data-question-unknown/);
+ assert.match(moduleSource,/function saveQuestionnaireDraft/);
+ assert.match(moduleSource,/class="question-progress"/);
+ assert.match(moduleSource,/replyKeys\.delete\(id\)/);
+ const moderator=readFileSync(resolve(root,"moderator.html"),"utf8");
+ assert.match(moderator,/const questionBank=/);
+ assert.match(moderator,/o\.status!=="reviewing"/);
+ assert.match(moderator,/verified\.required/);
+});
