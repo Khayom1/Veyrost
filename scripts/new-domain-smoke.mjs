@@ -32,7 +32,55 @@ export async function checkPublicEdge(fetcher = fetch) {
       assert.match(response.headers.get("x-robots-tag") ?? "", /\bnoindex\b/i, "temporary redirect must not be indexed");
     }
   };
+  // Public, read-only Auth checks: never print keys, settings bodies, or user information.
+  const project = "https://ausqyjwouxfkbnzbyogf.supabase.co";
+  const apiRequest = (path, options = {}) => fetcher(project + path, {
+    ...options, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(timeoutMs)
+  });
+  const readSettings = async () => {
+    const client = await request(origin + "/assets/veyrost-auth-client.mjs");
+    assert.equal(client.status, 200, "public auth client must be available");
+    const source = await client.text();
+    const key = source.match(/SUPABASE_PUBLISHABLE_KEY\s*=\s*["'](sb_publishable_[A-Za-z0-9_-]+)["']/)?.[1];
+    assert.ok(key, "publishable key declaration missing");
+    const response = await apiRequest("/auth/v1/settings", { headers: { apikey: key } });
+    assert.equal(response.status, 200, "public Auth settings status");
+    return response.json();
+  };
+  const preflight = async (slug, site, allowed) => {
+    const response = await apiRequest("/functions/v1/" + slug, {
+      method: "OPTIONS",
+      headers: { Origin: site, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "apikey, content-type" }
+    });
+    if (allowed) {
+      assert.equal(response.status, 200, "allowed-origin preflight status");
+      assert.equal(response.headers.get("access-control-allow-origin"), site, "exact allowed origin");
+      assert.ok((response.headers.get("access-control-allow-methods") ?? "").includes("POST"), "POST must be permitted");
+    } else {
+      assert.equal(response.status, 403, "unlisted origin must be rejected");
+      const value = response.headers.get("access-control-allow-origin");
+      assert.ok(value !== "*" && value !== site, "unlisted origin must not be granted CORS");
+    }
+  };
   const checks = [
+    ["Auth email and Google provider settings", async () => {
+      const settings = await readSettings();
+      assert.equal(settings.external?.email === true, true, "Email provider must be enabled");
+      assert.equal(settings.external?.google === true, true, "Google provider must be enabled");
+      assert.equal(settings.disable_signup === true, false, "new signups must remain enabled");
+    }],
+    ...["veyrost-auth", "veyrost-proxy"].flatMap(slug => [
+      [slug + " primary CORS", () => preflight(slug, origin, true)],
+      [slug + " rejects unrelated origin", () => preflight(slug, "https://example.invalid", false)]
+    ]),
+    ["proxy requires authenticated request", async () => {
+      const response = await apiRequest("/functions/v1/veyrost-proxy", {
+        method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "health" })
+      });
+      assert.ok([401, 403].includes(response.status), "unauthenticated proxy call must be denied");
+    }],
+
     ["apex home", () => html("/")],
     ["projects", () => html("/projects")],
     ...["/services", "/services-ru", "/services-tg", "/contact", "/privacy", "/terms",
