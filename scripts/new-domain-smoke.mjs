@@ -82,6 +82,8 @@ export async function checkPublicEdge(fetcher = fetch) {
     }],
 
     ["apex home", () => html("/")],
+    ["VRC wallet interface and request cost",async()=>{for(const path of ["/account","/orders"]){const response=await request(origin+path);assert.equal(response.status,200);const body=await response.text();assert.ok(body.includes('id="vrc-wallet"'));assert.ok(body.includes('rpc("vrc_wallet")'));assert.ok(body.includes("20 VRC"));}}],
+
     ["unified portal design stylesheet",async()=>{const r=await request(origin+"/assets/veyrost-portal-ui.css?v=20261206-unified1");assert.equal(r.status,200);assert.match(r.headers.get("content-type")||"",/text\/css/);assert.match(await r.text(),/VEYROST portal design system/)}],
     ...["/","/projects","/services","/contact","/orders","/dashboard","/moderator","/research","/studio","/privacy","/press","/person","/projects/shahrvand"].map(path=>["unified design "+path,async()=>{const r=await request(origin+path);assert.equal(r.status,200);const b=await r.text();assert.match(b,/data-vr-ui-release="20261206-unified1"/);assert.match(b,/data-vr-ui="[^"]+"/)}]),
     ["official company newsroom", () => page("/company", body => {
