@@ -180,8 +180,21 @@ test("completed orders expose the delivered product and source as safe links",()
  const links=JSON.parse(result.stdout);
  assert.deepEqual(links.map(x=>x.kind),["open","source","demo"]);
  assert.equal(links[0].href,"https://veyrost.is-a.dev/add-cars/");
- assert.match(moduleSource,/if\(o\.status!=="completed"\)return ""/);
+ assert.match(moduleSource,/if\(o\.status!=="completed"\|\|lastReleases\.some/);
  assert.match(moduleSource,/e\.status_to==="completed"/);
  assert.match(moduleSource,/deliveryMarkup\(o,related\)/);
  assert.match(moduleSource,/rel="noopener noreferrer"/);
+});
+
+test("hosted project workflow uses explicit owner approval and public opt-in",()=>{
+ const sql=readFileSync(resolve(root,"supabase/migrations/20261206062227_hosted_project_release_workflow.sql"),"utf8");
+ for(const x of ["preview_approval_required","published_project_required","project_release_owner_read","preview_outdated","public_consent","350*1024*1024","hosting_project_quota"])assert.ok(sql.includes(x),x);
+ assert.match(moduleSource,/customer_project_decision/);
+ assert.match(moduleSource,/projectReleaseMarkup\(o\)/);
+ assert.match(moduleSource,/data-release-version/);
+ const moderator=readFileSync(resolve(root,"moderator.html"),"utf8"),reports=readFileSync(resolve(root,"reports.html"),"utf8");
+ assert.match(moderator,/staff_project_release/);
+ assert.match(moderator,/hosting_capacity/);
+ assert.match(reports,/from\("hosted_project_reports"\)/);
+ assert.doesNotMatch(reports,/from\("orders"\)/);
 });
