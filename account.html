@@ -166,7 +166,7 @@ button.setAttribute("aria-busy","true");
 try{
  if(submittingRegistration){
   savePendingNext(destination);
-  const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},captchaToken:captcha,emailRedirectTo:new URL("/orders.html",location.origin).href}});
+  const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},captchaToken:captcha,emailRedirectTo:new URL("/account.html",location.origin).href}});
   if(error)throw error;
   if(data.session?.user&&isConfirmedUser(data.session.user)){
    showSession(data.session);
@@ -209,7 +209,7 @@ const captcha=takeCaptcha();if(!captcha)return;
 const button=$("resend");
 button.disabled=true;
 try{
- const {error}=await supabase.auth.resend({type:"signup",email,options:{captchaToken:captcha,emailRedirectTo:new URL("/orders.html",location.origin).href}});
+ const {error}=await supabase.auth.resend({type:"signup",email,options:{captchaToken:captcha,emailRedirectTo:new URL("/account.html",location.origin).href}});
  if(error)throw error;
  setNotice("resendSent","success");
 }catch(error){
