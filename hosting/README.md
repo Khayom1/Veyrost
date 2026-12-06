@@ -1,11 +1,11 @@
 # VEYROST isolated hosting — P0 boundary
 
-Status: control-plane gate is implemented; external hosting provider account is NOT connected. The pilot artifact is an offline demo, not a production release or the live Add Cars marketplace.
+Status: the Cloudflare account and an isolated Pages pilot exist. The pilot artifact is an offline demo, not a production release or the live Add Cars marketplace. No verified customer production deployment exists. The provider-independent gate is in `release-policy.mjs`; it is a preflight, not a DNS provisioner or an attestation.
 
 ## Architecture
 
-* VEYROST portal remains a developer beta. Do not operate a commercial hosting service on GitHub Pages or is-a.dev.
-* Each hosted application gets a distinct Cloudflare Pages project/origin (proposed format `veyrost-p-<random 16 lowercase alphanumeric characters>.pages.dev`). Production commercial custom domains require a separate eligible domain and the owner's authorization. Never share the portal browser origin, auth storage, publishable key, or service-role key with a customer app.
+* The VEYROST portal is served by Cloudflare at https://veyrost.com; GitHub is source/version control, not a commercial hosting provider. Do not accept customer traffic or publish new projects on is-a.dev. Legacy account callback compatibility is temporary.
+* Each hosted application gets a distinct Cloudflare Pages project/origin (proposed format `veyrost-p-<random 16 lowercase alphanumeric characters>.pages.dev`). Production commercial custom domains are a single approved project slug under veyrost.com (for example, addcars.veyrost.com), only after independent production readiness and explicit owner approval of the exact artifact. Keep reserved platform names and DNS unallocated. Never bind the portal Worker to a project hostname. Never share the portal browser origin, auth storage, publishable key, or service-role key with a customer app.
 * Offline preview contains synthetic data only. The initial packaging profile builds Add Cars demo with network access forbidden by CSP. Private previews require an authenticated separate preview host; the current pilot is public synthetic demo only.
 * After the owner approves the exact preview version, the operator reviews and deploys an isolated production bundle. Dynamic apps require independent backend resources, authorization, quotas and recovery; no shared Supabase backend is automatically provisioned by this static pilot.
 * Record a real provider deployment ID, exact source commit, artifact digest, actual URL, approved version and source path in the private hosting deployment registry using a trusted server-side operation. No client or moderator browser can create that evidence. Only attest after checking provider identity, live response, artifact, isolation, access control and quotas. Evidence expires for publication after 24 hours. A fabricated or demo-only record must never be used as production evidence.
@@ -15,9 +15,9 @@ Status: control-plane gate is implemented; external hosting provider account is 
 
 Run from repo root: `node scripts/hosting-package.mjs add-cars-demo /tmp/veyrost-demo <40-character-git-commit>`. Use a fresh output directory outside the repo. The output is a minimal offline static site, not the portal tree. The release.json includes SHA-256 per file and a deterministic manifest digest. It is safe to use as a demo; it must NOT be attested as live product.
 
-## Provider activation (blocked until authorized account connection)
+## Provider activation (blocked until production readiness)
 
-An authorized account owner must provision a separate Cloudflare Pages project, confirm provider terms and capacity, and arrange a scoped deployment credential through a trusted secret store, not chat or GitHub files. See https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/ . Test an isolated non-commercial pilot before changing DNS. No paid resources are enabled by this repo. Do not move the existing domain or disable the current site until the replacement is verified. For commercial operation use a domain whose terms allow it.
+The existing authorized Cloudflare account has an isolated pilot. A production project must be separate from the portal and pilot, with scoped deployment credentials in a trusted secret store, not chat or GitHub files. A trusted backend/operator must verify provider evidence and enforce the preflight before adding the exact custom domain. The existing database gate still accepts only verified Pages origins; custom-domain completion must remain blocked until the database attestation contract is explicitly extended and verified. See https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/ . Test an isolated non-commercial pilot before changing DNS. No paid resources are enabled by this repo. Do not move the existing domain or disable the current site until the replacement is verified. For commercial operation use a domain whose terms allow it.
 
 ## Outstanding
 

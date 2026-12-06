@@ -98,6 +98,11 @@ export async function checkPublicEdge(fetcher = fetch) {
       assert.match(body, /id="addcars-domain-migration"/, "legacy browser redirect must be deployed");
       assert.match(body, /new URL\("\/add-cars\/","https:\/\/veyrost\.com"\)/);
     }],
+    ...["/", "/orders.html", "/projects.html", "/services-tg.html", "/project-shahrvand.html", "/moderator.html"].map(path => ["legacy migration guard " + path, async () => {
+      const response = await request("https://veyrost.is-a.dev" + path);
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /id="veyrost-legacy-migration"/, "legacy guard must be deployed");
+    }]),
     ["ADDCARS legacy file alias", () => redirect(origin + "/add-cars/index.html?lang=tg", 308, origin + "/add-cars/?lang=tg")],
     ["projects", () => html("/projects")],
     ...["/services", "/services-ru", "/services-tg", "/contact", "/privacy", "/terms",
