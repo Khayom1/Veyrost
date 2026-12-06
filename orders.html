@@ -41,6 +41,8 @@ label{display:block;color:#bdc8d9;font-size:11px}label>span{display:block;margin
 .service-showcase{padding:24px 0 35px}.service-showcase h2{font-size:clamp(24px,4vw,36px);margin:0 0 8px}.service-showcase>p{color:#aebacd;font-size:14px;line-height:1.6;max-width:720px}#service-showcase-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.service-preview{display:grid;gap:10px;text-align:left;padding:20px;background:linear-gradient(150deg,#19283b,#101923);border:1px solid #ffffff20;color:#edf4fc;border-radius:15px;cursor:pointer;min-height:125px}.service-preview strong{font-size:16px;color:#8ce4eb}.service-preview span{font-size:12px;line-height:1.6;color:#b5c5d8}.service-preview:hover,.service-preview:focus-visible{border-color:#68d9e8;outline:2px solid #68d9e844}.community-support{margin:16px 0;padding:14px;border:1px solid #ffffff20;border-radius:12px;color:#c5d2e4;font-size:13px}.community-support a{color:#8ce4eb}.community-support[hidden],#active-order-lock[hidden]{display:none!important}.order-reply label+label{margin-top:14px}@media(max-width:720px){#service-showcase-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.service-preview{padding:14px;min-height:110px}}
 
 .simple-questionnaire{padding:clamp(14px,3vw,23px);background:#0e1b28}.question-progress{font-size:12px;color:#b9d4e5;margin:12px 0 5px}.simple-questionnaire progress{width:100%;height:8px;accent-color:#79d9e1;margin-bottom:12px}.question-field{padding:15px 0;border-top:1px solid #ffffff18}.question-field label{margin:0 0 8px}.question-title{display:flex;align-items:center;gap:9px;color:#e7f0fa;font-size:15px;font-weight:650}.question-number{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;border-radius:7px;background:#203b4b;color:#8be0e7;font-size:12px}.question-example{margin:0 0 8px;font-size:12px;color:#b9c9dc;line-height:1.5}.question-field textarea{min-height:76px;line-height:1.55}.order-reply .question-unknown{width:auto;max-width:100%;min-height:44px;margin-top:7px;padding:7px 10px;background:transparent;color:#a3dbe8;border:1px solid #5d9fb154;border-radius:8px;text-align:left;white-space:normal;font-size:12px}.question-unknown:focus-visible{outline:2px solid #8be0e7;outline-offset:2px}
+
+.delivery-card{margin:16px 0;padding:16px;border:1px solid #68d9e850;border-radius:13px;background:#10232e}.delivery-card h4{margin:0;font-size:16px;color:#d8faf6}.delivery-card h4 span{color:#82e5c9}.delivery-card p{margin:7px 0 13px;color:#b4c9d9;font-size:13px;line-height:1.6}.delivery-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.delivery-action{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;min-height:54px;padding:12px;border:1px solid #6bd1e052;border-radius:10px;background:#101b29;color:#cbe8f2;text-decoration:none;overflow-wrap:anywhere}.delivery-action strong{font-size:13px}.delivery-action small{font-size:11px;opacity:.85}.delivery-primary{grid-column:1/-1;background:#88dce9;border-color:#88dce9;color:#08212a}.delivery-action:focus-visible{outline:3px solid #d9faff;outline-offset:2px}@media(max-width:480px){.delivery-actions{grid-template-columns:1fr}.delivery-card{padding:13px}}
 </style>
 <script>document.documentElement.classList.add("veyrost-auth-pending");</script><style>.veyrost-auth-pending body{visibility:hidden!important}</style><script type="module" src="assets/veyrost-auth-guard.mjs"></script>
 <link rel="icon" type="image/svg+xml" sizes="any" href="assets/veyrost-emblem.svg"><link rel="stylesheet" href="assets/veyrost-brand.css?v=1"></head>
@@ -218,6 +220,32 @@ function questionnaireMarkup(o){const q=lastQuestionnaires.find(x=>x.order_id===
 const questionnaireDrafts=new Map();
 function readableReply(body){try{const a=JSON.parse(body);if(Array.isArray(a)&&a.every(x=>typeof x==="string"))return a.map((v,i)=>(i+1)+". "+v).join("\n");}catch{}return body;}
 function replyMarkup(o){const c=replyCopy[lang],id=esc(o.id),mine=lastReplies.filter(x=>x.order_id===o.id),draft=replyDrafts.get(o.id)||"",notice=replyNotices.get(o.id),busy=replyBusy.has(o.id);const history=mine.length?'<section class="reply-history"><h4>'+esc(c.history)+'</h4>'+mine.map(x=>'<div class="reply-bubble"><strong>'+esc(c.you)+'</strong> <time>'+esc(dt(x.created_at))+'</time><p>'+esc(readableReply(x.body))+'</p></div>').join("")+'</section>':"";const form=questionnaireMarkup(o)||(o.status==="awaiting_customer"?'<form class="order-reply" data-reply-form="'+id+'"><h4>'+esc(c.heading)+'</h4><p class="reply-tip">'+esc(c.hint)+'</p><label><span>'+esc(c.you)+'</span><textarea name="reply" required minlength="10" maxlength="3000" rows="4" placeholder="'+esc(c.placeholder)+'"'+(busy?' disabled':"")+' >'+esc(draft)+'</textarea></label><button type="submit" class="btn primary"'+(busy?' disabled aria-busy="true"':"")+' >'+esc(busy?c.sending:c.send)+'</button></form>':'<p class="reply-tip">'+esc(c.tipWait)+'</p>');return history+form+(notice?'<p class="message" role="status" data-kind="'+(notice==="sent"?"success":"error")+'">'+esc(notice==="questionInvalid"?simpleQuestionCopy[lang].invalid:notice==="questionTooLong"?simpleQuestionCopy[lang].tooLong:c[notice]||c.error)+'</p>':"");}
+const deliveryCopy={
+en:{title:"Your delivered project",note:"Open the delivered website or view its source files.",open:"Open project",source:"Source code",demo:"Offline demo",link:"Open delivery link",missing:"The order is completed, but no delivery link has been provided yet."},
+ru:{title:"Ваш готовый проект",note:"Откройте готовый сайт или посмотрите исходный код.",open:"Открыть проект",source:"Исходный код",demo:"Офлайн-демо",link:"Открыть ссылку",missing:"Заказ завершён, но ссылка на результат пока не предоставлена."},
+tj:{title:"Маҳсулоти шумо",note:"Лоиҳаи супоридашударо кушоед ё коди онро бинед.",open:"Кушодани лоиҳа",source:"Коди манбаъ",demo:"Намоиши офлайн",link:"Кушодани пайванд",missing:"Фармоиш анҷом ёфт, аммо пайванди маҳсулот ҳанӯз пешниҳод нашудааст."}
+};
+function deliveryLinks(message){
+ const result=[],seen=new Set();
+ for(const match of String(message||"").matchAll(/https:\/\/[^\s<>"'\u0000-\u001f\u007f]+/gi)){
+  try{
+   const url=new URL(match[0].replace(/[.,;!?)\]}]+$/u,""));
+   if(url.protocol!=="https:"||url.username||url.password||seen.has(url.href))continue;
+   seen.add(url.href);
+   const kind=url.hostname==="github.com"?"source":/\/demo\.html$/i.test(url.pathname)?"demo":"open";
+   result.push({href:url.href,host:url.hostname,kind});
+   if(result.length>=8)break;
+  }catch{}
+ }
+ return result.sort((a,b)=>({open:0,source:1,demo:2}[a.kind]-({open:0,source:1,demo:2}[b.kind])));
+}
+function deliveryMarkup(o,related){
+ if(o.status!=="completed")return "";
+ const c=deliveryCopy[lang];
+ const official=[...related].reverse().find(e=>e.status_to==="completed"&&deliveryLinks(e.message).length);
+ const links=deliveryLinks(official?.message);
+ return '<section class="delivery-card" aria-label="'+esc(c.title)+'"><h4><span aria-hidden="true">✓</span> '+esc(c.title)+'</h4><p>'+esc(links.length?c.note:c.missing)+'</p>'+(links.length?'<div class="delivery-actions">'+links.map(l=>'<a class="delivery-action '+(l.kind==="open"?"delivery-primary":"")+'" href="'+esc(l.href)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(c[l.kind]||c.link)+' ↗</strong><small>'+esc(l.host)+'</small></a>').join("")+'</div>':"")+'</section>';
+}
 function render(rows,events){
 syncIntakeAvailability();queueContext();
 const root=$("#orders"),copy=portalCopy[lang],d=dashboardCopy[lang];
@@ -245,8 +273,8 @@ const activeStatus=o.status==="awaiting_customer"?previous:o.status;
 const activeStep=Math.max(0,flow.indexOf(activeStatus));
 const terminal=["rejected","cancelled"].includes(o.status);
 const label=step=>step==="submitted"?copy.received:lex[lang][step]||step;
-const progress=terminal?'':'<ol class="progress-steps">'+flow.map((step,index)=>'<li class="'+(index<activeStep?'done':index===activeStep?'current':'')+'"'+(index===activeStep?' aria-current="step"':'')+'><span class="progress-dot">'+(index<activeStep?'✓':String(index+1))+'</span><span>'+esc(label(step))+'</span></li>').join("")+'</ol>';
-return '<article class="ordercard"><div class="cardhead"><h3>'+esc(o.project_title)+'</h3><span class="status">'+esc(label(o.status))+'</span></div><div class="meta"><span>'+esc(lex[lang].service)+': '+esc(lex[lang][o.service_type]||o.service_type)+'</span><span>'+esc(lex[lang].created)+': '+esc(dt(o.created_at))+'</span><span>'+esc(lex[lang].budget)+': '+budget+'</span>'+due+'</div><div class="order-progress">'+progress+'<p class="status-explanation">'+esc(lex[lang][o.status+"Info"]||"")+'</p></div><details class="brief"><summary>'+esc(copy.brief)+'</summary><p>'+esc(o.description)+'</p></details><section class="customer-updates"><h4>'+esc(copy.updates)+'</h4>'+(hist?'<ol class="timeline">'+hist+'</ol>':'<p class="note">'+esc(copy.noUpdates)+'</p>')+'</section>'+replyMarkup(o)+'</article>';
+const progress=terminal?'':'<ol class="progress-steps">'+flow.map((step,index)=>'<li class="'+(index<activeStep?'done':index===activeStep?'current':'')+'"'+(index===activeStep?' aria-current="step"':'')+'><span class="progress-dot">'+(index<activeStep||o.status==="completed"?'✓':String(index+1))+'</span><span>'+esc(label(step))+'</span></li>').join("")+'</ol>';
+return '<article class="ordercard"><div class="cardhead"><h3>'+esc(o.project_title)+'</h3><span class="status">'+esc(label(o.status))+'</span></div><div class="meta"><span>'+esc(lex[lang].service)+': '+esc(lex[lang][o.service_type]||o.service_type)+'</span><span>'+esc(lex[lang].created)+': '+esc(dt(o.created_at))+'</span><span>'+esc(lex[lang].budget)+': '+budget+'</span>'+due+'</div><div class="order-progress">'+progress+'<p class="status-explanation">'+esc(lex[lang][o.status+"Info"]||"")+'</p></div>'+deliveryMarkup(o,related)+'<details class="brief"><summary>'+esc(copy.brief)+'</summary><p>'+esc(o.description)+'</p></details><section class="customer-updates"><h4>'+esc(copy.updates)+'</h4>'+(hist?'<ol class="timeline">'+hist+'</ol>':'<p class="note">'+esc(copy.noUpdates)+'</p>')+'</section>'+replyMarkup(o)+'</article>';
 }).join("");
 }
 $("#order-counts").addEventListener("click",e=>{const b=e.target.closest("[data-filter]");if(b){orderFilter=b.dataset.filter;render(lastOrders,lastEvents);}});
