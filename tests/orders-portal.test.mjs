@@ -98,3 +98,15 @@ test("order spam protection is enforced before insertion", () => {
   for(const rule of ["pg_try_advisory_xact_lock","v_ten>=3 or v_day>=10","order_duplicate_request","order_already_submitted","order_invalid_input","before insert on public.orders","auth.uid()"]) assert.ok(guard.includes(rule),rule);
   assert.match(guard,/revoke all on function veyrost_ops\.protect_customer_order_submission\(\) from public,anon,authenticated/);
 });
+
+test("project intake groups fields in four accessible sections and shows a live review", () => {
+  for (const id of ["scope-section","planning-section","contact-section","confirm-section","summary-service","summary-title","summary-budget","summary-date"]) assert.ok(html.includes('id="'+id+'"'), id);
+  assert.equal((html.match(/<fieldset class="intake-section/g)||[]).length,4);
+  assert.match(html,/aria-describedby="detail-hint detail-count"/);
+  assert.match(moduleSource,/function updateIntakeSummary/);
+  assert.match(moduleSource,/function localizeIntake/);
+  assert.match(moduleSource,/function syncContact/);
+  assert.match(moduleSource,/b\.setAttribute\("aria-busy","true"\)/);
+  assert.match(moduleSource,/\$\("#order"\)\.addEventListener\("input",updateIntakeSummary\)/);
+  assert.doesNotMatch(moduleSource,/summary-contact|summary-email|summary-phone/);
+});
