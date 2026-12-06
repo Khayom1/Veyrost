@@ -128,3 +128,17 @@ test("additional information uses a separate customer-only submission channel", 
   assert.match(html,/data-tip="tipContact"/);
   assert.match(html,/data-tip="tipReview"/);
 });
+
+test("proactive coachmarks use contextual triggers and dismissible local state",()=>{
+ assert.match(html,/\.smart-tip::before/);
+ assert.match(moduleSource,/function showSmartTip/);
+ assert.match(moduleSource,/function suggestContext/);
+ assert.match(moduleSource,/lastOrders\.find\(o=>o\.status==="awaiting_customer"\)/);
+ assert.match(moduleSource,/addEventListener\("focusin",fieldContext\)/);
+ assert.match(moduleSource,/dismissedTips\.add\(token\)/);
+ assert.match(moduleSource,/target\.insertAdjacentElement\("afterend",tip\)/);
+ assert.match(moduleSource,/document\.querySelectorAll\("\[data-tip-label\]"\)\.forEach/);
+ assert.match(moduleSource,/document\.querySelectorAll\("\[data-tip\]"\)\.forEach/);
+ assert.match(moduleSource,/showSmartTip\("replySent"/);
+ assert.match(moduleSource,/showSmartTip\("tracking"/);
+});
