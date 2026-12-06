@@ -122,7 +122,7 @@ test("additional information uses a separate customer-only submission channel", 
   assert.doesNotMatch(replies,/grant update.*authenticated/i);
   assert.match(moduleSource,/from\("order_customer_replies"\)\.insert\(\{order_id:id,client_key:key,body\}\)/);
   assert.match(moduleSource,/o\.status==="awaiting_customer"\?/);
-  assert.match(moduleSource,/esc\(x\.body\)/);
+  assert.match(moduleSource,/esc\(readableReply\(x\.body\)\)/);
   assert.match(html,/data-tip="tipScope"/);
   assert.match(html,/data-tip="tipBudget"/);
   assert.match(html,/data-tip="tipContact"/);
