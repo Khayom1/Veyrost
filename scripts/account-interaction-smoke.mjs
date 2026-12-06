@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
+import {get} from "node:http";
 import {setTimeout as delay} from "node:timers/promises";
 import {chromium} from "playwright";
 import {documentPolicy} from "../hosting/portal-security.mjs";
@@ -7,7 +8,7 @@ const base="http://127.0.0.1:4181";
 const server=spawn("python3",["-m","http.server","4181","--bind","127.0.0.1"],{stdio:"ignore"});
 let browser;
 try{
- for(let i=0;i<60;i++){try{if((await fetch(base+"/account.html")).ok)break;}catch{}if(i===59)throw Error("server unavailable");await delay(250);}
+ for(let i=0;i<60;i++){try{if(await new Promise((resolve,reject)=>{const req=get(base+"/account.html",res=>{res.resume();res.on("end",()=>resolve(res.statusCode===200));res.on("error",reject);});req.on("error",reject);req.setTimeout(3000,()=>req.destroy(Error("readiness timeout")));}))break;}catch{}if(i===59)throw Error("server unavailable");await delay(250);}
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
  const context=await browser.newContext({viewport:{width:360,height:800}});
  await context.route("**/account.html",async route=>{const response=await route.fetch();const body=await response.text();await route.fulfill({response,body,headers:{...response.headers(),"content-security-policy":await documentPolicy(body)}});});
