@@ -34,3 +34,5 @@ test("shared catalog frontend and permissions",()=>{
  assert.match(sql,/seller_id=\(select auth\.uid\(\)\)/);
  assert.match(sql,/new\.status:='pending'/);
 });
+
+test("personal listing lookup does not expose seller IDs",()=>{const page=readFileSync(new URL("../add-cars/index.html",import.meta.url),"utf8");assert.match(page,/rpc\("add_cars_my_listings"\)/);assert.doesNotMatch(page,/\.eq\("seller_id"/);});

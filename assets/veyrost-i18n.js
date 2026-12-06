@@ -765,5 +765,7 @@ Object.assign(tj, {
 
 Object.assign(ru, {"Start a project ↗":"Заказать проект ↗"});
 Object.assign(tj, {"Start a project ↗":"Фармоиш додан ↗"});
+Object.assign(ru, {"Media & Press Center":"Пресс-центр","Project portfolio":"Портфолио проектов"});
+Object.assign(tj, {"Media & Press Center":"Маркази матбуот","Project portfolio":"Маҷмӯаи лоиҳаҳо"});
 export const dictionaries = { en, ru, tj };
 
