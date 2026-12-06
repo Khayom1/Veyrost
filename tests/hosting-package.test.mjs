@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtemp,readFile,rm,readdir} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+import {buildHostingPackage,MAX_BYTES} from "../scripts/hosting-package.mjs";
+const root=resolve(new URL("..",import.meta.url).pathname);
+test("isolated demo package contains only approved assets, no portal auth or network",async t=>{
+ const temp=await mkdtemp(join(tmpdir(),"veyrost-hosting-"));t.after(()=>rm(temp,{recursive:true,force:true}));
+ const out=join(temp,"site"),commit="a".repeat(40);
+ const m=await buildHostingPackage({root,out,profile:"add-cars-demo",commit});
+ assert.equal(m.kind,"offline-demo");assert.equal(m.source_commit,commit);
+ assert.match(m.artifact_sha256,/^[a-f0-9]{64}$/);
+ assert.deepEqual((await readdir(out)).sort(),["_headers","assets","index.html","release.json"]);
+ assert.deepEqual((await readdir(join(out,"assets"))).sort(),["veyrost-emblem.png","veyrost-emblem.svg"]);
+ assert.ok(m.files.reduce((n,f)=>n+f.bytes,0)<MAX_BYTES+1024);
+ const html=await readFile(join(out,"index.html"),"utf8");
+ assert.match(html,/connect-src 'none'/);assert.doesNotMatch(html,/supabase|service_role|sb_secret_/i);
+ const headers=await readFile(join(out,"_headers"),"utf8");assert.match(headers,/frame-ancestors 'none'/);assert.match(headers,/worker-src 'none'/);
+ const m2=await buildHostingPackage({root,out:join(temp,"second"),profile:"add-cars-demo",commit});
+ assert.equal(m.artifact_sha256,m2.artifact_sha256);
+ await assert.rejects(buildHostingPackage({root,out:join(temp,"bad"),profile:"../account",commit}));
+ await assert.rejects(buildHostingPackage({root,out:join(root,"dist"),profile:"add-cars-demo",commit}));
+});
