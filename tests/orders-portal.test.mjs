@@ -36,7 +36,7 @@ test("customer request captures required scope, contact, consent and idempotency
   assert.match(html, /payload\.privacy_consent_at=new Date\(\)\.toISOString\(\)/);
   assert.match(html, /let lang="en",user=null,lastOrders=\[\],lastEvents=\[\],pendingOrderKey=null/);
   assert.match(html, /pendingOrderKey=crypto\.randomUUID\(\)/);
-  assert.match(html, /eq\("idempotency_key",pendingOrderKey\)/);
+  assert.match(html, /eq\("idempotency_key",payload\.idempotency_key\)/);
   assert.match(html, /from\("orders"\)\.insert/);
 });
 
@@ -85,4 +85,16 @@ test("order status transitions and event history are enforced in the database", 
   assert.match(migration, /invalid_order_status_transition/);
   assert.match(migration, /create trigger record_order_change/);
   assert.match(html, /from\("order_events"\)\.select/);
+});
+
+test("My Orders provides status filters, search and a direct account entry", () => {
+  for(const id of ["my-orders","order-dashboard","order-counts","order-search","order-filter","order-refresh"]) assert.ok(html.includes('id="'+id+'"'));
+  assert.match(moduleSource,/function matchesStatus/);
+  assert.match(moduleSource,/orderFilter="all"/);
+  assert.match(readFileSync(resolve(root,"account.html"),"utf8"),/href="orders\.html#my-orders"/);
+});
+test("order spam protection is enforced before insertion", () => {
+  const guard=readFileSync(resolve(root,"supabase/migrations/20261206041641_protect_order_submission_from_spam.sql"),"utf8");
+  for(const rule of ["pg_try_advisory_xact_lock","v_ten>=3 or v_day>=10","order_duplicate_request","order_already_submitted","order_invalid_input","before insert on public.orders","auth.uid()"]) assert.ok(guard.includes(rule),rule);
+  assert.match(guard,/revoke all on function veyrost_ops\.protect_customer_order_submission\(\) from public,anon,authenticated/);
 });
