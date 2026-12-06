@@ -41,7 +41,7 @@
 <form id="email-code-form" class="account-form" method="post" novalidate hidden>
 <label><span data-i="emailCodePurpose">What was the code sent for?</span><select id="email-code-purpose"><option value="signup" data-i="confirmSignup">Confirm my email</option><option value="recovery" data-i="recoverPassword">Reset my password</option></select></label>
 <label><span data-i="email">Email address</span><input id="email-code-address" type="email" autocomplete="email" maxlength="254" required></label>
-<label><span data-i="emailCode">6-digit email code</span><input id="email-code-value" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+<label><span data-i="emailCode">8-digit email code</span><input id="email-code-value" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
 <button id="email-code-submit" class="account-submit" type="submit" data-i="verifyEmailCode">Verify email code</button>
 </form>
 </div>
@@ -61,7 +61,7 @@
 <script type="module">
 let supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY;
 let authReady=false;
-import { AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled } from "./assets/veyrost-account-flow.mjs?v=20261206-email-code1";
+import { AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled } from "./assets/veyrost-account-flow.mjs?v=20261206-email-code2";
 const $ = id => document.getElementById(id);
 let captchaToken="",captchaWidget=null,captchaBusy=false;
 function resetCaptcha(){captchaToken="";try{if(captchaWidget!==null)window.turnstile?.reset(captchaWidget);}catch{setNotice("captchaRequired","error");}}
@@ -84,9 +84,9 @@ for(const [locale,label] of Object.entries({en:"Complete the security verificati
 for(const [locale,label] of Object.entries({en:"Email delivery is temporarily unavailable. Try again later or use another enabled sign-in method.",ru:"Отправка писем временно недоступна. Повторите попытку позже или используйте другой доступный способ входа.",tj:"Фиристодани почта муваққатан дастнорас аст. Баъдтар кӯшиш кунед ё аз усули дигари дастраси воридшавӣ истифода баред."}))routes[locale].emailDeliveryFailed=label;
 for(const [locale,label] of Object.entries({en:"Privacy Policy",ru:"Политика конфиденциальности",tj:"Сиёсати махфият"}))routes[locale].privacyLink=label;
 const emailCodeLabels={
- en:{openEmailCode:"Enter an email code",closeEmailCode:"Hide the code form",emailCodePurpose:"What was the code sent for?",confirmSignup:"Confirm my email",recoverPassword:"Reset my password",emailCode:"6-digit email code",verifyEmailCode:"Verify email code",invalidEmailCode:"This code is incorrect, expired or already used. Request a new code and try again.",invalidCodeFormat:"Enter the 6-digit code from your email."},
- ru:{openEmailCode:"Ввести код из письма",closeEmailCode:"Скрыть форму ввода кода",emailCodePurpose:"Для чего прислали код?",confirmSignup:"Подтверждение почты",recoverPassword:"Сброс пароля",emailCode:"6-значный код из письма",verifyEmailCode:"Подтвердить код",invalidEmailCode:"Код неверен, просрочен или уже использован. Запросите новый код и попробуйте ещё раз.",invalidCodeFormat:"Введите 6-значный код из письма."},
- tj:{openEmailCode:"Ворид кардани коди почта",closeEmailCode:"Пинҳон кардани варақаи код",emailCodePurpose:"Код барои чӣ фиристода шуд?",confirmSignup:"Тасдиқи почтаи электронӣ",recoverPassword:"Барқарор кардани рамз",emailCode:"Коди 6-рақама аз почта",verifyEmailCode:"Кодро тасдиқ кунед",invalidEmailCode:"Код нодуруст аст, муҳлаташ гузаштааст ё аллакай истифода шудааст. Коди нав дархост кунед.",invalidCodeFormat:"Коди 6-рақамаро аз паёми почта ворид кунед."}
+ en:{openEmailCode:"Enter an email code",closeEmailCode:"Hide the code form",emailCodePurpose:"What was the code sent for?",confirmSignup:"Confirm my email",recoverPassword:"Reset my password",emailCode:"8-digit email code",verifyEmailCode:"Verify email code",invalidEmailCode:"This code is incorrect, expired or already used. Request a new code and try again.",invalidCodeFormat:"Enter the 8-digit code from your email."},
+ ru:{openEmailCode:"Ввести код из письма",closeEmailCode:"Скрыть форму ввода кода",emailCodePurpose:"Для чего прислали код?",confirmSignup:"Подтверждение почты",recoverPassword:"Сброс пароля",emailCode:"8-значный код из письма",verifyEmailCode:"Подтвердить код",invalidEmailCode:"Код неверен, просрочен или уже использован. Запросите новый код и попробуйте ещё раз.",invalidCodeFormat:"Введите 8-значный код из письма."},
+ tj:{openEmailCode:"Ворид кардани коди почта",closeEmailCode:"Пинҳон кардани варақаи код",emailCodePurpose:"Код барои чӣ фиристода шуд?",confirmSignup:"Тасдиқи почтаи электронӣ",recoverPassword:"Барқарор кардани рамз",emailCode:"Коди 8-рақама аз почта",verifyEmailCode:"Кодро тасдиқ кунед",invalidEmailCode:"Код нодуруст аст, муҳлаташ гузаштааст ё аллакай истифода шудааст. Коди нав дархост кунед.",invalidCodeFormat:"Коди 8-рақамаро аз паёми почта ворид кунед."}
 };
 for(const [locale,labels] of Object.entries(emailCodeLabels))Object.assign(routes[locale],labels);
 let lang="en", registerMode=false, lastEmail="", passwordVisible=false;

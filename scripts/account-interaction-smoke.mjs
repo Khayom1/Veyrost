@@ -38,7 +38,7 @@ try{
  assert.equal(await p.locator("#google-signin").isHidden(),true);
  await p.locator("#email-code-form").waitFor({state:"visible"});
  assert.equal(await p.locator("#email-code-address").inputValue(),"test@example.invalid");
- await p.locator("#email-code-value").fill("012345");
+ await p.locator("#email-code-value").fill("01234567");
  await p.locator("#email-code-submit").click();
  await p.waitForURL(base+"/index.html");
  const recovery=await good.newPage();await recovery.goto(base+"/account.html");
@@ -48,10 +48,10 @@ try{
  await recovery.locator("#forgot-password").click();
  await recovery.locator("#email-code-form").waitFor({state:"visible"});
  assert.equal(await recovery.locator("#email-code-purpose").inputValue(),"recovery");
- await recovery.locator("#email-code-value").fill("012345");
+ await recovery.locator("#email-code-value").fill("01234567");
  await recovery.locator("#email-code-submit").click();
  await recovery.locator("#reset-form").waitFor({state:"visible"});
- assert.deepEqual(await recovery.evaluate(()=>window.__verification),{email:"test@example.invalid",token:"012345",type:"recovery"});
+ assert.deepEqual(await recovery.evaluate(()=>window.__verification),{email:"test@example.invalid",token:"01234567",type:"recovery"});
  assert.equal(await recovery.locator("#email-code-value").inputValue(),"");
  assert.equal(new URL(recovery.url()).search,"");
  await good.close();

@@ -100,7 +100,7 @@ export function isOAuthProviderEnabled(settings, provider) {
 export function buildEmailCodeVerification(purpose, address, value) {
   const email = normalizeEmail(address);
   const token = typeof value === "string" ? value.trim() : "";
-  if (!isValidEmail(email) || !/^[0-9]{6}$/u.test(token)) return null;
+  if (!isValidEmail(email) || !/^[0-9]{8}$/u.test(token)) return null;
   if (purpose !== "signup" && purpose !== "recovery") return null;
   return { email, token, type: purpose };
 }

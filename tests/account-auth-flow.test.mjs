@@ -140,12 +140,14 @@ test("account controls do not depend on a static third-party SDK import",async()
 
 test("email codes are distinct, validated and do not change legacy redirects", async () => {
   const { buildEmailCodeVerification } = await import("../assets/veyrost-account-flow.mjs");
-  assert.deepEqual(buildEmailCodeVerification("signup"," USER@EXAMPLE.COM ","012345"), { email:"user@example.com", token:"012345", type:"signup" });
-  assert.deepEqual(buildEmailCodeVerification("recovery","user@example.com","012345"), { email:"user@example.com", token:"012345", type:"recovery" });
-  for (const args of [["email","a@b.co","012345"],["signup","invalid","012345"],["recovery","a@b.co","01234"],["recovery","a@b.co","01234X"],["recovery","a@b.co","0123456"]]) {
+  assert.deepEqual(buildEmailCodeVerification("signup"," USER@EXAMPLE.COM ","01234567"), { email:"user@example.com", token:"01234567", type:"signup" });
+  assert.deepEqual(buildEmailCodeVerification("recovery","user@example.com","01234567"), { email:"user@example.com", token:"01234567", type:"recovery" });
+  for (const args of [["email","a@b.co","01234567"],["signup","invalid","01234567"],["recovery","a@b.co","0123456"],["recovery","a@b.co","0123456X"],["recovery","a@b.co","012345678"]]) {
     assert.equal(buildEmailCodeVerification(...args), null);
   }
   const page = await readFile(new URL("../account.html", import.meta.url), "utf8");
+  assert.match(page, /id="email-code-value"[^>]*pattern="\[0-9\]\{8\}"[^>]*maxlength="8"/);
+  assert.match(page, /id="mfa-code"[^>]*maxlength="6"/);
   assert.match(page, /id="email-code-form"[^>]*method="post"[^>]*hidden/);
   assert.match(page, /code\.value="";[\s\S]*supabase\.auth\.verifyOtp\(input\)/);
   assert.match(page, /if\(input\.type==="recovery"\)\{\s*recoveryMode=true;\s*if\(await checkMfa\(\)\)securityView\("reset","newPassword"\)/);
