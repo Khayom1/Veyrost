@@ -115,6 +115,8 @@ const ROUTES = Object.freeze([
   "posts/trehfaznaya-verifikaciya-prompt-ru.html",
   "press-kit.md",
   "press.html",
+  "privacy.html",
+  "terms.html",
   "project-aura.html",
   "project-bozorcha.html",
   "project-shahrvand.html",
