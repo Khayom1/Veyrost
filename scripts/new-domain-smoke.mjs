@@ -76,7 +76,8 @@ export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false }
     ["anonymous VRC access is denied", async () => {
       const client = await request(origin + "/assets/veyrost-auth-client.mjs");
       assert.equal(client.status, 200);
-      const key = (await client.text()).match(/SUPABASE_PUBLISHABLE_KEY\\s*=\\s*["'](sb_publishable_[A-Za-z0-9_-]+)["']/)?.[1];
+      const source = await client.text();
+      const key = source.match(/SUPABASE_PUBLISHABLE_KEY\s*=\s*["'](sb_publishable_[A-Za-z0-9_-]+)["']/)?.[1];
       assert.ok(key, "public key declaration missing");
       const response = await apiRequest("/rest/v1/rpc/vrc_wallet", {
         method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: "{}"
