@@ -110,3 +110,21 @@ test("project intake groups fields in four accessible sections and shows a live 
   assert.match(moduleSource,/\$\("#order"\)\.addEventListener\("input",updateIntakeSummary\)/);
   assert.doesNotMatch(moduleSource,/summary-contact|summary-email|summary-phone/);
 });
+
+test("additional information uses a separate customer-only submission channel", () => {
+  const replies=readFileSync(resolve(root,"supabase/migrations/20261206043047_customer_order_replies.sql"),"utf8");
+  assert.match(replies,/alter table public\.order_customer_replies enable row level security/);
+  assert.match(replies,/customer_id=\(select auth\.uid\(\)\)/);
+  assert.match(replies,/current_status<>'awaiting_customer'/);
+  assert.match(replies,/pg_try_advisory_xact_lock/);
+  assert.match(replies,/set status='reviewing',customer_message='Additional information received/);
+  assert.match(replies,/insert\(order_id,client_key,body\)/);
+  assert.doesNotMatch(replies,/grant update.*authenticated/i);
+  assert.match(moduleSource,/from\("order_customer_replies"\)\.insert\(\{order_id:id,client_key:key,body\}\)/);
+  assert.match(moduleSource,/o\.status==="awaiting_customer"\?/);
+  assert.match(moduleSource,/esc\(x\.body\)/);
+  assert.match(html,/data-tip="tipScope"/);
+  assert.match(html,/data-tip="tipBudget"/);
+  assert.match(html,/data-tip="tipContact"/);
+  assert.match(html,/data-tip="tipReview"/);
+});
