@@ -198,3 +198,16 @@ test("hosted project workflow uses explicit owner approval and public opt-in",()
  assert.match(reports,/from\("hosted_project_reports"\)/);
  assert.doesNotMatch(reports,/from\("orders"\)/);
 });
+
+test("account data export uses explicit granted columns and includes customer project data",()=>{
+ const account=readFileSync(resolve(root,"account.html"),"utf8");
+ const start=account.indexOf('action("export-account"'),end=account.indexOf("async function initializeAuth",start);
+ assert.ok(start>=0&&end>start);
+ const source=account.slice(start,end);
+ assert.doesNotMatch(source,/\.select\("\*"\)/);
+ for(const table of ["orders","order_events","order_customer_replies","order_questionnaires","order_project_releases"])assert.ok(source.includes('from("'+table+'")'),table);
+});
+test("order progress is rendered by a real reusable function",()=>{
+ assert.match(moduleSource,/function progressMarkup\(o,related,label\)/);
+ assert.match(moduleSource,/const progress=progressMarkup\(o,related,label\)/);
+});

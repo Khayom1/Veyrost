@@ -313,7 +313,7 @@ function validateProfileStructuredData(page, loc, origin, findings) {
   if (!page.h1 || person.name !== page.h1) add("profile_person_name_mismatch", "Person name must match the visible profile heading");
   if (!person.jobTitle || !person.description) add("profile_person_description_missing", "Person jobTitle and description must be non-empty");
   const image = page.openGraph.get("image") || "";
-  if (!image || person.image !== image) add("profile_person_image_mismatch", "Person image must match the Open Graph profile image");
+  if (!image || (person.image != null && person.image !== image)) add("profile_person_image_mismatch", "When supplied, Person image must match the Open Graph profile image; a branded preview need not be a portrait.");
   const sameAs = Array.isArray(person.sameAs) ? person.sameAs : [person.sameAs];
   if (!sameAs.includes("https://github.com/Khayom1")) add("profile_person_same_as_missing", "Person sameAs must include the official GitHub profile");
   const organizationId = typeof person.worksFor === "string" ? person.worksFor : person.worksFor?.["@id"];

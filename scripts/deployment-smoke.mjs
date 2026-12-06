@@ -189,7 +189,9 @@ export function validatePublishedPage(url, html, counts) {
     requireText('href="account.html"');
     requireText('supabase.from("orders").insert');
     requireText('from("order_events").select');
-    requireText("progressMarkup");
+    requireText("function progressMarkup(");
+    requireText("customer_project_decision");
+    requireText("projectReleaseMarkup");
     if (html.includes('id="auth-form"') || html.includes('id="google"')) {
       throw new Error(pathname + ": duplicate authentication controls must live only on account.html");
     }
