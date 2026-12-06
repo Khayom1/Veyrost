@@ -38,6 +38,8 @@ test("post-auth redirects remain on the VEYROST origin", () => {
   assert.equal(safeNextPath("https://evil.example/path", ORIGIN), "/index.html");
   assert.equal(safeNextPath("//evil.example/path", ORIGIN), "/index.html");
   assert.equal(safeNextPath("/\\\\evil.example/path", ORIGIN), "/index.html");
+  assert.equal(safeNextPath("/safe/..//example.org", ORIGIN), "/index.html");
+  assert.equal(safeNextPath("/account", ORIGIN), "/index.html");
   assert.equal(safeNextPath("/account.html?next=/orders.html", ORIGIN), "/index.html");
 });
 
@@ -112,7 +114,7 @@ test("account page uses shared PKCE auth, validated registration, confirmation r
   assert.match(styles, /\.account-intro\s*\{\s*display:\s*none/s);
   assert.match(account, /authRedirectErrorKey/);
   assert.match(account, /setNotice\(key,"error"\)/);
-  assert.match(account, /emailRedirectTo:new URL\("\/account\.html",location\.origin\)\.href/);
+  assert.match(account, /emailRedirectTo:oauthRedirectUrl\(\)/);
   assert.match(client, /flowType:\s*"pkce"/);
   assert.match(client, /detectSessionInUrl:\s*true/);
   assert.match(client, /persistSession:\s*true/);
@@ -151,7 +153,7 @@ test("email codes are distinct, validated and do not change legacy redirects", a
   assert.match(page, /id="email-code-form"[^>]*method="post"[^>]*hidden/);
   assert.match(page, /code\.value="";[\s\S]*supabase\.auth\.verifyOtp\(input\)/);
   assert.match(page, /if\(input\.type==="recovery"\)\{\s*recoveryMode=true;\s*if\(await checkMfa\(\)\)securityView\("reset","newPassword"\)/);
-  assert.match(page, /redirectTo:new URL\("\/account\.html\?recovery=1",location\.origin\)\.href/);
+  assert.match(page, /redirectTo:new URL\(legacyCallbackPath\+"\?recovery=1",location\.origin\)\.href/);
 });
 
 test("a returning user can request a fresh code directly from the email-code form", async () => {

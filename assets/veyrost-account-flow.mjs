@@ -33,7 +33,7 @@ export function safeNextPath(value, origin = "https://veyrost.is-a.dev") {
   try {
     const base = new URL(origin);
     const target = new URL(candidate, base);
-    if (target.origin !== base.origin || target.pathname === "/account.html") return "/index.html";
+    if (target.origin !== base.origin || target.pathname.startsWith("//") || /^\/account(?:\.html)?\/?$/i.test(target.pathname)) return "/index.html";
     return target.pathname + target.search + target.hash;
   } catch {
     return "/index.html";

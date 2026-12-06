@@ -1,40 +1,36 @@
-const productionHost = "veyrost.com";
-const indexRoutes = new Map([["/", "/index.html"], ["/3d/", "/3d/index.html"], ["/add-cars/", "/add-cars/index.html"]]);
+import { routes, storagePaths } from "./portal-routes.mjs";
+
+const apex = "veyrost.com";
+const privatePage = /^\/(?:account|orders|dashboard|moderator|developer-tools|studio)(?:\.html)?\/?$/i;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.hostname === "www." + productionHost) {
-      url.hostname = productionHost;
-      url.protocol = "https:";
-      return Response.redirect(url, 308);
-    }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     }
-    const preview = url.hostname !== productionHost;
-    // Default to legacy transactions until the new origin passes the release gate.
-    const legacyRoute = url.pathname.match(/^\/(account|orders|moderator|dashboard)(?:\.html)?\/?$/i);
-    if (!preview && legacyRoute) {
-      const canonicalPath = "/" + legacyRoute[1].toLowerCase() + ".html";
-      const live = env.PORTAL_LAUNCH_MODE === "live";
-      if (!live || url.pathname !== canonicalPath) {
-        const destination = new URL(canonicalPath, live ? url.origin : "https://veyrost.is-a.dev");
-        destination.search = url.search;
-        return new Response(null, {
-          status: live ? 308 : 302,
-          headers: { Location: destination.href, "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }
-        });
-      }
+    const preview = ![apex, "www." + apex].includes(url.hostname);
+    const path = url.pathname;
+    const headers = new Headers({ "X-Content-Type-Options": "nosniff" });
+    if (preview || privatePage.test(path)) headers.set("X-Robots-Tag", "noindex, nofollow");
+    if (privatePage.test(path)) headers.set("Cache-Control", "private, no-store");
+    // Older emails and OAuth clients may carry credentials in a fragment, invisible at the edge.
+    const callback = path === "/account.html";
+    const route = callback ? path : routes.get(path) ??
+      (privatePage.test(path) ? path.toLowerCase().replace(/(?:\.html)?\/?$/, "") :
+        storagePaths.has(path + "/") ? path + "/" : path);
+    if (url.hostname === "www." + apex || route !== path) {
+      if (!preview) url.host = apex;
+      url.protocol = "https:";
+      url.pathname = route;
+      headers.set("Location", url.href);
+      return new Response(null, { status: 308, headers });
     }
-    const assetPath = indexRoutes.get(url.pathname);
-    if (assetPath) url.pathname = assetPath;
+    url.pathname = storagePaths.get(path) ?? path;
     const asset = await env.ASSETS.fetch(new Request(url, request));
-    const headers = new Headers(asset.headers);
-    if (preview || legacyRoute) headers.set("X-Robots-Tag", "noindex, nofollow");
-    if (legacyRoute) headers.set("Cache-Control", "private, no-store");
-    headers.set("X-Content-Type-Options", "nosniff");
-    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+    const result = new Headers(asset.headers);
+    for (const [name, value] of headers) result.set(name, value);
+    result.set("Referrer-Policy", privatePage.test(path) ? "no-referrer" : "strict-origin-when-cross-origin");
+    return new Response(asset.body, { status: asset.status, headers: result });
   }
 };

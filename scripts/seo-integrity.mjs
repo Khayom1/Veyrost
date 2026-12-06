@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { routes, storagePaths } from "../hosting/portal-routes.mjs";
+
 const DEFAULT_BASE_URL = "https://veyrost.is-a.dev";
 const REQUIRED_LOCALE_GROUPS = [
   { en: "/services.html", ru: "/services-ru.html", tg: "/services-tg.html" },
@@ -169,7 +171,7 @@ function parseSitemap(xml, findings) {
   return entries;
 }
 
-function mapUrlToFile(url, root) {
+function mapUrlToFile(url, root, cleanRoutes = false) {
   let pathname;
   try {
     pathname = decodeURIComponent(url.pathname);
@@ -179,6 +181,7 @@ function mapUrlToFile(url, root) {
   if (pathname.includes("\\") || pathname.includes("\0")) return null;
   const segments = pathname.split("/");
   if (segments.some((segment) => segment === "." || segment === "..")) return null;
+  if (cleanRoutes) pathname = storagePaths.get(pathname) ?? pathname;
   let relativePath = pathname.replace(/^\/+/, "");
   if (!relativePath) relativePath = "index.html";
   else if (pathname.endsWith("/")) relativePath += "index.html";
@@ -200,7 +203,7 @@ function schemaHasType(item, type) {
   return values.includes(type);
 }
 
-function validateHomepageGraph(homepage, origin, findings) {
+function validateHomepageGraph(homepage, origin, findings, personId) {
   const add = (code, message) => findings.push({ code, url: origin + "/", message });
   const orgId = origin + "/#organization";
   const websiteId = origin + "/#website";
@@ -220,7 +223,7 @@ function validateHomepageGraph(homepage, origin, findings) {
     if (organization.url !== origin + "/") add("organization_url_mismatch", "Organization URL must be the canonical site root");
     if (!organization.description) add("organization_description_missing", "Organization description must be factual and non-empty");
     if (organization.foundingLocation?.name !== "Tajikistan") add("organization_location_mismatch", "Organization founding location must match the published Tajikistan origin");
-    if (organization.founder?.["@id"] !== origin + "/person.html#person") add("organization_founder_mismatch", "Organization founder must reference the published Person entity");
+    if (organization.founder?.["@id"] !== personId) add("organization_founder_mismatch", "Organization founder must reference the published Person entity");
     const sameAs = Array.isArray(organization.sameAs) ? organization.sameAs : [organization.sameAs];
     if (!sameAs.includes("https://github.com/Khayom1/Veyrost")) add("organization_same_as_missing", "Organization must link its official public source repository");
   }
@@ -290,7 +293,7 @@ function validateProjectDirectoryStructuredData(page, loc, origin, findings) {
   return items.length;
 }
 
-function validateProfileStructuredData(page, loc, origin, findings) {
+function validateProfileStructuredData(page, loc, origin, findings, personId) {
   const add = (code, message) => findings.push({ code, url: loc, message });
   const profiles = page.jsonLd.items.filter((item) => schemaHasType(item, "ProfilePage"));
   if (profiles.length !== 1) {
@@ -309,7 +312,7 @@ function validateProfileStructuredData(page, loc, origin, findings) {
     add("profile_person_missing", "ProfilePage mainEntity must be a Person");
     return;
   }
-  if (person["@id"] !== origin + "/person.html#person") add("profile_person_id_mismatch", "All localized profiles must reference the same canonical Person entity");
+  if (person["@id"] !== personId) add("profile_person_id_mismatch", "All localized profiles must reference the same canonical Person entity");
   if (!page.h1 || person.name !== page.h1) add("profile_person_name_mismatch", "Person name must match the visible profile heading");
   if (!person.jobTitle || !person.description) add("profile_person_description_missing", "Person jobTitle and description must be non-empty");
   const image = page.openGraph.get("image") || "";
@@ -385,10 +388,13 @@ async function validateArticleStructuredData(page, loc, root, origin, findings) 
 export async function auditSeo({
   root = process.cwd(),
   baseUrl = DEFAULT_BASE_URL,
+  cleanRoutes = false,
   requiredLocaleGroups = REQUIRED_LOCALE_GROUPS
 } = {}) {
   const rootPath = resolve(root);
   const origin = new URL(baseUrl).origin;
+  const canonicalPath = path => cleanRoutes ? routes.get(path) ?? path : path;
+  const personId = origin + canonicalPath("/person.html") + "#person";
   const findings = [];
   const add = (code, url, message) => findings.push({ code, url, message });
   const xml = await readFile(resolve(rootPath, "sitemap.xml"), "utf8");
@@ -418,7 +424,7 @@ export async function auditSeo({
       continue;
     }
     seen.add(loc);
-    const filePath = mapUrlToFile(url, rootPath);
+    const filePath = mapUrlToFile(url, rootPath, cleanRoutes);
     if (!filePath) {
       add("sitemap_path_unsafe", loc, "Sitemap URL cannot be mapped safely to a repository file");
       continue;
@@ -436,12 +442,12 @@ export async function auditSeo({
       if (page.jsonLd.items.some((item) => schemaHasType(item, "BlogPosting"))) articleStructuredDataCount += 1;
       await validateArticleStructuredData(page, loc, rootPath, origin, findings);
     }
-    if (url.pathname === "/projects.html") {
+    if (url.pathname === canonicalPath("/projects.html")) {
       projectDirectoryItemCount = validateProjectDirectoryStructuredData(page, loc, origin, findings);
     }
-    if (/^\/person(?:-ru|-tg)?\.html$/.test(url.pathname)) {
+    if (/^\/person(?:-ru|-tg)?(?:\.html)?$/.test(url.pathname)) {
       profilePageCount += page.jsonLd.items.filter((item) => schemaHasType(item, "ProfilePage")).length;
-      validateProfileStructuredData(page, loc, origin, findings);
+      validateProfileStructuredData(page, loc, origin, findings, personId);
     }
     if (page.canonical.length !== 1) {
       add("canonical_count_invalid", loc, "Each sitemap page must contain exactly one self-referencing canonical link");
@@ -460,7 +466,7 @@ export async function auditSeo({
     }
     if (og.get("url") !== loc) add("og_url_mismatch", loc, "Open Graph URL must match the canonical sitemap location");
     const expectedOgType = url.pathname.startsWith("/posts/") ? "article" :
-      (/^\/person(?:-ru|-tg)?\.html$/.test(url.pathname) ? "profile" : "website");
+      (/^\/person(?:-ru|-tg)?(?:\.html)?$/.test(url.pathname) ? "profile" : "website");
     if (og.get("type") !== expectedOgType) add("og_type_mismatch", loc, "Open Graph type must be " + expectedOgType);
     if (og.get("site_name") !== "VEYROST") add("og_site_name_mismatch", loc, "Open Graph site_name must be VEYROST");
     if (!["summary", "summary_large_image"].includes(twitter.get("card"))) {
@@ -486,7 +492,7 @@ export async function auditSeo({
 
   const byLoc = new Map(entries.map((entry) => [entry.loc, entry]));
   const homepage = byLoc.get(origin + "/");
-  if (homepage) validateHomepageGraph(homepage, origin, findings);
+  if (homepage) validateHomepageGraph(homepage, origin, findings, personId);
   for (const entry of entries) {
     const alternates = entry.alternates;
     if (!alternates.size) continue;
@@ -532,8 +538,8 @@ export async function auditSeo({
       add("required_locale_english_missing", "sitemap.xml", "Each required locale group must define an English default page");
       continue;
     }
-    const english = new URL(englishPath, origin).toString();
-    const expected = new Map(localized.map(([language, path]) => [language, new URL(path, origin).toString()]));
+    const english = new URL(canonicalPath(englishPath), origin).toString();
+    const expected = new Map(localized.map(([language, path]) => [language, new URL(canonicalPath(path), origin).toString()]));
     expected.set("x-default", english);
     for (const [language, loc] of expected) {
       if (language === "x-default") continue;

@@ -4,19 +4,20 @@ import { existsSync } from "node:fs";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { pageFiles, routes } from "../hosting/portal-routes.mjs";
 import { auditSeo } from "./seo-integrity.mjs";
 
 export const PRIMARY_ORIGIN = "https://veyrost.com";
 const LEGACY_ORIGIN = "https://veyrost.is-a.dev";
 const MAX_BYTES = 24 * 1024 * 1024;
 const ROUTES = Object.freeze([
+  ...pageFiles,
   "3d/assets/robot-assistant.glb",
   "3d/assets/robot-assistant.glb.gz",
   "3d/assets/robot-technician.glb",
   "3d/assets/robot-technician.glb.gz",
   "3d/assets/service-vehicle.glb",
   "3d/assets/service-vehicle.glb.gz",
-  "3d/index.html",
   "3d/scene.css",
   "3d/src/asset-loader.mjs",
   "3d/src/asset-state.mjs",
@@ -32,9 +33,6 @@ const ROUTES = Object.freeze([
   "3d/src/service-diagnostics.mjs",
   "3d/src/spatial-audio.mjs",
   "404.html",
-  "account.html",
-  "add-cars/demo.html",
-  "add-cars/index.html",
   "assets/article-language.css",
   "assets/article-language.mjs",
   "assets/dashboard.mjs",
@@ -79,63 +77,18 @@ const ROUTES = Object.freeze([
   "assets/veyrost-symbol.svg",
   "aura-engine.mjs",
   "aura-lab-locale.mjs",
-  "aura-lab.html",
-  "company.html",
-  "contact.html",
-  "dashboard.html",
-  "developer-tools.html",
-  "engineering-status.html",
   "feed-ru.xml",
   "feed-tg.xml",
   "feed.xml",
-  "index.html",
   "matter-engine.js",
-  "matter-lab.html",
-  "moderator.html",
-  "orders.html",
-  "person-ru.html",
-  "person-tg.html",
-  "person.html",
-  "portfolio.html",
   "posts/banner-chain-of-contradiction-prompt-technique.jpg",
   "posts/banner-counterfactual-adversarial-self-critique.jpg",
   "posts/banner-devils-advocate-prompt-ai-self-critique.jpg",
   "posts/banner-three-phase-verification-prompt.jpg",
-  "posts/cepochka-protivorechiy-prompt-tehnika-ru.html",
-  "posts/chain-of-contradiction-prompt-technique-en.html",
-  "posts/chain-of-contradiction-prompt-technique-tg.html",
-  "posts/counterfactual-adversarial-self-critique-prompt-en.html",
-  "posts/counterfactual-adversarial-self-critique-prompt-tg.html",
-  "posts/devils-advocate-prompt-ai-self-critique-en.html",
-  "posts/devils-advocate-prompt-ai-self-critique-tg.html",
-  "posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html",
-  "posts/prompt-advokat-dyavola-samokritika-ii-ru.html",
-  "posts/three-phase-verification-prompt-en.html",
-  "posts/three-phase-verification-prompt-tg.html",
-  "posts/trehfaznaya-verifikaciya-prompt-ru.html",
   "press-kit.md",
-  "press.html",
-  "privacy.html",
-  "terms.html",
-  "project-aura.html",
-  "project-bozorcha.html",
-  "project-shahrvand.html",
-  "project-skillguard.html",
-  "project-veyrost-devkit.html",
-  "projects.html",
   "protected-control.mjs",
-  "reports.html",
-  "request-help-ru.html",
-  "request-help-tg.html",
-  "request-help.html",
-  "research-ru.html",
-  "research-tg.html",
-  "research.html",
   "robots.txt",
   "service-bridge.mjs",
-  "services-ru.html",
-  "services-tg.html",
-  "services.html",
   "sitemap.xml",
   "spatial-bootstrap.mjs",
   "spatial-depth-physics.mjs",
@@ -148,16 +101,32 @@ const ROUTES = Object.freeze([
   "spatial-pause.mjs",
   "spatial-service-crew.mjs",
   "spatial-world.mjs",
-  "spatial.html",
-  "studio.html"
 ]);
-const texts = /\.(?:html|xml)$/i;
-const OLD_URL_PATTERN = /https:\/\/veyrost\.is-a\.dev(?=$|[\s"'<>)\/#?])/g;
+const textAsset = /\.(?:html|xml|m?js|txt)$/i;
+const oldOrigin = /https:\/\/veyrost\.is-a\.dev(?=$|[\s"'<>)\/#?])/g;
+// Only match URL literals at their beginning. External origins keep their own paths.
+const pageLink = /(^|[\s"'`(=>])((?:https:\/\/veyrost\.com)?(?:\.\.?\/|\/)?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.html)(?=$|[\s"'`<#?)&])/gim;
 
 export const publishedPaths = () => [...ROUTES];
 export function transformPublicFile(path, bytes) {
-  if (!texts.test(path) && path !== "robots.txt" && path !== "assets/projects-data.js") return bytes;
-  return Buffer.from(bytes.toString("utf8").replace(OLD_URL_PATTERN, PRIMARY_ORIGIN), "utf8");
+  if (!textAsset.test(path)) return bytes;
+  const base = PRIMARY_ORIGIN + "/" + (path.endsWith(".html") ? path : "index.html");
+  let source = bytes.toString("utf8").replace(oldOrigin, PRIMARY_ORIGIN);
+  source = source.replace(pageLink, (original, prefix, link) => {
+    const url = new URL(link, base);
+    const clean = routes.get(url.pathname);
+    if (!clean) return original;
+    return prefix + (link.startsWith(PRIMARY_ORIGIN) ? PRIMARY_ORIGIN : "") + clean;
+  });
+  source = source.replace(/([?&]next=)(%2F[\w%.-]+\.html)(?=%23|[#&"'\s<]|$)/gi,
+    (match, prefix, value) => {
+      const clean = routes.get(decodeURIComponent(value));
+      return clean ? prefix + encodeURIComponent(clean) : match;
+    });
+  if (path.startsWith("project-") && path.endsWith(".html")) {
+    source = source.replace(/(\b(?:src|href)=["'])assets\//g, "$1/assets/");
+  }
+  return Buffer.from(source);
 }
 
 export async function buildPortalRelease({ root, destination, commit }) {
@@ -190,7 +159,7 @@ export async function buildPortalRelease({ root, destination, commit }) {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, data, { flag: "wx" });
   }
-  const seo = await auditSeo({ root: out, baseUrl: PRIMARY_ORIGIN });
+  const seo = await auditSeo({ root: out, baseUrl: PRIMARY_ORIGIN, cleanRoutes: true });
   if (seo.findings.length) {
     throw new Error("SEO audit failed; do not deploy this directory: " + JSON.stringify(seo.findings));
   }
