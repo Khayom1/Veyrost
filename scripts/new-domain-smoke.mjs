@@ -35,11 +35,32 @@ export async function checkPublicEdge(fetcher = fetch) {
   const checks = [
     ["apex home", () => html("/")],
     ["projects", () => html("/projects")],
+    ...["/services", "/services-ru", "/services-tg", "/contact", "/privacy", "/terms",
+      "/projects/shahrvand", "/projects/bozorcha", "/projects/aura", "/projects/skillguard",
+      "/projects/veyrost-devkit", "/research", "/research-ru", "/research-tg",
+      "/person", "/person-ru", "/person-tg"].map(path => ["public page " + path, () => html(path)]),
+    ...["/feed.xml", "/feed-ru.xml", "/feed-tg.xml"].map(path => ["feed " + path, () => page(path, body => {
+      assert.match(body, /<feed(?:\s|>)/i, "Atom feed expected");
+      assert.doesNotMatch(body, /https:\/\/veyrost\.is-a\.dev(?:[/"'<\s]|$)/i, "feed must use primary origin");
+    })]),
+    ["brand image", async () => {
+      const response = await request(origin + "/assets/veyrost-emblem.png");
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get("content-type") ?? "", /^image\/png\b/i);
+    }],
+    ["project legacy redirect", () => redirect(origin + "/project-shahrvand.html?lang=tg", 308, origin + "/projects/shahrvand?lang=tg")],
+    ["localized legacy redirect", () => redirect(origin + "/services-ru.html?ref=smoke", 308, origin + "/services-ru?ref=smoke")],
     ["sitemap", () => page("/sitemap.xml", (body) => {
       const locations = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1].trim());
       assert(locations.length > 20, "full portal sitemap expected");
       assert(locations.includes(origin + "/") && locations.includes(origin + "/projects"), "canonical routes present");
       assert(locations.every((url) => new URL(url).origin === origin), "sitemap URLs stay on the new HTTPS origin");
+      assert.equal(new Set(locations).size, locations.length, "no duplicate sitemap locations");
+      assert(locations.every(url => {
+        const parsed = new URL(url);
+        return !parsed.search && !parsed.hash && !/\.html$/i.test(parsed.pathname) &&
+          !/^\/(?:account|orders|dashboard|moderator|developer-tools|studio)(?:\/|$)/i.test(parsed.pathname);
+      }), "sitemap contains only clean public paths");
     })],
     ["robots", () => page("/robots.txt", (body) => {
       assert.match(body, /^\s*Sitemap:\s*https:\/\/veyrost\.com\/sitemap\.xml\s*$/im, "canonical sitemap must be announced");
