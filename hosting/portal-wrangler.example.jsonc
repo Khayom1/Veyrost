@@ -1,0 +1,14 @@
+{
+  // Copy this template before deploying. Use a NEW noindex preview worker name; never replace the existing production bridge before verification.
+  "name": "veyrost-portal-preview",
+  "main": "portal-worker.mjs",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  "assets": {
+    "directory": "../../veyrost-portal-release",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "404-page"
+  }
+}
