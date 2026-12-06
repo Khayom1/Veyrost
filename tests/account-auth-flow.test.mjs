@@ -153,3 +153,11 @@ test("email codes are distinct, validated and do not change legacy redirects", a
   assert.match(page, /if\(input\.type==="recovery"\)\{\s*recoveryMode=true;\s*if\(await checkMfa\(\)\)securityView\("reset","newPassword"\)/);
   assert.match(page, /redirectTo:new URL\("\/account\.html\?recovery=1",location\.origin\)\.href/);
 });
+
+test("a returning user can request a fresh code directly from the email-code form", async () => {
+  const account = await readFile(new URL("../account.html", import.meta.url), "utf8");
+  assert.match(account, /id="email-code-resend"[^>]*type="button"/);
+  assert.match(account, /email-code-resend"\)\.addEventListener\("click",[\s\S]*?const address=\$\("email-code-address"\)\.value[\s\S]*?requestRecoveryCode\(address,button\)[\s\S]*?requestSignupCode\(address,button\)/);
+  assert.match(account, /async function requestSignupCode\([\s\S]*?const captcha=takeCaptcha\(\)/);
+  assert.match(account, /async function requestRecoveryCode\([\s\S]*?const captcha=takeCaptcha\(\)/);
+});

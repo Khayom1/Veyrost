@@ -1,5 +1,7 @@
 # VEYROST
 
+**[VEYROST](https://veyrost.com/) is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, Android apps, Telegram bots and workflow automation. This repository is the source code for the studio’s website and client portal, not a standalone personal AI assistant.
+
 ## Customer orders and project requests
 
 **[Place an order / start a project](https://veyrost.is-a.dev/orders.html)** — submit a project brief, create an account, track review status and receive updates. Scope, price and delivery terms are agreed after review; submission is not automatic acceptance.
@@ -11,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://veyrost.is-a.dev/"><img src="https://img.shields.io/badge/Website-veyrost.is--a.dev-8b7cf6?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Official website"></a>
+  <a href="https://veyrost.com/"><img src="https://img.shields.io/badge/Website-veyrost.com-8b7cf6?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Official website"></a>
   <a href="https://github.com/Khayom1/Veyrost"><img src="https://img.shields.io/badge/Platform-VEYROST-171923?style=for-the-badge&logo=github" alt="VEYROST"></a>
   <a href="https://github.com/Khayom1/SkillGuard"><img src="https://img.shields.io/badge/AI%20Security-SkillGuard-8b7cf6?style=for-the-badge" alt="SkillGuard"></a>
   <a href="https://github.com/Khayom1/VEYROST-DEVKIT"><img src="https://img.shields.io/badge/Engineering-DEVKIT-46b9d4?style=for-the-badge" alt="VEYROST DEVKIT"></a>
@@ -19,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://veyrost.is-a.dev/"><img src="https://raw.githubusercontent.com/Khayom1/Veyrost/main/assets/veyrost-ecosystem.svg" width="100%" alt="Animated VEYROST ecosystem architecture"></a>
+  <a href="https://veyrost.com/"><img src="https://raw.githubusercontent.com/Khayom1/Veyrost/main/assets/veyrost-ecosystem.svg" width="100%" alt="Animated VEYROST ecosystem architecture"></a>
 </p>
 
 ---
@@ -52,7 +54,7 @@ The ecosystem begins with software, AI security and developer tooling. Its direc
 | --- | --- | --- |
 | [SkillGuard](https://github.com/Khayom1/SkillGuard) | AI security | Local-first static security scanning for AI agent skills and their bundled files. |
 | [VEYROST-DEVKIT](https://github.com/Khayom1/VEYROST-DEVKIT) | Developer tooling | Local-first repository health, quality and selected security checks with explainable reports. |
-| [VEYROST Core](https://veyrost.is-a.dev/) | Ecosystem | The central identity, product directory and long-term engineering direction. |
+| [VEYROST Core](https://veyrost.com/) | Ecosystem | The central identity, product directory and long-term engineering direction. |
 
 ### SkillGuard — AI security
 

@@ -42,6 +42,8 @@
 <label><span data-i="emailCodePurpose">What was the code sent for?</span><select id="email-code-purpose"><option value="signup" data-i="confirmSignup">Confirm my email</option><option value="recovery" data-i="recoverPassword">Reset my password</option></select></label>
 <label><span data-i="email">Email address</span><input id="email-code-address" type="email" autocomplete="email" maxlength="254" required></label>
 <label><span data-i="emailCode">8-digit email code</span><input id="email-code-value" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
+<p data-i="emailCodeHelp">Open the newest message from VEYROST. Use the code in the message.</p>
+<button id="email-code-resend" class="account-resend" type="button" data-i="requestEmailCode">Send a new email code</button>
 <button id="email-code-submit" class="account-submit" type="submit" data-i="verifyEmailCode">Verify email code</button>
 </form>
 </div>
@@ -84,9 +86,9 @@ for(const [locale,label] of Object.entries({en:"Complete the security verificati
 for(const [locale,label] of Object.entries({en:"Email delivery is temporarily unavailable. Try again later or use another enabled sign-in method.",ru:"Отправка писем временно недоступна. Повторите попытку позже или используйте другой доступный способ входа.",tj:"Фиристодани почта муваққатан дастнорас аст. Баъдтар кӯшиш кунед ё аз усули дигари дастраси воридшавӣ истифода баред."}))routes[locale].emailDeliveryFailed=label;
 for(const [locale,label] of Object.entries({en:"Privacy Policy",ru:"Политика конфиденциальности",tj:"Сиёсати махфият"}))routes[locale].privacyLink=label;
 const emailCodeLabels={
- en:{openEmailCode:"Enter an email code",closeEmailCode:"Hide the code form",emailCodePurpose:"What was the code sent for?",confirmSignup:"Confirm my email",recoverPassword:"Reset my password",emailCode:"8-digit email code",verifyEmailCode:"Verify email code",invalidEmailCode:"This code is incorrect, expired or already used. Request a new code and try again.",invalidCodeFormat:"Enter the 8-digit code from your email."},
- ru:{openEmailCode:"Ввести код из письма",closeEmailCode:"Скрыть форму ввода кода",emailCodePurpose:"Для чего прислали код?",confirmSignup:"Подтверждение почты",recoverPassword:"Сброс пароля",emailCode:"8-значный код из письма",verifyEmailCode:"Подтвердить код",invalidEmailCode:"Код неверен, просрочен или уже использован. Запросите новый код и попробуйте ещё раз.",invalidCodeFormat:"Введите 8-значный код из письма."},
- tj:{openEmailCode:"Ворид кардани коди почта",closeEmailCode:"Пинҳон кардани варақаи код",emailCodePurpose:"Код барои чӣ фиристода шуд?",confirmSignup:"Тасдиқи почтаи электронӣ",recoverPassword:"Барқарор кардани рамз",emailCode:"Коди 8-рақама аз почта",verifyEmailCode:"Кодро тасдиқ кунед",invalidEmailCode:"Код нодуруст аст, муҳлаташ гузаштааст ё аллакай истифода шудааст. Коди нав дархост кунед.",invalidCodeFormat:"Коди 8-рақамаро аз паёми почта ворид кунед."}
+ en:{requestEmailCode:"Send a new email code",emailCodeHelp:"Open the newest message from VEYROST and use the code in the message. Check Spam if it does not arrive.",openEmailCode:"Enter an email code",closeEmailCode:"Hide the code form",emailCodePurpose:"What was the code sent for?",confirmSignup:"Confirm my email",recoverPassword:"Reset my password",emailCode:"8-digit email code",verifyEmailCode:"Verify email code",invalidEmailCode:"This code is incorrect, expired or already used. Request a new code and try again.",invalidCodeFormat:"Enter the 8-digit code from your email."},
+ ru:{requestEmailCode:"Отправить новый код",emailCodeHelp:"Откройте самое новое письмо от VEYROST и введите код из письма. Если письма нет, проверьте папку «Спам».",openEmailCode:"Ввести код из письма",closeEmailCode:"Скрыть форму ввода кода",emailCodePurpose:"Для чего прислали код?",confirmSignup:"Подтверждение почты",recoverPassword:"Сброс пароля",emailCode:"8-значный код из письма",verifyEmailCode:"Подтвердить код",invalidEmailCode:"Код неверен, просрочен или уже использован. Запросите новый код и попробуйте ещё раз.",invalidCodeFormat:"Введите 8-значный код из письма."},
+ tj:{requestEmailCode:"Фиристодани коди нав",emailCodeHelp:"Паёми охирини VEYROST-ро кушоед ва коди дохили онро ворид кунед. Агар паём нарасад, Спамро санҷед.",openEmailCode:"Ворид кардани коди почта",closeEmailCode:"Пинҳон кардани варақаи код",emailCodePurpose:"Код барои чӣ фиристода шуд?",confirmSignup:"Тасдиқи почтаи электронӣ",recoverPassword:"Барқарор кардани рамз",emailCode:"Коди 8-рақама аз почта",verifyEmailCode:"Кодро тасдиқ кунед",invalidEmailCode:"Код нодуруст аст, муҳлаташ гузаштааст ё аллакай истифода шудааст. Коди нав дархост кунед.",invalidCodeFormat:"Коди 8-рақамаро аз паёми почта ворид кунед."}
 };
 for(const [locale,labels] of Object.entries(emailCodeLabels))Object.assign(routes[locale],labels);
 let lang="en", registerMode=false, lastEmail="", passwordVisible=false;
@@ -234,22 +236,22 @@ try{
  releaseCaptcha();
 }
 });
-$("resend").addEventListener("click",async()=>{
-const email=normalizeEmail(lastEmail||$("email").value);
+async function requestSignupCode(address,button){
+const email=normalizeEmail(address);
 if(!isValidEmail(email)){setNotice("emailRequired","error");return;}
 lastEmail=email;
 const captcha=takeCaptcha();if(!captcha)return;
-const button=$("resend");
 button.disabled=true;
 try{
  const {error}=await supabase.auth.resend({type:"signup",email,options:{captchaToken:captcha,emailRedirectTo:new URL("/account.html",location.origin).href}});
- if(error)throw error;
+ if(error&&(["rateLimited","captchaRequired","emailDeliveryFailed","networkError"].includes(authErrorKey(error))||Number(error.status)>=500))throw error;
  showEmailCode(true,"signup",email);
  setNotice("resendSent","success");
 }catch(error){
  setNotice(authErrorKey(error),"error");
 }finally{button.disabled=false;releaseCaptcha();}
-});
+}
+$("resend").addEventListener("click",()=>void requestSignupCode(lastEmail||$("email").value,$("resend")));
 $("signout").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error)setNotice(authErrorKey(error),"error");else{$("account-ready").hidden=true;$("auth-panel").hidden=false;mode(false);setNotice("messageDefault","info");}});
 function captureLegacyDestination(){
  const params=new URLSearchParams(location.search);
@@ -279,7 +281,13 @@ async function checkMfa(){
 }
 function action(id,fn,status="account-status"){const el=$(id);el.addEventListener(el.tagName==="FORM"?"submit":"click",async e=>{e.preventDefault();const controls=el.tagName==="FORM"?[...el.querySelectorAll("button")]:[el];if(controls.some(b=>b.disabled))return;controls.forEach(b=>b.disabled=true);try{await fn();}catch{$(status).textContent=text("failed");}finally{controls.forEach(b=>b.disabled=false);}});}
 function must(result){if(result.error)throw result.error;return result.data;}
-$("forgot-password").addEventListener("click",async()=>{const b=$("forgot-password"),email=normalizeEmail($("email").value);if(!isValidEmail(email)){setNotice("emailRequired","error");return;}const captcha=takeCaptcha();if(!captcha)return;b.disabled=true;try{const {error}=await supabase.auth.resetPasswordForEmail(email,{captchaToken:captcha,redirectTo:new URL("/account.html?recovery=1",location.origin).href});if(error){const key=authErrorKey(error);if(["rateLimited","captchaRequired","emailDeliveryFailed","networkError"].includes(key)||Number(error.status)>=500){setNotice(key,"error");return;}}showEmailCode(true,"recovery",email);setNotice("resetSent","success");}catch{setNotice("networkError","error");}finally{b.disabled=false;releaseCaptcha();}});
+async function requestRecoveryCode(address,b){const email=normalizeEmail(address);if(!isValidEmail(email)){setNotice("emailRequired","error");return;}const captcha=takeCaptcha();if(!captcha)return;b.disabled=true;try{const {error}=await supabase.auth.resetPasswordForEmail(email,{captchaToken:captcha,redirectTo:new URL("/account.html?recovery=1",location.origin).href});if(error){const key=authErrorKey(error);if(["rateLimited","captchaRequired","emailDeliveryFailed","networkError"].includes(key)||Number(error.status)>=500){setNotice(key,"error");return;}}showEmailCode(true,"recovery",email);setNotice("resetSent","success");}catch{setNotice("networkError","error");}finally{b.disabled=false;releaseCaptcha();}}
+$("forgot-password").addEventListener("click",()=>void requestRecoveryCode($("email").value,$("forgot-password")));
+$("email-code-resend").addEventListener("click",()=>{
+ const address=$("email-code-address").value,button=$("email-code-resend");
+ if($("email-code-purpose").value==="recovery")void requestRecoveryCode(address,button);
+ else void requestSignupCode(address,button);
+});
 $("email-code-form").addEventListener("submit",async e=>{
  e.preventDefault();
  if(!authReady||captchaBusy||$("email-code-form").hidden)return;
