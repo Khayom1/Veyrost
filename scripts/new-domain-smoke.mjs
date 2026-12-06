@@ -82,6 +82,23 @@ export async function checkPublicEdge(fetcher = fetch) {
     }],
 
     ["apex home", () => html("/")],
+    ["ADDCARS new domain", async () => {
+      const response = await request(origin + "/add-cars/");
+      assert.equal(response.status, 200, "catalog must load on the primary origin");
+      assert.match(await response.text(), /Add Cars/);
+    }],
+    ["ADDCARS legacy navigation guard deployed", async () => {
+      const response = await request("https://veyrost.is-a.dev/add-cars/");
+      if (response.status === 308 || response.status === 301) {
+        assert.equal(response.headers.get("location"), origin + "/add-cars/");
+        return;
+      }
+      assert.equal(response.status, 200);
+      const body = await response.text();
+      assert.match(body, /id="addcars-domain-migration"/, "legacy browser redirect must be deployed");
+      assert.match(body, /new URL\("\/add-cars\/","https:\/\/veyrost\.com"\)/);
+    }],
+    ["ADDCARS legacy file alias", () => redirect(origin + "/add-cars/index.html?lang=tg", 308, origin + "/add-cars/?lang=tg")],
     ["projects", () => html("/projects")],
     ...["/services", "/services-ru", "/services-tg", "/contact", "/privacy", "/terms",
       "/projects/shahrvand", "/projects/bozorcha", "/projects/aura", "/projects/skillguard",
