@@ -168,6 +168,16 @@ export async function checkPublicEdge(fetcher = fetch) {
         assert.match(r.headers.get("strict-transport-security")||"",/max-age=\d+/i);
       }
     }],
+    ["sensitive document script and permissions policy",async()=>{
+      for(const path of ["/account","/orders","/dashboard","/moderator"]){
+        const r=await request(origin+path);assert.equal(r.status,200);
+        const csp=r.headers.get("content-security-policy")||"";
+        const script=csp.split(";").find(s=>s.trim().startsWith("script-src "))||"";
+        assert.match(script,/'sha256-[A-Za-z0-9+/=]+'/);assert.doesNotMatch(script,/unsafe-inline|unsafe-eval/);
+        assert.match(csp,/script-src-attr 'none'/);assert.match(csp,/form-action 'self'/);
+        assert.match(r.headers.get("permissions-policy")||"",/camera=\(\)/);
+      }
+    }],
     ["retired internal artwork exporter is not public",async()=>{
       const r=await request(origin+"/assets/veyrost-social-preview.html");assert.equal(r.status,404);
     }],

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {setTimeout as delay} from "node:timers/promises";
 import {chromium} from "playwright";
+import {documentPolicy} from "../hosting/portal-security.mjs";
 const base="http://127.0.0.1:4181";
 const server=spawn("python3",["-m","http.server","4181","--bind","127.0.0.1"],{stdio:"ignore"});
 let browser;
@@ -9,6 +10,7 @@ try{
  for(let i=0;i<60;i++){try{if((await fetch(base+"/account.html")).ok)break;}catch{}if(i===59)throw Error("server unavailable");await delay(250);}
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
  const context=await browser.newContext({viewport:{width:360,height:800}});
+ await context.route("**/account.html",async route=>{const response=await route.fetch();const body=await response.text();await route.fulfill({response,body,headers:{...response.headers(),"content-security-policy":await documentPolicy(body)}});});
  // Simulate the browser losing its external auth SDK, without any production credential or account operation.
  await context.route("**/assets/veyrost-auth-client.mjs",route=>route.abort());
  const page=await context.newPage();await page.goto(base+"/account.html");
@@ -21,11 +23,15 @@ try{
  assert.equal(await page.locator("#auth-submit").isDisabled(),true);
  await page.locator("#tab-login").click();
  assert.equal(await page.locator("#name-wrap").isHidden(),true);
+ await page.evaluate(()=>{const script=document.createElement("script");script.textContent="window.__unauthorizedFixture = true";document.head.append(script);});
+ assert.equal(await page.evaluate(()=>window.__unauthorizedFixture),undefined);
+ console.log("PASS CSP rejects an unauthorized inline script; trusted account bootstrap remains functional");
  await context.close();
  // Mock ONLY the external client and CAPTCHA; test actual account form handlers without sending email.
  const good=await browser.newContext({viewport:{width:390,height:844}});
- await good.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:`export const SUPABASE_URL="https://test.invalid";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={email:"test@example.invalid",email_confirmed_at:"2026-12-06"};export const supabase={auth:{getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},verifyOtp:async(input)=>{window.__verification=input;return {data:{session:{user},user}}},resetPasswordForEmail:async(email,options)=>{window.__recovery={email,options};return {}},getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({}),signUp:async(input)=>{window.__signup=input;return {data:{session:null},error:null}}}};`}));
- await good.route("https://test.invalid/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:'{"external":{"google":false}}'}));
+ await good.route("**/account.html",async route=>{const response=await route.fetch();const body=await response.text();await route.fulfill({response,body,headers:{...response.headers(),"content-security-policy":await documentPolicy(body)}});});
+ await good.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:`export const SUPABASE_URL="https://ausqyjwouxfkbnzbyogf.supabase.co";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={email:"test@example.invalid",email_confirmed_at:"2026-12-06"};export const supabase={auth:{getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},verifyOtp:async(input)=>{window.__verification=input;return {data:{session:{user},user}}},resetPasswordForEmail:async(email,options)=>{window.__recovery={email,options};return {}},getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({}),signUp:async(input)=>{window.__signup=input;return {data:{session:null},error:null}}}};`}));
+ await good.route("https://ausqyjwouxfkbnzbyogf.supabase.co/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:'{"external":{"google":false}}'}));
  await good.route("https://challenges.cloudflare.com/turnstile/**",route=>route.fulfill({contentType:"application/javascript",body:'window.turnstile={render:(_id,options)=>{options.callback("mock-test-token");return 1},reset:()=>{}};'}));
  const p=await good.newPage();await p.goto(base+"/account.html");
  await p.locator("#tab-register").click();await p.locator("#full-name").fill("Test User");await p.locator("#email").fill("test@example.invalid");await p.locator("#password").fill("test-password-2026");
@@ -55,8 +61,9 @@ try{
  assert.equal(await recovery.locator("#email-code-value").inputValue(),"");
  assert.equal(new URL(recovery.url()).search,"");
  const signed=await browser.newContext({viewport:{width:360,height:800}});
- await signed.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:'export const SUPABASE_URL="https://test.invalid";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={email:"long-account-address@example.invalid",email_confirmed_at:"2026-12-06",user_metadata:{full_name:"Test User"}};export const supabase={auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},onAuthStateChange:()=>({}),updateUser:async input=>{window.__profile=input;return {data:{user}}},signOut:async input=>{window.__signout=input;if(window.__failSignout)return {error:{message:"Failed to fetch"}};if(window.__throwSignout)throw Error("offline");return {}}}};'}));
- await signed.route("https://test.invalid/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:'{"external":{"google":false}}'}));
+ await signed.route("**/account.html",async route=>{const response=await route.fetch();const body=await response.text();await route.fulfill({response,body,headers:{...response.headers(),"content-security-policy":await documentPolicy(body)}});});
+ await signed.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:'export const SUPABASE_URL="https://ausqyjwouxfkbnzbyogf.supabase.co";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={email:"long-account-address@example.invalid",email_confirmed_at:"2026-12-06",user_metadata:{full_name:"Test User"}};export const supabase={auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},onAuthStateChange:()=>({}),updateUser:async input=>{window.__profile=input;return {data:{user}}},signOut:async input=>{window.__signout=input;if(window.__failSignout)return {error:{message:"Failed to fetch"}};if(window.__throwSignout)throw Error("offline");return {}}}};'}));
+ await signed.route("https://ausqyjwouxfkbnzbyogf.supabase.co/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:'{"external":{"google":false}}'}));
  await signed.route("https://challenges.cloudflare.com/turnstile/**",route=>route.abort());
  const dash=await signed.newPage();await dash.goto(base+"/account.html");await dash.locator("#account-ready").waitFor({state:"visible"});
  for(const width of [320,360,390,768,1440]){

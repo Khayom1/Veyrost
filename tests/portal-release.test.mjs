@@ -68,3 +68,23 @@ test("runtime excludes non-published files even if the asset provider has them",
  assert.match(h.headers.get("content-security-policy"),/object-src 'none'/);
  assert.equal(h.headers.get("referrer-policy"),"no-referrer");
 });
+
+test("sensitive documents authorize only release-owned inline scripts and approved origins",async()=>{
+ const html='<script>window.fixture = true;</script><script src="/assets/dashboard.mjs"></script>';
+ const any={ASSETS:{fetch(){return new Response(html,{headers:{"content-type":"text/html"}})}}};
+ for(const path of ["/account","/account.html","/orders","/dashboard","/moderator"]){
+  const response=await worker.fetch(new Request(base+path),any);
+  const csp=response.headers.get("content-security-policy");
+  const hash=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("window.fixture = true;")))));
+  assert.ok(csp.includes("'sha256-"+hash+"'"));
+  const script=csp.split(";").find(s=>s.trim().startsWith("script-src "));
+  assert.ok(!script.includes("'unsafe-inline'")&&!script.includes("'unsafe-eval'"));
+  assert.ok(csp.includes("script-src-attr 'none'"));
+  assert.ok(csp.includes("form-action 'self'"));
+  assert.match(response.headers.get("permissions-policy"),/camera=\(\)/);
+  assert.match(response.headers.get("cache-control"),/no-store/);
+  assert.equal(await response.text(),html);
+ }
+ const publicPage=await worker.fetch(new Request(base+"/"),any);
+ assert.doesNotMatch(publicPage.headers.get("content-security-policy"),/default-src 'none'/);
+});

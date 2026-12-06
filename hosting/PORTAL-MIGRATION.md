@@ -9,3 +9,7 @@ Ordinary old page addresses redirect permanently. Keep the old account callback 
 ## Legacy entry points
 
 Every ordinary published HTML page on the legacy GitHub Pages hostname has a fixed-origin browser migration guard. It forwards only an allowed language and a simple anchor; never forwards credentials or arbitrary redirect parameters. This is a transitional client-side redirect, not an HTTP redirect or DNS retirement. Account callbacks with query/fragment credentials remain at their original origin until the verified Auth cutover. Do not create new links to that origin. The GitHub Pages site must not be disabled until old callback compatibility and the new Auth flow have been validated. GitHub remains source control, not the destination for customer-facing hosting.
+
+## Browser security gate
+
+The sensitive account, orders, dashboard and moderator HTML responses use a restrictive CSP with SHA-256 hashes computed from trusted static inline scripts, an explicit network allowlist, disabled inline event attributes, and device permission restrictions. The general portal retains its baseline CSP until its lab and third-party dependencies are separately audited. Never calculate hashes from customer-supplied HTML. Static asset changes require the CSP browser test and public HTTPS checkpoint. A CSP is defense in depth, not a substitute for server authorization.

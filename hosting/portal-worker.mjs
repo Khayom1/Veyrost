@@ -1,5 +1,6 @@
 import { routes, storagePaths } from "./portal-routes.mjs";
 import { allowedPortalAsset } from "./portal-assets.mjs";
+import { protectedDocument, documentPolicy, sensitivePermissions } from "./portal-security.mjs";
 
 const apex = "veyrost.com";
 const privatePage = /^\/(?:account|orders|dashboard|moderator|developer-tools|studio)(?:\.html)?\/?$/i;
@@ -38,9 +39,19 @@ export default {
       return new Response(request.method === "HEAD" ? null : missing.body, {status:404,headers:result});
     }
     const asset = await env.ASSETS.fetch(new Request(url, request));
+    let body = asset.body;
     const result = new Headers(asset.headers);
-    for (const [name, value] of headers) result.set(name, value);
+    if (protectedDocument.test(path) && asset.status === 200 && /text\/html/i.test(result.get("content-type") || "")) {
+      result.set("Permissions-Policy", sensitivePermissions);
+      if (request.method === "GET") {
+        const html = await asset.text();
+        result.set("Content-Security-Policy", await documentPolicy(html));
+        for (const name of ["content-length","content-encoding","etag","last-modified"]) result.delete(name);
+        body = html;
+      }
+    }
+    for (const [name, value] of headers) if (name !== "content-security-policy" || !(protectedDocument.test(path) && request.method === "GET" && asset.status === 200 && /text\/html/i.test(result.get("content-type") || ""))) result.set(name, value);
     result.set("Referrer-Policy", privatePage.test(path) ? "no-referrer" : "strict-origin-when-cross-origin");
-    return new Response(asset.body, { status: asset.status, headers: result });
+    return new Response(request.method === "HEAD" ? null : body, { status: asset.status, headers: result });
   }
 };
