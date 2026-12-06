@@ -171,3 +171,17 @@ test("questionnaire uses simple prompts, examples and explicit unknown answers a
  assert.match(moderator,/o\.status!=="reviewing"/);
  assert.match(moderator,/verified\.required/);
 });
+
+test("completed orders expose the delivered product and source as safe links",()=>{
+ const start=moduleSource.indexOf("function deliveryLinks("),end=moduleSource.indexOf("function deliveryMarkup(",start);
+ assert.ok(start>=0&&end>start);
+ const result=spawnSync(process.execPath,["--input-type=module","-e",moduleSource.slice(start,end)+"\nconsole.log(JSON.stringify(deliveryLinks('Сайт: https://veyrost.is-a.dev/add-cars/ . Код: https://github.com/Khayom1/Veyrost/tree/main/add-cars . Демо: https://veyrost.is-a.dev/add-cars/demo.html. javascript:alert(1) https://user:pass@example.org/')));"],{encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr);
+ const links=JSON.parse(result.stdout);
+ assert.deepEqual(links.map(x=>x.kind),["open","source","demo"]);
+ assert.equal(links[0].href,"https://veyrost.is-a.dev/add-cars/");
+ assert.match(moduleSource,/if\(o\.status!=="completed"\)return ""/);
+ assert.match(moduleSource,/e\.status_to==="completed"/);
+ assert.match(moduleSource,/deliveryMarkup\(o,related\)/);
+ assert.match(moduleSource,/rel="noopener noreferrer"/);
+});
