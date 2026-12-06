@@ -82,6 +82,19 @@ export async function checkPublicEdge(fetcher = fetch) {
     }],
 
     ["apex home", () => html("/")],
+    ["production account workspace and clean Auth module", async () => {
+      const response = await request(origin + "/account");
+      assert.equal(response.status, 200);
+      const body = await response.text();
+      assert.ok(body.includes('class="account-overview"'), "new account workspace must be live");
+      assert.ok(body.includes("20261206-clean-routes3"), "clean-route Auth release must be live");
+      const mod = await request(origin + "/assets/veyrost-account-flow.mjs?v=20261206-clean-routes3");
+      assert.equal(mod.status, 200);
+      assert.ok((await mod.text()).includes("export function accountEntryPath"), "updated Auth module must be live");
+      const css = await request(origin + "/assets/veyrost-account.css?v=20261206-account-pro2");
+      assert.equal(css.status,200);
+      assert.ok((await css.text()).includes(".account-tile-copy"), "updated account styles must be live");
+    }],
     ["ADDCARS new domain", async () => {
       const response = await request(origin + "/add-cars/");
       assert.equal(response.status, 200, "catalog must load on the primary origin");

@@ -1,9 +1,9 @@
 let supabase;
-import { AUTH_PENDING_NEXT_KEY, getPendingDestination, isConfirmedUser, safeNextPath, serializePendingDestination } from "./veyrost-account-flow.mjs";
+import { accountEntryPath, AUTH_PENDING_NEXT_KEY, getPendingDestination, isConfirmedUser, safeNextPath, serializePendingDestination } from "./veyrost-account-flow.mjs";
 
 const root = document.documentElement;
 const nextKey = AUTH_PENDING_NEXT_KEY;
-const accountPath = "/account.html";
+const accountPath = accountEntryPath(location.origin);
 const currentPath = () => location.pathname + location.search + location.hash;
 
 function safeNext(value) {
@@ -20,7 +20,7 @@ function goToAccount() {
 }
 
 function consumeVerifiedDestination() {
-  if (!location.pathname.endsWith("/orders.html")) return false;
+  if (!/^\/orders(?:\.html)?\/?$/i.test(location.pathname)) return false;
   let raw = null;
   try { raw = localStorage.getItem(nextKey); } catch {}
   const target = getPendingDestination(raw, Date.now(), location.origin);
@@ -73,4 +73,4 @@ async function protectPage() {
   }
 }
 
-if (!location.pathname.endsWith(accountPath)) protectPage();
+if (!/^\/account(?:\.html)?\/?$/i.test(location.pathname)) protectPage();

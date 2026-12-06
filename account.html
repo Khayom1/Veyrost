@@ -67,7 +67,7 @@
 <script type="module">
 let supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY;
 let authReady=false;
-import { AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled } from "./assets/veyrost-account-flow.mjs?v=20261206-email-code2";
+import { accountHomePath, accountEntryPath, AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled } from "./assets/veyrost-account-flow.mjs?v=20261206-clean-routes3";
 const $ = id => document.getElementById(id);
 let captchaToken="",captchaWidget=null,captchaBusy=false;
 function resetCaptcha(){captchaToken="";try{if(captchaWidget!==null)window.turnstile?.reset(captchaWidget);}catch{setNotice("captchaRequired","error");}}
@@ -135,13 +135,13 @@ $("email-code-toggle").addEventListener("click",()=>{
 });
 function mode(next){if(captchaBusy)return;showEmailCode(false);registerMode=next;$("name-wrap").hidden=!next;$("full-name").required=next;$("tab-login").setAttribute("aria-pressed",String(!next));$("tab-register").setAttribute("aria-pressed",String(next));$("auth-submit").textContent=next?text("register"):text("login");$("password").autocomplete=next?"new-password":"current-password";$("password").minLength=next?12:8;$("password").placeholder=next?({en:"At least 12 characters",ru:"Не менее 12 символов",tj:"Ҳадди ақал 12 аломат"}[lang]):text("passwordPlaceholder");setMessage("");$("resend").hidden=true;}
 function safeNext(value){return safeNextPath(value,location.origin);}
-function requestedNext(){return readPendingNext()||"/index.html";}
+function requestedNext(){return readPendingNext()||accountHomePath(location.origin);}
 const legacyCallbackPath = "/account" + ".html";
 function oauthRedirectUrl(){return new URL(legacyCallbackPath,location.origin).href;}
 function savePendingNext(path){try{localStorage.setItem(nextKey,serializePendingDestination(path,Date.now(),location.origin));}catch{}}
 function readPendingNext(){let raw=null;try{raw=localStorage.getItem(nextKey);}catch{}const path=getPendingDestination(raw,Date.now(),location.origin);if(!path){try{localStorage.removeItem(nextKey);}catch{}return null;}return path;}
 async function continueTo(path){if(recoveryMode)return;const verified=await supabase.auth.getUser();if(verified.error||!isConfirmedUser(verified.data?.user)){setNotice("emailNotConfirmed","error");return;}if(!(await checkMfa()))return;try{localStorage.removeItem(nextKey);}catch{};location.replace(safeNext(path));}
-function showSession(session){if(recoveryMode)return false;if(!session?.user)return false;const email=session.user.email||"";if(!isConfirmedUser(session.user)){setNotice("emailNotConfirmed","error");$("resend").hidden=false;return false;}$("auth-panel").hidden=true;$("account-ready").hidden=false;$("account-email").textContent=email;$("profile-name").value=typeof session.user.user_metadata?.full_name==="string"?session.user.user_metadata.full_name:"";$("continue-link").href=readPendingNext()||"/index.html";return true;}
+function showSession(session){if(recoveryMode)return false;if(!session?.user)return false;const email=session.user.email||"";if(!isConfirmedUser(session.user)){setNotice("emailNotConfirmed","error");$("resend").hidden=false;return false;}$("auth-panel").hidden=true;$("account-ready").hidden=false;$("account-email").textContent=email;$("profile-name").value=typeof session.user.user_metadata?.full_name==="string"?session.user.user_metadata.full_name:"";$("continue-link").href=readPendingNext()||accountHomePath(location.origin);return true;}
 
 function languageMenu(open){$("language-menu").hidden=!open;$("language-menu-toggle").setAttribute("aria-expanded",String(open));}
 $("language-menu-toggle").addEventListener("click",e=>{e.preventDefault();e.stopPropagation();languageMenu($("language-menu").hidden);});
@@ -349,10 +349,10 @@ action("reset-form", async () => {
   $("new-password").value = "";
   $("reauth-code").value = "";
   must(await supabase.auth.signOut({scope:"global"}));
-  location.replace("/account.html");
+  location.replace(accountEntryPath(location.origin));
 }, "security-message");
-action("security-exit",async()=>{must(await supabase.auth.signOut({scope:"local"}));location.replace("/account.html");},"security-message");
-action("mfa-form",async()=>{if(!factorId)throw Error("No factor");must(await supabase.auth.mfa.challengeAndVerify({factorId,code:$("mfa-code").value}));$("mfa-code").value="";$("mfa-secret").textContent="";if(enrolling){enrolling=false;location.replace("/account.html");}else if(recoveryMode){securityView("reset","newPassword");}else await continueTo(requestedNext());},"security-message");
+action("security-exit",async()=>{must(await supabase.auth.signOut({scope:"local"}));location.replace(accountEntryPath(location.origin));},"security-message");
+action("mfa-form",async()=>{if(!factorId)throw Error("No factor");must(await supabase.auth.mfa.challengeAndVerify({factorId,code:$("mfa-code").value}));$("mfa-code").value="";$("mfa-secret").textContent="";if(enrolling){enrolling=false;location.replace(accountEntryPath(location.origin));}else if(recoveryMode){securityView("reset","newPassword");}else await continueTo(requestedNext());},"security-message");
 action("enroll-mfa",async()=>{if(!(await checkMfa()))return;const factors=must(await supabase.auth.mfa.listFactors());if(factors.totp.some(f=>f.status==="verified")){$("account-status").textContent=text("done");return;}for(const f of factors.all.filter(f=>f.factor_type==="totp"&&f.status==="unverified"))must(await supabase.auth.mfa.unenroll({factorId:f.id}));const data=must(await supabase.auth.mfa.enroll({factorType:"totp",friendlyName:"VEYROST"}));factorId=data.id;enrolling=true;securityView("mfa","mfaSetup");$("mfa-secret").textContent=data.totp.secret;});
 action("profile-form",async()=>{if(!(await checkMfa()))return;const name=$("profile-name").value.trim();if(name.length<2||name.length>120)throw Error("Invalid name");must(await supabase.auth.updateUser({data:{full_name:name}}));$("account-status").textContent=text("done");});
 action("revoke-sessions",async()=>{if(!(await checkMfa()))return;must(await supabase.auth.signOut({scope:"others"}));$("account-status").textContent=text("done");});

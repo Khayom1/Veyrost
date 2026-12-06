@@ -24,27 +24,42 @@ export function validateAccountForm({ email, password, fullName = "", mode = "lo
   return "";
 }
 
-export function safeNextPath(value, origin = "https://veyrost.is-a.dev") {
-  if (typeof value !== "string") return "/index.html";
+// Canonicalize old browser destinations only on the production domain. Local
+// fixtures and the transitional old callback retain their existing file URLs.
+export function accountHomePath(origin = "https://veyrost.com") {
+  return /^https:\/\/(?:www\.)?veyrost\.com$/i.test(origin) ? "/" : "/index" + ".html";
+}
+export function accountEntryPath(origin = "https://veyrost.com") {
+  return accountHomePath(origin) === "/" ? "/account" : "/account" + ".html";
+}
+export function safeNextPath(value, origin = "https://veyrost.com") {
+  const fallback = accountHomePath(origin);
+  if (typeof value !== "string") return fallback;
   const candidate = value.trim();
-  if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\") || /[\u0000-\u001f\u007f]/u.test(candidate)) {
-    return "/index.html";
-  }
+  if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\") || /[\u0000-\u001f\u007f]/u.test(candidate)) return fallback;
   try {
     const base = new URL(origin);
     const target = new URL(candidate, base);
-    if (target.origin !== base.origin || target.pathname.startsWith("//") || /^\/account(?:\.html)?\/?$/i.test(target.pathname)) return "/index.html";
-    return target.pathname + target.search + target.hash;
+    const decoded = decodeURIComponent(target.pathname);
+    if (target.origin !== base.origin || decoded.startsWith("//") || decoded.includes("\\") || /^\/account(?:\.html)?\/?$/i.test(decoded)) return fallback;
+    let path = target.pathname;
+    if (fallback === "/") {
+      if (path === "/index" + ".html") path = "/";
+      else if (/^\/(?:3d|add-cars)\/index\.html$/i.test(path)) path = path.slice(0, -10);
+      else if (/^\/(?:project-[a-z0-9-]+)\.html$/i.test(path)) path = path.replace(/^\/project-/, "/projects/").slice(0,-5);
+      else if (/^\/(?:orders|dashboard|moderator|developer-tools|studio|services(?:-ru|-tg)?|projects|contact|privacy|terms|company|research(?:-ru|-tg)?|person(?:-ru|-tg)?|portfolio|press|reports|engineering-status|spatial|aura-lab|matter-lab|request-help(?:-ru|-tg)?|add-cars\/demo|posts\/[a-z0-9-]+)\.html$/i.test(path)) path = path.slice(0,-5);
+    }
+    return path + target.search + target.hash;
   } catch {
-    return "/index.html";
+    return fallback;
   }
 }
 
-export function serializePendingDestination(value, now = Date.now(), origin = "https://veyrost.is-a.dev") {
+export function serializePendingDestination(value, now = Date.now(), origin = "https://veyrost.com") {
   return JSON.stringify({ path: safeNextPath(value, origin), createdAt: now });
 }
 
-export function getPendingDestination(rawValue, now = Date.now(), origin = "https://veyrost.is-a.dev") {
+export function getPendingDestination(rawValue, now = Date.now(), origin = "https://veyrost.com") {
   try {
     const saved = JSON.parse(rawValue || "null");
     if (!saved || typeof saved.path !== "string" || !Number.isFinite(saved.createdAt)) return null;

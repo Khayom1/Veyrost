@@ -163,3 +163,19 @@ test("a returning user can request a fresh code directly from the email-code for
   assert.match(account, /async function requestSignupCode\([\s\S]*?const captcha=takeCaptcha\(\)/);
   assert.match(account, /async function requestRecoveryCode\([\s\S]*?const captcha=takeCaptcha\(\)/);
 });
+
+test("production post-auth paths are clean and legacy bookmarks stay compatible",async()=>{
+ const {accountEntryPath,accountHomePath}=await import("../assets/veyrost-account-flow.mjs");
+ const origin="https://veyrost.com";
+ assert.equal(accountEntryPath(origin),"/account");
+ assert.equal(accountHomePath(origin),"/");
+ assert.equal(safeNextPath("/orders.html?tab=active#latest",origin),"/orders?tab=active#latest");
+ assert.equal(safeNextPath("/add-cars/index.html",origin),"/add-cars/");
+ assert.equal(safeNextPath("/project-shahrvand.html",origin),"/projects/shahrvand");
+ assert.equal(safeNextPath("/account.html?next=/orders",origin),"/");
+ assert.equal(safeNextPath("/%61ccount",origin),"/");
+ assert.equal(safeNextPath("/%2fexample.invalid",origin),"/");
+ assert.equal(safeNextPath("//example.invalid",origin),"/");
+ assert.equal(safeNextPath("/index.html"),"/");
+ assert.equal(accountEntryPath("https://veyrost.is-a.dev"),"/account.html");
+});

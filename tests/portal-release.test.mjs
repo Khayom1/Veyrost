@@ -49,3 +49,8 @@ test("published links and structured data migrate without rewriting external fil
   assert(![...files].some(file => /^(?:CNAME$|\.|supabase\/|scripts\/|tests\/|hosting\/)/.test(file)));
   assert.equal(files.size, publishedPaths().length);
 });
+
+test("release preserves explicit runtime auth alias handling",()=>{
+ const source=Buffer.from('const fallback = "/index.html"; const old = "https://veyrost.is-a.dev";');
+ assert.deepEqual(transformPublicFile("assets/veyrost-account-flow.mjs",source),source);
+});

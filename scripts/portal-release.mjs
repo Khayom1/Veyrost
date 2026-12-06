@@ -111,6 +111,9 @@ export const publishedPaths = () => [...ROUTES];
 export function transformPublicFile(path, bytes) {
   if (!textAsset.test(path)) return bytes;
   const base = PRIMARY_ORIGIN + "/" + (path.endsWith(".html") ? path : "index.html");
+  // The route helper intentionally contains legacy aliases and must retain its literals.
+  // It canonicalizes runtime destinations itself; blanket replacement breaks its fallback.
+  if (path === "assets/veyrost-account-flow.mjs") return bytes;
   let source = bytes.toString("utf8").replace(oldOrigin, PRIMARY_ORIGIN);
   source = source.replace(pageLink, (original, prefix, link) => {
     const url = new URL(link, base);
