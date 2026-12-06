@@ -94,3 +94,13 @@ export function authRedirectErrorKey(search = "", hash = "") {
 export function isOAuthProviderEnabled(settings, provider) {
   return typeof provider === "string" && Object.hasOwn(settings?.external ?? {}, provider) && settings.external[provider] === true;
 }
+
+// Keep signup and recovery as distinct actions. The generic "email" API type
+// also accepts recovery codes and does not emit PASSWORD_RECOVERY.
+export function buildEmailCodeVerification(purpose, address, value) {
+  const email = normalizeEmail(address);
+  const token = typeof value === "string" ? value.trim() : "";
+  if (!isValidEmail(email) || !/^[0-9]{6}$/u.test(token)) return null;
+  if (purpose !== "signup" && purpose !== "recovery") return null;
+  return { email, token, type: purpose };
+}

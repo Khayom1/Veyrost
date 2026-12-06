@@ -137,3 +137,17 @@ test("Google starts hidden and checks runtime settings before redirecting",async
 
 
 test("account controls do not depend on a static third-party SDK import",async()=>{const html=await readFile(new URL("../account.html",import.meta.url),"utf8");assert.doesNotMatch(html,/import \{ supabase[^\n]+from "\.\/assets\/veyrost-auth-client\.mjs"/);assert.match(html,/await Promise\.race\(\[import\("\.\/assets\/veyrost-auth-client\.mjs"\)/);assert.match(html,/id="auth-submit"[^>]*disabled/);assert.match(html,/id="auth-retry"/);assert.match(html,/id="auth-form"[^>]*method="post"/);assert.match(html,/authReady=true/);});
+
+test("email codes are distinct, validated and do not change legacy redirects", async () => {
+  const { buildEmailCodeVerification } = await import("../assets/veyrost-account-flow.mjs");
+  assert.deepEqual(buildEmailCodeVerification("signup"," USER@EXAMPLE.COM ","012345"), { email:"user@example.com", token:"012345", type:"signup" });
+  assert.deepEqual(buildEmailCodeVerification("recovery","user@example.com","012345"), { email:"user@example.com", token:"012345", type:"recovery" });
+  for (const args of [["email","a@b.co","012345"],["signup","invalid","012345"],["recovery","a@b.co","01234"],["recovery","a@b.co","01234X"],["recovery","a@b.co","0123456"]]) {
+    assert.equal(buildEmailCodeVerification(...args), null);
+  }
+  const page = await readFile(new URL("../account.html", import.meta.url), "utf8");
+  assert.match(page, /id="email-code-form"[^>]*method="post"[^>]*hidden/);
+  assert.match(page, /code\.value="";[\s\S]*supabase\.auth\.verifyOtp\(input\)/);
+  assert.match(page, /if\(input\.type==="recovery"\)\{\s*recoveryMode=true;\s*if\(await checkMfa\(\)\)securityView\("reset","newPassword"\)/);
+  assert.match(page, /redirectTo:new URL\("\/account\.html\?recovery=1",location\.origin\)\.href/);
+});

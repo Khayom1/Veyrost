@@ -272,3 +272,14 @@
 .account-page #forgot-password { min-height: 44px; padding: 10px 12px; }
 .account-page #security-panel button, .account-page #account-ready button { min-height: 44px; }
 .account-page #mfa-secret { overflow-wrap: anywhere; user-select: all; }
+
+.account-page #email-code-purpose {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid rgba(127,127,127,.55);
+  border-radius: 8px;
+  color-scheme: dark;
+  font: inherit;
+}

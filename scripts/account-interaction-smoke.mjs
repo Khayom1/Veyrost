@@ -7,7 +7,7 @@ const server=spawn("python3",["-m","http.server","4181","--bind","127.0.0.1"],{s
 let browser;
 try{
  for(let i=0;i<60;i++){try{if((await fetch(base+"/account.html")).ok)break;}catch{}if(i===59)throw Error("server unavailable");await delay(250);}
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
  const context=await browser.newContext({viewport:{width:360,height:800}});
  // Simulate the browser losing its external auth SDK, without any production credential or account operation.
  await context.route("**/assets/veyrost-auth-client.mjs",route=>route.abort());
@@ -24,7 +24,7 @@ try{
  await context.close();
  // Mock ONLY the external client and CAPTCHA; test actual account form handlers without sending email.
  const good=await browser.newContext({viewport:{width:390,height:844}});
- await good.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:`export const SUPABASE_URL="https://test.invalid";export const SUPABASE_PUBLISHABLE_KEY="mock";export const supabase={auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({}),signUp:async(input)=>{window.__signup=input;return {data:{session:null},error:null}}}};`}));
+ await good.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:`export const SUPABASE_URL="https://test.invalid";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={email:"test@example.invalid",email_confirmed_at:"2026-12-06"};export const supabase={auth:{getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},verifyOtp:async(input)=>{window.__verification=input;return {data:{session:{user},user}}},resetPasswordForEmail:async(email,options)=>{window.__recovery={email,options};return {}},getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({}),signUp:async(input)=>{window.__signup=input;return {data:{session:null},error:null}}}};`}));
  await good.route("https://test.invalid/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:'{"external":{"google":false}}'}));
  await good.route("https://challenges.cloudflare.com/turnstile/**",route=>route.fulfill({contentType:"application/javascript",body:'window.turnstile={render:(_id,options)=>{options.callback("mock-test-token");return 1},reset:()=>{}};'}));
  const p=await good.newPage();await p.goto(base+"/account.html");
@@ -36,6 +36,24 @@ try{
  assert.deepEqual(submitted,{email:"test@example.invalid",token:"mock-test-token",name:"Test User"});
  await p.locator("#resend").waitFor({state:"visible"});
  assert.equal(await p.locator("#google-signin").isHidden(),true);
+ await p.locator("#email-code-form").waitFor({state:"visible"});
+ assert.equal(await p.locator("#email-code-address").inputValue(),"test@example.invalid");
+ await p.locator("#email-code-value").fill("012345");
+ await p.locator("#email-code-submit").click();
+ await p.waitForURL(base+"/index.html");
+ const recovery=await good.newPage();await recovery.goto(base+"/account.html");
+ await recovery.locator("#email").fill("test@example.invalid");
+ await recovery.locator("#forgot-password:enabled").waitFor();
+ await recovery.waitForFunction(()=>!!window.turnstile);
+ await recovery.locator("#forgot-password").click();
+ await recovery.locator("#email-code-form").waitFor({state:"visible"});
+ assert.equal(await recovery.locator("#email-code-purpose").inputValue(),"recovery");
+ await recovery.locator("#email-code-value").fill("012345");
+ await recovery.locator("#email-code-submit").click();
+ await recovery.locator("#reset-form").waitFor({state:"visible"});
+ assert.deepEqual(await recovery.evaluate(()=>window.__verification),{email:"test@example.invalid",token:"012345",type:"recovery"});
+ assert.equal(await recovery.locator("#email-code-value").inputValue(),"");
+ assert.equal(new URL(recovery.url()).search,"");
  await good.close();
- console.log("PASS account tabs, password visibility, SDK failure recovery and mocked signup submission");
+ console.log("PASS account tabs, password visibility, SDK failure recovery and mocked signup + recovery codes");
 }finally{await browser?.close();server.kill("SIGTERM");}
