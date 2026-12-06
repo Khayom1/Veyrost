@@ -211,3 +211,12 @@ test("order progress is rendered by a real reusable function",()=>{
  assert.match(moduleSource,/function progressMarkup\(o,related,label\)/);
  assert.match(moduleSource,/const progress=progressMarkup\(o,related,label\)/);
 });
+
+test("live customer projects require independent hosting attestation and never reuse the portal origin",()=>{
+ const sql=readFileSync(resolve(root,"supabase/migrations/20261206072741_isolated_hosting_release_gate.sql"),"utf8");
+ for(const marker of ["isolated_hosting_verification_required","hosting_deployments","artifact_sha256","provider_deployment_id","release_version=r.version","interval '24 hours'","revoke all on veyrost_ops.hosting_deployments from public,anon,authenticated"])assert.ok(sql.includes(marker),marker);
+ assert.match(moduleSource,/safeHostedUrl\(r\.external_url\)/);
+ assert.doesNotMatch(moduleSource,/live=safeProjectPath\(r\.live_path\)/);
+ const reports=readFileSync(resolve(root,"reports.html"),"utf8");
+ assert.match(reports,/safeHostedUrl\(r\.external_url\)/);
+});
