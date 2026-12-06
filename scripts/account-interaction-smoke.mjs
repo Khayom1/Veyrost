@@ -55,7 +55,7 @@ try{
  assert.equal(await recovery.locator("#email-code-value").inputValue(),"");
  assert.equal(new URL(recovery.url()).search,"");
  const signed=await browser.newContext({viewport:{width:360,height:800}});
- await signed.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:'export const SUPABASE_URL="https://test.invalid";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={email:"long-account-address@example.invalid",email_confirmed_at:"2026-12-06",user_metadata:{full_name:"Test User"}};export const supabase={auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},onAuthStateChange:()=>({}),updateUser:async input=>{window.__profile=input;return {data:{user}}},signOut:async input=>{window.__signout=input;return {}}}};'}));
+ await signed.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:'export const SUPABASE_URL="https://test.invalid";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={email:"long-account-address@example.invalid",email_confirmed_at:"2026-12-06",user_metadata:{full_name:"Test User"}};export const supabase={auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},onAuthStateChange:()=>({}),updateUser:async input=>{window.__profile=input;return {data:{user}}},signOut:async input=>{window.__signout=input;if(window.__failSignout)return {error:{message:"Failed to fetch"}};if(window.__throwSignout)throw Error("offline");return {}}}};'}));
  await signed.route("https://test.invalid/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:'{"external":{"google":false}}'}));
  await signed.route("https://challenges.cloudflare.com/turnstile/**",route=>route.abort());
  const dash=await signed.newPage();await dash.goto(base+"/account.html");await dash.locator("#account-ready").waitFor({state:"visible"});
@@ -68,7 +68,11 @@ try{
  await dash.locator("#language-menu-toggle").click();await dash.locator('[data-lang="ru"]').click();assert.equal(await dash.locator("#profile-heading span").textContent(),"Профиль");
  await dash.locator("#profile-name").fill("Updated Test User");await dash.locator("#profile-form button").click();await dash.waitForFunction(()=>window.__profile?.data?.full_name==="Updated Test User");
  await dash.locator("#revoke-sessions").click();await dash.waitForFunction(()=>window.__signout?.scope==="others");
- await dash.locator("#signout").click();await dash.locator("#auth-panel").waitFor({state:"visible"});assert.equal(await dash.evaluate(()=>window.__signout.scope),"local");
+ await dash.evaluate(()=>{window.__failSignout=true;});await dash.locator("#signout").click();await dash.locator("#account-status").waitFor({state:"visible"});assert.match(await dash.locator("#account-status").textContent(),/подключ/i);assert.equal(await dash.locator("#account-ready").isVisible(),true);
+ await dash.evaluate(()=>{window.__failSignout=false;window.__throwSignout=true;});await dash.locator("#signout").click();await dash.locator("#signout:enabled").waitFor();assert.equal(await dash.locator("#account-ready").isVisible(),true);
+ await dash.evaluate(()=>{window.__throwSignout=false;});await dash.locator("#signout").click();await dash.locator("#auth-panel").waitFor({state:"visible"});assert.equal(await dash.evaluate(()=>window.__signout.scope),"local");
+ assert.equal(await dash.locator("#profile-name").inputValue(),"");assert.equal(await dash.locator("#account-email").textContent(),"—");assert.equal(await dash.locator("#account-status").textContent(),"");assert.equal(await dash.locator("#security-panel").isHidden(),true);
+ console.log("PASS logout failure feedback, retry and private view cleanup (mock)");
  await signed.close();
  console.log("PASS signed-in dashboard layout, language, profile and session actions (mock)");
  await good.close();

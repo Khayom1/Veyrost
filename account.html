@@ -67,7 +67,7 @@
 <script type="module">
 let supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY;
 let authReady=false;
-import { accountHomePath, accountEntryPath, AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled } from "./assets/veyrost-account-flow.mjs?v=20261206-clean-routes3";
+import { accountHomePath, accountEntryPath, AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled } from "./assets/veyrost-account-flow.mjs?v=20261206-clean-routes4";
 const $ = id => document.getElementById(id);
 let captchaToken="",captchaWidget=null,captchaBusy=false;
 function resetCaptcha(){captchaToken="";try{if(captchaWidget!==null)window.turnstile?.reset(captchaWidget);}catch{setNotice("captchaRequired","error");}}
@@ -258,7 +258,26 @@ try{
 }finally{button.disabled=false;releaseCaptcha();}
 }
 $("resend").addEventListener("click",()=>void requestSignupCode(lastEmail||$("email").value,$("resend")));
-$("signout").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error)setNotice(authErrorKey(error),"error");else{$("account-ready").hidden=true;$("auth-panel").hidden=false;mode(false);setNotice("messageDefault","info");}});
+// Do not retain a previous user's profile or security form values after logout.
+function clearSignedInView(){
+ recoveryMode=false;factorId=null;enrolling=false;
+ $("account-ready").hidden=true;$("security-panel").hidden=true;$("reset-form").hidden=true;$("mfa-form").hidden=true;$("auth-panel").hidden=false;
+ $("account-email").textContent="—";$("account-status").textContent="";$("security-message").textContent="";$("mfa-secret").textContent="";
+ for(const id of ["profile-name","full-name","email","password","new-password","reauth-code","mfa-code","email-code-address","email-code-value"])$(id).value="";
+ $("reauth-wrap").hidden=true;$("reauth-resend").hidden=true;
+ $("continue-link").href=accountHomePath(location.origin);
+ try{localStorage.removeItem(nextKey);}catch{}
+ mode(false);setNotice("messageDefault","info");
+}
+$("signout").addEventListener("click",async()=>{
+ const button=$("signout");if(button.disabled)return;button.disabled=true;
+ try{
+  const {error}=await supabase.auth.signOut({scope:"local"});
+  if(error){$("account-status").textContent=text(authErrorKey(error));return;}
+  clearSignedInView();
+ }catch{$("account-status").textContent=text("networkError");}
+ finally{button.disabled=false;}
+});
 function captureLegacyDestination(){
  const params=new URLSearchParams(location.search);
  const legacy=params.get("next");
@@ -369,7 +388,7 @@ async function initializeAuth(){
   loadCaptcha();void refreshGoogleAvailability();
   supabase.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"&&!captchaBusy){recoveryMode=true;setTimeout(async()=>{if(await checkMfa())securityView("reset","newPassword");},0);}});
 (async()=>{const {data,error}=await supabase.auth.getSession();if(error){setNotice(authErrorKey(error),"error");return;}if(!data.session)return;const verified=await supabase.auth.getUser();if(verified.error||!isConfirmedUser(verified.data?.user)){setNotice("emailNotConfirmed","error");return;}if(!(await checkMfa()))return;if(recoveryMode){securityView("reset","newPassword");return;}if(showSession(data.session)){const target=readPendingNext();if(target)await continueTo(target);}})().catch(()=>setNotice("networkError","error"));
-supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){ $("account-ready").hidden=true;$("security-panel").hidden=true;$("auth-panel").hidden=false;}if(event==="USER_UPDATED"&&!recoveryMode&&session?.user&&!$("account-ready").hidden)showSession(session);});
+supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){clearSignedInView();}if(event==="USER_UPDATED"&&!recoveryMode&&session?.user&&!$("account-ready").hidden)showSession(session);});
 
  }catch{
   authReady=false;$("email-code-toggle").disabled=true;$("auth-submit").disabled=true;$("forgot-password").disabled=true;connection.hidden=false;connection.textContent=msg()[1];retry.hidden=false;

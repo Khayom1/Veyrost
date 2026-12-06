@@ -67,6 +67,9 @@ jobs:
       - name: Verify Supabase release contract
         run: node scripts/supabase-release-check.mjs
 
+      - name: Build and verify the actual Cloudflare release artifact
+        run: node scripts/portal-release.mjs "$(mktemp -d)/portal" "$(git rev-parse HEAD)"
+
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
