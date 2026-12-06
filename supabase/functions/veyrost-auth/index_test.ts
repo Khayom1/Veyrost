@@ -170,3 +170,12 @@ Deno.test("sign-out reports network failure when Supabase cannot be reached",asy
   assertEquals(r.status,502);
   assertEquals(await r.json(),{error:"auth_upstream_unavailable"});
 });
+
+Deno.test("auth accepts HTTPS preflight on both VEYROST domains", async () => {
+  const handler = createAuthHandler({ env: env(), fetchImpl: async () => { throw new Error("unexpected upstream call"); } });
+  for (const origin of ["https://veyrost.com", "https://veyrost.is-a.dev", "https://khayom1.github.io"]) {
+    const response = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin } }));
+    assertEquals(response.status, 200, origin);
+    assertEquals(response.headers.get("access-control-allow-origin"), origin);
+  }
+});

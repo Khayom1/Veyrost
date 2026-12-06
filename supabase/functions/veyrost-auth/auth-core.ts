@@ -10,7 +10,7 @@ function publicKey(env:Env):string{
 }
 function cors(origin:string|null,env:Env):Record<string,string>{
   const configured=env.get("VEYROST_ALLOWED_ORIGINS");
-  const raw=configured?.trim()?configured:"https://veyrost.is-a.dev,https://khayom1.github.io";
+  const raw=configured?.trim()?configured:"https://veyrost.com,https://veyrost.is-a.dev,https://khayom1.github.io";
   const list=raw.split(",").map(x=>x.trim()).filter(Boolean);
   return {"access-control-allow-origin":!origin?"*":(list.includes(origin)?origin:"null"),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }

@@ -164,3 +164,12 @@ Deno.test("proxy keeps default origins when the explicit allowlist is blank",asy
   assertEquals(r.status,200);
   assertEquals((await r.json()).ok,true);
 });
+
+Deno.test("proxy accepts HTTPS preflight on both VEYROST domains", async () => {
+  const handler = createProxyHandler({ env: env(), fetchImpl: async () => { throw new Error("unexpected upstream call"); } });
+  for (const origin of ["https://veyrost.com", "https://veyrost.is-a.dev", "https://khayom1.github.io"]) {
+    const response = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin } }));
+    assertEquals(response.status, 200, origin);
+    assertEquals(response.headers.get("access-control-allow-origin"), origin);
+  }
+});

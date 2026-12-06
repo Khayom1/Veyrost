@@ -9,7 +9,7 @@ The project reference is `ausqyjwouxfkbnzbyogf`, matching `supabase/config.toml`
 
 ## Customer order portal
 
-The customer portal is published at https://veyrost.is-a.dev/orders.html. The database migration creates public.orders, public.order_events and public.order_staff with Row Level Security. Each new submission creates a veyrost_ops.work_items item with task_type=customer, source_system=customer_portal, priority 95 and assigned_agent=GPT-01. The queue contains identifiers and the order reference only; customer details remain in the protected order tables.
+The legacy customer portal remains published at https://veyrost.is-a.dev/orders.html while the new portal at https://veyrost.com/orders.html is validated. Keep both exact origins on any explicit `VEYROST_ALLOWED_ORIGINS` override during migration. The override takes precedence over this repository’s defaults. The database migration creates public.orders, public.order_events and public.order_staff with Row Level Security. Each new submission creates a veyrost_ops.work_items item with task_type=customer, source_system=customer_portal, priority 95 and assigned_agent=GPT-01. The queue contains identifiers and the order reference only; customer details remain in the protected order tables.
 
 Email/password registration supports Gmail addresses. Google OAuth requires a Google OAuth Client ID and Client Secret in Supabase Authentication → Providers → Google; follow GOOGLE-AUTH.md. No Gmail mailbox or Drive access is requested.
 
@@ -21,7 +21,7 @@ Set provider secrets in Supabase Dashboard → Edge Functions → Secrets, or wi
 - `SILICONFLOW_API_KEY`
 - `GOOGLE_API_KEY`
 - `GOOGLE_CX`
-- Optional override: `VEYROST_ALLOWED_ORIGINS=https://veyrost.is-a.dev,https://khayom1.github.io` (the same allowlist is the code default).
+- Optional override: `VEYROST_ALLOWED_ORIGINS=https://veyrost.com,https://veyrost.is-a.dev,https://khayom1.github.io` (the same allowlist is the code default).
 
 Supabase supplies `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEYS` automatically; the auth function reads the default publishable key and falls back to `SUPABASE_ANON_KEY` for legacy projects. The publishable key is intentionally embedded in the browser client because Supabase classifies it as safe for browser use. It is not a provider secret or service-role key.
 

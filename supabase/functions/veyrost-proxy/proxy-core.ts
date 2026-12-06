@@ -41,7 +41,7 @@ function validHttps(value:string):URL|null {
 function originAllowed(origin:string|null,env:Env):string|null {
   if(!origin)return null;
   const configured=env.get("VEYROST_ALLOWED_ORIGINS");
-  const raw=configured?.trim()?configured:"https://veyrost.is-a.dev,https://khayom1.github.io";
+  const raw=configured?.trim()?configured:"https://veyrost.com,https://veyrost.is-a.dev,https://khayom1.github.io";
   const list=raw.split(",").map(x=>x.trim()).filter(Boolean);
   return list.includes(origin)?origin:null;
 }
