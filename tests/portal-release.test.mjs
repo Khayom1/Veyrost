@@ -54,3 +54,17 @@ test("release preserves explicit runtime auth alias handling",()=>{
  const source=Buffer.from('const fallback = "/index.html"; const old = "https://veyrost.is-a.dev";');
  assert.deepEqual(transformPublicFile("assets/veyrost-account-flow.mjs",source),source);
 });
+
+test("runtime excludes non-published files even if the asset provider has them",async()=>{
+ let accesses=[];
+ const any={ASSETS:{fetch(request){accesses.push(new URL(request.url).pathname);return new Response("fixture",{headers:{"content-type":"text/html"}})}}};
+ const r=await worker.fetch(new Request(base+"/assets/veyrost-social-preview.html"),any);
+ assert.equal(r.status,404);assert.deepEqual(accesses,["/404.html"]);
+ assert.equal(r.headers.get("x-frame-options"),"SAMEORIGIN");
+ assert.match(r.headers.get("content-security-policy"),/frame-ancestors 'self'/);
+ assert.match(r.headers.get("cache-control"),/no-store/);
+ assert.ok(!publishedPaths().includes("assets/veyrost-social-preview.html"));
+ const h=await worker.fetch(new Request(base+"/account"),any);
+ assert.match(h.headers.get("content-security-policy"),/object-src 'none'/);
+ assert.equal(h.headers.get("referrer-policy"),"no-referrer");
+});

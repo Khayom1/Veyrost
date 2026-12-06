@@ -159,6 +159,18 @@ export async function checkPublicEdge(fetcher = fetch) {
       assert.match(body, /^\s*Sitemap:\s*https:\/\/veyrost\.com\/sitemap\.xml\s*$/im, "canonical sitemap must be announced");
       assert.doesNotMatch(body, /^\s*Disallow:\s*\/\s*$/im, "public crawling must not be blocked");
     })],
+    ["production security headers", async () => {
+      for(const path of ["/","/account","/3d/"]){
+        const r=await request(origin+path);assert.equal(r.status,200);
+        assert.equal(r.headers.get("x-content-type-options"),"nosniff");
+        assert.equal(r.headers.get("x-frame-options"),"SAMEORIGIN");
+        assert.match(r.headers.get("content-security-policy")||"",/frame-ancestors 'self'/);
+        assert.match(r.headers.get("strict-transport-security")||"",/max-age=\d+/i);
+      }
+    }],
+    ["retired internal artwork exporter is not public",async()=>{
+      const r=await request(origin+"/assets/veyrost-social-preview.html");assert.equal(r.status,404);
+    }],
     ["genuine 404", async () => {
       const response = await request(origin + "/missing-page-for-deployment-smoke");
       assert.equal(response.status, 404);
