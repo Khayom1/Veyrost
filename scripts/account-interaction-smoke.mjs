@@ -54,6 +54,23 @@ try{
  assert.deepEqual(await recovery.evaluate(()=>window.__verification),{email:"test@example.invalid",token:"01234567",type:"recovery"});
  assert.equal(await recovery.locator("#email-code-value").inputValue(),"");
  assert.equal(new URL(recovery.url()).search,"");
+ const signed=await browser.newContext({viewport:{width:360,height:800}});
+ await signed.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:'export const SUPABASE_URL="https://test.invalid";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={email:"long-account-address@example.invalid",email_confirmed_at:"2026-12-06",user_metadata:{full_name:"Test User"}};export const supabase={auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},onAuthStateChange:()=>({}),updateUser:async input=>{window.__profile=input;return {data:{user}}},signOut:async input=>{window.__signout=input;return {}}}};'}));
+ await signed.route("https://test.invalid/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:'{"external":{"google":false}}'}));
+ await signed.route("https://challenges.cloudflare.com/turnstile/**",route=>route.abort());
+ const dash=await signed.newPage();await dash.goto(base+"/account.html");await dash.locator("#account-ready").waitFor({state:"visible"});
+ for(const width of [320,360,390,768,1440]){
+  await dash.setViewportSize({width,height:850});
+  assert(await dash.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"no horizontal overflow at "+width);
+  for(const id of ["enroll-mfa","revoke-sessions","export-account","signout"]){const b=await dash.locator("#"+id).boundingBox();assert(b&&b.height>=44&&b.x>=0&&b.x+b.width<=width+1,id);}
+ }
+ await dash.setViewportSize({width:390,height:844});
+ await dash.locator("#language-menu-toggle").click();await dash.locator('[data-lang="ru"]').click();assert.equal(await dash.locator("#profile-heading span").textContent(),"Профиль");
+ await dash.locator("#profile-name").fill("Updated Test User");await dash.locator("#profile-form button").click();await dash.waitForFunction(()=>window.__profile?.data?.full_name==="Updated Test User");
+ await dash.locator("#revoke-sessions").click();await dash.waitForFunction(()=>window.__signout?.scope==="others");
+ await dash.locator("#signout").click();await dash.locator("#auth-panel").waitFor({state:"visible"});assert.equal(await dash.evaluate(()=>window.__signout.scope),"local");
+ await signed.close();
+ console.log("PASS signed-in dashboard layout, language, profile and session actions (mock)");
  await good.close();
  console.log("PASS account tabs, password visibility, SDK failure recovery and mocked signup + recovery codes");
 }finally{await browser?.close();server.kill("SIGTERM");}

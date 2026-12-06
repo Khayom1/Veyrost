@@ -283,3 +283,52 @@
   color-scheme: dark;
   font: inherit;
 }
+
+/* Signed-in account workspace: independent cards, readable controls, accessible touch targets. */
+.account-page {background:radial-gradient(ellipse at 15% 12%,#10283b 0,transparent 48%),radial-gradient(ellipse at 95% 72%,#1a1838 0,transparent 40%),#080d17;}
+.account-page .account-header .header-inner{width:min(1120px,calc(100% - 32px));min-height:64px;justify-content:space-between}
+.account-page .account-header .brand .brand-name{display:block!important;font-size:clamp(17px,4vw,22px);letter-spacing:.06em}
+.account-page .account-header .brand .brand-sub{display:none!important}
+.account-page .account-header .brand-mark{width:40px;height:40px;flex-basis:40px}
+.account-page .account-shell:has(#account-ready:not([hidden])){display:block;width:min(920px,calc(100% - 32px));padding:32px 0 44px;min-height:calc(100dvh - 150px)}
+.account-page .account-shell:has(#account-ready:not([hidden])) .account-intro{display:none}
+.account-page .account-card:has(#account-ready:not([hidden])){padding:0;border:0;background:transparent;box-shadow:none}
+.account-page #account-ready{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:0;border:0;background:transparent;min-width:0}
+.account-page #account-ready svg{width:22px;height:22px;flex:none}
+.account-page #account-ready .account-overview,.account-page #account-ready .account-profile,.account-page #account-ready .account-management{min-width:0}
+.account-page .account-overview,.account-page .account-profile{border:1px solid #344d65;border-radius:20px;padding:clamp(17px,3vw,27px);background:linear-gradient(140deg,#142a3b,#11182c 75%);box-shadow:0 10px 32px #0003}
+.account-page .account-overview{grid-column:1/-1;background:radial-gradient(ellipse at 100% 0,#34316d 0,transparent 48%),linear-gradient(130deg,#133747,#101b30 70%);border-color:#416583}
+.account-page .account-identity{display:flex;align-items:center;gap:14px;min-width:0}
+.account-page .account-avatar{display:grid;place-items:center;flex:0 0 56px;width:56px;height:56px;border:1px solid #4b839a;border-radius:16px;background:linear-gradient(135deg,#173c50,#222747);color:#8fe9f5}
+.account-page #account-ready .account-avatar svg{width:32px;height:32px}
+.account-page .account-identity-text{flex:1;min-width:0}
+.account-page #account-ready .account-identity p{margin:0;color:#a9bcd0;font-size:13px}
+.account-page #account-ready #account-email{margin:3px 0 8px;font:700 clamp(16px,4.4vw,25px)/1.3 system-ui,sans-serif;overflow-wrap:anywhere;color:#f1f6ff}
+.account-page .account-active{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid #39816d;border-radius:20px;color:#9bf5ce;background:#143c35;font-size:12px;font-weight:650}
+.account-page #account-ready .account-summary{font-size:14px;line-height:1.65;margin:18px 0 0;color:#c3d2e1}
+.account-page #account-ready .account-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:17px}
+.account-page #account-ready .account-actions a,.account-page #profile-form button{display:flex;gap:9px;align-items:center;justify-content:center;min-height:52px;padding:10px 12px;border:1px solid #496079;border-radius:12px;background:#17263a;color:#eaf4ff;font:650 14px/1.35 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere}
+.account-page #account-ready .account-actions .primary{border-color:transparent;background:linear-gradient(105deg,#68e1ed,#9f9bff);color:#071525}
+.account-page #account-ready h2{display:flex;align-items:center;gap:9px;margin:0 0 14px;color:#eff6ff;font:650 18px/1.4 system-ui,sans-serif;letter-spacing:0}
+.account-page #account-ready h2 svg{color:#8ce1f1}
+.account-page #profile-form{display:grid;gap:12px}
+.account-page #profile-form label{margin:0;color:#c5d3e2;font-size:14px}
+.account-page #profile-form input{width:100%;min-width:0;min-height:50px;font:400 16px system-ui,sans-serif;border:1px solid #496079;border-radius:12px;background:#0c1726;color:#f3f6fc;padding:12px}
+.account-page #profile-form button{width:100%;cursor:pointer}
+.account-page .account-management{display:grid;gap:9px;align-content:start}
+.account-page #account-ready .account-management h2{margin:2px 0 2px}
+.account-page #account-ready .account-tile{display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:68px;padding:12px 14px;text-align:left;border:1px solid #344d65;border-radius:13px;background:linear-gradient(125deg,#14283a,#141b30);color:#eaf4ff;cursor:pointer;font:650 14px/1.35 system-ui,sans-serif}
+.account-page .account-tile-icon{display:grid;place-items:center;color:#8ce1f1;flex:0 0 26px}
+.account-page .account-tile-copy{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.account-page .account-tile-copy small{color:#aebfd2;font:400 12px/1.4 system-ui,sans-serif}
+.account-page .account-tile-arrow{color:#9eb6d0;display:grid;place-items:center}
+.account-page #account-ready #signout{color:#ffb5c4;border-color:#805062;background:linear-gradient(125deg,#32202e,#21192b)}
+.account-page #signout .account-tile-icon,.account-page #signout .account-tile-arrow{color:#ffa3ba}
+.account-page #account-status{margin:0;color:#bce7f7;font-size:13px;overflow-wrap:anywhere}
+.account-page #account-status:empty{display:none}
+.account-page #account-ready :is(a,button,input):focus-visible{outline:2px solid #86ebf3;outline-offset:3px}
+.account-page #account-ready button:disabled{opacity:.6;cursor:wait}
+.account-page #account-ready :is(a,button):hover:not(:disabled){border-color:#8bbbd4}
+.account-page .account-footer{font-size:12px;color:#9aabbd}
+@media(max-width:720px){.account-page .account-shell:has(#account-ready:not([hidden])){width:calc(100% - 28px);padding:20px 0 30px}.account-page #account-ready{grid-template-columns:minmax(0,1fr);gap:14px}}
+@media(max-width:360px){.account-page #account-ready .account-actions{grid-template-columns:1fr}.account-page .account-identity{gap:10px}.account-page .account-avatar{width:44px;height:44px;flex-basis:44px}.account-page #account-ready .account-tile{gap:8px;padding:11px}}
