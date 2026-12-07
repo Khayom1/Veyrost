@@ -20,8 +20,8 @@ test("homepage exposes a direct localized project-support request path", () => {
   const link = homepage.slice(linkStart, linkEnd);
 
   assert.ok(marker > footerStart && marker < footerEnd, "CTA must be in the homepage footer");
-  assert.ok(link.includes('href="https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md"'));
-  assert.ok(link.includes('target="_blank" rel="noopener noreferrer"'));
+  assert.ok(link.includes('href="request-help.html"'));
+  assert.doesNotMatch(link,/github\.com|target="_blank"/);
   assert.ok(link.includes("<span>PROJECT SUPPORT</span> ↗"));
   assert.ok(dictionaries.ru["PROJECT SUPPORT"], "Russian project-support label must exist");
   assert.ok(dictionaries.tj["PROJECT SUPPORT"], "Tajik project-support label must exist");
