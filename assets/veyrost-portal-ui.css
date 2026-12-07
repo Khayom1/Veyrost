@@ -99,7 +99,8 @@ html[data-platform-theme=light] :is(.home-process ol,.home-order-cost){color:#2f
 /* Keep frequent destinations in view on wider screens and retain the compact menu. */
 .home-quick-links{display:none}
 @media(min-width:981px){
-  .home-quick-links{display:flex;align-items:center;gap:clamp(10px,2vw,30px);margin-inline:auto}
+  .home-page .header-actions{order:3;margin-left:0}
+  .home-quick-links{order:2;display:flex;align-items:center;gap:clamp(10px,2vw,30px);margin-inline:auto}
   .home-quick-links a{display:flex;align-items:center;min-height:44px;padding-inline:8px;color:#d9e6f5;font-size:14px;font-weight:600;text-decoration:none}
   .home-quick-links a:hover{text-decoration:underline;text-underline-offset:4px}
 }
