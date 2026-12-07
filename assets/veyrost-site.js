@@ -66,7 +66,7 @@ const translations={
 };
 Object.assign(translations.en,{
  addCompare:"ADD TO COMPARE",removeCompare:"REMOVE FROM COMPARE",compareSelected:"COMPARE SELECTED",clearCompare:"Clear selection",
- compareHelp:"Choose up to three public projects. Private records are excluded.",compareSaved:"Saved on this device.",
+ compareHelp:"Choose up to three public projects.",compareSaved:"Saved on this device.",
  compareVolatile:"Selection is available only until this page closes because browser storage is unavailable.",
  compareLimit:"Maximum of three projects can be compared.",compareInvalid:"Only public projects with a verified GitHub source link can be compared.",
  compareTitle:"PROJECT COMPARISON",compareHeading:"Compare selected projects",compareDescription:"Compare domain, type, technology and current status.",
@@ -75,7 +75,7 @@ Object.assign(translations.en,{
 });
 Object.assign(translations.ru,{
  addCompare:"ДОБАВИТЬ ДЛЯ СРАВНЕНИЯ",removeCompare:"УБРАТЬ ИЗ СРАВНЕНИЯ",compareSelected:"СРАВНИТЬ ВЫБРАННОЕ",clearCompare:"Очистить выбор",
- compareHelp:"Выберите до трёх публичных проектов. Закрытые записи исключены.",compareSaved:"Сохранено на этом устройстве.",
+ compareHelp:"Выберите до трёх публичных проектов.",compareSaved:"Сохранено на этом устройстве.",
  compareVolatile:"Выбор будет доступен только до закрытия страницы: хранилище браузера недоступно.",
  compareLimit:"Можно сравнить не более трёх проектов.",compareInvalid:"Сравнивать можно только публичные проекты с проверенной ссылкой на GitHub.",
  compareTitle:"СРАВНЕНИЕ ПРОЕКТОВ",compareHeading:"Сравнить выбранные проекты",compareDescription:"Сравните направление, тип, технологию и текущий статус.",
@@ -84,7 +84,7 @@ Object.assign(translations.ru,{
 });
 Object.assign(translations.tj,{
  addCompare:"БАРОИ МУҚОИСА ИЛОВА КУН",removeCompare:"АЗ МУҚОИСА ХОРИҶ КУН",compareSelected:"МУҚОИСАИ ИНТИХОБШУДА",clearCompare:"Интихобро пок кун",
- compareHelp:"То се лоиҳаи кушодаро барои муқоиса интихоб кунед. Сабтҳои хусусӣ дохил намешаванд.",compareSaved:"Дар ин дастгоҳ нигоҳ дошта шуд.",
+ compareHelp:"То се лоиҳаи кушодаро барои муқоиса интихоб кунед.",compareSaved:"Дар ин дастгоҳ нигоҳ дошта шуд.",
  compareVolatile:"Интихоб танҳо то бастани саҳифа дастрас мемонад, зеро хотираи браузер дастнорас аст.",
  compareLimit:"Дар як вақт то се лоиҳаро муқоиса кардан мумкин аст.",compareInvalid:"Танҳо лоиҳаҳои кушода бо пайванди санҷидашудаи GitHub муқоиса мешаванд.",
  compareTitle:"МУҚОИСАИ ЛОИҲАҲО",compareHeading:"Лоиҳаҳои интихобшударо муқоиса кунед",compareDescription:"Самт, навъи лоиҳа, технология ва ҳолати ҷориро муқоиса кунед.",
@@ -791,10 +791,10 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
  };
  const render=()=>{
   const query=(input?.value||"").trim().toLowerCase(),group=filter?.value||"All",localeDictionary=dictionaries[language]||{};
-  const list=filterProjects(all,{query,group,dictionary:localeDictionary});
+  const list=filterProjects(all,{query,group,dictionary:localeDictionary}).filter(p=>p.visibility!=="private"&&getSafeRepositoryUrl(p.url));
   projectGrid.innerHTML=list.length?list.map(p=>{
    const repositoryUrl=getSafeRepositoryUrl(p.url);
-   const sourceLink=p.repositoryVisibility==="public"&&p.visibility==="private"?'<span class="tag">SOURCE LINK WITHHELD</span>':p.visibility==="private"?'<span class="tag">OWNER ACCESS ONLY</span>':repositoryUrl?`<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>`:'<span class="tag">SOURCE LINK UNAVAILABLE</span>';
+   const sourceLink=repositoryUrl?`<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>`:'<span class="tag">SOURCE LINK UNAVAILABLE</span>';
    const selected=selectedIds.includes(p.id);
    const compareControl=repositoryUrl&&p.visibility!=="private"?`<button class="project-compare-toggle" type="button" data-project-compare="${escapeHTML(p.id)}" aria-pressed="${selected}">${escapeHTML(copy(selected?"removeCompare":"addCompare"))}</button>`:"";
    return `<article class="card project-card" data-veyrost-layout-item data-layout-id="project-${escapeHTML(p.id)}">
@@ -802,10 +802,10 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
     <h3>${escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
     <div class="project-meta"><span class="tag">${escapeHTML(p.type)}</span>${p.updated?'<span class="tag">'+escapeHTML(p.updated)+'</span>':''}</div>
     ${compareControl?`<div class="project-card-actions">${compareControl}</div>`:""}
-    <div class="card-foot"><span class="project-repo">${p.visibility==="private"&&p.repositoryVisibility!=="public"?"PRIVATE REPOSITORY":"PUBLIC REPOSITORY"}</span>${sourceLink}</div></article>`;
+    <div class="card-foot"><span class="project-repo">PUBLIC REPOSITORY</span>${sourceLink}</div></article>`;
   }).join(""):'<div class="empty-state">No projects match this search. Try another term or category.</div>';
-  const publicMatches=list.filter(p=>p.visibility!=="private").length,privateMatches=list.length-publicMatches,locale=dictionaries[language]||{};
-  if(count)count.textContent=language==="en"?`${publicMatches} LINKED + ${privateMatches} UNLINKED`:`${publicMatches} ${locale.LINKED||"LINKED"} + ${privateMatches} ${locale.UNLINKED||"UNLINKED"}`;
+  const locale=dictionaries[language]||{};
+  if(count)count.textContent=`${list.length} ${locale["PUBLIC PROJECTS"]||"PUBLIC PROJECTS"}`;
   registerMovable();restorePositions();renderCompareBar();if(compareDialog?.open)renderCompareDialog();
  };
  function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
