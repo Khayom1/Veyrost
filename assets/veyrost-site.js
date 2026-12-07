@@ -166,6 +166,7 @@ function syncLanguageControls(){
 function applyLanguage(){
   translateDocument();
   syncLanguageControls();
+  document.querySelectorAll("[data-help-center]").forEach(link=>{link.href={en:"/help",ru:"/help-ru",tj:"/help-tg"}[language]||"/help";});
   const serviceGuide = document.querySelector("[data-service-guide]");
   if (serviceGuide) serviceGuide.href = {en:"services.html", ru:"services-ru.html", tj:"services-tg.html"}[language];
   menu?.setAttribute("aria-label",navigationLabel(Boolean(mobile?.classList.contains("open"))));

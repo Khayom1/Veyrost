@@ -6,6 +6,7 @@ import { routes, storagePaths } from "../hosting/portal-routes.mjs";
 
 const DEFAULT_BASE_URL = "https://veyrost.com";
 const REQUIRED_LOCALE_GROUPS = [
+  { en: "/help.html", ru: "/help-ru.html", tg: "/help-tg.html" },
   { en: "/services.html", ru: "/services-ru.html", tg: "/services-tg.html" },
   { en: "/request-help.html", ru: "/request-help-ru.html", tg: "/request-help-tg.html" },
   { en: "/person.html", ru: "/person-ru.html", tg: "/person-tg.html" },

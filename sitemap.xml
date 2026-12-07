@@ -164,4 +164,25 @@
   <url><loc>https://veyrost.com/privacy</loc></url>
   <url><loc>https://veyrost.com/terms</loc></url>
   <url><loc>https://veyrost.com/reports</loc></url>
+  <url>
+    <loc>https://veyrost.com/help</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/help"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/help-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/help-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/help"/>
+  </url>
+  <url>
+    <loc>https://veyrost.com/help-ru</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/help"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/help-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/help-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/help"/>
+  </url>
+  <url>
+    <loc>https://veyrost.com/help-tg</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/help"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/help-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/help-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/help"/>
+  </url>
 </urlset>
