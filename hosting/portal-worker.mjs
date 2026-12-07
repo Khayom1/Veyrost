@@ -29,7 +29,7 @@ export default {
       return new Response(null, { status: 308, headers });
     }
     url.pathname = storagePaths.get(path) ?? path;
-    if (!allowedPortalAsset(url.pathname)) {
+    if (url.pathname === "/404.html" || !allowedPortalAsset(url.pathname)) {
       url.pathname = "/404.html"; url.search = "";
       const missing = await env.ASSETS.fetch(new Request(url, request));
       const result = new Headers(headers);

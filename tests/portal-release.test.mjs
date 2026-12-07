@@ -36,7 +36,12 @@ test("callback compatibility, cache policy, apex, previews and genuine 404", asy
   }
   const www = await get("https://www.veyrost.com/project-shahrvand.html?q=1");
   assert.equal(www.headers.get("location"), base + "/projects/shahrvand?q=1");
-  assert.equal((await get(base + "/new-page")).status, 404);
+  for (const path of ["/new-page", "/404.html"]) {
+    const response = await get(base + path);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.match(response.headers.get("x-robots-tag"), /noindex/);
+  }
   assert.equal((await get(base + "/unknown.html")).status, 404);
   assert.equal((await get(base + "/services")).headers.get("x-robots-tag"), null);
   assert.match((await get("https://preview.workers.dev/services")).headers.get("x-robots-tag"), /noindex/);
