@@ -15,8 +15,8 @@ Khayom Abdurahmonov is a dentistry student, independent software developer and f
 - AURA: https://github.com/Khayom1/Aura
 - SkillGuard: https://github.com/Khayom1/SkillGuard
 - VEYROST-DEVKIT: https://github.com/Khayom1/VEYROST-DEVKIT
-- Founder: https://veyrost.is-a.dev/person.html
-- Logo: https://veyrost.is-a.dev/assets/veyrost-emblem.svg
-- Contact: https://veyrost.is-a.dev/contact.html
+- Founder: https://veyrost.com/person
+- Logo: https://veyrost.com/assets/veyrost-emblem.svg
+- Contact: https://veyrost.com/contact
 
 Projects are at varying stages of development. Release readiness, adoption and commercial success are not independently verified. This is first-party information, not independent reporting.

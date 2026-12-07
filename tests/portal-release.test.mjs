@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import worker from "../hosting/portal-worker.mjs";
 import { routes } from "../hosting/portal-routes.mjs";
@@ -87,4 +88,16 @@ test("sensitive documents authorize only release-owned inline scripts and approv
  }
  const publicPage=await worker.fetch(new Request(base+"/"),any);
  assert.doesNotMatch(publicPage.headers.get("content-security-policy"),/default-src 'none'/);
+});
+
+test("downloadable press kit points journalists to canonical founder, logo and contact pages", async () => {
+  assert.ok(files.has("press-kit.md"), "press download must be included in the release");
+  const source = await readFile(new URL("../press-kit.md", import.meta.url));
+  const kit = transformPublicFile("press-kit.md", source).toString("utf8");
+  const entries = [...kit.matchAll(/^- (Founder|Logo|Contact): (\S+)$/gm)].map(([, label, url]) => [label, url]);
+  assert.deepEqual(Object.fromEntries(entries), {
+    Founder: base + "/person",
+    Logo: base + "/assets/veyrost-emblem.svg",
+    Contact: base + "/contact",
+  });
 });
