@@ -1,7 +1,6 @@
 export const projects = [
   {id:"bozorcha",name:"Bozorcha",repo:"bozorcha",group:"Commerce",type:"Marketplace",language:"TypeScript",status:"Prototype",description:"A marketplace for Tajikistan with product discovery, orders, inventory, user profiles and a Supabase-backed service layer.",url:"https://github.com/Khayom1/bozorcha",demo:null},
   {id:"scancam",name:"VEYROST AURA / Scancam",repo:"Scancam",group:"AI & interaction",type:"Computer vision prototype",language:"HTML",status:"Alpha",description:"Mobile-first browser hand-control prototype using 21 hand landmarks, index-finger pointing, pinch selection and temporal gesture stabilization.",url:"https://github.com/Khayom1/Scancam",demo:"https://khayom1.github.io/Scancam/"},
-  {id:"veyrost-core",name:"VEYROST Core",repo:"Veyrost",group:"Core platform",type:"Company platform",language:"HTML",status:"Active build",description:"The central VEYROST website, identity layer, product directory and shared engineering workspace.",visibility:"private",repositoryVisibility:"public",url:null,demo:"https://veyrost.com/"},
   {id:"developer-profile",name:"Khayom1 Profile",repo:"Khayom1",group:"Core platform",type:"Developer profile",language:"—",status:"Published",description:"Public developer profile and identity page connecting engineering work, portfolio links and communication channels.",url:"https://github.com/Khayom1/Khayom1",demo:"https://github.com/Khayom1"},
   {id:"is-a-dev-register",name:"is-a.dev Register",repo:"register",group:"Data & research",type:"Open-source registry contribution",language:"JavaScript",status:"Upstream workflow",description:"Repository connected to the is-a.dev subdomain registration ecosystem. It is presented as an ecosystem contribution, not as an independently owned domain service.",url:"https://github.com/Khayom1/register",demo:"https://is-a.dev"},
   {id:"wayline-radio",name:"WAYLINE RADIO",repo:"WAYLINE-RADIO",group:"Platforms",type:"Multi-tenant radio platform",language:"HTML",status:"Active build",description:"A multilingual, multi-company internet-radio platform for trucking and logistics teams, with company stations, a listener PWA and a central control plane.",url:"https://github.com/Khayom1/WAYLINE-RADIO",demo:null},
@@ -21,8 +20,7 @@ export const projects = [
   {id:"gimi",name:"Gimi",repo:"Gimi",group:"AI & interaction",type:"Native Android AI assistant",language:"Kotlin",status:"Upstream project",description:"Native Android assistant with Assistant and Chatbot modes, voice, model providers, device tools, MCP and plugin extensibility. The repository README credits pony-huang/Gimi as the upstream project.",url:"https://github.com/Khayom1/Gimi",demo:null},
   {id:"md3-agent",name:"MD3 Agent",repo:"MD3-Agent",group:"AI & interaction",type:"Android AI agent",language:"Kotlin",status:"Upstream project",description:"Android AI agent designed to read the screen and operate apps through user-controlled tools. The repository README credits huecoder/MD3-Agent as the upstream project.",url:"https://github.com/Khayom1/MD3-Agent",demo:null},
   {id:"openphoneuse",name:"OpenPhoneUse",repo:"OpenPhoneUse",group:"AI & interaction",type:"Android mobile GUI agent",language:"Kotlin",status:"Upstream project",description:"Android mobile GUI agent that reads screen and accessibility context and interacts with apps without a PC or root. The repository README credits joungminsung/openphoneuse as the upstream project.",url:"https://github.com/Khayom1/OpenPhoneUse",demo:null},
-  {id:"opendroid",name:"OpenDroid",repo:"opendroid",group:"AI & interaction",type:"Android autonomous agent",language:"Kotlin",status:"Upstream project",description:"Android autonomous-agent project covering planning, local model management and device-control workflows. The repository README credits JMAN730/opendroid as the upstream project.",url:"https://github.com/Khayom1/opendroid",demo:null},
-  {id:"telegram-channel-mcp",name:"Telegram Channel MCP",repo:"telegram-channel-mcp",group:"Private systems",type:"Telegram channel automation",language:"JavaScript",status:"Private",visibility:"private",description:"Private repository. Source code and implementation details are not displayed in the public portfolio.",url:null,demo:null}
+  {id:"opendroid",name:"OpenDroid",repo:"opendroid",group:"AI & interaction",type:"Android autonomous agent",language:"Kotlin",status:"Upstream project",description:"Android autonomous-agent project covering planning, local model management and device-control workflows. The repository README credits JMAN730/opendroid as the upstream project.",url:"https://github.com/Khayom1/opendroid",demo:null}
 ];
 
 export const projectGroups = [
@@ -36,6 +34,5 @@ export const projectGroups = [
   "Creative tools",
   "Data & research",
   "Research & hardware",
-  "Experiments",
-  "Private systems"
+  "Experiments"
 ];
