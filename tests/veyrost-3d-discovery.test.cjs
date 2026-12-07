@@ -7,10 +7,11 @@ const home = fs.readFileSync("index.html", "utf8");
 const studio = fs.readFileSync("studio.html", "utf8");
 const spatial = fs.readFileSync("spatial.html", "utf8");
 
-test("homepage presents the service simulation as a distinct engineering system", () => {
-  assert.match(home, /feature-service-simulation/);
-  assert.match(home, /Two technicians\. Seven cable connections/);
-  assert.match(home, /href="3d\/">OPEN 3D SERVICE SIMULATION/);
+test("homepage prioritizes customer services instead of promoting experimental simulations", () => {
+  assert.doesNotMatch(home, /feature-service-simulation|INTERACTIVE EXPERIENCES/);
+  assert.doesNotMatch(home, /href="(?:3d\/|spatial\.html)"/);
+  assert.match(home, /data-service-guide href="services\.html"/);
+  assert.match(home, /href="orders\.html#order-form" id="home-order-cta"/);
 });
 
 test("Workspace links to both the Spatial Lab and the service simulation", () => {
