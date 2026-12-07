@@ -78,6 +78,8 @@ try {
     };
     const menu = page.locator("#menu-toggle");
     await open("/");
+    assert.equal(await page.locator(".home-quick-links").isVisible(), width >= 981);
+    assert.equal(await page.locator(".footer").getByRole("link", {name: "VEYROST", exact: true}).count(), 1);
     await page.keyboard.press("Tab");
     assert.equal(await page.locator(":focus").getAttribute("href"), "#main-content");
     await page.keyboard.press("Tab");
@@ -87,8 +89,11 @@ try {
     if (locale !== "en") {
       await page.locator("#language-menu-toggle").click();
       await page.locator("#language-menu button[data-lang=" + locale + "]").click();
+      assert.equal(await page.locator(":focus").getAttribute("id"), "language-menu-toggle");
     }
     await page.waitForFunction(lang => document.documentElement.lang === lang, htmlLang);
+    assert.ok((await page.locator("#language-menu-toggle").getAttribute("aria-label")).startsWith(locale.toUpperCase()));
+    assert.equal(await page.locator(".home-quick-links [data-service-guide]").getAttribute("href"), services);
     if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
     assert.equal(await page.locator("#mobile-nav [data-service-guide]").getAttribute("href"), services);
     assert.equal(await page.locator("#mobile-nav [data-help-center]").getAttribute("href"), help);

@@ -857,4 +857,7 @@ Object.assign(en, {"© 2026 VEYROST":"© 2026 VEYROST","prafessorittiloot@gmail.
 Object.assign(ru, {"A new request uses 20 VRC from your free account credits. We discuss the project price after reviewing your brief.": "Новая заявка использует 20 VRC из бесплатных баллов аккаунта. Стоимость проекта обсудим после рассмотрения заявки."});
 Object.assign(tj, {"A new request uses 20 VRC from your free account credits. We discuss the project price after reviewing your brief.": "Барои дархости нав аз холҳои ройгони ҳисоб 20 VRC истифода мешавад. Нархи лоиҳаро баъди баррасии дархост муҳокима мекунем."});
 
+Object.assign(ru, {"Quick links":"Быстрые ссылки","Copy email address":"Скопировать адрес почты"});
+Object.assign(tj, {"Quick links":"Пайвандҳои зуд","Copy email address":"Нусхабардории суроғаи почта"});
+
 export const dictionaries = { en, ru, tj };

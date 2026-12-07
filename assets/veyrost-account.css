@@ -129,7 +129,7 @@
   gap: clamp(32px, 5vw, 72px);
 }
 
-.account-page .account-intro h1 {
+.account-page .account-intro h2 {
   max-width: 650px;
   font-size: clamp(42px, 5.5vw, 64px);
   line-height: 1.03;
@@ -332,3 +332,15 @@
 .account-page .account-footer{font-size:12px;color:#9aabbd}
 @media(max-width:720px){.account-page .account-shell:has(#account-ready:not([hidden])){width:calc(100% - 28px);padding:20px 0 30px}.account-page #account-ready{grid-template-columns:minmax(0,1fr);gap:14px}}
 @media(max-width:360px){.account-page #account-ready .account-actions{grid-template-columns:1fr}.account-page .account-identity{gap:10px}.account-page .account-avatar{width:44px;height:44px;flex-basis:44px}.account-page #account-ready .account-tile{gap:8px;padding:11px}}
+
+/* Keep a page-level heading available when the mobile layout hides the introduction. */
+.account-page-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

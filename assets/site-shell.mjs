@@ -11,4 +11,4 @@ $$("[data-close-menu]").forEach(a=>a.addEventListener("click",()=>closeNav()));
 trigger?.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(!languageMenu)return;const open=languageMenu.hidden;closeNav();languageMenu.hidden=!open;trigger.setAttribute("aria-expanded",String(open));});
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(languageMenu&&!languageMenu.hidden){e.preventDefault();closeLanguage(true);}else if(nav?.classList.contains("open")){e.preventDefault();closeNav(true);}});
 document.addEventListener("click",e=>{if(nav?.classList.contains("open")&&!e.target?.closest?.("#mobile-nav,#menu-toggle"))closeNav();if(!e.target?.closest?.(".language-switch"))closeLanguage();});
-languageMenu?.querySelectorAll("a,button").forEach(control=>control.addEventListener("click",()=>closeLanguage()));
+languageMenu?.querySelectorAll("a,button").forEach(control=>control.addEventListener("click",()=>closeLanguage(control.tagName==="BUTTON")));

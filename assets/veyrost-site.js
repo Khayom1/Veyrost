@@ -104,6 +104,8 @@ function translateDocument(){
     if(!originalAttrs.has(el))originalAttrs.set(el,{});
     const saved=originalAttrs.get(el);
     ["placeholder","title","aria-label","data-label"].forEach(name=>{
+      // The language button's accessible name follows its current visible code.
+      if(name==="aria-label"&&el.id==="language-menu-toggle")return;
       if(el.hasAttribute(name)&&saved[name]===undefined)saved[name]=el.getAttribute(name);
       const source=saved[name];
       if(!source)return;
@@ -149,7 +151,7 @@ function syncLanguageControls(){
   });
   $$(".language-switch").forEach(group=>group.setAttribute("data-active-language",selected));
   const current=$("#language-current"); if(current) current.textContent=selected.toUpperCase();
-  const trigger=$("#language-menu-toggle"); if(trigger) trigger.setAttribute("aria-label",({en:"Language: English",ru:"Язык: русский",tj:"Забон: тоҷикӣ"})[selected]||"Choose language");
+  const trigger=$("#language-menu-toggle"); if(trigger) trigger.setAttribute("aria-label",selected.toUpperCase()+" · "+({en:"Choose language",ru:"Выбрать язык",tj:"Интихоби забон"}[selected]||"Choose language"));
 }
 function applyLanguage(){
   translateDocument();
@@ -179,6 +181,7 @@ document.addEventListener("click",event=>{
   const next=String(button.dataset.lang||"en").toLowerCase();
   if(!dictionaries[next])return;
   language=next; closeLanguageMenu();
+  if(languageMenu?.contains(button))languageTrigger?.focus();
   try{localStorage.setItem("veyrost-language",language)}catch(_){}
   applyLanguage();
 },true);

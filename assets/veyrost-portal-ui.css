@@ -95,3 +95,33 @@ html[data-platform-theme=light] body[data-vr-ui=workspace] main :is(button,selec
   .home-page .site-header .brand-name{display:block!important}
 }
 html[data-platform-theme=light] :is(.home-process ol,.home-order-cost){color:#2f465e}
+
+/* Keep frequent destinations in view on wider screens and retain the compact menu. */
+.home-quick-links{display:none}
+@media(min-width:981px){
+  .home-quick-links{display:flex;align-items:center;gap:clamp(10px,2vw,30px);margin-inline:auto}
+  .home-quick-links a{display:flex;align-items:center;min-height:44px;padding-inline:8px;color:#d9e6f5;font-size:14px;font-weight:600;text-decoration:none}
+  .home-quick-links a:hover{text-decoration:underline;text-underline-offset:4px}
+}
+#copy-email{min-height:44px;padding:0 12px;border:1px solid var(--vu-line);border-radius:8px;background:var(--vu-panel2);color:inherit;font:inherit;cursor:pointer}
+
+/* Light surfaces need their own text and control colors. */
+html[data-platform-theme=light] body[data-vr-ui=corporate]{
+  color-scheme:light;
+  --vu-panel:#fff;
+  --vu-panel2:#edf3f8;
+  --vu-line:#879bb3;
+  --vu-muted:#3f5369;
+  --vu-accent:#165d76;
+}
+html[data-platform-theme=light] body[data-vr-ui=corporate] :is(.kicker,.eyebrow,.company-banner .kicker,.home-quick-links a){color:var(--vu-accent)}
+html[data-platform-theme=light] body[data-vr-ui=corporate] :is(.tag,.project-repo,.footer-bottom){color:#45576a}
+html[data-platform-theme=light] body[data-vr-ui=corporate] .tag.purple{color:#56418f;background:#ece7fc;border-color:#c6b8e8}
+html[data-platform-theme=light] body[data-vr-ui=corporate] :is(.button.secondary,.search-box input,.filter-select){
+  background:#ecf2f9;color:#182c43;border-color:var(--vu-line);
+}
+html[data-platform-theme=light] body[data-vr-ui=corporate] .search-box input::placeholder{color:#465970;opacity:1}
+html[data-platform-theme=light] body[data-vr-ui=corporate] :is(.co-asof,.co-asof span:last-child,.co-section-head p){color:var(--vu-muted)}
+html[data-platform-theme=light] body[data-vr-ui=corporate] .co-section-head .co-kicker{color:var(--vu-accent)}
+html[data-platform-theme=light] body[data-vr-ui=corporate] .co-section-head h2{color:#172c44}
+html[data-platform-theme=light] body[data-vr-ui=corporate] :is(a,button,input,select,textarea):focus-visible{outline-color:#145679}
