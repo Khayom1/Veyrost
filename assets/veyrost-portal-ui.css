@@ -76,3 +76,22 @@ html[data-platform-theme=light] body[data-vr-ui=workspace]{--vu-line:#b3c5d5;--v
 html[data-platform-theme=light] body[data-vr-ui=workspace] main :is(button,select){background:#e5eef6;color:#182e44;border-color:#a0b6ca}
 @media(max-width:760px){body[data-vr-ui=corporate] .card,body[data-vr-ui=corporate] .feature-panel{padding:16px}body[data-vr-ui=corporate] .section-head{gap:12px}body[data-vr-ui=services] .intro{padding:20px;gap:14px}body[data-vr-ui=workspace] main,body[data-vr-ui=document] main{width:calc(100% - 24px);margin-top:12px;padding:16px}}
 @media(max-width:360px){body[data-vr-ui=corporate] .hero-title,body[data-vr-ui=request] .request-help-title,body[data-vr-ui=orders] .ohero h1{font-size:32px}body[data-vr-ui=workspace] main,body[data-vr-ui=document] main{padding:12px}}
+
+/* Customer-facing home and contact */
+.home-skip{position:fixed;top:8px;left:12px;z-index:1100;padding:10px 16px;background:#e1f8ff;color:#091c2c;border-radius:8px;transform:translateY(calc(-100% - 12px))}
+.home-skip:focus{transform:none}
+.home-page .hero-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:clamp(18px,5vw,64px)}
+.home-page .hero-copy{max-width:54ch}
+.home-order-cost{max-width:47ch;color:var(--vu-muted);margin:14px 0 0;font-size:13px;line-height:1.55}
+.home-page .home-process{padding:clamp(18px,4vw,32px)}
+.home-process h2{margin:0 0 12px;font-size:clamp(20px,3vw,26px)}
+.home-process ol{margin:0 0 18px;padding-inline-start:1.25em;color:var(--vu-muted);line-height:1.65}
+.home-process li+li{margin-top:9px}
+.home-page .card h3{margin-top:0}
+.home-page .company-banner .hero-actions{margin:0}
+#support-email-channel .arrow-link{overflow-wrap:anywhere}
+@media(max-width:760px){
+  .home-page .hero-grid{grid-template-columns:minmax(0,1fr)}
+  .home-page .site-header .brand-name{display:block!important}
+}
+html[data-platform-theme=light] :is(.home-process ol,.home-order-cost){color:#2f465e}

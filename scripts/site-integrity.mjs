@@ -44,6 +44,16 @@ export function extractCssReferences(css) {
   return references;
 }
 
+// Check static imports, re-exports and literal dynamic imports. Bare package
+// names and external URLs are resolved outside the static release.
+function extractModuleReferences(source) {
+  const declarations = /(?:^|[;\n])\s*(?:import\s*(?:[^"'();]*?\bfrom\s*)?|export\s+(?:\*|\{[^}]*\})[^;"']*?\bfrom\s*)(["'])([^"'\s]+)\1/g;
+  const dynamicImports = /\bimport\s*\(\s*(["'])([^"'\s]+)\1/g;
+  return [...source.matchAll(declarations), ...source.matchAll(dynamicImports)]
+    .map(match => match[2])
+    .filter(value => /^(?:\.\.?\/|\/|https?:\/\/)/i.test(value));
+}
+
 export function extractHtmlReferences(html, sourcePath = "index.html") {
   const rawHtml = String(html);
   const inlineStyles = [...rawHtml.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(match => match[1]);
@@ -82,6 +92,10 @@ export function extractHtmlReferences(html, sourcePath = "index.html") {
     }
   }
 
+  for (const match of rawHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    if (parseAttributes(match[1]).get("type") !== "module") continue;
+    for (const value of extractModuleReferences(match[2])) add(value, "module-import", "script");
+  }
   for (const style of inlineStyles) {
     for (const value of extractCssReferences(style)) add(value, "inline-css", "style");
   }
@@ -111,7 +125,7 @@ async function walk(root, directory = root) {
     if (entry.isDirectory() && IGNORED_DIRECTORIES.has(entry.name)) continue;
     const fullPath = resolve(directory, entry.name);
     if (entry.isDirectory()) files.push(...await walk(root, fullPath));
-    else if (entry.isFile() && [".html", ".css"].includes(extname(entry.name).toLowerCase())) {
+    else if (entry.isFile() && [".html", ".css", ".js", ".mjs"].includes(extname(entry.name).toLowerCase())) {
       files.push(relative(root, fullPath).split(sep).join("/"));
     }
   }
@@ -192,6 +206,10 @@ export async function auditSite({ root = process.cwd(), baseUrl = BASE_URL, publ
       return;
     }
 
+    if (attribute === "module-import" && publishedOnly && !published.has(resolved.targetRelativePath)) {
+      addFinding("unpublished_module", source, value, resolved.targetRelativePath, "Module is missing from the release allowlist");
+      return;
+    }
     let info;
     try {
       info = await stat(resolved.targetPath);
@@ -228,6 +246,11 @@ export async function auditSite({ root = process.cwd(), baseUrl = BASE_URL, publ
   }
   for (const [source, content] of cssDocuments) {
     for (const value of extractCssReferences(content)) await checkReference(source, value, "css-url");
+  }
+
+  for (const file of auditedFiles.filter(file => /\.m?js$/i.test(file))) {
+    const source = await readFile(resolve(absoluteRoot, file), "utf8");
+    for (const value of extractModuleReferences(source)) await checkReference(file, value, "module-import");
   }
 
   findings.sort((a, b) => a.source.localeCompare(b.source) || a.code.localeCompare(b.code) || a.value.localeCompare(b.value));

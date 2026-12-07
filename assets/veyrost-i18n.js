@@ -785,8 +785,76 @@ Object.assign(ru, {"22 featured public repositories":"22 избранных пу
 Object.assign(tj, {"22 featured public repositories":"22 репозитории кушодаи интихобшуда","VIEW PUBLIC PROJECTS ↗":"ДИДАНИ ЛОИҲАҲОИ КУШОДА ↗","Explore 22 featured public software projects.":"22 лоиҳаи нармафзории кушодаи интихобшударо омӯзед.","Explore 22 featured public software projects. Search by name, technology or domain.":"22 лоиҳаи нармафзории кушодаи интихобшударо омӯзед. Аз рӯйи ном, технология ё самт ҷустуҷӯ кунед.","Public summaries are based on descriptions and README content.":"Шарҳҳои кушода ба тавсифҳо ва README асос ёфтаанд.","22 PUBLIC PROJECTS":"22 ЛОИҲАИ КУШОДА","PUBLIC PROJECTS":"ЛОИҲАИ КУШОДА","Public software portfolio.":"Портфолиои нармафзори кушода.","Explore public project documentation and source code on GitHub.":"Ҳуҷҷатҳо ва рамзи манбаъи лоиҳаҳои кушодаро дар GitHub омӯзед."});
 Object.assign(ru, {"Help Center":"Центр помощи"});
 Object.assign(tj, {"Help Center":"Маркази кӯмак"});
-export const dictionaries = { en, ru, tj };
 
 
 Object.assign(ru, {"Engineering status":"Состояние разработок"});
 Object.assign(tj, {"Engineering status":"Вазъи таҳия"});
+
+Object.assign(ru, {
+  "SOFTWARE STUDIO":"СТУДИЯ РАЗРАБОТКИ",
+  "Skip to content":"Перейти к содержанию",
+  "Independent software studio · Tajikistan":"Независимая студия разработки · Таджикистан",
+  "We build websites, small apps and Telegram bots, and automate repetitive work. Tell us what you need and we’ll review what we can deliver.":"Мы создаём сайты, небольшие приложения и Telegram-ботов, а также автоматизируем рутинные задачи. Расскажите, что вам нужно, и мы оценим, чем можем помочь.",
+  "Start a project":"Начать проект",
+  "Explore services":"Посмотреть услуги",
+  "Services":"Услуги",
+  "How a project starts":"Как начинается проект",
+  "Describe the problem and the result you need.":"Опишите задачу и желаемый результат.",
+  "We review the request and discuss scope and timing.":"Мы рассмотрим заявку и обсудим объём работ и сроки.",
+  "Follow your request and replies in your account.":"Следите за заявкой и ответами в личном кабинете.",
+  "See project brief templates":"Посмотреть шаблоны заявки",
+  "Selected work":"Избранные работы",
+  "Explore the source and current status of our projects.":"Посмотрите исходный код и узнайте текущее состояние проектов.",
+  "View all projects":"Все проекты",
+  "A lifestyle app for Android with tracking for water, food and activity.":"Приложение для Android для учёта воды, питания и активности.",
+  "About SHAHRVAND":"О SHAHRVAND",
+  "An open-source marketplace prototype with buyer and seller workflows.":"Прототип маркетплейса с открытым кодом и функциями для покупателей и продавцов.",
+  "About Bozorcha":"О Bozorcha",
+  "A local tool that checks AI agent skills for risky patterns.":"Локальный инструмент для поиска рискованных шаблонов в навыках ИИ-агентов.",
+  "About SkillGuard":"О SkillGuard",
+  "Have a question before starting?":"Есть вопросы перед началом?",
+  "Find out what we can build, prepare your brief, or ask us about your project.":"Узнайте, что мы можем сделать, подготовьте заявку или задайте нам вопрос о проекте.",
+  "Contact VEYROST":"Связаться с VEYROST",
+  "Contact channels":"Способы связи",
+  "Use the order portal to send and track a project request. For questions or collaboration, contact us by email or Telegram.":"Отправить и отследить заявку можно через портал заказов. По вопросам и предложениям о сотрудничестве напишите нам на почту или в Telegram.",
+  "Browse software categories and manage display preferences for this browser.":"Просматривайте категории проектов и меняйте настройки отображения для этого браузера.",
+  "Engineering domains":"Направления разработки",
+  "Display preferences are saved on this device.":"Настройки отображения сохраняются на этом устройстве."
+});
+Object.assign(tj, {
+  "SOFTWARE STUDIO":"СТУДИЯИ НАРМАФЗОР",
+  "Skip to content":"Ба муҳтавои асосӣ гузаред",
+  "Independent software studio · Tajikistan":"Студияи мустақили нармафзор · Тоҷикистон",
+  "We build websites, small apps and Telegram bots, and automate repetitive work. Tell us what you need and we’ll review what we can deliver.":"Мо сомонаҳо, барномаҳои хурд ва ботҳои Telegram месозем ва корҳои такрориро худкор мекунем. Ниёзатонро шарҳ диҳед, то имкони иҷрояшро баррасӣ кунем.",
+  "Start a project":"Оғози лоиҳа",
+  "Explore services":"Дидани хизматрасониҳо",
+  "Services":"Хизматрасониҳо",
+  "How a project starts":"Лоиҳа чӣ тавр оғоз мешавад?",
+  "Describe the problem and the result you need.":"Мушкил ва натиҷаи дилхоҳро шарҳ диҳед.",
+  "We review the request and discuss scope and timing.":"Мо дархостро баррасӣ карда, ҳаҷм ва муҳлати корро муҳокима мекунем.",
+  "Follow your request and replies in your account.":"Дархост ва ҷавобҳоро аз ҳисоби худ пайгирӣ кунед.",
+  "See project brief templates":"Дидани намунаҳои дархост",
+  "Selected work":"Корҳои интихобшуда",
+  "Explore the source and current status of our projects.":"Коди манбаъ ва вазъи ҷории лоиҳаҳоро бинед.",
+  "View all projects":"Ҳамаи лоиҳаҳо",
+  "A lifestyle app for Android with tracking for water, food and activity.":"Барномаи Android барои сабти об, ғизо ва фаъолияти ҷисмонӣ.",
+  "About SHAHRVAND":"Дар бораи SHAHRVAND",
+  "An open-source marketplace prototype with buyer and seller workflows.":"Намунаи бозори онлайн бо коди кушода ва имконот барои харидорону фурӯшандагон.",
+  "About Bozorcha":"Дар бораи Bozorcha",
+  "A local tool that checks AI agent skills for risky patterns.":"Абзоре барои ошкор кардани аломатҳои хатар дар малакаҳои агентҳои зеҳни сунъӣ дар дастгоҳи худ.",
+  "About SkillGuard":"Дар бораи SkillGuard",
+  "Have a question before starting?":"Пеш аз оғоз савол доред?",
+  "Find out what we can build, prepare your brief, or ask us about your project.":"Бинед, ки мо чӣ сохта метавонем, дархостатонро омода кунед ё дар бораи лоиҳа ба мо савол диҳед.",
+  "Contact VEYROST":"Тамос бо VEYROST",
+  "Contact channels":"Роҳҳои тамос",
+  "Use the order portal to send and track a project request. For questions or collaboration, contact us by email or Telegram.":"Дархости лоиҳаро аз бахши фармоишҳо фиристед ва пайгирӣ кунед. Барои савол ё ҳамкорӣ ба мо бо почтаи электронӣ ё Telegram нависед.",
+  "Browse software categories and manage display preferences for this browser.":"Бахшҳои нармафзорро бинед ва танзимоти намоишро барои ин браузер интихоб кунед.",
+  "Engineering domains":"Самтҳои таҳия",
+  "Display preferences are saved on this device.":"Танзимоти намоиш дар ҳамин дастгоҳ нигоҳ дошта мешаванд."
+});
+Object.assign(en, {"© 2026 VEYROST":"© 2026 VEYROST","prafessorittiloot@gmail.com":"prafessorittiloot@gmail.com"});
+
+Object.assign(ru, {"A new request uses 20 VRC from your free account credits. We discuss the project price after reviewing your brief.": "Новая заявка использует 20 VRC из бесплатных баллов аккаунта. Стоимость проекта обсудим после рассмотрения заявки."});
+Object.assign(tj, {"A new request uses 20 VRC from your free account credits. We discuss the project price after reviewing your brief.": "Барои дархости нав аз холҳои ройгони ҳисоб 20 VRC истифода мешавад. Нархи лоиҳаро баъди баррасии дархост муҳокима мекунем."});
+
+export const dictionaries = { en, ru, tj };

@@ -9,7 +9,7 @@ const checks = [
   ["WEB-03","Website foundation","Responsive mobile layout","assets/veyrost-corporate.css",/@media\(max-width:760px\)/],
   ["WEB-04","Website foundation","EN/RU/TJ language selectors","index.html",/data-lang="en"[\s\S]*data-lang="ru"[\s\S]*data-lang="tj"/],
   ["WEB-05","Website foundation","Multi-page navigation includes projects, workspace and company","index.html",/href="projects\.html"[\s\S]*href="studio\.html"[\s\S]*href="company\.html"/],
-  ["WEB-06","Website foundation","Corporate overview includes modular engineering categories","index.html",/Many systems\. One engineering direction[\s\S]*data-veyrost-layout-item/],
+  ["WEB-06","Website foundation","The homepage links to order intake and selected work","index.html",/id="home-order-cta"[\s\S]*id="home-work"/],
   ["WEB-07","Website foundation","Project directory has category filters and an inventory grid","projects.html",/project-filter[\s\S]*id="project-grid"/],
   ["WEB-08","Website foundation","Dedicated contact and collaboration page","contact.html",/mailto:prafessorittiloot@gmail\.com/],
   ["WEB-09","Website foundation","Project inventory advertises the public portfolio only","projects.html",/22 PUBLIC PROJECTS/],
@@ -42,15 +42,15 @@ const checks = [
   ["AUR-12","AURA hand controller","GPU initialization with CPU fallback","aura-engine.mjs",/\["GPU", "CPU"\]/],
   ["AUR-13","AURA hand controller","Camera stream tracks explicitly stopped","aura-engine.mjs",/getTracks\(\)[\s\S]*track\.stop\(\)/],
 
-  // Main-page AURA integration.
-  ["INT-01","Main-site AURA integration","AURA toggle embedded in main navigation","index.html",/id="aura-toggle"/],
-  ["INT-02","Main-site AURA integration","Shared site module creates the AURA controller","assets/veyrost-site.js",/new AuraController/],
-  ["INT-03","Main-site AURA integration","Camera source is hidden from the page","index.html",/class="aura-cam"[^>]*aria-hidden="true"/],
-  ["INT-04","Main-site AURA integration","Single conventional arrow cursor is mounted","index.html",/id="aura-pointer"/],
-  ["INT-05","Main-site AURA integration","AURA status HUD is mounted","index.html",/id="aura-status"/],
-  ["INT-06","Main-site AURA integration","Opt-in MOVE control is gated by AURA state","assets/veyrost-site.js",/editButton.hidden=false/],
-  ["INT-07","Main-site AURA integration","Shared UI exposes EN/RU/TJ labels","assets/veyrost-site.js",/translations=/],
-  ["INT-08","Main-site AURA integration","Language and settings controls tolerate unavailable browser storage","assets/veyrost-site.js",/try\{saved=localStorage\.getItem\(key\)/],
+  // Customer-facing navigation.
+  ["INT-01","Public navigation","Homepage links to the service guide","index.html",/data-service-guide/],
+  ["INT-02","Public navigation","Local help links follow the selected language","assets/veyrost-site.js",/help-ru[\s\S]*help-tg/],
+  ["INT-03","Public navigation","Homepage offers a keyboard skip link","index.html",/href="#main-content"/],
+  ["INT-04","Public navigation","Project directory can filter public projects","assets/veyrost-site.js",/filterProjects\(/],
+  ["INT-05","Public navigation","Guest order page links back to the form after sign-in","orders.html",/next=%2Forders\.html%23order-form/],
+  ["INT-06","Public navigation","Homepage omits camera and layout controls","index.html",/^(?![\s\S]*id="(?:aura-toggle|layout-toggle)")[\s\S]+/],
+  ["INT-07","Public navigation","Shared UI exposes EN/RU/TJ labels","assets/veyrost-site.js",/translations=/],
+  ["INT-08","Public navigation","Language and settings controls tolerate unavailable browser storage","assets/veyrost-site.js",/try\{saved=localStorage\.getItem\(key\)/],
 
   // Not yet implemented: each row is a specific acceptance requirement.
   ["3D-01","3D spatial environment","Three.js WebGL scene renderer","spatial-world.mjs",/new THREE\.WebGLRenderer/],

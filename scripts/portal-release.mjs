@@ -80,7 +80,7 @@ export async function buildPortalRelease({ root, destination, commit }) {
   if (seo.findings.length) {
     throw new Error("SEO audit failed; do not deploy this directory: " + JSON.stringify(seo.findings));
   }
-  const site = await auditSite({ root: out, baseUrl: PRIMARY_ORIGIN });
+  const site = await auditSite({ root: out, baseUrl: PRIMARY_ORIGIN, publishedOnly: true });
   if (site.findings.length) {
     throw new Error("Release contains broken local references: " + JSON.stringify(site.findings));
   }

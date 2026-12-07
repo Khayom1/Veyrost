@@ -9,7 +9,7 @@ const dictionaries = new Function(source.replace(
   "return { en, ru, tj };"
 ))();
 const pages = ["index.html","projects.html","company.html","contact.html","research.html","studio.html","engineering-status.html"];
-test("shared localization module exports all three dictionaries and the homepage Principles copy", () => {
+test("shared localization module exports all three dictionaries and the new homepage copy", () => {
   assert.ok(source.trim().length > 0, "shared localization module must not be empty");
   assert.ok(source.includes("export const dictionaries = { en, ru, tj };"), "shared localization module must expose its named dictionary export");
   assert.ok(dictionaries && typeof dictionaries === "object", "shared localization dictionaries must load");
@@ -17,15 +17,15 @@ test("shared localization module exports all three dictionaries and the homepage
     assert.ok(dictionaries[locale] && typeof dictionaries[locale] === "object", locale + " dictionary must be present");
   }
   for (const key of [
-    "04 / PRINCIPLES",
-    "Short operating principles that guide product decisions across the VEYROST ecosystem.",
-    "VIEW ALL ENGINEERING PRINCIPLES ↗",
-    "05 / OPEN-SOURCE HELP",
-    "Have a concrete need?",
-    "OPEN REQUEST FORM ↗"
+    "Start a project",
+    "Explore services",
+    "How a project starts",
+    "See project brief templates",
+    "Selected work",
+    "Have a question before starting?"
   ]) {
-    assert.ok(Object.hasOwn(dictionaries.ru, key), "missing Russian homepage Principles translation: " + key);
-    assert.ok(Object.hasOwn(dictionaries.tj, key), "missing Tajik homepage Principles translation: " + key);
+    assert.ok(Object.hasOwn(dictionaries.ru, key), "missing Russian homepage translation: " + key);
+    assert.ok(Object.hasOwn(dictionaries.tj, key), "missing Tajik homepage translation: " + key);
   }
 });
 
@@ -72,13 +72,6 @@ function localComparisonLocaleBlock(site, locale) {
   return site.slice(start, end < 0 ? site.length : end);
 }
 
-test("homepage open-source help REQUEST kicker has explicit EN, RU and TJ translations", () => {
-  const homepage = fs.readFileSync("index.html", "utf8");
-  assert.ok(homepage.includes('<div class="kicker">REQUEST</div>'));
-  assert.equal(dictionaries.en["REQUEST"], "REQUEST");
-  assert.equal(dictionaries.ru["REQUEST"], "ЗАПРОС");
-  assert.equal(dictionaries.tj["REQUEST"], "ДАРХОСТ");
-});
 
 test("every visible static page text has Russian and Tajik translations", () => {
   for (const page of pages) {

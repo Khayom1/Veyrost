@@ -4,8 +4,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const html = fs.readFileSync("index.html", "utf8");
 const site = fs.readFileSync("assets/veyrost-site.js", "utf8");
-const layoutStorage = fs.readFileSync("assets/layout-storage.mjs", "utf8");
-const auraEngine = fs.readFileSync("aura-engine.mjs", "utf8");
 const css = fs.readFileSync("assets/veyrost-corporate.css", "utf8");
 const dataSource = fs.readFileSync("assets/projects-data.js", "utf8");
 const projects = new Function(dataSource
@@ -22,47 +20,16 @@ test("main page is a corporate multi-page overview, not a single-page overlay", 
   assert.match(html, /assets\/veyrost-site\.js/);
 });
 
-test("main navigation retains AURA and a separate opt-in layout control", () => {
-  assert.match(html, /id="aura-toggle"[^>]*aria-pressed="false"/);
-  assert.match(html, /id="layout-toggle"[^>]*aria-pressed="false"/);
-  assert.doesNotMatch(html, /id="layout-toggle"[^>]*hidden/);
-  assert.match(html, /href="projects\.html"/);
-  assert.match(html, /href="studio\.html"/);
+test("the production interface keeps experimental controls out of customer pages", () => {
+  const files = fs.readFileSync("hosting/portal-routes.mjs", "utf8").matchAll(/^  "([^"]+\.html)",/gm);
+  for (const [, path] of files) {
+    assert.doesNotMatch(fs.readFileSync(path, "utf8"), /id="(?:aura-toggle|aura-camera|aura-pointer|layout-toggle|menu-repair-notice)"/, path);
+  }
+  assert.doesNotMatch(site, /aura-engine|matter-engine|repair-mission|menu-repair-notice/);
 });
 
-test("camera is hidden and exactly one conventional arrow cursor is mounted", () => {
-  assert.match(html, /id="aura-camera" class="aura-cam"[^>]*aria-hidden="true"/);
-  assert.equal((html.match(/id="aura-pointer"/g) || []).length, 1);
-  assert.match(html, /id="aura-pointer"[^>]*>\s*<svg/);
-  assert.match(html, /<path d="M2 1 L2 27/);
-  assert.match(css, /html\.aura-active,html\.aura-active \*\{cursor:none!important\}/);
-});
-
-test("shared AURA controller requests access only after the user activates the button", () => {
-  assert.match(site, /import \{ AuraController \} from "\.\.\/aura-engine\.mjs"/);
-  assert.match(site, /document\.addEventListener\("click",event=>\{[\s\S]*?const auraTarget=event\.target\?\.closest\?\.\("#aura-toggle"\)/);
-  assert.match(site, /await controller\.start\(\)/);
-  assert.match(site, /await controller\.stop\(\)/);
-  assert.match(auraEngine, /getUserMedia/);
-});
-
-test("layout editing is always available independently of AURA", () => {
-  assert.ok(site.includes("editButton.hidden=false"));
-  assert.ok(site.includes("editMode=Boolean(value);"));
-  assert.equal(site.includes("editMode=Boolean(value)&&Boolean(controller?.active)"), false);
-  assert.ok(site.includes("layout-toggle"));
-  assert.ok(site.includes("veyrost-layout-editing"));
-  assert.ok(site.includes('startDrag(detail.x,detail.y,"hand")'));
-  assert.ok(site.includes('moveDrag(x,y,"hand")'));
-});
-
-test("workspace public categories and project cards are movable", () => {
+test("workspace indexes the approved public categories", () => {
   const studio=fs.readFileSync("studio.html","utf8");
-  assert.match(site, /addEventListener\("pointerdown"/);
-  assert.match(site, /addEventListener\("pointermove"/);
-  assert.match(site, /data-veyrost-layout-item/);
-  assert.match(site, /saveLayout\(window\.localStorage,movable\(\)\)/);
-  assert.match(layoutStorage, /export function saveLayout\(storage, elements\)/);
   assert.equal((studio.match(/class="card workspace-module" data-veyrost-layout-item/g)||[]).length,6);
   assert.doesNotMatch(studio,/data-layout-id="workspace-private"/);
   assert.doesNotMatch(studio,/\d+ PRIVATE PROJECT/i);
@@ -91,18 +58,8 @@ test("shared script binds all three language buttons and keeps selectors valid",
   assert.equal(site.includes("$$$"), false);
   assert.equal(/^\\s*\\$\\("\\[data-lang\\]"\\)/m.test(site), false);
   for (const locale of ["en","ru","tj"]) assert.ok(html.includes('data-lang="' + locale + '"'));
-  assert.ok(site.includes('const auraTarget=event.target?.closest?.("#aura-toggle")'));
-  assert.ok(site.includes('const editTarget=event.target?.closest?.("#layout-toggle")'));
-  assert.ok(site.includes("setEditMode(!editMode);"));
   assert.ok(!site.includes('window.location.assign("spatial.html?source=homepage")'));
   assert.ok(css.includes("@media(max-width:760px)") && css.includes(".language-switch{display:flex}"));
-});
-
-test("MOVE ITEMS is exclusive to the homepage and never appears on secondary routes", () => {
-  assert.match(html, /id="layout-toggle"/);
-  for (const page of ["projects.html","studio.html","company.html","research.html","research-ru.html","research-tg.html","contact.html","engineering-status.html","spatial.html","person.html","person-ru.html","person-tg.html","aura-lab.html","request-help.html","request-help-ru.html","request-help-tg.html","3d/index.html"]) {
-    assert.doesNotMatch(fs.readFileSync(page, "utf8"), /id="layout-toggle"/, page + " must not expose the homepage layout editor");
-  }
 });
 
 test("navigation menu and settings entry are visible and available on every page", () => {
@@ -127,7 +84,6 @@ test("shared initialization uses querySelectorAll for every multi-element contro
   ]) {
     assert.ok(site.includes('$$("' + selector + '")'), 'querySelectorAll missing for ' + selector);
   }
-  assert.ok(site.includes('const statusNode=$("#aura-status");'));
 });
 
 test("browser storage failures do not abort language or settings controls", () => {
@@ -170,18 +126,6 @@ test("the public project directory does not disclose excluded records or counts"
   assert.doesNotMatch(page,/private systems|unlinked project records|OWNER ACCESS ONLY/i);
   assert.match(page,/22 PUBLIC PROJECTS/);
 });
-
-test("menu technician repair offers a nonanimated recovery path and staged choreography", () => {
-  assert.ok(site.includes('import { applyMotionPreference } from "./motion-preferences.mjs?v=20261202-mobilefix1";'));
-  assert.ok(site.includes("applyMotionPreference(window);"));
-  assert.match(site,/wait=ms=>repairDelay\(ms,aborter.signal,window\)/);
-  assert.match(site,/Always show the mission/);
-  assert.match(site,/if\(!restored\)restored=restoreMenuControl\(\)/);
-  assert.ok(site.includes("const makeTechnician=(number,accent)=>"));
-  assert.ok(site.includes("const wireSequence=(async()=>{"));
-  assert.ok(site.includes("Reveal the real MENU only after the repair sequence is complete."));
-});
-
 
 test("Escape closes an open navigation and restores focus to its trigger", () => {
   assert.ok(site.includes("const closeMobileMenu=({restoreFocus=false}={})=>{"));

@@ -80,3 +80,15 @@ test("site audit ignores non-HTTP schemes and rejects invalid local URL encoding
   const result = await auditSite({ root });
   assert.deepEqual(result.findings.map(item => item.code), ["invalid_path_encoding"]);
 });
+
+test("site audit catches missing dependencies inside published scripts and inline modules", async t => {
+  const root = await fixture(t);
+  await writeFile(join(root, "index.html"), '<script type="module">import "./assets/veyrost-site.js";</script>');
+  await writeFile(join(root, "assets", "veyrost-site.js"), 'import "../matter-engine.js?v=old";\nexport { value } from "./missing.mjs";\nawait import("./missing-dynamic.mjs");');
+  await writeFile(join(root, "matter-engine.js"), 'export const legacy = true;');
+  const report = await auditSite({ root, publishedOnly: true });
+  assert.deepEqual(report.findings.map(item => item.target).sort(), [
+    "assets/missing-dynamic.mjs", "assets/missing.mjs", "matter-engine.js"
+  ]);
+  assert.ok(report.findings.every(item => item.code === "unpublished_module"));
+});

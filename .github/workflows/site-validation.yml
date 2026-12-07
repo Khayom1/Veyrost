@@ -100,8 +100,10 @@ jobs:
       - name: Verify account interactions with SDK failure and mocked signup
         run: node scripts/account-interaction-smoke.mjs
 
-      - name: Verify repair mission and actual menu recovery
-        run: node scripts/repair-interaction-smoke.mjs
+      - name: Verify the customer journey from the actual release artifact
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: node scripts/customer-interaction-smoke.mjs "$RELEASE_DIR/site"
 
       - name: Audit every public page across mobile, tablet and desktop viewports
         run: node scripts/responsive-smoke.mjs

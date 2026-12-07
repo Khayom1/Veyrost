@@ -5,6 +5,11 @@ export default [
     "keywords": "home company"
   },
   {
+    "path": "/services",
+    "title": "Services · Услуги · Хизматрасониҳо",
+    "keywords": "websites Telegram applications automation сайты сомона"
+  },
+  {
     "path": "projects.html",
     "title": "Projects · Проекты · Лоиҳаҳо",
     "keywords": "portfolio repository GitHub"

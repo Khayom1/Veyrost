@@ -167,9 +167,8 @@ test("portfolio counts and labels agree across localized pages", async () => {
     read("README-SPATIAL-ENGINE.md")
   ]);
 
-  assert.match(home, /22 featured public repositories/);
-  assert.match(home, /VERIFIED DIRECTORY/);
-  assert.match(home, /7 Dec 2026/);
+  assert.match(home, /View all projects/);
+  assert.match(home, /href="project-shahrvand\.html"/);
   assert.match(projectsPage, /22 featured public software projects/);
   assert.doesNotMatch(projectsPage, /private systems|unlinked project records|workspace-private/i);
   assert.match(projectsPage, /22 PUBLIC PROJECTS/);
@@ -181,18 +180,6 @@ test("portfolio counts and labels agree across localized pages", async () => {
   assert.doesNotMatch(translations, /(?:one|two|\d+) private (?:project|record)|workspace-private/i);
 });
 
-test("technical robots, menu repair and reduced-motion support remain present", async () => {
-  const [siteScript, styles] = await Promise.all([
-    read("assets/veyrost-site.js"),
-    read("assets/veyrost-corporate.css")
-  ]);
-
-  assert.match(siteScript, /techA/);
-  assert.match(siteScript, /techB/);
-  assert.match(siteScript, /menuRepairButton/);
-  assert.match(siteScript, /menuRepairNotice\.id="menu-repair-notice"/);
-  assert.match(styles, /prefers-reduced-motion:reduce/);
-});
 
 test("layout positions persist and restore across page loads", () => {
   const storage = memoryStorage();
@@ -284,10 +271,10 @@ test("all corporate pages share the current versioned stylesheet", async () => {
 });
 
 test("all corporate pages share the current versioned script", async () => {
-  const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "engineering-status.html"];
+  const pages = ["index.html", "projects.html", "studio.html", "company.html", "contact.html", "research.html", "research-ru.html", "research-tg.html"];
   const sources = await Promise.all(pages.map(read));
   for (const [index, source] of sources.entries()) {
-    assert.ok(source.includes("assets/veyrost-site.js?v=20261205-public1"), pages[index] + " must load the shared current script");
+    assert.ok(source.includes("assets/veyrost-site.js?v=20261207-public2"), pages[index] + " must load the shared current script");
     assert.doesNotMatch(source, /veyrost-site\.js\?v=20261202-accessibility1/);
   }
 });
