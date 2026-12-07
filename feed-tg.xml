@@ -1,45 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="tg">
-  <id>https://veyrost.is-a.dev/feed-tg.xml</id>
+  <id>https://veyrost.com/feed-tg.xml</id>
   <title type="text">Қайдҳои лабораторияи VEYROST</title>
   <subtitle type="text">Қайдҳои амалӣ оид ба промптҳо ва санҷиши ЗС бо шарҳи равшани маҳдудиятҳои далелҳо.</subtitle>
   <updated>2026-12-02T00:00:00Z</updated>
-  <link rel="self" type="application/atom+xml" href="https://veyrost.is-a.dev/feed-tg.xml"/>
-  <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/research-tg.html"/>
+  <link rel="self" type="application/atom+xml" href="https://veyrost.com/feed-tg.xml"/>
+  <link rel="alternate" type="text/html" href="https://veyrost.com/research-tg"/>
   <author><name>VEYROST AI Lab</name></author>
-  <generator uri="https://veyrost.is-a.dev/">VEYROST Lab</generator>
+  <generator uri="https://veyrost.com/">VEYROST Lab</generator>
   <rights>© 2026 VEYROST</rights>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-tg.html</id>
+    <id>https://veyrost.com/posts/chain-of-contradiction-prompt-technique-tg</id>
     <title type="text">Занҷири зиддият: промпт барои санҷиши қарорҳои ЗС</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-tg.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-tg"/>
     <published>2026-10-07T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">Усули промпт, ки аз модел талаб мекунад қарорро бо далелҳои муқобил бисанҷад. Намунаи бойгонӣ танҳо як сенарияи тасвирӣ буда, бенчмарки такроршаванда нест.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-tg.html</id>
+    <id>https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-tg</id>
     <title type="text">Промпти «Адвокати шайтон»: чӣ гуна тавсияи ЗС-ро танқидӣ санҷем</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-tg.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-tg"/>
     <published>2026-10-07T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">Қолаби сеқадамӣ барои пешниҳод кардани тавсия, танқиди фарзияҳо ва ҷамъбасти мутавозин. Намунаи бойгонӣ натиҷаи умумӣ ё нархи тасдиқшударо исбот намекунад.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-tg.html</id>
+    <id>https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-tg</id>
     <title type="text">Худтанқиди рақобатии контрфактуалӣ: промпт барои бозбинии ҷавоби ЗС</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-tg.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-tg"/>
     <published>2026-10-06T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">Усули промпт барои таҳияи ҷавоб, баррасии далели муқобил ва бознигарии тавсия. Намунаи бойгонӣ маҳдудиятҳои методологӣ дорад ва бенчмарки такроршаванда нест.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/three-phase-verification-prompt-tg.html</id>
+    <id>https://veyrost.com/posts/three-phase-verification-prompt-tg</id>
     <title type="text">Раванди санҷиши се марҳила: промпт барои бозбинии ҷавоби ЗС</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-tg.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/three-phase-verification-prompt-tg"/>
     <published>2026-10-06T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>

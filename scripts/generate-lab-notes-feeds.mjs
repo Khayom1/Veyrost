@@ -3,13 +3,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ARTICLE_LANGUAGE_GROUPS } from "../assets/article-language.mjs";
 
-const SITE_ORIGIN = "https://veyrost.is-a.dev";
+const SITE_ORIGIN = "https://veyrost.com";
 const ROOT_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const LAB_NOTES_FEED_CONFIG = Object.freeze({
-  en: Object.freeze({ language: "en", file: "feed.xml", title: "VEYROST Lab Notes", subtitle: "Practical AI prompt methods and verification notes, with evidence limits stated clearly.", researchPath: "/research.html" }),
-  ru: Object.freeze({ language: "ru", file: "feed-ru.xml", title: "Заметки лаборатории VEYROST", subtitle: "Практические заметки о промптах и проверке ИИ с ясным описанием ограничений доказательств.", researchPath: "/research-ru.html" }),
-  tj: Object.freeze({ language: "tg", file: "feed-tg.xml", title: "Қайдҳои лабораторияи VEYROST", subtitle: "Қайдҳои амалӣ оид ба промптҳо ва санҷиши ЗС бо шарҳи равшани маҳдудиятҳои далелҳо.", researchPath: "/research-tg.html" })
+  en: Object.freeze({ language: "en", file: "feed.xml", title: "VEYROST Lab Notes", subtitle: "Practical AI prompt methods and verification notes, with evidence limits stated clearly.", researchPath: "/research" }),
+  ru: Object.freeze({ language: "ru", file: "feed-ru.xml", title: "Заметки лаборатории VEYROST", subtitle: "Практические заметки о промптах и проверке ИИ с ясным описанием ограничений доказательств.", researchPath: "/research-ru" }),
+  tj: Object.freeze({ language: "tg", file: "feed-tg.xml", title: "Қайдҳои лабораторияи VEYROST", subtitle: "Қайдҳои амалӣ оид ба промптҳо ва санҷиши ЗС бо шарҳи равшани маҳдудиятҳои далелҳо.", researchPath: "/research-tg" })
 });
 
 export function escapeXml(value) {
@@ -74,7 +74,7 @@ export function parseLabNote(html, route, locale) {
   const expectedLanguage = locale === "tj" ? "tg" : locale;
   const htmlLanguage = String(html.match(/<html\b[^>]*\blang=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
   const canonical = findCanonical(html);
-  if (canonical !== SITE_ORIGIN + route) throw new Error(route + ": canonical URL mismatch");
+  if (canonical !== SITE_ORIGIN + route.replace(/\.html$/, "")) throw new Error(route + ": canonical URL mismatch");
   if (htmlLanguage !== expectedLanguage) throw new Error(route + ": HTML language mismatch");
   const description = findMetaContent(html, "description");
   if (!description) throw new Error(route + ": meta description is missing");

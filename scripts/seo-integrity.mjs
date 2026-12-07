@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 import { routes, storagePaths } from "../hosting/portal-routes.mjs";
 
-const DEFAULT_BASE_URL = "https://veyrost.is-a.dev";
+const DEFAULT_BASE_URL = "https://veyrost.com";
 const REQUIRED_LOCALE_GROUPS = [
   { en: "/services.html", ru: "/services-ru.html", tg: "/services-tg.html" },
   { en: "/request-help.html", ru: "/request-help-ru.html", tg: "/request-help-tg.html" },
@@ -568,7 +568,7 @@ export async function auditSeo({
 }
 
 async function main() {
-  const result = await auditSeo();
+  const result = await auditSeo({ cleanRoutes: true });
   if (result.findings.length) {
     for (const finding of result.findings) {
       console.error("FAIL " + finding.url + " · " + finding.code + " · " + finding.message);

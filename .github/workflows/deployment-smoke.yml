@@ -1,4 +1,4 @@
-name: VEYROST legacy compatibility (manual)
+name: VEYROST production verification (manual)
 
 on:
   workflow_dispatch:
@@ -31,9 +31,5 @@ jobs:
       - name: Test deployment verifier
         run: node --test tests/deployment-smoke.test.mjs
 
-      - name: Verify transitional legacy deployment (until retirement)
-        env:
-          SITE_BASE_URL: https://veyrost.is-a.dev
-          SITE_SMOKE_ATTEMPTS: 20
-          SITE_SMOKE_DELAY_MS: 10000
-        run: node scripts/deployment-smoke.mjs
+      - name: Verify canonical production domain
+        run: node scripts/new-domain-smoke.mjs

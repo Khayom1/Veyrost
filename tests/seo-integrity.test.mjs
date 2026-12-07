@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auditSeo } from "../scripts/seo-integrity.mjs";
 
-const BASE = "https://veyrost.is-a.dev";
+const BASE = "https://veyrost.com";
 const PAIR = { en: "/en.html", ru: "/ru.html" };
 const ALTERNATES = new Map([
   ["en", BASE + PAIR.en],
@@ -74,12 +74,12 @@ async function fixture(t) {
 }
 
 test("published sitemap pages have exact self-canonicals and reciprocal locale annotations", async () => {
-  const result = await auditSeo({ root: process.cwd() });
+  const result = await auditSeo({ root: process.cwd(), cleanRoutes: true });
   assert.deepEqual(result.findings, []);
   assert.equal(result.pageCount, 43);
   const published = await readFile(join(process.cwd(), "sitemap.xml"), "utf8");
-  assert.match(published, /<loc>https:\/\/veyrost\.is-a\.dev\/privacy\.html<\/loc>/);
-  assert.match(published, /<loc>https:\/\/veyrost\.is-a\.dev\/terms\.html<\/loc>/);
+  assert.match(published, /<loc>https:\/\/veyrost\.com\/privacy<\/loc>/);
+  assert.match(published, /<loc>https:\/\/veyrost\.com\/terms<\/loc>/);
   assert.equal(result.localizedPageCount, 24);
   assert.equal(result.profilePageCount, 3);
   assert.equal(result.projectDirectoryItemCount, 23);

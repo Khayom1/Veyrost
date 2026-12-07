@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const base = "https://veyrost.is-a.dev";
+const base = "https://veyrost.com";
 const groups = [
   {
     en: "posts/counterfactual-adversarial-self-critique-prompt-en.html",
@@ -30,10 +30,10 @@ test("all Lab Notes have reciprocal EN/RU/TJ metadata and visible evidence limit
   const sitemap = await readFile(new URL("../sitemap.xml", import.meta.url), "utf8");
   for (const group of groups) {
     const expectedAlternates = new Map([
-      ["en", base + "/" + group.en],
-      ["ru", base + "/" + group.ru],
-      ["tg", base + "/" + group.tg],
-      ["x-default", base + "/" + group.en]
+      ["en", base + "/" + group.en.replace(/\.html$/, "")],
+      ["ru", base + "/" + group.ru.replace(/\.html$/, "")],
+      ["tg", base + "/" + group.tg.replace(/\.html$/, "")],
+      ["x-default", base + "/" + group.en.replace(/\.html$/, "")]
     ]);
     for (const [language, path] of Object.entries(group)) {
       const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
@@ -47,8 +47,8 @@ test("all Lab Notes have reciprocal EN/RU/TJ metadata and visible evidence limit
           path + " missing " + hreflang + " alternate"
         );
       }
-      assert.ok(sitemap.includes("<loc>" + base + "/" + path + "</loc>"), path + " sitemap location");
-      assert.ok(sitemap.includes('<xhtml:link rel="alternate" hreflang="tg" href="' + base + "/" + group.tg + '"/>'), path + " sitemap Tajik alternate");
+      assert.ok(sitemap.includes("<loc>" + base + "/" + path.replace(/\.html$/, "") + "</loc>"), path + " sitemap location");
+      assert.ok(sitemap.includes('<xhtml:link rel="alternate" hreflang="tg" href="' + base + "/" + group.tg.replace(/\.html$/, "") + '"/>'), path + " sitemap Tajik alternate");
     }
   }
 });

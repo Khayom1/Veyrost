@@ -1,45 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="ru">
-  <id>https://veyrost.is-a.dev/feed-ru.xml</id>
+  <id>https://veyrost.com/feed-ru.xml</id>
   <title type="text">Заметки лаборатории VEYROST</title>
   <subtitle type="text">Практические заметки о промптах и проверке ИИ с ясным описанием ограничений доказательств.</subtitle>
   <updated>2026-12-02T00:00:00Z</updated>
-  <link rel="self" type="application/atom+xml" href="https://veyrost.is-a.dev/feed-ru.xml"/>
-  <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/research-ru.html"/>
+  <link rel="self" type="application/atom+xml" href="https://veyrost.com/feed-ru.xml"/>
+  <link rel="alternate" type="text/html" href="https://veyrost.com/research-ru"/>
   <author><name>VEYROST AI Lab</name></author>
-  <generator uri="https://veyrost.is-a.dev/">VEYROST Lab</generator>
+  <generator uri="https://veyrost.com/">VEYROST Lab</generator>
   <rights>© 2026 VEYROST</rights>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html</id>
+    <id>https://veyrost.com/posts/cepochka-protivorechiy-prompt-tehnika-ru</id>
     <title type="text">Цепочка противоречий: промпт для проверки сложных решений</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/cepochka-protivorechiy-prompt-tehnika-ru"/>
     <published>2026-10-07T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">Структурированный шаблон промпта, который просит модель оспорить предложенное решение и сформулировать условный вывод. Архивный пример иллюстративен и не является воспроизводимым бенчмарком.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html</id>
+    <id>https://veyrost.com/posts/prompt-advokat-dyavola-samokritika-ii-ru</id>
     <title type="text">Промпт «Адвокат дьявола»: структурированная проверка рекомендаций ИИ</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/prompt-advokat-dyavola-samokritika-ii-ru"/>
     <published>2026-10-07T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">Трёхшаговый шаблон промпта для подготовки рекомендации, проверки её допущений и сбалансированного вывода. Архивный пример не подтверждает правильность ценового решения.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html</id>
+    <id>https://veyrost.com/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru</id>
     <title type="text">Контрфактическая состязательная самокритика: промпт, который заставляет ИИ спорить с собой</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru"/>
     <published>2026-10-06T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">Шаблон промпта для подготовки рекомендации, проверки контраргумента и пересмотра ответа. Архивный пример имеет методологические ограничения и не является воспроизводимым бенчмарком.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/trehfaznaya-verifikaciya-prompt-ru.html</id>
+    <id>https://veyrost.com/posts/trehfaznaya-verifikaciya-prompt-ru</id>
     <title type="text">Трёхфазная верификация: промпт, который превращает ИИ в рецензента</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/trehfaznaya-verifikaciya-prompt-ru.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/trehfaznaya-verifikaciya-prompt-ru"/>
     <published>2026-10-06T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>

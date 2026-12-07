@@ -7,7 +7,7 @@ import { ARTICLE_LANGUAGE_GROUPS } from "../assets/article-language.mjs";
 import { LAB_NOTES_FEED_CONFIG, buildLabNotesFeeds, escapeXml } from "../scripts/generate-lab-notes-feeds.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const ORIGIN = "https://veyrost.is-a.dev";
+const ORIGIN = "https://veyrost.com";
 
 test("locale-specific Atom feeds match every published Lab Note and source metadata", async () => {
   const generated = await buildLabNotesFeeds({ rootPath: ROOT });
@@ -23,7 +23,7 @@ test("locale-specific Atom feeds match every published Lab Note and source metad
     const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(match => match[1]);
     assert.equal(entries.length, ARTICLE_LANGUAGE_GROUPS.length, locale + " feed entry count");
     for (const group of ARTICLE_LANGUAGE_GROUPS) {
-      const canonical = ORIGIN + group[locale];
+      const canonical = ORIGIN + group[locale].replace(/\.html$/, "");
       assert.ok(entries.some(entry => entry.includes("<id>" + escapeXml(canonical) + "</id>")), canonical);
       assert.ok(entries.some(entry => entry.includes('href="' + escapeXml(canonical) + '"')), canonical + " alternate link");
     }

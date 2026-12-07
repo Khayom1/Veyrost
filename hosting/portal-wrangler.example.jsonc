@@ -1,6 +1,6 @@
 {
   // Copy this template before deploying. Use a separate authenticated staging environment for pre-release validation. Production must not expose workers.dev or preview URLs.
-  "name": "veyrost-portal-preview",
+  "name": "veyrost-production",
   "main": "portal-worker.mjs",
   "compatibility_date": "2026-12-06",
   "workers_dev": false,

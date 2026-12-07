@@ -1,167 +1,167 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url><loc>https://veyrost.is-a.dev/</loc></url>
-  <url><loc>https://veyrost.is-a.dev/projects.html</loc></url>
-  <url><loc>https://veyrost.is-a.dev/company.html</loc></url>
+  <url><loc>https://veyrost.com/</loc></url>
+  <url><loc>https://veyrost.com/projects</loc></url>
+  <url><loc>https://veyrost.com/company</loc></url>
     <url>
-    <loc>https://veyrost.is-a.dev/research.html</loc>
+    <loc>https://veyrost.com/research</loc>
     <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/research.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/research-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/research-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/research.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/research"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/research-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/research-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/research"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/research-ru.html</loc>
+    <loc>https://veyrost.com/research-ru</loc>
     <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/research.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/research-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/research-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/research.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/research"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/research-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/research-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/research"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/research-tg.html</loc>
+    <loc>https://veyrost.com/research-tg</loc>
     <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/research.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/research-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/research-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/research.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/research"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/research-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/research-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/research"/>
   </url>
-  <url><loc>https://veyrost.is-a.dev/contact.html</loc></url>
-  <url><loc>https://veyrost.is-a.dev/engineering-status.html</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://veyrost.is-a.dev/spatial.html</loc></url>
-  <url><loc>https://veyrost.is-a.dev/3d/</loc></url>
+  <url><loc>https://veyrost.com/contact</loc></url>
+  <url><loc>https://veyrost.com/engineering-status</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://veyrost.com/spatial</loc></url>
+  <url><loc>https://veyrost.com/3d/</loc></url>
   <url>
-    <loc>https://veyrost.is-a.dev/person.html</loc>
+    <loc>https://veyrost.com/person</loc>
     <lastmod>2026-12-05</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/person.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/person-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/person-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/person.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/person"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/person-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/person-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/person"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/person-ru.html</loc>
+    <loc>https://veyrost.com/person-ru</loc>
     <lastmod>2026-12-05</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/person.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/person-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/person-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/person.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/person"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/person-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/person-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/person"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/person-tg.html</loc>
+    <loc>https://veyrost.com/person-tg</loc>
     <lastmod>2026-12-05</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/person.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/person-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/person-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/person.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/person"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/person-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/person-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/person"/>
   </url>
-  <url><loc>https://veyrost.is-a.dev/aura-lab.html</loc></url>
-  <url><loc>https://veyrost.is-a.dev/matter-lab.html</loc><lastmod>2026-12-03</lastmod></url>
+  <url><loc>https://veyrost.com/aura-lab</loc></url>
+  <url><loc>https://veyrost.com/matter-lab</loc><lastmod>2026-12-03</lastmod></url>
     <url>
-    <loc>https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html</loc><lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-tg.html"/></url>
+    <loc>https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en</loc><lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-tg"/></url>
     <url>
-    <loc>https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html</loc><lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-tg.html"/></url>
+    <loc>https://veyrost.com/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru</loc><lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-tg"/></url>
     <url>
-    <loc>https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html</loc><lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/trehfaznaya-verifikaciya-prompt-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-tg.html"/></url>
+    <loc>https://veyrost.com/posts/three-phase-verification-prompt-en</loc><lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/three-phase-verification-prompt-en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/trehfaznaya-verifikaciya-prompt-ru"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/three-phase-verification-prompt-en"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/three-phase-verification-prompt-tg"/></url>
     <url>
-    <loc>https://veyrost.is-a.dev/posts/trehfaznaya-verifikaciya-prompt-ru.html</loc><lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/trehfaznaya-verifikaciya-prompt-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-tg.html"/></url>
+    <loc>https://veyrost.com/posts/trehfaznaya-verifikaciya-prompt-ru</loc><lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/three-phase-verification-prompt-en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/trehfaznaya-verifikaciya-prompt-ru"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/three-phase-verification-prompt-en"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/three-phase-verification-prompt-tg"/></url>
     <url>
-    <loc>https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html</loc><lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-tg.html"/></url>
+    <loc>https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en</loc><lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/cepochka-protivorechiy-prompt-tehnika-ru"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-tg"/></url>
     <url>
-    <loc>https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html</loc><lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-tg.html"/></url>
+    <loc>https://veyrost.com/posts/cepochka-protivorechiy-prompt-tehnika-ru</loc><lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/cepochka-protivorechiy-prompt-tehnika-ru"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-tg"/></url>
     <url>
-    <loc>https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html</loc><lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-tg.html"/></url>
+    <loc>https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en</loc><lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/prompt-advokat-dyavola-samokritika-ii-ru"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-tg"/></url>
     <url>
-    <loc>https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html</loc><lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-tg.html"/></url>
-<url><loc>https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-tg.html</loc><lastmod>2026-12-02</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html"/><xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html"/><xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-tg.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html"/></url>
-<url><loc>https://veyrost.is-a.dev/posts/three-phase-verification-prompt-tg.html</loc><lastmod>2026-12-02</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html"/><xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/trehfaznaya-verifikaciya-prompt-ru.html"/><xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-tg.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html"/></url>
-<url><loc>https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-tg.html</loc><lastmod>2026-12-02</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html"/><xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/cepochka-protivorechiy-prompt-tehnika-ru.html"/><xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-tg.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html"/></url>
-<url><loc>https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-tg.html</loc><lastmod>2026-12-02</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"/><xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/posts/prompt-advokat-dyavola-samokritika-ii-ru.html"/><xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-tg.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"/></url>
+    <loc>https://veyrost.com/posts/prompt-advokat-dyavola-samokritika-ii-ru</loc><lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/prompt-advokat-dyavola-samokritika-ii-ru"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-tg"/></url>
+<url><loc>https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-tg</loc><lastmod>2026-12-02</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en"/><xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru"/><xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-tg"/><xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en"/></url>
+<url><loc>https://veyrost.com/posts/three-phase-verification-prompt-tg</loc><lastmod>2026-12-02</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/three-phase-verification-prompt-en"/><xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/trehfaznaya-verifikaciya-prompt-ru"/><xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/three-phase-verification-prompt-tg"/><xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/three-phase-verification-prompt-en"/></url>
+<url><loc>https://veyrost.com/posts/chain-of-contradiction-prompt-technique-tg</loc><lastmod>2026-12-02</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en"/><xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/cepochka-protivorechiy-prompt-tehnika-ru"/><xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-tg"/><xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en"/></url>
+<url><loc>https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-tg</loc><lastmod>2026-12-02</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en"/><xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/posts/prompt-advokat-dyavola-samokritika-ii-ru"/><xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-tg"/><xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en"/></url>
   <url>
-    <loc>https://veyrost.is-a.dev/request-help.html</loc>
+    <loc>https://veyrost.com/request-help</loc>
     <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/request-help.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/request-help-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/request-help-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/request-help.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/request-help"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/request-help-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/request-help-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/request-help"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/request-help-ru.html</loc>
+    <loc>https://veyrost.com/request-help-ru</loc>
     <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/request-help.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/request-help-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/request-help-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/request-help.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/request-help"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/request-help-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/request-help-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/request-help"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/request-help-tg.html</loc>
+    <loc>https://veyrost.com/request-help-tg</loc>
     <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/request-help.html"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/request-help-ru.html"/>
-    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/request-help-tg.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/request-help.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/request-help"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/request-help-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/request-help-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/request-help"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/services.html</loc>
-  <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/services.html"/>
-  <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/services-ru.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/services-tg.html"/>
-  <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/services.html"/>
+    <loc>https://veyrost.com/services</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/services"/>
+  <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/services-ru"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/services-tg"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/services"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/services-ru.html</loc>
-  <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/services.html"/>
-  <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/services-ru.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/services-tg.html"/>
-  <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/services.html"/>
+    <loc>https://veyrost.com/services-ru</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/services"/>
+  <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/services-ru"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/services-tg"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/services"/>
   </url>
   <url>
-    <loc>https://veyrost.is-a.dev/services-tg.html</loc>
-  <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.is-a.dev/services.html"/>
-  <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.is-a.dev/services-ru.html"/>
-  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.is-a.dev/services-tg.html"/>
-  <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev/services.html"/>
+    <loc>https://veyrost.com/services-tg</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/services"/>
+  <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/services-ru"/>
+  <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/services-tg"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/services"/>
   </url>
-  <url><loc>https://veyrost.is-a.dev/press.html</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.is-a.dev/portfolio.html</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.is-a.dev/project-shahrvand.html</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.is-a.dev/project-bozorcha.html</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.is-a.dev/project-aura.html</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.is-a.dev/project-skillguard.html</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.is-a.dev/project-veyrost-devkit.html</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.is-a.dev/privacy.html</loc></url>
-  <url><loc>https://veyrost.is-a.dev/terms.html</loc></url>
-  <url><loc>https://veyrost.is-a.dev/reports.html</loc></url>
+  <url><loc>https://veyrost.com/press</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/portfolio</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/projects/shahrvand</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/projects/bozorcha</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/projects/aura</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/projects/skillguard</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/projects/veyrost-devkit</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/privacy</loc></url>
+  <url><loc>https://veyrost.com/terms</loc></url>
+  <url><loc>https://veyrost.com/reports</loc></url>
 </urlset>

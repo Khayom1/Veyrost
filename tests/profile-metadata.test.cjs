@@ -5,8 +5,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const ORIGIN = "https://veyrost.is-a.dev";
-const AVATAR = "https://veyrost.is-a.dev/assets/veyrost-emblem.png";
+const ORIGIN = "https://veyrost.com";
+const AVATAR = "https://veyrost.com/assets/veyrost-emblem.png";
 const PROFILES = ["person.html", "person-ru.html", "person-tg.html"];
 const LANGUAGES = { "person.html": "en", "person-ru.html": "ru", "person-tg.html": "tg" };
 
@@ -23,7 +23,7 @@ function structuredProfile(html, file) {
 test("founder profile pages use the canonical VEYROST domain", () => {
   for (const file of PROFILES) {
     const html = read(file);
-    const canonical = ORIGIN + "/" + file;
+    const canonical = ORIGIN + "/" + file.replace(/\.html$/, "");
     assert.ok(html.includes('rel="canonical"'), file + " canonical link");
     assert.ok(html.includes('href="' + canonical + '"'), file + " canonical URL");
     assert.ok(html.includes('property="og:url"'), file + " Open Graph URL");
@@ -36,9 +36,9 @@ test("all three founder profile pages expose reciprocal EN/RU/TJ hreflang links"
   for (const file of PROFILES) {
     const html = read(file);
     for (const [language, route] of [["en","person.html"],["ru","person-ru.html"],["tg","person-tg.html"]]) {
-      assert.ok(html.includes('hreflang="' + language + '" href="' + ORIGIN + '/' + route), file + " " + language + " alternate");
+      assert.ok(html.includes('hreflang="' + language + '" href="' + ORIGIN + '/' + route.replace(/\.html$/, '')), file + " " + language + " alternate");
     }
-    assert.ok(html.includes('hreflang="x-default" href="' + ORIGIN + '/person.html'), file + " x-default alternate");
+    assert.ok(html.includes('hreflang="x-default" href="' + ORIGIN + '/person'), file + " x-default alternate");
   }
 });
 
@@ -60,12 +60,12 @@ test("ProfilePage structured data agrees with canonical URLs and organization id
   for (const file of PROFILES) {
     const html = read(file);
     const data = structuredProfile(html, file);
-    const canonical = ORIGIN + "/" + file;
+    const canonical = ORIGIN + "/" + file.replace(/\.html$/, "");
     assert.equal(data["@type"], "ProfilePage");
     assert.equal(data.url, canonical);
     assert.equal(data["@id"], canonical + "#profile");
     assert.equal(data.inLanguage, LANGUAGES[file]);
-    assert.equal(data.mainEntity["@id"], ORIGIN + "/person.html#person");
+    assert.equal(data.mainEntity["@id"], ORIGIN + "/person#person");
     assert.equal(data.mainEntity.name, "Khayom Abdurahmonov");
     assert.notEqual(data.mainEntity.image, AVATAR, "Organization emblem must not be presented as a personal portrait");
     assert.equal(data.mainEntity.image, undefined, "No personal portrait is published");
@@ -79,12 +79,12 @@ test("sitemap publishes all three localized profiles with reciprocal language al
   assert.ok(sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
   const entries = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(match => match[1]);
   for (const route of ["/person.html", "/person-ru.html", "/person-tg.html"]) {
-    const entry = entries.find(item => item.includes("<loc>" + ORIGIN + route + "</loc>"));
+    const entry = entries.find(item => item.includes("<loc>" + ORIGIN + route.replace(/\.html$/, '') + "</loc>"));
     assert.ok(entry, "sitemap must include " + route);
     for (const [language, alternate] of [["en","person.html"],["ru","person-ru.html"],["tg","person-tg.html"]]) {
-      assert.ok(entry.includes('hreflang="' + language + '" href="' + ORIGIN + '/' + alternate + '"'), route + " " + language + " alternate");
+      assert.ok(entry.includes('hreflang="' + language + '" href="' + ORIGIN + '/' + alternate.replace(/\.html$/, '') + '"'), route + " " + language + " alternate");
     }
-    assert.ok(entry.includes('hreflang="x-default" href="' + ORIGIN + '/person.html"'), route + " x-default alternate");
+    assert.ok(entry.includes('hreflang="x-default" href="' + ORIGIN + '/person"'), route + " x-default alternate");
   }
 });
 

@@ -5,18 +5,10 @@ import vm from "node:vm";
 import {pageFiles,routes} from "../hosting/portal-routes.mjs";
 import {checkSubdomainRelease,releaseHostname} from "../hosting/release-policy.mjs";
 
-test("every legacy page navigates to its fixed canonical route without forwarding credentials",()=>{
+test("published source uses only the canonical VEYROST domain",()=>{
  for(const path of pageFiles){
   const html=readFileSync(new URL("../"+path,import.meta.url),"utf8");
-  const script=html.match(/<script id="(?:veyrost-legacy-migration|addcars-domain-migration)">([\s\S]*?)<\/script>/)?.[1];
-  assert.ok(script,path);
-  const calls=[];
-  const run=(hostname,search,hash)=>{calls.length=0;new vm.Script(script).runInNewContext({URL,URLSearchParams,location:{hostname,search,hash,replace:url=>calls.push(url)}});return [...calls];};
-  const target="https://veyrost.com"+routes.get("/"+path);
-  assert.deepEqual(run("veyrost.is-a.dev","?lang=tg",""),[target+"?lang=tg"],path);
-  assert.deepEqual(run("veyrost.com","?lang=tg",""),[],path);
-  assert.deepEqual(run("veyrost.is-a.dev","?code=fixture&next=https://example.invalid","#access_token=fixture"),path==="account.html"?[]:[target],path);
-  if(path==="account.html")assert.deepEqual(run("veyrost.is-a.dev","?recovery=1",""),[],path);
+  assert.doesNotMatch(html,/veyrost\.is-a\.dev|id="(?:veyrost-legacy-migration|addcars-domain-migration)"/i,path);
  }
 });
 const now=Date.now();

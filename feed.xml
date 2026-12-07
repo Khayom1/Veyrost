@@ -1,45 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
-  <id>https://veyrost.is-a.dev/feed.xml</id>
+  <id>https://veyrost.com/feed.xml</id>
   <title type="text">VEYROST Lab Notes</title>
   <subtitle type="text">Practical AI prompt methods and verification notes, with evidence limits stated clearly.</subtitle>
   <updated>2026-12-02T00:00:00Z</updated>
-  <link rel="self" type="application/atom+xml" href="https://veyrost.is-a.dev/feed.xml"/>
-  <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/research.html"/>
+  <link rel="self" type="application/atom+xml" href="https://veyrost.com/feed.xml"/>
+  <link rel="alternate" type="text/html" href="https://veyrost.com/research"/>
   <author><name>VEYROST AI Lab</name></author>
-  <generator uri="https://veyrost.is-a.dev/">VEYROST Lab</generator>
+  <generator uri="https://veyrost.com/">VEYROST Lab</generator>
   <rights>© 2026 VEYROST</rights>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html</id>
+    <id>https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en</id>
     <title type="text">Chain of Contradiction: A Prompt Pattern for Stress-Testing Decisions</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/chain-of-contradiction-prompt-technique-en.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/chain-of-contradiction-prompt-technique-en"/>
     <published>2026-10-07T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">A structured prompt pattern that asks a model to challenge a proposed decision and synthesize a conditional response. The archived example is illustrative, not a reproducible benchmark.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html</id>
+    <id>https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en</id>
     <title type="text">The Devil&apos;s Advocate Prompt: A Structured Way to Challenge AI Recommendations</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/devils-advocate-prompt-ai-self-critique-en.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/devils-advocate-prompt-ai-self-critique-en"/>
     <published>2026-10-07T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">A three-step prompt pattern for proposing a recommendation, challenging its assumptions and producing a balanced synthesis. The archived example does not validate a pricing decision.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html</id>
+    <id>https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en</id>
     <title type="text">Counterfactual Adversarial Self-Critique: The Prompt That Makes AI Challenge Itself</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/counterfactual-adversarial-self-critique-prompt-en.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en"/>
     <published>2026-10-06T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>
     <summary type="text">A prompt pattern for drafting a recommendation, testing a counterargument and revising the answer. The archived example has methodological limits and is not a reproducible benchmark.</summary>
   </entry>
   <entry>
-    <id>https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html</id>
+    <id>https://veyrost.com/posts/three-phase-verification-prompt-en</id>
     <title type="text">Three-Phase Verification Pipeline: The Prompt That Turns AI Into a Peer Reviewer</title>
-    <link rel="alternate" type="text/html" href="https://veyrost.is-a.dev/posts/three-phase-verification-prompt-en.html"/>
+    <link rel="alternate" type="text/html" href="https://veyrost.com/posts/three-phase-verification-prompt-en"/>
     <published>2026-10-06T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
     <author><name>VEYROST AI Lab</name></author>

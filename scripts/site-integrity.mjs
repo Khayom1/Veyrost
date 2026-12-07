@@ -1,9 +1,10 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { storagePaths } from "../hosting/portal-routes.mjs";
 
 const IGNORED_DIRECTORIES = new Set([".git", ".github", "node_modules", "vendor"]);
-const BASE_URL = "https://veyrost.is-a.dev";
+const BASE_URL = "https://veyrost.com";
 
 function decodeAttribute(value) {
   return value.replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
@@ -136,9 +137,9 @@ function resolveReference(sourcePath, value, baseUrl, root) {
   } catch {
     return { error: "invalid_path_encoding", raw };
   }
-  let relativePath = decodedPath.replace(/^\/+/, "");
+  let relativePath = (storagePaths.get(decodedPath) ?? decodedPath).replace(/^\/+/, "");
   if (!relativePath) relativePath = "index.html";
-  else if (decodedPath.endsWith("/")) relativePath += "index.html";
+  else if (relativePath.endsWith("/")) relativePath += "index.html";
   const rootPath = resolve(root);
   const targetPath = resolve(rootPath, relativePath);
   const rel = relative(rootPath, targetPath);

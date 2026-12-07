@@ -7,11 +7,6 @@ on:
   schedule:
     - cron: '23 3 * * *' # Daily production check, 08:23 Asia/Dushanbe
   workflow_dispatch:
-    inputs:
-      include_legacy:
-        description: Include temporary legacy-host compatibility checks
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -37,11 +32,4 @@ jobs:
         with:
           node-version: 22
       - name: Run bounded public-only HTTPS checks
-        env:
-          INCLUDE_LEGACY: ${{ inputs.include_legacy || false }}
-        run: |
-          if [ "$INCLUDE_LEGACY" = true ]; then
-            node scripts/new-domain-smoke.mjs --include-legacy
-          else
-            node scripts/new-domain-smoke.mjs
-          fi
+        run: node scripts/new-domain-smoke.mjs

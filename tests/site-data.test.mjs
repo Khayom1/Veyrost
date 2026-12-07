@@ -117,7 +117,7 @@ test("project directory exposes every inventory card and a public-only Collectio
   const collection = JSON.parse(scripts[0][1]);
   assert.equal(collection["@context"], "https://schema.org");
   assert.equal(collection["@type"], "CollectionPage");
-  assert.equal(collection.url, "https://veyrost.is-a.dev/projects.html");
+  assert.equal(collection.url, "https://veyrost.com/projects");
   assert.equal(collection.inLanguage, "en");
   assert.equal(collection.mainEntity["@type"], "ItemList");
   assert.equal(collection.mainEntity.numberOfItems, publicProjects.length);
@@ -138,20 +138,20 @@ test("sitemap contains only canonical-host URLs and all core pages", async () =>
   const sitemap = await read("sitemap.xml");
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   const required = [
-    "https://veyrost.is-a.dev/",
-    "https://veyrost.is-a.dev/projects.html",
-    "https://veyrost.is-a.dev/services.html",
-    "https://veyrost.is-a.dev/company.html",
-    "https://veyrost.is-a.dev/research.html",
-    "https://veyrost.is-a.dev/contact.html",
-    "https://veyrost.is-a.dev/spatial.html",
-    "https://veyrost.is-a.dev/aura-lab.html"
+    "https://veyrost.com/",
+    "https://veyrost.com/projects",
+    "https://veyrost.com/services",
+    "https://veyrost.com/company",
+    "https://veyrost.com/research",
+    "https://veyrost.com/contact",
+    "https://veyrost.com/spatial",
+    "https://veyrost.com/aura-lab"
   ];
 
   assert.ok(urls.length >= required.length);
   assert.equal(new Set(urls).size, urls.length);
   for (const url of urls) {
-    assert.equal(new URL(url).origin, "https://veyrost.is-a.dev");
+    assert.equal(new URL(url).origin, "https://veyrost.com");
   }
   for (const url of required) assert.ok(urls.includes(url), `Missing sitemap URL: ${url}`);
   assert.doesNotMatch(sitemap, /khayom1\.github\.io/i);
@@ -159,7 +159,7 @@ test("sitemap contains only canonical-host URLs and all core pages", async () =>
 
 test("robots.txt points to the canonical sitemap", async () => {
   const robots = await read("robots.txt");
-  assert.match(robots, /^Sitemap:\s+https:\/\/veyrost\.is-a\.dev\/sitemap\.xml$/m);
+  assert.match(robots, /^Sitemap:\s+https:\/\/veyrost\.com\/sitemap\.xml$/m);
   assert.doesNotMatch(robots, /khayom1\.github\.io/i);
 });
 
@@ -321,7 +321,7 @@ test("research page exposes all published Lab Notes in English, Russian and Taji
   assert.match(research, /class="[^"]*\blab-evidence-note\b[^"]*"/);
   for (const path of paths) {
     assert.ok(research.includes('href="' + path + '"'), "Research page is missing " + path);
-    assert.ok(sitemap.includes("https://veyrost.is-a.dev/" + path), "Sitemap is missing " + path);
+    assert.ok(sitemap.includes("https://veyrost.com/" + path.replace(/\.html$/, "")), "Sitemap is missing " + path);
   }
 });
 
