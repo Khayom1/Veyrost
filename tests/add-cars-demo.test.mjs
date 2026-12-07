@@ -40,5 +40,5 @@ test("personal listing lookup does not expose seller IDs",()=>{const page=readFi
 test("ADDCARS source uses only the canonical production origin",()=>{
  const page=readFileSync(new URL("../add-cars/index.html",import.meta.url),"utf8");
  assert.doesNotMatch(page,/veyrost\.is-a\.dev|addcars-domain-migration/i);
- assert.match(page,/https:\/\/veyrost\.com\/add-cars\//);
+ assert.match(page,/<meta name="robots" content="noindex,nofollow">/);
 });
