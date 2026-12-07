@@ -67,6 +67,9 @@ jobs:
           node --check spatial-math.mjs
           node --check spatial-world.mjs
           node -e 'const fs=require("node:fs"); for (const file of ["projects.html","studio.html"]) { const html=fs.readFileSync(file,"utf8"); const scripts=[...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/gi)]; scripts.forEach((match,index)=>fs.writeFileSync("/tmp/"+file.replace(".html","")+"-"+index+".mjs",match[1])); }'
-          for file in /tmp/projects-*.mjs /tmp/studio-*.mjs; do [ -f "$file" ] && node --check "$file"; done
+          for file in /tmp/projects-*.mjs /tmp/studio-*.mjs; do
+            [ -f "$file" ] || continue
+            node --check "$file"
+          done
       - name: Run AURA and shared interaction regression tests
         run: node --test tests/aura-engine.test.cjs tests/aura-site-integration.test.cjs tests/i18n.test.cjs tests/motion-preferences.test.mjs tests/site-data.test.mjs tests/spatial-route.test.cjs tests/spatial-world-source.test.cjs tests/spatial-math.test.cjs
