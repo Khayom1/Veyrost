@@ -750,7 +750,7 @@ Object.assign(ru, {
   "VEYROST · Websites, apps and automation in Tajikistan": "VEYROST · Сайты, приложения и автоматизация в Таджикистане",
   "VEYROST is an independent software studio founded by Khayom Abdurahmonov in Tajikistan. Explore its work and discuss a website, mobile app or Telegram bot.": "VEYROST — независимая студия разработки из Таджикистана, основанная Хайёмом Абдурахмоновым. Посмотрите проекты и обсудите сайт, приложение или Telegram-бота.",
   "Websites, apps and automation": "Сайты, приложения и автоматизация",
-  "VEYROST is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov. We build websites, Android apps and Telegram bots for people and businesses.": "VEYROST — независимая студия разработки в Таджикистане. Её основал Хайём Абдурахмонов. Мы создаём сайты, Android-приложения и Telegram-ботов для людей и бизнеса.",
+  "We build websites, apps, bots, scripts and automation to make everyday work easier. For small jobs we deliver the agreed result ready to use. For larger ideas we build a first working version (MVP), not the entire product.": "Создаём сайты, приложения, ботов, скрипты и автоматизацию, чтобы упростить повседневную работу. Небольшие задачи доводим до согласованного результата. Для крупных идей создаём первую рабочую версию (MVP), а не весь продукт.",
   "VEYROST · TAJIKISTAN": "VEYROST · ТАДЖИКИСТАН",
   "Explore services ↗": "Посмотреть услуги ↗"
 });
@@ -758,7 +758,7 @@ Object.assign(tj, {
   "VEYROST · Websites, apps and automation in Tajikistan": "VEYROST · Сохтани сомона, барнома ва бот дар Тоҷикистон",
   "VEYROST is an independent software studio founded by Khayom Abdurahmonov in Tajikistan. Explore its work and discuss a website, mobile app or Telegram bot.": "VEYROST студияи мустақили барномасозӣ дар Тоҷикистон аст. Хайём Абдураҳмонов онро таъсис додааст. Бо лоиҳаҳо шинос шавед ва сохтани сомона, барнома ё боти Telegram-ро баррасӣ кунед.",
   "Websites, apps and automation": "Сомонаҳо, барномаҳо ва автоматикунонӣ",
-  "VEYROST is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov. We build websites, Android apps and Telegram bots for people and businesses.": "VEYROST студияи мустақили барномасозӣ дар Тоҷикистон аст. Онро Хайём Абдураҳмонов таъсис додааст. Мо барои шахсони алоҳида ва соҳибкорон сомона, барномаи Android ва боти Telegram месозем.",
+  "We build websites, apps, bots, scripts and automation to make everyday work easier. For small jobs we deliver the agreed result ready to use. For larger ideas we build a first working version (MVP), not the entire product.": "Сомона, барнома, бот, скрипт ва автоматизатсия месозем, то кори ҳаррӯза осон шавад. Кори хурдро то натиҷаи мувофиқашуда мерасонем. Барои лоиҳаи калон версияи аввалини коршоям (MVP) месозем, на тамоми маҳсулот.",
   "VEYROST · TAJIKISTAN": "VEYROST · ТОҶИКИСТОН",
   "Explore services ↗": "Дидани хизматҳо ↗"
 });

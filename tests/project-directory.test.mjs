@@ -68,11 +68,12 @@ test("project filter options retain canonical values while labels are translated
   const groups = [
     "All", "Core platform", "Platforms", "Commerce", "AI & security",
     "AI & interaction", "Developer tools", "Creative tools", "Data & research",
-    "Research & hardware", "Experiments", "Private systems"
+    "Research & hardware", "Experiments"
   ];
   for (const group of groups) {
     assert.ok(html.includes(`<option value="${group}">${group}</option>`), `missing stable option value for ${group}`);
   }
+  assert.doesNotMatch(html, /<option[^>]+value="Private systems"/, "private categories do not appear in the public filter");
 });
 
 test("repository links accept only canonical HTTPS GitHub paths for the portfolio owner", () => {

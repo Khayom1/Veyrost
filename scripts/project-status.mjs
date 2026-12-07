@@ -12,9 +12,9 @@ const checks = [
   ["WEB-06","Website foundation","Corporate overview includes modular engineering categories","index.html",/Many systems\. One engineering direction[\s\S]*data-veyrost-layout-item/],
   ["WEB-07","Website foundation","Project directory has category filters and an inventory grid","projects.html",/project-filter[\s\S]*id="project-grid"/],
   ["WEB-08","Website foundation","Dedicated contact and collaboration page","contact.html",/mailto:prafessorittiloot@gmail\.com/],
-  ["WEB-09","Website foundation","Complete inventory distinguishes 22 public repositories and two private project records","projects.html",/22 public repositories and two private project records/],
-  ["WEB-10","Website foundation","Private systems has its own draggable workspace category","studio.html",/data-layout-id="workspace-private"/],
-  ["WEB-11","Website foundation","Private project entries are rendered as owner-only records","assets/veyrost-site.js",/OWNER ACCESS ONLY/],
+  ["WEB-09","Website foundation","Project inventory advertises the public portfolio only","projects.html",/22 PUBLIC PROJECTS/],
+  ["WEB-10","Website foundation","Workspace excludes the former private systems category","studio.html",/^(?![\s\S]*data-layout-id="workspace-private")[\s\S]*data-layout-id="workspace-commerce"/],
+  ["WEB-11","Website foundation","Project grid excludes private entries before rendering","assets/veyrost-site.js",/\.filter\(p=>p\.visibility!=="private"&&getSafeRepositoryUrl\(p\.url\)\)/],
 
   // Matter Engine: prototype behavior present in source.
   ["MAT-01","Matter Engine 2D","Physics world implementation","matter-engine.js",/class MatterWorld/],
