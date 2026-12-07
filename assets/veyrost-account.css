@@ -185,6 +185,11 @@
   min-height: 44px;
 }
 
+.account-page .account-resend {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+
 .account-page .account-submit {
   min-height: 49px;
   margin-top: 16px;
