@@ -46,3 +46,13 @@ test("PNG compatibility icon and self-contained SVG aliases", async () => {
 
 
 test("official emblem embeds the complete owner-approved source rather than a redrawn mark",async()=>{const source=await read("assets/veyrost-emblem.svg");const encoded=source.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert.ok(encoded);const png=Buffer.from(encoded,"base64");assert.equal(png.toString("ascii",1,4),"PNG");assert.equal(png.readUInt32BE(16),1536);assert.equal(png.readUInt32BE(20),1024);assert.equal(createHash("sha256").update(png).digest("hex"),"f76fdbe9c9ab1a0427d090562e4a20be21e9195833441529a84050597fbc8015");assert.match(source,/viewBox="400 100 736 736"/);});
+
+test("home Organization identifies the verified VEYROST social profiles", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const home = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const blocks = Array.from(home.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g), match => JSON.parse(match[1]));
+  const organization = blocks.flatMap(block => block["@graph"] ?? [block]).find(node => node["@type"] === "Organization");
+  assert.equal(organization?.name, "VEYROST");
+  assert.ok(organization.sameAs.includes("https://www.instagram.com/veyrost/"));
+  assert.ok(organization.sameAs.includes("https://www.youtube.com/@veyrost"));
+});
