@@ -1,5 +1,6 @@
 import { readBoundedRequestBody } from "../_shared/request-body.ts";
 import { createWindowLimiter } from "../_shared/rate-limit.ts";
+import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 type Env = { get(name:string):string|undefined };
 type Options = { env:Env; fetchImpl?:typeof fetch; now?:()=>number };
 function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});}
@@ -9,10 +10,8 @@ function publicKey(env:Env):string{
   return env.get("SUPABASE_ANON_KEY")||"sb_publishable_ALKlho-Snz1qsAADSyiB_Q_bTUQFGsL";
 }
 function cors(origin:string|null,env:Env):Record<string,string>{
-  const configured=env.get("VEYROST_ALLOWED_ORIGINS");
-  const raw=configured?.trim()?configured:"https://veyrost.com,https://veyrost.is-a.dev,https://khayom1.github.io";
-  const list=raw.split(",").map(x=>x.trim()).filter(Boolean);
-  return {"access-control-allow-origin":!origin?"*":(list.includes(origin)?origin:"null"),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
+  const allowed=allowedBrowserOrigin(origin,env.get("VEYROST_ALLOWED_ORIGINS"));
+  return {"access-control-allow-origin":!origin?"*":(allowed??"null"),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }
 export function createAuthHandler(options:Options){
   const fetchImpl=options.fetchImpl||fetch,now=options.now||Date.now;

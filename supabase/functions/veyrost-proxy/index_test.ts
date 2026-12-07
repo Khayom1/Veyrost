@@ -78,7 +78,7 @@ Deno.test("GitHub proxy denies sensitive repository routes even for GET",async()
 Deno.test("Google API key and CX are injected from environment",async()=>{let seen="";const h=createProxyHandler({env:env({GOOGLE_API_KEY:"google-secret",GOOGLE_CX:"cx-server"}),fetchImpl:async(u)=>{seen=String(u);return Response.json({items:[]});}});const response=await h(req({target:"https://www.googleapis.com/customsearch/v1?key=attacker&cx=attacker&q=hi",method:"GET"}));assertEquals(response.status,200);assertEquals(await response.json(),{items:[]});const u=new URL(seen);assertEquals(u.searchParams.get("key"),"google-secret");assertEquals(u.searchParams.get("cx"),"cx-server");});
 Deno.test("Jina Reader rejects private and non-HTTPS targets",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({ok:true})});for(const target of ["http://127.0.0.1/","https://localhost/","https://10.0.0.2/","https://169.254.169.254/latest/meta-data/","file:///etc/passwd"])assertEquals((await h(req({target:"https://r.jina.ai/"+target}))).status,400,target);});
 Deno.test("unknown hosts, private hosts and unsupported methods are blocked",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({})});assertEquals((await h(req({target:"https://evil.example/x"}))).status,403);assertEquals((await h(req({target:"https://192.168.1.1/x"}))).status,400);assertEquals((await h(req({target:"https://api.deepseek.com/chat/completions",method:"DELETE"}))).status,403);});
-Deno.test("origin allowlist is enforced",async()=>{const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:"https://veyrost.is-a.dev"}),fetchImpl:async()=>Response.json({})});const r=new Request("https://edge.test",{method:"POST",headers:{"origin":"https://evil.example","authorization":"Bearer "+token(),"content-type":"application/json","apikey":"public-key"},body:JSON.stringify({action:"health"})});assertEquals((await h(r)).status,403);});
+Deno.test("origin allowlist is enforced",async()=>{const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:"https://staging.example"}),fetchImpl:async()=>Response.json({})});const r=new Request("https://edge.test",{method:"POST",headers:{"origin":"https://evil.example","authorization":"Bearer "+token(),"content-type":"application/json","apikey":"public-key"},body:JSON.stringify({action:"health"})});assertEquals((await h(r)).status,403);});
 Deno.test("per-user rate limit resets after window",async()=>{let clock=1000;const h=createProxyHandler({env:env(),now:()=>clock,maxRequestsPerMinute:2,fetchImpl:async()=>Response.json({})});assertEquals(await (await h(req({action:"health"}))).status,200);assertEquals(await (await h(req({action:"health"}))).status,200);assertEquals(await (await h(req({action:"health"}))).status,429);clock+=60001;assertEquals(await (await h(req({action:"health"}))).status,200);});
 Deno.test("oversized request is rejected",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>Response.json({})});const r=new Request("https://edge.test",{method:"POST",headers:{"authorization":"Bearer "+token(),"apikey":"public-key"},body:"x".repeat(1_000_100)});assertEquals((await h(r)).status,413);});
 
@@ -156,7 +156,7 @@ Deno.test("proxy rejects a malformed explicit origin allowlist instead of enabli
 Deno.test("proxy keeps default origins when the explicit allowlist is blank",async()=>{
   const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:" "}),fetchImpl:async()=>{throw Error("unexpected upstream call");}});
   const r=await h(new Request("https://edge.test",{method:"POST",headers:{
-    origin:"https://veyrost.is-a.dev",
+    origin:"https://veyrost.com",
     authorization:"Bearer "+token(),
     apikey:"public-key",
     "content-type":"application/json"
@@ -165,11 +165,18 @@ Deno.test("proxy keeps default origins when the explicit allowlist is blank",asy
   assertEquals((await r.json()).ok,true);
 });
 
-Deno.test("proxy accepts HTTPS preflight on both VEYROST domains", async () => {
-  const handler = createProxyHandler({ env: env(), fetchImpl: async () => { throw new Error("unexpected upstream call"); } });
-  for (const origin of ["https://veyrost.com", "https://veyrost.is-a.dev", "https://khayom1.github.io"]) {
-    const response = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin } }));
-    assertEquals(response.status, 200, origin);
-    assertEquals(response.headers.get("access-control-allow-origin"), origin);
+Deno.test("proxy serves the official origin and rejects retired origins even in a stale allowlist", async () => {
+  const official = "https://veyrost.com";
+  const retired = ["https://veyrost.is-a.dev", "https://khayom1.github.io", "null"];
+  for (const allowlist of [undefined, [official, ...retired].join(",")]) {
+    const originEnv = allowlist === undefined ? env() : env({ VEYROST_ALLOWED_ORIGINS: allowlist });
+    const handler = createProxyHandler({ env: originEnv, fetchImpl: async () => { throw new Error("unexpected upstream call"); } });
+    const allowed = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin: official } }));
+    assertEquals(allowed.status, 200);
+    assertEquals(allowed.headers.get("access-control-allow-origin"), official);
+    for (const origin of retired) {
+      const denied = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin } }));
+      assertEquals(denied.status, 403, origin);
+    }
   }
 });

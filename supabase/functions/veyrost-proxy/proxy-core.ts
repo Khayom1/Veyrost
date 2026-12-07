@@ -1,5 +1,6 @@
 import { readBoundedRequestBody } from "../_shared/request-body.ts";
 import { createWindowLimiter } from "../_shared/rate-limit.ts";
+import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 export type Env = { get(name: string): string | undefined };
 type HandlerOptions = { env: Env; fetchImpl?: typeof fetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number };
 const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", "cache-control":"no-store" };
@@ -38,15 +39,8 @@ function validHttps(value:string):URL|null {
   try { const u=new URL(value); return u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&!blockedHost(u.hostname)?u:null; }
   catch { return null; }
 }
-function originAllowed(origin:string|null,env:Env):string|null {
-  if(!origin)return null;
-  const configured=env.get("VEYROST_ALLOWED_ORIGINS");
-  const raw=configured?.trim()?configured:"https://veyrost.com,https://veyrost.is-a.dev,https://khayom1.github.io";
-  const list=raw.split(",").map(x=>x.trim()).filter(Boolean);
-  return list.includes(origin)?origin:null;
-}
-function cors(origin:string|null,env:Env):Record<string,string> {
-  return {"access-control-allow-origin":originAllowed(origin,env)||"null","access-control-allow-headers":"authorization, apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
+function cors(allowedOrigin:string|null):Record<string,string> {
+  return {"access-control-allow-origin":allowedOrigin??"null","access-control-allow-headers":"authorization, apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }
 function githubRoute(path:string,method:string):boolean {
   if(method!=="GET"||path.length>1800||path.includes("\\")||/%2e|%2f|%5c/i.test(path)||path.split("/").some(x=>x==="."||x===".."))return false;
@@ -73,9 +67,11 @@ export function createProxyHandler(options:HandlerOptions) {
   const limit=Number.isSafeInteger(options.maxRequestsPerMinute)&&((options.maxRequestsPerMinute??0)>0)?options.maxRequestsPerMinute!:90;
   const limiter=createWindowLimiter({windowMs:WINDOW_MS,maxEntries:10_000});
   return async(req:Request):Promise<Response>=>{
-    const origin=req.headers.get("origin"), ch=cors(origin,options.env);
-    if(req.method==="OPTIONS"){if(origin&&originAllowed(origin,options.env)===null)return json({error:"origin_not_allowed"},403);return new Response("ok",{status:200,headers:ch});}
-    if(origin&&originAllowed(origin,options.env)===null)return json({error:"origin_not_allowed"},403,ch);
+    const origin=req.headers.get("origin");
+    const allowedOrigin=allowedBrowserOrigin(origin,options.env.get("VEYROST_ALLOWED_ORIGINS"));
+    const ch=cors(allowedOrigin);
+    if(origin&&!allowedOrigin)return json({error:"origin_not_allowed"},403,ch);
+    if(req.method==="OPTIONS")return new Response("ok",{status:200,headers:ch});
     if(req.method!=="POST")return json({error:"method_not_allowed"},405,ch);
     const auth=req.headers.get("authorization")||"",match=auth.match(/^Bearer\s+([A-Za-z0-9._~-]+)$/);
     if(!match)return json({error:"authentication_required"},401,ch);

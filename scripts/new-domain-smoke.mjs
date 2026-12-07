@@ -71,7 +71,9 @@ export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false, 
     }],
     ...["veyrost-auth", "veyrost-proxy"].flatMap(slug => [
       [slug + " primary CORS", () => preflight(slug, origin, true)],
-      [slug + " rejects unrelated origin", () => preflight(slug, "https://example.invalid", false)]
+      [slug + " rejects unrelated origin", () => preflight(slug, "https://example.invalid", false)],
+      [slug + " rejects retired is-a.dev origin", () => preflight(slug, "https://veyrost.is-a.dev", false)],
+      [slug + " rejects retired Pages origin", () => preflight(slug, "https://khayom1.github.io", false)]
     ]),
     ["anonymous VRC access is denied", async () => {
       const client = await request(origin + "/assets/veyrost-auth-client.mjs");

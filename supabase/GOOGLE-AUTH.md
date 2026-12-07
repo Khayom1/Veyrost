@@ -2,7 +2,7 @@
 
 The VEYROST account page now includes one Google button for both sign-in and registration. Supabase Auth creates the user on the first successful Google authorization and reuses the same account on later sign-ins. Supabase can automatically link a verified Google identity to an existing account with the same email address.
 
-The browser uses the shared Supabase PKCE client and returns to `/account.html` on the same origin that initiated sign-in (the legacy hostname or `https://veyrost.com`). The user's saved destination is restored after the callback. The app requests basic Google sign-in only; it does not request Gmail inbox or Google Drive access.
+The browser uses the shared Supabase PKCE client and returns to `/account.html` on `https://veyrost.com`. The user's saved destination is restored after the callback. The app requests basic Google sign-in only.
 
 **Activation requirement:** the frontend integration is committed, but Google OAuth cannot complete until a Google OAuth Web Client ID and Client Secret are created and configured in the Supabase project. Never put the client secret in this repository or in browser code.
 
@@ -12,9 +12,7 @@ The browser uses the shared Supabase PKCE client and returns to `/account.html` 
 2. Create or select a project for VEYROST.
 3. Configure Google Auth Platform and its consent screen. Choose the audience appropriate for the intended users.
 4. Create an OAuth 2.0 Client ID with application type **Web application**.
-5. Authorize both JavaScript origins during migration:
-   - `https://veyrost.com`
-   - `https://veyrost.is-a.dev`
+5. Authorize `https://veyrost.com` as the production JavaScript origin.
 6. Add this exact authorized redirect URI:
    `https://ausqyjwouxfkbnzbyogf.supabase.co/auth/v1/callback`
 7. Copy the Client ID and Client Secret. Keep the secret private.
@@ -27,16 +25,13 @@ Open the [VEYROST Supabase project](https://supabase.com/dashboard/project/ausqy
 2. Enable Google.
 3. Paste the Google Client ID and Client Secret and save.
 4. Open **Authentication → URL Configuration**.
-5. Keep the legacy **Site URL** until the new deployment passes login and order tests, then set **Site URL** to `https://veyrost.com`.
-6. Authorize these exact **Redirect URLs**, keeping the legacy entries until retirement:
+5. Set **Site URL** to `https://veyrost.com`.
+6. Authorize these exact **Redirect URLs**:
    - `https://veyrost.com/account.html`
    - `https://veyrost.com/account.html?recovery=1`
    - `https://veyrost.com/orders.html`
-   - `https://veyrost.is-a.dev/account.html`
-   - `https://veyrost.is-a.dev/account.html?recovery=1`
-   - `https://veyrost.is-a.dev/orders.html`
 
-The account page handles Google OAuth and email confirmations; password-reset emails include `?recovery=1`. Preserve the orders URLs as already configured for legacy compatibility. If additional application routes are introduced as auth callback destinations, add their exact URLs to this allow list before using them.
+The account page handles Google OAuth and email confirmations. Password-reset emails include `?recovery=1`. Add exact URLs for additional production callback routes before using them.
 
 ## 3. Expected user experience
 

@@ -91,7 +91,7 @@ Deno.test("auth rejects a malformed explicit origin allowlist instead of enablin
 Deno.test("auth keeps default origins when the explicit allowlist is blank",async()=>{
   const h=createAuthHandler({env:env({VEYROST_ALLOWED_ORIGINS:" "}),fetchImpl:async()=>{throw Error("unexpected upstream call");}});
   const r=await h(new Request("https://edge.test",{method:"POST",headers:{
-    origin:"https://veyrost.is-a.dev","content-type":"application/json"
+    origin:"https://veyrost.com","content-type":"application/json"
   },body:JSON.stringify({action:"unsupported"})}));
   assertEquals(r.status,400);
   assertEquals(await r.json(),{error:"unsupported_auth_action"});
@@ -171,11 +171,18 @@ Deno.test("sign-out reports network failure when Supabase cannot be reached",asy
   assertEquals(await r.json(),{error:"auth_upstream_unavailable"});
 });
 
-Deno.test("auth accepts HTTPS preflight on both VEYROST domains", async () => {
-  const handler = createAuthHandler({ env: env(), fetchImpl: async () => { throw new Error("unexpected upstream call"); } });
-  for (const origin of ["https://veyrost.com", "https://veyrost.is-a.dev", "https://khayom1.github.io"]) {
-    const response = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin } }));
-    assertEquals(response.status, 200, origin);
-    assertEquals(response.headers.get("access-control-allow-origin"), origin);
+Deno.test("auth serves the official origin and rejects retired origins even in a stale allowlist", async () => {
+  const official = "https://veyrost.com";
+  const retired = ["https://veyrost.is-a.dev", "https://khayom1.github.io", "null"];
+  for (const allowlist of [undefined, [official, ...retired].join(",")]) {
+    const originEnv = allowlist === undefined ? env() : env({ VEYROST_ALLOWED_ORIGINS: allowlist });
+    const handler = createAuthHandler({ env: originEnv, fetchImpl: async () => { throw new Error("unexpected upstream call"); } });
+    const allowed = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin: official } }));
+    assertEquals(allowed.status, 200);
+    assertEquals(allowed.headers.get("access-control-allow-origin"), official);
+    for (const origin of retired) {
+      const denied = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin } }));
+      assertEquals(denied.status, 403, origin);
+    }
   }
 });
