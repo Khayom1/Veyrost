@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: '23 3 * * *' # Daily production check, 08:23 Asia/Dushanbe
   workflow_dispatch:
     inputs:
       include_legacy:
