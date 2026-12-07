@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { storagePaths } from "../hosting/portal-routes.mjs";
 const root=resolve(new URL("..",import.meta.url).pathname);
 const read=path=>readFileSync(resolve(root,path),"utf8");
 test("indexable pages render for guests and private application routes require an account", () => {
@@ -11,8 +12,9 @@ test("indexable pages render for guests and private application routes require a
   }
   const urls = [...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)];
   const publicRoutes = urls.map(([, url]) => {
-    const path = new URL(url).pathname.slice(1);
-    return !path || path.endsWith("/") ? path + "index.html" : path;
+    const path = new URL(url).pathname;
+    assert.ok(storagePaths.has(path), "Unmapped sitemap route: " + path);
+    return storagePaths.get(path).slice(1);
   });
   for (const path of ["index.html", "services.html", "services-ru.html", "services-tg.html", "contact.html"]) {
     assert.ok(publicRoutes.includes(path), path + " must appear in the sitemap");

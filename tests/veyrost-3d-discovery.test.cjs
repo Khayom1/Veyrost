@@ -27,6 +27,6 @@ test("Spatial Lab keeps its existing controls and adds a separate service route"
 
 test("3D service simulation is included in the canonical XML sitemap", () => {
   const sitemap = fs.readFileSync("sitemap.xml", "utf8");
-  assert.match(sitemap, /<loc>https:\/\/veyrost\.is-a\.dev\/3d\//);
+  assert.match(sitemap, /<loc>https:\/\/veyrost\.com\/3d\//);
   assert.match(sitemap, /xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
 });

@@ -320,7 +320,7 @@ test("published route check rejects non-HTML responses", async () => {
   );
 });
 
-test("legacy smoke is manual only and production smoke runs on main pushes", async () => {
+test("manual and automatic smoke both verify canonical production", async () => {
   const workflow = await readFile(new URL("../.github/workflows/deployment-smoke.yml", import.meta.url), "utf8");
   assert.doesNotMatch(workflow, /^  push:\s*$/m);
   const primary = await readFile(new URL("../.github/workflows/new-domain-smoke.yml", import.meta.url), "utf8");
@@ -328,8 +328,8 @@ test("legacy smoke is manual only and production smoke runs on main pushes", asy
   assert.match(primary, /branches:\s*\n\s+- main/);
   assert.match(primary, /node scripts\/new-domain-smoke\.mjs/);
   assert.match(workflow, /^  workflow_dispatch:\s*$/m);
-  assert.match(workflow, /SITE_SMOKE_ATTEMPTS:\s*20/);
-  assert.match(workflow, /SITE_SMOKE_DELAY_MS:\s*10000/);
+  assert.match(workflow, /node scripts\/new-domain-smoke\.mjs/);
+  assert.doesNotMatch(workflow, /veyrost\.is-a\.dev/);
   const verifier = await readFile(new URL("../scripts/deployment-smoke.mjs", import.meta.url), "utf8");
   assert.match(verifier, /process\.env\.SITE_SMOKE_ATTEMPTS/);
   assert.match(verifier, /process\.env\.SITE_SMOKE_DELAY_MS/);

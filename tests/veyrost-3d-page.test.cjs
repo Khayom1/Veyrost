@@ -8,7 +8,7 @@ const css = fs.readFileSync("3d/scene.css", "utf8");
 const main = fs.readFileSync("3d/src/main.js", "utf8");
 
 test("3D service route is canonical, discoverable and independent of the Spatial Lab", () => {
-  assert.match(html, /rel="canonical" href="https:\/\/veyrost\.is-a\.dev\/3d\//);
+  assert.match(html, /rel="canonical" href="https:\/\/veyrost\.com\/3d\//);
   assert.match(html, /href="\.\.\/spatial\.html"/);
   assert.match(html, /href="\.\.\/index\.html"/);
   assert.match(html, /src="\.\/src\/main\.js(?:\?v=[^"]+)?"/);

@@ -122,8 +122,8 @@ test("all repository workflows use read-only permissions, bounded jobs and expli
 
 test("deployment smoke verifies the live site after the source-level verifier tests", () => {
   assert.ok(deployment.includes("node --test tests/deployment-smoke.test.mjs"));
-  assert.ok(deployment.includes("node scripts/deployment-smoke.mjs"));
-  assert.ok(deployment.includes("SITE_SMOKE_ATTEMPTS: 20"));
+  assert.ok(deployment.includes("node scripts/new-domain-smoke.mjs"));
+  assert.doesNotMatch(deployment, /veyrost\.is-a\.dev/);
   assert.ok(deployment.includes("timeout-minutes: 10"));
 });
 

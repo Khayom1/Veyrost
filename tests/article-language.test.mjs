@@ -82,7 +82,7 @@ test("all 12 published article pages expose correct reciprocal locale routes and
       const html = await readFile(new URL("../" + path.slice(1), import.meta.url), "utf8");
       const lang = locale === "tj" ? "tg" : locale;
       assert.ok(html.includes('<html lang="' + lang + '">'), path + " document lang mismatch");
-      assert.ok(html.includes('<link rel="canonical" href="https://veyrost.is-a.dev' + path + '">'), path + " canonical mismatch");
+      assert.ok(html.includes('<link rel="canonical" href="https://veyrost.com' + path.replace(/\.html$/, "") + '">'), path + " canonical mismatch");
       assert.ok(html.includes('hreflang="x-default"'), path + " missing x-default");
       assert.ok(html.includes('href="../assets/article-language.css"'), path + " missing touch-target stylesheet");
       assert.ok(html.includes('src="../assets/article-language.mjs"'), path + " missing locale persistence module");
@@ -95,9 +95,9 @@ test("all 12 published article pages expose correct reciprocal locale routes and
         const active = targetLocale === locale ? ' aria-current="page"' : "";
         const marker = 'href="../' + targetPath.slice(1) + '" data-article-locale="' + targetLocale + '" hreflang="' + code + '" lang="' + code + '"' + active;
         assert.ok(nav.includes(marker), path + " has an incorrect " + targetLocale + " counterpart link");
-        assert.ok(html.includes('<link rel="alternate" hreflang="' + code + '" href="https://veyrost.is-a.dev' + targetPath + '">'), path + " has incorrect " + targetLocale + " alternate metadata");
+        assert.ok(html.includes('<link rel="alternate" hreflang="' + code + '" href="https://veyrost.com' + targetPath.replace(/\.html$/, "") + '">'), path + " has incorrect " + targetLocale + " alternate metadata");
       }
-      assert.ok(html.includes('<link rel="alternate" hreflang="x-default" href="https://veyrost.is-a.dev' + group.en + '">'), path + " x-default must target English");
+      assert.ok(html.includes('<link rel="alternate" hreflang="x-default" href="https://veyrost.com' + group.en.replace(/\.html$/, "") + '">'), path + " x-default must target English");
       assert.ok(/<article\b/.test(html) && /<h1\b/.test(html), path + " article content is missing");
     }
   }

@@ -37,12 +37,8 @@ test("shared catalog frontend and permissions",()=>{
 
 test("personal listing lookup does not expose seller IDs",()=>{const page=readFileSync(new URL("../add-cars/index.html",import.meta.url),"utf8");assert.match(page,/rpc\("add_cars_my_listings"\)/);assert.doesNotMatch(page,/\.eq\("seller_id"/);});
 
-test("legacy ADDCARS navigates to the fixed new origin before loading the app",()=>{
+test("ADDCARS source uses only the canonical production origin",()=>{
  const page=readFileSync(new URL("../add-cars/index.html",import.meta.url),"utf8");
- const script=page.match(/<script id="addcars-domain-migration">([\s\S]*?)<\/script>/)[1];
- const run=(hostname,search="",hash="")=>{const calls=[];new vm.Script(script).runInNewContext({URL,URLSearchParams,location:{hostname,search,hash,replace:url=>calls.push(url)}});return calls;};
- assert.deepEqual(run("veyrost.is-a.dev","?lang=tg","#catalog"),["https://veyrost.com/add-cars/?lang=tg#catalog"]);
- assert.deepEqual(run("veyrost.is-a.dev","?next=https://example.invalid&code=fixture","#access_token=fixture"),["https://veyrost.com/add-cars/"]);
- assert.deepEqual(run("veyrost.com"),[]);
- assert.deepEqual(run("preview.workers.dev"),[]);
+ assert.doesNotMatch(page,/veyrost\.is-a\.dev|addcars-domain-migration/i);
+ assert.match(page,/https:\/\/veyrost\.com\/add-cars\//);
 });

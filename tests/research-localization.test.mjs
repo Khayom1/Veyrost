@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const origin = "https://veyrost.is-a.dev";
+const origin = "https://veyrost.com";
 const variants = [
   { lang: "en", file: "research.html", title: "Research and engineering domains · VEYROST", heading: "UNDERSTAND." },
   { lang: "ru", file: "research-ru.html", title: "Исследования и инженерные направления · VEYROST", heading: "ИЗУЧАТЬ." },
@@ -34,9 +34,9 @@ test("Research locale variants expose self-canonicals and reciprocal hreflang li
     const html = await readFile(new URL("../" + variant.file, import.meta.url), "utf8");
     assert.ok(html.includes('<html lang="' + variant.lang + '">'), variant.file + " language");
     assert.ok(html.includes("<title>" + variant.title + "</title>"), variant.file + " title");
-    assert.ok(html.includes('<link rel="canonical" href="' + origin + "/" + variant.file + '">'), variant.file + " canonical");
+    assert.ok(html.includes('<link rel="canonical" href="' + origin + "/" + variant.file.replace(/\.html$/, "") + '">'), variant.file + " canonical");
     for (const [language, file] of alternates) {
-      assert.ok(html.includes('<link rel="alternate" hreflang="' + language + '" href="' + origin + "/" + file + '">'), variant.file + " alternate " + language);
+      assert.ok(html.includes('<link rel="alternate" hreflang="' + language + '" href="' + origin + "/" + file.replace(/\.html$/, "") + '">'), variant.file + " alternate " + language);
     }
     for (const [language, file] of alternates.slice(0, 3)) {
       assert.ok(html.includes('href="' + file + '" hreflang="' + language + '"'), variant.file + " visible route " + language);
