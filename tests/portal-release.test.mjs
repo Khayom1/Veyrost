@@ -56,6 +56,17 @@ test("release preserves explicit runtime auth alias handling",()=>{
  assert.deepEqual(transformPublicFile("assets/veyrost-account-flow.mjs",source),source);
 });
 
+test("the canonical release omits legacy-host redirects and keeps other scripts", () => {
+  for (const path of ["account.html", "add-cars/index.html", "services.html"]) {
+    const source = '<title>VEYROST</title><script id="veyrost-legacy-migration">legacy()</script>' +
+      '<script id="addcars-domain-migration">legacyCatalog()</script><script id="account-init">init()</script>';
+    assert.equal(
+      transformPublicFile(path, Buffer.from(source)).toString(),
+      '<title>VEYROST</title><script id="account-init">init()</script>'
+    );
+  }
+});
+
 test("runtime excludes non-published files even if the asset provider has them",async()=>{
  let accesses=[];
  const any={ASSETS:{fetch(request){accesses.push(new URL(request.url).pathname);return new Response("fixture",{headers:{"content-type":"text/html"}})}}};

@@ -14,6 +14,7 @@ const MAX_BYTES = 24 * 1024 * 1024;
 const ROUTES = portalAssets;
 const textAsset = /\.(?:html|xml|m?js|txt)$/i;
 const oldOrigin = /https:\/\/veyrost\.is-a\.dev(?=$|[\s"'<>)\/#?])/g;
+const legacyNavigation = /<script\s+id="(?:veyrost-legacy-migration|addcars-domain-migration)">[\s\S]*?<\/script>/g;
 // Only match URL literals at their beginning. External origins keep their own paths.
 const pageLink = /(^|[\s"'`(=>])((?:https:\/\/veyrost\.com)?(?:\.\.?\/|\/)?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.html)(?=$|[\s"'`<#?)&])/gim;
 
@@ -24,7 +25,9 @@ export function transformPublicFile(path, bytes) {
   // The route helper intentionally contains legacy aliases and must retain its literals.
   // It canonicalizes runtime destinations itself; blanket replacement breaks its fallback.
   if (path === "assets/veyrost-account-flow.mjs") return bytes;
-  let source = bytes.toString("utf8").replace(oldOrigin, PRIMARY_ORIGIN);
+  let source = bytes.toString("utf8");
+  if (path.endsWith(".html")) source = source.replace(legacyNavigation, "");
+  source = source.replace(oldOrigin, PRIMARY_ORIGIN);
   source = source.replace(pageLink, (original, prefix, link) => {
     const url = new URL(link, base);
     const clean = routes.get(url.pathname);
