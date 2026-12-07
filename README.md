@@ -32,7 +32,7 @@
 
 ## Request open-source help
 
-**VEYROST builds practical open-source tools, websites, automation and software for real problems — mostly free.**
+**VEYROST builds practical open-source tools, websites, automation and software for real problems. Open-source requests are reviewed separately from paid project briefs.**
 
 Have a concrete need? Submit a public request. Selected work is published as open source so everyone benefits.
 
@@ -115,7 +115,7 @@ VEYROST is an independent, early-stage technology initiative. SkillGuard and VEY
 
 ## Official links
 
-- **Website:** https://veyrost.is-a.dev/
+- **Website:** https://veyrost.com/
 - **Central repository:** https://github.com/Khayom1/Veyrost
 - **SkillGuard:** https://github.com/Khayom1/SkillGuard
 - **VEYROST-DEVKIT:** https://github.com/Khayom1/VEYROST-DEVKIT
