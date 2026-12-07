@@ -14,9 +14,8 @@ test("homepage prioritizes customer services instead of promoting experimental s
   assert.match(home, /href="orders\.html#order-form" id="home-order-cta"/);
 });
 
-test("Workspace links to both the Spatial Lab and the service simulation", () => {
-  assert.match(studio, /href="spatial\.html">OPEN 3D SPATIAL LAB/);
-  assert.match(studio, /href="3d\/">OPEN SERVICE SIMULATION/);
+test("the public workspace does not promote the Spatial Lab or service simulation", () => {
+  assert.doesNotMatch(studio, /href="(?:spatial\.html|3d\/)"/);
 });
 
 test("Spatial Lab keeps its existing controls and adds a separate service route", () => {
@@ -26,8 +25,8 @@ test("Spatial Lab keeps its existing controls and adds a separate service route"
   assert.match(spatial, /id="service-simulation" href="3d\//);
 });
 
-test("3D service simulation is included in the canonical XML sitemap", () => {
+test("3D service simulation is absent from the public XML sitemap", () => {
   const sitemap = fs.readFileSync("sitemap.xml", "utf8");
-  assert.match(sitemap, /<loc>https:\/\/veyrost\.com\/3d\//);
+  assert.doesNotMatch(sitemap, /<loc>https:\/\/veyrost\.com\/(?:spatial|3d\/)/);
   assert.match(sitemap, /xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
 });

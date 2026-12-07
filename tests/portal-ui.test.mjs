@@ -5,9 +5,10 @@ import {portalUiPages,portalUiRelease} from "../hosting/portal-ui-routes.mjs";
 import {publishedPaths,transformPublicFile} from "../scripts/portal-release.mjs";
 test("standard portal pages include the shared presentation layer",()=>{
  const paths=Object.keys(portalUiPages);
- assert.equal(paths.length,43);
+ assert.equal(paths.length,41);
  assert.ok(publishedPaths().includes("assets/veyrost-portal-ui.css"));
  for(const path of paths){
+  assert.ok(publishedPaths().includes(path.slice(1)), path);
   const source=readFileSync(new URL(".."+path,import.meta.url));
   for(const html of [source.toString(),transformPublicFile(path.slice(1),source).toString()]){
    assert.ok(html.includes('data-vr-ui="'+portalUiPages[path]+'"'),path);

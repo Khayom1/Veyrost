@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { routes } from "../hosting/portal-routes.mjs";
 import { portalAssets } from "../hosting/portal-assets.mjs";
 import { auditSeo } from "./seo-integrity.mjs";
+import { auditSite } from "./site-integrity.mjs";
 
 export const PRIMARY_ORIGIN = "https://veyrost.com";
 const LEGACY_ORIGIN = "https://veyrost.is-a.dev";
@@ -78,6 +79,10 @@ export async function buildPortalRelease({ root, destination, commit }) {
   const seo = await auditSeo({ root: out, baseUrl: PRIMARY_ORIGIN, cleanRoutes: true });
   if (seo.findings.length) {
     throw new Error("SEO audit failed; do not deploy this directory: " + JSON.stringify(seo.findings));
+  }
+  const site = await auditSite({ root: out, baseUrl: PRIMARY_ORIGIN });
+  if (site.findings.length) {
+    throw new Error("Release contains broken local references: " + JSON.stringify(site.findings));
   }
   if (released.get("robots.txt").toString("utf8").includes(LEGACY_ORIGIN)) throw new Error("Legacy robots sitemap remains");
   const sha256 = (data) => createHash("sha256").update(data).digest("hex");

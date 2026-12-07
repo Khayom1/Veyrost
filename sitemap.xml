@@ -28,9 +28,6 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/research"/>
   </url>
   <url><loc>https://veyrost.com/contact</loc></url>
-  <url><loc>https://veyrost.com/engineering-status</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://veyrost.com/spatial</loc></url>
-  <url><loc>https://veyrost.com/3d/</loc></url>
   <url>
     <loc>https://veyrost.com/person</loc>
     <lastmod>2026-12-05</lastmod>
@@ -55,8 +52,6 @@
     <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/person-tg"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/person"/>
   </url>
-  <url><loc>https://veyrost.com/aura-lab</loc></url>
-  <url><loc>https://veyrost.com/matter-lab</loc><lastmod>2026-12-03</lastmod></url>
     <url>
     <loc>https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en</loc><lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/posts/counterfactual-adversarial-self-critique-prompt-en"/>

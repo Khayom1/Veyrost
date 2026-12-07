@@ -84,13 +84,18 @@ test("every visible static page text has Russian and Tajik translations", () => 
   for (const page of pages) {
     const html = fs.readFileSync(page, "utf8");
     const routeLocalCopy = page === "projects.html" ? localComparisonText(html) : new Set();
+    const companyCopy = page === "company.html"
+      ? JSON.parse(html.match(/const copy=(\{[^\n]+\});Object.assign/)[1])
+      : {};
     for (const [, raw] of visibleText(html).map(x => [null, x.slice(1,-1)])) {
       const text = decodeHtmlText(raw.replace(/\s+/g, " ").trim());
       if (text.length < 2 || ignored.has(text) || invariantProjectText.has(text) ||
           routeLocalCopy.has(text) || /^[\d\s./%+–-]+$/.test(text)) continue;
       for (const locale of ["ru","tj"]) {
         assert.ok(
-          Object.hasOwn(dictionaries[locale], text) || Object.hasOwn(dictionaries.en, text),
+          Object.hasOwn(dictionaries[locale], text) ||
+            Object.hasOwn(dictionaries.en, text) ||
+            Object.hasOwn(companyCopy[locale] ?? {}, text),
           `${page}: missing ${locale} translation for "${text}"`
         );
       }

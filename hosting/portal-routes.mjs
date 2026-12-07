@@ -1,20 +1,15 @@
 // These published documents have a browser route distinct from the storage key.
 export const pageFiles = [
-  "3d/index.html",
   "account.html",
   "add-cars/demo.html",
   "add-cars/index.html",
-  "aura-lab.html",
   "company.html",
   "contact.html",
   "dashboard.html",
-  "developer-tools.html",
-  "engineering-status.html",
   "index.html",
   "help.html",
   "help-ru.html",
   "help-tg.html",
-  "matter-lab.html",
   "moderator.html",
   "orders.html",
   "person-ru.html",
@@ -52,7 +47,6 @@ export const pageFiles = [
   "services-ru.html",
   "services-tg.html",
   "services.html",
-  "spatial.html",
   "studio.html",
 ];
 

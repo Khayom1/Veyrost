@@ -2,6 +2,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { storagePaths } from "../hosting/portal-routes.mjs";
+import { portalAssets } from "../hosting/portal-assets.mjs";
 
 const IGNORED_DIRECTORIES = new Set([".git", ".github", "node_modules", "vendor"]);
 const BASE_URL = "https://veyrost.com";
@@ -155,11 +156,13 @@ function resolveReference(sourcePath, value, baseUrl, root) {
   };
 }
 
-export async function auditSite({ root = process.cwd(), baseUrl = BASE_URL } = {}) {
+export async function auditSite({ root = process.cwd(), baseUrl = BASE_URL, publishedOnly = false } = {}) {
   const absoluteRoot = resolve(root);
   const files = await walk(absoluteRoot);
-  const htmlPaths = files.filter((file) => extname(file).toLowerCase() === ".html");
-  const cssPaths = files.filter((file) => extname(file).toLowerCase() === ".css");
+  const published = new Set(portalAssets);
+  const auditedFiles = publishedOnly ? files.filter(file => published.has(file)) : files;
+  const htmlPaths = auditedFiles.filter((file) => extname(file).toLowerCase() === ".html");
+  const cssPaths = auditedFiles.filter((file) => extname(file).toLowerCase() === ".css");
   const htmlDocuments = new Map();
   const cssDocuments = new Map();
 
@@ -237,7 +240,7 @@ export async function auditSite({ root = process.cwd(), baseUrl = BASE_URL } = {
 }
 
 async function main() {
-  const result = await auditSite();
+  const result = await auditSite({ publishedOnly: true });
   if (result.findings.length) {
     for (const finding of result.findings) {
       console.error(`FAIL ${finding.source} · ${finding.code} · ${finding.value}${finding.target ? " → " + finding.target : ""}`);

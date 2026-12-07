@@ -10,7 +10,7 @@ const timeoutMs = 10_000;
 const robotsMeta = /<meta\b(?=[^>]*\bname=["'](?:robots|googlebot)["'])(?=[^>]*\bcontent=["'][^"']*\bnoindex\b)[^>]*>/i;
 const canonicalTag = /<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>/gi;
 
-export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false } = {}) {
+export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false, requireRetirement = false } = {}) {
   const request = (url) => fetcher(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
   const page = async (path, inspect) => {
     const response = await request(origin + path);
@@ -143,7 +143,7 @@ export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false }
     ] : []),
     ["ADDCARS legacy file alias", () => redirect(origin + "/add-cars/index.html?lang=tg", 308, origin + "/add-cars/?lang=tg")],
     ["projects", () => html("/projects")],
-    ...["/services", "/services-ru", "/services-tg", "/contact", "/privacy", "/terms",
+    ...["/services", "/services-ru", "/services-tg", "/help", "/help-ru", "/help-tg", "/contact", "/privacy", "/terms",
       "/projects/shahrvand", "/projects/bozorcha", "/projects/aura", "/projects/skillguard",
       "/projects/veyrost-devkit", "/research", "/research-ru", "/research-tg",
       "/person", "/person-ru", "/person-tg"].map(path => ["public page " + path, () => html(path)]),
@@ -175,7 +175,7 @@ export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false }
       assert.doesNotMatch(body, /^\s*Disallow:\s*\/\s*$/im, "public crawling must not be blocked");
     })],
     ["production security headers", async () => {
-      for(const path of ["/","/account","/3d/"]){
+      for(const path of ["/","/account","/help"]){
         const r=await request(origin+path);assert.equal(r.status,200);
         assert.equal(r.headers.get("x-content-type-options"),"nosniff");
         assert.equal(r.headers.get("x-frame-options"),"SAMEORIGIN");
@@ -196,6 +196,14 @@ export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false }
     ["retired internal artwork exporter is not public",async()=>{
       const r=await request(origin+"/assets/veyrost-social-preview.html");assert.equal(r.status,404);
     }],
+    ...(requireRetirement ? [["retired experiments and internal tools are absent", async () => {
+      for (const path of ["/spatial", "/spatial.html", "/3d", "/3d/", "/3d/index.html", "/3d/src/main.js",
+        "/aura-lab", "/matter-lab", "/engineering-status", "/developer-tools", "/assets/developer-tools.mjs"]) {
+        const response = await request(origin + path);
+        assert.equal(response.status, 404, path);
+        assert.match(response.headers.get("x-robots-tag") ?? "", /\bnoindex\b/i, path);
+      }
+    }]] : []),
     ["internal release sources are not publicly served", async () => {
       for (const path of ["/hosting/PORTAL-MIGRATION.md", "/supabase/config.toml", "/scripts/portal-release.mjs", "/.git/config"]) {
         const response = await request(origin + path);
@@ -235,7 +243,10 @@ export async function checkPublicEdge(fetcher = fetch, { includeLegacy = false }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   for (let i = 1; i <= attempts; i++) {
-    const results = await checkPublicEdge(fetch, { includeLegacy: process.argv.includes("--include-legacy") });
+    const results = await checkPublicEdge(fetch, {
+      includeLegacy: process.argv.includes("--include-legacy"),
+      requireRetirement: process.argv.includes("--require-retirement")
+    });
     console.log("Public HTTPS checkpoint " + i + "/" + attempts);
     for (const check of results) console.log((check.error ? "FAIL " + check.name + ": " + check.error : "PASS " + check.name));
     if (results.every((check) => !check.error)) break;

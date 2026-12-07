@@ -29,7 +29,9 @@ for(const path of ["/account","/orders","/dashboard","/moderator"]){
  assert.match(r.headers.get("x-robots-tag")||"",/noindex/);
  const h=await request(path,"HEAD");assert.equal(h.status,200);assert.equal(await h.text(),"");checks++;
 }
-for(const path of ["/hosting/PORTAL-MIGRATION.md","/supabase/config.toml","/scripts/portal-release.mjs","/.git/config","/missing-staging-page"]){
+for(const path of ["/hosting/PORTAL-MIGRATION.md","/supabase/config.toml","/scripts/portal-release.mjs","/.git/config","/missing-staging-page",
+ "/spatial", "/spatial.html", "/spatial-world.mjs", "/3d", "/3d/", "/3d/index.html", "/3d/src/main.js",
+ "/aura-lab", "/matter-lab", "/engineering-status", "/developer-tools", "/developer-tools.html", "/assets/developer-tools.mjs"]){
  const r=await request(path);assert.equal(r.status,404,path);checks++;
 }
 assert.equal((await request("/","POST")).status,405);checks++;

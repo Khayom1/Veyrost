@@ -137,8 +137,9 @@ test("sitemap contains only canonical-host URLs and all core pages", async () =>
     "https://veyrost.com/company",
     "https://veyrost.com/research",
     "https://veyrost.com/contact",
-    "https://veyrost.com/spatial",
-    "https://veyrost.com/aura-lab"
+    "https://veyrost.com/help",
+    "https://veyrost.com/help-ru",
+    "https://veyrost.com/help-tg"
   ];
 
   assert.ok(urls.length >= required.length);
@@ -148,6 +149,7 @@ test("sitemap contains only canonical-host URLs and all core pages", async () =>
   }
   for (const url of required) assert.ok(urls.includes(url), `Missing sitemap URL: ${url}`);
   assert.doesNotMatch(sitemap, /khayom1\.github\.io/i);
+  assert.doesNotMatch(sitemap, /\/(?:spatial|3d\/|aura-lab|matter-lab|engineering-status|developer-tools)</i);
 });
 
 test("robots.txt points to the canonical sitemap", async () => {

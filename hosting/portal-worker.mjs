@@ -3,7 +3,7 @@ import { allowedPortalAsset } from "./portal-assets.mjs";
 import { protectedDocument, documentPolicy, sensitivePermissions } from "./portal-security.mjs";
 
 const apex = "veyrost.com";
-const privatePage = /^\/(?:account|orders|dashboard|moderator|developer-tools|studio)(?:\.html)?\/?$/i;
+const privatePage = /^\/(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i;
 
 export default {
   async fetch(request, env) {

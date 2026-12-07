@@ -15,6 +15,11 @@ export default [
     "keywords": "engineering"
   },
   {
+    "path": "/help",
+    "title": "Help Center · Справочный центр · Маркази кӯмак",
+    "keywords": "services project examples orders templates справка кӯмак"
+  },
+  {
     "path": "contact.html",
     "title": "Contact · Контакты · Тамос",
     "keywords": "email support"
@@ -55,11 +60,6 @@ export default [
     "keywords": "лоиҳа"
   },
   {
-    "path": "engineering-status.html",
-    "title": "Engineering status · Статус · Ҳолат",
-    "keywords": "tests deployment"
-  },
-  {
     "path": "person.html",
     "title": "Founder · Основатель · Муассис",
     "keywords": "profile"
@@ -73,31 +73,6 @@ export default [
     "path": "person-tg.html",
     "title": "Муассис",
     "keywords": "профил"
-  },
-  {
-    "path": "aura-lab.html",
-    "title": "AURA Lab",
-    "keywords": "gesture camera"
-  },
-  {
-    "path": "matter-lab.html",
-    "title": "Matter Lab",
-    "keywords": "physics"
-  },
-  {
-    "path": "spatial.html",
-    "title": "Spatial Lab",
-    "keywords": "3D"
-  },
-  {
-    "path": "3d/index.html",
-    "title": "3D Service Crew",
-    "keywords": "robots"
-  },
-  {
-    "path": "developer-tools.html",
-    "title": "Developer tools · Инструменты · Абзорҳо",
-    "keywords": "editor API GitHub diagnostics муҳаррир"
   },
   {
     "path": "orders.html",

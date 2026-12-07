@@ -161,7 +161,7 @@ test("404 page is localized, root-safe, noindex and excluded from the sitemap", 
   assert.match(html, /data-tj="ИН САҲИФА ВУҶУД НАДОРАД\."/);
   assert.match(html, /data-href-ru="\/research-ru\.html"/);
   assert.match(html, /data-href-tj="\/request-help-tg\.html"/);
-  for (const path of ["/", "/projects.html", "/contact.html", "/request-help.html", "/engineering-status.html", "/3d/"]) {
+  for (const path of ["/", "/projects.html", "/contact.html", "/request-help.html", "/help"]) {
     assert.ok(html.includes('href="' + path + '"'), "missing destination " + path);
   }
   assert.doesNotMatch(sitemap, /404\.html|__veyrost_404_probe__/);
