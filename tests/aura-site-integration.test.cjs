@@ -56,32 +56,30 @@ test("layout editing is always available independently of AURA", () => {
   assert.ok(site.includes('moveDrag(x,y,"hand")'));
 });
 
-test("workspace categories and project cards are movable, including the private category", () => {
+test("workspace public categories and project cards are movable", () => {
   const studio=fs.readFileSync("studio.html","utf8");
   assert.match(site, /addEventListener\("pointerdown"/);
   assert.match(site, /addEventListener\("pointermove"/);
   assert.match(site, /data-veyrost-layout-item/);
   assert.match(site, /saveLayout\(window\.localStorage,movable\(\)\)/);
   assert.match(layoutStorage, /export function saveLayout\(storage, elements\)/);
-  assert.equal((studio.match(/class="card workspace-module" data-veyrost-layout-item/g)||[]).length,7);
-  assert.match(studio,/data-layout-id="workspace-private"/);
-  assert.match(studio,/1 PRIVATE PROJECT/);
+  assert.equal((studio.match(/class="card workspace-module" data-veyrost-layout-item/g)||[]).length,6);
+  assert.doesNotMatch(studio,/data-layout-id="workspace-private"/);
+  assert.doesNotMatch(studio,/\d+ PRIVATE PROJECT/i);
 });
 
-test("the directory contains every repository record without exposing private source links", () => {
-  assert.equal(projects.length,24);
-  assert.equal(new Set(projects.map(p=>p.id)).size,24);
+test("the directory contains only approved public repository records", () => {
+  assert.equal(projects.length,22);
+  assert.equal(new Set(projects.map(p=>p.id)).size,22);
   const publicProjects=projects.filter(p=>p.visibility!=="private");
   const privateProjects=projects.filter(p=>p.visibility==="private");
   assert.equal(publicProjects.length,22);
-  assert.equal(privateProjects.length,2);
+  assert.equal(privateProjects.length,0);
   for (const project of publicProjects) {
     assert.ok(project.name && project.repo && project.description);
     assert.match(project.url,/^https:\/\/github\.com\/Khayom1\//);
   }
-  assert.deepEqual(privateProjects.map(p=>p.repo).sort(),["Veyrost","telegram-channel-mcp"]);
-  assert.ok(privateProjects.every(p=>p.url===null));
-  assert.match(site,/p\.visibility==="private"[\s\S]*OWNER ACCESS ONLY/);
+  assert.ok(projects.every(p=>p.visibility!=="private" && p.url));
   assert.ok(projects.some(p=>p.repo==="SkillGuard"));
   assert.ok(projects.some(p=>p.repo==="WAYLINE-RADIO"));
   assert.ok(projects.some(p=>p.repo==="Scancam"));
@@ -166,11 +164,11 @@ test("mobile menus and footers do not repeat the Contact destination", () => {
   }
 });
 
-test("the public project directory explains its private entry without claiming a public source link", () => {
+test("the public project directory does not disclose excluded records or counts", () => {
   const page=fs.readFileSync("projects.html","utf8");
-  assert.match(page,/22 source-linked projects and two unlinked project records/);
-  assert.match(page,/source link is intentionally withheld in this portfolio/);
-  assert.match(page,/22 LINKED \+ 2 UNLINKED/);
+  assert.match(page,/22 featured public software projects/);
+  assert.doesNotMatch(page,/private systems|unlinked project records|OWNER ACCESS ONLY/i);
+  assert.match(page,/22 PUBLIC PROJECTS/);
 });
 
 test("menu technician repair offers a nonanimated recovery path and staged choreography", () => {
