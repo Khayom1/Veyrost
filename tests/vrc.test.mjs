@@ -22,3 +22,17 @@ test("wallet UI renders server balance on account and orders, with no browser-si
   assert.match(html,/20 VRC/);
  }
 });
+test("mailbox conflicts give localized recovery guidance without masking unrelated failures",()=>{
+ for(const file of ["account.html","orders.html"]){
+  const html=readFileSync(new URL("../"+file,import.meta.url),"utf8");
+  const classifier=html.match(/function isVrcMailboxConflict\(error\)\{[^}]+\}/)?.[0];
+  assert.ok(classifier,file);
+  const isConflict=new Function(classifier+"; return isVrcMailboxConflict;")();
+  assert.equal(isConflict({code:"P0001",message:"vrc_identity_already_used"}),true);
+  for(const error of [null,{code:"42501",message:"vrc_identity_already_used"},{code:"P0001",message:"vrc_insufficient_balance"},new Error("vrc_identity_already_used")])assert.equal(isConflict(error),false);
+  assert.match(html,/vrcError=isVrcMailboxConflict\(error\)\?"mailboxConflict":"unavailable"/);
+  assert.match(html,/vrcError\?c\[vrcError\]:c\.loading/);
+  for(const locale of ["en","ru","tj"])assert.match(html,new RegExp("^ "+locale+":\\{[^\\n]+mailboxConflict:\"[^\"]+\"","m"));
+  if(file==="orders.html")assert.match(html,/isVrcMailboxConflict\(err\)\?\(vrcLabels\[lang\]\|\|vrcLabels\.en\)\.mailboxConflict/);
+ }
+});
