@@ -1,0 +1,54 @@
+export const BRIEF_STORAGE_KEY = "veyrost-project-brief:v1";
+export const BRIEF_TTL_MS = 60 * 60 * 1000;
+const services = new Set(["website", "web_app", "mobile_app", "telegram_bot", "automation_ai", "audit", "other"]);
+
+export function validateProjectBrief(value) {
+  if (!value || !services.has(value.service) || typeof value.title !== "string" || typeof value.details !== "string") return null;
+  const title = value.title.trim();
+  const details = value.details.trim();
+  if (title.length < 3 || title.length > 140 || details.length < 30 || details.length > 5000) return null;
+  return { service: value.service, title, details };
+}
+
+export function formatProjectBrief(scope, fields, labels) {
+  const sections = [scope && labels.scope + ": " + scope];
+  for (const [key, value] of Object.entries(fields)) {
+    if (value.trim()) sections.push(labels[key] + ":\n" + value.trim());
+  }
+  return sections.filter(Boolean).join("\n\n");
+}
+
+export function saveProjectBrief(storage, draft, now = Date.now()) {
+  const data = validateProjectBrief(draft);
+  if (!data || !Number.isFinite(now)) return false;
+  try {
+    storage.setItem(BRIEF_STORAGE_KEY, JSON.stringify({ ...data, createdAt: now }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readProjectBrief(storage, now = Date.now()) {
+  if (!Number.isFinite(now)) return null;
+  try {
+    const raw = storage.getItem(BRIEF_STORAGE_KEY);
+    if (!raw) return null;
+    const draft = raw.length <= 32000 ? JSON.parse(raw) : null;
+    const result = validateProjectBrief(draft);
+    if (result && Number.isFinite(draft.createdAt) && draft.createdAt <= now && now - draft.createdAt < BRIEF_TTL_MS) return result;
+  } catch {
+    // Storage can be unavailable or contain stale data.
+  }
+  clearProjectBrief(storage);
+  return null;
+}
+
+export function clearProjectBrief(storage) {
+  try {
+    storage.removeItem(BRIEF_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}

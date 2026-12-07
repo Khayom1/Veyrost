@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { chromium } from "playwright";
 import worker from "../hosting/portal-worker.mjs";
+import { BRIEF_STORAGE_KEY } from "../assets/project-brief.mjs";
 
 const root = await realpath(process.argv[2]);
 const types = {
@@ -54,14 +55,27 @@ try {
     [1440, "en", "en", "Start a project", "/services", "/help"]
   ]) {
     const context = await browser.newContext({viewport: {width, height: 850}, reducedMotion: "reduce"});
+    let signedIn = false;
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
       if (url.pathname !== "/assets/veyrost-auth-client.mjs") return route.continue();
-      // Exercise only the logged-out order screen. Portal submissions never reach Supabase.
+      // These fixtures keep account and order actions off Supabase.
+      const user = signedIn ? {id: "brief-test-user", email: "brief-test@example.invalid", email_confirmed_at: "2026-12-07"} : null;
       return route.fulfill({
         contentType: "application/javascript",
-        body: "export const supabase={auth:{getUser:async()=>({data:{user:null}}),getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({})}};"
+        body: `const user=${JSON.stringify(user)};
+          const session=user?{user}:null;
+          export const supabase={
+            auth:{
+              getUser:async()=>({data:{user}}),
+              getSession:async()=>({data:{session}}),
+              mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},
+              onAuthStateChange:()=>({})
+            },
+            from:()=>({select:()=>({eq:()=>({order:async()=>({data:[]})})})}),
+            rpc:async name=>{if(name!=="vrc_wallet")throw Error("unexpected write");return {data:{balance:100,monthly:100,bonus:0,history:[]}};}
+          };`
       });
     });
     const page = await context.newPage();
@@ -110,6 +124,45 @@ try {
     const destination = await page.evaluate(() => localStorage.getItem("veyrost-auth-next"));
     assert.match(destination ?? "", /\/orders#order-form/);
 
+    const briefPath = help.replace("/help", "/brief");
+    await open(briefPath);
+    await page.locator("#brief-form").waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), htmlLang);
+    const initialHint = await page.locator("#brief-service-hint").textContent();
+    await page.locator("#brief-service").selectOption("telegram_bot");
+    assert.notEqual(await page.locator("#brief-service-hint").textContent(), initialHint);
+    await page.locator("#brief-title").fill("Workshop booking bot");
+    await page.locator("#brief-problem").fill("Phone calls interrupt the workshop during appointments.");
+    await page.locator("#brief-audience").fill("Workshop customers");
+    await page.locator("#brief-result").fill("Customers can see available slots and request one <example>.");
+    assert.match(await page.locator("#brief-preview").inputValue(), /available slots/);
+    assert.equal(await page.evaluate(key => sessionStorage.getItem(key), BRIEF_STORAGE_KEY), null);
+    await page.locator("#brief-form button[type=submit]").click();
+    await page.waitForURL(url => /^\/account(?:\.html)?$/.test(url.pathname));
+    const saved = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), BRIEF_STORAGE_KEY);
+    assert.equal(saved.title, "Workshop booking bot");
+    assert.equal(saved.service, "telegram_bot");
+
+    signedIn = true;
+    await open("/orders#order-form");
+    const importButton = page.locator("#brief-import-button");
+    await importButton.waitFor();
+    const titleField = page.locator("#project-title");
+    const detailsField = page.locator("#details");
+    assert.equal(await titleField.inputValue(), "");
+    await titleField.fill("Keep this existing input");
+    await importButton.click();
+    assert.equal(await titleField.inputValue(), "Keep this existing input");
+    assert.equal(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).title, BRIEF_STORAGE_KEY), saved.title);
+    await titleField.fill("");
+    await importButton.click();
+    assert.equal(await titleField.inputValue(), saved.title);
+    assert.equal(await detailsField.inputValue(), saved.details);
+    assert.equal(await page.locator("#service").inputValue(), saved.service);
+    assert.equal(await page.locator("#consent").isChecked(), false);
+    assert.equal(await page.evaluate(key => sessionStorage.getItem(key), BRIEF_STORAGE_KEY), null);
+    assert.equal(await page.locator("#brief-import").isVisible(), false);
+
     await open("/projects");
     const projects = page.locator("#project-grid .project-card");
     assert.equal(await projects.count(), 22);
@@ -122,7 +175,7 @@ try {
     await open("/contact");
     assert.equal(await page.locator("#support-email-channel a[href^=mailto]").textContent(), "prafessorittiloot@gmail.com");
     assert.deepEqual(errors, [], "Customer pages must load all first-party resources without runtime errors");
-    console.log("PASS landing, navigation, order intake, project filtering and contact:", width, htmlLang);
+    console.log("PASS landing, navigation, brief handoff, order intake, project filtering and contact:", width, htmlLang);
     await context.close();
   }
 } finally {

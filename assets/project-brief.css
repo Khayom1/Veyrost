@@ -1,0 +1,18 @@
+.brief-page { padding-bottom: 1rem; }
+.brief-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 1rem; }
+.brief-card { min-width: 0; padding: clamp(1rem, 3vw, 1.5rem); background: var(--card); border: 1px solid var(--stroke); border-radius: 1rem; }
+.brief-card h2 { margin: 0 0 1rem; }
+.brief-card label { display: block; font-weight: 650; }
+.brief-card :is(input, select, textarea) { display: block; width: 100%; min-width: 0; margin: .35rem 0 1rem; }
+.brief-card :is(input, select) { min-height: 44px; }
+.brief-card select { font: inherit; color: var(--ink); background: #111a28; border: 1px solid var(--stroke); border-radius: .55rem; padding: .55rem .8rem; }
+.brief-card :is(p, small) { color: var(--sub); }
+.brief-card small { display: block; margin: -.65rem 0 1rem; }
+.brief-card textarea { resize: vertical; }
+.brief-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.brief-actions .primary { color: #111b29; background: var(--accent); border-color: var(--accent); }
+.brief-actions .primary:hover { background: #c8e9ff; }
+#brief-status:empty { display: none; }
+@media (max-width: 740px) {
+  .brief-grid { grid-template-columns: minmax(0, 1fr); }
+}

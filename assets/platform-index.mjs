@@ -20,6 +20,11 @@ export default [
     "keywords": "engineering"
   },
   {
+    "path": "/brief",
+    "title": "Project brief · Описание проекта · Тавсифи лоиҳа",
+    "keywords": "order application brief заявка фармоиш дархост"
+  },
+  {
     "path": "/help",
     "title": "Help Center · Справочный центр · Маркази кӯмак",
     "keywords": "services project examples orders templates справка кӯмак"

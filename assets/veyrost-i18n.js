@@ -860,4 +860,7 @@ Object.assign(tj, {"A new request uses 20 VRC from your free account credits. We
 Object.assign(ru, {"Quick links":"Быстрые ссылки","Copy email address":"Скопировать адрес почты"});
 Object.assign(tj, {"Quick links":"Пайвандҳои зуд","Copy email address":"Нусхабардории суроғаи почта"});
 
+ru["Prepare a project brief"]="Подготовить описание проекта";
+tj["Prepare a project brief"]="Омода кардани тавсифи лоиҳа";
+
 export const dictionaries = { en, ru, tj };

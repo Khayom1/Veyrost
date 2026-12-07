@@ -180,4 +180,25 @@
     <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/help-tg"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/help"/>
   </url>
+  <url>
+    <loc>https://veyrost.com/brief</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/brief"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/brief-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/brief-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/brief"/>
+  </url>
+  <url>
+    <loc>https://veyrost.com/brief-ru</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/brief"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/brief-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/brief-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/brief"/>
+  </url>
+  <url>
+    <loc>https://veyrost.com/brief-tg</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/brief"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/brief-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/brief-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/brief"/>
+  </url>
 </urlset>

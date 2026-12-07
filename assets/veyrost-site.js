@@ -157,6 +157,7 @@ function applyLanguage(){
   translateDocument();
   syncLanguageControls();
   document.querySelectorAll("[data-help-center]").forEach(link=>{link.href={en:"/help",ru:"/help-ru",tj:"/help-tg"}[language]||"/help";});
+  $$("[data-brief-link]").forEach(link=>{link.href={en:"/brief",ru:"/brief-ru",tj:"/brief-tg"}[language];});
   $$("[data-service-guide]").forEach(link=>{
     link.href={en:"/services",ru:"/services-ru",tj:"/services-tg"}[language];
   });
