@@ -11,10 +11,31 @@ blog.log
 supabase/.temp/
 .supabase/
 
-# Local backups
+# Local backups (keep real exports outside the repository)
 *.backup
 *.backup-*
 *.bak
+*.dump
+*.dump.gz
+*.sql.gz
+*.sql.age
+*.sql.gpg
+*.dump.age
+*.dump.gpg
+*.tar.age
+*.tar.gpg
+/backups/
+/.backups/
+/supabase/backups/
+/roles.sql
+/schema.sql
+/data.sql
+/history_schema.sql
+/history_data.sql
+/supabase/roles.sql
+/supabase/data.sql
+/supabase/history_schema.sql
+/supabase/history_data.sql
 
 # Logs
 *.log
