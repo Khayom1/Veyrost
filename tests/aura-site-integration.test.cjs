@@ -168,9 +168,9 @@ test("mobile menus and footers do not repeat the Contact destination", () => {
 
 test("the public project directory explains its private entry without claiming a public source link", () => {
   const page=fs.readFileSync("projects.html","utf8");
-  assert.match(page,/22 public repositories and two private project records/);
-  assert.match(page,/private source code and implementation details remain hidden/);
-  assert.match(page,/22 PUBLIC \+ 2 PRIVATE/);
+  assert.match(page,/22 source-linked projects and two unlinked project records/);
+  assert.match(page,/source link is intentionally withheld in this portfolio/);
+  assert.match(page,/22 LINKED \+ 2 UNLINKED/);
 });
 
 test("menu technician repair offers a nonanimated recovery path and staged choreography", () => {
