@@ -159,6 +159,8 @@ try {
 
         if (!layout.emblemValid) record("logo_decode", file, width, "Official emblem failed image decoding or is blank");
         if (file==="orders.html" && width<=768) {
+          const heading = page.locator('[data-i="heroTitle"]');
+          const originalHeading = await heading.textContent();
           await page.locator("#language-menu-toggle").click();
           const menu=await page.locator("#language-menu").evaluate(element=>{
             const options=[...element.querySelectorAll("button,a")].map(node=>node.getBoundingClientRect());
@@ -167,9 +169,14 @@ try {
           });
           if(!menu)record("language_menu",file,width,"Language options overlap, are clipped or have undersized touch targets");
           await page.locator('#language-menu [data-lang="tj"]').click();
+          if (await heading.textContent() === originalHeading || await page.locator("html").getAttribute("lang") !== "tg") {
+            record("locale_switch", file, width, "Tajik text or document language did not update");
+          }
           await page.locator("#language-menu-toggle").click();
           await page.locator('#language-menu [data-lang="en"]').click();
-          if(!(await page.locator('[data-i="heroTitle"]').textContent()).includes("START SOMETHING"))record("locale_restore",file,width,"English text did not restore");
+          if (await heading.textContent() !== originalHeading || await page.locator("html").getAttribute("lang") !== "en") {
+            record("locale_restore", file, width, "English text or document language did not restore");
+          }
         }
         if (!/width\s*=\s*device-width/i.test(layout.viewport)) {
           record("viewport_meta", file, width, `Missing width=device-width (found: ${layout.viewport || "none"})`);
