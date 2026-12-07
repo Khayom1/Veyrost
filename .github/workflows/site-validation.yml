@@ -73,11 +73,14 @@ jobs:
         run: node scripts/credential-audit.mjs
 
       - name: Build and verify the actual Cloudflare release artifact
+        id: portal
         run: |
-          dir="$(mktemp -d)"
-          trap 'rm -rf -- "$dir"' EXIT
-          node scripts/portal-release.mjs "$dir/portal" "$(git rev-parse HEAD)"
-          node scripts/isolated-release-smoke.mjs "$dir/portal"
+          set -euo pipefail
+          [[ "$GITHUB_SHA" == "$(git rev-parse HEAD)" ]]
+          dir="$(mktemp -d "$RUNNER_TEMP/veyrost-release.XXXXXXXX")"
+          node scripts/portal-release.mjs "$dir/site" "$GITHUB_SHA" | tee "$dir/release.json"
+          node scripts/isolated-release-smoke.mjs "$dir/site"
+          printf 'dir=%s\n' "$dir" >> "$GITHUB_OUTPUT"
 
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
@@ -105,3 +108,48 @@ jobs:
 
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
+
+
+      - name: Package main release evidence without deployment credentials
+        id: evidence
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" == "$(git rev-parse HEAD)" ]]
+          mkdir "$RELEASE_DIR/worker" "$RELEASE_DIR/upload"
+          # Read exactly the four tracked Worker modules from the verified commit.
+          for module in portal-worker.mjs portal-routes.mjs portal-assets.mjs portal-security.mjs; do
+            path="hosting/$module"
+            entry="$(git ls-tree "$GITHUB_SHA" -- "$path")"
+            [[ "$entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]] ]]
+            git show "$GITHUB_SHA:$path" > "$RELEASE_DIR/worker/$module"
+            node --check "$RELEASE_DIR/worker/$module"
+          done
+          # Loading the entry point ensures the packaged module closure is complete.
+          node "$RELEASE_DIR/worker/portal-worker.mjs"
+          (
+            cd "$RELEASE_DIR"
+            sha256sum worker/*.mjs > worker.sha256
+            tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='a=rX,u+w' \
+              -cf - site worker release.json worker.sha256 | gzip -n > upload/veyrost-release.tar.gz
+            cd upload
+            [[ "$(stat -c %s veyrost-release.tar.gz)" -le $((25 * 1024 * 1024)) ]]
+            sha256sum veyrost-release.tar.gz > veyrost-release.tar.gz.sha256
+            sha256sum --check veyrost-release.tar.gz.sha256
+          )
+          printf 'dir=%s\n' "$RELEASE_DIR/upload" >> "$GITHUB_OUTPUT"
+
+      - name: Retain release evidence in private GitHub Actions
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event.repository.private == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: veyrost-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.evidence.outputs.dir }}/veyrost-release.tar.gz
+            ${{ steps.evidence.outputs.dir }}/veyrost-release.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+          include-hidden-files: false
