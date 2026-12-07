@@ -73,14 +73,14 @@ test("the directory contains every repository record without exposing private so
   assert.equal(new Set(projects.map(p=>p.id)).size,24);
   const publicProjects=projects.filter(p=>p.visibility!=="private");
   const privateProjects=projects.filter(p=>p.visibility==="private");
-  assert.equal(publicProjects.length,23);
-  assert.equal(privateProjects.length,1);
+  assert.equal(publicProjects.length,22);
+  assert.equal(privateProjects.length,2);
   for (const project of publicProjects) {
     assert.ok(project.name && project.repo && project.description);
     assert.match(project.url,/^https:\/\/github\.com\/Khayom1\//);
   }
-  assert.equal(privateProjects[0].repo,"telegram-channel-mcp");
-  assert.equal(privateProjects[0].url,null);
+  assert.deepEqual(privateProjects.map(p=>p.repo).sort(),["Veyrost","telegram-channel-mcp"]);
+  assert.ok(privateProjects.every(p=>p.url===null));
   assert.match(site,/p\.visibility==="private"[\s\S]*OWNER ACCESS ONLY/);
   assert.ok(projects.some(p=>p.repo==="SkillGuard"));
   assert.ok(projects.some(p=>p.repo==="WAYLINE-RADIO"));
@@ -168,9 +168,9 @@ test("mobile menus and footers do not repeat the Contact destination", () => {
 
 test("the public project directory explains its private entry without claiming a public source link", () => {
   const page=fs.readFileSync("projects.html","utf8");
-  assert.match(page,/23 public repositories and one private project record/);
+  assert.match(page,/22 public repositories and two private project records/);
   assert.match(page,/private source code and implementation details remain hidden/);
-  assert.match(page,/23 PUBLIC \+ 1 PRIVATE/);
+  assert.match(page,/22 PUBLIC \+ 2 PRIVATE/);
 });
 
 test("menu technician repair offers a nonanimated recovery path and staged choreography", () => {

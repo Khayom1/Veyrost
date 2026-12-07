@@ -225,7 +225,7 @@ function validateHomepageGraph(homepage, origin, findings, personId) {
     if (organization.foundingLocation?.name !== "Tajikistan") add("organization_location_mismatch", "Organization founding location must match the published Tajikistan origin");
     if (organization.founder?.["@id"] !== personId) add("organization_founder_mismatch", "Organization founder must reference the published Person entity");
     const sameAs = Array.isArray(organization.sameAs) ? organization.sameAs : [organization.sameAs];
-    if (!sameAs.includes("https://github.com/Khayom1/Veyrost")) add("organization_same_as_missing", "Organization must link its official public source repository");
+    if (!sameAs.includes("https://www.instagram.com/veyrost/") || !sameAs.includes("https://www.youtube.com/@veyrost")) add("organization_same_as_missing", "Organization must link its official public social profiles");
   }
   if (!website) {
     add("website_schema_missing", "Homepage must describe the VEYROST WebSite entity");
@@ -262,8 +262,8 @@ function validateProjectDirectoryStructuredData(page, loc, origin, findings) {
     return 0;
   }
   const items = Array.isArray(list.itemListElement) ? list.itemListElement : [];
-  if (list.numberOfItems !== 23) add("project_item_list_count_mismatch", "Project ItemList numberOfItems must equal the 23 published public repositories");
-  if (items.length !== 23) add("project_item_list_entries_mismatch", "Project ItemList must contain exactly 23 public repository entries");
+  if (list.numberOfItems !== 22) add("project_item_list_count_mismatch", "Project ItemList numberOfItems must equal the 22 published public repositories");
+  if (items.length !== 22) add("project_item_list_entries_mismatch", "Project ItemList must contain exactly 22 public repository entries");
   const seenUrls = new Set();
   for (let index = 0; index < items.length; index += 1) {
     const entry = items[index];

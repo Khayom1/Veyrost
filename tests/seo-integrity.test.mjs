@@ -82,7 +82,7 @@ test("published sitemap pages have exact self-canonicals and reciprocal locale a
   assert.match(published, /<loc>https:\/\/veyrost\.com\/terms<\/loc>/);
   assert.equal(result.localizedPageCount, 24);
   assert.equal(result.profilePageCount, 3);
-  assert.equal(result.projectDirectoryItemCount, 23);
+  assert.equal(result.projectDirectoryItemCount, 22);
   assert.equal(result.articlePageCount, 12);
   assert.equal(result.articleStructuredDataCount, 12);
 });

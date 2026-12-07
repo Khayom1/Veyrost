@@ -112,3 +112,11 @@ test("downloadable press kit points journalists to canonical founder, logo and c
     Contact: base + "/contact",
   });
 });
+
+test("public release never depends on the VEYROST source repository or legacy domain", async () => {
+  for (const path of publishedPaths().filter((path) => /\.(?:html|xml|m?js|txt|md)$/i.test(path))) {
+    const published = transformPublicFile(path, await readFile(new URL("../" + path, import.meta.url))).toString("utf8");
+    assert.doesNotMatch(published, /https?:\/\/(?:api\.)?github\.com\/(?:repos\/)?khayom1\/veyrost(?=$|[/?#"'\s<])/i, path);
+    assert.doesNotMatch(published, /https?:\/\/veyrost\.is-a\.dev(?=$|[/?#"'\s<])/i, path);
+  }
+});

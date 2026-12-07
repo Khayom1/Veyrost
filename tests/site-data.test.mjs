@@ -20,7 +20,6 @@ const { projects, projectGroups } = await import(projectModuleUrl);
 const expectedPublicRepos = [
   "bozorcha",
   "Scancam",
-  "Veyrost",
   "Khayom1",
   "register",
   "WAYLINE-RADIO",
@@ -66,8 +65,8 @@ test("portfolio inventory matches the current GitHub account snapshot", () => {
   const publicProjects = projects.filter((project) => project.visibility !== "private");
   const privateProjects = projects.filter((project) => project.visibility === "private");
 
-  assert.equal(publicProjects.length, 23);
-  assert.equal(privateProjects.length, 1);
+  assert.equal(publicProjects.length, 22);
+  assert.equal(privateProjects.length, 2);
   assert.equal(projects.length, 24);
   assert.deepEqual(
     publicProjects.map((project) => project.repo).sort(),
@@ -82,8 +81,8 @@ test("portfolio inventory matches the current GitHub account snapshot", () => {
     assert.ok(projectGroups.includes(project.group), `${project.repo} uses an unknown group`);
   }
 
-  assert.equal(privateProjects[0].repo, "telegram-channel-mcp");
-  assert.equal(privateProjects[0].url, null);
+  assert.deepEqual(privateProjects.map(p=>p.repo).sort(), ["Veyrost","telegram-channel-mcp"]);
+  assert.ok(privateProjects.every(p=>p.url===null));
 });
 
 test("project directory exposes every inventory card and a public-only CollectionPage ItemList in HTML", async () => {
@@ -172,16 +171,16 @@ test("portfolio counts and labels agree across localized pages", async () => {
     read("README-SPATIAL-ENGINE.md")
   ]);
 
-  assert.match(home, /23 public repositories/);
+  assert.match(home, /22 public repositories/);
   assert.match(home, /VERIFIED DIRECTORY/);
   assert.match(home, /2 Dec 2026/);
-  assert.match(projectsPage, /23 public repositories/);
-  assert.match(projectsPage, /23 PUBLIC \+ 1 PRIVATE/);
-  assert.ok(spatialReadme.includes("- `projects.html` — 23 public repositories plus one restricted private-project record"), "Spatial engine README inventory count must match the public project directory");
+  assert.match(projectsPage, /22 public repositories/);
+  assert.match(projectsPage, /22 PUBLIC \+ 2 PRIVATE/);
+  assert.ok(spatialReadme.includes("- `projects.html` — 22 public repositories plus two restricted private-project records"), "Spatial engine README inventory count must match the public project directory");
   assert.match(workspace, /9 REPOSITORIES/);
   assert.match(workspace, /1 REPOSITORY/);
-  assert.match(translations, /A verified inventory snapshot of 23 public repositories/);
-  assert.doesNotMatch(translations, /A live inventory snapshot of 23 public repositories/);
+  assert.match(translations, /A verified inventory snapshot of 22 public repositories/);
+  assert.doesNotMatch(translations, /A live inventory snapshot of 22 public repositories/);
   assert.doesNotMatch(translations, /19 public repositories|19 PUBLIC \+ 1 PRIVATE/i);
 });
 
