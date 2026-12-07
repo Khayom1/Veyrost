@@ -82,6 +82,7 @@ test("portfolio inventory matches the current GitHub account snapshot", () => {
   }
 
   assert.deepEqual(privateProjects.map(p=>p.repo).sort(), ["Veyrost","telegram-channel-mcp"]);
+  assert.equal(projects.find(p=>p.repo==="Veyrost").repositoryVisibility,"public");
   assert.ok(privateProjects.every(p=>p.url===null));
 });
 
@@ -105,7 +106,8 @@ test("project directory exposes every inventory card and a public-only Collectio
       assert.ok(card.includes(escapeHtml(value)), project.id + " is missing " + value);
     }
     if (project.visibility === "private") {
-      assert.match(card, /OWNER ACCESS ONLY/);
+      assert.match(card, project.repositoryVisibility==="public"?/SOURCE LINK WITHHELD/:/OWNER ACCESS ONLY/);
+      assert.doesNotMatch(card, /<a\b[^>]*href="https:\/\/github\.com\/Khayom1\/(?:Veyrost|telegram-channel-mcp)"/i);
       assert.doesNotMatch(card, /<a\b[^>]*href="https:\/\/github\.com\/Khayom1\/telegram-channel-mcp"/i);
     } else {
       assert.ok(card.includes('href="' + project.url + '"'), project.repo + " must link to its public repository");
@@ -171,15 +173,16 @@ test("portfolio counts and labels agree across localized pages", async () => {
     read("README-SPATIAL-ENGINE.md")
   ]);
 
-  assert.match(home, /22 public repositories/);
+  assert.match(home, /23 public repositories/);
   assert.match(home, /VERIFIED DIRECTORY/);
-  assert.match(home, /2 Dec 2026/);
-  assert.match(projectsPage, /22 public repositories/);
-  assert.match(projectsPage, /22 PUBLIC \+ 2 PRIVATE/);
-  assert.ok(spatialReadme.includes("- `projects.html` — 22 public repositories plus two restricted private-project records"), "Spatial engine README inventory count must match the public project directory");
+  assert.match(home, /7 Dec 2026/);
+  assert.match(projectsPage, /22 source-linked projects/);
+  assert.match(projectsPage, /23 public repositories on 7 Dec 2026/);
+  assert.match(projectsPage, /22 LINKED \+ 2 UNLINKED/);
+  assert.ok(spatialReadme.includes("- `projects.html` — 22 source-linked projects plus two unlinked project records"), "Spatial engine README inventory count must match the public project directory");
   assert.match(workspace, /9 REPOSITORIES/);
   assert.match(workspace, /1 REPOSITORY/);
-  assert.match(translations, /A verified inventory snapshot of 22 public repositories/);
+  assert.match(translations, /The directory contains 22 source-linked projects and two unlinked project records/);
   assert.doesNotMatch(translations, /A live inventory snapshot of 22 public repositories/);
   assert.doesNotMatch(translations, /19 public repositories|19 PUBLIC \+ 1 PRIVATE/i);
 });
