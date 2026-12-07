@@ -794,7 +794,7 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
   const list=filterProjects(all,{query,group,dictionary:localeDictionary});
   projectGrid.innerHTML=list.length?list.map(p=>{
    const repositoryUrl=getSafeRepositoryUrl(p.url);
-   const sourceLink=p.visibility==="private"?'<span class="tag">OWNER ACCESS ONLY</span>':repositoryUrl?`<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>`:'<span class="tag">SOURCE LINK UNAVAILABLE</span>';
+   const sourceLink=p.repositoryVisibility==="public"&&p.visibility==="private"?'<span class="tag">SOURCE LINK WITHHELD</span>':p.visibility==="private"?'<span class="tag">OWNER ACCESS ONLY</span>':repositoryUrl?`<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>`:'<span class="tag">SOURCE LINK UNAVAILABLE</span>';
    const selected=selectedIds.includes(p.id);
    const compareControl=repositoryUrl&&p.visibility!=="private"?`<button class="project-compare-toggle" type="button" data-project-compare="${escapeHTML(p.id)}" aria-pressed="${selected}">${escapeHTML(copy(selected?"removeCompare":"addCompare"))}</button>`:"";
    return `<article class="card project-card" data-veyrost-layout-item data-layout-id="project-${escapeHTML(p.id)}">
@@ -802,10 +802,10 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
     <h3>${escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
     <div class="project-meta"><span class="tag">${escapeHTML(p.type)}</span>${p.updated?'<span class="tag">'+escapeHTML(p.updated)+'</span>':''}</div>
     ${compareControl?`<div class="project-card-actions">${compareControl}</div>`:""}
-    <div class="card-foot"><span class="project-repo">${p.visibility==="private"?"PRIVATE REPOSITORY":"PUBLIC REPOSITORY"}</span>${sourceLink}</div></article>`;
+    <div class="card-foot"><span class="project-repo">${p.visibility==="private"&&p.repositoryVisibility!=="public"?"PRIVATE REPOSITORY":"PUBLIC REPOSITORY"}</span>${sourceLink}</div></article>`;
   }).join(""):'<div class="empty-state">No projects match this search. Try another term or category.</div>';
   const publicMatches=list.filter(p=>p.visibility!=="private").length,privateMatches=list.length-publicMatches,locale=dictionaries[language]||{};
-  if(count)count.textContent=language==="en"?`${publicMatches} PUBLIC + ${privateMatches} PRIVATE`:`${publicMatches} ${locale.PUBLIC||"PUBLIC"} + ${privateMatches} ${locale.PRIVATE||"PRIVATE"}`;
+  if(count)count.textContent=language==="en"?`${publicMatches} LINKED + ${privateMatches} UNLINKED`:`${publicMatches} ${locale.LINKED||"LINKED"} + ${privateMatches} ${locale.UNLINKED||"UNLINKED"}`;
   registerMovable();restorePositions();renderCompareBar();if(compareDialog?.open)renderCompareDialog();
  };
  function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
