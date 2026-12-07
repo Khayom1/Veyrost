@@ -61,13 +61,13 @@ function layoutItem(id, translate) {
   return { dataset: { layoutId: id }, style: { translate } };
 }
 
-test("portfolio inventory matches the current GitHub account snapshot", () => {
+test("portfolio contains only the approved public project directory", () => {
   const publicProjects = projects.filter((project) => project.visibility !== "private");
   const privateProjects = projects.filter((project) => project.visibility === "private");
 
   assert.equal(publicProjects.length, 22);
-  assert.equal(privateProjects.length, 2);
-  assert.equal(projects.length, 24);
+  assert.equal(privateProjects.length, 0);
+  assert.equal(projects.length, 22);
   assert.deepEqual(
     publicProjects.map((project) => project.repo).sort(),
     [...expectedPublicRepos].sort()
@@ -81,9 +81,7 @@ test("portfolio inventory matches the current GitHub account snapshot", () => {
     assert.ok(projectGroups.includes(project.group), `${project.repo} uses an unknown group`);
   }
 
-  assert.deepEqual(privateProjects.map(p=>p.repo).sort(), ["Veyrost","telegram-channel-mcp"]);
-  assert.equal(projects.find(p=>p.repo==="Veyrost").repositoryVisibility,"public");
-  assert.ok(privateProjects.every(p=>p.url===null));
+  assert.ok(projects.every(p => p.url && p.visibility !== "private"));
 });
 
 test("project directory exposes every inventory card and a public-only CollectionPage ItemList in HTML", async () => {
@@ -105,13 +103,7 @@ test("project directory exposes every inventory card and a public-only Collectio
     for (const value of [project.name, project.repo, project.group, project.status, project.language, project.type, project.description]) {
       assert.ok(card.includes(escapeHtml(value)), project.id + " is missing " + value);
     }
-    if (project.visibility === "private") {
-      assert.match(card, project.repositoryVisibility==="public"?/SOURCE LINK WITHHELD/:/OWNER ACCESS ONLY/);
-      assert.doesNotMatch(card, /<a\b[^>]*href="https:\/\/github\.com\/Khayom1\/(?:Veyrost|telegram-channel-mcp)"/i);
-      assert.doesNotMatch(card, /<a\b[^>]*href="https:\/\/github\.com\/Khayom1\/telegram-channel-mcp"/i);
-    } else {
-      assert.ok(card.includes('href="' + project.url + '"'), project.repo + " must link to its public repository");
-    }
+    assert.ok(card.includes('href="' + project.url + '"'), project.repo + " must link to its public repository");
   }
   const scripts = [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
   assert.equal(scripts.length, 1, "Project directory must publish one JSON-LD graph");
@@ -132,7 +124,7 @@ test("project directory exposes every inventory card and a public-only Collectio
     url: project.url,
     description: project.description
   })));
-  assert.equal(listed.some((item) => item.url.includes("telegram-channel-mcp")), false);
+  assert.ok(listed.every(item => item.url.startsWith("https://github.com/Khayom1/")));
 });
 
 test("sitemap contains only canonical-host URLs and all core pages", async () => {
@@ -173,18 +165,18 @@ test("portfolio counts and labels agree across localized pages", async () => {
     read("README-SPATIAL-ENGINE.md")
   ]);
 
-  assert.match(home, /23 public repositories/);
+  assert.match(home, /22 featured public repositories/);
   assert.match(home, /VERIFIED DIRECTORY/);
   assert.match(home, /7 Dec 2026/);
-  assert.match(projectsPage, /22 source-linked projects/);
-  assert.match(projectsPage, /23 public repositories on 7 Dec 2026/);
-  assert.match(projectsPage, /22 LINKED \+ 2 UNLINKED/);
-  assert.ok(spatialReadme.includes("- `projects.html` — 22 source-linked projects plus two unlinked project records"), "Spatial engine README inventory count must match the public project directory");
+  assert.match(projectsPage, /22 featured public software projects/);
+  assert.doesNotMatch(projectsPage, /private systems|unlinked project records|workspace-private/i);
+  assert.match(projectsPage, /22 PUBLIC PROJECTS/);
+  assert.ok(spatialReadme.includes("- `projects.html` — selected public software projects"));
   assert.match(workspace, /9 REPOSITORIES/);
   assert.match(workspace, /1 REPOSITORY/);
-  assert.match(translations, /The directory contains 22 source-linked projects and two unlinked project records/);
+  assert.match(translations, /Explore 22 featured public software projects/);
   assert.doesNotMatch(translations, /A live inventory snapshot of 22 public repositories/);
-  assert.doesNotMatch(translations, /19 public repositories|19 PUBLIC \+ 1 PRIVATE/i);
+  assert.doesNotMatch(translations, /(?:one|two|\d+) private (?:project|record)|workspace-private/i);
 });
 
 test("technical robots, menu repair and reduced-motion support remain present", async () => {
