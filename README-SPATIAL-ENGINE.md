@@ -5,7 +5,7 @@
 The corporate website is now a multi-page engineering portfolio:
 
 - `index.html` — overview and engineering domains
-- `projects.html` — 22 source-linked projects plus two unlinked project records; GitHub inventory and portfolio link policy are separate (verified 2 Dec 2026)
+- `projects.html` — selected public software projects
 - `studio.html` — seven movable workspace categories and local preferences
 - `company.html`, `research.html`, and `contact.html` — supporting company pages
 
