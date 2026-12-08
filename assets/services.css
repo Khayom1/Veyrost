@@ -45,3 +45,24 @@ h3 { font-size: 1.3rem; }
   .art { display: none; }
   .details { gap: 2rem; }
 }
+
+/* Keyboard-only bypass of repeated navigation (WCAG 2.4.1). */
+.vr-skip-link {
+  position: fixed;
+  top: .5rem;
+  left: .5rem;
+  z-index: 1100;
+  max-width: calc(100vw - 1rem);
+  padding: .65rem 1rem;
+  background: #ffffff;
+  color: #101018;
+  font-weight: 700;
+  clip-path: inset(50%);
+}
+.vr-skip-link:focus {
+  clip-path: none;
+  color: #101018;
+  outline: 3px solid #101018;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #ffffff;
+}

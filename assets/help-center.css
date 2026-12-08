@@ -37,3 +37,24 @@ main>section:not(.hero){margin-top:1.6rem}
 summary{font-weight:700;cursor:pointer;padding:.3rem 0}
 #help-results:empty,#copy-status:empty{display:none}
 footer.page{margin-top:2rem;padding:1rem 0 2rem;border-top:1px solid var(--stroke)}
+
+/* Keyboard-only bypass of repeated navigation (WCAG 2.4.1). */
+.vr-skip-link {
+  position: fixed;
+  top: .5rem;
+  left: .5rem;
+  z-index: 1100;
+  max-width: calc(100vw - 1rem);
+  padding: .65rem 1rem;
+  background: #ffffff;
+  color: #101018;
+  font-weight: 700;
+  clip-path: inset(50%);
+}
+.vr-skip-link:focus {
+  clip-path: none;
+  color: #101018;
+  outline: 3px solid #101018;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #ffffff;
+}

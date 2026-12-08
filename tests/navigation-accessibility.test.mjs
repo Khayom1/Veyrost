@@ -29,3 +29,20 @@ test("one accessible back-to-top control and functional compact workspace prefer
 
 
 test("shared motion uses progressive enhancement and respects reduced motion",async()=>{const css=await readFile(new URL("../assets/veyrost-brand.css",import.meta.url),"utf8");assert.match(css,/@supports\(animation-timeline:view\(\)\)/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);assert.match(css,/html\.reduced-motion/);assert.match(css,/@keyframes vr-arrive\{from\{opacity:\.45\}to\{opacity:1\}\}/);assert.doesNotMatch(css,/@keyframes vr-arrive[^\n]*translate/);});
+
+test("localized service and Help Center pages provide a keyboard bypass to main content", async()=>{
+ const labels={"":"Skip to main content","-ru":"Перейти к основному содержанию","-tg":"Гузаштан ба муҳтавои асосӣ"};
+ for(const group of ["services","help"]){
+  for(const [suffix,label] of Object.entries(labels)){
+   const html=await readFile(new URL("../"+group+suffix+".html",import.meta.url),"utf8");
+   const skip='<a class="vr-skip-link" href="#main-content">'+label+'</a>';
+   assert.ok(html.includes(skip),group+suffix+" localized skip link");
+   assert.ok(html.indexOf(skip)<html.indexOf("<header"),group+suffix+" skip precedes navigation");
+   assert.match(html,/<main\b[^>]*id="main-content" tabindex="-1">/);
+   assert.equal((html.match(/id="main-content"/g)||[]).length,1);
+  }
+  const css=await readFile(new URL("../assets/"+(group==="help"?"help-center":group)+".css",import.meta.url),"utf8");
+  assert.match(css,/\.vr-skip-link\s*\{[^}]*clip-path:\s*inset\(50%\)/);
+  assert.match(css,/\.vr-skip-link:focus\s*\{[^}]*clip-path:\s*none/);
+ }
+});
