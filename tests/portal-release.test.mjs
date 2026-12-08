@@ -125,3 +125,25 @@ test("public release never depends on the VEYROST source repository or legacy do
     assert.doesNotMatch(published, /https?:\/\/veyrost\.is-a\.dev(?=$|[/?#"'\s<])/i, path);
   }
 });
+
+
+test("known trailing-slash aliases resolve once without altering OAuth or unknown paths", async () => {
+  for (const route of routes.values()) {
+    if (route === "/" || route.endsWith("/")) continue;
+    const response = await get(base + route + "/?lang=tg");
+    assert.equal(response.status, 308, route);
+    assert.equal(response.headers.get("location"), base + route + "?lang=tg");
+    assert.equal((await get(response.headers.get("location"))).status, 200, route);
+  }
+  const catalog = await get(base + "/add-cars?lang=tg");
+  assert.equal(catalog.headers.get("location"), base + "/add-cars/?lang=tg");
+  assert.equal((await get(catalog.headers.get("location"))).status, 200);
+  assert.equal((await get(base + "/account.html?code=fixture")).status, 200);
+  assert.equal((await get(base + "/unknown/nested/")).status, 404);
+});
+
+test("404 document assets use root-relative paths at every missing URL", async () => {
+  const html = await readFile(new URL("../404.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /\b(?:href|src)=["']assets\//i);
+  assert.match(html, /href="\/assets\/veyrost-emblem\.png"/);
+});

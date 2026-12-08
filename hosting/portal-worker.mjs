@@ -20,7 +20,8 @@ export default {
     const callback = path === "/account.html";
     const route = callback ? path : routes.get(path) ??
       (privatePage.test(path) ? path.toLowerCase().replace(/(?:\.html)?\/?$/, "") :
-        storagePaths.has(path + "/") ? path + "/" : path);
+        storagePaths.has(path + "/") ? path + "/" :
+        path.endsWith("/") && storagePaths.has(path.slice(0, -1)) ? path.slice(0, -1) : path);
     if (url.hostname === "www." + apex || route !== path) {
       if (!preview) url.host = apex;
       url.protocol = "https:";
