@@ -8,13 +8,13 @@ authors:
     affiliation: "Independent"
     country: "TJ"
 repository-code: "https://github.com/Khayom1/Veyrost"
-url: "https://khayom1.github.io/Veyrost/"
-abstract: "VEYROST is a personal AI system and experimental technology project created by Khayom Abdurahmonov in Tajikistan. The project explores personal artificial intelligence, local language models, automation, software development, and mobile computing."
+url: "https://veyrost.com/"
+abstract: "VEYROST is an independent software studio founded by Khayom Abdurahmonov in Tajikistan. It builds websites, small apps, bots, scripts and automations, and develops working MVPs for larger projects."
 keywords:
   - artificial intelligence
-  - personal AI
-  - local AI
-  - language models
+  - websites
+  - application development
+  - minimum viable products
   - automation
   - software development
   - mobile computing

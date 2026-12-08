@@ -14,7 +14,7 @@ from pathlib import Path
 
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
 DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
-SITE_URL = "https://veyrost.is-a.dev"
+SITE_URL = "https://veyrost.com"
 SITE_PATH = os.path.expanduser("~/Veyrost")
 QUALITY_THRESHOLD = 80
 MAX_RETRIES = 5
@@ -299,7 +299,7 @@ def make_html(lang, post, banner_name, date_str, other_slug):
 <title>{title} — VEYROST Lab</title>
 <meta name="description" content="{excerpt}">
 <meta name="robots" content="index, follow">
-<link rel="canonical" href="{SITE_URL}/posts/{post['slug']}-{lang}.html">
+<link rel="canonical" href="{SITE_URL}/posts/{post['slug']}-{lang}">
 <style>
   body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 780px; margin: 0 auto; padding: 24px; line-height: 1.7; color: #1a1a2e; background: #fafafa; }}
   h1 {{ font-size: 2.1rem; line-height: 1.25; margin: 24px 0 8px; color: #0f172a; }}
@@ -342,7 +342,7 @@ def update_sitemap(new_posts):
     )
     new_entries = ""
     for slug, lang in new_posts:
-        location = f"{SITE_URL}/posts/{slug}-{lang}.html"
+        location = f"{SITE_URL}/posts/{slug}-{lang}"
         if location in existing_locations:
             continue
         existing_locations.add(location)

@@ -1,7 +1,7 @@
 # VEYROST Defect Register
 
 Repository: https://github.com/Khayom1/Veyrost  
-Production site: https://veyrost.is-a.dev/  
+Production site: https://veyrost.com/  
 Branch under test: `main`  
 Initial audit baseline: `5df7f79b8ba461e43e5f7bb83d07110befb8b3ce`  
 Created by: VEYROST Bug Hunter — run 1  
