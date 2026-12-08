@@ -125,7 +125,12 @@ try {
     assert.match(destination ?? "", /\/orders#order-form/);
 
     const briefPath = help.replace("/help", "/brief");
-    await open(briefPath);
+    await open(services);
+    const serviceBriefLink = page.locator("#service-brief-link");
+    assert.equal(await serviceBriefLink.getAttribute("href"), briefPath);
+    assert.ok(await page.locator("#service-brief-note").isVisible());
+    await serviceBriefLink.click();
+    await page.waitForURL(origin + briefPath);
     await page.locator("#brief-form").waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), htmlLang);
     const initialHint = await page.locator("#brief-service-hint").textContent();
