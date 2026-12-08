@@ -10,7 +10,7 @@ const spatial = fs.readFileSync("spatial.html", "utf8");
 test("homepage prioritizes customer services instead of promoting experimental simulations", () => {
   assert.doesNotMatch(home, /feature-service-simulation|INTERACTIVE EXPERIENCES/);
   assert.doesNotMatch(home, /href="(?:3d\/|spatial\.html)"/);
-  assert.match(home, /data-service-guide href="services\.html"/);
+  assert.match(home, /data-service-guide href="\/services"/);
   assert.match(home, /href="orders\.html#order-form" id="home-order-cta"/);
 });
 
