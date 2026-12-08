@@ -10,7 +10,7 @@ function expect(actual: unknown, expected: unknown) {
 
 Deno.test("range request sends only five hash characters and ignores matching zero padding", async () => {
   let calls = 0;
-  const fetchImpl: typeof fetch = async (url, init) => {
+  const fetchImpl = async (url: string, init?: RequestInit) => {
     calls++;
     expect(String(url), "https://api.pwnedpasswords.com/range/" + hex.slice(0, 5));
     expect(init?.method, "GET");
@@ -31,7 +31,7 @@ Deno.test("lookup blocks known matches, validates the entire bounded response, a
   expect(await run(suffix + ":3"), "compromised");
   expect(await run(other + ":1"), "clear");
   for (const body of ["", suffix + ":3\nmalformed", suffix + ":2\n" + suffix + ":0",
-    suffix + ":00", suffix + ":-1", suffix + ":9007199254740992", "X".repeat(131073)]) {
+    suffix + ":00", suffix + ":-1", suffix + ":9007199254740992", "X".repeat(530000)]) {
     expect(await run(body), "unavailable");
   }
   expect(await run(other + ":1", { status: 429 }), "unavailable");

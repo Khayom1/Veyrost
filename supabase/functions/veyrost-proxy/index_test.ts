@@ -15,7 +15,7 @@ Deno.test("DeepSeek secret is injected by server",async()=>{let init:RequestInit
 Deno.test("proxy keeps the upstream timeout active while a streamed response body is pending",async()=>{
   let signal:AbortSignal|undefined;
   const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),upstreamTimeoutMs:15,fetchImpl:async(_url,init)=>{
-    signal=init?.signal as AbortSignal;
+    signal=(init as RequestInit | undefined)?.signal as AbortSignal;
     const body=new ReadableStream<Uint8Array>({start(controller){signal?.addEventListener("abort",()=>controller.error(new Error("upstream aborted")),{once:true});}});
     return new Response(body,{headers:{"content-type":"text/event-stream"}});
   }});
@@ -25,13 +25,16 @@ Deno.test("proxy keeps the upstream timeout active while a streamed response bod
   const pending=reader.read().then(()=>"resolved",()=>"rejected");
   await new Promise(resolve=>setTimeout(resolve,40));
   assertEquals(signal?.aborted,true);
-  const outcome=await Promise.race([pending,new Promise(resolve=>setTimeout(()=>resolve("still_pending"),40))]);
-  assertEquals(outcome,"rejected");
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const outcome=await Promise.race([pending,new Promise(resolve=>{timeout=setTimeout(()=>resolve("still_pending"),40);})]);
+    assertEquals(outcome,"rejected");
+  } finally { clearTimeout(timeout); }
 });
 Deno.test("proxy aborts and cancels the upstream stream when the client disconnects",async()=>{
   let signal:AbortSignal|undefined,upstreamCancelled=false;
   const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),upstreamTimeoutMs:5_000,fetchImpl:async(_url,init)=>{
-    signal=init?.signal as AbortSignal;
+    signal=(init as RequestInit | undefined)?.signal as AbortSignal;
     const body=new ReadableStream<Uint8Array>({cancel(){upstreamCancelled=true;}});
     return new Response(body,{headers:{"content-type":"text/event-stream"}});
   }});
@@ -42,7 +45,7 @@ Deno.test("proxy aborts and cancels the upstream stream when the client disconne
 });
 Deno.test("GitHub proxy permits public repository reads without forwarding a shared token",async()=>{
   let seenUrl="",seenHeaders:Headers|undefined;
-  const h=createProxyHandler({env:env({GITHUB_TOKEN:"legacy-server-token"}),fetchImpl:async(u,i)=>{seenUrl=String(u);seenHeaders=new Headers(i?.headers);return Response.json({public:true});}});
+  const h=createProxyHandler({env:env({GITHUB_TOKEN:"legacy-server-token"}),fetchImpl:async(u,i)=>{seenUrl=String(u);seenHeaders=new Headers((i as RequestInit | undefined)?.headers);return Response.json({public:true});}});
   const r=await h(req({target:"https://api.github.com/repos/octocat/Hello-World/contents/README.md",method:"GET"}));
   assertEquals(r.status,200);
   assertEquals(await r.json(),{public:true});

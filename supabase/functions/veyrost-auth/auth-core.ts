@@ -3,7 +3,7 @@ import { createWindowLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 import { checkPwnedPassword } from "../_shared/pwned-passwords.ts";
 type Env = { get(name:string):string|undefined };
-type Options = { env:Env; fetchImpl?:typeof fetch; now?:()=>number };
+type Options = { env:Env; fetchImpl?:(url:string,init?:RequestInit)=>Promise<Response>; now?:()=>number };
 function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});}
 function publicKey(env:Env):string{
   const direct=env.get("SUPABASE_PUBLISHABLE_KEY")||env.get("VEYROST_SUPABASE_PUBLISHABLE_KEY");if(direct)return direct;

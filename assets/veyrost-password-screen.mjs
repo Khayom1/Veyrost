@@ -1,6 +1,6 @@
 // Check only a password the user is about to set. No persistence or telemetry.
 const rangeOrigin = "https://api.pwnedpasswords.com/range/";
-const maxBytes = 64 * 1024;
+const maxBytes = 512 * 1024;
 const unavailable = "passwordCheckUnavailable";
 
 async function boundedRange(response, signal) {

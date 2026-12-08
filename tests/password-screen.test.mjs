@@ -30,6 +30,10 @@ test("distinguishes absent, padding-only and positive matches",async()=>{
     assert.equal(await screenNewPassword(password,{request:async()=>plain(body)}),want);
   }
 });
+test("accepts a large, well-formed padded provider range",async()=>{
+  const body=Array.from({length:2600},(_,i)=>i.toString(16).toUpperCase().padStart(35,"0")+":0").join("\r\n");
+  assert.equal(await screenNewPassword(password,{request:async()=>plain(body)}),"");
+});
 test("rejects upstream errors, bad type and malformed, duplicated or oversized ranges",async()=>{
   const requests=[
     async()=>plain(other+":1",{status:429}),
@@ -38,7 +42,7 @@ test("rejects upstream errors, bad type and malformed, duplicated or oversized r
     async()=>plain(""),
     async()=>plain(suffix+":1\ninvalid"),
     async()=>plain(other+":0\n"+other+":1"),
-    async()=>plain(other+":0\n"+"x".repeat(70000)),
+    async()=>plain(other+":0\n"+"x".repeat(530000)),
     async()=>{throw Error("synthetic network failure");}
   ];
   for(const request of requests) assert.equal(await screenNewPassword(password,{request}),"passwordCheckUnavailable");

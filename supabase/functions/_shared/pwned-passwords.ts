@@ -3,7 +3,7 @@ import { readBoundedRequestBody } from "./request-body.ts";
 type PasswordVerdict = "clear" | "compromised" | "unavailable";
 type Options = { fetchImpl?: (url: string, init?: RequestInit) => Promise<Response>; timeoutMs?: number };
 const rangeOrigin = "https://api.pwnedpasswords.com/range/";
-const maxRangeBytes = 128 * 1024;
+const maxRangeBytes = 512 * 1024;
 
 /** Pwned Passwords uses SHA-1 only as the range lookup key, not to store passwords. */
 export async function checkPwnedPassword(password: string, options: Options = {}): Promise<PasswordVerdict> {
