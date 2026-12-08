@@ -1,13 +1,13 @@
 # VEYROST — Press kit
 
 ## English
-Khayom Abdurahmonov is a dentistry student, independent software developer and founder of VEYROST in Tajikistan. SHAHRVAND is an Android project for daily habits and personal development.
+Khayom Abdurahmonov founded and directs VEYROST, an independent software studio from Tajikistan. VEYROST develops projects including SHAHRVAND, Bozorcha and AURA. SHAHRVAND is an Android project for daily habits and personal development.
 
 ## Тоҷикӣ
-Абдураҳмонов Хайём донишҷӯи стоматология, таҳиягари мустақили нармафзор ва муассиси VEYROST аз Тоҷикистон мебошад. SHAHRVAND лоиҳаи Android барои одатҳои ҳаррӯза ва рушди шахсӣ аст.
+Хайём Абдураҳмонов муассис ва мудири VEYROST, студияи мустақили нармафзор аз Тоҷикистон аст. SHAHRVAND, Bozorcha ва AURA аз ҷумлаи лоиҳаҳои студияанд. SHAHRVAND лоиҳаи Android барои одатҳои ҳаррӯза ва рушди шахсӣ аст.
 
 ## Русский
-Хайём Абдурахмонов — студент стоматологии, независимый разработчик и основатель VEYROST из Таджикистана. SHAHRVAND — Android-проект для ежедневных привычек и личного развития.
+Хайём Абдурахмонов основал и возглавляет VEYROST, независимую студию разработки ПО из Таджикистана. SHAHRVAND, Bozorcha и AURA — проекты студии. SHAHRVAND — Android-проект для ежедневных привычек и личного развития.
 
 ## Sources
 - SHAHRVAND: https://github.com/Khayom1/SHAHRVAND
