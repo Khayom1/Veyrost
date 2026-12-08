@@ -56,6 +56,7 @@ export const portalAssets = Object.freeze([
   "posts/banner-devils-advocate-prompt-ai-self-critique.jpg",
   "posts/banner-three-phase-verification-prompt.jpg",
   "press-kit.md",
+  "llms.txt",
   "robots.txt",
   "sitemap.xml",
 ]);
