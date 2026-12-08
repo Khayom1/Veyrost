@@ -3,11 +3,11 @@ export type BoundedBodyResult =
   | { ok: false; reason: "too_large" | "invalid_body" };
 
 /**
- * Reads an untrusted request body without buffering more than maxBytes.
+ * Reads an untrusted HTTP message body without buffering more than maxBytes.
  * Content-Length is only an early-rejection hint; the stream byte count is authoritative.
  */
 export async function readBoundedRequestBody(
-  request: Request,
+  request: Pick<Request, "body" | "headers">,
   maxBytes: number,
 ): Promise<BoundedBodyResult> {
   const limit = Number.isSafeInteger(maxBytes) && maxBytes >= 0 ? maxBytes : 0;

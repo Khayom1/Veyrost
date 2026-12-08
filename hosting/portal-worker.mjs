@@ -46,7 +46,7 @@ export default {
       result.set("Permissions-Policy", sensitivePermissions);
       if (request.method === "GET") {
         const html = await asset.text();
-        result.set("Content-Security-Policy", await documentPolicy(html));
+        result.set("Content-Security-Policy", await documentPolicy(html, path));
         for (const name of ["content-length","content-encoding","etag","last-modified"]) result.delete(name);
         body = html;
       }

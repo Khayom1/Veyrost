@@ -1,0 +1,69 @@
+// Check only a password the user is about to set. No persistence or telemetry.
+const rangeOrigin = "https://api.pwnedpasswords.com/range/";
+const maxBytes = 64 * 1024;
+const unavailable = "passwordCheckUnavailable";
+
+async function boundedRange(response, signal) {
+  if (response?.status !== 200 || !/^text\/plain(?:\s*;|$)/i.test(response.headers.get("content-type") || "") || !response.body) return null;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let bytes = 0, result = "", finished = false;
+  try {
+    while (!signal.aborted) {
+      const {value, done} = await reader.read();
+      if (done) {
+        finished = true;
+        return result + decoder.decode();
+      }
+      bytes += value.byteLength;
+      if (bytes > maxBytes) return null;
+      result += decoder.decode(value, {stream:true});
+    }
+    return null;
+  } finally {
+    if (!finished) void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+function interpretRange(body, suffix) {
+  if (!body) return unavailable;
+  const rows = body.replace(/\r?\n$/, "").split(/\r?\n/);
+  const seen = new Set();
+  let found = false;
+  for (const row of rows) {
+    const record = /^([A-F0-9]{35}):(0|[1-9][0-9]{0,14})$/.exec(row);
+    if (!record || seen.has(record[1])) return unavailable;
+    seen.add(record[1]);
+    if (record[1] === suffix && record[2] !== "0") found = true;
+  }
+  return found ? "passwordCompromised" : "";
+}
+
+// SHA-1 here is only the Pwned Passwords lookup format, never password storage.
+export async function screenNewPassword(password, { request = globalThis.fetch, timeoutMs = 3500 } = {}) {
+  if (typeof password !== "string" || !password) return unavailable;
+  const deadline = new AbortController();
+  let timer;
+  try {
+    const operation = async () => {
+      const digest = await globalThis.crypto.subtle.digest("SHA-1", new TextEncoder().encode(password));
+      const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("").toUpperCase();
+      if (deadline.signal.aborted) return unavailable;
+      const response = await request(rangeOrigin + hash.slice(0,5), {
+        method:"GET", headers:{"Add-Padding":"true"}, cache:"no-store", credentials:"omit",
+        redirect:"error", referrerPolicy:"no-referrer", signal:deadline.signal
+      });
+      return interpretRange(await boundedRange(response, deadline.signal), hash.slice(5));
+    };
+    const stopped = new Promise(resolve => {
+      timer = setTimeout(() => { deadline.abort(); resolve(unavailable); }, timeoutMs);
+    });
+    return await Promise.race([operation(), stopped]);
+  } catch {
+    return unavailable;
+  } finally {
+    clearTimeout(timer);
+    deadline.abort();
+  }
+}
