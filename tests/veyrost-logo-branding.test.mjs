@@ -22,7 +22,8 @@ test("all public HTML routes use the canonical self-contained SVG favicon and ke
   const routes = htmlFiles.filter(path => path !== "googlecd88ff81f0b6c527.html");
   for (const path of routes) {
     const html = await read(path);
-    const prefix = "../".repeat(path.split("/").length-1)+"assets/";
+    // The 404 document is served at arbitrary URL depths.
+    const prefix = path === "404.html" ? "/assets/" : "../".repeat(path.split("/").length - 1) + "assets/";
     assert.ok(html.includes(`rel="icon" type="image/png" sizes="256x256" href="${prefix}veyrost-emblem.png"`), path + " favicon");
     assert.ok(html.includes(`rel="apple-touch-icon" href="${prefix}veyrost-emblem.png"`), path + " touch icon");
     assert.ok(html.includes(`rel="icon" type="image/svg+xml" sizes="any" href="${prefix}veyrost-emblem.svg"`), path + " SVG favicon");
