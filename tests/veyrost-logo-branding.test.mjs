@@ -10,7 +10,7 @@ const htmlFiles = [];
 async function walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) await walk(full);
+    if (entry.isDirectory() && entry.name !== "node_modules" && entry.name !== ".git") await walk(full);
     else if (entry.isFile() && entry.name.endsWith(".html")) {
       htmlFiles.push(relative(root, full).split(sep).join("/"));
     }

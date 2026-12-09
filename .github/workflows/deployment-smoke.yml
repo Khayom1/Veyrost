@@ -29,7 +29,10 @@ jobs:
           node-version: 22
 
       - name: Test deployment verifier
-        run: node --test tests/deployment-smoke.test.mjs
+        run: node --test tests/deployment-smoke.test.mjs tests/studio-production-smoke.test.mjs
 
       - name: Verify canonical production domain
         run: node scripts/new-domain-smoke.mjs
+
+      - name: Verify standalone Studio production
+        run: node scripts/studio-production-smoke.mjs
