@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validPath,initialWorkspace,normalizeWorkspace,MAX_FILES,MAX_SOURCE} from '../assets/studio-lab.mjs';
+import {validPath,initialWorkspace,normalizeWorkspace,parseBackup,MAX_FILES,MAX_SOURCE} from '../assets/studio-lab.mjs';
 
 test('accepts ordinary relative paths',()=> {
   for(const path of ['index.html','src/app.js','assets/style.css','.gitignore']) assert.equal(validPath(path),true);
@@ -16,4 +16,10 @@ test('restores valid files and selects a safe existing file',()=>{
 test('invalid storage falls back to starter workspace',()=>{
   const f={path:'index.html',source:'x'};
   for(const value of [null,{name:'x',files:[f,f]},{name:'x',files:[{path:'../x',source:''}]},{name:'x',files:[{path:'x',source:'a'.repeat(MAX_SOURCE+1)}]},{name:'x',files:Array.from({length:MAX_FILES+1},(_,i)=>({path:String(i),source:''}))}]) assert.deepEqual(normalizeWorkspace(value),initialWorkspace());
+});
+
+test('backup restores exact valid source and rejects invalid input without resetting current state',()=>{
+ const source={name:'Restored',active:'src/a.js',files:[{path:'src/a.js',source:'hello\\nworld'}]};
+ assert.deepEqual(parseBackup(JSON.stringify(source)),source);
+ for(const text of ['{','null','{}',JSON.stringify({...source,files:[{path:'../x',source:''}]}),JSON.stringify({...source,files:[source.files[0],source.files[0]]})])assert.equal(parseBackup(text),null);
 });
