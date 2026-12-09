@@ -220,3 +220,12 @@ test("live customer projects require independent hosting attestation and never r
  const reports=readFileSync(resolve(root,"reports.html"),"utf8");
  assert.match(reports,/safeHostedUrl\(r\.external_url\)/);
 });
+
+
+test("latest official update is safely visible before opening the order history", async () => {
+  const html=readFileSync(new URL("../orders.html",import.meta.url),"utf8");
+  assert.match(html,/related\.filter\(e=>e\.event_type!=="submitted"&&e\.message\?\.trim\(\)\)\.reverse\(\)/);
+  assert.match(html,/order-latest-update">'\+esc\(updateMessage\(updates\[0\]\)\)/);
+  assert.match(html,/class="customer-updates"><summary><strong>'\+esc\(copy\.updates\)\+'<\/strong>'\+latest/);
+  assert.match(html,/customer-updates\[open\] \.order-latest-update\{display:none\}/);
+});

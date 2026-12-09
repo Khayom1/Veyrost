@@ -15,6 +15,8 @@ export default {
     const path = url.pathname;
     const headers = new Headers({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'", "Referrer-Policy": privatePage.test(path) ? "no-referrer" : "strict-origin-when-cross-origin" });
     if (preview || privatePage.test(path)) headers.set("X-Robots-Tag", "noindex, nofollow");
+    // Keep old image links working, but retire that exact cached image from Search.
+    if (path === "/assets/veyrost-emblem.png" && !preview) headers.set("X-Robots-Tag", "noindex");
     if (privatePage.test(path)) headers.set("Cache-Control", "private, no-store");
     // Older emails and OAuth clients may carry credentials in a fragment, invisible at the edge.
     const callback = path === "/account.html";

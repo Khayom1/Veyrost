@@ -1,6 +1,6 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, small apps, Telegram bots, scripts and workflow automation. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository is the source code for the studio’s website and client portal, not a standalone personal AI assistant.
+**[VEYROST](https://veyrost.com/) is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, small apps, Telegram bots, scripts and workflow automation. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository is the source code for the studio’s website and client portal, not a standalone personal AI assistant.
 
 ## Official company updates
 
@@ -8,7 +8,7 @@
 
 ## Customer orders and project requests
 
-**[Place an order / start a project](https://veyrost.com/orders)** — submit a project brief, create an account, track review status and receive updates. Scope, price and delivery terms are agreed after review; submission is not automatic acceptance. The [official service FAQ](https://veyrost.com/services#ordering-faq) explains what you can order and why submitting a brief is not the same as posting a command to an AI assistant.
+**[Place an order / start a project](https://veyrost.com/orders)** — submit a project brief, create an account, track review status and receive updates. Scope and delivery terms are agreed after review; submission is not automatic acceptance. The [official service FAQ](https://veyrost.com/services#ordering-faq) explains what you can order and why submitting a brief is not the same as posting a command to an AI assistant.
 
 
 <p align="center">
@@ -32,7 +32,7 @@
 
 ## Request open-source help
 
-**VEYROST builds practical open-source tools, websites, automation and software for real problems. Open-source requests are reviewed separately from paid project briefs.**
+**VEYROST builds practical open-source tools, websites, automation and software for real problems. Open-source requests are reviewed separately from other project briefs.**
 
 Have a concrete need? Submit a public request. Selected work is published as open source so everyone benefits.
 
@@ -119,6 +119,8 @@ The 3D simulation and spatial interface remain in the repository for development
 - **SkillGuard:** https://github.com/Khayom1/SkillGuard
 - **VEYROST-DEVKIT:** https://github.com/Khayom1/VEYROST-DEVKIT
 - **Request open-source help:** https://veyrost.com/request-help
+- **Official service information:** https://veyrost.com/services · [Русский](https://veyrost.com/services-ru) · [Тоҷикӣ](https://veyrost.com/services-tg)
+- **Official founder information:** [English](https://veyrost.com/person) · [Русский](https://veyrost.com/person-ru) · [Тоҷикӣ](https://veyrost.com/person-tg)
 - **Founder:** https://github.com/Khayom1
 
 ## Founder

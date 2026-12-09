@@ -11,11 +11,11 @@ The corporate website is now a multi-page engineering portfolio:
 
 AURA is integrated through `assets/veyrost-site.js`. It provides a conventional hand-controlled cursor and an opt-in layout editor for workspace categories and project cards.
 
-**Public experimental route:** `spatial.html` mounts `SpatialWorldController` through `spatial-page.mjs`. The Workspace page links to this route explicitly; it does not replace the normal corporate website. The route connects AURA pinch-start/end, hand movement, hand-loss cancellation, and pause/resume to the spatial controller. Camera permission is requested only after the user activates AURA. This is an experimental browser feature, not an Android-certified release.
+**Local experimental entry point:** `spatial.html` mounts `SpatialWorldController` through `spatial-page.mjs`. This is a repository experiment, not a supported public route. The route connects AURA pinch-start/end, hand movement, hand-loss cancellation, and pause/resume to the spatial controller. Camera permission is requested only after the user activates AURA. This is an experimental browser feature, not an Android-certified release.
 
 ## 3D Service Simulation — standalone and same-scene Spatial Lab repair
 
-The standalone simulation remains available at https://veyrost.is-a.dev/3d/. Spatial Lab now reuses its exact scene factory, asset directory, two rigged robot characters, service vehicle, animation clips, seven-cable choreography and MENU repair interaction. The parent no longer creates an iframe: it mounts the service scene into the existing `SpatialWorldController` scene graph and renders it through the same WebGL renderer and camera. The two original robot characters and protected-control interaction are preserved.
+The standalone simulation remains available in the repository at `3d/index.html`. Spatial Lab now reuses its exact scene factory, asset directory, two rigged robot characters, service vehicle, animation clips, seven-cable choreography and MENU repair interaction. The parent no longer creates an iframe: it mounts the service scene into the existing `SpatialWorldController` scene graph and renders it through the same WebGL renderer and camera. The two original robot characters and protected-control interaction are preserved.
 
 - `3d/src/scene.js` accepts an explicit `assetBaseUrl`, so both routes use the same `/3d/assets/` files without copying models.
 - The existing service vehicle receives a procedural nine-rung roof ladder. The ladder deploys during crew exit and folds before departure; both rigged robots follow a bounded 3D climb, approach and return path.

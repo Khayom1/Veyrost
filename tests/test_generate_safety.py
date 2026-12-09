@@ -88,7 +88,7 @@ class GeneratorSafetyTests(unittest.TestCase):
             (root / "sitemap.xml").write_text(
                 '<?xml version="1.0" encoding="UTF-8"?>\n'
                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                '  <url><loc>https://example.test/posts/sample-en.html</loc></url>\n'
+                '  <url><loc>https://example.test/posts/sample-en</loc></url>\n'
                 '</urlset>',
                 encoding="utf-8"
             )
@@ -97,8 +97,8 @@ class GeneratorSafetyTests(unittest.TestCase):
                     generator.update_sitemap([("sample", "en"), ("sample", "ru"), ("sample", "ru")])
                     generator.update_sitemap([("sample", "en"), ("sample", "ru")])
             content = (root / "sitemap.xml").read_text(encoding="utf-8")
-            self.assertEqual(content.count("<loc>https://example.test/posts/sample-en.html</loc>"), 1)
-            self.assertEqual(content.count("<loc>https://example.test/posts/sample-ru.html</loc>"), 1)
+            self.assertEqual(content.count("<loc>https://example.test/posts/sample-en</loc>"), 1)
+            self.assertEqual(content.count("<loc>https://example.test/posts/sample-ru</loc>"), 1)
 
     def test_safe_slug_rejects_empty_and_normalizes_traversal(self):
         self.assertEqual(generator.safe_slug("../../Hello World"), "hello-world")

@@ -1,6 +1,6 @@
 # VEYROST 3D Service Simulation
 
-**Route:** https://veyrost.is-a.dev/3d/  
+**Source demo:** `3d/index.html` (local development; no supported public demo URL)  
 **Status:** experimental browser simulation  
 **Scope:** a standalone service sequence whose scene factory and assets are also reused by Spatial Lab's in-renderer protected-control repair flow.
 

@@ -3,7 +3,7 @@
 This file is the shared coordination board for **all AI agents, coding assistants, and automations** working anywhere in `Khayom1/Veyrost`.
 
 **Repository:** https://github.com/Khayom1/Veyrost  
-**Website:** https://veyrost.is-a.dev/  
+**Website:** https://veyrost.com/  
 **Implementation branch:** `main`
 
 ## Rules for every AI agent
