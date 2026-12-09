@@ -1,9 +1,9 @@
 // Conservative preflight, not a complete secret scanner. Never return credential values.
 export function credentialFindings(files){
- if(!Array.isArray(files)||files.length>30)return ["INVALID_WORKSPACE"];
+ if(!Array.isArray(files)||files.length>512)return ["INVALID_WORKSPACE"];
  const codes=new Set();
  for(const f of files){
-  if(!f||typeof f.path!=="string"||typeof f.source!=="string"||f.source.length>65536){codes.add("INVALID_FILE");continue}
+  if(!f||typeof f.path!=="string"||typeof f.source!=="string"||f.source.length>1048576){codes.add("INVALID_FILE");continue}
   const parts=f.path.toLowerCase().split("/"),name=parts.at(-1);
   if(parts.includes(".git"))codes.add("RESERVED_GIT_PATH");
   if((name===".env"||name.startsWith(".env."))&&!name.endsWith(".example")&&!name.endsWith(".sample")&&!name.endsWith(".template"))codes.add("CREDENTIAL_FILE");
