@@ -1,6 +1,13 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, small apps, Telegram bots, scripts and workflow automation. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository is the source code for the studio’s website and client portal, not a standalone personal AI assistant.
+**[VEYROST](https://veyrost.com/) is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, small apps, Telegram bots, scripts and workflow automation. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository contains the studio’s website, client portal and browser-based coding workspace.
+
+## VEYROST Studio — browser-based coding workspace
+
+[VEYROST Studio](https://studio.veyrost.com/about) complements development requests with an independent browser-based workspace. Users can create and edit source files from a phone, tablet or computer, choose web, Python or Node.js source templates, search code, run local diagnostics, import supported public GitHub files and export ZIP or JSON. Templates do not execute Python or Node.js. Private cloud storage requires a verified account and MFA and has resource limits. Code execution, hosting, automatic publishing and AI integration are not currently available; personal GitHub authorization is not yet generally available.
+
+- [Public Studio overview](https://studio.veyrost.com/about)
+- [Open the workspace](https://studio.veyrost.com/)
 
 ## Official company updates
 
@@ -56,6 +63,7 @@ The ecosystem begins with software, AI security and developer tooling. Its direc
 
 | Product | Domain | Purpose |
 | --- | --- | --- |
+| [VEYROST Studio](https://studio.veyrost.com/about) | Developer workspace | Browser-based source editing, templates, local diagnostics and export. |
 | [SkillGuard](https://github.com/Khayom1/SkillGuard) | AI security | Local-first static security scanning for AI agent skills and their bundled files. |
 | [VEYROST-DEVKIT](https://github.com/Khayom1/VEYROST-DEVKIT) | Developer tooling | Local-first repository health, quality and selected security checks with explainable reports. |
 | [VEYROST Core](https://veyrost.com/) | Ecosystem | The central identity, product directory and long-term engineering direction. |
