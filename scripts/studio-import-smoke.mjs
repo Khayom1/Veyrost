@@ -30,6 +30,8 @@ try{
   await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');
   await page.locator('#language').selectOption('en');
   await page.locator('#open-editor').click();
+  assert.equal(await page.locator('#import-options').getAttribute('open'),null);
+  await page.locator('#import-options summary').click();
   await page.locator('#import-mode').selectOption('new');
   page.once('dialog',dialog=>dialog.accept());
   const initial=[{path:'index.html',source:'<h1>Imported</h1>'},{path:'src/a.txt',source:'Салом'}];
@@ -128,6 +130,15 @@ try{
   await selectFile('README.md');assert.equal(await page.locator('#source').inputValue(),'version one');
   await page.locator('#language').selectOption('ru');assert.equal(await page.locator('label[for="import-folder"]').textContent(),'Импорт папки');
   await page.locator('#language').selectOption('tg');assert.equal(await page.locator('label[for="import-folder"]').textContent(),'Воридоти ҷузвдон');
+  assert.deepEqual(errors,[]);
+  if(viewport.width<=850){await page.locator('.workspace-tabs [data-jump=integrations]').click()}else{await page.locator('nav [data-page=integrations]').click()}
+  await page.locator('#integration-filter').fill('github');
+  assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
+  await page.locator('#integration-filter').fill('no-such-service');
+  assert.equal(await page.locator('#integration-empty').isVisible(),true);
+  await page.locator('#integration-filter').fill('');
+  assert.equal(await page.locator('#integration-catalog article:visible').count(),4);
+  assert.equal(await page.locator('#integration-empty').isVisible(),false);
   assert.deepEqual(errors,[]);
   await context.close();
   console.log('PASS Studio project import',viewport);
