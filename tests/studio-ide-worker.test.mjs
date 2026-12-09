@@ -17,7 +17,7 @@ test('IDE routes, navigation and security policy',async()=>{
 });
 test('unconfigured GitHub stays unavailable and no public repository can be configured',async()=>{
  assert.deepEqual(await (await worker.fetch(req('/api/capabilities'),{})).json(),{cloud:true,git:false});
- const bad={STUDIO_GITHUB_APP_ID:'1',STUDIO_GITHUB_INSTALLATION_ID:'2',STUDIO_GITHUB_REPO_ID:'3',STUDIO_GITHUB_PRIVATE_KEY:'placeholder',STUDIO_GITHUB_REPO:'Khayom1/Veyrost'};
+ const bad={STUDIO_GITHUB_APP_ID:'1',STUDIO_GITHUB_INSTALLATION_ID:'2',STUDIO_GITHUB_REPO_ID:'3',STUDIO_GITHUB_PKCS8_BASE64:'placeholder',STUDIO_GITHUB_REPO:'Khayom1/Veyrost'};
  assert.equal((await (await worker.fetch(req('/api/capabilities'),bad)).json()).git,false);
  assert.equal((await worker.fetch(req('/api/git/commit',{method:'POST'}),bad)).status,503);
  const configured={...bad,STUDIO_GITHUB_REPO:'Khayom1/PrivateStudio'};
@@ -29,5 +29,5 @@ test('client assets and login controls are not exposed as server-side credential
  assert.match(js,/signInWithPassword/);
  assert.match(js,/challengeAndVerify/);
  assert.match(js,/studio_projects/);
- assert.doesNotMatch(js,/STUDIO_GITHUB_PRIVATE_KEY|STUDIO_GITHUB_INSTALLATION_ID|service_role/);
+ assert.doesNotMatch(js,/STUDIO_GITHUB_PKCS8_BASE64|STUDIO_GITHUB_INSTALLATION_ID|service_role/);
 });
