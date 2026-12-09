@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>https://veyrost.com/</loc></url>
   <url><loc>https://veyrost.com/projects</loc></url>
-  <url><loc>https://veyrost.com/company</loc></url>
+  <url><loc>https://veyrost.com/company</loc><lastmod>2026-12-08</lastmod></url>
     <url>
     <loc>https://veyrost.com/research</loc>
     <lastmod>2026-12-02</lastmod>
@@ -150,12 +150,12 @@
   <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/services"/>
   </url>
   <url><loc>https://veyrost.com/press</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.com/portfolio</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/portfolio</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://veyrost.com/projects/shahrvand</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://veyrost.com/projects/bozorcha</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.com/projects/aura</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.com/projects/skillguard</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://veyrost.com/projects/veyrost-devkit</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://veyrost.com/projects/aura</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://veyrost.com/projects/skillguard</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://veyrost.com/projects/veyrost-devkit</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://veyrost.com/privacy</loc></url>
   <url><loc>https://veyrost.com/terms</loc></url>
   <url><loc>https://veyrost.com/reports</loc></url>
