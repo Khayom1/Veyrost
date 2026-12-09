@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ORIGIN = "https://veyrost.com";
-const AVATAR = "https://veyrost.com/assets/veyrost-emblem.png";
+const AVATAR = "https://veyrost.com/assets/veyrost-logo.png";
 const PROFILES = ["person.html", "person-ru.html", "person-tg.html"];
 const LANGUAGES = { "person.html": "en", "person-ru.html": "ru", "person-tg.html": "tg" };
 
@@ -47,7 +47,7 @@ test("profile image uses the canonical SVG and social preview uses the compatibl
     const html = read(file);
     const imageTag = html.match(/<div class="profile-image">[\s\S]*?<img\b[^>]*>/i);
     assert.ok(imageTag, file + " must include a profile image");
-    assert.ok(imageTag[0].includes('src="' + AVATAR.replace(/\.png$/, ".svg") + '"'), file + " profile image source");
+    assert.ok(imageTag[0].includes('src="' + (ORIGIN + "/assets/veyrost-emblem.svg") + '"'), file + " profile image source");
     assert.ok(html.includes('property="og:image"'), file + " Open Graph image");
     assert.ok(html.includes('content="' + AVATAR + '"'), file + " social image URL");
     assert.ok(!html.includes("khayom-abdurahmonov.jpg"), file + " must not reference the missing portrait file");
