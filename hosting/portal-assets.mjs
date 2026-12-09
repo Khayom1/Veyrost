@@ -4,6 +4,7 @@ import { pageFiles } from "./portal-routes.mjs";
 export const portalAssets = Object.freeze([
   ...pageFiles,
   "404.html",
+  "BingSiteAuth.xml",
   "assets/article-language.css",
   "assets/article-language.mjs",
   "assets/dashboard.mjs",
