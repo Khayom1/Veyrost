@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validPath,initialWorkspace,normalizeWorkspace,parseBackup,MAX_FILES,MAX_SOURCE} from '../assets/studio-lab.mjs';
+import {validPath,initialWorkspace,normalizeWorkspace,parseBackup,translateStudio,MAX_FILES,MAX_SOURCE} from '../assets/studio-lab.mjs';
 
 test('accepts ordinary relative paths',()=> {
   for(const path of ['index.html','src/app.js','assets/style.css','.gitignore']) assert.equal(validPath(path),true);
@@ -22,4 +22,12 @@ test('backup restores exact valid source and rejects invalid input without reset
  const source={name:'Restored',active:'src/a.js',files:[{path:'src/a.js',source:'hello\\nworld'}]};
  assert.deepEqual(parseBackup(JSON.stringify(source)),source);
  for(const text of ['{','null','{}',JSON.stringify({...source,files:[{path:'../x',source:''}]}),JSON.stringify({...source,files:[source.files[0],source.files[0]]})])assert.equal(parseBackup(text),null);
+});
+
+test('Studio localizes editor controls and interpolates paths without changing source text',()=>{
+ assert.equal(translateStudio('Files','tg'),'Файлҳо');
+ assert.equal(translateStudio('Files','ru'),'Файлы');
+ assert.equal(translateStudio('Files','en'),'Files');
+ assert.equal(translateStudio('Delete {path} from this tab?','tg','src/app.js'),'Файл src/app.js аз ин варақа ҳазф шавад?');
+ assert.equal(translateStudio('Unknown','tg'),'Unknown');
 });
