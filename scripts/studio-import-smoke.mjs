@@ -38,6 +38,8 @@ try{
   await page.locator('#open-editor').click();
   assert.equal(await page.locator('#file-options').getAttribute('open'),null);await page.locator('#file-options summary').click();assert.equal(await page.locator('#rename-file').isVisible(),true);await page.locator('#file-options summary').click();
   assert.equal(await page.locator('#save-sync').isVisible(),false);
+  assert.equal(await page.locator('#save-cloud').isVisible(),false);
+  assert.equal(await page.locator('#editor-device-save').isVisible(),true);
   assert.equal(await page.locator('.editor-options').getAttribute('open'),null);
   await page.locator('.editor-options summary').click();
   assert.equal(await page.locator('#font-size').isVisible(),true);
@@ -151,7 +153,11 @@ try{
   await page.locator('#integration-filter').fill('');
   assert.equal(await page.locator('#integration-catalog article:visible').count(),4);
   assert.equal(await page.locator('#integration-empty').isVisible(),false);
-  await page.locator('#integration-filter').fill('data storage');
+  await page.locator('#integration-category').selectOption('ai');
+  assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
+  assert.equal(await page.locator('#integration-catalog article:visible h2').textContent(),'AI / MCP');
+  await page.locator('#integration-filter').fill('github');assert.equal(await page.locator('#integration-empty').isVisible(),true);
+  await page.locator('#integration-category').selectOption('all');await page.locator('#integration-filter').fill('data storage');
   assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
   await page.locator('#integration-filter').fill('');
   await page.locator('#language').selectOption('tg');
