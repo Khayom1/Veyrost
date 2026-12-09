@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../studio/ide-worker.mjs';
+const js=await (await worker.fetch(new Request('https://studio.veyrost.com/studio.js'),{})).text();
+const source=js.slice(js.indexOf('async function readStudioZip('),js.indexOf('let archiveBusy=false;'));
+const {readStudioZip,inflateStudioZip,zipPathsConflict}=new Function(source+';return {readStudioZip,inflateStudioZip,zipPathsConflict}')();
+const zipSource=js.slice(js.indexOf('function zipProject(files)'),js.indexOf('function exportZip()'));
+const zip=new Function(zipSource+';return zipProject')();
+const limits={archive:100000,total:10000,file:1000,files:10};
+const make=async(files=[{path:'src/a.txt',source:'Салом'}])=>new Uint8Array(await zip(files).arrayBuffer());
+const read=async(files)=>readStudioZip(await make(files),limits,inflateStudioZip);
+test('round trip real Studio ZIP exporter, multiple files and Unicode',async()=>{const files=[{path:'src/a.txt',source:'Салом'},{path:'README.md',source:'hello'}];assert.deepEqual(await read(files),files);});
+test('reject traversal, absolute, reserved, duplicate and binary paths',async()=>{for(const path of ['../x','a/.git/config','.env','a/.ENV.local','/absolute','a\\b'])await assert.rejects(read([{path,source:'x'}]));await assert.rejects(read([{path:'x',source:'a\0b'}]));await assert.rejects(read([{path:'a',source:''},{path:'A',source:''}]));await assert.rejects(read([{path:'a',source:''},{path:'a/b',source:''}]));});
+test('reject CRC corruption, truncated archives and size limits',async()=>{const bad=await make();bad[39]^=1;await assert.rejects(readStudioZip(bad,limits,inflateStudioZip));await assert.rejects(readStudioZip((await make()).slice(0,-1),limits,inflateStudioZip));await assert.rejects(readStudioZip(await make(),{...limits,file:2},inflateStudioZip));});
+test('reject encryption, unsupported methods and symlinks',async()=>{for(const mutate of [v=>v.setUint16(6,1,true),v=>v.setUint16(8,99,true),v=>v.setUint32(v.getUint32(v.byteLength-6,true)+38,0xa0000000,true)]){const a=await make();mutate(new DataView(a.buffer));await assert.rejects(readStudioZip(a,limits,inflateStudioZip));}});
+test('detect existing case-insensitive and ancestor conflicts',()=>{assert.equal(zipPathsConflict([{path:'src/a'}],[{path:'SRC/A'}]),true);assert.equal(zipPathsConflict([{path:'src'}],[{path:'src/a'}]),true);assert.equal(zipPathsConflict([{path:'src/a'}],[{path:'src'}]),true);assert.equal(zipPathsConflict([{path:'src/a'}],[{path:'src/b'}]),false);});
+test('UI import checks epochs, confirmation, credential preflight and capacity',async()=>{const html=await (await worker.fetch(new Request('https://studio.veyrost.com/'),{})).text();assert.ok(html.includes('id="import-zip"'));assert.ok(js.includes('if(zipPathsConflict(state.files,added))'));assert.ok(js.includes('if(!importFits(added)||credentialFindings(added).length)'));assert.ok(js.includes('epoch!==authEpoch||version!==editVersion'));assert.ok(js.includes('if(!confirm(tr("zipConfirm")'));});
