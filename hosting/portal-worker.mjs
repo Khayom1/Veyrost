@@ -44,6 +44,10 @@ export default {
     const asset = await env.ASSETS.fetch(new Request(url, request));
     let body = asset.body;
     const result = new Headers(asset.headers);
+    // Keep multilingual plain-text public media material readable in browsers.
+    if (path === "/press-kit.md" && asset.status === 200) {
+      result.set("Content-Type", "text/plain; charset=utf-8");
+    }
     if (protectedDocument.test(path) && asset.status === 200 && /text\/html/i.test(result.get("content-type") || "")) {
       result.set("Permissions-Policy", sensitivePermissions);
       if (request.method === "GET") {

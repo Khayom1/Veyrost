@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../hosting/portal-worker.mjs";
+
+const sample = "Тоҷикӣ — Русский — English";
+const env = { ASSETS: { async fetch() { return new Response(sample, { headers: { "Content-Type": "text/plain" } }); } } };
+
+test("public press kit uses UTF-8 for multilingual GET and HEAD", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const response = await worker.fetch(new Request("https://veyrost.com/press-kit.md", { method }), env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Content-Type"), "text/plain; charset=utf-8");
+    assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(await response.text(), method === "GET" ? sample : "");
+  }
+});
+
+test("press-kit charset fix leaves other asset MIME types unchanged", async () => {
+  const response = await worker.fetch(new Request("https://veyrost.com/llms.txt"), env);
+  assert.equal(response.headers.get("Content-Type"), "text/plain");
+});
+
+test("press-kit charset fix preserves preview noindex", async () => {
+  const response = await worker.fetch(new Request("https://preview.example.com/press-kit.md"), env);
+  assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow");
+});

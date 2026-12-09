@@ -1,0 +1,15 @@
+# Studio editor history and project-wide replacement
+
+This candidate extends the integrated Studio import candidate (PR #76). It does not activate a provider, change production bindings or add billing.
+
+## Editor behavior
+- Undo/Redo covers source edits, additions, deletions, renames, accepted imports into the current workspace and resource configuration edits. Selection alone is not an edit.
+- Use the editor buttons on mobile or Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y in the code field. Each accepted edit is a history step.
+- History is temporary, in memory only; it is not a durable version history or a backup. Each stack retains at most 24 entries and 24 MiB estimated snapshot weight; older entries can be evicted. History resets on new/open/restore workspace and authentication transitions. Export or save projects for durable storage.
+- Search and replace remains literal and case-sensitive. The project-wide action counts affected matches/files before confirmation. It validates the complete proposed workspace and aborts rather than applying a partial edit on capacity failure.
+- Undo and redo mark the project modified and require an explicit save for cloud/device persistence. They do not revert external provider state, Git commits or cloud deletions.
+- New/renamed paths must not conflict case-insensitively or be an ancestor/descendant of another file. JSON restore and public GitHub import reject path conflicts and credential preflight findings. Detection is conservative, not a guarantee against secret exposure.
+- Resource edits and file path changes are validated against the existing local workspace capacity before mutation. No local or cloud project quota was increased or reduced.
+
+## Review and release
+Run the full repository tests and Studio browser smoke on the exact PR head. New regression cases cover undo/redo, isolation/reset, bounded retention, literal replacement semantics, capacity failure, cancelled operations and mobile/desktop controls. Existing browser checks remain enabled. The candidate is not a production deployment; do not merge overlapping candidates independently. Review account isolation, existing migrations, provider configuration and production rollback before release.
