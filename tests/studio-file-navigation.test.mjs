@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../studio/ide-worker.mjs';
+const js=await(await worker.fetch(new Request('https://studio.veyrost.com/studio.js'),{})).text();
+const source=js.slice(js.indexOf('function buildFileTree('),js.indexOf('const collapsedFolders='));
+const conflict=js.slice(js.indexOf('function zipPathsConflict('),js.indexOf('function importPath('));
+const {buildFileTree,copyFilePath,lineOffset}=new Function(conflict+source+';return {buildFileTree,copyFilePath,lineOffset}')();
+test('tree groups nested files without mutating source; filtering opens matching paths',()=>{const files=[{path:'src/a.js'},{path:'README.md'},{path:'src/lib/b.js'}];const tree=buildFileTree(files);assert.deepEqual(tree.files,[files[1]]);assert.deepEqual(tree.folders.get('src').files,[files[0]]);assert.deepEqual(tree.folders.get('src').folders.get('lib').files,[files[2]]);assert.equal(buildFileTree(files,'B.JS').folders.get('src').files.length,0);assert.deepEqual(files.map(x=>x.path),['src/a.js','README.md','src/lib/b.js'])});
+test('copy names avoid existing files and case-insensitive or ancestor conflicts',()=>{assert.equal(copyFilePath('src/a.js',[{path:'src/A-copy.js'},{path:'src/a-copy-2.js/x'}]),'src/a-copy-3.js');assert.equal(copyFilePath('README',[]),'README-copy');assert.equal(copyFilePath('a'.repeat(100),[]),null)});
+test('line navigation is exact, including empty and trailing lines',()=>{assert.equal(lineOffset('a\nb\n',1),0);assert.equal(lineOffset('a\nb\n',3),4);assert.equal(lineOffset('a\nb',4),null);assert.equal(lineOffset('x',1.2),null);assert.equal(lineOffset('',1),0)});
+test('focus, duplicate and local editor preferences are wired',()=>{assert.match(js,/function setEditorFocus\(/);assert.match(js,/studio\.editor\.preferences\.v1/);assert.match(js,/editorPrefs\.tab&&e\.key==="Tab"/);assert.match(js,/credentialFindings\(\[\{path,source:f\.source\}\]\)/)});
