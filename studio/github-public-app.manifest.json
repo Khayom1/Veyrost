@@ -1,0 +1,20 @@
+{
+  "name": "VEYROST Studio",
+  "url": "https://studio.veyrost.com",
+  "description": "Browser-based developer workspace for editing source files, managing projects and browsing repositories explicitly authorized through GitHub.",
+  "callback_urls": [
+    "https://studio.veyrost.com/github/callback"
+  ],
+  "setup_url": "https://studio.veyrost.com/github",
+  "setup_on_update": true,
+  "request_oauth_on_install": false,
+  "public": true,
+  "default_permissions": {
+    "contents": "read",
+    "metadata": "read"
+  },
+  "default_events": [],
+  "hook_attributes": {
+    "active": false
+  }
+}
