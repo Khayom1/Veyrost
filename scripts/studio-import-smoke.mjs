@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {mkdtemp, mkdir, writeFile, rm} from 'node:fs/promises';
+import {mkdtemp, mkdir, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import worker from '../studio/ide-worker.mjs';
@@ -96,6 +96,8 @@ try{
   const previous=versions.locator('.project-row').filter({hasText:'Version 1'});
   const downloaded=page.waitForEvent('download');await previous.getByRole('button',{name:'Export JSON',exact:true}).click();
   const exportFile=await downloaded;assert.equal(exportFile.suggestedFilename(),'veyrost-project-v1.json');
+  const exportedPrevious=JSON.parse(await readFile(await exportFile.path(),'utf8'));
+  assert.equal(exportedPrevious.files.find(f=>f.path==='README.md').source,'version one');
   page.once('dialog',dialog=>dialog.accept());await previous.getByRole('button',{name:'Duplicate',exact:true}).click();
   await library.getByText('History smoke copy',{exact:false}).first().waitFor();
   await library.locator('.project-row').filter({hasText:'History smoke'}).filter({hasNotText:'History smoke copy'}).getByRole('button',{name:'Versions',exact:true}).click();
@@ -108,9 +110,22 @@ try{
   page.once('dialog',dialog=>dialog.accept());await versions.getByRole('button',{name:'Clear version history',exact:true}).click();
   await waitText(page,'device-status','Version history cleared');
   await library.locator('.project-row').filter({hasText:'History smoke'}).filter({hasNotText:'History smoke copy'}).getByRole('button',{name:'Versions',exact:true}).click();
+  // IndexedDB lookup and modal rendering are asynchronous: wait for the visible dialog.
+  await versions.waitFor({state:'visible'});
   assert.equal(await versions.locator('.project-row').count(),1);
+  assert.equal(await versions.locator('#device-clear-versions').isDisabled(),true);
+  assert.match(await versions.locator('.project-row').textContent(),/Version 3/);
+  const latestDownload=page.waitForEvent('download');
+  await versions.getByRole('button',{name:'Export JSON',exact:true}).click();
+  const latestFile=await latestDownload;
+  const latestWorkspace=JSON.parse(await readFile(await latestFile.path(),'utf8'));
+  assert.equal(latestWorkspace.files.find(f=>f.path==='README.md').source,'version two');
   await versions.locator('#device-version-close').click();
-  await page.locator('#open-editor').click();
+  await library.locator('.project-row').filter({hasText:'History smoke copy'}).getByRole('button',{name:'Versions',exact:true}).click();
+  await versions.waitFor({state:'visible'});
+  assert.equal(await versions.locator('.project-row').count(),1);
+  page.once('dialog',dialog=>dialog.accept());await versions.getByRole('button',{name:'Open as copy',exact:true}).click();
+  await selectFile('README.md');assert.equal(await page.locator('#source').inputValue(),'version one');
   await page.locator('#language').selectOption('ru');assert.equal(await page.locator('label[for="import-folder"]').textContent(),'Импорт папки');
   await page.locator('#language').selectOption('tg');assert.equal(await page.locator('label[for="import-folder"]').textContent(),'Воридоти ҷузвдон');
   assert.deepEqual(errors,[]);
