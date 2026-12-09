@@ -17,7 +17,7 @@ test('file dialog validates names and rejects stale workspace mutations',()=>{
  assert.match(js,/dialogEpoch!==authEpoch\|\|dialogVersion!==editVersion/);
  assert.match(js,/x\.toLowerCase\(\)==="\.git"/);
  assert.match(js,/state\.files\.some\(x=>x\.path===path\)/);
- assert.match(js,/state\.files\.length>=30/);
+ assert.match(js,/state\.files\.length>=LOCAL_FILES/);
  assert.match(js,/\$\("file-dialog"\)\.showModal\(\)/);
 });
 test('file selection does not mark a saved project modified',()=>{
