@@ -31,7 +31,12 @@ try{
   await page.locator('#language').selectOption('en');
   assert.equal(await page.locator('#new-project-name').getAttribute('aria-label'),'Project name');
   assert.equal(await page.locator('#template').getAttribute('aria-label'),'Project template');
+  assert.equal(await page.locator('#new-project-options').getAttribute('open'),null);
+  await page.locator('#new-project-options summary').click();assert.equal(await page.locator('#new-project-name').isVisible(),true);await page.locator('#new-project-options summary').click();
+  await page.locator('#menu').click();assert.equal(await page.locator('#workspace-main').evaluate(el=>el.inert),true);
+  await page.keyboard.press('Escape');assert.equal(await page.locator('#workspace-main').evaluate(el=>el.inert),false);assert.equal(await page.locator('#menu').evaluate(el=>el===document.activeElement),true);
   await page.locator('#open-editor').click();
+  assert.equal(await page.locator('#file-options').getAttribute('open'),null);await page.locator('#file-options summary').click();assert.equal(await page.locator('#rename-file').isVisible(),true);await page.locator('#file-options summary').click();
   assert.equal(await page.locator('#save-sync').isVisible(),false);
   assert.equal(await page.locator('.editor-options').getAttribute('open'),null);
   await page.locator('.editor-options summary').click();
@@ -92,7 +97,7 @@ try{
   page.once('dialog',dialog=>dialog.accept());await page.locator('#editor-device-save').click();
   await waitText(page,'device-status','Project saved');
   await page.locator('#source').fill('version two');
-  await page.locator('#editor-keep-version').check();await page.locator('#editor-device-save').click();
+  await page.locator('#save-options summary').click();await page.locator('#editor-keep-version').check();await page.locator('#save-options summary').click();await page.locator('#editor-device-save').click();
   await waitText(page,'device-status','Project saved');await page.waitForFunction(()=>!document.getElementById('editor-device-save').disabled);
   await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');
   await page.locator('#language').selectOption('en');
@@ -138,7 +143,7 @@ try{
   await page.locator('#language').selectOption('ru');assert.equal(await page.locator('label[for="import-folder"]').textContent(),'Импорт папки');
   await page.locator('#language').selectOption('tg');assert.equal(await page.locator('label[for="import-folder"]').textContent(),'Воридоти ҷузвдон');
   assert.deepEqual(errors,[]);
-  if(viewport.width<=850){await page.locator('.workspace-tabs [data-jump=integrations]').click()}else{await page.locator('nav [data-page=integrations]').click()}
+  await page.locator('.workspace-tabs [data-jump=integrations]').click();
   await page.locator('#integration-filter').fill('github');
   assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
   await page.locator('#integration-filter').fill('no-such-service');
