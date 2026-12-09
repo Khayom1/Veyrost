@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>https://veyrost.com/</loc></url>
   <url><loc>https://veyrost.com/projects</loc></url>
-  <url><loc>https://veyrost.com/company</loc></url>
+  <url><loc>https://veyrost.com/company</loc><lastmod>2026-12-08</lastmod></url>
     <url>
     <loc>https://veyrost.com/research</loc>
     <lastmod>2026-12-02</lastmod>
