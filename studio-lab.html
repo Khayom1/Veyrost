@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" class="veyrost-auth-pending"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark light">
+<title>Studio Lab · VEYROST</title>
+<link rel="icon" type="image/png" sizes="256x256" href="assets/veyrost-emblem.png">
+<link rel="apple-touch-icon" href="assets/veyrost-emblem.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="assets/veyrost-emblem.svg">
+<link rel="stylesheet" href="/assets/studio-lab.css">
+<script type="module" src="/assets/veyrost-auth-guard.mjs"></script>
+<script type="module" src="/assets/studio-lab.mjs"></script>
+</head><body>
+<header><a href="/studio">VEYROST / Studio</a><span data-studio-copy>Experimental · local only</span><label for="studio-language"><span data-studio-copy>Language</span> <select id="studio-language"><option value="en">EN</option><option value="ru">RU</option><option value="tg">TJ</option></select></label></header>
+<main>
+<h1 data-studio-copy>Studio Lab</h1>
+<p class="notice" data-studio-copy>Draft workspace. Files are stored only in this browser tab for this session. Export before closing. Do not enter passwords, tokens or private customer data. Git, databases, AI and deployment are not connected.</p>
+<div class="toolbar"><label for="project-name" data-studio-copy>Project</label><input id="project-name" maxlength="60" value="My project"><button id="new-project" type="button" data-studio-copy>Reset workspace</button><button id="export" type="button" data-studio-copy>Export JSON</button><label for="import-project" data-studio-copy>Restore JSON</label><input id="import-project" type="file" accept=".json,application/json"></div>
+<div class="workspace">
+<aside><h2 data-studio-copy>Files</h2><form id="add-file"><label for="file-name" data-studio-copy>File path</label><input id="file-name" required maxlength="100" placeholder="src/app.js"><button type="submit" data-studio-copy>Add file</button></form><ul id="files"></ul></aside>
+<section class="editor"><h2 id="active-name">Editor</h2><label for="source" class="sr-only" data-studio-copy>File contents</label><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><div class="toolbar"><button id="download-file" type="button" data-studio-copy>Download file</button><button id="remove" type="button" data-studio-copy>Delete file</button><button id="preview" type="button" data-studio-copy>Preview HTML</button></div></section>
+<section><h2 data-studio-copy>Static preview</h2><p data-studio-copy>Safe HTML subset only. No scripts, links, images, network access or custom CSS.</p><div id="rendered" class="preview" aria-label="Static HTML preview"></div></section>
+</div><p id="status" role="status" aria-live="polite"></p>
+</main>
+</body></html>

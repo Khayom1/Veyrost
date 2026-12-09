@@ -3,13 +3,24 @@
 ## English
 Khayom Abdurahmonov founded and directs VEYROST, an independent software studio from Tajikistan. VEYROST develops projects including SHAHRVAND, Bozorcha and AURA. SHAHRVAND is an Android project for daily habits and personal development.
 
+
+VEYROST Studio is a browser-based source editing workspace with project templates, search, diagnostics, public GitHub file import and export. Code execution, hosting and AI integration are not currently available. Accepted development work is free within agreed scope and available capacity; paid services are planned, not available.
+
 ## Тоҷикӣ
 Хайём Абдураҳмонов муассис ва мудири VEYROST, студияи мустақили нармафзор аз Тоҷикистон аст. SHAHRVAND, Bozorcha ва AURA аз ҷумлаи лоиҳаҳои студияанд. SHAHRVAND лоиҳаи Android барои одатҳои ҳаррӯза ва рушди шахсӣ аст.
+
+
+VEYROST Studio муҳити таҳрири код дар браузер бо қолабҳо, ҷустуҷӯ, ташхис, воридоти файлҳои оммавии GitHub ва содирот аст. Иҷрои код, хостинг ва ҳамгироии AI ҳанӯз дастрас нестанд. Таҳияи дархостҳои қабулшуда дар доираи ҳаҷм ва имкониятҳои мувофиқашуда ройгон аст; хизматрасонии пулакӣ ҳоло дастрас нест.
 
 ## Русский
 Хайём Абдурахмонов основал и возглавляет VEYROST, независимую студию разработки ПО из Таджикистана. SHAHRVAND, Bozorcha и AURA — проекты студии. SHAHRVAND — Android-проект для ежедневных привычек и личного развития.
 
+
+VEYROST Studio — браузерная среда редактирования исходного кода с шаблонами, поиском, диагностикой, импортом публичных файлов GitHub и экспортом. Выполнение кода, хостинг и AI-интеграция пока недоступны. Разработка принятых заявок бесплатна в пределах согласованного объёма и ресурсов; платные услуги пока недоступны.
+
 ## Sources
+- Official website: https://veyrost.com/
+- Studio overview: https://studio.veyrost.com/about
 - SHAHRVAND: https://github.com/Khayom1/SHAHRVAND
 - Bozorcha: https://github.com/Khayom1/bozorcha
 - AURA: https://github.com/Khayom1/Aura
