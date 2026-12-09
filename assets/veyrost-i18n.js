@@ -863,4 +863,6 @@ Object.assign(tj, {"Quick links":"Пайвандҳои зуд","Copy email addre
 ru["Prepare a project brief"]="Подготовить описание проекта";
 tj["Prepare a project brief"]="Омода кардани тавсифи лоиҳа";
 
+Object.assign(ru, { "Studio": "Студия" });
+Object.assign(tj, { "Studio": "Студия" });
 export const dictionaries = { en, ru, tj };
