@@ -898,4 +898,6 @@ Object.assign(tj, {
   "Current availability": "Имкониятҳои ҳозира",
   "Private cloud storage requires account verification and MFA. Code execution, hosting, AI integration and GitHub Marketplace installation are not yet available.": "Барои захираи хусусии абрӣ ҳисоби тасдиқшуда ва MFA зарур аст. Иҷрои код, hosting, ҳамгироии AI ва насб аз GitHub Marketplace ҳоло дастрас нестанд."
 });
+Object.assign(ru, {"VEYROST Studio":"VEYROST Studio"});
+Object.assign(tj, {"VEYROST Studio":"VEYROST Studio"});
 export const dictionaries = { en, ru, tj };
