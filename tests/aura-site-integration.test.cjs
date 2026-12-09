@@ -11,7 +11,9 @@ const projects = new Function(dataSource
   .replace("export const projectGroups =", "const projectGroups =") + "\nreturn projects;")();
 
 test("main page is a corporate multi-page overview, not a single-page overlay", () => {
-  assert.match(html, /<h1[^>]*>Websites, apps and automation<\/h1>/);
+  assert.match(html, /<h1[^>]*>Request software or build your own project<\/h1>/);
+  assert.match(html, /href="https:\/\/studio\.veyrost\.com\/"[^>]*>Open VEYROST Studio<\/a>/);
+  assert.match(html, /href="https:\/\/studio\.veyrost\.com\/about"[^>]*>About VEYROST Studio<\/a>/);
   assert.match(html, /data-service-guide href="services\.html"/);
   for (const page of ["projects.html","studio.html","company.html","research.html","contact.html"]) {
     assert.ok(fs.existsSync(page), `missing page: ${page}`);

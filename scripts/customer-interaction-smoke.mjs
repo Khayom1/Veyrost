@@ -50,9 +50,9 @@ try {
   });
   const errors = [];
   for (const [width, locale, htmlLang, heading, services, help] of [
-    [320, "tj", "tg", "Оғози лоиҳа", "/services-tg", "/help-tg"],
-    [390, "ru", "ru", "Начать проект", "/services-ru", "/help-ru"],
-    [1440, "en", "en", "Start a project", "/services", "/help"]
+    [320, "tj", "tg", "Фармоиши таҳия", "/services-tg", "/help-tg"],
+    [390, "ru", "ru", "Заказать разработку", "/services-ru", "/help-ru"],
+    [1440, "en", "en", "Request development", "/services", "/help"]
   ]) {
     const context = await browser.newContext({viewport: {width, height: 850}, reducedMotion: "reduce"});
     let signedIn = false;
@@ -115,6 +115,10 @@ try {
     assert.equal(await menu.getAttribute("aria-expanded"), "false");
     assert.equal(await page.locator(":focus").getAttribute("id"), "menu-toggle");
     assert.equal(await page.locator("#home-order-cta").textContent(), heading);
+    const studioLink = page.locator("a[href=\"https://studio.veyrost.com/\"]").filter({hasText: /Studio/});
+    assert.ok(await studioLink.count() >= 1, "Studio entry point is present");
+    assert.equal(await page.locator("#home-studio").count(), 1);
+    assert.equal(await page.locator("#home-studio").locator("..").locator("..").locator("a[href=\"https://studio.veyrost.com/about\"]").count(), 1);
     assert.equal(await page.locator("#aura-toggle, #layout-toggle, #menu-repair-notice").count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
