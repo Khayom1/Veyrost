@@ -42,6 +42,7 @@ export const portalAssets = Object.freeze([
   "assets/veyrost-corporate.css",
   "assets/veyrost-ecosystem.svg",
   "assets/veyrost-emblem.png",
+  "assets/veyrost-logo.png",
   "assets/veyrost-emblem.svg",
   "assets/veyrost-i18n.js",
   "assets/veyrost-mark.svg",
