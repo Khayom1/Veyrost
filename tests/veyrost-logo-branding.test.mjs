@@ -22,7 +22,8 @@ test("all public HTML routes use the canonical self-contained SVG favicon and ke
   const routes = htmlFiles.filter(path => path !== "googlecd88ff81f0b6c527.html");
   for (const path of routes) {
     const html = await read(path);
-    const prefix = "../".repeat(path.split("/").length-1)+"assets/";
+    // The 404 body also serves at missing nested URLs; its assets must resolve from the origin.
+    const prefix = path === "404.html" ? "/assets/" : "../".repeat(path.split("/").length-1)+"assets/";
     assert.ok(html.includes(`rel="icon" type="image/png" sizes="256x256" href="${prefix}veyrost-emblem.png"`), path + " favicon");
     assert.ok(html.includes(`rel="apple-touch-icon" href="${prefix}veyrost-emblem.png"`), path + " touch icon");
     assert.ok(html.includes(`rel="icon" type="image/svg+xml" sizes="any" href="${prefix}veyrost-emblem.svg"`), path + " SVG favicon");
@@ -35,7 +36,8 @@ test("PNG compatibility icon and self-contained SVG aliases", async () => {
   assert.equal(png.toString("ascii", 1, 4), "PNG");
   assert.equal(png.readUInt32BE(16), 256);
   assert.equal(png.readUInt32BE(20), 256);
-  assert.equal(createHash("sha256").update(png).digest("hex"),"1f2b18f143c2688053e978b643dc132396161f3551c631b1cfc0dc744425b76b");
+  assert.equal(png[25], 6, "PNG compatibility icon must retain an alpha channel");
+  assert.equal(createHash("sha256").update(png).digest("hex"),"1dcf6309c0b7cacde0e8fa33a472a73ffe68dd0a04a22d886428e85c44015736");
 
   for (const alias of ["veyrost-emblem.svg", "veyrost-mark.svg", "veyrost-symbol.svg"]) {
     const source = await read("assets/" + alias);
@@ -45,7 +47,7 @@ test("PNG compatibility icon and self-contained SVG aliases", async () => {
 });
 
 
-test("official emblem embeds the complete owner-approved source rather than a redrawn mark",async()=>{const source=await read("assets/veyrost-emblem.svg");const encoded=source.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert.ok(encoded);const png=Buffer.from(encoded,"base64");assert.equal(png.toString("ascii",1,4),"PNG");assert.equal(png.readUInt32BE(16),1536);assert.equal(png.readUInt32BE(20),1024);assert.equal(createHash("sha256").update(png).digest("hex"),"f76fdbe9c9ab1a0427d090562e4a20be21e9195833441529a84050597fbc8015");assert.match(source,/viewBox="400 100 736 736"/);});
+test("official SVG embeds the approved transparent mark",async()=>{const source=await read("assets/veyrost-emblem.svg");const encoded=source.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert.ok(encoded);const png=Buffer.from(encoded,"base64");assert.equal(png.toString("ascii",1,4),"PNG");assert.equal(png.readUInt32BE(16),512);assert.equal(png.readUInt32BE(20),512);assert.equal(png[25],6);assert.equal(createHash("sha256").update(png).digest("hex"),"79abed243ed45cb3c2fa440ac80c4af312a55f951e6182d713c8a629344e5572");assert.match(source,/viewBox="0 0 512 512"/);});
 
 test("home Organization identifies the verified VEYROST social profiles", async () => {
   const { readFile } = await import("node:fs/promises");
@@ -55,4 +57,13 @@ test("home Organization identifies the verified VEYROST social profiles", async 
   assert.equal(organization?.name, "VEYROST");
   assert.ok(organization.sameAs.includes("https://www.instagram.com/veyrost/"));
   assert.ok(organization.sameAs.includes("https://www.youtube.com/@veyrost"));
+});
+
+test("repository social artwork uses the same official mark", async () => {
+  const extract = svg => svg.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];
+  const emblem = extract(await read("assets/veyrost-emblem.svg"));
+  assert.ok(emblem);
+  const cover = await read("assets/veyrost-social-preview.svg");
+  assert.equal(extract(cover), emblem);
+  assert.doesNotMatch(cover, /engineering group/i);
 });
