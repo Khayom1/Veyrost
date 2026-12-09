@@ -181,4 +181,33 @@ try{
   await context.close();
   console.log('PASS Studio project import',viewport);
  }
+ // Isolated mock auth/storage: verify that completing MFA cannot silently send the workspace.
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(url.origin==='https://cdn.jsdelivr.net'&&url.pathname.includes('@supabase/supabase-js')){
+   return route.fulfill({contentType:'text/javascript',headers:{'access-control-allow-origin':'*'},body:`
+    export function createClient(){
+     const user={id:'00000000-0000-4000-8000-000000000001',email_confirmed_at:'2026-12-01',is_anonymous:false};
+     let aal='aal1',saved=[];
+     window.__studioMockWrites=0;
+     return {auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>({error:null}),getUser:async()=>({data:{user},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:aal},error:null}),listFactors:async()=>({data:{totp:[{id:'factor',status:'verified'}]}}),challengeAndVerify:async()=>{aal='aal2';return {error:null}}},signOut:async()=>({error:null})},from:()=>({select:()=>({eq:()=>({order:async()=>({data:saved,error:null})})}),insert:payload=>({select:()=>({single:async()=>{window.__studioMockWrites++;const row={project_id:'00000000-0000-4000-8000-000000000002',slot:payload.slot,name:payload.name,revision:1};saved=[row];return {data:row,error:null}}})})})};
+    }`});
+  }
+  if(url.origin!==origin||request.method()!=='GET')return route.abort();
+  const response=await worker.fetch(new Request(url.href),{});
+  return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+ });
+ await page.goto(origin+'/');await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');await page.locator('#language').selectOption('en');
+ await page.waitForFunction(()=>!document.getElementById('login-submit').disabled);
+ await page.locator('#open-editor').click();await page.locator('#project-name').fill('Mock cloud project');
+ await page.locator('#save-options summary').click();await page.locator('#guest-cloud-save').click();
+ await page.locator('#email').fill('test@example.invalid');await page.locator('#password').fill('mock-test-only');await page.locator('#login-submit').click();
+ await page.locator('#mfa-form').waitFor();assert.equal(await page.evaluate(()=>window.__studioMockWrites),0);
+ await page.locator('#mfa').fill('123456');await page.locator('#mfa-form button').click();
+ await page.locator('#save-cloud').waitFor();await page.waitForFunction(()=>!document.getElementById('save-cloud').disabled);
+ assert.match(await page.locator('#notice').textContent(),/Account verified/);assert.equal(await page.evaluate(()=>window.__studioMockWrites),0);
+ await page.locator('#save-cloud').click();await waitText(page,'save-state','Cloud saved');assert.equal(await page.evaluate(()=>window.__studioMockWrites),1);
+ assert.deepEqual(errors,[]);await context.close();console.log('PASS Studio mocked MFA: explicit post-verification cloud save');
 }finally{await browser.close();await rm(temp,{recursive:true,force:true})}
