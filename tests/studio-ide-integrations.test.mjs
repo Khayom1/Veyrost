@@ -14,7 +14,7 @@ test('new projects automatically select an unused slot without overwriting an ex
 });
 test('one-click workflow requires explicit consent before transmitting a cloud snapshot to GitHub',()=>{
  assert.match(js,/if\(sync&&!confirm\(/);
- assert.match(js,/if\(sync\)await commitSnapshot\(s,revision,epoch\)/);
+ assert.match(js,/if\(sync\)await commitSnapshot\(s,revision,epoch,loadedProjectId\)/);
  assert.match(js,/editVersion===version/);
  assert.match(js,/if\(!user\)\{pendingCloudSave=sync\?/);
  assert.match(js,/if\(gitConfigured\)await connectGit\(\)/);
