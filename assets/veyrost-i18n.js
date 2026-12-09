@@ -863,4 +863,39 @@ Object.assign(tj, {"Quick links":"Пайвандҳои зуд","Copy email addre
 ru["Prepare a project brief"]="Подготовить описание проекта";
 tj["Prepare a project brief"]="Омода кардани тавсифи лоиҳа";
 
+
+Object.assign(ru, {
+  "VEYROST · Software services and browser-based coding studio": "VEYROST · Разработка программ и онлайн-студия программирования",
+  "VEYROST helps you request software development or start your own coding project in VEYROST Studio from a phone or browser, without buying a server to begin.": "VEYROST помогает заказать разработку или начать собственный проект в VEYROST Studio с телефона или в браузере, без покупки сервера для старта.",
+  "Request software or build your own project": "Закажите разработку или создайте свой проект",
+  "Request a website, app, bot or automation from our team, or begin your own coding project in VEYROST Studio directly from your phone or browser.": "Закажите сайт, приложение, бота или автоматизацию у нашей команды либо начните свой проект в VEYROST Studio прямо с телефона или в браузере.",
+  "Request development": "Заказать разработку",
+  "Open VEYROST Studio": "Открыть VEYROST Studio",
+  "Start your own project with VEYROST Studio": "Начните свой проект в VEYROST Studio",
+  "Use a phone, tablet or computer. No desktop IDE or purchased server is required to begin editing code.": "Используйте телефон, планшет или компьютер. Для начала редактирования кода не требуется настольная IDE или покупка сервера.",
+  "About VEYROST Studio": "О VEYROST Studio",
+  "Start independently": "Начните самостоятельно",
+  "Create and edit source files using project templates in your browser.": "Создавайте и редактируйте исходные файлы с помощью шаблонов проектов в браузере.",
+  "Manage your source files": "Управляйте исходными файлами",
+  "Search code, import supported public GitHub files and export ZIP or JSON.": "Ищите по коду, импортируйте поддерживаемые публичные файлы GitHub и экспортируйте ZIP или JSON.",
+  "Current availability": "Текущая доступность",
+  "Private cloud storage requires account verification and MFA. Code execution, hosting, AI integration and GitHub Marketplace installation are not yet available.": "Для частного облачного хранилища нужны подтверждённый аккаунт и MFA. Выполнение кода, хостинг, интеграция ИИ и установка из GitHub Marketplace пока недоступны."
+});
+Object.assign(tj, {
+  "VEYROST · Software services and browser-based coding studio": "VEYROST · Таҳияи нармафзор ва студияи онлайнии барномасозӣ",
+  "VEYROST helps you request software development or start your own coding project in VEYROST Studio from a phone or browser, without buying a server to begin.": "VEYROST имкон медиҳад, ки таҳияи нармафзорро фармоиш диҳед ё лоиҳаи худро дар VEYROST Studio аз телефон ё браузер бе харидани сервер оғоз кунед.",
+  "Request software or build your own project": "Таҳияи нармафзорро фармоиш диҳед ё лоиҳаи худро созед",
+  "Request a website, app, bot or automation from our team, or begin your own coding project in VEYROST Studio directly from your phone or browser.": "Сомона, барнома, бот ё автоматизатсияро аз дастаи мо фармоиш диҳед ё лоиҳаи худро дар VEYROST Studio мустақиман аз телефон ё браузер оғоз кунед.",
+  "Request development": "Фармоиши таҳия",
+  "Open VEYROST Studio": "Кушодани VEYROST Studio",
+  "Start your own project with VEYROST Studio": "Лоиҳаи худро бо VEYROST Studio оғоз кунед",
+  "Use a phone, tablet or computer. No desktop IDE or purchased server is required to begin editing code.": "Аз телефон, планшет ё компютер истифода баред. Барои оғози таҳрири код насби IDE ё харидани сервер шарт нест.",
+  "About VEYROST Studio": "Дар бораи VEYROST Studio",
+  "Start independently": "Мустақилона оғоз кунед",
+  "Create and edit source files using project templates in your browser.": "Файлҳои кодро бо истифода аз қолабҳои лоиҳа дар браузер созед ва таҳрир кунед.",
+  "Manage your source files": "Файлҳои кодро идора кунед",
+  "Search code, import supported public GitHub files and export ZIP or JSON.": "Кодро ҷустуҷӯ кунед, файлҳои дастгиришавандаи оммавии GitHub-ро ворид кунед ва ZIP ё JSON содир намоед.",
+  "Current availability": "Имкониятҳои ҳозира",
+  "Private cloud storage requires account verification and MFA. Code execution, hosting, AI integration and GitHub Marketplace installation are not yet available.": "Барои захираи хусусии абрӣ ҳисоби тасдиқшуда ва MFA зарур аст. Иҷрои код, hosting, ҳамгироии AI ва насб аз GitHub Marketplace ҳоло дастрас нестанд."
+});
 export const dictionaries = { en, ru, tj };
