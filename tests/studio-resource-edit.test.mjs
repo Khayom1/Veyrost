@@ -5,10 +5,10 @@ const base='https://studio.veyrost.com';
 const html=await(await worker.fetch(new Request(base),{})).text();
 const js=await(await worker.fetch(new Request(base+'/studio.js'),{})).text();
 test('cloud save snapshots identity and revision before asynchronous work',()=>{
- assert.match(js,/workspace=state,baseSlot=loadedSlot,baseRevision=revision/);
- assert.match(js,/workspace!==state\|\|version!==editVersion\|\|baseSlot!==loadedSlot\|\|baseRevision!==revision/);
+ assert.match(js,/workspace=state,baseSlot=loadedSlot,baseRevision=revision,baseProjectId=loadedProjectId/);
+ assert.match(js,/workspace!==state\|\|version!==editVersion\|\|baseSlot!==loadedSlot\|\|baseRevision!==revision\|\|baseProjectId!==loadedProjectId/);
  assert.match(js,/nextSlot\(rows,baseSlot\)/);
- assert.match(js,/\.eq\("revision",baseRevision\)/);
+ assert.match(js,/\.eq\("project_id",baseProjectId\)\.eq\("revision",baseRevision\)/);
  assert.match(js,/if\(workspace===state\)\{loadedSlot=s/);
 });
 test('cloud open and backup restore refuse a stale workspace',()=>{
