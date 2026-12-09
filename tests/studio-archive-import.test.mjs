@@ -15,3 +15,16 @@ test('reject CRC corruption, truncated archives and size limits',async()=>{const
 test('reject encryption, unsupported methods and symlinks',async()=>{for(const mutate of [v=>v.setUint16(6,1,true),v=>v.setUint16(8,99,true),v=>v.setUint32(v.getUint32(v.byteLength-6,true)+38,0xa0000000,true)]){const a=await make();mutate(new DataView(a.buffer));await assert.rejects(readStudioZip(a,limits,inflateStudioZip));}});
 test('detect existing case-insensitive and ancestor conflicts',()=>{assert.equal(zipPathsConflict([{path:'src/a'}],[{path:'SRC/A'}]),true);assert.equal(zipPathsConflict([{path:'src'}],[{path:'src/a'}]),true);assert.equal(zipPathsConflict([{path:'src/a'}],[{path:'src'}]),true);assert.equal(zipPathsConflict([{path:'src/a'}],[{path:'src/b'}]),false);});
 test('UI import checks epochs, confirmation, credential preflight and capacity',async()=>{const html=await (await worker.fetch(new Request('https://studio.veyrost.com/'),{})).text();assert.ok(html.includes('id="import-zip"'));assert.ok(js.includes('if(zipPathsConflict(state.files,added))'));assert.ok(js.includes('if(!importFits(added)||credentialFindings(added).length)'));assert.ok(js.includes('epoch!==authEpoch||version!==editVersion'));assert.ok(js.includes('if(!confirm(tr("zipConfirm")'));});
+
+test('DEFLATE entry validates CRC and uncompressed length',async()=>{
+ const {deflateRawSync,inflateRawSync}=await import('node:zlib');
+ const raw=await make([{path:'a.txt',source:'hello hello hello hello'}]);
+ const v=new DataView(raw.buffer),oldCentral=v.getUint32(raw.length-6,true),dataStart=30+v.getUint16(26,true),compressed=deflateRawSync(raw.subarray(dataStart,oldCentral));
+ const newCentral=dataStart+compressed.length,packed=new Uint8Array(newCentral+raw.length-oldCentral);
+ packed.set(raw.subarray(0,dataStart));packed.set(compressed,dataStart);packed.set(raw.subarray(oldCentral),newCentral);
+ const w=new DataView(packed.buffer);w.setUint16(8,8,true);w.setUint32(18,compressed.length,true);w.setUint16(newCentral+10,8,true);w.setUint32(newCentral+20,compressed.length,true);w.setUint32(packed.length-6,newCentral,true);
+ const inflate=async(data,expected)=>new Uint8Array(inflateRawSync(data,{maxOutputLength:expected}));
+ assert.deepEqual(await readStudioZip(packed,limits,inflate),[{path:'a.txt',source:'hello hello hello hello'}]);
+ await assert.rejects(readStudioZip(packed,limits,async()=>new Uint8Array(1)));
+ const corrupt=packed.slice();corrupt[dataStart]^=255;await assert.rejects(readStudioZip(corrupt,limits,inflate));
+});
