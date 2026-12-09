@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark light">
+<title>Studio Lab · VEYROST</title>
+<link rel="icon" href="/assets/veyrost-emblem.svg">
+<link rel="stylesheet" href="/assets/studio-lab.css">
+<script type="module" src="/assets/veyrost-auth-guard.mjs"></script>
+<script type="module" src="/assets/studio-lab.mjs"></script>
+</head><body>
+<header><a href="/studio">VEYROST / Studio</a><span>Experimental · local only</span></header>
+<main>
+<h1>Studio Lab</h1>
+<p class="notice">Draft workspace. Files are stored only in this browser tab for this session. Export before closing. Do not enter passwords, tokens or private customer data. Git, databases, AI and deployment are not connected.</p>
+<div class="toolbar"><label for="project-name">Project</label><input id="project-name" maxlength="60" value="My project"><button id="new-project" type="button">Reset workspace</button><button id="export" type="button">Export JSON</button></div>
+<div class="workspace">
+<aside><h2>Files</h2><form id="add-file"><label for="file-name">File path</label><input id="file-name" required maxlength="100" placeholder="src/app.js"><button type="submit">Add file</button></form><ul id="files"></ul></aside>
+<section class="editor"><h2 id="active-name">Editor</h2><label for="source" class="sr-only">File contents</label><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><div class="toolbar"><button id="remove" type="button">Delete file</button><button id="preview" type="button">Preview HTML</button></div></section>
+<section><h2>Static preview</h2><p>Safe HTML subset only. No scripts, links, images, network access or custom CSS.</p><div id="rendered" class="preview" aria-label="Static HTML preview"></div></section>
+</div><p id="status" role="status" aria-live="polite"></p>
+</main>
+</body></html>
