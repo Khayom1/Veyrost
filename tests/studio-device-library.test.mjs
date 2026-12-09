@@ -15,6 +15,6 @@ test('device library is explicit, local and separate from cloud projects',()=>{
  assert.match(js,/generation===deviceGeneration/);
 });
 test('editor limits individual source size',()=>{
- assert.match(html,/id="source" maxlength="65536"/);
- assert.match(js,/e\.target\.value\.length>65536/);
+ assert.match(html,/id="source" maxlength="1048576"/);
+ assert.match(js,/!localFileFits\(e\.target\.value\)/);
 });
