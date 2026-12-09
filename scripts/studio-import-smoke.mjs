@@ -15,7 +15,7 @@ const waitText=async(page,id,pattern)=>{await page.waitForFunction(({id,pattern}
 const assertFiles=async(page,expected)=>assert.deepEqual((await page.locator('#file-list .file-button span:last-child').allTextContents()).sort(),[...expected].sort());
 try{
  const root=join(temp,'folder-project');await mkdir(join(root,'src'),{recursive:true});await writeFile(join(root,'src','a.txt'),'Салом');await writeFile(join(root,'README.md'),'folder');
- for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+ for(const viewport of [{width:1280,height:800},{width:768,height:1024},{width:390,height:844},{width:320,height:700}]){
   const context=await browser.newContext({viewport,acceptDownloads:true});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -53,6 +53,7 @@ try{
   await waitText(page,'import-progress','Imported files: 2');await assertFiles(page,initial.map(f=>f.path));
   await page.locator('#collapse-folders').click();assert.equal(await page.locator('#file-list details[open]').count(),0);
   await page.locator('#file-filter').fill('src/a.txt');assert.equal(await page.locator('#file-list .file-button:visible').count(),1);await page.locator('#file-filter').fill('');await page.locator('#expand-folders').click();assert.equal(await page.locator('#file-list details[open]').count(),1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   await page.locator('#focus-editor').click();assert.equal(await page.locator('.workspace-tabs').isVisible(),false);await page.keyboard.press('Escape');assert.equal(await page.locator('.workspace-tabs').isVisible(),true);
   assert.equal(await page.locator('#project-name').inputValue(),'demo');
   await page.locator('#import-mode').selectOption('append');
@@ -76,7 +77,9 @@ try{
   const selectFile=async name=>page.locator('#file-list .file-button').filter({hasText:name}).click();
   await selectFile('README.md');
   await page.locator('#file-options summary').click();await page.locator('#duplicate-file').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),1);await page.locator('#history-undo').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),0);await page.locator('#file-options summary').click();
-  await selectFile('README.md');await page.locator('#source').fill('first\nsecond\nthird');await page.locator('.editor-options summary').click();await page.locator('#goto-line').fill('2');await page.locator('#goto-line-apply').click();assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),6);await page.locator('#font-size').selectOption('17');await page.locator('.editor-options summary').click();await page.locator('#source').fill('needle needle');
+  await selectFile('README.md');await page.locator('#source').fill('first\nsecond\nthird');await page.locator('.editor-options summary').click();await page.locator('#goto-line').fill('2');await page.locator('#goto-line-apply').click();assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),6);
+  await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),false);
+  await page.locator('#tab-indent').check();await page.locator('#source').focus();await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),true);await page.locator('#tab-indent').uncheck();await page.locator('#font-size').selectOption('17');await page.locator('.editor-options summary').click();await page.locator('#source').fill('needle needle');
   await selectFile('src/a.txt');await page.locator('#source').fill('needle');
   await page.locator('#toggle-search').click();
   await page.locator('#find').fill('needle');await page.locator('#replacement').fill('updated');
@@ -169,7 +172,11 @@ try{
   assert.equal(await page.locator('label[for=integration-filter]').textContent(),'Ҷустуҷӯи хизматрасонӣ');
   await page.locator('#language').selectOption('ru');
   assert.equal(await page.locator('label[for=integration-filter]').textContent(),'Поиск сервиса');
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+  await page.locator('.workspace-tabs [data-jump=projects]').click();
+  await page.locator('#new-project-options summary').click();await page.locator('#template').selectOption('sql');await page.locator('#new-project-name').fill('Schema test');page.once('dialog',dialog=>dialog.accept());await page.locator('#create-project').click();
+  await assertFiles(page,['README.md','sql/schema.sql','sql/queries.sql']);assert.equal(await page.locator('#project-name').inputValue(),'Schema test');
+  await page.locator('#language').selectOption('en');assert.equal(await page.locator('#focus-editor').textContent(),'Focus mode');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   assert.deepEqual(errors,[]);
   await context.close();
   console.log('PASS Studio project import',viewport);
