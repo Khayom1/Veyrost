@@ -8,7 +8,7 @@ const checks = [
   ["WEB-02","Website foundation","Open Graph metadata","index.html",/<meta property="og:title"/],
   ["WEB-03","Website foundation","Responsive mobile layout","assets/veyrost-corporate.css",/@media\(max-width:760px\)/],
   ["WEB-04","Website foundation","EN/RU/TJ language selectors","index.html",/data-lang="en"[\s\S]*data-lang="ru"[\s\S]*data-lang="tj"/],
-  ["WEB-05","Website foundation","Multi-page navigation includes projects, workspace and company","index.html",/href="projects\.html"[\s\S]*href="studio\.html"[\s\S]*href="company\.html"/],
+  ["WEB-05","Website foundation","Multi-page navigation includes projects, Studio and company","index.html",/href="projects\.html"[\s\S]*href="https:\/\/studio\.veyrost\.com\/"[\s\S]*href="company\.html"/],
   ["WEB-06","Website foundation","The homepage links to order intake and selected work","index.html",/id="home-order-cta"[\s\S]*id="home-work"/],
   ["WEB-07","Website foundation","Project directory has category filters and an inventory grid","projects.html",/project-filter[\s\S]*id="project-grid"/],
   ["WEB-08","Website foundation","Dedicated contact and collaboration page","contact.html",/mailto:prafessorittiloot@gmail\.com/],
