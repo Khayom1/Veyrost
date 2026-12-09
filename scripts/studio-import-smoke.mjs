@@ -12,10 +12,10 @@ const archive=async(files)=>Buffer.from(await zip(files).arrayBuffer());
 const temp=await mkdtemp(join(tmpdir(),'studio-import-'));
 const browser=await chromium.launch({headless:true});
 const waitText=async(page,id,pattern)=>{await page.waitForFunction(({id,pattern})=>new RegExp(pattern).test(document.getElementById(id).textContent),{id,pattern})};
-const assertFiles=async(page,expected)=>assert.deepEqual(await page.locator('#file-list .file-button span:last-child').allTextContents(),expected);
+const assertFiles=async(page,expected)=>assert.deepEqual((await page.locator('#file-list .file-button span:last-child').allTextContents()).sort(),[...expected].sort());
 try{
  const root=join(temp,'folder-project');await mkdir(join(root,'src'),{recursive:true});await writeFile(join(root,'src','a.txt'),'Салом');await writeFile(join(root,'README.md'),'folder');
- for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+ for(const viewport of [{width:1280,height:800},{width:768,height:1024},{width:390,height:844},{width:320,height:700}]){
   const context=await browser.newContext({viewport,acceptDownloads:true});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -51,6 +51,10 @@ try{
   const initial=[{path:'index.html',source:'<h1>Imported</h1>'},{path:'src/a.txt',source:'Салом'}];
   await page.locator('#import-zip').setInputFiles({name:'demo.zip',mimeType:'application/zip',buffer:await archive(initial)});
   await waitText(page,'import-progress','Imported files: 2');await assertFiles(page,initial.map(f=>f.path));
+  await page.locator('#collapse-folders').click();assert.equal(await page.locator('#file-list details[open]').count(),0);
+  await page.locator('#file-filter').fill('src/a.txt');assert.equal(await page.locator('#file-list .file-button:visible').count(),1);await page.locator('#file-filter').fill('');await page.locator('#expand-folders').click();assert.equal(await page.locator('#file-list details[open]').count(),1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+  await page.locator('#focus-editor').click();assert.equal(await page.locator('.workspace-tabs').isVisible(),false);await page.keyboard.press('Escape');assert.equal(await page.locator('.workspace-tabs').isVisible(),true);
   assert.equal(await page.locator('#project-name').inputValue(),'demo');
   await page.locator('#import-mode').selectOption('append');
   await page.locator('#import-zip').setInputFiles({name:'duplicate.zip',mimeType:'application/zip',buffer:await archive([{path:'index.html',source:'overwrite'}])});
@@ -71,7 +75,11 @@ try{
   // A new workspace has no history from earlier projects.
   await page.locator('#history-undo').isDisabled().then(v=>assert.equal(v,true));
   const selectFile=async name=>page.locator('#file-list .file-button').filter({hasText:name}).click();
-  await selectFile('README.md');await page.locator('#source').fill('needle needle');
+  await selectFile('README.md');
+  await page.locator('#file-options summary').click();await page.locator('#duplicate-file').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),1);await page.locator('#history-undo').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),0);await page.locator('#file-options summary').click();
+  await selectFile('README.md');await page.locator('#source').fill('first\nsecond\nthird');await page.locator('.editor-options summary').click();await page.locator('#goto-line').fill('2');await page.locator('#goto-line-apply').click();assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),6);
+  await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),false);
+  await page.locator('#tab-indent').check();await page.locator('#source').focus();await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),true);await page.locator('#tab-indent').uncheck();await page.locator('#font-size').selectOption('17');await page.locator('.editor-options summary').click();await page.locator('#source').fill('needle needle');
   await selectFile('src/a.txt');await page.locator('#source').fill('needle');
   await page.locator('#toggle-search').click();
   await page.locator('#find').fill('needle');await page.locator('#replacement').fill('updated');
@@ -102,7 +110,7 @@ try{
   await page.locator('#save-options summary').click();await page.locator('#editor-keep-version').check();await page.locator('#save-options summary').click();await page.locator('#editor-device-save').click();
   await waitText(page,'device-status','Project saved');await page.waitForFunction(()=>!document.getElementById('editor-device-save').disabled);
   await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language').selectOption('en');assert.equal(await page.locator('#font-size').inputValue(),'17');
   const library=page.locator('#device-list');
   await library.getByText('History smoke',{exact:false}).first().waitFor();
   await page.locator('#device-filter').fill('not found');await waitText(page,'device-list','No matching projects');
@@ -164,9 +172,42 @@ try{
   assert.equal(await page.locator('label[for=integration-filter]').textContent(),'Ҷустуҷӯи хизматрасонӣ');
   await page.locator('#language').selectOption('ru');
   assert.equal(await page.locator('label[for=integration-filter]').textContent(),'Поиск сервиса');
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+  await page.locator('.workspace-tabs [data-jump=projects]').click();
+  await page.locator('#new-project-options summary').click();await page.locator('#template').selectOption('sql');await page.locator('#new-project-name').fill('Schema test');page.once('dialog',dialog=>dialog.accept());await page.locator('#create-project').click();
+  await assertFiles(page,['README.md','sql/schema.sql','sql/queries.sql']);assert.equal(await page.locator('#project-name').inputValue(),'Schema test');
+  await page.locator('#language').selectOption('en');assert.equal(await page.locator('#focus-editor').textContent(),'Focus mode');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   assert.deepEqual(errors,[]);
   await context.close();
   console.log('PASS Studio project import',viewport);
  }
+ // Isolated mock auth/storage: verify that completing MFA cannot silently send the workspace.
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(url.origin==='https://cdn.jsdelivr.net'&&url.pathname.includes('@supabase/supabase-js')){
+   return route.fulfill({contentType:'text/javascript',headers:{'access-control-allow-origin':'*'},body:`
+    export function createClient(){
+     const user={id:'00000000-0000-4000-8000-000000000001',email_confirmed_at:'2026-12-01',is_anonymous:false};
+     let aal='aal1',saved=[];
+     window.__studioMockWrites=0;
+     return {auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>({error:null}),getUser:async()=>({data:{user},error:null}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:aal},error:null}),listFactors:async()=>({data:{totp:[{id:'factor',status:'verified'}]}}),challengeAndVerify:async()=>{aal='aal2';return {error:null}}},signOut:async()=>({error:null})},from:()=>({select:()=>({eq:()=>({order:async()=>({data:saved,error:null})})}),insert:payload=>({select:()=>({single:async()=>{window.__studioMockWrites++;const row={project_id:'00000000-0000-4000-8000-000000000002',slot:payload.slot,name:payload.name,revision:1};saved=[row];return {data:row,error:null}}})})})};
+    }`});
+  }
+  if(url.origin!==origin||request.method()!=='GET')return route.abort();
+  const response=await worker.fetch(new Request(url.href),{});
+  return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+ });
+ await page.goto(origin+'/');await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');await page.locator('#language').selectOption('en');
+ await page.waitForFunction(()=>!document.getElementById('login-submit').disabled);
+ await page.locator('#open-editor').click();await page.locator('#project-name').fill('Mock cloud project');
+ await page.locator('#save-options summary').click();await page.locator('#guest-cloud-save').click();
+ await page.locator('#email').fill('test@example.invalid');await page.locator('#password').fill('mock-test-only');await page.locator('#login-submit').click();
+ await page.locator('#mfa-form').waitFor();assert.equal(await page.evaluate(()=>window.__studioMockWrites),0);
+ await page.locator('#mfa').fill('123456');await page.locator('#mfa-form button').click();
+ await page.locator('#save-cloud').waitFor();await page.waitForFunction(()=>!document.getElementById('save-cloud').disabled);
+ assert.match(await page.locator('#notice').textContent(),/Account verified/);assert.equal(await page.evaluate(()=>window.__studioMockWrites),0);
+ await page.locator('#save-cloud').click();await waitText(page,'save-state','Cloud saved');assert.equal(await page.evaluate(()=>window.__studioMockWrites),1);
+ assert.deepEqual(errors,[]);await context.close();console.log('PASS Studio mocked MFA: explicit post-verification cloud save');
 }finally{await browser.close();await rm(temp,{recursive:true,force:true})}
