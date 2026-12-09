@@ -12,7 +12,7 @@ const archive=async(files)=>Buffer.from(await zip(files).arrayBuffer());
 const temp=await mkdtemp(join(tmpdir(),'studio-import-'));
 const browser=await chromium.launch({headless:true});
 const waitText=async(page,id,pattern)=>{await page.waitForFunction(({id,pattern})=>new RegExp(pattern).test(document.getElementById(id).textContent),{id,pattern})};
-const assertFiles=async(page,expected)=>assert.deepEqual(await page.locator('#file-list .file-button span:last-child').allTextContents(),expected);
+const assertFiles=async(page,expected)=>assert.deepEqual((await page.locator('#file-list .file-button span:last-child').allTextContents()).sort(),[...expected].sort());
 try{
  const root=join(temp,'folder-project');await mkdir(join(root,'src'),{recursive:true});await writeFile(join(root,'src','a.txt'),'Салом');await writeFile(join(root,'README.md'),'folder');
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
@@ -51,6 +51,9 @@ try{
   const initial=[{path:'index.html',source:'<h1>Imported</h1>'},{path:'src/a.txt',source:'Салом'}];
   await page.locator('#import-zip').setInputFiles({name:'demo.zip',mimeType:'application/zip',buffer:await archive(initial)});
   await waitText(page,'import-progress','Imported files: 2');await assertFiles(page,initial.map(f=>f.path));
+  await page.locator('#collapse-folders').click();assert.equal(await page.locator('#file-list details[open]').count(),0);
+  await page.locator('#file-filter').fill('src/a.txt');assert.equal(await page.locator('#file-list .file-button:visible').count(),1);await page.locator('#file-filter').fill('');await page.locator('#expand-folders').click();assert.equal(await page.locator('#file-list details[open]').count(),1);
+  await page.locator('#focus-editor').click();assert.equal(await page.locator('.workspace-tabs').isVisible(),false);await page.keyboard.press('Escape');assert.equal(await page.locator('.workspace-tabs').isVisible(),true);
   assert.equal(await page.locator('#project-name').inputValue(),'demo');
   await page.locator('#import-mode').selectOption('append');
   await page.locator('#import-zip').setInputFiles({name:'duplicate.zip',mimeType:'application/zip',buffer:await archive([{path:'index.html',source:'overwrite'}])});
@@ -71,7 +74,9 @@ try{
   // A new workspace has no history from earlier projects.
   await page.locator('#history-undo').isDisabled().then(v=>assert.equal(v,true));
   const selectFile=async name=>page.locator('#file-list .file-button').filter({hasText:name}).click();
-  await selectFile('README.md');await page.locator('#source').fill('needle needle');
+  await selectFile('README.md');
+  await page.locator('#file-options summary').click();await page.locator('#duplicate-file').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),1);await page.locator('#history-undo').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),0);await page.locator('#file-options summary').click();
+  await selectFile('README.md');await page.locator('#source').fill('first\nsecond\nthird');await page.locator('.editor-options summary').click();await page.locator('#goto-line').fill('2');await page.locator('#goto-line-apply').click();assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),6);await page.locator('#font-size').selectOption('17');await page.locator('.editor-options summary').click();await page.locator('#source').fill('needle needle');
   await selectFile('src/a.txt');await page.locator('#source').fill('needle');
   await page.locator('#toggle-search').click();
   await page.locator('#find').fill('needle');await page.locator('#replacement').fill('updated');
@@ -102,7 +107,7 @@ try{
   await page.locator('#save-options summary').click();await page.locator('#editor-keep-version').check();await page.locator('#save-options summary').click();await page.locator('#editor-device-save').click();
   await waitText(page,'device-status','Project saved');await page.waitForFunction(()=>!document.getElementById('editor-device-save').disabled);
   await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language').selectOption('en');assert.equal(await page.locator('#font-size').inputValue(),'17');
   const library=page.locator('#device-list');
   await library.getByText('History smoke',{exact:false}).first().waitFor();
   await page.locator('#device-filter').fill('not found');await waitText(page,'device-list','No matching projects');
