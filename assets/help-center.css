@@ -68,3 +68,18 @@ footer.page{margin-top:2rem;padding:1rem 0 2rem;border-top:1px solid var(--strok
 
 /* Disabled before local search initializes; keep the same dimensions. */
 button:disabled,input:disabled{cursor:default;opacity:.72}
+
+/* Shared explicit display controls; no external assets. */
+html[data-platform-text=large]{font-size:18px}
+[data-public-display]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.6rem;margin:1rem 0;padding:1rem;border:1px solid var(--stroke,var(--border));border-radius:.8rem;color:var(--ink,var(--text));background:var(--card,var(--panel))}
+[data-public-display] label{display:grid;gap:.3rem;min-width:0;font-weight:650}
+[data-public-display] select,[data-public-display] button{font:inherit;min-height:44px;max-width:100%;padding:.5rem;border:1px solid var(--stroke,var(--border));border-radius:.5rem;color:inherit;background:var(--bg)}
+[data-public-display] button{align-self:end;cursor:pointer}
+[data-public-display] :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[data-display-state]{grid-column:1/-1;margin:0;overflow-wrap:anywhere}
+[data-display-state]:empty{display:none}
+
+html[data-platform-theme=light]{color-scheme:light;--bg:#f5f7fb;--card:#fff;--ink:#172033;--sub:#374151;--stroke:#64748b;--accent:#075985;--focus:#075985}
+html[data-platform-theme=light] .top{background:#fff}html[data-platform-theme=light] .hero{background:#eaf2fb}
+html[data-platform-theme=light] :is(input,textarea,button){background:#fff;color:var(--ink)}html[data-platform-theme=light] button:hover{background:#e2e8f0}
+html[data-platform-theme=light] .languages a[aria-current],html[data-platform-theme=light] .actions a:first-child{background:#075985;color:#fff}
