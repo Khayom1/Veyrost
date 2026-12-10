@@ -6,12 +6,13 @@ const now=1800000000000,ownerId='11111111-1111-4111-8111-111111111111',sessionId
 const identity={ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+600000,mfaAt:now-1000};
 const workspace={name:'Fixture',files:[{path:'a.txt',source:'hello'}],active:'a.txt'};
 const login='studio_repo_runtime_fixture',role={active_role:'studio_repo_runtime',login,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,rolinherit:false,owner_member:false};
-function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[]}={}){
+function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[],exportRows=[]}={}){
  const calls=[],releases=[];let checked=0;
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
   if(sql.includes('pg_catalog.pg_roles'))return {rows:[{...role,owner_member:unsafe}]};
   if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
+  if(sql.includes('select commit_id,parent_id,workspace,message from chain'))return {rows:exportRows};
   if(sql.includes('with recursive chain'))return {rows:historyRows};
   if(sql.includes('select commit_id,workspace'))return {rows:comparisonRows};
   if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[{commit_id:head,content_sha256:'a'.repeat(64),workspace:source}]};
@@ -161,4 +162,18 @@ test('every added read action preserves AAL2 admission and write MFA classificat
   const denied=runtime({session:{...identity,aal:'aal1'}});assert.equal((await denied.http(req(action))).status,401);assert.equal(denied.calls.includes('store'),false);
  }
  const write=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await write.http(req({action:'create',name:'Fixture',workspace}))).status,403);
+});
+
+test('Git export requires a verified owner and pinned complete ancestry',async()=>{
+ const action={action:'export_git',repositoryId,commitId:second};
+ const rows=[{commit_id:second,parent_id:head,message:'Second',workspace:after},{commit_id:head,parent_id:null,message:'First',workspace:before}];
+ assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);
+ const f=fixture({exportRows:rows}),r=await f.store.execute({...identity,mfaAt:now-300001},action);
+ assert.equal(r.ok,true);assert.equal(r.format,'git-fast-import-v1');assert.equal(r.snapshotCount,2);assert.ok(r.stream.includes('commit refs/heads/studio-export'));
+ const read=f.calls.find(x=>x.sql.includes('with recursive chain'));assert.deepEqual(read.args,[ownerId,repositoryId,second]);
+ assert.match(read.sql,/c\.owner_id=\$1 and c\.repository_id=\$2/);
+ const wrong=fixture({exportRows:rows.slice(0,1)});assert.deepEqual(await wrong.store.execute(identity,action),{ok:false,code:'SOURCE_UNAVAILABLE'});
+ const absent=fixture();assert.deepEqual(await absent.store.execute(identity,action),{ok:false,code:'NOT_FOUND'});
+ const revoked=fixture({live:false,exportRows:rows});assert.deepEqual(await revoked.store.execute(identity,action),{ok:false,code:'ACCESS_DENIED'});
+ const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,200);
 });
