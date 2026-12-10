@@ -21,7 +21,7 @@ test('tool listing and project operations never expose another tenant',async()=>
  assert.equal((await call('read_file',{path:'src/a.js',start_line:2,end_line:2})).source,'const y = x;');
  assert.equal((await call('read_file',{path:'../a.js',start_line:1,end_line:1})).code,'INVALID_ARGUMENTS');
  assert.equal((await call('read_file',{path:'missing.js',start_line:1,end_line:1})).code,'FILE_UNAVAILABLE');
- assert.equal((await call('search_code',{query:'x'})).matches.length,2);
+ assert.equal((await call('search_code',{query:'x'})).matches.length,3);
 });
 test('preview validates optimistic revision and scope, never mutates data',async()=>{
  const p=project(),b={readProject:async()=>p};

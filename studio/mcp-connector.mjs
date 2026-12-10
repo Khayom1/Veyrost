@@ -61,7 +61,7 @@ export async function callMcpTool(name,args,grant,broker,{now=Date.now(),issuer}
   if(name==="read_file"){
    const lines=f.source.split("\n");
    if(args.start_line>lines.length)return fail("INVALID_ARGUMENTS");
-   const source=lines.slice(args.start_line,args.end_line).join("\n");
+   const source=lines.slice(args.start_line-1,args.end_line).join("\n");
    if(bytes(source)>32768)return fail("EXCERPT_TOO_LARGE");
    return {ok:true,...meta,path:f.path,startLine:args.start_line,endLine:Math.min(lines.length,args.end_line),totalLines:lines.length,source};
   }
