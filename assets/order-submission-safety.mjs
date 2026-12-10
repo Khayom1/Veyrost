@@ -41,3 +41,50 @@ export function createCustomerSessionGate() {
     finishOrder(token){if(!current(token)||active!==token)return false;active=null;return true;}
   };
 }
+
+// Verify the complete client-visible association before publishing a snapshot to the UI.
+// This is defense in depth, not a substitute for the database's RLS.
+export function validateCustomerSnapshot(owner,orders,related){
+ if(typeof owner!=="string"||!owner||!Array.isArray(orders))return false;
+ const ids=new Set();
+ for(const o of orders){
+  if(!o||o.customer_id!==owner||typeof o.id!=="string"||!o.id||ids.has(o.id))return false;
+  ids.add(o.id);
+ }
+ for(const key of ["events","replies","questionnaires","releases"]){
+  const rows=related?.[key];
+  if(!Array.isArray(rows))return false;
+  const seen=new Set();
+  for(const row of rows){
+   if(!row||!ids.has(row.order_id))return false;
+   if(key==="questionnaires"||key==="releases"){if(seen.has(row.order_id))return false;seen.add(row.order_id)}
+  }
+ }
+ return true;
+}
+
+// A retry is only successful when the exact payload belongs to the active customer.
+export async function sendCustomerReply(client,{owner,orderId,key,body,current}){
+ if(typeof owner!=="string"||!owner||typeof orderId!=="string"||!orderId||typeof key!=="string"||!key||typeof body!=="string"||body.length<10||body.length>3000||typeof current!=="function"||!current())throw Error("reply_unavailable");
+ const payload={order_id:orderId,client_key:key,body};
+ let failure;
+ try{
+  const result=await client.from("order_customer_replies").insert(payload);
+  if(result&&!result.error)return current();
+  failure=result?.error||Error("reply_unavailable");
+ }catch(error){failure=error}
+ if(!current())return false;
+ const prior=await client.from("order_customer_replies").select("order_id,client_key,body").eq("order_id",orderId).eq("client_key",key).maybeSingle();
+ if(!current())return false;
+ const r=prior?.data;
+ if(prior?.error||!r||r.order_id!==orderId||r.client_key!==key||r.body!==body)throw failure;
+ return true;
+}
+export function validateReleaseDecision({orderId,version,decision,feedback,publicConsent},orders,releases){
+ const order=orders.find(o=>o.id===orderId),release=releases.find(r=>r.order_id===orderId);
+ if(!order||!release||release.stage!=="preview"||!Number.isSafeInteger(version)||version<1||release.version!==version)return null;
+ if(!["approved","changes_requested"].includes(decision)||typeof feedback!=="string"||feedback.length>2000)return null;
+ const text=feedback.trim();
+ if(decision==="changes_requested"&&text.length<10)return null;
+ return {p_order:orderId,p_version:version,p_decision:decision,p_feedback:text||null,p_public:decision==="approved"&&publicConsent===true};
+}
