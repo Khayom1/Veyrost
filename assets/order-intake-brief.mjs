@@ -11,6 +11,12 @@ export function canApplyServiceSelection(selected, fields, allowedServices) {
     !fields.service && !fields.title && !fields.details;
 }
 
+// A deliberate click may change an empty form's selection, never a written draft.
+export function canChangeServiceSelection(selected, fields, allowedServices) {
+  return Array.isArray(allowedServices) && allowedServices.includes(selected) &&
+    !fields.title && !fields.details;
+}
+
 export function clearStoredBrief(getStorage, clearBrief) {
   try { return clearBrief(getStorage()) === true; }
   catch { return false; }
