@@ -7,6 +7,8 @@ on:
       - 'tests/fixtures/studio-cloud-repository-*.sql'
       - 'scripts/studio-cloud-repository-race.sh'
       - 'scripts/studio-cloud-budget-race.sh'
+      - 'studio/cloud-repository-reads.mjs'
+      - 'tests/studio-cloud-repository-reads.test.mjs'
       - 'studio/cloud-repository-store.mjs'
       - 'studio/cloud-repository-http.mjs'
       - 'tests/studio-cloud-repository.test.mjs'
@@ -40,6 +42,7 @@ jobs:
             -f tests/fixtures/studio-cloud-repository-fixture.sql \
             -f studio/cloud-repository-candidate.sql \
             -f tests/fixtures/studio-cloud-repository-smoke.sql \
-            -f tests/fixtures/studio-cloud-repository-budget.sql
+            -f tests/fixtures/studio-cloud-repository-budget.sql \
+            -f tests/fixtures/studio-cloud-repository-reads.sql
           bash scripts/studio-cloud-repository-race.sh "$bindir/psql" "$root/socket" 55432 "$root"
           bash scripts/studio-cloud-budget-race.sh "$bindir/psql" "$root/socket" 55432 "$root"
