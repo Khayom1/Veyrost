@@ -16,26 +16,27 @@ function project(row,columns){
  if(!row||typeof row!=="object"||Array.isArray(row))fail();
  return Object.fromEntries(columns.split(",").filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]));
 }
-export async function collectAccountExport(client,{current=()=>true,now=()=>new Date(),pageSize=EXPORT_PAGE,maxRows=EXPORT_MAX_ROWS,maxBytes=EXPORT_MAX_BYTES}={}){
+export async function collectAccountExport(client,{current=()=>true,expectedOwner=null,now=()=>new Date(),pageSize=EXPORT_PAGE,maxRows=EXPORT_MAX_ROWS,maxBytes=EXPORT_MAX_BYTES}={}){
  if(!Number.isInteger(pageSize)||pageSize<1||pageSize>EXPORT_PAGE||!Number.isInteger(maxRows)||maxRows<1||maxRows>EXPORT_MAX_ROWS||!Number.isInteger(maxBytes)||maxBytes<1||maxBytes>EXPORT_MAX_BYTES)fail();
  const initial=dataOf(await client.auth.getUser()).user;
  if(!current()||!isConfirmedUser(initial)||typeof initial.id!=="string"||!initial.id)fail();
- const owner=initial.id;
+ const owner=initial.id;if(expectedOwner!==null&&owner!==expectedOwner)fail();
  let rows=0,bytes=0;
  const ensure=()=>{if(!current())fail()};
  const encoder=new TextEncoder();
  async function collect(key,filter,validate){
-  const spec=datasets[key],result=[];let expected=null;
+  const spec=datasets[key],result=[],seen=new Set();let expected=null;
   for(let from=0;;from+=pageSize){
    ensure();
    // Use a stable order and explicit ranges. A cap is an error, never silent truncation.
-   const query=filter(client.from(spec.table||key).select(spec.columns,{count:"exact"})).order(spec.order,{ascending:true}).range(from,from+pageSize-1);
+   const query=filter(client.from(spec.table||key).select([...new Set([spec.order,...spec.columns.split(",")])].join(","),{count:"exact"})).order(spec.order,{ascending:true}).range(from,from+pageSize-1);
    const response=await query,batch=dataOf(response);ensure();
    if(!Number.isSafeInteger(response.count)||response.count<0||response.count>maxRows)fail();
    if(expected===null)expected=response.count;else if(expected!==response.count)fail();
    if(!Array.isArray(batch)||batch.length>pageSize)fail();
    for(const item of batch){
     if(!validate(item))fail();
+    const identity=item[spec.order];if(typeof identity!=="string"||!identity||seen.has(identity))fail();seen.add(identity);
     const row=project(item,spec.columns);
     rows++;bytes+=encoder.encode(JSON.stringify(row)).length;
     if(rows>maxRows||bytes>maxBytes)fail();
