@@ -162,6 +162,54 @@ try {
     assert.equal(await homeSearch.evaluate(e=>e===document.activeElement),true);
     await homeSearch.press("Escape");
     console.log("PASS scoped portal search, title completion and clear:",width,htmlLang);
+    // Advanced search: all published matches are reachable, account tools can be excluded.
+    const mode=page.locator("#vp-home-mode"),scope=page.locator("#vp-home-scope");
+    await scope.selectOption("public");
+    assert.equal(await homeResults.locator("a").count(),12);
+    const more=page.locator(".vp-more-results");
+    assert.equal(await more.isVisible(),true);
+    await more.click();
+    assert.equal(await homeResults.locator("a").count(),26);
+    assert.equal(await homeResults.locator("a").nth(12).evaluate(e=>e===document.activeElement),true);
+    const publicPaths=await homeResults.locator("a").evaluateAll(links=>links.map(a=>new URL(a.href).pathname));
+    assert.ok(publicPaths.includes("/privacy"));assert.ok(publicPaths.includes("/terms"));
+    assert.ok(!publicPaths.some(p=>["/account","/orders","/dashboard","/studio"].includes(p)));
+    await clearSearch.click();
+    assert.equal(await scope.inputValue(),"all");
+    const phrase={en:"service reachability",ru:"доступность сервисов",tg:"дастрасии хизматрасониҳо"}[htmlLang];
+    await mode.selectOption("phrase");
+    await homeSearch.fill(phrase);
+    assert.equal(await homeResults.locator("a").count(),1);
+    assert.equal(await homeResults.locator("a").first().getAttribute("href"),origin+help.replace("/help","/status"));
+    const typo={en:"servcies",ru:"услгуи",tg:"хизматрасонхо"}[htmlLang];
+    await homeSearch.fill(typo);
+    assert.equal(await homeResults.locator("a").count(),0);
+    await mode.selectOption("all-words");
+    const correction=page.locator(".vp-home-search .vp-suggestion-buttons button[aria-label]").filter({hasText:serviceLabel});
+    assert.equal(await correction.count(),1);
+    await correction.click();
+    assert.equal(await homeSearch.inputValue(),serviceLabel);
+    await homeSearch.fill("veyrost-pagehide-fixture");
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
+    assert.equal(await homeSearch.inputValue(),"");assert.equal(await scope.inputValue(),"all");assert.equal(await mode.inputValue(),"all-words");
+    console.log("PASS exact phrase, public scope, accessible result expansion, typo correction and pagehide query cleanup:",width,htmlLang);
+
+    // Pinned shortcuts are explicitly chosen, persist only fixed IDs, and can be removed.
+    const pin=page.locator("#vp-pin-choice"),pinList=page.locator("[data-pin-list]");
+    await pin.selectOption("services");
+    await page.locator("[data-pin-add]").click();
+    assert.equal(await pinList.locator("a").count(),1);
+    assert.equal(new URL(await pinList.locator("a").first().getAttribute("href"),origin).pathname,services);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-platform:shortcuts")),'["services"]');
+    await open("/");
+    await pin.waitFor();await page.waitForFunction(()=>!document.querySelector("#vp-pin-choice")?.disabled);
+    assert.equal(await pinList.locator("a").count(),1);
+    await pin.selectOption("services");await page.locator("[data-pin-remove]").click();
+    assert.equal(await pinList.locator("a").count(),0);
+    await pin.selectOption("help");await page.locator("[data-pin-add]").click();
+    await page.locator("[data-pin-clear]").click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-platform:shortcuts")),null);
+    console.log("PASS explicit localized pinned shortcuts, persistence and removal:",width,htmlLang);
     const marker="veyrost-local-query-sample-9q4z";
     const leaks=[];
     const observe=request=>{if(request.url().includes(marker)||(request.postData()||"").includes(marker))leaks.push(request.url())};
@@ -244,6 +292,29 @@ try {
     assert.equal(await page.locator("#data-deletion a[href='/contact']").count(),1);
     assert.equal(await page.locator("#studio-workspace a[href='https://studio.veyrost.com/']").count(),1);
     console.log("PASS expanded multilingual Help, fuzzy retrieval, keyboard, fragment and local query privacy:",width,htmlLang);
+    // Local feedback preparation and display settings on the independent Help document.
+    const draftMarker="veyrost-feedback-fixture-019";
+    const draftLeaks=[];
+    const observeDraft=request=>{if(request.url().includes(draftMarker)||(request.postData()||"").includes(draftMarker))draftLeaks.push(request.url())};
+    page.on("request",observeDraft);
+    await page.locator('[data-feedback-topic]').selectOption("accessibility");
+    await page.locator('[data-feedback-title]').fill(draftMarker);
+    await page.locator('[data-feedback-details]').fill("Synthetic expected and actual behavior");
+    await page.locator('[data-feedback-prepare]').click();
+    assert.match(await page.locator('[data-feedback-output]').inputValue(),new RegExp(draftMarker));
+    assert.equal(await page.locator('[data-feedback-copy]').isEnabled(),true);
+    assert.equal(await page.evaluate(v=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(x=>String(x).includes(v)),draftMarker),false);
+    await page.locator('[data-feedback-details]').fill("Edited synthetic fixture");
+    assert.equal(await page.locator('[data-feedback-output]').inputValue(),"");
+    assert.equal(await page.locator('[data-feedback-copy]').isEnabled(),false);
+    await page.locator('[data-feedback-clear]').click();
+    assert.equal(await page.locator('[data-feedback-title]').inputValue(),"");
+    assert.equal(await page.locator('[data-feedback-details]').inputValue(),"");
+    assert.deepEqual(draftLeaks,[]);page.off("request",observeDraft);
+    await page.locator('[data-display-theme]').selectOption("light");
+    await page.locator('[data-display-size]').selectOption("large");
+    assert.deepEqual(await page.evaluate(()=>[document.documentElement.dataset.platformTheme,document.documentElement.dataset.platformText]),["light","large"]);
+    console.log("PASS local feedback draft validation, edit invalidation, clear and no transmission:",width,htmlLang);
     // Status is opt-in, bounded, locale-aware and never uses customer or Studio endpoints.
     const statusPath=help.replace("/help","/status");
     const statusRequests=[];
@@ -251,6 +322,9 @@ try {
     page.on("request",observeStatus);
     await page.locator('footer a[href="'+statusPath+'"]').click();
     await page.waitForURL(origin+statusPath);
+    await page.waitForFunction(()=>document.documentElement.dataset.platformTheme==="light"&&document.documentElement.dataset.platformText==="large");
+    assert.equal(await page.locator('[data-display-theme]').inputValue(),"light");
+    assert.equal(await page.locator('[data-display-size]').inputValue(),"large");
     const checkButton=page.locator("#check-public");await checkButton.waitFor();
     assert.equal(await page.locator('[data-state="unchecked"]').count(),5);
     assert.deepEqual(statusRequests,[],"No automatic status traffic");
@@ -272,6 +346,11 @@ try {
     assert.ok(await page.locator("#service-brief-note").isVisible());
     await serviceBriefLink.click();
     await page.waitForURL(origin + briefPath);
+    await page.waitForFunction(()=>document.documentElement.dataset.platformTheme==="light"&&document.documentElement.dataset.platformText==="large");
+    assert.equal(await page.locator('[data-display-theme]').inputValue(),"light");
+    await page.locator('[data-display-reset]').click();
+    assert.deepEqual(await page.evaluate(()=>[document.documentElement.dataset.platformTheme,document.documentElement.dataset.platformText,localStorage.getItem("veyrost-platform:theme"),localStorage.getItem("veyrost-platform:text")]),["dark","normal",null,null]);
+    console.log("PASS display theme and text-size persistence across Help, Status and Brief and isolated reset:",width,htmlLang);
     await page.locator("#brief-form").waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), htmlLang);
     // WCAG 3.3.1/3.3.2/4.1.3: localized visible field errors, association and focus.
@@ -353,6 +432,9 @@ try {
     const resetDisplay=page.locator('[data-reset-display="'+htmlLang+'"]');
     await resetDisplay.waitFor();
     await page.evaluate(()=>{localStorage.setItem("veyrost-platform:theme","light");localStorage.setItem("veyrost-platform:text","large");localStorage.setItem("privacy-fixture-session","keep");localStorage.setItem("privacy-fixture-project","keep");sessionStorage.setItem("privacy-fixture-tab","keep");});
+    await page.evaluate(()=>localStorage.setItem("veyrost-platform:shortcuts",'["help"]'));
+    await page.locator('[data-clear-shortcuts="'+htmlLang+'"]').click();
+    assert.deepEqual(await page.evaluate(()=>[localStorage.getItem("veyrost-platform:shortcuts"),localStorage.getItem("veyrost-platform:theme"),localStorage.getItem("privacy-fixture-session")]),[null,"light","keep"]);
     await resetDisplay.click();
     assert.deepEqual(await page.evaluate(()=>[localStorage.getItem("veyrost-platform:theme"),localStorage.getItem("veyrost-platform:text"),localStorage.getItem("privacy-fixture-session"),localStorage.getItem("privacy-fixture-project"),sessionStorage.getItem("privacy-fixture-tab")]),[null,null,"keep","keep","keep"]);
     assert.ok((await page.locator('#privacy-controls-'+htmlLang).locator('..').locator('.privacy-status').textContent()).trim());
