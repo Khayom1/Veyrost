@@ -1938,3 +1938,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 ## ChatGPT — Studio cloud repository read suite / cycle 010
 - Status: in_progress; 2026-12-10 UTC. Main inspected: `ea1f51600b92a4ac382c33927500ce9f379a99a6`.
 - Scope: independent continuation of #138/#140; own new cloud read helpers, read actions, isolated tests and candidate status; no edits to other Studio branches or provider/production configuration. Preserve parent drafts; integrated main-target candidate required for CI. No release without review and approval.
+
+- Handoff: six read operations implemented, 25/25 synthetic V8 cases PASS; real Node/Git export and strict fsck PASS with exact source blob. Current main ea1f51600b92a4ac382c33927500ce9f379a99a6; source/test head dca68ae13e49adcb3b7c948cc25816cbe693f75c; tracker overlay and PROJECT-STATUS committed. Full CI, PostgreSQL and provider/UI acceptance pending; do not merge overlapping parent PRs separately. Status: implementation complete for scoped candidate, release blocked.
