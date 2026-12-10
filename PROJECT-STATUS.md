@@ -1,5 +1,20 @@
 # VEYROST Project Status
 
+## Studio release credential boundary cycle 002 — 2026-12-10 UTC
+
+- Scope: owner-requested safe publication, exact-head candidate review and isolated credential safeguards. Main observed `ea1f51600b92a4ac382c33927500ce9f379a99a6`; no direct main writes.
+- Prior source evidence: uploaded cycle 001 describes #131. New exact head `dd86fc4a99d1aa1e1786dd6167d193eaa0de73c7` has 3/3 workflow success; review-only NOCASE index and five SQLite tests exist. Actual D1 audit not run.
+- Exact-head workflow successes observed: main 3/3; #127 3/3; #124 4/4; #107 4/4; #131 3/3; #134 `a4ef03fc343321878973f34aaebb5c2c36c67fcb` 3/3; #141 `c3d5bf4f130e215c2d47b6534c745f85fa6fc1cb` 4/4. These are 24 workflow runs, not 24 production features. #134 integrates #127/#132/#124; #141 integrates #138/#140. Do not merge overlapping originals independently.
+- Completed: server-side path/credential-file and selected token checks, literal npm auth detection, strict vault context and envelope validation, UTF-8 preservation and consistent key ID. Commits `2ca2ca7c9d19f9cafd36620a2fe78be4c3c1d07b`, `a2f89ad63c7e76378069ccf8bb278eb6a98d1474`, `4505632478750ad3bc355ec705852f02065f32e7`. Tested remote blob SHAs `972797cdf167d22fbebf2d00310936eacddc5136`, `eebab4473e65542c1018bb40bdd2560fd69276af`, `cc0bae8ffcaecd9d84f09aa6030fe427a446d1ff` respectively.
+- Tests: Node 22.16.0, `node --test tests/studio-credential-boundaries.test.mjs`, baseline 1 PASS/9 FAIL exit 1; corrected 10 PASS/0 FAIL exit 0. Synthetic data only. Exact local Git blob matches remote. Full local checkout unavailable (GitHub DNS); exact final PR CI pending verification.
+- [Draft PR #143](https://github.com/Khayom1/Veyrost/pull/143), branch `fix/studio-credential-boundaries-20261210`. No merge, deploy, production configuration, credential intake, billing or migration. Browser embedded preflight is separate; reconcile with #134 and test browser/server parity. Vault is a disabled primitive, not an authorized credential service. Rollback of the candidate is by reverting the isolated changes; live rollback not performed.
+- Tracker: existing #134 head tracker reports 27 VERIFIED, 20 PARTIAL, 17 UNKNOWN, 4 MISSING, 0 RELEASED verified by that audit; #141 also owns tracker. S-046 remains PARTIAL; no status promotion. Preserve and reconcile their existing trackers; no parallel duplicate tracker on main. No new 68-criterion parity percentage claimed.
+- Release blockers: independent integration/review, actual authenticated tenant and provider staging, browser preflight parity, read-only D1 collision audit and migration approval if necessary, rollback rehearsal, runtime/vault separation, owner release approval. Public smoke is not authenticated acceptance. Direct live Studio fetch unavailable in this run.
+- Duration not formally measured; 10–15 major outcomes and ×15 not established. Two modules hardened with 10 regression cases; no broad product release claimed.
+- Next: recheck #143 exact final-head CI, reconcile #134/#141 and shared coordination/status documents, test browser/server parity, then authorized staging acceptance. Keep unverified sensitive features disabled.
+
+---
+
 ## Current source-evidence summary — 2026-12-03
 
 **Implemented source criteria: 121 / 127 (95.28%)**  
