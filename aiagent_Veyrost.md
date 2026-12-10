@@ -1933,3 +1933,9 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Existing Supabase public.orders, order_events, order_staff and seven veyrost_ops tables and policies inspected. No DDL, credentials, provider or SMTP configuration changed. Do not expose veyrost_ops directly to clients; proper role-bound APIs still required.
 - Developer tools are HTML/CSS only sandboxed preview, fixed read-only GitHub GET endpoints and device capability checks. Search currently indexes route titles and article slugs, not all text. Theme and localization partial. Dashboard uses authenticated customer-owned orders and events; no new server-backed notifications/chat/storage/finance or agent command interface claimed.
 - Earlier b252135 validation failed due to new routes missing shared account gate and canonical icons; fixed in e5fe090. Final exact-code SHA 562c38d workflows 47485189347 and 47485189189 pending at inspection. Auth email delivery cannot be verified until functional external SMTP/provider credentials and actual login are available; do not disable CAPTCHA or email verification to bypass it. No paid resources created. Scope released; implementation partial.
+
+
+### ChatGPT — Studio MCP connector foundation (2026-12-10 UTC)
+
+- Status: in progress; base `86c07a3efa253e1de728200f9d548d0d96653522`; branch `feat/studio-mcp-connector-foundation-20261210`.
+- Scope: separate MCP candidate module, capability/tool schemas, scoped project read and proposed edits, tests and deployment contract. No changes to ide-worker or provider credentials, no production activation. Do not expose device-only workspaces.
