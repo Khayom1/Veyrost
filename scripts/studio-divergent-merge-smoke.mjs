@@ -65,6 +65,14 @@ export async function runStudioMergeSmoke(browser,worker,origin){
    assert.match(await page.locator('#native-compare-status').textContent(),/Ahead: 0 · Behind: [1-9]/);
    await page.locator('#native-branch-name').fill('renamed-snapshot');await oldBranch.getByRole('button',{name:'Rename branch',exact:true}).click();
    const renamed=page.locator('#native-branch-list .repo-entry').filter({hasText:'renamed-snapshot'});await renamed.waitFor();await renamed.getByRole('button',{name:'Delete branch',exact:true}).click();await renamed.waitFor({state:'detached'});
+   await page.locator('[data-repo-view=issues]').click();await page.locator('#native-issue-title').fill('Issue detail fixture');await page.locator('#native-create-issue').click();
+   const issue=page.locator('#native-issue-list .repo-entry').filter({hasText:'Issue detail fixture'});await issue.waitFor();
+   await issue.getByRole('button',{name:'Issue details',exact:true}).click();await page.locator('#native-issue-body').fill('Local description');await page.locator('#native-issue-labels').fill('bug, review');await page.locator('#native-issue-save').click();
+   await page.waitForFunction(()=>document.getElementById('native-issue-list').textContent.includes('bug, review'));
+   await issue.getByRole('button',{name:'Issue details',exact:true}).click();assert.equal(await page.locator('#native-issue-body').inputValue(),'Local description');await page.locator('#native-issue-comment').fill('Local note fixture');await page.locator('#native-issue-add-comment').click();
+   await page.locator('#native-issue-detail').waitFor({state:'hidden'});await issue.getByRole('button',{name:'Issue details',exact:true}).click();assert.match(await page.locator('#native-issue-comments').textContent(),/Local note fixture/);
+   await page.locator('#native-issue-link-select').selectOption('commit:1');await page.locator('#native-issue-add-link').click();await page.locator('#native-issue-detail').waitFor({state:'hidden'});await issue.getByRole('button',{name:'Issue details',exact:true}).click();assert.match(await page.locator('#native-issue-links').textContent(),/Commit #1/);
+   await page.locator('#native-issue-dismiss').click();await page.locator('#native-issue-search').fill('Local note fixture');await issue.waitFor();
    assert.deepEqual(errors,[]);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
    console.log('PASS Studio divergent merge and v3 backup',viewport);
