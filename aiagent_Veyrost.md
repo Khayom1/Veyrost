@@ -1949,3 +1949,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Follow-up (2026-12-10 UTC): scoped OAuth grant broker and live access checks using a verified issuer and independent consent/session store contract; negative tests. No deployment, production bindings, broad database access or secret configuration. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
 
 - Grant broker implementation `e60edf8747f86b5e1de99220108563ca688154a9`: verified-claims policy, live consent/session/token/project checks and in-process grant handle binding. 80 assertions in three new regression cases passed with synthetic token verification and transaction adapter. Real issuer, storage transaction, consent UI and Node CI remain release gates. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Follow-up (2026-12-10 UTC): owner-reviewed MCP change proposal lifecycle with immutable review content, expiry, revision CAS, and atomic store contract. No real storage or production activation. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
