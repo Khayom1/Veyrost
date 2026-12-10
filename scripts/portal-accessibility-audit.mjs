@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import axe from "axe-core";
 import worker from "../hosting/portal-worker.mjs";
 import { storagePaths } from "../hosting/portal-routes.mjs";
+import { summarizeLabSample } from "./portal-lab-metrics.mjs";
 
 const root=await realpath(process.argv[2]);
 const strict=process.argv.includes("--strict");
@@ -36,7 +37,7 @@ const server=createServer(async(req,res)=>{
 });
 server.listen(0,"127.0.0.1");await once(server,"listening");
 const origin="http://127.0.0.1:"+server.address().port;
-let browser;const findings=[];let scans=0,manual=0;
+let browser;const findings=[],lab=[];let scans=0,manual=0;
 const tags=["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22a","wcag22aa"];
 async function inspect(page,path,width,state){
  // Playwright evaluates the pinned local audit library; the deployed artifact is not modified.
@@ -59,12 +60,35 @@ try{
    const p=location.pathname;
    const lang=/-ru(?:$|\/)/.test(p)?"ru":/-tg(?:$|\/)/.test(p)?"tj":"en";
    try{localStorage.setItem("veyrost-language",lang);localStorage.setItem("veyrost-platform:theme","dark")}catch{}
+   const sample={supported:PerformanceObserver.supportedEntryTypes??[],lcp:null,shifts:[],longTaskCount:0};
+   Object.defineProperty(window,"__portalLab",{value:sample});
+   for(const type of ["largest-contentful-paint","layout-shift","longtask"]){
+    if(!sample.supported.includes(type))continue;
+    const observer=new PerformanceObserver(list=>{for(const e of list.getEntries()){
+     if(type==="largest-contentful-paint")sample.lcp=e.startTime;
+     else if(type==="layout-shift")sample.shifts.push({startTime:e.startTime,value:e.value,hadRecentInput:e.hadRecentInput});
+     else sample.longTaskCount++;
+    }});observer.observe({type,buffered:true});
+   }
   });
   const page=await context.newPage();
   for(const path of paths){
    const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:20000});
    assert.equal(response?.status(),200,path);assert.equal(new URL(page.url()).pathname,path,path);
+   await page.waitForLoadState("load",{timeout:20000});
    await page.evaluate(()=>document.fonts?.ready);
+   // A fixed 500 ms passive observation after load, before accessibility injection.
+   await page.waitForTimeout(500);
+   const raw=await page.evaluate(()=>{
+    const sample=window.__portalLab??{supported:[],shifts:[]};
+    const nav=performance.getEntriesByType("navigation")[0];
+    const resources=performance.getEntriesByType("resource");
+    return {...sample,fcp:performance.getEntriesByName("first-contentful-paint")[0]?.startTime??null,
+     ttfb:nav?nav.responseStart-nav.startTime:null,dcl:nav?.domContentLoadedEventEnd??null,load:nav?.loadEventEnd??null,
+     resources:resources.length,transferBytes:(nav?.transferSize??0)+resources.reduce((n,r)=>n+r.transferSize,0)};
+   });
+   const metrics={path,width,...summarizeLabSample(raw)};lab.push(metrics);
+   console.log("PORTAL_LAB_SAMPLE",JSON.stringify(metrics));
    await inspect(page,path,width,"default");
   }
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
@@ -83,6 +107,8 @@ try{
  assert.equal(scans,paths.length*2+8);
  const summary={scope:"public sitemap routes; isolated Chromium, external requests blocked; default mobile/desktop and search states",axeVersion:axe.version,scans,ruleViolations:findings.length,manualReviewNodes:manual,conformance:"NOT_CERTIFIED"};
  console.log("A11Y_SUMMARY",JSON.stringify(summary));
+ assert.equal(lab.length,paths.length*2);
+ console.log("PORTAL_LAB_SUMMARY",JSON.stringify({scope:"local Chromium, unthrottled, external requests blocked; 500 ms passive observation after load; not Lighthouse, not field CWV",samples:lab.length,lcpObserved:lab.filter(x=>x.lcpMs!==null).length,clsObserved:lab.filter(x=>x.cls!==null).length,lcpAbove2500:lab.filter(x=>x.lcpMs!==null&&x.lcpMs>2500).length,clsAbovePointOne:lab.filter(x=>x.cls!==null&&x.cls>0.1).length,inp:"NOT_MEASURED",fieldCWV:"NOT_MEASURED"}));
  for(const finding of findings)console.log("A11Y_FINDING",JSON.stringify(finding));
  if(strict&&findings.length)process.exitCode=1;
 }finally{await browser?.close();server.close()}
