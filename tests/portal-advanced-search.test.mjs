@@ -43,3 +43,29 @@ test("one-edit correction offers only a unique localized published title",()=>{
  const ambiguous=[{path:"/a",title:"Test",keywords:"",category:"services"},{path:"/b",title:"Text",keywords:"",category:"services"}];
  assert.equal(correctedTitle(ambiguous,"tezt","en"),null);
 });
+
+
+test("exact route lookup recognizes first-party nested index aliases without changing destinations",()=>{
+ const fixture=[{path:"add-cars/index.html",title:"Catalog",keywords:"",category:"projects"},...records];
+ for(const query of ["/add-cars","/add-cars/","/add-cars/index.html","https://www.veyrost.com/add-cars/"]){
+  const result=searchDetailed(fixture,query);
+  assert.equal(result.mode,"route",query);
+  assert.deepEqual(result.results.map(x=>x.path),["add-cars/index.html"],query);
+ }
+ for(const query of ["/","/index.html","https://veyrost.com/","https://studio.veyrost.com/","/help-tg/"]){
+  assert.equal(searchDetailed(fixture,query).mode,"route",query);
+ }
+ for(const query of ["//veyrost.com/add-cars/","https://example.invalid/add-cars/","/add-cars/?q=x","/add-cars/#x","/add-cars/../"]){
+  assert.equal(searchDetailed(fixture,query).mode,"none",query);
+ }
+});
+
+test("public search scope excludes all local account-tool aliases, including moderator, but keeps public Studio",()=>{
+ const hidden=["/account","/account.html","/orders/","dashboard","/moderator.html","moderator.html","/studio","/STUDIO.html"];
+ const fixture=[...hidden.map(path=>({path,title:"Private tools",keywords:"fixture",category:"account"})),...records];
+ const result=advancedSearch(fixture,"",{scope:"public"}).results;
+ for(const path of hidden)assert.ok(!result.some(x=>x.path===path),path);
+ assert.ok(result.some(x=>x.path==="https://studio.veyrost.com/"));
+ assert.ok(result.some(x=>x.path==="/privacy"));
+ assert.deepEqual(advancedSearch(fixture,"/moderator.html",{scope:"public"}).results,[]);
+});
