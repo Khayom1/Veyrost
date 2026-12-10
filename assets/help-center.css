@@ -65,3 +65,6 @@ footer.page{margin-top:2rem;padding:1rem 0 2rem;border-top:1px solid var(--strok
 .topics a{overflow-wrap:anywhere;min-width:0;line-height:1.4}
 .guide a{overflow-wrap:anywhere;min-height:44px;padding:.55rem 0}
 @media(forced-colors:active){:focus-visible{outline:3px solid Highlight}.topics a,.guide,input,button,textarea{border:1px solid ButtonText}}
+
+/* Disabled before local search initializes; keep the same dimensions. */
+button:disabled,input:disabled{cursor:default;opacity:.72}
