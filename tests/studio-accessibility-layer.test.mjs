@@ -12,7 +12,7 @@ test('served workspace CSS includes the accessibility layer exactly once',async(
  assert.equal(css.split('Studio accessibility layer:').length,2);
 });
 test('accessibility layer includes focus, touch, contrast and reduced motion protections',()=>{
- for(const part of ['scroll-padding-top','summary:focus-visible','outline-offset: -3px','(pointer: coarse)','min-height: 44px','(forced-colors: active)','(prefers-reduced-motion: reduce)','border: 2px solid Highlight']) assert.ok(accessibilityCSS.includes(part),part);
+ for(const part of ['scroll-padding-top','summary:focus-visible','outline-offset: -3px','(pointer: coarse)','min-height: 44px','(forced-colors: active)','(prefers-reduced-motion: reduce)','border: 2px solid Highlight !important']) assert.ok(accessibilityCSS.includes(part),part);
 });
 test('editor gutter and form boundary colors meet target contrast against workspace backgrounds',()=>{
  const linear=n=>{const c=n/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4};

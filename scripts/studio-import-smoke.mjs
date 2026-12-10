@@ -51,7 +51,7 @@ try{
   }
   await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
   assert.equal(await page.evaluate(()=>matchMedia('(forced-colors: active)').matches),true);
-  assert.equal(await page.locator('.workspace-tabs button[aria-current=page]').evaluate(el=>getComputedStyle(el).borderTopWidth),'2px');
+  await page.waitForFunction(()=>{const el=document.querySelector('.workspace-tabs button[aria-current=page]');return el&&getComputedStyle(el).borderTopWidth==='2px'&&getComputedStyle(el).borderTopStyle==='solid'},{},{timeout:5000});
   assert.ok(await page.locator('#nav').evaluate(el=>getComputedStyle(el).transitionDuration.split(',').every(v=>parseFloat(v)<=.01)),'reduced motion');
   await page.emulateMedia({forcedColors:'none',reducedMotion:'no-preference'});
   const warnsOnExit=()=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
