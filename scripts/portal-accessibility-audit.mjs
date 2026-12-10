@@ -103,10 +103,18 @@ try{
   await inspect(page,"/",width,"dialog-light");
   await page.keyboard.press("Escape");
   await inspect(page,"/",width,"home-light");
+  // Verify newly shared public themes in all three languages, including large text.
+  for(const path of paths.filter(p=>/^\/(help|brief|status)(?:-ru|-tg)?$/.test(p))){
+   await page.goto(origin+path,{waitUntil:"domcontentloaded"});
+   await page.locator("[data-display-theme]").selectOption("light");
+   await page.locator("[data-display-size]").selectOption("large");
+   await inspect(page,path,width,"light-large");
+   await page.locator("[data-display-reset]").click();
+  }
   await context.close();
  }
- assert.equal(scans,paths.length*2+8);
- const summary={scope:"public sitemap routes; isolated Chromium, external requests blocked; default mobile/desktop and search states",axeVersion:axe.version,scans,ruleViolations:findings.length,manualReviewNodes:manual,conformance:"NOT_CERTIFIED"};
+ assert.equal(scans,paths.length*2+8+18);
+ const summary={scope:"public sitemap routes; isolated Chromium, external requests blocked; default mobile/desktop, search states and nine public light/large-text pages",axeVersion:axe.version,scans,ruleViolations:findings.length,manualReviewNodes:manual,conformance:"NOT_CERTIFIED"};
  console.log("A11Y_SUMMARY",JSON.stringify(summary));
  assert.equal(lab.length,paths.length*2);
  console.log("PORTAL_LAB_SUMMARY",JSON.stringify({scope:"local Chromium, unthrottled, external requests blocked; 500 ms passive observation after load; not Lighthouse, not field CWV",samples:lab.length,lcpObserved:lab.filter(x=>x.lcpMs!==null).length,clsObserved:lab.filter(x=>x.cls!==null).length,lcpAbove2500:lab.filter(x=>x.lcpMs!==null&&x.lcpMs>2500).length,clsAbovePointOne:lab.filter(x=>x.cls!==null&&x.cls>0.1).length,inp:"NOT_MEASURED",fieldCWV:"NOT_MEASURED"}));
