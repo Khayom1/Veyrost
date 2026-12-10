@@ -13,6 +13,8 @@ export const portalAssets = Object.freeze([
   "assets/project-brief.css",
   "assets/project-brief.mjs",
   "assets/project-brief-page.mjs",
+  "assets/project-brief-export.mjs",
+  "assets/order-intake-brief.mjs",
   "assets/help-center.mjs",
   "assets/layout-storage.mjs",
   "assets/motion-preferences.mjs",
