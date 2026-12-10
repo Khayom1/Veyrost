@@ -1,0 +1,33 @@
+// Feedback drafts stay in the current document until the user explicitly copies them.
+// No form submission, automatic sending, personal identifiers or stored history.
+export const FEEDBACK_TOPICS=Object.freeze(["bug","idea","clarity","accessibility","other"]);
+export const FEEDBACK_MAX=Object.freeze({title:100,details:1000});
+const copy={
+ en:{topics:["Technical issue","Feature suggestion","Unclear guidance","Accessibility","Other"],subject:"Topic",title:"Summary",details:"Details",privacy:"Do not include passwords, verification codes or personal data.",ready:"Draft prepared. It has not been sent.",copied:"Draft copied. It has not been sent.",manual:"Select and copy the draft manually. It has not been sent.",empty:"Enter a summary and details.",invalid:"Check the topic and text limits.",cleared:"Draft cleared."},
+ ru:{topics:["Техническая проблема","Предложение","Непонятная инструкция","Доступность","Другое"],subject:"Тема",title:"Краткое описание",details:"Подробности",privacy:"Не указывайте пароли, коды подтверждения и персональные данные.",ready:"Черновик готов. Он не отправлен.",copied:"Черновик скопирован. Он не отправлен.",manual:"Выделите и скопируйте текст вручную. Он не отправлен.",empty:"Введите краткое описание и подробности.",invalid:"Проверьте тему и ограничения длины.",cleared:"Черновик очищен."},
+ tg:{topics:["Мушкили техникӣ","Пешниҳод","Дастури нофаҳмо","Дастрасӣ","Дигар"],subject:"Мавзӯъ",title:"Хулоса",details:"Тафсилот",privacy:"Рамз, коди тасдиқ ва маълумоти шахсиро нанависед.",ready:"Матни пешнавис омода аст. Он фиристода нашудааст.",copied:"Матн нусхабардорӣ шуд. Он фиристода нашудааст.",manual:"Матнро интихоб ва дастӣ нусхабардорӣ кунед. Он фиристода нашудааст.",empty:"Хулоса ва тафсилотро ворид кунед.",invalid:"Мавзӯъ ва маҳдудияти матнро санҷед.",cleared:"Пешнавис пок шуд."}
+};
+const strings=lang=>copy[lang==="tj"?"tg":lang]||copy.en;
+function clean(value){return typeof value==="string"?value.replace(/\r\n?/g,"\n").trim():""}
+export function createFeedbackDraft(input,language="en"){
+ const c=strings(language),index=FEEDBACK_TOPICS.indexOf(input?.topic),title=clean(input?.title),details=clean(input?.details);
+ if(index<0||title.length>FEEDBACK_MAX.title||details.length>FEEDBACK_MAX.details||/[\n\r]/.test(title))return {ok:false,message:c.invalid};
+ if(!title||!details)return {ok:false,message:c.empty};
+ return {ok:true,text:[c.subject+": "+c.topics[index],c.title+": "+title,c.details+":\n"+details].join("\n\n")};
+}
+export function mountFeedback(doc=document,win=window){
+ const root=doc.querySelector("[data-feedback-draft]");if(!root)return null;
+ const topic=root.querySelector("[data-feedback-topic]"),title=root.querySelector("[data-feedback-title]"),details=root.querySelector("[data-feedback-details]"),prepare=root.querySelector("[data-feedback-prepare]"),copyButton=root.querySelector("[data-feedback-copy]"),clear=root.querySelector("[data-feedback-clear]"),output=root.querySelector("[data-feedback-output]"),status=root.querySelector("[data-feedback-state]");
+ if([topic,title,details,prepare,copyButton,clear,output,status].some(el=>!el))return null;
+ const language=doc.documentElement.lang,c=strings(language);
+ let version=0;
+ const invalidate=()=>{version++;output.value="";copyButton.disabled=true;status.textContent=""};
+ function reset(announce){topic.selectedIndex=0;title.value=details.value="";invalidate();if(announce)status.textContent=c.cleared;}
+ for(const el of [topic,title,details,prepare,clear])el.disabled=false;
+ topic.addEventListener("change",invalidate);title.addEventListener("input",invalidate);details.addEventListener("input",invalidate);
+ prepare.addEventListener("click",()=>{invalidate();const draft=createFeedbackDraft({topic:topic.value,title:title.value,details:details.value},language);if(!draft.ok){status.textContent=draft.message;return}output.value=draft.text;copyButton.disabled=false;status.textContent=c.ready;output.focus()});
+ copyButton.addEventListener("click",async()=>{const snapshot=output.value,id=version;if(!snapshot)return;try{if(!win.navigator.clipboard?.writeText)throw Error("clipboard unavailable");await win.navigator.clipboard.writeText(snapshot);if(id===version)status.textContent=c.copied;}catch{if(id===version){output.focus();output.select();status.textContent=c.manual}}});
+ clear.addEventListener("click",()=>{reset(true);title.focus()});win.addEventListener("pagehide",()=>reset(false));
+ return {reset};
+}
+if(typeof document!=="undefined")mountFeedback();
