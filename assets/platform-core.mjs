@@ -18,9 +18,12 @@ function nearWord(term, word) {
   return short.slice(i)===long.slice(i+1);
 }
 export function search(records, query) {
-  const terms = [...new Set(words(query))];
+  const input = String(query ?? "");
+  // Bound programmatic callers as well as the HTML maxlength controls.
+  if (input.length > 160) return [];
+  const terms = [...new Set(words(input))];
   // A blank query opens the command list; punctuation alone is not a query.
-  if (!terms.length) return norm(query) ? [] : [...records];
+  if (!terms.length) return norm(input) ? [] : [...records];
   const rank = fuzzy => records.map((record,index)=>{
     const title=words(record.title), body=words([record.path,record.keywords].join(" "));
     let score=0;
@@ -34,7 +37,7 @@ export function search(records, query) {
   const exact=rank(false);
   return exact.length?exact:rank(true);
 }
-export const safePath = path => typeof path==="string" && (path==="/" || /^\/?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.html)?$/i.test(path));
+export const safePath = path => typeof path==="string" && path===path.trim() && (path==="/" || /^\/?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.html)?$/i.test(path));
 const localized = Object.freeze({"/services":{ru:"/services-ru",tg:"/services-tg"},"/help":{ru:"/help-ru",tg:"/help-tg"},"/brief":{ru:"/brief-ru",tg:"/brief-tg"}, "research.html":{ru:"/research-ru",tg:"/research-tg"}, "request-help.html":{ru:"/request-help-ru",tg:"/request-help-tg"}, "person.html":{ru:"/person-ru",tg:"/person-tg"}});
 export function localizeSearchPath(path, language){
   if(!safePath(path))return null;
@@ -47,7 +50,15 @@ export const themeValue = value => ["light","dark","system"].includes(value)?val
 export function searchDestination(path, language, base){
  if(path==="https://studio.veyrost.com/")return path;
  const local=localizeSearchPath(path,language);
- return local?new URL(local,base).href:null;
+ if(!local)return null;
+ // Resolve to the canonical browser route; storage aliases otherwise cause a redirect.
+ const absolute=local.startsWith("/")?local:"/"+local;
+ const route=absolute==="/index.html"?"/":absolute.replace(/\.html$/i,"").replace(/^\/project-/, "/projects/");
+ try{
+   const origin=new URL(base);
+   if(!["http:","https:"].includes(origin.protocol)||origin.username||origin.password)return null;
+   return new URL(route,origin).href;
+ }catch{return null;}
 }
 export function searchTitle(record,language){
  const pieces=String(record.title??"").split(" · ");
