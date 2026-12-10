@@ -11,6 +11,7 @@ Users can request development help or independently create and edit source files
 ## Official public pages
 
 - [Home](https://veyrost.com/)
+- [Open VEYROST Studio](https://studio.veyrost.com/)
 - [VEYROST Studio public overview](https://studio.veyrost.com/about)
 - [Studio public sitemap](https://studio.veyrost.com/sitemap.xml)
 - [Services (English)](https://veyrost.com/services)
