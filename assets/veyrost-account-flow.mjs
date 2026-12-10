@@ -36,6 +36,7 @@ export function safeNextPath(value, origin = "https://veyrost.com") {
   const fallback = accountHomePath(origin);
   if (typeof value !== "string") return fallback;
   const candidate = value.trim();
+  if(candidate.length>2048)return fallback;
   if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\") || /[\u0000-\u001f\u007f]/u.test(candidate)) return fallback;
   try {
     const base = new URL(origin);
@@ -75,6 +76,7 @@ export function getPendingDestination(rawValue, now = Date.now(), origin = "http
   try {
     const saved = JSON.parse(rawValue || "null");
     if (!saved || typeof saved.path !== "string" || !Number.isFinite(saved.createdAt)) return null;
+    if(!Number.isFinite(now))return null;
     const age = now - saved.createdAt;
     if (age < 0 || age > AUTH_PENDING_TTL_MS) return null;
     return safeNextPath(saved.path, origin);
@@ -138,4 +140,17 @@ export function classifyAssurance(data){
  if(!["aal1","aal2"].includes(current)||!["aal1","aal2"].includes(next))return "unavailable";
  if(current==="aal2"&&next==="aal1")return "unavailable";
  return next==="aal2"&&current!=="aal2"?"challenge":"verified";
+}
+
+// Read-only Security Checkup result; never infer device/session count from local state.
+export async function accountSecuritySnapshot(client,expectedOwner){
+ const initial=await client.auth.getUser();
+ const user=initial?.data?.user;
+ if(initial?.error||!isConfirmedUser(user)||typeof user.id!=="string"||user.id!==expectedOwner)throw Error("Security status unavailable");
+ const result=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+ const assurance=classifyAssurance(result?.data);
+ if(result?.error||assurance==="unavailable")throw Error("Security status unavailable");
+ const final=await client.auth.getUser();
+ if(final?.error||!isConfirmedUser(final?.data?.user)||final.data.user.id!==expectedOwner)throw Error("Security status unavailable");
+ return {emailVerified:true,mfaEnabled:result.data.nextLevel==="aal2",mfaVerified:result.data.currentLevel==="aal2",sessionVerified:true};
 }
