@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+export async function runStudioMergeSmoke(browser,worker,origin){
+ for(const viewport of [{width:390,height:844},{width:1280,height:800}]){
+  const context=await browser.newContext({viewport});
+  try{
+   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());if(url.origin!==origin||req.method()!=='GET')return route.abort();
+    const response=await worker.fetch(new Request(url.href),{});return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+   });
+   await page.goto(origin+'/');await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');await page.locator('#language').selectOption('en');
+   const w=(a,b)=>({name:'Merge fixture',active:'a.txt',files:[{path:'a.txt',source:a},{path:'b.txt',source:b}]});
+   const target=w('target','target-only'),source=w('source','old'),base=w('old','old');
+   const repository={version:1,current:'main',next:5,branches:[{name:'main',head:3},{name:'feature',head:2}],commits:[{id:1,parent:null,updated:1000,message:'Initial',workspace:base},{id:2,parent:1,updated:2000,message:'Source',workspace:source},{id:3,parent:1,updated:2000,message:'Target',workspace:target}],pulls:[{id:4,title:'Divergent review',source:'feature',target:'main',sourceHead:2,targetHead:3,state:'open'}],issues:[]};
+   await page.locator('#backup-options summary').click();page.once('dialog',d=>d.accept());await page.locator('#native-restore').setInputFiles({name:'merge.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'veyrost-native-repository-v1',workspace:target,repository}))});
+   const row=page.locator('#device-list .project-row').filter({hasText:'Merge fixture'});await row.waitFor();page.on('dialog',d=>d.accept());await row.getByRole('button',{name:'Open',exact:true}).click();
+   await page.locator('[data-repo-view=pulls]').click();await page.locator('#native-pull-list').getByRole('button',{name:'Compare',exact:true}).click();
+   const panel=page.locator('#native-resolve-panel');await panel.waitFor();const apply=page.locator('#native-resolve-merge');
+   assert.equal(await apply.isDisabled(),true);
+   await panel.locator('select').selectOption('source');assert.equal(await apply.isEnabled(),true);
+   await apply.click();await page.waitForFunction(()=>document.getElementById('native-pull-list').textContent.includes('Merged'));
+   await page.locator('[data-repo-view=edit]').click();assert.equal(await page.locator('#source').inputValue(),'source');
+   await page.locator('[data-repo-view=branches]').click();await page.locator('#native-export').waitFor();
+   const event=page.waitForEvent('download');await page.locator('#native-export').click();const file=await event;
+   const out=JSON.parse(await readFile(await file.path(),'utf8'));assert.equal(out.format,'veyrost-native-repository-v3');
+   assert.deepEqual(out.repository.commits.at(-1).workspace.files,[{path:'a.txt',source:'source'},{path:'b.txt',source:'target-only'}]);
+   assert.equal(out.repository.commits.at(-1).parent,3);assert.equal(out.repository.commits.at(-1).mergeParent,2);
+   assert.equal(out.repository.pulls[0].state,'merged');assert.deepEqual(errors,[]);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+   console.log('PASS Studio divergent merge and v3 backup',viewport);
+  }finally{await context.close()}
+ }
+}

@@ -374,5 +374,6 @@ try{
  await page.locator('#save-cloud').click();await waitText(page,'save-state','Cloud saved');assert.equal(await page.evaluate(()=>window.__studioMockWrites),1);
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Studio mocked MFA: explicit post-verification cloud save');
  await runCloudLibrarySmoke(browser,worker,origin);
+ const {runStudioMergeSmoke}=await import('./studio-divergent-merge-smoke.mjs');await runStudioMergeSmoke(browser,worker,origin);
  await import('./studio-responsive-accessibility-smoke.mjs');
 }finally{await browser.close();await rm(temp,{recursive:true,force:true})}
