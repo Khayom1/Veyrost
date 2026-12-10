@@ -1,0 +1,63 @@
+// Shared atomic fixed-window admission, with a per-route global ceiling.
+// Use a dedicated role and a server-secret nonextractable HMAC key. Identity
+// MUST be supplied by the trusted ingress; never trust arbitrary IP headers.
+// Fail closed on DB, identity or configuration failure. No production binding.
+const buckets=Object.freeze({
+ discovery:{per:60,global:600},authorize:{per:12,global:120},
+ token:{per:20,global:200},owner:{per:30,global:300},
+ mcp:{per:60,global:600},review:{per:30,global:300}
+});
+const mapping=Object.freeze({
+ "/.well-known/oauth-authorization-server/mcp-oauth":"discovery",
+ "/.well-known/oauth-protected-resource/mcp":"discovery",
+ "/mcp-oauth/jwks":"discovery","/mcp-oauth/authorize":"authorize","/mcp-oauth/token":"token",
+ "/api/mcp-oauth/inspect":"owner","/api/mcp-oauth/decide":"owner","/api/mcp-oauth/grants":"owner",
+ "/mcp":"mcp","/api/mcp-review":"review","/api/mcp-review/decision":"review"
+});
+const enc=new TextEncoder();
+const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,"0")).join("");
+export function createPostgresRateLimiter({pool,limiterLogin,hmacKey}={}){
+ if(typeof pool?.connect!=="function"||typeof limiterLogin!=="string"||!/^studio_mcp_limiter_[a-z0-9_]{1,32}$/.test(limiterLogin)||hmacKey?.type!=="secret"||hmacKey.extractable!==false||hmacKey.algorithm?.name!=="HMAC"||hmacKey.algorithm.hash?.name!=="SHA-256"||hmacKey.algorithm.length<256||!hmacKey.usages.includes("sign"))throw Error("Rate limiter configuration required");
+ async function consume({bucket:route,identity}={}){
+  const bucket=Object.hasOwn(mapping,route)?mapping[route]:null;
+  if(!bucket||typeof identity!=="string"||!identity||identity.length>200||/[\x00-\x1f\x7f]/.test(identity))return false;
+  const hash=async input=>hex(await crypto.subtle.sign("HMAC",hmacKey,enc.encode(input)));
+  const [globalHash,identityHash]=await Promise.all([hash("global:"+bucket),hash("identity:"+bucket+":"+identity)]);
+  const c=await pool.connect();let began=false,broken=false;
+  const q=(sql,args=[])=>c.query(sql,args);
+  try{
+   await q("begin");began=true;await q("set local role studio_mcp_limiter");
+   await q("set local statement_timeout='3s'");await q("set local lock_timeout='1s'");
+   const role=(await q("select current_user as role,session_user as login,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb from pg_catalog.pg_roles r where r.rolname=session_user")).rows[0];
+   if(!role||role.role!=="studio_mcp_limiter"||role.login!==limiterLogin||role.rolsuper!==false||role.rolbypassrls!==false||role.rolcreaterole!==false||role.rolcreatedb!==false)throw Error("Unsafe limiter role");
+   const window=Number((await q("select floor(extract(epoch from clock_timestamp())/60)::bigint as window")).rows[0]?.window);
+   if(!Number.isSafeInteger(window)||window<0)throw Error("Invalid database clock");
+   // Global row first, then identity. Capped increments avoid integer growth.
+   const bump=async(h,limit)=>{
+    const r=await q("insert into studio_mcp_private.request_counters(bucket,identity_hash,window_start,hits) values($1,$2,$3,1) on conflict(bucket,identity_hash,window_start) do update set hits=studio_mcp_private.request_counters.hits+1 where studio_mcp_private.request_counters.hits<$4 returning hits",[bucket,h,window,limit]);
+    return r.rows.length===1;
+   };
+   const global=await bump(globalHash,buckets[bucket].global);
+   const allowed=global&&await bump(identityHash,buckets[bucket].per);
+   // Prune only in bounded batches. No need to retain user traffic history.
+   await q("delete from studio_mcp_private.request_counters where (bucket,identity_hash,window_start) in (select bucket,identity_hash,window_start from studio_mcp_private.request_counters where window_start<$1 order by window_start limit 100)",[window-2]);
+   await q("commit");began=false;return allowed;
+  }catch(e){if(began){try{await q("rollback")}catch{broken=true}}throw e}
+  finally{c.release(broken?new Error("Transaction reset failed"):undefined)}
+ }
+ return Object.freeze({consume});
+}
+export function protectMcpHttp(handler,{rateLimit,requestIdentity}={}){
+ if(typeof handler!=="function"||typeof rateLimit?.consume!=="function"||typeof requestIdentity!=="function")throw Error("MCP limiter required");
+ return async req=>{
+  const denied=(status,code)=>new Response(JSON.stringify({error:code}),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...(status===429?{"Retry-After":"60"}:{})}});
+  try{
+   const u=new URL(req.url);
+   if(u.origin!=="https://studio.veyrost.com"||!Object.hasOwn(mapping,u.pathname)||!["mcp","discovery","review"].includes(mapping[u.pathname]))return denied(403,"ACCESS_DENIED");
+   const identity=await requestIdentity(req);
+   if(typeof identity!=="string"||!identity||identity.length>200)return denied(503,"SERVICE_UNAVAILABLE");
+   if(await rateLimit.consume({bucket:u.pathname,identity})!==true)return denied(429,"RATE_LIMITED");
+  }catch{return denied(503,"SERVICE_UNAVAILABLE")}
+  return handler(req);
+ };
+}
