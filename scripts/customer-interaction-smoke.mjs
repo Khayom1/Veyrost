@@ -133,6 +133,8 @@ try {
     await open(help);
     const helpSearch=page.locator("#help-search"), helpStatus=page.locator("#help-results");
     await helpSearch.waitFor();
+    const helpNetworkBlocked=await page.evaluate(async()=>{try{await fetch("/assets/help-center.css");return false;}catch{return true;}});
+    assert.equal(helpNetworkBlocked,true,"Help CSP must block programmatic network access even on the local release server");
     assert.equal(await page.locator("[data-guide]:visible").count(),14);
     const helpQuery={en:"passwrod",ru:"парлоь",tg:"парло"}[htmlLang];
     await helpSearch.fill(helpQuery);
