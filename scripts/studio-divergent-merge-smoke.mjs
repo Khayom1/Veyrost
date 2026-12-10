@@ -59,6 +59,12 @@ export async function runStudioMergeSmoke(browser,worker,origin){
    await page.locator('[data-repo-view=pulls]').click();await review.getByRole('button',{name:'Merge',exact:true}).click();await page.waitForFunction(()=>[...document.querySelectorAll('#native-pull-list .repo-entry')].some(e=>e.textContent.includes('Protected review')&&e.textContent.includes('Merged')));
    await page.locator('[data-repo-view=edit]').click();assert.equal(await page.locator('#source').inputValue(),'protected branch change');
    await page.locator('[data-repo-view=branches]').click();await main.getByRole('button',{name:'Unprotect branch',exact:true}).waitFor();
+   await page.locator('#native-branch-name').fill('old-snapshot');await page.locator('#native-branch-start').selectOption('1');await page.locator('#native-create-branch').click();
+   const oldBranch=page.locator('#native-branch-list .repo-entry').filter({hasText:'old-snapshot'});await oldBranch.waitFor();
+   await page.locator('#native-branch-compare summary').click();await page.locator('#native-compare-head').selectOption('old-snapshot');await page.locator('#native-compare-base').selectOption('main');
+   assert.match(await page.locator('#native-compare-status').textContent(),/Ahead: 0 · Behind: [1-9]/);
+   await page.locator('#native-branch-name').fill('renamed-snapshot');await oldBranch.getByRole('button',{name:'Rename branch',exact:true}).click();
+   const renamed=page.locator('#native-branch-list .repo-entry').filter({hasText:'renamed-snapshot'});await renamed.waitFor();await renamed.getByRole('button',{name:'Delete branch',exact:true}).click();await renamed.waitFor({state:'detached'});
    assert.deepEqual(errors,[]);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
    console.log('PASS Studio divergent merge and v3 backup',viewport);
