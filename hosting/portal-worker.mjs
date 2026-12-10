@@ -61,9 +61,19 @@ export default {
       result.set("X-Robots-Tag", "noindex, nofollow");
       return new Response(request.method === "HEAD" ? null : missing?.ok ? missing.body : "VEYROST — page not found.", {status:404,headers:result});
     }
+    // Protected HTML is transformed before delivery; never serve a cached or partial
+    // representation that would bypass the full document's computed script policy.
+    const protectedPage = protectedDocument.test(path);
+    const upstream = new Request(url,request);
+    if(protectedPage){
+      for(const name of ["range","if-range","if-none-match","if-modified-since","if-match","if-unmodified-since"])upstream.headers.delete(name);
+    }
     let asset;
-    try{asset=await env.ASSETS.fetch(new Request(url,request));}catch{return unavailable(request,headers);}
-    if(!asset||!(asset.ok||asset.status===304))return unavailable(request,headers);
+    try{asset=await env.ASSETS.fetch(upstream);}catch{return unavailable(request,headers);}
+    if(!asset||!(asset.ok||asset.status===304)|| (protectedPage&&asset.status!==200)){
+      try{await asset?.body?.cancel();}catch{/* Never expose provider failure details. */}
+      return unavailable(request,headers);
+    }
     let body = asset.body;
     const result = new Headers(asset.headers);
     // Keep multilingual plain-text public media material readable in browsers.
