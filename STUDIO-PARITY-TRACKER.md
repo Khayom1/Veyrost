@@ -1,6 +1,6 @@
 # VEYROST Studio — 68-criterion parity tracker
 
-Cycle 004 · 2026-12-10 UTC. Baseline: GitHub_vs_VEYROST_Studio PDF (25 available / 18 limited / 25 missing for Studio). This is a conservative first evidence map, not a new production percentage. VERIFIED denotes only the scoped acceptance of a prior candidate, not release or GitHub parity. All deployment fields are NOT VERIFIED. UNKNOWN is not a claim that a feature is absent. The new integration candidate is draft and exact-head CI is pending.
+Cycle 005 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED denotes scoped candidate acceptance, not full GitHub parity; all deployment fields remain NOT VERIFIED. The integrated code head has 3/3 successful CI; separate MCP draft exact-head checks remain pending. This is an evidence map, not a production-readiness percentage.
 
 ## Evidence references
 - **C:** [Core candidate #127](https://github.com/Khayom1/Veyrost/pull/127), head `cef3434322e60970bbec4262425993a045232aa0`, [site validation 48480108769](https://github.com/Khayom1/Veyrost/actions/runs/48480108769), complete suite + Studio browser step success. Relevant tests: native repository, tags, Git export, file recovery, three-way review, editor navigation, line review; mock account only.
@@ -12,11 +12,14 @@ Cycle 004 · 2026-12-10 UTC. Baseline: GitHub_vs_VEYROST_Studio PDF (25 availabl
 - **M:** [Separate MCP draft #107](https://github.com/Khayom1/Veyrost/pull/107), no real provider acceptance asserted.
 - **PDF:** Historical comparison only, not independent current evidence.
 
+- **I:** Integrated #134 code head `5ba0f8fd869bdf459f851444652789c2e2b5bada`; [site validation](https://github.com/Khayom1/Veyrost/actions/runs/48492228177), 910/910 tests, 49 responsive accessibility browser checks, desktop/mobile merge, release, branch-policy and npm inventory acceptance; AURA and Matter also PASS. Local functionality only, no deployed or real-provider claims.
+- **M5:** Separate MCP #107 `96aac79bb0f9592bbd35f6665a9b6895cbadbdd3`; mandatory shared ingress admission; AURA and isolated PostgreSQL checks PASS, remaining exact-head CI pending. No activated endpoint.
+
 ## Current scoped status counts
-- IMPLEMENTED: 1
+- IMPLEMENTED: 0
 - MISSING: 4
-- PARTIAL: 16
-- UNKNOWN: 22
+- PARTIAL: 18
+- UNKNOWN: 21
 - VERIFIED: 25
 - Total: 68
 - Released: 0 verified by this audit (not a claim that no features are released).
@@ -30,14 +33,14 @@ Cycle 004 · 2026-12-10 UTC. Baseline: GitHub_vs_VEYROST_Studio PDF (25 availabl
 | S-005 | Branch Management | Дастрас | VERIFIED | Local branches and checkout | C | NOT VERIFIED | Remote branch management not demonstrated | Cloud ref lifecycle |
 | S-006 | Commit History | Дастрас | VERIFIED | Local commits and history | C | NOT VERIFIED | Remote immutable history not demonstrated | Git object interoperability |
 | S-007 | Pull Requests | Маҳдуд | PARTIAL | Local pinned pull proposal | C | NOT VERIFIED | Multi-user reviews/permissions | Remote PR model and authorization |
-| S-008 | Merge | Маҳдуд | PARTIAL | Local fast-forward merge | C | NOT VERIFIED | Divergent merge not supported in this workflow | Safe three-way merge and conflict resolution |
-| S-009 | Fork | Нест | IMPLEMENTED | Local independent fork from committed HEAD | F | NOT VERIFIED | New browser/CI acceptance pending; no remote fork | Exact-head CI and remote fork design |
+| S-008 | Merge | Маҳдуд | PARTIAL | Local fast-forward and two-parent divergent merge | I | NOT VERIFIED | Remote and collaborative merge/authorization absent | Validate remote merge contract and reader-compatible rollback |
+| S-009 | Fork | Нест | PARTIAL | Local independent fork from committed HEAD, integrated CI verified | F/I | NOT VERIFIED | Remote fork unavailable in evidence | Remote fork authorization and interoperability |
 | S-010 | Clone | Маҳдуд | PARTIAL | Public GitHub import and local Git fast-import export | C | NOT VERIFIED | Native remote clone protocol not demonstrated | Read-only clone contract and round trip |
 | S-011 | Tags | Нест | VERIFIED | Local immutable tags and tagged ZIP | C | NOT VERIFIED | Remote tags not demonstrated | Remote refs and protection |
-| S-012 | Releases | Нест | PARTIAL | Local tagged ZIP only | C | NOT VERIFIED | Release notes/assets/publishing absent from evidence | Local release artifact manifest, then publication |
+| S-012 | Releases | Нест | PARTIAL | Local tagged ZIP, per-file and archive SHA-256 manifest, exact ZIP verification | I | NOT VERIFIED | Remote release publication, notes/assets and signing absent | Authorized release lifecycle |
 | S-013 | Code Review | Дастрас | VERIFIED | Local read-only bounded line review | C | NOT VERIFIED | Remote collaborative code review not demonstrated | Review comments/permissions |
-| S-014 | Three-way Comparison | Маҳдуд | PARTIAL | Local pinned three-way comparison | C | NOT VERIFIED | No actual divergent merge | Conflict-resolution workflow |
-| S-015 | Conflict Resolution | Маҳдуд | PARTIAL | Read-only conflict detection; fast-forward only | C | NOT VERIFIED | Resolution UI and persisted merge commit absent from evidence | Validated merge model |
+| S-014 | Three-way Comparison | Маҳдуд | PARTIAL | Local pinned three-way comparison and divergent merge | I | NOT VERIFIED | Whole-file resolution only; no remote comparison | Line-level and remote collaboration design |
+| S-015 | Conflict Resolution | Маҳдуд | PARTIAL | Explicit local whole-file conflict choices, persisted two-parent merge | I | NOT VERIFIED | No line-level editor or remote conflict resolution | Validated line-resolution UX and cloud merge model |
 | S-016 | Snapshot Recovery | Дастрас | VERIFIED | Local restore snapshot creates new commit | C | NOT VERIFIED | Cloud recovery not demonstrated | Remote restore lifecycle |
 | S-017 | File Recovery | Дастрас | VERIFIED | Selective file recovery with stale-state guard | C | NOT VERIFIED | Cloud recovery not demonstrated | Integrated regression |
 | S-018 | Муҳаррири онлайн | Дастрас | VERIFIED | Browser editor | C | NOT VERIFIED | Full editor parity not implied | Accessibility and large-workspace acceptance |
@@ -46,7 +49,7 @@ Cycle 004 · 2026-12-10 UTC. Baseline: GitHub_vs_VEYROST_Studio PDF (25 availabl
 | S-021 | Find & Replace | Дастрас | VERIFIED | Literal match navigation/replacement | C | NOT VERIFIED | Regex and advanced modes not demonstrated | Add bounded advanced search |
 | S-022 | Undo / Redo | Дастрас | VERIFIED | Local undo/redo and recovery flow | C | NOT VERIFIED | Multi-user undo not demonstrated | Integrated regression |
 | S-023 | Syntax Highlighting | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | No current focused syntax audit | Inspect editor lexer and highlighting |
-| S-024 | IntelliSense | Нест | PARTIAL | Heuristic local file outline for JS/TS, Python, Markdown; not completion | O | NOT VERIFIED | Full parser, type-aware completion and diagnostics absent from evidence; exact CI pending | Verify navigation, then design language services |
+| S-024 | IntelliSense | Нест | PARTIAL | Bounded heuristic outline, integrated CI verified; no completion | O/I | NOT VERIFIED | Full parser, type-aware completion and diagnostics absent | Language-service contract |
 | S-025 | Terminal | Нест | MISSING | Policy explicitly excludes server execution | P | NOT VERIFIED | No terminal sandbox | Isolated sandbox architecture and resource controls |
 | S-026 | Debugger | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No debugger acceptance | Design isolated debugging model |
 | S-027 | Live Preview | Маҳдуд | PARTIAL | Local static preview | C | NOT VERIFIED | Arbitrary execution not supported | Secure preview isolation and compatibility |
@@ -57,7 +60,7 @@ Cycle 004 · 2026-12-10 UTC. Baseline: GitHub_vs_VEYROST_Studio PDF (25 availabl
 | S-032 | AI Code Review | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | No actual AI review acceptance | Distinguish static review from AI |
 | S-033 | AI Bug Fixing | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No bug-fix acceptance | Reviewable patches and approval |
 | S-034 | AI Agents | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No agent acceptance | Isolated agent protocol |
-| S-035 | MCP Integration | Маҳдуд | PARTIAL | Separate draft MCP foundation | M | NOT VERIFIED | Real connector authorization/acceptance unverified | Review PR #107 independently |
+| S-035 | MCP Integration | Маҳдуд | PARTIAL | Separate disabled MCP foundation with mandatory admission | M/M5 | NOT VERIFIED | Real issuer/ingress/provider acceptance and remaining CI | Staging configuration and exact-head CI |
 | S-036 | Пайвастшавӣ ба Supabase | Маҳдуд | PARTIAL | Scoped integration candidate and cloud workspace mock | C/L | NOT VERIFIED | Real provider authorization acceptance pending | Test least-privilege consent in staging |
 | S-037 | Database Management-и дохилӣ | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | Database administration not verified | Inspect read-only database scope |
 | S-038 | SQL Editor-и махсус | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | SQL editor execution not verified | SQL editing and permission contract |
@@ -69,11 +72,11 @@ Cycle 004 · 2026-12-10 UTC. Baseline: GitHub_vs_VEYROST_Studio PDF (25 availabl
 | S-044 | Package Registry | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No package registry acceptance | Registry scope and permissions |
 | S-045 | MFA | Дастрас | PARTIAL | Mock MFA and authenticated save workflow | C/L | NOT VERIFIED | Actual account/provider acceptance pending | Owner-approved staging MFA E2E |
 | S-046 | Secret Scanning | Маҳдуд | PARTIAL | Credential preflight and source audit in CI | C/P | NOT VERIFIED | Not exhaustive secret scanning | Expand safe fixture corpus |
-| S-047 | Vulnerability Scanning | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No vulnerability scanning acceptance | Dependency/SBOM scanner |
-| S-048 | Branch Protection | Маҳдуд | PARTIAL | Local merge guards; repository governance separate | C | NOT VERIFIED | User-configurable branch protection absent from evidence | Policy model and checks |
+| S-047 | Vulnerability Scanning | Нест | UNKNOWN | Local dependency metadata inventory is not vulnerability scanning | I | NOT VERIFIED | No advisory matching or vulnerability acceptance | Offline advisory data contract and safe matching |
+| S-048 | Branch Protection | Маҳдуд | PARTIAL | Configurable local branch protection, reviewed merge, branch with changes | I | NOT VERIFIED | Not server-side enforcement or multi-user access control | Remote ref policy and authorization |
 | S-049 | Audit Logs | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | No audit-log acceptance | Scoped append-only audit contract |
 | S-050 | Backup & Restore | Дастрас | VERIFIED | Local backup/restore and graph validation | C | NOT VERIFIED | Cloud backup acceptance pending | Disaster recovery test |
-| S-051 | Dependency Security | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No dependency security acceptance | Lockfile and advisory metadata |
+| S-051 | Dependency Security | Нест | PARTIAL | Bounded local npm v2/v3 lockfile inventory and metadata checks | I | NOT VERIFIED | No registry resolution, CVE or package integrity assurance | Advisory matching and artifact integrity |
 | S-052 | Issues | Дастрас | VERIFIED | Local issues and state transitions | C | NOT VERIFIED | Collaboration not demonstrated | Remote issues authorization |
 | S-053 | Issue Filtering | Дастрас | VERIFIED | Local issue filter and search | C | NOT VERIFIED | Cross-repository filter unverified | Integrated regression |
 | S-054 | Organizations | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No organization model acceptance | Tenant model |
@@ -82,9 +85,9 @@ Cycle 004 · 2026-12-10 UTC. Baseline: GitHub_vs_VEYROST_Studio PDF (25 availabl
 | S-057 | Stars & Followers | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No stars/followers acceptance | Privacy-preserving social model |
 | S-058 | Marketplace | Нест | PARTIAL | Webhook and review-only uniqueness index; not a marketplace | W | NOT VERIFIED | Actual D1, provider and marketplace UI not verified | Owner-approved read-only audit and review |
 | S-059 | Ҳамкории чанд корбар | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No authenticated multi-user collaboration acceptance | A/B tenancy and concurrency E2E |
-| S-060 | Desktop | Дастрас | VERIFIED | Desktop browser CI | C/L | NOT VERIFIED | Physical-device and production acceptance not established | Release smoke |
-| S-061 | Mobile Web | Дастрас | VERIFIED | Mobile viewport CI | C/L | NOT VERIFIED | Physical Android/iOS not established | Physical-device acceptance |
-| S-062 | Tablet | Дастрас | VERIFIED | Tablet viewport CI | C | NOT VERIFIED | Physical tablet not established | Physical-device acceptance |
+| S-060 | Desktop | Дастрас | VERIFIED | Desktop browser CI and responsive accessibility fixture | C/L/I | NOT VERIFIED | Physical device and deployment unverified | Release smoke |
+| S-061 | Mobile Web | Дастрас | VERIFIED | 320/390 px mobile browser lifecycle and accessibility fixture | C/L/I | NOT VERIFIED | Physical Android/iOS unverified | Physical-device acceptance |
+| S-062 | Tablet | Дастрас | VERIFIED | Tablet browser lifecycle and responsive accessibility fixture | C/I | NOT VERIFIED | Physical tablet and deployment unverified | Physical-device acceptance |
 | S-063 | Барномаи махсуси мобилӣ | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No native mobile app acceptance | Evaluate PWA/native strategy |
 | S-064 | Забони англисӣ | Дастрас | VERIFIED | English UI browser smoke | C/L | NOT VERIFIED | Complete localization audit pending | Translation coverage audit |
 | S-065 | Забони тоҷикӣ дар интерфейс | Дастрас | VERIFIED | Tajik UI language switch in browser CI | C/L | NOT VERIFIED | Complete localization audit pending | Translation coverage audit |

@@ -19,3 +19,7 @@ Open Search, then use Previous/Next to select a literal match in the current fil
 
 ## Local file outline (candidate)
 Open **File outline** beneath the file tree. It lists likely declarations in JavaScript/TypeScript and Python, or Markdown headings outside fenced code. Clicking an entry moves the cursor to its line without editing source. Results use a bounded heuristic (100 symbols, first 20,000 lines, up to 512 characters per scanned line and existing 1 MiB input bound), not a complete parser, semantic IntelliSense or a debugger. Edits clear stale results; Refresh rebuilds the list. Account, workspace and edit-version checks prevent stale navigation. No source execution, transmission or dependency. Test: `tests/studio-file-outline.test.mjs`, mobile/desktop Studio browser smoke.
+
+
+## Local dependency inventory (cycle 005 candidate)
+Root package.json and npm lockfile v2/v3 may be inspected locally. Code Tools shows bounded direct/transitive package metadata, declaration discrepancies and conservative transport/integrity metadata findings. Reports omit raw URLs, credentials, scripts, and integrity values, and require explicit export. A workspace/revision/account change invalidates the report. No package installation, registry requests or vulnerability advisory matching; not a vulnerability scanner. Nine focused tests and desktop/mobile Chromium acceptance in [site CI](https://github.com/Khayom1/Veyrost/actions/runs/48492228177).

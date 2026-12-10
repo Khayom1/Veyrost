@@ -2002,3 +2002,8 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Six synchronous CSS assertions executed against the fetched candidate; passed. Real Worker response test, Chromium matrix and full CI pending. No claim of live behavior, accessibility certification, or GitHub parity.
 - Existing Studio PRs untouched; scope expanded only to the separate browser fixture and targeted read-only test workflow. No production, billing, credentials, auth or settings changed.
 - Status: candidate ready for CI and independent review; no merge requested.
+
+
+### ChatGPT — Studio MAXIMUM cycle 005 handoff (2026-12-10 UTC)
+- Durable owner execution preference: continue across substantial independent engineering tasks, reproduce/fix/test/review, record exact evidence in repository, concise owner-facing response; ×100 is effort target not measured multiplier. No artificial wait, unrestricted execution, production claim, or bypass of release/authorization gates.
+- #134: integrated #124 responsive work; added two-parent divergent merge and v3 validation, local SHA-256 release manifest/ZIP verification, bounded npm inventory, fixed old-test extraction regression, configurable local branch protection and safe branch-with-changes. Code head 5ba0f8fd869bdf459f851444652789c2e2b5bada; 3/3 workflows PASS, site 48492228177: 910/910 tests, 49 browser accessibility checks, Studio desktop/mobile lifecycle and public route audit. #107 separate admission hardening 96aac79bb0f9592bbd35f6665a9b6895cbadbdd3, remaining CI pending. #131/#132 final documentation heads 3/3 PASS each. No production/main mutation. See PROJECT-STATUS.md and STUDIO-PARITY-TRACKER.md. Scope released for review.
