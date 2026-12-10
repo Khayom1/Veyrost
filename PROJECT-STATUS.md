@@ -1,5 +1,17 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 004 — Marketplace isolated review — 2026-12-10 UTC
+
+**Status: reviewed SQL candidate and actual local SQLite fixtures passed; no D1 deployment or production data access.**
+
+- Original schema blob `e34270780a310aa14fa40ed25228396efb50427b` verified against the checked-in source; default case-sensitive primary key permits mixed-case duplicates. Review-only file `studio/marketplace-delivery-uniqueness-review.sql` creates a case-insensitive unique index, with aggregate read-only audit instructions. It preserves historical rows and deliberately fails if colliding rows exist; no automatic deletion/rewrite.
+- SQL commit [8a13bbf5b1b80c45aabc3c872ce15d13633b243d](https://github.com/Khayom1/Veyrost/commit/8a13bbf5b1b80c45aabc3c872ce15d13633b243d), test commit [95790c7060b2eee80ee542538d77e8fb1f80b765](https://github.com/Khayom1/Veyrost/commit/95790c7060b2eee80ee542538d77e8fb1f80b765).
+- Local `node --test tests/studio-marketplace-delivery-uniqueness.test.mjs`, Node 22.16.0, SQLite in memory: 5 PASS / 0 FAIL, exit 0. Re-fetched SQL blob `754006d9c2f0bf76e71fc55da5d259b5ce5811df` and test blob `79f91018feabba618f12741070dda303d48561df` match local tested bytes. Cases: baseline collision, historical uppercase preservation, distinct delivery behavior, fail-closed duplicate index creation, repeatability and indexed lookup.
+- Exact code/test head `95790c7060b2eee80ee542538d77e8fb1f80b765`: [AURA 48487241068](https://github.com/Khayom1/Veyrost/actions/runs/48487241068), [Matter 48487241103](https://github.com/Khayom1/Veyrost/actions/runs/48487241103), [site 48487241070](https://github.com/Khayom1/Veyrost/actions/runs/48487241070) all success. Documentation head CI must be rechecked.
+- Next: owner-approved read-only audit of the dedicated actual D1 binding, inspect any aggregate collision result without exposing delivery IDs, review migration/rollback and provider acceptance. Do not run SQL against a live database without approval. PR #131 remains separate and draft; no main push, merge or deployment.
+
+---
+
 ## Studio engineering cycle 001 — 2026-12-10 (UTC)
     
 **Status: implementation and focused regression verified on isolated branch; NOT merged or deployed.**  
