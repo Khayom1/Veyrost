@@ -1,3 +1,4 @@
+import {cloudRepositoryIntegrity} from './cloud-repository-integrity.mjs';
 import {cloudPortabilityReport} from './cloud-repository-paths.mjs';
 import {credentialFindings} from './credential-preflight.mjs';
 import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile,cloudReleasePackage,cloudResolvePreview,cloudCommitHistory,cloudBranchRelation} from './cloud-repository-reads.mjs';
@@ -11,7 +12,7 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
 const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
 const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview','commit_history','branch_relation','portability_report']);
+const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview','commit_history','branch_relation','portability_report','verify_repository']);
 export const readCloudAction=action=>reads.has(action);
 const fail=code=>({ok:false,code});
 export function validCloudWorkspace(w){
@@ -29,6 +30,7 @@ export function validCloudAction(a){
  switch(a.action){
   case 'list':return exact(a,['action']);
   case 'get':return exact(a,['action','repositoryId'])&&id();
+  case 'verify_repository':
   case 'export_repository':return exact(a,['action','repositoryId','expectedRevision'])&&version();
   case 'snapshot':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
   case 'commit_history':return exact(a,['action','repositoryId','commitId','offset','limit'])&&id()&&uuid(a.commitId)&&Number.isInteger(a.offset)&&a.offset>=0&&a.offset<=32&&Number.isInteger(a.limit)&&a.limit>=1&&a.limit<=20;
@@ -141,6 +143,17 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const data=a.action==='portability_report'?cloudPortabilityReport(row.workspace):a.action==='tree'?{nodes:cloudTree(row.workspace)}:a.action==='search'?cloudSearch(row.workspace,a.query):cloudFile(row.workspace,a.path,a.startLine,a.endLine);
      if(data===null){await q('rollback');begun=false;return fail('NOT_FOUND')}
      out={repositoryId:r,commitId:a.commitId,...data};break
+    }
+    case 'verify_repository':{
+     const root=(await q('select repository_id,revision from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];
+     if(!root||root.repository_id!==r){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(numberRevision(root.revision)!==a.expectedRevision){await q('rollback');begun=false;return fail('REVISION_CONFLICT')}
+     // Recompute the stored JSONB hash in the database; no workspace leaves SQL.
+     const commits=(await q("select commit_id,parent_id,content_sha256=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(workspace::text,'UTF8')),'hex') as hash_valid from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33",[owner,r])).rows;
+     const refs=(await q('select name,head,protected from studio_repo_private.refs where owner_id=$1 and repository_id=$2 limit 17',[owner,r])).rows;
+     const tags=(await q('select name,commit_id from studio_repo_private.tags where owner_id=$1 and repository_id=$2 limit 65',[owner,r])).rows;
+     const pulls=(await q('select pull_id,source_ref,target_ref,source_head,target_head,state from studio_repo_private.pulls where owner_id=$1 and repository_id=$2 limit 65',[owner,r])).rows;
+     out={repositoryId:r,revision:a.expectedRevision,...cloudRepositoryIntegrity({commits,refs,tags,pulls})};break
     }
     case 'export_repository':{
      const root=(await q('select repository_id,revision from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];

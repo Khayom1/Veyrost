@@ -159,3 +159,7 @@ Focused diagnostic 10/10 and selected fetched-source test callbacks 30/30 in syn
 
 ### Candidate overlay — transaction authorization
 Freshness rechecks and pooled connection disposal plus immutable read pin validation; synthetic tests 1/11 -> 11/11. No status promotion, provider activation or release; full exact-head CI pending.
+
+
+### Candidate overlay — repository integrity
+Read-only revision-pinned diagnostic with PostgreSQL hash recomputation and bounded ancestry, references, protection and review checks; synthetic 13/13 PASS. No parity promotion or deployment; full SQL/Node CI and staging gates remain.
