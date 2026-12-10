@@ -7,6 +7,8 @@ on:
       - 'tests/fixtures/studio-cloud-repository-*.sql'
       - 'scripts/studio-cloud-repository-race.sh'
       - 'scripts/studio-cloud-budget-race.sh'
+      - 'studio/cloud-repository-git-export.mjs'
+      - 'tests/studio-cloud-repository-git-export.test.mjs'
       - 'studio/cloud-repository-reads.mjs'
       - 'tests/studio-cloud-repository-reads.test.mjs'
       - 'studio/cloud-repository-store.mjs'
