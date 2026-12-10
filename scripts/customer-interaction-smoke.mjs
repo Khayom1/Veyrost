@@ -137,6 +137,23 @@ try {
     await page.waitForURL(origin + briefPath);
     await page.locator("#brief-form").waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), htmlLang);
+    // WCAG 3.3.1/3.3.2/4.1.3: localized visible field errors, association and focus.
+    await page.locator("#brief-form button[type=submit]").click();
+    assert.equal(await page.locator("#brief-title").getAttribute("aria-invalid"), "true");
+    assert.ok(await page.locator("#brief-title-error").isVisible());
+    assert.match(await page.locator("#brief-title").getAttribute("aria-describedby"), /brief-title-error/);
+    assert.equal(await page.locator(":focus").getAttribute("id"), "brief-title");
+    assert.ok(await page.locator("#brief-validation-summary").isVisible());
+    await page.locator("#brief-title").fill("Partial project");
+    assert.equal(await page.locator("#brief-title").getAttribute("aria-invalid"), null);
+    assert.equal(await page.locator("#brief-title-error").isVisible(), false);
+    const otherLanguage = page.locator(".languages a:not([aria-current])").first();
+    page.once("dialog", dialog => dialog.dismiss());
+    await otherLanguage.click();
+    assert.equal(await page.locator("#brief-title").inputValue(), "Partial project");
+    assert.equal(new URL(page.url()).pathname, briefPath);
+    await page.locator("#brief-title").fill("");
+
     const initialHint = await page.locator("#brief-service-hint").textContent();
     await page.locator("#brief-service").selectOption("telegram_bot");
     assert.notEqual(await page.locator("#brief-service-hint").textContent(), initialHint);

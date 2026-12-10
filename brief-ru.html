@@ -40,10 +40,12 @@
     <a href="/help-ru">Помощь с проектом</a>
   </section>
   <noscript><p>Включите JavaScript или воспользуйтесь готовыми шаблонами. <a href="/help-ru#templates">Помощь с проектом</a> · <a href="/orders#order-form">Открыть форму заказа</a></p></noscript>
-  <form id="brief-form" class="brief-grid" hidden novalidate>
+  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" hidden novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Ваш проект</h2>
-      <label for="brief-service">Вид услуги</label>
+      <p id="brief-required-note">Поля со знаком * обязательны. Остальные поля необязательны.</p>
+      <p id="brief-validation-summary" role="alert" hidden></p>
+      <label for="brief-service">Вид услуги <span aria-hidden="true">*</span></label>
       <select id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="Например, сайт, где клиенты могут посмотреть услуги и отправить заявку.">Сайт</option>
 <option value="web_app" data-hint="Например, инструмент для сотрудников, чтобы просматривать и обновлять заявки в браузере.">Веб-приложение</option>
 <option value="mobile_app" data-hint="Например, приложение Android для работы с телефона.">Мобильное приложение</option>
@@ -53,17 +55,17 @@
 <option value="audit" data-hint="Например, разбор причин медленной работы важной страницы.">Технический аудит</option>
 <option value="other" data-hint="Опишите работу, которую хочется упростить.">Пока не знаю</option></select>
       <small id="brief-service-hint"></small>
-      <label for="brief-title">Название проекта</label>
+      <label for="brief-title">Название проекта <span aria-hidden="true">*</span></label>
       <input id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
       <label for="brief-scope">Объём работы</label>
       <select id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Опишите один результат, который нужен в готовом к использованию виде.">Небольшой проект</option>
 <option data-hint="Опишите один сценарий, который нужно проверить в первой версии.">Первая рабочая версия (MVP)</option></select>
       <small id="brief-scope-hint"></small>
-      <label for="brief-problem">Какую проблему вы хотите решить?</label>
+      <label for="brief-problem">Какую проблему вы хотите решить? <span aria-hidden="true">*</span></label>
 <textarea id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
-<label for="brief-audience">Кто будет пользоваться результатом?</label>
+<label for="brief-audience">Кто будет пользоваться результатом? <span aria-hidden="true">*</span></label>
 <textarea id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
-<label for="brief-result">Что готовый результат должен уметь?</label>
+<label for="brief-result">Что готовый результат должен уметь? <span aria-hidden="true">*</span></label>
 <textarea id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
 <label for="brief-check">Как вы узнаете, что всё работает? (необязательно)</label>
 <textarea id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
@@ -80,7 +82,7 @@
       </div>
       <p>После перехода черновик можно перенести из этой вкладки в течение часа. После входа вы сами решаете, переносить ли его в форму.</p>
       <p class="brief-local-note">Скопируйте или скачайте текстовую копию перед уходом со страницы. Поля не сохраняются автоматически. Файл создаётся на вашем устройстве и не загружается на сервер.</p>
-      <p id="brief-status" role="status" data-empty="Введите название проекта или некоторые сведения перед копированием или скачиванием." data-download="Текстовый файл подготовлен. Проверьте загрузки." data-complete="Добавьте несколько символов, чтобы описание было понятнее." data-copied="Описание скопировано вместе с названием проекта и услугой." data-manual="Выделите и скопируйте текст из предпросмотра." data-unavailable="Браузер не смог сохранить черновик. Скопируйте его, затем откройте форму заказа."></p>
+      <p id="brief-status" role="status" data-short="Введите не менее {min} символов." data-summary="Проверьте отмеченные поля перед продолжением." data-switch="При смене языка введённый на этой странице текст будет потерян. Сначала скопируйте или скачайте его. Продолжить?" data-empty="Введите название проекта или некоторые сведения перед копированием или скачиванием." data-download="Текстовый файл подготовлен. Проверьте загрузки." data-complete="Добавьте несколько символов, чтобы описание было понятнее." data-copied="Описание скопировано вместе с названием проекта и услугой." data-manual="Выделите и скопируйте текст из предпросмотра." data-unavailable="Браузер не смог сохранить черновик. Скопируйте его, затем откройте форму заказа."></p>
       <a id="brief-manual-order" href="/orders#order-form" hidden>Открыть форму заказа и вставить текст вручную</a>
     </section>
   </form>
