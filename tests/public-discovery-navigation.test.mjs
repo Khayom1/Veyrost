@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { search, localizeSearchPath, safePath } from "../assets/platform-core.mjs";
+import { search, localizeSearchPath, safePath, searchDestination } from "../assets/platform-core.mjs";
 import records from "../assets/platform-index.mjs";
 import { rankHelp } from "../assets/help-center.mjs";
 import { storagePaths, routes } from "../hosting/portal-routes.mjs";
@@ -24,6 +24,7 @@ test("localized search routes stay on the portal and preserve the selected local
   for(const path of ["../secrets","//example.com","https://example.com","javascript:alert(1)"]) assert.equal(localizeSearchPath(path,"tg"),null);
   assert.equal(localizeSearchPath("research-ru.html","tg"),"research-ru.html");
   for(const record of records){
+    if(record.path==="https://studio.veyrost.com/"){assert.equal(searchDestination(record.path,"tg","https://veyrost.com/"),record.path);assert.equal(safePath(record.path),false);continue;}
     assert.ok(safePath(record.path));
     const path=record.path.startsWith("/")?record.path:"/"+record.path;
     assert.ok(storagePaths.has(path)||routes.has(path),path);

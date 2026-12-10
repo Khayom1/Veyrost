@@ -157,6 +157,25 @@ try {
           };
         });
 
+        if (file==="index.html" && [320,768,1440].includes(width)) {
+          const q=page.locator("#vp-home-query");
+          await q.waitFor({state:"visible"});
+          await page.waitForFunction(()=>!document.querySelector("#vp-home-query").disabled);
+          await q.fill("редактор код");
+          const links=page.locator("#vp-home-results a");
+          if(!await links.locator('xpath=self::a[@href="https://studio.veyrost.com/"]').count()){
+            record("home_search_studio",file,width,"Studio missing from search");
+          }
+          await q.press("ArrowDown");
+          if(!await page.locator("#vp-home-results a:focus").count())record("home_search_keyboard",file,width,"ArrowDown did not focus a result");
+          await page.keyboard.press("Escape");
+          if(await q.inputValue()!==""||await page.locator("#vp-home-results").isVisible())record("home_search_clear",file,width,"Escape did not clear search");
+          await q.fill("qzzxyznotfound");
+          if(await links.count()||!(await page.locator("#vp-home-status").textContent()).trim())record("home_search_empty",file,width,"Missing empty-state feedback");
+          await q.fill("");
+          const appLinks=await page.locator(".vp-apps a").evaluateAll(nodes=>nodes.map(n=>({w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height})));
+          if(appLinks.length!==9||appLinks.some(n=>n.w<44||n.h<44))record("home_apps_targets",file,width,"App launcher links missing or undersized");
+        }
         if (!layout.emblemValid) record("logo_decode", file, width, "Official emblem failed image decoding or is blank");
         if (file==="orders.html" && width<=768) {
           const heading = page.locator('[data-i="heroTitle"]');
