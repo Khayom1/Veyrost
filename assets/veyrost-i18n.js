@@ -930,4 +930,6 @@ Object.assign(tj, {
   "Protect your information": "Маълумоти худро ҳифз кунед",
   "Describe the problem and expected result without sharing passwords, private keys, verification codes or sensitive customer data.": "Мушкилот ва натиҷаи дилхоҳро шарҳ диҳед, аммо паролҳо, калидҳои махфӣ, рамзҳои тасдиқ ё маълумоти ҳассоси муштариёнро нафиристед."
 });
+Object.assign(ru, {"Explore VEYROST":"Возможности VEYROST","Find products, services, guides and account tools in one place.":"Продукты, услуги, руководства и настройки аккаунта в одном месте.","Search VEYROST":"Поиск по VEYROST","Search within VEYROST only. Queries stay in your browser.":"Поиск только по VEYROST. Запросы остаются в вашем браузере.","VEYROST products and services":"Продукты и услуги VEYROST","⌘":"⌘","◇":"◇","▤":"▤","▦":"▦","◎":"◎","?":"?","◈":"◈","⚙":"⚙"});
+Object.assign(tj, {"Explore VEYROST":"Имкониятҳои VEYROST","Find products, services, guides and account tools in one place.":"Маҳсулот, хизматрасонӣ, дастурҳо ва воситаҳои ҳисоб дар як ҷо.","Search VEYROST":"Ҷустуҷӯ дар VEYROST","Search within VEYROST only. Queries stay in your browser.":"Ҷустуҷӯ танҳо дар VEYROST. Дархостҳо дар браузери шумо мемонанд.","VEYROST products and services":"Маҳсулот ва хизматрасониҳои VEYROST","⌘":"⌘","◇":"◇","▤":"▤","▦":"▦","◎":"◎","?":"?","◈":"◈","⚙":"⚙"});
 export const dictionaries = { en, ru, tj };
