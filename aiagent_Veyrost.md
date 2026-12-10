@@ -1933,3 +1933,43 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Existing Supabase public.orders, order_events, order_staff and seven veyrost_ops tables and policies inspected. No DDL, credentials, provider or SMTP configuration changed. Do not expose veyrost_ops directly to clients; proper role-bound APIs still required.
 - Developer tools are HTML/CSS only sandboxed preview, fixed read-only GitHub GET endpoints and device capability checks. Search currently indexes route titles and article slugs, not all text. Theme and localization partial. Dashboard uses authenticated customer-owned orders and events; no new server-backed notifications/chat/storage/finance or agent command interface claimed.
 - Earlier b252135 validation failed due to new routes missing shared account gate and canonical icons; fixed in e5fe090. Final exact-code SHA 562c38d workflows 47485189347 and 47485189189 pending at inspection. Auth email delivery cannot be verified until functional external SMTP/provider credentials and actual login are available; do not disable CAPTCHA or email verification to bypass it. No paid resources created. Scope released; implementation partial.
+
+
+### ChatGPT — Studio MCP connector foundation (2026-12-10 UTC)
+
+- Status: in progress; base `86c07a3efa253e1de728200f9d548d0d96653522`; branch `feat/studio-mcp-connector-foundation-20261210`.
+- Scope: separate MCP candidate module, capability/tool schemas, scoped project read and proposed edits, tests and deployment contract. No changes to ide-worker or provider credentials, no production activation. Do not expose device-only workspaces.
+
+- Implementation head `d5332735163d0f9956d166523e5cdee1f9a527e7`: five scoped MCP tools, disabled-by-default transport candidate, broker contract, tests and documentation. 27 direct core assertions passed using synthetic data and substitute UTF-8/clone helpers; full HTTP/Node CI and live OAuth/broker integration pending. No route or private data exposed. Main observed: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Follow-up (2026-12-10 UTC): ChatGPT custom MCP registration compatibility, authentication challenge and atomic multi-file proposal validation. Same branch; no live route or private data exposure. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Follow-up implementation `a22b0ceff98f1999d5309309721053298a8cc59b`: MCP mixed-auth discovery, tool-level OAuth challenges, six tools and atomic multi-file proposal preview. 29 synthetic core/mock HTTP assertions passed; actual Node CI, issuer/broker, live consent and deployment remain unverified. Main inspected: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Follow-up (2026-12-10 UTC): scoped OAuth grant broker and live access checks using a verified issuer and independent consent/session store contract; negative tests. No deployment, production bindings, broad database access or secret configuration. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Grant broker implementation `e60edf8747f86b5e1de99220108563ca688154a9`: verified-claims policy, live consent/session/token/project checks and in-process grant handle binding. 80 assertions in three new regression cases passed with synthetic token verification and transaction adapter. Real issuer, storage transaction, consent UI and Node CI remain release gates. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Follow-up (2026-12-10 UTC): owner-reviewed MCP change proposal lifecycle with immutable review content, expiry, revision CAS, and atomic store contract. No real storage or production activation. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Owner-review implementation `c46c1e0fb22a2bfc7463e49cabc35f7402d27fd8`: pending proposal, content digest, 24-hour expiry, fresh owner MFA, immutable reviewed snapshot and revision-checked approval/rejection planner. 33 assertions in three regression cases passed with a deterministic digest test double. Real WebCrypto/Node CI, durable transactional storage, review UI and issuer still pending; not enabled. Main checked: `20f2ef04561721105f95c2d1cf36752416d4557f`.
+
+- Follow-up (2026-12-10 UTC): cryptographic token verification, owner-review service, bounded proposal storage/atomic lifecycle reference adapter, integration tests and release contract. No live provider or production changes. Main checked: `20f2ef04561721105f95c2d1cf36752416d4557f`.
+
+- Follow-up implementation head `e078cfdc70058dee00b0270e3f1a32ed98104f80`: pinned ES256 public-key verifier, separate transactional review service, volatile reference fixture (test only), two optional scoped MCP tools, owner-only same-origin HTTP review, composed disabled-by-default runtime and real signed-token integration tests. 39 direct integration assertions passed using synthetic identity/in-memory storage/digest substitute. GitHub intermediate commit `40344fb85bf6b8b7ecbcfe0d335cddfae68290a6` completed the full Node test step and Studio desktop/mobile browser step successfully (entire workflow interrupted by newer push). Latest integrated HTTP tests and full CI pending. No production routing, issuer registration, database migrations or billing changes. Main checked: `f1ee1c651108a7845ef54f4d75b94c0a569380a8`.
+
+- Follow-up (2026-12-10 UTC): durable PostgreSQL candidate schema and transactional adapter, scoped OAuth code exchange, request limits and owner review improvements. Read-only metadata confirms immutable project_id exists; no data rows or live schema changes. Main checked: `f1ee1c651108a7845ef54f4d75b94c0a569380a8`.
+
+- Follow-up implementation head `7a9ad881b6d4c420ef22f34ceb382bf5687cce31`: private PostgreSQL storage/revision candidate, restricted transactional adapter, OAuth code/PKCE and ES256 issuer core with synthetic tests. Previous `c6633159b53e86ab2c70089b6bb7b7d6fb46b090` CI 3/3 PASS; `b3cc3d223832894553e764071c2a9e3ea4c07879` complete Node tests and Studio desktop/mobile smoke passed. Latest OAuth tests and new disposable PostgreSQL workflow pending. Added local SQL fixtures and workflow without production credentials; no live DB migration, provider registration, or routing. Remaining authorization persistence, consent UI, rate limits and live staging gates documented. Main checked: `f1ee1c651108a7845ef54f4d75b94c0a569380a8`.
+
+- Follow-up (2026-12-10 UTC): durable authorization transactions, one-use code binding, owner grant management, fail-closed rate limiting and isolated end-to-end tests. No live routes, production schema, keys or billing changes. Main checked: `a0ddf32677d510e7e878eb42794859662248b14b`.
+
+- 0.5 implementation head `746c529f2a64f8f45a18cfbd3f87eb27ab1d96fa`: separate durable issuer SQL/adapter, bounded OAuth HTTP, per-owner consent session binding, grant revocation, shared DB rate limiter and localized owner UI. Expanded isolated PostgreSQL workflow PASS and complete Node test step PASS at this head; new owner UI browser step pending at handoff. No production data or routing modified. Remaining real auth provider, restricted pools, retention/refresh, staging integration and ChatGPT registration explicitly documented. Main checked: `ed8a99641969640b3e64ac6211e7a2454acb1940`.
+
+- Follow-up (2026-12-10 UTC): MCP transport standards checks, owner UI accessibility and responsive design, scoped regression tests. No live routes or database changes. Main checked: `c2927c55575d00973febe4afcb4970a81170ff4f`.
+
+- 0.6 candidate implementation `19e64d242a16a0aee08e1f3cde838ec1cf911f58`: MCP HTTP validation, isolated responsive owner stylesheet and accessibility smoke extensions; ten authored contrast pairs checked against WCAG thresholds. New tests and standards evidence matrix recorded; full new CI, live integration and manual accessibility audit remain gates. Prior 0.5 CI 4/4 PASS. Main checked: `c2927c55575d00973febe4afcb4970a81170ff4f`.
+
+
+### ChatGPT — Studio MCP admission cycle 005 (2026-12-10 UTC)
+- Separate draft #107: existing rate-limit adapter was not mandatory at runtime composition. Added required shared limiter and trusted ingress resolver, exact distinct route scopes, failure-closed admission before broker and review, control-character identity rejection, focused regression cases. Existing authorization/owner approval remains required. No production binding or deployment; exact-head CI pending. Scope released for review.
