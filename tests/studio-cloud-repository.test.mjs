@@ -11,6 +11,8 @@ function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
   if(sql.includes('pg_catalog.pg_roles'))return {rows:[{...role,owner_member:unsafe}]};
+  if(sql.includes('create_tag(')||sql.includes('rename_repository('))return {rows:[{revision:'2'}]};
+  if(sql.includes('fork_snapshot(')||sql.includes('restore_snapshot('))return {rows:[{repository_id:repositoryId,head,revision:'2'}]};
   if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
   if(sql.includes('select commit_id,parent_id,workspace,message from chain'))return {rows:exportRows};
   if(sql.includes('with recursive chain'))return {rows:historyRows};
@@ -176,4 +178,29 @@ test('Git export requires a verified owner and pinned complete ancestry',async()
  const absent=fixture();assert.deepEqual(await absent.store.execute(identity,action),{ok:false,code:'NOT_FOUND'});
  const revoked=fixture({live:false,exportRows:rows});assert.deepEqual(await revoked.store.execute(identity,action),{ok:false,code:'ACCESS_DENIED'});
  const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,200);
+});
+
+const tagAction={action:'tag',repositoryId,expectedRevision:1,name:'v1.0',commitId:head};
+const renameAction={action:'rename',repositoryId,expectedRevision:1,name:'Renamed'};
+const forkAction={action:'fork',repositoryId,commitId:head,name:'Forked'};
+const restoreAction={action:'restore',repositoryId,expectedRevision:1,name:'feature',expectedHead:second,commitId:head,message:'Restore'};
+test('lifecycle validates exact pins, rejects caller identity and malformed refs',()=>{
+ for(const a of [tagAction,renameAction,forkAction,restoreAction]){assert.equal(validCloudAction(a),true);assert.equal(validCloudAction({...a,ownerId}),false)}
+ for(const a of [{...tagAction,name:'../tag'},{...tagAction,expectedRevision:0},{...renameAction,name:''},{...forkAction,commitId:'invalid'},{...restoreAction,expectedHead:head},{...restoreAction,message:''}])assert.equal(validCloudAction(a),false);
+});
+test('lifecycle mutations use parameterized calls and retain fresh-MFA requirement',async()=>{
+ for(const [a,name,args] of [[tagAction,'create_tag',[repositoryId,1,'v1.0',head]],[renameAction,'rename_repository',[repositoryId,1,'Renamed']],[forkAction,'fork_snapshot',[repositoryId,head,'Forked']],[restoreAction,'restore_snapshot',[repositoryId,1,'feature',second,head,'Restore']]]){
+  const f=fixture();assert.equal((await f.store.execute(identity,a)).ok,true);
+  assert.deepEqual(f.calls.find(x=>x.sql.includes(name+'(')).args,args);
+  assert.equal(f.calls.at(-1).sql,'commit');
+  const old=fixture();assert.deepEqual(await old.store.execute({...identity,mfaAt:now-300001},a),{ok:false,code:'FRESH_MFA_REQUIRED'});assert.equal(old.calls.length,0);
+  const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(a))).status,403);
+ }
+});
+test('fork and recovery refuse missing or unsafe source before mutation',async()=>{
+ for(const a of [forkAction,restoreAction]){
+  const missing=fixture();assert.deepEqual(await missing.store.execute(identity,{...a,commitId:repositoryId}),{ok:false,code:'NOT_FOUND'});
+  const unsafe=fixture({source:{...workspace,active:'missing'}});assert.deepEqual(await unsafe.store.execute(identity,a),{ok:false,code:'SOURCE_UNAVAILABLE'});
+  for(const f of [missing,unsafe]){assert.equal(f.calls.some(x=>x.sql.includes('fork_snapshot(')||x.sql.includes('restore_snapshot(')),false);assert.equal(f.calls.at(-1).sql,'rollback')}
+ }
 });
