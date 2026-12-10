@@ -8,7 +8,7 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
 const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
 const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const reads=new Set(['list','get','snapshot']);
+const reads=new Set(['list','get','snapshot','compare']);
 const fail=code=>({ok:false,code});
 export function validCloudWorkspace(w){
  if(!exact(w,['name','files','active'])||!text(w.name,60)||!Array.isArray(w.files)||w.files.length>30)return false;
@@ -26,6 +26,7 @@ export function validCloudAction(a){
   case 'list':return exact(a,['action']);
   case 'get':return exact(a,['action','repositoryId'])&&id();
   case 'snapshot':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
+  case 'compare':return exact(a,['action','repositoryId','baseCommit','headCommit'])&&id()&&uuid(a.baseCommit)&&uuid(a.headCommit)&&a.baseCommit!==a.headCommit;
   case 'create':return exact(a,['action','name','workspace'])&&text(a.name,60)&&validCloudWorkspace(a.workspace);
   case 'branch':return exact(a,['action','repositoryId','expectedRevision','name','startCommit'])&&version()&&ref(a.name)&&uuid(a.startCommit);
   case 'commit':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','workspace','message'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&validCloudWorkspace(a.workspace)&&text(a.message,120);
@@ -37,6 +38,20 @@ export function validCloudAction(a){
 export function cloudIdentity(session,now){
  if(!session||!uuid(session.ownerId)||!uuid(session.sessionId)||session.aal!=='aal2'||session.anonymous!==false||session.revoked!==false||!Number.isFinite(session.expiresAt)||session.expiresAt<=now||session.expiresAt>now+3600000||!Number.isFinite(session.mfaAt)||session.mfaAt>now||session.mfaAt<0)return null;
  return Object.freeze({ownerId:session.ownerId,sessionId:session.sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:session.expiresAt,mfaAt:session.mfaAt});
+}
+// Bounded, metadata-only comparison of validated snapshots. Never return file bodies.
+export function compareCloudWorkspaces(base,head){
+ if(!validCloudWorkspace(base)||!validCloudWorkspace(head))throw Error('Invalid snapshot');
+ const before=new Map(base.files.map(f=>[f.path,f.source]));
+ const after=new Map(head.files.map(f=>[f.path,f.source]));
+ const files=[],counts={added:0,deleted:0,modified:0,unchanged:0};
+ for(const path of [...new Set([...before.keys(),...after.keys()])].sort()){
+  const old=before.get(path),next=after.get(path);
+  const status=!before.has(path)?'added':!after.has(path)?'deleted':old===next?'unchanged':'modified';
+  counts[status]++;
+  files.push({path,status,baseBytes:old===undefined?null:bytes(old),headBytes:next===undefined?null:bytes(next)});
+ }
+ return {files,counts,nameChanged:base.name!==head.name,activeChanged:base.active!==head.active};
 }
 function numberRevision(value){const n=Number(value);if(!rev(n))throw Error('Invalid revision');return n}
 function safeError(e){return ({'42501':'ACCESS_DENIED','40001':'REVISION_CONFLICT','23505':'CONFLICT','22023':'INVALID_ARGUMENTS','23514':'INVALID_ARGUMENTS','22P02':'INVALID_ARGUMENTS','54000':'CAPACITY'})[e?.code]||'SERVICE_UNAVAILABLE'}
@@ -80,6 +95,13 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      if(!row){await q('rollback');begun=false;return fail('NOT_FOUND')}
      if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:row.commit_id,contentSha256:row.content_sha256,workspace:row.workspace};break
+    }
+    case 'compare':{
+     const {rows}=await q('select commit_id,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id in ($3,$4)',[owner,r,a.baseCommit,a.headCommit]);
+     const before=rows.find(x=>x.commit_id===a.baseCommit),after=rows.find(x=>x.commit_id===a.headCommit);
+     if(rows.length!==2||!before||!after){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(!validCloudWorkspace(before.workspace)||!validCloudWorkspace(after.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     out={repositoryId:r,baseCommit:a.baseCommit,headCommit:a.headCommit,...compareCloudWorkspaces(before.workspace,after.workspace)};break
     }
     case 'create':{
      const row=(await q('select * from studio_repo_private.create_repository($1,$2::jsonb)',[a.name,JSON.stringify(a.workspace)])).rows[0];
