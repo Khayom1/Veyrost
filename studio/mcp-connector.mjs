@@ -115,7 +115,7 @@ async function boundedJson(req){
  const reader=req.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let total=0,raw="";
  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>131072){await reader.cancel();throw Error("size")}raw+=decoder.decode(value,{stream:true})}return JSON.parse(raw+decoder.decode())}finally{reader.releaseLock()}
 }
-export function createStudioMcp({enabled=false,issuer,broker,allowedOrigins=[]}={}){
+export function createStudioMcp({enabled=false,issuer,broker,allowedOrigins=[],clock=Date.now}={}){
  const configured=enabled===true&&typeof issuer==="string"&&/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[^?#]*)?$/.test(issuer)&&typeof broker?.verifyAccessToken==="function"&&typeof broker?.readProject==="function";
  return async req=>{
   const u=new URL(req.url);
@@ -146,9 +146,9 @@ export function createStudioMcp({enabled=false,issuer,broker,allowedOrigins=[]}=
   const authRequired=(reason,description)=>result({content:[{type:"text",text:description}],isError:true,_meta:{"mcp/www_authenticate":[challenge+', error="'+reason+'", error_description="'+description+'", scope="'+scope+'"']}});
   let grant=null;
   if(/^Bearer [^\s]{1,4096}$/.test(auth)){try{grant=await broker.verifyAccessToken(auth.slice(7),{resource:MCP_RESOURCE})}catch{}}
-  if(!validGrant(grant,Date.now(),issuer))return authRequired("invalid_token","Connect your selected Studio project.");
+  if(!validGrant(grant,clock(),issuer))return authRequired("invalid_token","Connect your selected Studio project.");
   if(!grant.scopes.includes(scope))return authRequired("insufficient_scope","Authorize the required Studio permission.");
-  const data=await callMcpTool(rpc.params?.name,rpc.params?.arguments??{},grant,broker,{issuer});
+  const data=await callMcpTool(rpc.params?.name,rpc.params?.arguments??{},grant,broker,{issuer,now:clock()});
   const response={content:[{type:"text",text:JSON.stringify(data)}],structuredContent:data,isError:!data.ok};
   if(data.code==="ACCESS_DENIED")return authRequired("insufficient_scope","Authorize the required Studio permission.");
   return result(response);
