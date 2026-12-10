@@ -5,6 +5,11 @@ on:
     paths:
       - 'studio/mcp-storage-candidate.sql'
       - 'studio/mcp-postgres-store.mjs'
+      - 'studio/mcp-oauth-storage-candidate.sql'
+      - 'studio/mcp-oauth-postgres-store.mjs'
+      - 'studio/mcp-rate-limit-candidate.sql'
+      - 'studio/mcp-rate-limit.mjs'
+      - 'tests/fixtures/studio-mcp-oauth-rate-smoke.sql'
       - 'tests/fixtures/studio-mcp-postgres-fixture.sql'
       - 'tests/fixtures/studio-mcp-postgres-smoke.sql'
       - '.github/workflows/studio-mcp-postgres.yml'
@@ -36,4 +41,7 @@ jobs:
           "$bindir/psql" -X -v ON_ERROR_STOP=1 -h "$root/socket" -p 55432 -d postgres \
             -f tests/fixtures/studio-mcp-postgres-fixture.sql \
             -f studio/mcp-storage-candidate.sql \
-            -f tests/fixtures/studio-mcp-postgres-smoke.sql
+            -f tests/fixtures/studio-mcp-postgres-smoke.sql \
+            -f studio/mcp-oauth-storage-candidate.sql \
+            -f studio/mcp-rate-limit-candidate.sql \
+            -f tests/fixtures/studio-mcp-oauth-rate-smoke.sql
