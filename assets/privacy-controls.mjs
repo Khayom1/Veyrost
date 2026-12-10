@@ -1,5 +1,10 @@
-// Only display preferences are reset. Do not enumerate or clear unrelated storage.
+// Reset explicit display preferences or pinned shortcuts separately. Never enumerate unrelated storage.
+import {persistShortcuts} from "./portal-shortcuts.mjs";
+export const clearPinnedShortcuts=storage=>persistShortcuts(storage,[]);
 export const DISPLAY_KEYS=Object.freeze(["veyrost-platform:theme","veyrost-platform:text"]);
 export function resetDisplayPreferences(storage){let ok=true;for(const key of DISPLAY_KEYS){try{storage.removeItem(key);}catch{ok=false;}}return ok;}
 const messages={"en":{"ok":"Display preferences reset. Other site data was not changed.","error":"Could not reset every display preference. You can retry."},"tg":{"ok":"Танзимоти намоиш барқарор шуд. Маълумоти дигар тағйир наёфт.","error":"Барқароркунии ҳамаи танзимоти намоиш муяссар нашуд. Аз нав кӯшиш кунед."},"ru":{"ok":"Настройки отображения сброшены. Другие данные сайта не изменены.","error":"Не удалось сбросить все настройки отображения. Можно повторить попытку."}};
 if(typeof document!=="undefined"){for(const button of document.querySelectorAll("[data-reset-display]")){const status=button.closest(".privacy-controls")?.querySelector(".privacy-status"),copy=messages[button.dataset.resetDisplay];if(!status||!copy)continue;button.disabled=false;button.addEventListener("click",()=>{let ok=false;try{ok=resetDisplayPreferences(window.localStorage);}catch{}status.textContent=ok?copy.ok:copy.error;});}}
+
+const shortcutMessages={en:{ok:"Pinned shortcuts cleared. Other data was not changed.",error:"Could not clear pinned shortcuts."},ru:{ok:"Закреплённые ссылки удалены. Другие данные не изменены.",error:"Не удалось очистить закреплённые ссылки."},tg:{ok:"Пайвандҳои интихобшуда пок шуданд. Маълумоти дигар тағйир наёфт.",error:"Пок кардани пайвандҳои интихобшуда муяссар нашуд."}};
+if(typeof document!=="undefined")for(const button of document.querySelectorAll("[data-clear-shortcuts]")){const status=button.closest(".privacy-controls")?.querySelector(".privacy-status"),copy=shortcutMessages[button.dataset.clearShortcuts];if(!status||!copy)continue;button.disabled=false;button.addEventListener("click",()=>{let ok=false;try{ok=clearPinnedShortcuts(window.localStorage)}catch{}status.textContent=ok?copy.ok:copy.error})}
