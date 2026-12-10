@@ -4,6 +4,7 @@ import {mkdtemp, mkdir, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import worker from '../studio/ide-worker.mjs';
+import {runCloudLibrarySmoke} from './studio-cloud-library-smoke.mjs';
 
 const origin='https://studio.veyrost.com';
 const js=await (await worker.fetch(new Request(origin+'/studio.js'),{})).text();
@@ -274,4 +275,5 @@ try{
  assert.match(await page.locator('#notice').textContent(),/Account verified/);assert.equal(await page.evaluate(()=>window.__studioMockWrites),0);
  await page.locator('#save-cloud').click();await waitText(page,'save-state','Cloud saved');assert.equal(await page.evaluate(()=>window.__studioMockWrites),1);
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Studio mocked MFA: explicit post-verification cloud save');
+ await runCloudLibrarySmoke(browser,worker,origin);
 }finally{await browser.close();await rm(temp,{recursive:true,force:true})}

@@ -1,5 +1,136 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 004 — cloud library acceptance — 2026-12-10 UTC
+
+**Status: code and mock browser acceptance passed on exact code/test head, no production deployment.**
+
+- Fixed competing manual refreshes during save/authentication; disabled refresh and integration checks during write preflight, guarded handlers, added explicit retry message when a refresh is superseded. Source commit [048aabce61dac57abe4dac0e237c79d73d76c5df](https://github.com/Khayom1/Veyrost/commit/048aabce61dac57abe4dac0e237c79d73d76c5df).
+- Added authenticated synthetic provider/browser acceptance at mobile and desktop viewports: search, sort, localized count, empty, no match, provider failure, stale responses, write preflight lock, sign-out and re-login, owner-scoped query contract. Test module [b21716a037aa974c123da816952263ca7b424f29](https://github.com/Khayom1/Veyrost/commit/b21716a037aa974c123da816952263ca7b424f29), CI wiring [a5bf5c515904746efff622400f40ac74a6434260](https://github.com/Khayom1/Veyrost/commit/a5bf5c515904746efff622400f40ac74a6434260).
+- Exact code/test head `a5bf5c515904746efff622400f40ac74a6434260`: [AURA 48487122724](https://github.com/Khayom1/Veyrost/actions/runs/48487122724), [Matter 48487122752](https://github.com/Khayom1/Veyrost/actions/runs/48487122752), [site 48487122723](https://github.com/Khayom1/Veyrost/actions/runs/48487122723) all successful. Real provider/physical device acceptance not claimed. New documentation head CI must be rechecked.
+- Integrated with #127 source in separate [draft #134](https://github.com/Khayom1/Veyrost/pull/134); preserve #132 and #127 for review. Do not merge overlapping source PRs independently. No direct main push, merge, provider or production change.
+
+---
+
+## Studio engineering cycle 003 — 2026-12-10 (UTC)
+
+**Status: concurrency correction committed to existing isolated draft PR #132; focused synthetic reproduction passed; exact-head CI and authenticated browser/provider acceptance pending. NOT merged or deployed.**
+
+### Baseline and evidence
+- Main base: `39f65d8dc7d418e373f33978995eec9eb823305b` (PR base). Cycle 002 status found on the review branch, newer than the supplied cycle 001 attachment.
+- PR #132 prior head `afb2647a5d6fff475e7da76a33a7d5b5fc10b79a`: [Matter 48482641323](https://github.com/Khayom1/Veyrost/actions/runs/48482641323), [AURA 48482641367](https://github.com/Khayom1/Veyrost/actions/runs/48482641367), [site 48482641325](https://github.com/Khayom1/Veyrost/actions/runs/48482641325) all success. Site job includes complete repository test suite and responsive/browser smoke; no claim of real authenticated provider acceptance.
+- #131 prior head `c0a84129466d5cfd655b7111659f2ee972d9db0e` and #127 head `cef3434322e60970bbec4262425993a045232aa0` both 3/3 successful workflows; remain draft. Repository marketplace schema reviewed: delivery_id TEXT PRIMARY KEY with default case-sensitive comparison; cycle 002 documented the historical mixed-case collision risk. Actual D1 binding and production data not inspected.
+
+### Implemented correction
+- Same-account refresh calls may overlap (cloud-connect, integration checks and save-related refresh). Old responses could overwrite a newer result or clear its rows. Added a monotonically increasing request sequence in `studio/ide-worker.mjs`; only the latest request in the current auth epoch may update rows, status or notices. Existing owner filter, account invalidation, and fail-closed latest error retained.
+- Exact extracted function tested in a synthetic V8 harness with controllable promises: baseline 1 PASS / 4 FAIL; corrected 5 PASS / 0 FAIL. Cases: stale successful result, stale returned error, stale rejected promise, latest error followed by stale success, sign-out invalidation. Not a full worker/browser/provider test.
+- Code [bbbdc688301130910eafe7e27db720ec129114f7](https://github.com/Khayom1/Veyrost/commit/bbbdc688301130910eafe7e27db720ec129114f7); re-fetched worker blob `d4d659021c96362c54e6dd2aed773c47b3156472`.
+- Added five served-worker regression tests in `tests/studio-cloud-refresh-order.test.mjs` [7011ede4b3d22e54f59c0ccb0e51097fd599d9c1](https://github.com/Khayom1/Veyrost/commit/7011ede4b3d22e54f59c0ccb0e51097fd599d9c1), blob `b534ddb4b25eb391590de4d19123a58250e413dd`. These committed tests require CI execution; full local checkout blocked by GitHub DNS.
+- Code/test-head workflows [AURA 48485614202](https://github.com/Khayom1/Veyrost/actions/runs/48485614202), [Matter 48485614181](https://github.com/Khayom1/Veyrost/actions/runs/48485614181), [site 48485614163](https://github.com/Khayom1/Veyrost/actions/runs/48485614163) queued/pending at inspection; not final documentation head.
+- Coordination handoff [f36b598e5ccfe4d494407fec68e1ae805d7aa14c](https://github.com/Khayom1/Veyrost/commit/f36b598e5ccfe4d494407fec68e1ae805d7aa14c). Review [draft PR #132](https://github.com/Khayom1/Veyrost/pull/132); branch `fix/studio-cloud-project-list-20261210`.
+
+### Next action and release restrictions
+- Verify latest exact-head CI, including the five added regression tests. Add full authenticated mocked browser coverage for filter/sort/count/empty/failure/sign-out on mobile and desktop; test refresh overlap and save flow integration.
+- Reconcile shared worker and coordination/status ledger with integrated #127 before any merge. Keep #131 historical delivery issue tracked; no migration or production data inspection/mutation without explicit authorization.
+- No main push, merge, deployment, provider activation, billing, or schema changes. Do not change the comparison score before a complete like-for-like re-audit. Previous history preserved below.
+
+---
+
+## Studio engineering cycle 002 — 2026-12-10 (UTC)
+
+**Status: cloud project list improvement implemented on a separate review branch; three local helper tests passed; full candidate CI pending final-head verification. NOT merged or deployed.**
+
+### Baseline and continuation
+- Main HEAD rechecked: [39f65d8dc7d418e373f33978995eec9eb823305b](https://github.com/Khayom1/Veyrost/commit/39f65d8dc7d418e373f33978995eec9eb823305b).
+- Previous status: PR #131 head [c0a84129466d5cfd655b7111659f2ee972d9db0e](https://github.com/Khayom1/Veyrost/commit/c0a84129466d5cfd655b7111659f2ee972d9db0e), status blob `2dd125ee95093925d239308a2a81404bd166f1a3`. Its exact-head CI is now green: [Matter 48480924782](https://github.com/Khayom1/Veyrost/actions/runs/48480924782), [AURA 48480924724](https://github.com/Khayom1/Veyrost/actions/runs/48480924724), [site validation 48480924823](https://github.com/Khayom1/Veyrost/actions/runs/48480924823). PR #131 remains draft/unmerged.
+- D1 source schema `studio/marketplace-schema.sql` inspected (blob `e34270780a310aa14fa40ed25228396efb50427b`): delivery_id is a case-sensitive TEXT PRIMARY KEY. Ran two Node SQLite in-memory cases with the byte-matched checked-in SQL and corrected webhook module (blob `27927f6c57ce2db653a6639349aca9174eb52cdc`); 2/2 PASS. Fresh canonical deliveries deduplicate; a historical uppercase row can still coexist with the canonical lowercase key. This second test documents an unresolved historical-data risk, not a repair. Actual Cloudflare D1 binding and historical production data were not inspected.
+- PR #127 remains draft/unmerged, head `cef3434322e60970bbec4262425993a045232aa0`; its three workflows previously reported success. Compared relevant cloud-list source on main and #127: renderCloud, refresh and clearAccount matched before edits. The shared worker/coordination files still require reconciliation.
+
+### Cloud project list implementation
+- Interpreted the requested website list as Studio's cloud project list, because the device library already provides search and ordering whereas the cloud list did not.
+- Added case-insensitive multi-term name search (Unicode NFKC normalization), newest/oldest/name sorting with stable slot ties, a localized live result count and distinct empty/unavailable states. Uses existing Tajik/Russian/English translation keys and labeled controls.
+- Filters only the authorized rows already fetched; no new API calls, permissions, SQL or quotas. The separate database view remains unfiltered. On list-fetch failure the stale rows are cleared; on sign-out query and sorting reset. Existing open/delete authorization and optimistic concurrency constraints remain.
+- Branch: `fix/studio-cloud-project-list-20261210`. [Draft PR #132](https://github.com/Khayom1/Veyrost/pull/132).
+- Code commit [1ae8fd14cc4b5e193c4c1c4fdc1c4ede0def3e8f](https://github.com/Khayom1/Veyrost/commit/1ae8fd14cc4b5e193c4c1c4fdc1c4ede0def3e8f), worker blob `68d85b89253151facdbb9f07ac400f6547af1dd6`.
+- Test commit [c743b34bc7382394f7c7875a87bafeff3014f98d](https://github.com/Khayom1/Veyrost/commit/c743b34bc7382394f7c7875a87bafeff3014f98d): five worker-based regression tests in `tests/studio-cloud-project-list.test.mjs`.
+- Handoff commit [ddee795da0c80f477ef73f34ce30a7f5f5bb2ada](https://github.com/Khayom1/Veyrost/commit/ddee795da0c80f477ef73f34ce30a7f5f5bb2ada).
+
+### Verification
+| Check | Result |
+|---|---|
+| PR #131 final prior-head workflows | 3/3 PASS |
+| SQLite isolated fresh/historical delivery checks | 2/2 PASS (historical risk reproduced) |
+| Cloud filter pure-helper copy, Node 22.16.0 | 3/3 PASS |
+| Five new tests against served worker | Added; full CI result pending at record time |
+| #132 code/test-head AURA and Matter | PASS |
+| #132 code/test-head site validation | In progress at inspection |
+| Authenticated browser, actual D1, production release | NOT RUN |
+
+Code/test-head workflow evidence: [AURA 48482450692](https://github.com/Khayom1/Veyrost/actions/runs/48482450692), [Matter 48482450673](https://github.com/Khayom1/Veyrost/actions/runs/48482450673), [site validation 48482450711](https://github.com/Khayom1/Veyrost/actions/runs/48482450711). Local helper tests ran on an exact textual copy of the re-fetched helper, not a complete checkout; GitHub DNS was unavailable in the container. Final PR head must be verified independently.
+
+### Release and next action
+- No direct main push, merge, provider activation, billing, deployment, schema change or production data mutation.
+- Start next cycle with PR #132 exact latest head and full CI; add an authenticated mocked browser regression for search, sort, count, no matches, failure and sign-out if not already covered. Reconcile worker and coordination/status ledger with #127 before any merge.
+- Continue PR #131 historical case review: actual D1 deployment contract and read-only owner-approved audit or isolated migration fixture; do not alter historical rows without explicit review. No assumption of real production duplicates.
+- Keep #131 and #132 draft until review and approval. Preserve prior entries; no feature count or release score changed.
+
+---
+
+## Studio engineering cycle 001 — 2026-12-10 (UTC)
+    
+**Status: implementation and focused regression verified on isolated branch; NOT merged or deployed.**  
+**Next action: validate draft PR #131 on its latest head, then review the actual D1 uniqueness contract and historical delivery IDs in an isolated environment.**
+
+### Baseline and evidence
+- Repository: [Khayom1/Veyrost](https://github.com/Khayom1/Veyrost), public, default branch `main`.
+- Observed and rechecked main SHA: [39f65d8dc7d418e373f33978995eec9eb823305b](https://github.com/Khayom1/Veyrost/commit/39f65d8dc7d418e373f33978995eec9eb823305b).
+- Previous PROJECT-STATUS.md blob: `f1dc1679ca24157a2c2366367eef0c319c1bedf6`. The 2026-12-03 evidence summary below is retained as historical evidence, not a new Studio progress or release score.
+- Main push checks: [production public smoke #48476261205](https://github.com/Khayom1/Veyrost/actions/runs/48476261205), [AURA #48476261371](https://github.com/Khayom1/Veyrost/actions/runs/48476261371), [site validation #48476261503](https://github.com/Khayom1/Veyrost/actions/runs/48476261503) all reported success. The site validation job reported the complete repository suite and browser steps successful; exact test totals were not retrieved. Public smoke is not proof of an authenticated Studio/provider release.
+- Comparison reference: GitHub_vs_VEYROST_Studio.pdf, dated 2026-12-10, 68 working criteria. Its 25 available / 18 limited / 25 absent Studio assessment includes candidate work and is not independently re-scored here. No feature is marked released from the PDF alone.
+- [PR #127](https://github.com/Khayom1/Veyrost/pull/127), head `cef3434322e60970bbec4262425993a045232aa0`, open/draft/unmerged at recheck. AURA [48480108822](https://github.com/Khayom1/Veyrost/actions/runs/48480108822), Matter [48480108751](https://github.com/Khayom1/Veyrost/actions/runs/48480108751), site validation [48480108769](https://github.com/Khayom1/Veyrost/actions/runs/48480108769) all reported success at recheck. Preserve its integrated source; #124 (accessibility) and #107 (MCP) remain separate candidates.
+- Open PRs and changed files for the relevant Studio candidates were inspected. The selected source/test paths do not overlap those candidates; the append-only shared coordination ledger does overlap and must be reconciled during review. No existing PR was merged or closed.
+
+### Completed work
+- Selected scope: Marketplace webhook delivery idempotency, not the unfinished Marketplace product.
+- Confirmed with a synthetic signed-event fixture that equivalent delivery UUID spellings could be recorded as distinct keys by the in-memory persistence model. This is not evidence of a production incident.
+- Canonicalized the validated delivery identifier before persistence in `studio/marketplace-webhook.mjs`. Existing HMAC checks, payload rules, provider-disabled behavior and database write scope are unchanged.
+- Added `tests/studio-marketplace-webhook.test.mjs` with five regression cases.
+- Coordination ledger updated on the isolated branch only.
+- Branch: `fix/studio-webhook-idempotency-20261210`.
+- Code commit: [7791da39eb9130df9d6e5c8c24a599d5c15c87ee](https://github.com/Khayom1/Veyrost/commit/7791da39eb9130df9d6e5c8c24a599d5c15c87ee).
+- Test commit: [cfd8eb1a42cd478b741546b2fa4ac838e0732814](https://github.com/Khayom1/Veyrost/commit/cfd8eb1a42cd478b741546b2fa4ac838e0732814).
+- Coordination handoff commit: [c545f46dd31a694c269dc3d104b2a7141b46d27e](https://github.com/Khayom1/Veyrost/commit/c545f46dd31a694c269dc3d104b2a7141b46d27e).
+- Review candidate: [draft PR #131](https://github.com/Khayom1/Veyrost/pull/131). This status document's own commit and latest review SHA can be obtained from the PR; a file cannot contain its own final commit hash.
+
+### Test and release evidence
+| Check | Result |
+|---|---|
+| Original module + new regression tests | 4 PASS / 1 FAIL; exit 1 |
+| Corrected module + same regression tests | 5 PASS / 0 FAIL; exit 0 |
+| Corrected module syntax (Node 22.16.0) | PASS |
+| GitHub source/test blobs vs local tested bytes | Exact match |
+| Full local checkout / full suite | NOT RUN (container GitHub DNS unavailable) |
+| Real D1, production or authenticated provider E2E | NOT RUN |
+| Final PR head CI | PENDING verification |
+
+Local commands: `node --check studio/marketplace-webhook.mjs`; `node --test tests/studio-marketplace-webhook.test.mjs`. Tested source blob `27927f6c57ce2db653a6639349aca9174eb52cdc`; tested test blob `e1b419b8f98a9fcce3ecc4977920d69ed0bf00f9`. Fixtures use synthetic signing material and a Map, not a live D1 database. The original module blob matched main before reproduction.
+
+On the code/test head cfd8eb1a42cd478b741546b2fa4ac838e0732814, AURA [48480672787](https://github.com/Khayom1/Veyrost/actions/runs/48480672787) and Matter [48480672863](https://github.com/Khayom1/Veyrost/actions/runs/48480672863) reported success; site validation [48480672763](https://github.com/Khayom1/Veyrost/actions/runs/48480672763) was in progress when inspected. These are not final documentation-head results. Recheck all checks on the exact latest PR head.
+
+### Published / not published
+- Code, tests and evidence committed to the isolated public review branch; draft PR created.
+- No direct main push, merge, production deployment, provider activation, billing, credential changes, schema changes or production data writes performed in this cycle.
+- No claim that Marketplace is available, that a real D1 uniqueness constraint was verified, or that the entire platform is production-ready.
+
+### Remaining work and next-cycle handoff
+1. Start with PR #131, latest main and exact latest PR SHA. Inspect its full CI and resolve genuine failures without weakening tests. Do not repeat the already reproduced and fixed code unless regression evidence requires it.
+2. Inspect the actual D1 schema and uniqueness constraint, check historical mixed-format identifiers in an isolated fixture/database, and test repeat delivery behavior using the real database engine. No production data mutation; any migration requires explicit review.
+3. Reconcile the append-only coordination ledger and any main changes before approval. Keep #131 draft pending owner approval and review; do not merge or deploy automatically.
+4. Re-evaluate #127 on its current head and resolve release gates; do not merge overlapping originals independently. Track #124 and #107 separately.
+5. Larger product gaps remain unverified or incomplete: independent cloud Git/repository workflows, safe code execution/terminal, AI and MCP, collaboration, CI/CD, hosting, and authenticated provider acceptance. The comparison PDF is a backlog reference, not a release certificate.
+6. Preserve prior historical entries below. Record new work with exact SHA, test outcomes, PR state and release evidence. Do not increment a completion percentage without re-auditing the same criteria.
+
+---
+
 ## Current source-evidence summary — 2026-12-03
 
 **Implemented source criteria: 121 / 127 (95.28%)**  
