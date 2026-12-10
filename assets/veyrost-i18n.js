@@ -1,6 +1,7 @@
 // VEYROST interface translations. English is the canonical source language.
 const en = {};
 const ru = {
+  "Service reachability":"Доступность сервисов",
 "Settings":"Настройки","Overview":"Обзор","Projects":"Проекты","Workspace":"Рабочая среда","Company":"Компания","Research":"Исследования","Contact":"Контакты",
 "ENGINEERING GROUP":"ИНЖЕНЕРНАЯ ГРУППА","AURA OFF":"AURA ВЫКЛ","AURA ON":"AURA ВКЛ","MOVE ITEMS":"ПЕРЕМЕСТИТЬ БЛОКИ","FINISH EDIT":"ЗАВЕРШИТЬ РЕДАКТИРОВАНИЕ",
 "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN":"НЕЗАВИСИМАЯ ТЕХНОЛОГИЧЕСКАЯ ИНИЦИАТИВА · ТАДЖИКИСТАН",
@@ -67,6 +68,7 @@ const ru = {
 "Email":"Электронная почта","Telegram":"Телеграм","GitHub ↗":"GitHub ↗"
 };
 const tj = {
+  "Service reachability":"Дастрасии хизматрасониҳо",
 "Settings":"Танзимот","Overview":"Шарҳи умумӣ","Projects":"Лоиҳаҳо","Workspace":"Муҳити корӣ","Company":"Ширкат","Research":"Таҳқиқот","Contact":"Тамос",
 "ENGINEERING GROUP":"ГУРӮҲИ МУҲАНДИСӢ","AURA OFF":"AURA ХОМӮШ","AURA ON":"AURA ФАЪОЛ","MOVE ITEMS":"ҶОЙИВАЗКУНИИ ҚИСМҲО","FINISH EDIT":"АНҶОМИ ТАҲРИР",
 "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN":"ТАШАББУСИ МУСТАҚИЛИ ТЕХНОЛОГӢ · ТОҶИКИСТОН",
