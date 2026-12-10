@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile} from '../studio/cloud-repository-reads.mjs';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile,cloudReleaseZip,cloudReleasePackage,cloudResolvePreview} from '../studio/cloud-repository-reads.mjs';
 const w=(...files)=>({files:files.map(([path,source])=>({path,source}))});
 test('tree deduplicates directories, sorts paths and exposes only UTF-8 size metadata',()=>{
  assert.deepEqual(cloudTree(w(['z.txt','é'],['src/lib/b.js','xyz'],['src/a.js',''])),[
@@ -75,4 +80,30 @@ test('single-file recovery preserves unrelated files, metadata and inputs',()=>{
  assert.deepEqual(cloudRecoverFile(current,historical,'missing'),{ok:false,code:'NOT_FOUND'});
  assert.deepEqual(cloudRecoverFile(historical,historical,'a'),{ok:false,code:'CONFLICT'});
  const empty={name:'Current',active:null,...w()};assert.deepEqual(cloudRecoverFile(empty,historical,'a'),{ok:true,workspace:{name:'Current',active:'a',...w(['a','old'])}});
+});
+
+test('tag source ZIP is deterministic, preserves empty and Unicode text, and matches SHA-256 manifests',async t=>{
+ const workspace=w(['z.txt','Салом\n'],['a/empty','']);
+ const out=await cloudReleasePackage(workspace),data=Buffer.from(out.archive.base64,'base64');
+ assert.equal(out.archive.bytes,data.length);assert.equal(out.archive.sha256,createHash('sha256').update(data).digest('hex'));
+ assert.deepEqual(out,await cloudReleasePackage(w(['a/empty',''],['z.txt','Салом\n'])));
+ assert.deepEqual(out.files,[{path:'a/empty',bytes:0,sha256:createHash('sha256').update('').digest('hex')},{path:'z.txt',bytes:11,sha256:createHash('sha256').update('Салом\n').digest('hex')}]);
+ const dir=mkdtempSync(join(tmpdir(),'studio-release-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));const archive=join(dir,'source.zip');writeFileSync(archive,data);
+ const run=spawnSync('python3',['-c','import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert z.namelist()==["a/empty","z.txt"]; assert z.read("a/empty")==b""; assert z.read("z.txt").decode()=="Салом\\n"',archive],{encoding:'utf8',timeout:10000});assert.equal(run.status,0,run.stderr);
+ for(const path of ['../x','.git/config','.git./config','CON.txt','git~1/x','.env'])assert.equal(cloudReleaseZip(w([path,'x'])),null);
+ assert.equal(cloudReleaseZip(w(['a','x'],['A/x','y'])),null);
+});
+test('resolution preview requires exact explicit conflicts, preserves independent edits and supports deletion and custom text',()=>{
+ const base={name:'Base',active:'a',...w(['a','old'],['b','old'],['c','old'])};
+ const source={name:'Source',active:'a',...w(['a','left'],['b','new'],['c','left'])};
+ const target={name:'Target',active:'a',...w(['a','right'],['b','old'])};
+ const choices=[{path:'a',choice:'custom',text:'resolved'},{path:'c',choice:'delete'}];
+ const out=cloudResolvePreview(base,source,target,choices,'target');
+ assert.deepEqual(out,{ok:true,workspace:{name:'Target',active:'a',files:[{path:'a',source:'resolved'},{path:'b',source:'new'}]}});
+ assert.equal(cloudResolvePreview(base,source,target,choices.slice(0,1),'target').code,'CONFLICT');
+ assert.equal(cloudResolvePreview(base,source,target,choices,null).code,'CONFLICT');
+ assert.equal(cloudResolvePreview(base,source,target,[choices[0],{path:'b',choice:'source'}],'source').code,'CONFLICT');
+ assert.equal(source.files[0].source,'left');assert.equal(target.files[0].source,'right');
+ const clean={name:'Base',active:null,...w()},one={name:'Base',active:'A',...w(['A','x'])},two={name:'Base',active:'a/b',...w(['a/b','y'])};
+ assert.equal(cloudResolvePreview(clean,one,two,[],null).code,'CONFLICT');
 });

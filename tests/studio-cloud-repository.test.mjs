@@ -25,6 +25,7 @@ function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[
   if(sql.includes('select name,commit_id from studio_repo_private.tags'))return {rows:graphTags};
   if(sql.includes('select commit_id,parent_id,workspace,message from chain'))return {rows:exportRows};
   if(sql.includes('with recursive chain'))return {rows:historyRows};
+  if(sql.includes('select t.commit_id,c.workspace'))return {rows:comparisonRows};
   if(sql.includes('select commit_id,workspace'))return {rows:comparisonRows};
   if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[{commit_id:head,content_sha256:'a'.repeat(64),workspace:source}]};
   if(sql.includes('select repository_id,name,revision'))return {rows:[]};
@@ -281,4 +282,23 @@ test('full fork validates every owner-scoped snapshot and revision before atomic
  const broken=fixture({...options,graphRows:options.graphRows.slice(1)});assert.equal((await broken.store.execute(identity,action)).code,'SOURCE_UNAVAILABLE');assert.equal(broken.calls.some(x=>x.sql.includes('fork_repository(')),false);
  const revoked=fixture({...options,live:false});assert.equal((await revoked.store.execute(identity,action)).code,'ACCESS_DENIED');
  const old=fixture(options);assert.equal((await old.store.execute({...identity,mfaAt:now-300001},action)).code,'FRESH_MFA_REQUIRED');assert.equal(old.calls.length,0);
+});
+
+test('tag release requires exact owner/repository/tag/commit pin and returns a hashed read-only package',async()=>{
+ const action={action:'release_package',repositoryId,name:'v1',commitId:head};
+ assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);assert.equal(validCloudAction({...action,name:'../v1'}),false);
+ const f=fixture({comparisonRows:[{commit_id:head,workspace}]});const out=await f.store.execute({...identity,mfaAt:now-300001},action);assert.equal(out.ok,true);assert.equal(out.tag,'v1');assert.equal(out.files.length,1);assert.match(out.archive.sha256,/^[0-9a-f]{64}$/);
+ assert.deepEqual(f.calls.find(x=>x.sql.includes('select t.commit_id,c.workspace')).args,[ownerId,repositoryId,'v1',head]);assert.equal(f.calls.at(-1).sql,'commit');
+ const missing=fixture();assert.equal((await missing.store.execute(identity,action)).code,'NOT_FOUND');
+ const wrong=fixture({comparisonRows:[{commit_id:second,workspace}]});assert.equal((await wrong.store.execute(identity,action)).code,'NOT_FOUND');
+ const revoked=fixture({live:false});assert.equal((await revoked.store.execute(identity,action)).code,'ACCESS_DENIED');
+});
+test('resolved three-way preview validates the resulting workspace and never writes',async()=>{
+ const third='66666666-6666-4666-8666-666666666666',make=source=>({name:'Fixture',active:'a.txt',files:[{path:'a.txt',source}]});
+ const action={action:'resolve_preview',repositoryId,sourceCommit:second,targetCommit:third,choices:[{path:'a.txt',choice:'custom',text:'Resolved'}],nameChoice:null};
+ const options={ancestryRows:[{commit_id:head,parent_id:null},{commit_id:second,parent_id:head},{commit_id:third,parent_id:head}],comparisonRows:[{commit_id:head,workspace:make('Base')},{commit_id:second,workspace:make('Left')},{commit_id:third,workspace:make('Right')}]};
+ assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);assert.equal(validCloudAction({...action,choices:[...action.choices,...action.choices]}),false);
+ const f=fixture(options),out=await f.store.execute({...identity,mfaAt:now-300001},action);assert.equal(out.ok,true);assert.deepEqual(out.workspace,make('Resolved'));assert.equal(f.calls.some(x=>x.sql.includes('append_commit(')),false);
+ const missing=fixture(options);assert.equal((await missing.store.execute(identity,{...action,choices:[]})).code,'CONFLICT');
+ const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,200);
 });

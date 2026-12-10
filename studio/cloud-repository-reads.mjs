@@ -116,3 +116,74 @@ export function cloudRecoverFile(current,historical,path){
  if(!existing)files.push({path,source:old.source});
  return {ok:true,workspace:{name:current.name,files,active:current.active??path}};
 }
+
+// Bounded deterministic ZIP (STORE, UTF-8 filenames, regular text files only).
+// No archive extraction, network, executable processing or dependencies.
+export function cloudReleaseZip(workspace){
+ const encoder=new TextEncoder(),parts=[],central=[];let offset=0,centralSize=0;
+ const table=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+ const crc=buf=>{let c=0xffffffff;for(const b of buf)c=table[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0};
+ const header=(n,items)=>{const a=new Uint8Array(n),v=new DataView(a.buffer);for(const [at,size,value] of items){if(size===2)v.setUint16(at,value,true);else v.setUint32(at,value,true)}return a};
+ const files=[...workspace.files].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+ if(files.length>30)return null;
+ const seen=[];
+ for(const f of files){
+  if(typeof f.path!=='string'||f.path.length>100||!/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(f.path)||f.path.split('/').some(x=>['.','..','.git','.env'].includes(x.toLowerCase())||x.toLowerCase().startsWith('.env.')||x.endsWith('.')||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)||/^git~[1-9]/i.test(x))||typeof f.source!=='string'||!f.source.isWellFormed()||f.source.includes('\0'))return null;
+  const key=f.path.toLowerCase();if(seen.some(x=>x===key||x.startsWith(key+'/')||key.startsWith(x+'/')))return null;seen.push(key);
+  const name=encoder.encode(f.path),data=encoder.encode(f.source),sum=crc(data);
+  if(data.length>65536)return null;
+  const local=header(30,[[0,4,0x04034b50],[4,2,20],[6,2,0x800],[12,2,0x21],[14,4,sum],[18,4,data.length],[22,4,data.length],[26,2,name.length]]);
+  const entry=header(46,[[0,4,0x02014b50],[4,2,20],[6,2,20],[8,2,0x800],[14,2,0x21],[16,4,sum],[20,4,data.length],[24,4,data.length],[28,2,name.length],[42,4,offset]]);
+  parts.push(local,name,data);central.push(entry,name);offset+=local.length+name.length+data.length;centralSize+=entry.length+name.length;
+  if(offset+centralSize+22>524288)return null;
+ }
+ const end=header(22,[[0,4,0x06054b50],[8,2,files.length],[10,2,files.length],[12,4,centralSize],[16,4,offset]]);
+ const result=new Uint8Array(offset+centralSize+end.length);let at=0;
+ for(const p of [...parts,...central,end]){result.set(p,at);at+=p.length}
+ return result;
+}
+export async function cloudReleasePackage(workspace){
+ const zip=cloudReleaseZip(workspace);if(!zip)return null;
+ const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+ const files=[];
+ for(const f of [...workspace.files].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0)){
+  const data=new TextEncoder().encode(f.source);files.push({path:f.path,bytes:data.length,sha256:await digest(data)});
+ }
+ let binary='';for(let i=0;i<zip.length;i+=8192)binary+=String.fromCharCode(...zip.subarray(i,i+8192));
+ return {format:'studio-tagged-source-zip-v1',archive:{bytes:zip.length,sha256:await digest(zip),base64:btoa(binary)},files};
+}
+// Conservative explicit conflict resolution preview. A choice must cover each
+// conflict exactly once. Other changes are merged without silently losing data.
+// This produces a proposed workspace only; no commit, merge or ref mutation.
+export function cloudResolvePreview(base,source,target,choices,nameChoice){
+ const maps=[base,source,target].map(w=>new Map(w.files.map(f=>[f.path,f.source])));
+ const [a,b,c]=maps,paths=[...new Set(maps.flatMap(m=>[...m.keys()]))].sort(),files=[];
+ const conflicts=paths.filter(p=>b.get(p)!==c.get(p)&&b.get(p)!==a.get(p)&&c.get(p)!==a.get(p));
+ if(!Array.isArray(choices)||choices.length!==conflicts.length||new Set(choices.map(x=>x.path)).size!==choices.length||choices.some(x=>!conflicts.includes(x.path)))return {ok:false,code:'CONFLICT'};
+ const byPath=new Map(choices.map(x=>[x.path,x]));
+ for(const p of paths){
+  const old=a.get(p),left=b.get(p),right=c.get(p);
+  let value;
+  if(left===right||right===old)value=left;
+  else if(left===old)value=right;
+  else{
+   const x=byPath.get(p);
+   if(x.choice==='source')value=left;
+   else if(x.choice==='target')value=right;
+   else if(x.choice==='delete')value=undefined;
+   else if(x.choice==='custom'&&typeof x.text==='string')value=x.text;
+   else return {ok:false,code:'INVALID_ARGUMENTS'};
+  }
+  if(value!==undefined)files.push({path:p,source:value});
+ }
+ let name;
+ if(source.name===target.name||target.name===base.name){if(nameChoice!==null)return {ok:false,code:'INVALID_ARGUMENTS'};name=source.name}
+ else if(source.name===base.name){if(nameChoice!==null)return {ok:false,code:'INVALID_ARGUMENTS'};name=target.name}
+ else if(nameChoice==='source')name=source.name;
+ else if(nameChoice==='target')name=target.name;
+ else return {ok:false,code:'CONFLICT'};
+ const seen=[];
+ for(const f of files){const p=f.path.toLowerCase();if(seen.some(x=>x===p||x.startsWith(p+'/')||p.startsWith(x+'/')))return {ok:false,code:'CONFLICT'};seen.push(p)}
+ const active=files.some(f=>f.path===target.active)?target.active:files[0]?.path??null;
+ return {ok:true,workspace:{name,files,active}};
+}

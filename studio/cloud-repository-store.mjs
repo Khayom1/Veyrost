@@ -1,5 +1,5 @@
 import {credentialFindings} from './credential-preflight.mjs';
-import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile} from './cloud-repository-reads.mjs';
+import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile,cloudReleasePackage,cloudResolvePreview} from './cloud-repository-reads.mjs';
 import {cloudGitExport,cloudGitRepositoryExport} from './cloud-repository-git-export.mjs';
 
 // Candidate only. No runtime role, pool, routes or provider session verifier is configured here.
@@ -10,7 +10,7 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
 const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
 const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way']);
+const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview']);
 export const readCloudAction=action=>reads.has(action);
 const fail=code=>({ok:false,code});
 export function validCloudWorkspace(w){
@@ -30,6 +30,8 @@ export function validCloudAction(a){
   case 'get':return exact(a,['action','repositoryId'])&&id();
   case 'export_repository':return exact(a,['action','repositoryId','expectedRevision'])&&version();
   case 'snapshot':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
+  case 'release_package':return exact(a,['action','repositoryId','name','commitId'])&&id()&&ref(a.name)&&uuid(a.commitId);
+  case 'resolve_preview':return exact(a,['action','repositoryId','sourceCommit','targetCommit','choices','nameChoice'])&&id()&&uuid(a.sourceCommit)&&uuid(a.targetCommit)&&a.sourceCommit!==a.targetCommit&&[null,'source','target'].includes(a.nameChoice)&&Array.isArray(a.choices)&&a.choices.length<=90&&a.choices.every(x=>x&&path(x.path)&&(['source','target','delete'].includes(x.choice)?exact(x,['path','choice']):x.choice==='custom'&&exact(x,['path','choice','text'])&&typeof x.text==='string'&&x.text.isWellFormed()&&!x.text.includes('\0')&&bytes(x.text)<=65536))&&new Set(a.choices.map(x=>x.path)).size===a.choices.length;
   case 'three_way':return exact(a,['action','repositoryId','sourceCommit','targetCommit'])&&id()&&uuid(a.sourceCommit)&&uuid(a.targetCommit)&&a.sourceCommit!==a.targetCommit;
   case 'compare':return exact(a,['action','repositoryId','baseCommit','headCommit'])&&id()&&uuid(a.baseCommit)&&uuid(a.headCommit)&&a.baseCommit!==a.headCommit;
   case 'tree':
@@ -163,6 +165,15 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      if(changes===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:a.commitId,path:a.path,changes};break
     }
+    case 'release_package':{
+     const row=(await q('select t.commit_id,c.workspace from studio_repo_private.tags t join studio_repo_private.commits c on c.owner_id=t.owner_id and c.repository_id=t.repository_id and c.commit_id=t.commit_id where t.owner_id=$1 and t.repository_id=$2 and t.name=$3 and t.commit_id=$4',[owner,r,a.name,a.commitId])).rows[0];
+     if(!row||row.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const packaged=await cloudReleasePackage(row.workspace);
+     if(!packaged){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     out={repositoryId:r,commitId:a.commitId,tag:a.name,...packaged};break
+    }
+    case 'resolve_preview':
     case 'three_way':{
      const {rows}=await q('select commit_id,parent_id from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
      if(!rows.some(x=>x.commit_id===a.sourceCommit)||!rows.some(x=>x.commit_id===a.targetCommit)){await q('rollback');begun=false;return fail('NOT_FOUND')}
@@ -173,7 +184,13 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const snapshots=(await q('select commit_id,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=any($3::uuid[])',[owner,r,pins])).rows;
      const work=new Map(snapshots.map(x=>[x.commit_id,x.workspace]));
      if(snapshots.length!==pins.length||work.size!==pins.length||pins.some(id=>!validCloudWorkspace(work.get(id)))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
-     out={repositoryId:r,baseCommit,sourceCommit:a.sourceCommit,targetCommit:a.targetCommit,...cloudThreeWayReview(work.get(baseCommit),work.get(a.sourceCommit),work.get(a.targetCommit))};break
+     const base=work.get(baseCommit),source=work.get(a.sourceCommit),target=work.get(a.targetCommit);
+     if(a.action==='resolve_preview'){
+      const resolved=cloudResolvePreview(base,source,target,a.choices,a.nameChoice);
+      if(!resolved.ok||!validCloudWorkspace(resolved.workspace)){await q('rollback');begun=false;return fail(resolved.ok?'INVALID_ARGUMENTS':resolved.code)}
+      out={repositoryId:r,baseCommit,sourceCommit:a.sourceCommit,targetCommit:a.targetCommit,workspace:resolved.workspace};
+     }else out={repositoryId:r,baseCommit,sourceCommit:a.sourceCommit,targetCommit:a.targetCommit,...cloudThreeWayReview(base,source,target)};
+     break
     }
     case 'compare_file':
     case 'compare':{
