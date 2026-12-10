@@ -10,7 +10,7 @@ const surfaces = [
   ['/studio.css', true],
   ['/boot.js', true],
   ['/about', false],
-  ['/studio-policy', false],
+  ['/studio-policy', true],
   ['/robots.txt', true],
   ['/sitemap.xml', false],
 ];
