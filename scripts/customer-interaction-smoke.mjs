@@ -244,6 +244,27 @@ try {
     assert.equal(await page.locator("#data-deletion a[href='/contact']").count(),1);
     assert.equal(await page.locator("#studio-workspace a[href='https://studio.veyrost.com/']").count(),1);
     console.log("PASS expanded multilingual Help, fuzzy retrieval, keyboard, fragment and local query privacy:",width,htmlLang);
+    // Status is opt-in, bounded, locale-aware and never uses customer or Studio endpoints.
+    const statusPath=help.replace("/help","/status");
+    const statusRequests=[];
+    const observeStatus=request=>{if(request.method()==="HEAD")statusRequests.push({path:new URL(request.url()).pathname,origin:new URL(request.url()).origin,method:request.method(),body:request.postData()})};
+    page.on("request",observeStatus);
+    await page.locator('footer a[href="'+statusPath+'"]').click();
+    await page.waitForURL(origin+statusPath);
+    const checkButton=page.locator("#check-public");await checkButton.waitFor();
+    assert.equal(await page.locator('[data-state="unchecked"]').count(),5);
+    assert.deepEqual(statusRequests,[],"No automatic status traffic");
+    const statusStorage=await page.evaluate(()=>[JSON.stringify(localStorage),JSON.stringify(sessionStorage)]);
+    await checkButton.click();
+    await page.waitForFunction(()=>document.querySelectorAll('[data-state="reachable"]').length===5);
+    assert.equal(await page.locator("#public-checks").getAttribute("aria-busy"),"false");
+    assert.equal(statusRequests.length,5);
+    assert.ok(statusRequests.every(r=>r.origin===origin&&r.method==="HEAD"&&r.body===null));
+    assert.deepEqual(statusRequests.map(r=>r.path).sort(),["/",services,help,help.replace("/help","/brief"),"/projects"].sort());
+    assert.deepEqual(await page.evaluate(()=>[JSON.stringify(localStorage),JSON.stringify(sessionStorage)]),statusStorage);
+    assert.ok((await page.locator("#status-summary").textContent()).includes("5"));
+    page.off("request",observeStatus);
+    console.log("PASS opt-in public status reachability, fixed routes, no storage:",width,htmlLang);
     const briefPath = help.replace("/help", "/brief");
     await open(services);
     const serviceBriefLink = page.locator("#service-brief-link");
