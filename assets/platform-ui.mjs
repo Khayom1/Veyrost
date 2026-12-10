@@ -83,6 +83,7 @@ if(homeQuery&&homeResults&&homeStatus){
   if(title)title.textContent=c.title;
   if(description)description.textContent=c.description;
   if(nav)nav.setAttribute("aria-label",c.navigation);
+  for(const link of document.querySelectorAll("[data-status-link]")){const lang=locale();link.href=lang==="ru"?"/status-ru":lang==="tg"?"/status-tg":"/status";link.textContent={en:"Service reachability",ru:"Доступность сервисов",tg:"Дастрасии хизматрасониҳо"}[lang]||"Service reachability";}
   for(const link of document.querySelectorAll(".vp-apps [data-vp-app]")){
    const key=link.dataset.vpApp,label=link.querySelector("strong");
    if(label&&Object.hasOwn(c.apps,key))label.textContent=c.apps[key];
