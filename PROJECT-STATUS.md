@@ -1,5 +1,29 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 003 — 2026-12-10 (UTC)
+
+**Status: concurrency correction committed to existing isolated draft PR #132; focused synthetic reproduction passed; exact-head CI and authenticated browser/provider acceptance pending. NOT merged or deployed.**
+
+### Baseline and evidence
+- Main base: `39f65d8dc7d418e373f33978995eec9eb823305b` (PR base). Cycle 002 status found on the review branch, newer than the supplied cycle 001 attachment.
+- PR #132 prior head `afb2647a5d6fff475e7da76a33a7d5b5fc10b79a`: [Matter 48482641323](https://github.com/Khayom1/Veyrost/actions/runs/48482641323), [AURA 48482641367](https://github.com/Khayom1/Veyrost/actions/runs/48482641367), [site 48482641325](https://github.com/Khayom1/Veyrost/actions/runs/48482641325) all success. Site job includes complete repository test suite and responsive/browser smoke; no claim of real authenticated provider acceptance.
+- #131 prior head `c0a84129466d5cfd655b7111659f2ee972d9db0e` and #127 head `cef3434322e60970bbec4262425993a045232aa0` both 3/3 successful workflows; remain draft. Repository marketplace schema reviewed: delivery_id TEXT PRIMARY KEY with default case-sensitive comparison; cycle 002 documented the historical mixed-case collision risk. Actual D1 binding and production data not inspected.
+
+### Implemented correction
+- Same-account refresh calls may overlap (cloud-connect, integration checks and save-related refresh). Old responses could overwrite a newer result or clear its rows. Added a monotonically increasing request sequence in `studio/ide-worker.mjs`; only the latest request in the current auth epoch may update rows, status or notices. Existing owner filter, account invalidation, and fail-closed latest error retained.
+- Exact extracted function tested in a synthetic V8 harness with controllable promises: baseline 1 PASS / 4 FAIL; corrected 5 PASS / 0 FAIL. Cases: stale successful result, stale returned error, stale rejected promise, latest error followed by stale success, sign-out invalidation. Not a full worker/browser/provider test.
+- Code [bbbdc688301130910eafe7e27db720ec129114f7](https://github.com/Khayom1/Veyrost/commit/bbbdc688301130910eafe7e27db720ec129114f7); re-fetched worker blob `d4d659021c96362c54e6dd2aed773c47b3156472`.
+- Added five served-worker regression tests in `tests/studio-cloud-refresh-order.test.mjs` [7011ede4b3d22e54f59c0ccb0e51097fd599d9c1](https://github.com/Khayom1/Veyrost/commit/7011ede4b3d22e54f59c0ccb0e51097fd599d9c1), blob `b534ddb4b25eb391590de4d19123a58250e413dd`. These committed tests require CI execution; full local checkout blocked by GitHub DNS.
+- Code/test-head workflows [AURA 48485614202](https://github.com/Khayom1/Veyrost/actions/runs/48485614202), [Matter 48485614181](https://github.com/Khayom1/Veyrost/actions/runs/48485614181), [site 48485614163](https://github.com/Khayom1/Veyrost/actions/runs/48485614163) queued/pending at inspection; not final documentation head.
+- Coordination handoff [f36b598e5ccfe4d494407fec68e1ae805d7aa14c](https://github.com/Khayom1/Veyrost/commit/f36b598e5ccfe4d494407fec68e1ae805d7aa14c). Review [draft PR #132](https://github.com/Khayom1/Veyrost/pull/132); branch `fix/studio-cloud-project-list-20261210`.
+
+### Next action and release restrictions
+- Verify latest exact-head CI, including the five added regression tests. Add full authenticated mocked browser coverage for filter/sort/count/empty/failure/sign-out on mobile and desktop; test refresh overlap and save flow integration.
+- Reconcile shared worker and coordination/status ledger with integrated #127 before any merge. Keep #131 historical delivery issue tracked; no migration or production data inspection/mutation without explicit authorization.
+- No main push, merge, deployment, provider activation, billing, or schema changes. Do not change the comparison score before a complete like-for-like re-audit. Previous history preserved below.
+
+---
+
 ## Studio engineering cycle 002 — 2026-12-10 (UTC)
 
 **Status: cloud project list improvement implemented on a separate review branch; three local helper tests passed; full candidate CI pending final-head verification. NOT merged or deployed.**
