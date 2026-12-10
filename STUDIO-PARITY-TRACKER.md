@@ -155,3 +155,7 @@ Existing scoped security criteria: bounded body deadline, exact byte-length vali
 
 ### Verification supplement — portability and admission
 Focused diagnostic 10/10 and selected fetched-source test callbacks 30/30 in synthetic V8 (16 omitted, no full local suite); Node stream parser 8/8 and baseline comparison 2/6 -> 6/6. Keep current scoped classifications unchanged. Review, actual provider/device acceptance, complete exact-head CI and safe release remain gates.
+
+
+### Candidate overlay — session lifetime and transaction boundary
+Existing security/session, repository and MCP criteria: fresh MFA and expiry rechecked before transaction commit, exact snapshot pin/digest shape, role/clock and idle transaction guards. No status promotion; scoped synthetic evidence above and real CI pending.

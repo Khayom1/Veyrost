@@ -62,7 +62,7 @@ export function validCloudAction(a){
  }
 }
 export function cloudIdentity(session,now){
- if(!session||!uuid(session.ownerId)||!uuid(session.sessionId)||session.aal!=='aal2'||session.anonymous!==false||session.revoked!==false||!Number.isFinite(session.expiresAt)||session.expiresAt<=now||session.expiresAt>now+3600000||!Number.isFinite(session.mfaAt)||session.mfaAt>now||session.mfaAt<0)return null;
+ if(!Number.isSafeInteger(now)||now<0||!session||!uuid(session.ownerId)||!uuid(session.sessionId)||session.aal!=='aal2'||session.anonymous!==false||session.revoked!==false||!Number.isSafeInteger(session.expiresAt)||session.expiresAt<=now||session.expiresAt>now+3600000||!Number.isSafeInteger(session.mfaAt)||session.mfaAt>now||session.mfaAt<0)return null;
  return Object.freeze({ownerId:session.ownerId,sessionId:session.sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:session.expiresAt,mfaAt:session.mfaAt});
 }
 // Bounded, metadata-only comparison of validated snapshots. Never return file bodies.
@@ -80,26 +80,34 @@ export function compareCloudWorkspaces(base,head){
  return {files,counts,nameChanged:base.name!==head.name,activeChanged:base.active!==head.active};
 }
 function numberRevision(value){const n=Number(value);if(!rev(n))throw Error('Invalid revision');return n}
-function safeError(e){return ({'42501':'ACCESS_DENIED','40001':'REVISION_CONFLICT','23505':'CONFLICT','22023':'INVALID_ARGUMENTS','23514':'INVALID_ARGUMENTS','22P02':'INVALID_ARGUMENTS','54000':'CAPACITY'})[e?.code]||'SERVICE_UNAVAILABLE'}
+const errorCodes=Object.freeze({'42501':'ACCESS_DENIED','40001':'REVISION_CONFLICT','23505':'CONFLICT','22023':'INVALID_ARGUMENTS','23514':'INVALID_ARGUMENTS','22P02':'INVALID_ARGUMENTS','54000':'CAPACITY'});
+function safeError(e){const code=e?.code;return typeof code==='string'&&Object.hasOwn(errorCodes,code)?errorCodes[code]:'SERVICE_UNAVAILABLE'}
+function sessionGate(identity,at,previous,write){
+ if(!Number.isSafeInteger(at)||at<previous||!cloudIdentity(identity,at))return 'ACCESS_DENIED';
+ if(write&&at-identity.mfaAt>300000)return 'FRESH_MFA_REQUIRED';
+ return null;
+}
 export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=Date.now}={}){
  if(typeof pool?.connect!=='function'||typeof login!=='string'||!/^studio_repo_runtime_[a-z0-9_]{1,32}$/.test(login)||typeof verifyLiveSession!=='function'||typeof clock!=='function')throw Error('Restricted repository store configuration required');
  async function execute(session,a){
-  const now=clock(),identity=cloudIdentity(session,now);
+  let now;try{now=clock()}catch{return fail('SERVICE_UNAVAILABLE')}
+  const identity=cloudIdentity(session,now);
   if(!identity)return fail('ACCESS_DENIED');if(!validCloudAction(a))return fail('INVALID_ARGUMENTS');
-  if(!readCloudAction(a.action)&&now-identity.mfaAt>300000)return fail('FRESH_MFA_REQUIRED');
+  const write=!readCloudAction(a.action);
+  if(write&&now-identity.mfaAt>300000)return fail('FRESH_MFA_REQUIRED');
   let c,begun=false,broken=false;
   try{
    c=await pool.connect();const q=(s,p=[])=>c.query(s,p);
    await q('begin isolation level repeatable read');begun=true;
-   await q('set local role studio_repo_runtime');await q("set local statement_timeout='5s'");await q("set local lock_timeout='2s'");
+   await q('set local role studio_repo_runtime');await q("set local statement_timeout='5s'");await q("set local lock_timeout='2s'");await q("set local idle_in_transaction_session_timeout='10s'");
    const role=(await q("select current_user as active_role,session_user as login,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,r.rolreplication,r.rolinherit,pg_has_role(session_user,'studio_repo_owner','MEMBER') as owner_member from pg_catalog.pg_roles r where r.rolname=session_user")).rows[0];
    if(!role||role.active_role!=='studio_repo_runtime'||role.login!==login||['rolsuper','rolbypassrls','rolcreaterole','rolcreatedb','rolreplication','rolinherit','owner_member'].some(k=>role[k]!==false))throw Error('Unsafe database role');
    await q("select set_config('studio_repo.owner_id',$1,true)",[identity.ownerId]);
    // Trusted adapter must verify the live session and ownership within this transaction.
    // This is mandatory, not an optional or cached client claim.
-   if(await verifyLiveSession(c,identity)!==true||identity.expiresAt<=clock()){
-    await q('rollback');begun=false;return fail('ACCESS_DENIED')
-   }
+   const live=await verifyLiveSession(c,identity),admittedAt=clock();
+   const denial=live===true?sessionGate(identity,admittedAt,now,write):'ACCESS_DENIED';
+   if(denial){await q('rollback');begun=false;return fail(denial)}
    const owner=identity.ownerId,r=a.repositoryId;
    let out;
    switch(a.action){
@@ -119,8 +127,8 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
     }
     case 'snapshot':{
      const row=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
-     if(!row){await q('rollback');begun=false;return fail('NOT_FOUND')}
-     if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(!row||row.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(typeof row.content_sha256!=='string'||!/^[a-f0-9]{64}$/.test(row.content_sha256)||!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:row.commit_id,contentSha256:row.content_sha256,workspace:row.workspace};break
     }
     case 'portability_report':
@@ -297,6 +305,8 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const row=(await q('select studio_repo_private.decide_pull($1,$2,$3,$4,$5,$6) as revision',[r,a.expectedRevision,a.pullId,a.sourceHead,a.targetHead,a.approve])).rows[0];out={repositoryId:r,revision:numberRevision(row.revision)};break
     }
    }
+   const finalDenial=sessionGate(identity,clock(),admittedAt,write);
+   if(finalDenial){await q('rollback');begun=false;return fail(finalDenial)}
    await q('commit');begun=false;return {ok:true,...out};
   }catch(e){if(begun)try{await c.query('rollback')}catch{broken=true}return fail(safeError(e))}
   finally{c?.release(broken?new Error('Transaction reset failed'):undefined)}

@@ -1,5 +1,11 @@
 # VEYROST Project Status
 
+
+## Candidate: session lifetime and transaction boundary (2026-12-10 UTC)
+Cloud repository store rejects invalid/non-integer clocks and token times, rechecks session expiry, monotonic clock and write MFA freshness after live-session admission and before commit, rolls back expired work and validates exact snapshot commit pin and digest shape before disclosure. SQL errors map through own properties only. Cloud HTTP rechecks expiry/MFA before dispatch. Both cloud store and MCP limiter set a 10s idle-in-transaction timeout; limiter rejects inherited/replication/cross-role logins and malformed database minute windows before counter mutations. No live schema, grants, route or provider changes. Tests: exact-source synthetic V8 cloud suite 0/7 baseline -> 7/7 corrected; MCP control flow 1/3 -> 3/3 using synthetic HMAC adapter, not real cryptography/DB. New real Node HTTP and MCP tests committed; CI and actual provider acceptance pending. Time checks are conservative pre-commit guards, not a claim of revocation atomicity at database commit.
+- Base #151 exact-head d4bed2e274d580f6895fe5af553638dada91c1c3: 5/5 CI PASS; new head pending. No parity promotion, merge or deployment.
+
+
 ## Studio cycle 015 — six repository criteria, scoped candidate improvements (2026-12-10 UTC)
 
 Owner target for subsequent repository-focused cycles: 5–6 of S-001–S-017 completed to full acceptance per cycle, 17/17 as ultimate goal. If any criterion is blocked by infrastructure, continue independent safe work; record blockers and keep scoped acceptance separate from production/full GitHub parity. This cycle advances six criteria but does not claim six fully closed criteria or 100%.
