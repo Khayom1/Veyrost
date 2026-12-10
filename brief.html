@@ -28,17 +28,18 @@
 <meta name="twitter:image:alt" content="VEYROST emblem">
 </head>
 <body>
+<a class="vr-skip-link" href="#main-content">Skip to main content</a>
 <header class="top"><div class="top-inner">
   <a class="brand" href="/" aria-label="VEYROST home"><img src="/assets/veyrost-emblem.svg" alt="" width="31" height="31">VEYROST</a>
   <nav class="languages" aria-label="Language"><a href="/brief" hreflang="en" lang="en" aria-current="page">English</a> <a href="/brief-ru" hreflang="ru" lang="ru">Русский</a> <a href="/brief-tg" hreflang="tg" lang="tg">Тоҷикӣ</a></nav>
 </div></header>
-<main class="page brief-page">
+<main id="main-content" class="page brief-page" tabindex="-1">
   <section class="hero" aria-labelledby="brief-heading">
     <h1 id="brief-heading">Prepare a project brief</h1>
-    <p class="intro">You can prepare the brief without an account. Leave out passwords, payment details and private data about other people.</p>
+    <p class="intro">You can prepare the brief without an account. Leave out passwords, private keys, verification codes, payment details and private data about other people.</p>
     <a href="/help">Project help</a>
   </section>
-  <noscript><p>Enable JavaScript to use the builder, or use the ready-made templates. <a href="/help#templates">Project help</a></p></noscript>
+  <noscript><p>Enable JavaScript to use the builder, or use the ready-made templates. <a href="/help#templates">Project help</a> · <a href="/orders#order-form">Open the order form</a></p></noscript>
   <form id="brief-form" class="brief-grid" hidden novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Your project</h2>
@@ -74,10 +75,12 @@
       <textarea id="brief-preview" rows="10" readonly aria-label="Project brief text"></textarea>
       <div class="brief-actions">
         <button type="button" id="brief-copy">Copy brief</button>
+        <button type="button" id="brief-download">Download a text copy</button>
         <button type="submit" class="primary">Take brief to the order form</button>
       </div>
       <p>After continuing, you can import the brief in this tab within one hour. You choose whether to import it after signing in.</p>
-      <p id="brief-status" role="status" data-complete="Add a few more characters so we can understand your project." data-copied="Brief copied, including the project title." data-manual="Select and copy the text from the preview." data-unavailable="This browser could not keep the brief. Copy it, then open the order form."></p>
+      <p class="brief-local-note">Copy or download a text backup before leaving this page. Draft fields are not saved automatically. The file is created on your device, not uploaded.</p>
+      <p id="brief-status" role="status" data-empty="Enter a project title or some details before copying or downloading." data-download="Text file prepared. Check your downloads." data-complete="Add a few more characters so we can understand your project." data-copied="Brief copied, including the project title and service." data-manual="Select and copy the text from the preview." data-unavailable="This browser could not keep the brief. Copy it, then open the order form."></p>
       <a id="brief-manual-order" href="/orders#order-form" hidden>Open the order form to paste it yourself</a>
     </section>
   </form>

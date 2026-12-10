@@ -1,4 +1,5 @@
 import { formatProjectBrief, parseBriefService, saveProjectBrief, validateProjectBrief } from "./project-brief.mjs";
+import { formatPortableBrief } from "./project-brief-export.mjs";
 
 const form = document.querySelector("#brief-form");
 const service = document.querySelector("#brief-service");
@@ -45,18 +46,52 @@ form.addEventListener("input", event => {
   updatePreview();
 });
 
+function portableBrief() {
+  updatePreview();
+  const text = formatPortableBrief({
+    title: title.value,
+    service: service.selectedOptions[0].textContent,
+    details: preview.value,
+    fields: fields.map(field => field.value)
+  }, {title: title.labels[0].textContent.trim(), service: service.labels[0].textContent.trim()});
+  if (!text) notice.textContent = notice.dataset.empty;
+  return text;
+}
+
+function showManualCopy(text) {
+  preview.value = text;
+  preview.focus();
+  preview.select();
+  notice.textContent = notice.dataset.manual;
+}
+
 document.querySelector("#brief-copy").addEventListener("click", async () => {
-  const draft = getBrief();
-  if (!draft) return;
-  const text = draft.title + "\n\n" + draft.details;
+  const text = portableBrief();
+  if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
     notice.textContent = notice.dataset.copied;
   } catch {
-    preview.value = text;
-    preview.focus();
-    preview.select();
-    notice.textContent = notice.dataset.manual;
+    showManualCopy(text);
+  }
+});
+
+document.querySelector("#brief-download").addEventListener("click", () => {
+  const text = portableBrief();
+  if (!text) return;
+  let url;
+  try {
+    url = URL.createObjectURL(new Blob([text], {type: "text/plain;charset=utf-8"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "veyrost-project-brief.txt";
+    document.body.append(link);
+    try { link.click(); } finally { link.remove(); }
+    notice.textContent = notice.dataset.download;
+  } catch {
+    showManualCopy(text);
+  } finally {
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 });
 
