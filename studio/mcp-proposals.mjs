@@ -28,6 +28,8 @@ export async function createPendingProposal({project,grant,args,issuer,now=Date.
 // No mutation here. The returned files are for a trusted atomic adapter only.
 export async function planOwnerDecision({proposal,project,reviewer,decision,reviewedDigest,now=Date.now()}={}){
  if(!validEnvelope(proposal)||!Number.isSafeInteger(now)||!ownerReview(reviewer,proposal,now))return fail("ACCESS_DENIED");
+ // Snapshot before the asynchronous digest, so caller-owned objects cannot change reviewed content mid-check.
+ proposal=structuredClone(proposal);project=project?structuredClone(project):project;
  if(proposal.state!=="pending")return fail("ALREADY_DECIDED");
  if(now<proposal.createdAt||now>=proposal.expiresAt)return fail("PROPOSAL_EXPIRED");
  if(!hashOk(reviewedDigest)||reviewedDigest!==proposal.digest||await digest(canonical(proposal))!==proposal.digest)return fail("REVIEW_MISMATCH");
