@@ -1,4 +1,5 @@
 import {credentialFindings} from './credential-preflight.mjs';
+import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory} from './cloud-repository-reads.mjs';
 
 // Candidate only. No runtime role, pool, routes or provider session verifier is configured here.
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
@@ -8,7 +9,8 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
 const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
 const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const reads=new Set(['list','get','snapshot','compare']);
+const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history']);
+export const readCloudAction=action=>reads.has(action);
 const fail=code=>({ok:false,code});
 export function validCloudWorkspace(w){
  if(!exact(w,['name','files','active'])||!text(w.name,60)||!Array.isArray(w.files)||w.files.length>30)return false;
@@ -27,6 +29,11 @@ export function validCloudAction(a){
   case 'get':return exact(a,['action','repositoryId'])&&id();
   case 'snapshot':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
   case 'compare':return exact(a,['action','repositoryId','baseCommit','headCommit'])&&id()&&uuid(a.baseCommit)&&uuid(a.headCommit)&&a.baseCommit!==a.headCommit;
+  case 'tree':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
+  case 'file':return exact(a,['action','repositoryId','commitId','path','startLine','endLine'])&&id()&&uuid(a.commitId)&&path(a.path)&&rev(a.startLine)&&rev(a.endLine)&&a.endLine>=a.startLine&&a.endLine-a.startLine<200&&a.endLine<=65537;
+  case 'search':return exact(a,['action','repositoryId','commitId','query'])&&id()&&uuid(a.commitId)&&text(a.query,120)&&a.query.length<=120;
+  case 'compare_file':return exact(a,['action','repositoryId','baseCommit','headCommit','path'])&&id()&&uuid(a.baseCommit)&&uuid(a.headCommit)&&a.baseCommit!==a.headCommit&&path(a.path);
+  case 'file_history':return exact(a,['action','repositoryId','commitId','path'])&&id()&&uuid(a.commitId)&&path(a.path);
   case 'create':return exact(a,['action','name','workspace'])&&text(a.name,60)&&validCloudWorkspace(a.workspace);
   case 'branch':return exact(a,['action','repositoryId','expectedRevision','name','startCommit'])&&version()&&ref(a.name)&&uuid(a.startCommit);
   case 'commit':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','workspace','message'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&validCloudWorkspace(a.workspace)&&text(a.message,120);
@@ -60,7 +67,7 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
  async function execute(session,a){
   const now=clock(),identity=cloudIdentity(session,now);
   if(!identity)return fail('ACCESS_DENIED');if(!validCloudAction(a))return fail('INVALID_ARGUMENTS');
-  if(!reads.has(a.action)&&now-identity.mfaAt>300000)return fail('FRESH_MFA_REQUIRED');
+  if(!readCloudAction(a.action)&&now-identity.mfaAt>300000)return fail('FRESH_MFA_REQUIRED');
   let c,begun=false,broken=false;
   try{
    c=await pool.connect();const q=(s,p=[])=>c.query(s,p);
@@ -96,12 +103,37 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:row.commit_id,contentSha256:row.content_sha256,workspace:row.workspace};break
     }
+    case 'tree':
+    case 'file':
+    case 'search':{
+     const row=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
+     if(!row||row.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const data=a.action==='tree'?{nodes:cloudTree(row.workspace)}:a.action==='search'?cloudSearch(row.workspace,a.query):cloudFile(row.workspace,a.path,a.startLine,a.endLine);
+     if(data===null){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     out={repositoryId:r,commitId:a.commitId,...data};break
+    }
+    case 'file_history':{
+     const {rows}=await q(`with recursive chain as (
+      select commit_id,parent_id,workspace,1 as depth from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3
+      union all
+      select c.commit_id,c.parent_id,c.workspace,h.depth+1 from studio_repo_private.commits c join chain h on c.commit_id=h.parent_id where c.owner_id=$1 and c.repository_id=$2 and h.depth<32
+     ) select commit_id,parent_id,(select f->>'source' from jsonb_array_elements(workspace->'files') f where f->>'path'=$4) as source from chain order by depth`,[owner,r,a.commitId,a.path]);
+     if(!rows.length||rows[0].commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(rows.some(x=>!uuid(x.commit_id)||(x.parent_id!==null&&!uuid(x.parent_id))||(x.source!==null&&(typeof x.source!=='string'||!x.source.isWellFormed()||x.source.includes('\0')||x.source.length>65536||bytes(x.source)>65536||credentialFindings([{path:a.path,source:x.source}]).length)))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const changes=cloudFileHistory(rows,a.commitId);
+     if(changes===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     out={repositoryId:r,commitId:a.commitId,path:a.path,changes};break
+    }
+    case 'compare_file':
     case 'compare':{
      const {rows}=await q('select commit_id,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id in ($3,$4)',[owner,r,a.baseCommit,a.headCommit]);
      const before=rows.find(x=>x.commit_id===a.baseCommit),after=rows.find(x=>x.commit_id===a.headCommit);
      if(rows.length!==2||!before||!after){await q('rollback');begun=false;return fail('NOT_FOUND')}
      if(!validCloudWorkspace(before.workspace)||!validCloudWorkspace(after.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
-     out={repositoryId:r,baseCommit:a.baseCommit,headCommit:a.headCommit,...compareCloudWorkspaces(before.workspace,after.workspace)};break
+     const data=a.action==='compare_file'?cloudFileDiff(before.workspace,after.workspace,a.path):compareCloudWorkspaces(before.workspace,after.workspace);
+     if(data===null){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     out={repositoryId:r,baseCommit:a.baseCommit,headCommit:a.headCommit,...data};break
     }
     case 'create':{
      const row=(await q('select * from studio_repo_private.create_repository($1,$2::jsonb)',[a.name,JSON.stringify(a.workspace)])).rows[0];
