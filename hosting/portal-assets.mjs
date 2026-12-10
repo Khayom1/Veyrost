@@ -36,6 +36,8 @@ export const portalAssets = Object.freeze([
   "assets/route-language.mjs",
   "assets/service-language.mjs",
   "assets/services.css",
+  "assets/service-status.css",
+  "assets/service-status.mjs",
   "assets/site-shell.mjs",
   "assets/veyrost-404.css",
   "assets/veyrost-404.mjs",
