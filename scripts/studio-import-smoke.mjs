@@ -21,6 +21,12 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url());
+   if(url.origin==='https://api.github.com'){
+    assert.equal(request.method(),'GET');assert.equal(request.headers().authorization,undefined);
+    const root='/repos/fixture/repo',sha='a'.repeat(40),blob='b'.repeat(40),content='<h1>GitHub fixture</h1>',bytes=Buffer.from(content);
+    const fixtures={[root]:{private:false,default_branch:'main',full_name:'fixture/repo',license:{spdx_id:'MIT'}},[root+'/branches/main']:{commit:{commit:{tree:{sha}}}},[root+'/git/trees/'+sha]:{tree:[{type:'blob',mode:'100644',size:bytes.length,path:'index.html',sha:blob}],truncated:false},[root+'/git/blobs/'+blob]:{encoding:'base64',sha:blob,size:bytes.length,content:bytes.toString('base64')}};
+    const data=fixtures[url.pathname];return route.fulfill({status:data?200:404,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data||{})});
+   }
    if(url.origin!==origin)return route.abort();
    if(request.method()!=='GET')return route.abort();
    const response=await worker.fetch(new Request(url.href),{});
@@ -157,6 +163,7 @@ try{
   assert.deepEqual(errors,[]);
   await page.locator('.workspace-tabs [data-jump=integrations]').click();
   await page.locator('#integration-filter').fill('github');
+  await page.locator('#public-git-status').waitFor({state:'attached'});assert.equal(await page.locator('#integration-connect').isVisible(),false);
   assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
   await page.locator('#integration-filter').fill('no-such-service');
   assert.equal(await page.locator('#integration-empty').isVisible(),true);
@@ -166,6 +173,9 @@ try{
   await page.locator('#integration-category').selectOption('ai');
   assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
   assert.equal(await page.locator('#integration-catalog article:visible h2').textContent(),'AI / MCP');
+  const reportDownload=page.waitForEvent('download');await page.locator('#ai-review-export').click();const reportFile=await reportDownload;assert.equal(reportFile.suggestedFilename(),'veyrost-review.md');assert.match(await readFile(await reportFile.path(),'utf8'),/No source code/);
+  await page.locator('#integration-category').selectOption('hosting');await page.locator('#static-check').click();assert.ok((await page.locator('#static-status').textContent()).length>0);
+  await page.locator('#integration-category').selectOption('ai');
   await page.locator('#integration-filter').fill('github');assert.equal(await page.locator('#integration-empty').isVisible(),true);
   await page.locator('#integration-category').selectOption('all');await page.locator('#integration-filter').fill('data storage');
   assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
@@ -180,6 +190,7 @@ try{
   await assertFiles(page,['README.md','sql/schema.sql','sql/queries.sql']);assert.equal(await page.locator('#project-name').inputValue(),'Schema test');
   await page.locator('#language').selectOption('en');assert.equal(await page.locator('#focus-editor').textContent(),'Focus mode');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   assert.deepEqual(errors,[]);
+  await page.locator('.workspace-tabs [data-jump=integrations]').click();await page.locator('#integration-category').selectOption('hosting');await page.locator('#static-check').click();assert.equal(await page.locator('#static-export').isDisabled(),true,'SQL template is not a static website');await page.locator('.workspace-tabs [data-jump=editor]').click();
   await page.locator('#source').fill('session-only recovery marker');
   assert.equal(await warnsOnExit(),true,'an unsaved draft should warn before reload');
   await page.reload();
@@ -192,6 +203,8 @@ try{
   await consent;
   await waitText(page,'device-status','Project saved');
   assert.equal(await warnsOnExit(),false,'device save should clear the warning');
+  await page.locator('.workspace-tabs [data-jump=integrations]').click();await page.locator('#integration-category').selectOption('code');await page.getByRole('button',{name:'Import public repository',exact:true}).click();await page.locator('#git-repo').fill('fixture/repo');await page.locator('#git-load').click();await page.locator('#git-files input').waitFor();await page.locator('#git-files input').check();assert.equal(await page.locator('#git-import-mode').inputValue(),'new');page.once('dialog',dialog=>dialog.accept());await page.locator('#git-import').click();await page.locator('#page-editor').waitFor();await assertFiles(page,['index.html']);assert.equal(await page.locator('#source').inputValue(),'<h1>GitHub fixture</h1>');
+  await page.locator('.workspace-tabs [data-jump=integrations]').click();await page.locator('#integration-category').selectOption('hosting');await page.locator('#static-check').click();assert.equal(await page.locator('#static-export').isEnabled(),true);const zipDownload=page.waitForEvent('download');await page.locator('#static-export').click();assert.match((await zipDownload).suggestedFilename(),/\.zip$/);await page.locator('.workspace-tabs [data-jump=editor]').click();await page.locator('#source').fill('<h1>Changed</h1>');await page.locator('.workspace-tabs [data-jump=integrations]').click();assert.equal(await page.locator('#static-export').isDisabled(),true);assert.deepEqual(errors,[]);
   await context.close();
   console.log('PASS Studio project import and draft recovery',viewport);
  }
