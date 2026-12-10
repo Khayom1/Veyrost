@@ -1957,3 +1957,7 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Implemented immutable snapshot recovery and stale review renewal (f336f97d5b731cad4808e9b9a0fc05285562503d); 7 new focused tests (f584a6a17dd4cb856ce0fbfb5e722cb0157ca326). 34 focused assertions passed in a V8 fixture harness with JSON clone/UTF-8 shims, including earlier regressions. Browser lifecycle expanded in 89ac797234741ee5039f0d73fd6783d6b791f154.
 - Implemented selective historical file recovery (9216c27a9515ac7469b7c2bec3c2cb27d4c73aa9); 5 new focused tests (6cbb2f9ff9e644445e795b1268a30e9a6e9a2667) passed in V8. Browser cancellation and undo assertions in 6e852dcd275f66ce07e26e6c43074778206ec70a. Documentation c6eba94e4b6be4306fe0264d873310d605a65b47. Client syntax PASS.
 - Main observed b63cddf8c7d1eaf3ba3c707d3143cbbf3f10f3ad. Draft #127 remains isolated; exact final-head CI, independent review and release gates still required. No divergent merge, cloud collaboration, provider activation, billing, production or branch-protection changes. Status: implementation and focused checks complete, full CI pending.
+
+
+#### Continuation: local version tags and release snapshot packaging (2026-12-10 UTC)
+- Scope: #127 candidate only; backward-readable v1 backups, explicitly versioned v2 tagged repositories, immutable tag pins, local artifact export, regression and browser tests. No production, external writes or billing. Latest main 39f65d8dc7d418e373f33978995eec9eb823305b. Status: in progress.
