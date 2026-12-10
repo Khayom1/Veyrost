@@ -40,10 +40,12 @@
     <a href="/help">Project help</a>
   </section>
   <noscript><p>Enable JavaScript to use the builder, or use the ready-made templates. <a href="/help#templates">Project help</a> · <a href="/orders#order-form">Open the order form</a></p></noscript>
-  <form id="brief-form" class="brief-grid" hidden novalidate>
+  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" hidden novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Your project</h2>
-      <label for="brief-service">Type of service</label>
+      <p id="brief-required-note">Fields marked * are required. All other fields are optional.</p>
+      <p id="brief-validation-summary" role="alert" hidden></p>
+      <label for="brief-service">Type of service <span aria-hidden="true">*</span></label>
       <select id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="For example, a site where customers can view services and send an enquiry.">Website</option>
 <option value="web_app" data-hint="For example, a browser tool for staff to review and update requests.">Web app</option>
 <option value="mobile_app" data-hint="For example, an Android app people can use on their phones.">Mobile app</option>
@@ -53,17 +55,17 @@
 <option value="audit" data-hint="For example, reviewing why a key page is slow or hard to use.">Technical audit</option>
 <option value="other" data-hint="Describe the work you want to make easier.">Not sure yet</option></select>
       <small id="brief-service-hint"></small>
-      <label for="brief-title">Project title</label>
+      <label for="brief-title">Project title <span aria-hidden="true">*</span></label>
       <input id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
       <label for="brief-scope">Scope</label>
       <select id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Describe one result you need ready to use.">Small project</option>
 <option data-hint="Describe the one workflow the first version should prove.">First working version (MVP)</option></select>
       <small id="brief-scope-hint"></small>
-      <label for="brief-problem">What problem are you trying to solve?</label>
+      <label for="brief-problem">What problem are you trying to solve? <span aria-hidden="true">*</span></label>
 <textarea id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
-<label for="brief-audience">Who will use the result?</label>
+<label for="brief-audience">Who will use the result? <span aria-hidden="true">*</span></label>
 <textarea id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
-<label for="brief-result">What should the finished result do?</label>
+<label for="brief-result">What should the finished result do? <span aria-hidden="true">*</span></label>
 <textarea id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
 <label for="brief-check">How will you know it works? (optional)</label>
 <textarea id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
@@ -80,7 +82,7 @@
       </div>
       <p>After continuing, you can import the brief in this tab within one hour. You choose whether to import it after signing in.</p>
       <p class="brief-local-note">Copy or download a text backup before leaving this page. Draft fields are not saved automatically. The file is created on your device, not uploaded.</p>
-      <p id="brief-status" role="status" data-empty="Enter a project title or some details before copying or downloading." data-download="Text file prepared. Check your downloads." data-complete="Add a few more characters so we can understand your project." data-copied="Brief copied, including the project title and service." data-manual="Select and copy the text from the preview." data-unavailable="This browser could not keep the brief. Copy it, then open the order form."></p>
+      <p id="brief-status" role="status" data-short="Enter at least {min} characters." data-summary="Check the highlighted fields before continuing." data-switch="Changing the language will discard the text entered on this page. Copy or download a backup first. Continue?" data-empty="Enter a project title or some details before copying or downloading." data-download="Text file prepared. Check your downloads." data-complete="Add a few more characters so we can understand your project." data-copied="Brief copied, including the project title and service." data-manual="Select and copy the text from the preview." data-unavailable="This browser could not keep the brief. Copy it, then open the order form."></p>
       <a id="brief-manual-order" href="/orders#order-form" hidden>Open the order form to paste it yourself</a>
     </section>
   </form>

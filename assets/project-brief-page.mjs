@@ -13,8 +13,37 @@ const preview = document.querySelector("#brief-preview");
 const notice = document.querySelector("#brief-status");
 const manualOrder = document.querySelector("#brief-manual-order");
 const fields = [...form.querySelectorAll("[data-brief-field]")];
-const labels = Object.fromEntries(fields.map(field => [field.id, field.labels[0].textContent.trim()]));
-labels.scope = scope.labels[0].textContent.trim();
+const fieldLabel = field => {
+  const label = field.labels[0].cloneNode(true);
+  label.querySelectorAll('[aria-hidden="true"]').forEach(node => node.remove());
+  return label.textContent.trim();
+};
+const labels = Object.fromEntries(fields.map(field => [field.id, fieldLabel(field)]));
+labels.scope = fieldLabel(scope);
+const requiredFields = [title, ...fields].filter(field => field.required);
+const validationSummary = document.querySelector("#brief-validation-summary");
+const errors = new Map(requiredFields.map(field => {
+  const message = document.createElement("p");
+  message.id = field.id + "-error";
+  message.className = "brief-field-error";
+  message.hidden = true;
+  field.after(message);
+  const describedBy = [field.getAttribute("aria-describedby"), message.id].filter(Boolean).join(" ");
+  field.setAttribute("aria-describedby", describedBy);
+  return [field, message];
+}));
+function validateField(field) {
+  const minimum = Math.max(1, field.minLength);
+  const invalid = field.value.trim().length < minimum;
+  const message = errors.get(field);
+  const text = invalid ? notice.dataset.short.replace("{min}", String(minimum)) : "";
+  field.setCustomValidity(text);
+  if (invalid) field.setAttribute("aria-invalid", "true");
+  else field.removeAttribute("aria-invalid");
+  message.textContent = text;
+  message.hidden = !invalid;
+  return !invalid;
+}
 
 function updatePreview() {
   scopeHint.textContent = scope.selectedOptions[0].dataset.hint;
@@ -28,10 +57,13 @@ function updatePreview() {
 
 function getBrief() {
   updatePreview();
-  // Whitespace alone also satisfies HTML's required attribute.
-  for (const field of [title, ...fields]) {
-    const minimum = Math.max(1, field.minLength);
-    field.setCustomValidity(field.required && field.value.trim().length < minimum ? notice.dataset.complete : "");
+  // Validate every required text field, including whitespace-only input.
+  const invalid = requiredFields.filter(field => !validateField(field));
+  validationSummary.hidden = invalid.length === 0;
+  validationSummary.textContent = invalid.length ? notice.dataset.summary : "";
+  if (invalid.length) {
+    invalid[0].focus();
+    return null;
   }
   if (!form.reportValidity()) return null;
   const draft = validateProjectBrief({ service: service.value, title: title.value, details: preview.value });
@@ -40,7 +72,11 @@ function getBrief() {
 }
 
 form.addEventListener("input", event => {
-  event.target.setCustomValidity?.("");
+  if (errors.has(event.target) && event.target.hasAttribute("aria-invalid")) validateField(event.target);
+  if (requiredFields.every(field => !field.hasAttribute("aria-invalid"))) {
+    validationSummary.hidden = true;
+    validationSummary.textContent = "";
+  }
   notice.textContent = "";
   manualOrder.hidden = true;
   updatePreview();
@@ -53,7 +89,7 @@ function portableBrief() {
     service: service.selectedOptions[0].textContent,
     details: preview.value,
     fields: fields.map(field => field.value)
-  }, {title: title.labels[0].textContent.trim(), service: service.labels[0].textContent.trim()});
+  }, {title: fieldLabel(title), service: fieldLabel(service)});
   if (!text) notice.textContent = notice.dataset.empty;
   return text;
 }
@@ -118,6 +154,22 @@ form.addEventListener("submit", event => {
     notice.textContent = notice.dataset.unavailable;
   }
 });
+
+// Preserve only the allowlisted service choice in localized URLs. Never put customer text in URLs.
+for (const link of document.querySelectorAll(".languages a[hreflang]")) {
+  link.addEventListener("click", event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link.getAttribute("aria-current") === "page") { event.preventDefault(); return; }
+    const hasText = [title, ...fields].some(field => field.value.trim());
+    if (hasText && !window.confirm(notice.dataset.switch)) { event.preventDefault(); return; }
+    const url = new URL(link.href);
+    if (parseBriefService("?service=" + encodeURIComponent(service.value))) {
+      url.searchParams.set("service", service.value);
+    }
+    event.preventDefault();
+    location.assign(url.href);
+  });
+}
 
 updatePreview();
 form.hidden = false;

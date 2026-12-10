@@ -16,3 +16,12 @@
 @media (max-width: 740px) {
   .brief-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Explicit field errors and touch targets; visible text, not color alone. */
+.brief-card [aria-invalid="true"] { border-color: #ffb4ab; outline: 2px solid #ffb4ab; outline-offset: 1px; }
+.brief-card .brief-field-error { color: #ffd2cc; font-size: .9rem; margin: -.55rem 0 1rem; }
+#brief-validation-summary { color: #ffd2cc; border-inline-start: 3px solid #ffb4ab; padding-inline-start: .75rem; }
+.brief-card label span[aria-hidden="true"] { color: var(--accent); }
+.brief-actions button { max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.brief-card :is(input,select,textarea,button):focus-visible { scroll-margin-block: 1rem; }
+@media (forced-colors: active) { .brief-card [aria-invalid="true"] { outline: 2px solid Mark; } }
