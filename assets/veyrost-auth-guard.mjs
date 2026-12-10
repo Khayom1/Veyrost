@@ -1,5 +1,5 @@
 let supabase;
-import { accountEntryPath, AUTH_PENDING_NEXT_KEY, getPendingDestination, isConfirmedUser, safeNextPath, serializePendingDestination } from "./veyrost-account-flow.mjs";
+import { accountEntryPath, AUTH_PENDING_NEXT_KEY, getPendingDestination, isConfirmedUser, classifyAssurance, safeNextPath, serializePendingDestination } from "./veyrost-account-flow.mjs";
 
 const root = document.documentElement;
 const nextKey = AUTH_PENDING_NEXT_KEY;
@@ -60,11 +60,16 @@ async function protectPage() {
     }
     const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assurance.error && temporaryFailure(assurance.error)) { showUnavailable(); return; }
-    if (assurance.error || (assurance.data.nextLevel === "aal2" && assurance.data.currentLevel !== "aal2")) { goToAccount(); return; }
+    if (assurance.error) { goToAccount(); return; }
+    const state=classifyAssurance(assurance.data);
+    if(state==="unavailable"){showUnavailable();return;}
+    if(state==="challenge"){goToAccount();return;}
     if (consumeVerifiedDestination()) return;
     root.classList.remove("veyrost-auth-pending");
+    const owner=data.user.id||data.user.email;
     supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === "SIGNED_OUT" || (event === "USER_UPDATED" && nextSession?.user && !isConfirmedUser(nextSession.user))) {
+      if (event === "SIGNED_OUT" || (nextSession?.user && (!isConfirmedUser(nextSession.user)||(nextSession.user.id||nextSession.user.email)!==owner))) {
+        root.classList.add("veyrost-auth-pending");
         goToAccount();
       }
     });

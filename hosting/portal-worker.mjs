@@ -1,8 +1,19 @@
 import { routes, storagePaths } from "./portal-routes.mjs";
 import { allowedPortalAsset } from "./portal-assets.mjs";
-import { protectedDocument, documentPolicy, sensitivePermissions, localBriefDocument, localBriefPolicy } from "./portal-security.mjs";
+import { protectedDocument, documentPolicy, sensitivePermissions, localBriefDocument, localBriefPolicy, localHelpDocument, localHelpPolicy, localStatusDocument, localStatusPolicy } from "./portal-security.mjs";
 
 const apex = "veyrost.com";
+// A missing allowlisted asset is a release/service failure, not a genuine unknown URL.
+function unavailable(request,headers){
+ const result=new Headers(headers);
+ result.set("Cache-Control","no-store");
+ result.set("X-Robots-Tag","noindex, nofollow");
+ result.set("Retry-After","60");
+ result.set("Content-Type","text/plain; charset=utf-8");
+ result.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+ result.set("Referrer-Policy","no-referrer");
+ return new Response(request.method==="HEAD"?null:"VEYROST — temporarily unavailable. Please try again later.",{status:503,headers:result});
+}
 const privatePage = /^\/(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i;
 
 export default {
@@ -14,9 +25,11 @@ export default {
     const preview = ![apex, "www." + apex].includes(url.hostname);
     const path = url.pathname;
     const localBrief = localBriefDocument.test(path);
+    const localHelp = localHelpDocument.test(path);
+    const localStatus = localStatusDocument.test(path);
     const headers = new Headers({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'", "Referrer-Policy": privatePage.test(path) ? "no-referrer" : "strict-origin-when-cross-origin" });
-    if (localBrief) {
-      headers.set("Content-Security-Policy", localBriefPolicy);
+    if (localBrief || localHelp || localStatus) {
+      headers.set("Content-Security-Policy", localStatus ? localStatusPolicy : localHelp ? localHelpPolicy : localBriefPolicy);
       headers.set("Permissions-Policy", sensitivePermissions);
       headers.set("Referrer-Policy", "no-referrer");
     }
@@ -40,14 +53,17 @@ export default {
     url.pathname = storagePaths.get(path) ?? path;
     if (url.pathname === "/404.html" || !allowedPortalAsset(url.pathname)) {
       url.pathname = "/404.html"; url.search = "";
-      const missing = await env.ASSETS.fetch(new Request(url, request));
+      let missing;
+      try{missing=await env.ASSETS.fetch(new Request(url,request));}catch{/* Preserve genuine unknown-route 404. */}
       const result = new Headers(headers);
       result.set("Content-Type", "text/html; charset=utf-8");
       result.set("Cache-Control", "no-store");
       result.set("X-Robots-Tag", "noindex, nofollow");
-      return new Response(request.method === "HEAD" ? null : missing.body, {status:404,headers:result});
+      return new Response(request.method === "HEAD" ? null : missing?.ok ? missing.body : "VEYROST — page not found.", {status:404,headers:result});
     }
-    const asset = await env.ASSETS.fetch(new Request(url, request));
+    let asset;
+    try{asset=await env.ASSETS.fetch(new Request(url,request));}catch{return unavailable(request,headers);}
+    if(!asset||!(asset.ok||asset.status===304))return unavailable(request,headers);
     let body = asset.body;
     const result = new Headers(asset.headers);
     // Keep multilingual plain-text public media material readable in browsers.
@@ -57,14 +73,15 @@ export default {
     if (protectedDocument.test(path) && asset.status === 200 && /text\/html/i.test(result.get("content-type") || "")) {
       result.set("Permissions-Policy", sensitivePermissions);
       if (request.method === "GET") {
-        const html = await asset.text();
-        result.set("Content-Security-Policy", await documentPolicy(html));
+        let html,policy;
+        try{html=await asset.text();policy=await documentPolicy(html);}catch{return unavailable(request,headers);}
+        result.set("Content-Security-Policy",policy);
         for (const name of ["content-length","content-encoding","etag","last-modified"]) result.delete(name);
         body = html;
       }
     }
     for (const [name, value] of headers) if (name !== "content-security-policy" || !(protectedDocument.test(path) && request.method === "GET" && asset.status === 200 && /text\/html/i.test(result.get("content-type") || ""))) result.set(name, value);
-    result.set("Referrer-Policy", privatePage.test(path) || localBrief ? "no-referrer" : "strict-origin-when-cross-origin");
+    result.set("Referrer-Policy", privatePage.test(path) || localBrief || localHelp || localStatus ? "no-referrer" : "strict-origin-when-cross-origin");
     return new Response(request.method === "HEAD" ? null : body, { status: asset.status, headers: result });
   }
 };

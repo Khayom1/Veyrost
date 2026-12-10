@@ -36,20 +36,33 @@ export function safeNextPath(value, origin = "https://veyrost.com") {
   const fallback = accountHomePath(origin);
   if (typeof value !== "string") return fallback;
   const candidate = value.trim();
+  if(candidate.length>2048)return fallback;
   if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\") || /[\u0000-\u001f\u007f]/u.test(candidate)) return fallback;
   try {
     const base = new URL(origin);
     const target = new URL(candidate, base);
     const decoded = decodeURIComponent(target.pathname);
+    if (/[\u0000-\u001f\u007f]/u.test(decoded)||/%[0-9a-f]{2}/i.test(decoded)) return fallback;
     if (target.origin !== base.origin || decoded.startsWith("//") || decoded.includes("\\") || /^\/account(?:\.html)?\/?$/i.test(decoded)) return fallback;
     let path = target.pathname;
     if (fallback === "/") {
       if (path === "/index" + ".html") path = "/";
       else if (/^\/(?:3d|add-cars)\/index\.html$/i.test(path)) path = path.slice(0, -10);
       else if (/^\/(?:project-[a-z0-9-]+)\.html$/i.test(path)) path = path.replace(/^\/project-/, "/projects/").slice(0,-5);
-      else if (/^\/(?:orders|dashboard|moderator|developer-tools|studio|services(?:-ru|-tg)?|projects|contact|privacy|terms|company|research(?:-ru|-tg)?|person(?:-ru|-tg)?|portfolio|press|reports|engineering-status|spatial|aura-lab|matter-lab|request-help(?:-ru|-tg)?|add-cars\/demo|posts\/[a-z0-9-]+)\.html$/i.test(path)) path = path.slice(0,-5);
+      else if (/^\/(?:orders|dashboard|moderator|developer-tools|studio|services(?:-ru|-tg)?|help(?:-ru|-tg)?|brief(?:-ru|-tg)?|status(?:-ru|-tg)?|projects|contact|privacy|terms|company|research(?:-ru|-tg)?|person(?:-ru|-tg)?|portfolio|press|reports|engineering-status|spatial|aura-lab|matter-lab|request-help(?:-ru|-tg)?|add-cars\/demo|posts\/[a-z0-9-]+)\.html$/i.test(path)) path = path.slice(0,-5);
     }
-    return path + target.search + target.hash;
+    // Never carry authentication tokens or arbitrary callback parameters into a destination.
+    const permitted=new URLSearchParams();
+    if(/^\/brief(?:-ru|-tg)?(?:\.html)?$/i.test(path)){
+      const values=target.searchParams.getAll("service");
+      if(values.length===1&&["website","web_app","mobile_app","telegram_bot","automation_ai","design","audit","other"].includes(values[0]))permitted.set("service",values[0]);
+    }
+    // Preserve existing ordinary local route parameters, but remove sensitive authentication fields.
+    else for(const [key,value] of target.searchParams){if(!/^(?:access_token|refresh_token|provider_token|provider_refresh_token|token|token_hash|code|otp|password|secret|session|error_description|next|redirect_to)$/i.test(key))permitted.append(key,value);}
+    const hash=target.hash;
+    const safeHash=/^#[a-zA-Z][a-zA-Z0-9_-]{0,100}$/.test(hash)?hash:"";
+    const query=permitted.toString();
+    return path+(query?"?"+query:"")+safeHash;
   } catch {
     return fallback;
   }
@@ -63,6 +76,7 @@ export function getPendingDestination(rawValue, now = Date.now(), origin = "http
   try {
     const saved = JSON.parse(rawValue || "null");
     if (!saved || typeof saved.path !== "string" || !Number.isFinite(saved.createdAt)) return null;
+    if(!Number.isFinite(now))return null;
     const age = now - saved.createdAt;
     if (age < 0 || age > AUTH_PENDING_TTL_MS) return null;
     return safeNextPath(saved.path, origin);
@@ -118,4 +132,25 @@ export function buildEmailCodeVerification(purpose, address, value) {
   if (!isValidEmail(email) || !/^[0-9]{8}$/u.test(token)) return null;
   if (purpose !== "signup" && purpose !== "recovery") return null;
   return { email, token, type: purpose };
+}
+
+// Treat absent, invalid or inconsistent assurance levels as unavailable, never verified.
+export function classifyAssurance(data){
+ const current=data?.currentLevel,next=data?.nextLevel;
+ if(!["aal1","aal2"].includes(current)||!["aal1","aal2"].includes(next))return "unavailable";
+ if(current==="aal2"&&next==="aal1")return "unavailable";
+ return next==="aal2"&&current!=="aal2"?"challenge":"verified";
+}
+
+// Read-only Security Checkup result; never infer device/session count from local state.
+export async function accountSecuritySnapshot(client,expectedOwner){
+ const initial=await client.auth.getUser();
+ const user=initial?.data?.user;
+ if(initial?.error||!isConfirmedUser(user)||typeof user.id!=="string"||user.id!==expectedOwner)throw Error("Security status unavailable");
+ const result=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+ const assurance=classifyAssurance(result?.data);
+ if(result?.error||assurance==="unavailable")throw Error("Security status unavailable");
+ const final=await client.auth.getUser();
+ if(final?.error||!isConfirmedUser(final?.data?.user)||final.data.user.id!==expectedOwner)throw Error("Security status unavailable");
+ return {emailVerified:true,mfaEnabled:result.data.nextLevel==="aal2",mfaVerified:result.data.currentLevel==="aal2",sessionVerified:true};
 }
