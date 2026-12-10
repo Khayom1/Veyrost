@@ -6,12 +6,13 @@ const now=1800000000000,ownerId='11111111-1111-4111-8111-111111111111',sessionId
 const identity={ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+600000,mfaAt:now-1000};
 const workspace={name:'Fixture',files:[{path:'a.txt',source:'hello'}],active:'a.txt'};
 const login='studio_repo_runtime_fixture',role={active_role:'studio_repo_runtime',login,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,rolinherit:false,owner_member:false};
-function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[]}={}){
+function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[]}={}){
  const calls=[],releases=[];let checked=0;
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
   if(sql.includes('pg_catalog.pg_roles'))return {rows:[{...role,owner_member:unsafe}]};
   if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
+  if(sql.includes('with recursive chain'))return {rows:historyRows};
   if(sql.includes('select commit_id,workspace'))return {rows:comparisonRows};
   if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[{commit_id:head,content_sha256:'a'.repeat(64),workspace:source}]};
   if(sql.includes('select repository_id,name,revision'))return {rows:[]};
@@ -114,4 +115,50 @@ test('HTTP comparison remains authenticated and rate limited but is not a fresh-
  assert.equal((await old.http(req(compare))).status,200);assert.deepEqual(old.calls,['cloud-repository-ingress','auth','cloud-repository-owner','store']);
  const denied=runtime({allow:false});assert.equal((await denied.http(req(compare))).status,429);assert.equal(denied.calls.includes('store'),false);
  const invalid=runtime();assert.equal((await invalid.http(req({...compare,ownerId}))).status,400);assert.equal(invalid.calls.includes('store'),false);
+});
+
+const treeAction={action:'tree',repositoryId,commitId:head};
+const fileAction={action:'file',repositoryId,commitId:head,path:'a.txt',startLine:1,endLine:1};
+const searchAction={action:'search',repositoryId,commitId:head,query:'hello'};
+const diffAction={...compare,action:'compare_file',path:'change.txt'};
+const historyAction={action:'file_history',repositoryId,commitId:second,path:'a.txt'};
+test('cloud read schemas reject foreign identity, invalid ranges, reserved paths and invalid queries',()=>{
+ for(const action of [treeAction,fileAction,searchAction,diffAction,historyAction]){
+  assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);
+ }
+ for(const invalid of [{...fileAction,startLine:0},{...fileAction,endLine:201},{...fileAction,startLine:3,endLine:2},{...fileAction,path:'../a'},{...fileAction,path:'.git/config'},{...searchAction,query:''},{...searchAction,query:'x'.repeat(121)},{...searchAction,query:'a\nb'},{...diffAction,headCommit:head},{...historyAction,commitId:'invalid'}])assert.equal(validCloudAction(invalid),false);
+});
+test('tree, file and search are pinned to owner, repository and explicit immutable commit',async()=>{
+ for(const [action,key,expected] of [[treeAction,'nodes',[{path:'a.txt',kind:'file',bytes:5}]],[fileAction,'lines',[{number:1,text:'hello'}]],[searchAction,'matches',[{path:'a.txt',line:1,column:1,length:5}]]]){
+  const f=fixture();const r=await f.store.execute({...identity,mfaAt:now-300001},action);
+  assert.equal(r.ok,true);assert.deepEqual(r[key],expected);
+  const read=f.calls.find(x=>x.sql.includes('select commit_id,content_sha256,workspace'));
+  assert.deepEqual(read.args,[ownerId,repositoryId,head]);assert.equal(f.calls.at(-1).sql,'commit');
+ }
+ const missing=fixture();assert.deepEqual(await missing.store.execute(identity,{...fileAction,path:'missing'}),{ok:false,code:'NOT_FOUND'});
+ const wrong=fixture();assert.deepEqual(await wrong.store.execute(identity,{...treeAction,commitId:second}),{ok:false,code:'NOT_FOUND'});
+ const bad=fixture({source:{...workspace,active:'missing'}});assert.deepEqual(await bad.store.execute(identity,searchAction),{ok:false,code:'SOURCE_UNAVAILABLE'});
+});
+test('cloud file diff checks both pins and refuses absent paths or unsafe snapshots',async()=>{
+ const rows=[{commit_id:head,workspace:before},{commit_id:second,workspace:after}];
+ const f=fixture({comparisonRows:rows}),r=await f.store.execute(identity,diffAction);
+ assert.equal(r.ok,true);assert.equal(r.complete,true);assert.deepEqual(r.operations.map(x=>x.kind),['delete','add']);
+ const missing=fixture({comparisonRows:rows});assert.deepEqual(await missing.store.execute(identity,{...diffAction,path:'missing'}),{ok:false,code:'NOT_FOUND'});
+ const denied=fixture({comparisonRows:[rows[0]]});assert.deepEqual(await denied.store.execute(identity,diffAction),{ok:false,code:'NOT_FOUND'});
+});
+test('cloud file history follows owner-scoped parent chain and returns no source',async()=>{
+ const rows=[{commit_id:second,parent_id:head,source:'changed fixture'},{commit_id:head,parent_id:null,source:'hello'}];
+ const f=fixture({historyRows:rows});const r=await f.store.execute(identity,historyAction);
+ assert.equal(r.ok,true);assert.deepEqual(r.changes.map(x=>x.status),['modified','added']);assert.equal(JSON.stringify(r).includes('changed fixture'),false);
+ const read=f.calls.find(x=>x.sql.includes('with recursive chain'));assert.deepEqual(read.args,[ownerId,repositoryId,second,'a.txt']);assert.match(read.sql,/c\.owner_id=\$1 and c\.repository_id=\$2/);
+ const missing=fixture();assert.deepEqual(await missing.store.execute(identity,historyAction),{ok:false,code:'NOT_FOUND'});
+ const broken=fixture({historyRows:rows.slice(0,1)});assert.deepEqual(await broken.store.execute(identity,historyAction),{ok:false,code:'SOURCE_UNAVAILABLE'});
+ const invalid=fixture({historyRows:[{...rows[0],source:7},rows[1]]});assert.deepEqual(await invalid.store.execute(identity,historyAction),{ok:false,code:'SOURCE_UNAVAILABLE'});
+});
+test('every added read action preserves AAL2 admission and write MFA classification',async()=>{
+ for(const action of [treeAction,fileAction,searchAction,diffAction,historyAction]){
+  const f=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await f.http(req(action))).status,200);
+  const denied=runtime({session:{...identity,aal:'aal1'}});assert.equal((await denied.http(req(action))).status,401);assert.equal(denied.calls.includes('store'),false);
+ }
+ const write=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await write.http(req({action:'create',name:'Fixture',workspace}))).status,403);
 });
