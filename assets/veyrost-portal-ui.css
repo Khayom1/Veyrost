@@ -126,3 +126,15 @@ html[data-platform-theme=light] body[data-vr-ui=corporate] :is(.co-asof,.co-asof
 html[data-platform-theme=light] body[data-vr-ui=corporate] .co-section-head .co-kicker{color:var(--vu-accent)}
 html[data-platform-theme=light] body[data-vr-ui=corporate] .co-section-head h2{color:#172c44}
 html[data-platform-theme=light] body[data-vr-ui=corporate] :is(a,button,input,select,textarea):focus-visible{outline-color:#145679}
+
+/* WCAG-aligned interaction refinements. No animation or additional dependency. */
+body[data-vr-ui] :is(a,button,input,select,textarea):focus-visible{outline-width:3px;scroll-margin-block:6rem 2rem}
+body[data-vr-ui=services] .customer-nav a{color:#e8f4ff}
+body[data-vr-ui=services] .customer-nav a:focus-visible{outline-color:#fee484}
+body[data-vr-ui=services] .services article{padding:clamp(16px,2.5vw,24px)}
+body[data-vr-ui=services] .service-actions a{border-color:#748aa2}
+body[data-vr-ui=services] .intro p{line-height:1.7}
+body[data-vr-ui=corporate] :is(.card p,.feature-panel p,.company-banner p,.section-head p){font-size:clamp(14px,1.25vw,16px)}
+body[data-vr-ui=orders] :is(.field-help,.intake-hint,.intake-tip){line-height:1.65}
+@media(prefers-reduced-motion:reduce){html:has(body[data-vr-ui]){scroll-behavior:auto!important}}
+@media(forced-colors:active){body[data-vr-ui] :is(a,button,input,select,textarea):focus-visible{outline:3px solid Highlight;outline-offset:3px}}

@@ -71,3 +71,26 @@ h3 { font-size: 1.3rem; }
 .service-actions { display: flex; flex-wrap: wrap; gap: .5rem .65rem; margin: .75rem 0 0; }
 .service-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .8rem; border: 1px solid var(--line); border-radius: .5rem; font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
 .service-actions a:hover { border-color: var(--accent); text-decoration: underline; }
+
+/* Customer navigation: shared interaction geometry and explicit contrast pairs. */
+.customer-nav{display:flex;flex:1 0 100%;align-items:center;flex-wrap:wrap;gap:.5rem;padding-top:.55rem;min-width:0}
+.customer-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;padding:.55rem .85rem;border:1px solid #748aa2;border-radius:.65rem;background:#15263a;color:#e8f4ff;font:600 .95rem/1.4 system-ui,sans-serif;text-decoration:none;overflow-wrap:anywhere}
+.customer-nav a[aria-current="page"]{background:#243a50;border-color:#94e0ed;color:#e8f4ff;text-decoration:underline;text-underline-offset:.3em}
+.customer-nav a:hover{background:#30475e;text-decoration:underline;text-underline-offset:.3em}
+.customer-nav a:focus-visible{outline:3px solid #fee484;outline-offset:3px}
+@media(max-width:520px){.customer-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.customer-nav a{justify-content:flex-start}.customer-nav a:last-child{grid-column:1/-1}}
+@media(forced-colors:active){.customer-nav a[aria-current="page"]{border:2px solid Highlight}.customer-nav a:focus-visible{outline-color:Highlight}}
+
+header .wordmark{display:inline-flex;align-items:center;gap:.55rem;min-height:44px}
+header .wordmark img{display:block;flex:0 0 32px}
+header .languages a{display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+.actions>a{display:inline-flex;align-items:center;min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.service-actions a{border-color:#748aa2;gap:.25rem}
+.services article{display:flex;flex-direction:column;min-width:0}
+.services article h3{line-height:1.35}
+.services article p{flex:1}
+#ordering-faq h3{margin-top:1.75rem}
+#ordering-faq h3:first-of-type{margin-top:1.25rem}
+#ordering-faq p{margin-bottom:1.25rem}
+#ordering-faq h3:not(:first-of-type){padding-top:1.25rem;border-top:1px solid var(--line)}
+@media(max-width:520px){.actions{align-items:stretch;flex-direction:column}.actions>a{width:100%;justify-content:center;text-align:center}.service-actions a{flex:1 1 auto}.intro h1{overflow-wrap:anywhere}}

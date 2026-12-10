@@ -158,6 +158,22 @@ try {
         });
 
         if (!layout.emblemValid) record("logo_decode", file, width, "Official emblem failed image decoding or is blank");
+        // Targeted UI gate: all localized customer navigation controls have large
+        // hit areas, a clear current page and a measured normal-text contrast pair.
+        if (/^(?:services|help)(?:-ru|-tg)?\.html$/.test(file)) {
+          const ui = await page.locator(".customer-nav").evaluate(nav => {
+            const links=[...nav.querySelectorAll("a")];
+            const luminance=color=>{
+              const values=(color.match(/[\d.]+/g)||[]).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);
+              return values.length===3?values[0]*0.2126+values[1]*0.7152+values[2]*0.0722:NaN;
+            };
+            return {count:links.length,current:links.filter(a=>a.getAttribute("aria-current")==="page").length,valid:links.every(a=>{
+              const rect=a.getBoundingClientRect(),style=getComputedStyle(a),fg=luminance(style.color),bg=luminance(style.backgroundColor);
+              return rect.height>=43.5&&rect.width>=24&&rect.left>=-1&&rect.right<=innerWidth+1&&(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)>=4.5;
+            })};
+          });
+          if(ui.count!==3||ui.current!==1||!ui.valid)record("customer_navigation_ui",file,width,JSON.stringify(ui));
+        }
         if (file==="orders.html" && width<=768) {
           const heading = page.locator('[data-i="heroTitle"]');
           const originalHeading = await heading.textContent();
