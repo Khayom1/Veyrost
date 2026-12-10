@@ -156,6 +156,9 @@ export function mountHelp(root=document){
   };
   root.defaultView?.addEventListener('hashchange',revealFragment);
   render();
+  // Controls are present in the first layout but enabled only after initialization.
+  search.disabled=false;
+  clear.disabled=false;
   const copyStatus=root.querySelector('#copy-status');
   for(const button of root.querySelectorAll('[data-copy]')){
     button.hidden=false;
