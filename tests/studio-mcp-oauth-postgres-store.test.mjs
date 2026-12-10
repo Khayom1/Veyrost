@@ -5,11 +5,11 @@ import {createHash} from 'node:crypto';
 const ownerId='11111111-1111-4111-8111-111111111111',sessionId='22222222-2222-4222-8222-222222222222',projectId='33333333-3333-4333-8333-333333333333',grantId='44444444-4444-4444-8444-444444444444',other='55555555-5555-4555-8555-555555555555',now=1800000000000;
 const issuerLogin='studio_mcp_issuer_fixture',requestId='A'.repeat(43),codeHash='B'.repeat(43);
 const reviewer={ownerId,sessionId,expiresAt:now+600000,authenticatedAt:now};
-function fixture({unsafe=false,quota=0,revoked=false}={}){
+function fixture({unsafe=false,quota=0,revoked=false,rolePatch={}}={}){
  const calls=[],released=[];const out=rows=>({rows,rowCount:rows.length});
  const client={release:e=>released.push(e),query:async(sql,args=[])=>{
   calls.push({sql,args});
-  if(sql.includes('pg_catalog.pg_roles'))return out([{role:'studio_mcp_issuer',login:issuerLogin,rolsuper:unsafe,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false}]);
+  if(sql.includes('pg_catalog.pg_roles'))return out([{role:'studio_mcp_issuer',login:issuerLogin,rolsuper:unsafe,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,rolinherit:false,other_member:false,limiter_member:false,...rolePatch}]);
   if(sql.includes('count(*)'))return out([{count:quota}]);
   if(sql.includes('live_session'))return out([{session_id:sessionId,owner_id:ownerId,aal:'aal2',anonymous:false,not_after:null}]);
   if(sql.includes('select owner_id,project_id from public.studio_projects'))return out([{owner_id:ownerId,project_id:projectId}]);
@@ -46,4 +46,16 @@ test('exchange locks owner before code, rechecks grant and rejects unsafe roles'
  const a=x.calls.findIndex(x=>x.sql.includes('824031')),b=x.calls.findIndex(x=>x.sql.includes('824034'));assert.ok(a>=0&&b>a);
  const y=fixture({revoked:true});await y.store.transaction(async tx=>{const e=await tx.lockCode(codeHash);assert.equal(await tx.lockExchangeGrant(e,now),null)});
  const z=fixture({unsafe:true});await assert.rejects(()=>z.store.transaction(()=>true));assert.equal(z.calls.at(-1).sql,'rollback');assert.equal(z.released.length,1);
+});
+
+
+test('Issuer rejects inherited, replicated or mixed-role login before invoking transaction callback',async()=>{
+ for(const flag of ['rolinherit','rolreplication','other_member','limiter_member']){
+  for(const value of [true,undefined]){
+   const f=fixture({rolePatch:{[flag]:value}});let called=false;
+   await assert.rejects(()=>f.store.transaction(async()=>{called=true}),/Unsafe issuer role/);
+   assert.equal(called,false);assert.equal(f.calls.at(-1).sql,'rollback');assert.equal(f.released.length,1);
+  }
+ }
+ const valid=fixture();assert.equal(await valid.store.transaction(async()=>true),true);assert.equal(valid.calls.at(-1).sql,'commit');
 });

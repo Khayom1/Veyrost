@@ -64,3 +64,13 @@ end $$;
 rollback;
 reset role;
 select 'Studio OAuth and rate-limit role isolation smoke passed' as result;
+
+-- Explicit role graph invariants: no dedicated service role can inherit another.
+do $$ declare r text; s text; begin
+ foreach r in array array['studio_mcp_runtime','studio_mcp_issuer','studio_mcp_limiter'] loop
+  if exists (select 1 from pg_catalog.pg_roles where rolname=r and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication or rolinherit or rolcanlogin)) then raise exception 'Unsafe MCP service role %',r; end if;
+  foreach s in array array['studio_mcp_runtime','studio_mcp_issuer','studio_mcp_limiter'] loop
+   if r<>s and pg_has_role(r,s,'MEMBER') then raise exception 'Unexpected MCP role membership: % -> %',r,s; end if;
+  end loop;
+ end loop;
+end $$;

@@ -159,3 +159,7 @@ Focused diagnostic 10/10 and selected fetched-source test callbacks 30/30 in syn
 
 ### Candidate overlay — session lifetime and transaction boundary
 Existing security/session, repository and MCP criteria: fresh MFA and expiry rechecked before transaction commit, exact snapshot pin/digest shape, role/clock and idle transaction guards. No status promotion; scoped synthetic evidence above and real CI pending.
+
+
+### Candidate: complete MCP three-role separation
+Runtime and OAuth issuer now reject inherited, replication, and membership in either of the other service roles before executing a transaction callback; existing role names and permissions unchanged. Together with the limiter guard this enforces candidate three-role separation at each adapter boundary. Disposable PostgreSQL fixture asserts NOLOGIN/NOINHERIT/NOBYPASSRLS and absent cross-memberships for the three service roles. New synthetic exact-source V8 role regression groups: baseline 0/2, fixed 2/2 (8 adverse cases and one valid transaction per group); no actual PostgreSQL or full Node run in this turn. CI pending. No production binding or SQL migration.

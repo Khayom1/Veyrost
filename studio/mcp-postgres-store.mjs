@@ -104,8 +104,8 @@ export function createPostgresMcpStore({pool,runtimeLogin}={}){
    await q("begin");begun=true;
    await q("set local role studio_mcp_runtime");
    await q("set local statement_timeout='5s'");await q("set local lock_timeout='2s'");await q("set local idle_in_transaction_session_timeout='10s'");
-   const role=one(await q("select current_user as role,session_user as login,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb from pg_catalog.pg_roles r where r.rolname=session_user"));
-   if(!role||role.role!=="studio_mcp_runtime"||role.login!==runtimeLogin||role.rolsuper!==false||role.rolbypassrls!==false||role.rolcreaterole!==false||role.rolcreatedb!==false)throw Error("Unsafe database role");
+   const role=one(await q("select current_user as role,session_user as login,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,r.rolreplication,r.rolinherit,pg_has_role(session_user,'studio_mcp_issuer','MEMBER') as other_member,pg_has_role(session_user,'studio_mcp_limiter','MEMBER') as limiter_member from pg_catalog.pg_roles r where r.rolname=session_user"));
+   if(!role||role.role!=="studio_mcp_runtime"||role.login!==runtimeLogin||['rolsuper','rolbypassrls','rolcreaterole','rolcreatedb','rolreplication','rolinherit','other_member','limiter_member'].some(k=>role[k]!==false))throw Error("Unsafe database role");
    const result=await fn(tx);await q("commit");begun=false;return result;
   }catch(error){if(begun){try{await q("rollback")}catch{broken=true}}throw error}
   finally{active=false;client.release(broken?new Error("Transaction reset failed"):undefined)}
