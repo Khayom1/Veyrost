@@ -50,7 +50,25 @@ results.addEventListener("keydown",e=>{
 const homeQuery=document.querySelector("#vp-home-query"),homeResults=document.querySelector("#vp-home-results"),homeStatus=document.querySelector("#vp-home-status");
 if(homeQuery&&homeResults&&homeStatus){
  const homeCopy={en:{label:"Search VEYROST",privacy:"Search within VEYROST only. This search processes queries locally.",placeholder:"Search VEYROST",count:n=>n===1?"1 result":n+" results",none:"No matching results"},ru:{label:"Поиск по VEYROST",privacy:"Поиск только по VEYROST. Этот поиск обрабатывает запросы локально.",placeholder:"Поиск по VEYROST",count:n=>"Результатов: "+n,none:"Ничего не найдено"},tg:{label:"Ҷустуҷӯ дар VEYROST",privacy:"Ҷустуҷӯ танҳо дар VEYROST. Ин ҷустуҷӯ дархостҳоро маҳаллӣ коркард мекунад.",placeholder:"Ҷустуҷӯ дар VEYROST",count:n=>"Натиҷаҳо: "+n,none:"Натиҷае ёфт нашуд"}};
- const hc=()=>homeCopy[root.lang==="tj"?"tg":root.lang]||homeCopy.en;
+ const hc=()=>homeCopy[locale()]||homeCopy.en;
+ const hubCopy={
+  en:{title:"Explore VEYROST",description:"Find products, services, guides and account tools in one place.",navigation:"VEYROST products and services",apps:{studio:"VEYROST Studio",services:"Services",orders:"Orders",projects:"Projects",account:"Account",help:"Help Center",research:"Research",privacy:"Privacy Policy",settings:"Settings"}},
+  ru:{title:"Возможности VEYROST",description:"Продукты, услуги, руководства и инструменты аккаунта в одном месте.",navigation:"Продукты и услуги VEYROST",apps:{studio:"VEYROST Studio",services:"Услуги",orders:"Заказы",projects:"Проекты",account:"Аккаунт",help:"Центр помощи",research:"Исследования",privacy:"Политика конфиденциальности",settings:"Настройки"}},
+  tg:{title:"Имкониятҳои VEYROST",description:"Маҳсулот, хизматрасониҳо, дастурҳо ва воситаҳои ҳисоб дар як ҷо.",navigation:"Маҳсулот ва хизматрасониҳои VEYROST",apps:{studio:"VEYROST Studio",services:"Хизматрасониҳо",orders:"Фармоишҳо",projects:"Лоиҳаҳо",account:"Ҳисоб",help:"Маркази кӯмак",research:"Таҳқиқот",privacy:"Сиёсати махфият",settings:"Танзимот"}}
+ };
+ function localizeHub(){
+  const c=hubCopy[locale()]||hubCopy.en;
+  const title=document.querySelector("#vp-hub-title"),description=document.querySelector("#vp-hub-description"),nav=document.querySelector(".vp-apps");
+  if(title)title.textContent=c.title;
+  if(description)description.textContent=c.description;
+  if(nav)nav.setAttribute("aria-label",c.navigation);
+  for(const link of document.querySelectorAll(".vp-apps [data-vp-app]")){
+   const key=link.dataset.vpApp,label=link.querySelector("strong");
+   if(label&&Object.hasOwn(c.apps,key))label.textContent=c.apps[key];
+   // Research has dedicated translated public routes; leave account and Studio routes unchanged.
+   if(key==="research")link.href=locale()==="ru"?"/research-ru":locale()==="tg"?"/research-tg":"/research";
+  }
+ }
  const renderHome=()=>{
   const c=hc(),value=homeQuery.value.trim().slice(0,160);homeQuery.placeholder=c.placeholder;
   const label=document.querySelector("#vp-search-label"),privacy=document.querySelector("#vp-search-privacy");if(label)label.textContent=c.label;if(privacy)privacy.textContent=c.privacy;
@@ -62,5 +80,5 @@ if(homeQuery&&homeResults&&homeStatus){
  homeQuery.disabled=false;homeQuery.addEventListener("input",renderHome);
  homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){homeQuery.value="";renderHome();}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&first){e.preventDefault();(e.key==="ArrowDown"?first:homeResults.querySelector("a:last-child")).focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
  homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();homeQuery.value="";renderHome();}});
- window.addEventListener("veyrost:languagechange",renderHome);renderHome();
+ window.addEventListener("veyrost:languagechange",()=>{localizeHub();renderHome()});localizeHub();renderHome();
 }
