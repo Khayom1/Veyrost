@@ -119,3 +119,16 @@ Source branch: integration/studio-cloud-repository-read-suite-20261210, incorpor
 | S-050 | Owner-pinned Git export for selected snapshot ancestry | Managed backup, restore, multi-ref fidelity and disaster recovery |
 
 No production status changes; all 68 original IDs retained. Baseline: VERIFIED 27, PARTIAL 20, UNKNOWN 17, MISSING 4; 0 released verified in the cited audit. Do not merge overlapping #138/#140 separately from the integrated cloud candidate without reconciliation.
+
+## Cycle 011 — cloud repository lifecycle candidate overlay
+Source head `cd1b49a54d2b53cb8d7b786840725312796cc28e` in [draft PR #141](https://github.com/Khayom1/Veyrost/pull/141). Four owner-scoped authenticated mutations (tag, rename, fork, restore) with fresh MFA; PostgreSQL isolated integration [PASS](https://github.com/Khayom1/Veyrost/actions/runs/48530632008), AURA and Matter PASS; site workflow complete repository test step PASS, browser stages pending at capture. Initial SQL delimiter regression fixed at the cited head. Prior cycle 010 head `49bb122ab728a4b6ff7f12b801c44b93400d533b` completed all four workflows. No new production acceptance.
+
+| ID | New scoped evidence | Remaining gap |
+|---|---|---|
+| S-004 / S-005 | Repository metadata rename with revision CAS; authenticated DB contract | Cloud provider and integrated UI |
+| S-009 | Private owner-pinned snapshot fork, new repository/root and quota accounting | Full-history fork and shared authorization/UI |
+| S-011 | Immutable named cloud tags; namespace collision, tenant and audit guards | Remote Git refs and UI |
+| S-016 / S-017 | Non-destructive recovery by new commit on unprotected branch; historical source preserved | File-selective cloud recovery and integrated UI |
+| S-048 / S-049 | Protected branch restore denied, scoped access and audited revisions verified in disposable PostgreSQL | Provider acceptance and collaborative enforcement |
+
+No status upgrades to broad VERIFIED or RELEASED. The 68 original ID counts remain 27 VERIFIED, 20 PARTIAL, 17 UNKNOWN and 4 MISSING; overlay records partial progress and not a new completion percentage. Reconcile with #134 canonical tracker before release.
