@@ -49,3 +49,29 @@ test("all index paths resolve only to the portal or exact Studio origin",()=>{
     assert.ok(["https://veyrost.com","https://studio.veyrost.com"].includes(new URL(url).origin),url);
   }
 });
+
+test("research, open-source help and founder navigate to the active language",()=>{
+  const base=new URL("https://veyrost.com/");
+  for(const [query,path] of [
+    ["research","research"],["исследования","research"],["таҳқиқот","research"],
+    ["open-source help","request-help"],["запросить помощь","request-help"],["дархости кӯмак","request-help"],
+    ["founder","person"],["основатель","person"],["муассис","person"]
+  ]){
+    const record=search(records,query).find(r=>r.path===path+".html");
+    assert.ok(record,query);
+    assert.equal(searchDestination(record.path,"ru",base),base.origin+"/"+path+"-ru");
+    assert.equal(searchDestination(record.path,"tg",base),base.origin+"/"+path+"-tg");
+    assert.equal(searchDestination(record.path,"tj",base),base.origin+"/"+path+"-tg");
+    assert.equal(searchDestination(record.path,"en",base),base.origin+"/"+path+".html");
+  }
+});
+test("localized portal families have one index record and no duplicate destinations",()=>{
+  const base=new URL("https://veyrost.com/");
+  for(const path of ["research","request-help","person"]){
+    assert.equal(records.filter(r=>[path+".html",path+"-ru.html",path+"-tg.html"].includes(r.path)).length,1,path);
+  }
+  for(const lang of ["en","ru","tg","tj"]){
+    const urls=records.map(r=>searchDestination(r.path,lang,base));
+    assert.equal(new Set(urls).size,urls.length,lang);
+  }
+});
