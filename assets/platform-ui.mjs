@@ -14,7 +14,7 @@ const scopeCopy={
  tg:{label:"Гурӯҳи натиҷаҳо",options:["Ҳамаи натиҷаҳо","Хизматрасонӣ ва кӯмак","Лоиҳаҳо ва Studio","Ҳисоб ва қоидаҳо","Ширкат","Таҳқиқот"],suggestions:"Номҳои пешниҳодшудаи саҳифаҳо",clear:"Пок кардани ҷустуҷӯ",shown:(n,total)=>n+" аз "+total+" натиҷа"}
 };
 const sc=()=>scopeCopy[locale()]||scopeCopy.en;
-const matchHints={en:{normalized:" · Question words omitted",typo:" · Possible matches"},ru:{normalized:" · Служебные слова опущены",typo:" · Возможные совпадения"},tg:{normalized:" · Калимаҳои ёридиҳанда хориҷ шуданд",typo:" · Натиҷаҳои эҳтимолӣ"}};
+const matchHints={en:{normalized:" · Question words omitted",typo:" · Possible matches",route:" · Published route",intent:" · Related topic"},ru:{normalized:" · Служебные слова опущены",typo:" · Возможные совпадения",route:" · Опубликованный адрес",intent:" · Связанная тема"},tg:{normalized:" · Калимаҳои ёридиҳанда хориҷ шуданд",typo:" · Натиҷаҳои эҳтимолӣ",route:" · Суроғаи нашршуда",intent:" · Мавзӯи вобаста"}};
 const hint=mode=>(matchHints[locale()]||matchHints.en)[mode]||"";
 const advancedCopy={en:{mode:"Match",modes:["All words","Exact phrase"],scope:"Scope",scopes:["All pages","Exclude account tools"],more:"Show all results",correction:"Possible title"},ru:{mode:"Совпадение",modes:["Все слова","Точная фраза"],scope:"Область",scopes:["Все страницы","Без инструментов аккаунта"],more:"Показать все результаты",correction:"Возможное название"},tg:{mode:"Мувофиқат",modes:["Ҳамаи калимаҳо","Ибораи дақиқ"],scope:"Доира",scopes:["Ҳамаи саҳифаҳо","Бе воситаҳои ҳисоб"],more:"Ҳамаи натиҷаҳоро нишон деҳ",correction:"Унвони эҳтимолӣ"}};
 const ac=()=>advancedCopy[locale()]||advancedCopy.en;
