@@ -1,0 +1,106 @@
+import {credentialFindings} from './credential-preflight.mjs';
+
+// Candidate only. No runtime role, pool, routes or provider session verifier is configured here.
+const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+const rev=x=>Number.isSafeInteger(x)&&x>0;
+const exact=(x,keys)=>!!x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+const bytes=s=>new TextEncoder().encode(s).length;
+const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
+const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
+const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
+const reads=new Set(['list','get','snapshot']);
+const fail=code=>({ok:false,code});
+export function validCloudWorkspace(w){
+ if(!exact(w,['name','files','active'])||!text(w.name,60)||!Array.isArray(w.files)||w.files.length>30)return false;
+ const seen=[];
+ for(const f of w.files){
+  if(!exact(f,['path','source'])||!path(f.path)||typeof f.source!=='string'||f.source.length>65536||!f.source.isWellFormed()||f.source.includes('\0')||bytes(f.source)>65536)return false;
+  const p=f.path.toLowerCase();if(seen.some(s=>s===p||s.startsWith(p+'/')||p.startsWith(s+'/')))return false;seen.push(p);
+ }
+ return (w.files.length?w.files.some(f=>f.path===w.active):w.active===null)&&bytes(JSON.stringify(w))<=450000&&!credentialFindings(w.files).length;
+}
+export function validCloudAction(a){
+ if(!a||typeof a!=='object'||Array.isArray(a))return false;
+ const id=()=>uuid(a.repositoryId),version=()=>id()&&rev(a.expectedRevision);
+ switch(a.action){
+  case 'list':return exact(a,['action']);
+  case 'get':return exact(a,['action','repositoryId'])&&id();
+  case 'snapshot':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
+  case 'create':return exact(a,['action','name','workspace'])&&text(a.name,60)&&validCloudWorkspace(a.workspace);
+  case 'branch':return exact(a,['action','repositoryId','expectedRevision','name','startCommit'])&&version()&&ref(a.name)&&uuid(a.startCommit);
+  case 'commit':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','workspace','message'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&validCloudWorkspace(a.workspace)&&text(a.message,120);
+  case 'open_pull':return exact(a,['action','repositoryId','expectedRevision','source','target','sourceHead','targetHead','title'])&&version()&&ref(a.source)&&ref(a.target)&&a.source!==a.target&&uuid(a.sourceHead)&&uuid(a.targetHead)&&a.sourceHead!==a.targetHead&&text(a.title,120);
+  case 'decide_pull':return exact(a,['action','repositoryId','expectedRevision','pullId','sourceHead','targetHead','approve'])&&version()&&uuid(a.pullId)&&uuid(a.sourceHead)&&uuid(a.targetHead)&&a.sourceHead!==a.targetHead&&typeof a.approve==='boolean';
+  default:return false;
+ }
+}
+export function cloudIdentity(session,now){
+ if(!session||!uuid(session.ownerId)||!uuid(session.sessionId)||session.aal!=='aal2'||session.anonymous!==false||session.revoked!==false||!Number.isFinite(session.expiresAt)||session.expiresAt<=now||session.expiresAt>now+3600000||!Number.isFinite(session.mfaAt)||session.mfaAt>now||session.mfaAt<0)return null;
+ return Object.freeze({ownerId:session.ownerId,sessionId:session.sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:session.expiresAt,mfaAt:session.mfaAt});
+}
+function numberRevision(value){const n=Number(value);if(!rev(n))throw Error('Invalid revision');return n}
+function safeError(e){return ({'42501':'ACCESS_DENIED','40001':'REVISION_CONFLICT','23505':'CONFLICT','22023':'INVALID_ARGUMENTS','23514':'INVALID_ARGUMENTS','22P02':'INVALID_ARGUMENTS','54000':'CAPACITY'})[e?.code]||'SERVICE_UNAVAILABLE'}
+export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=Date.now}={}){
+ if(typeof pool?.connect!=='function'||typeof login!=='string'||!/^studio_repo_runtime_[a-z0-9_]{1,32}$/.test(login)||typeof verifyLiveSession!=='function'||typeof clock!=='function')throw Error('Restricted repository store configuration required');
+ async function execute(session,a){
+  const now=clock(),identity=cloudIdentity(session,now);
+  if(!identity)return fail('ACCESS_DENIED');if(!validCloudAction(a))return fail('INVALID_ARGUMENTS');
+  if(!reads.has(a.action)&&now-identity.mfaAt>300000)return fail('FRESH_MFA_REQUIRED');
+  let c,begun=false,broken=false;
+  try{
+   c=await pool.connect();const q=(s,p=[])=>c.query(s,p);
+   await q('begin isolation level repeatable read');begun=true;
+   await q('set local role studio_repo_runtime');await q("set local statement_timeout='5s'");await q("set local lock_timeout='2s'");
+   const role=(await q("select current_user as active_role,session_user as login,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,r.rolreplication,r.rolinherit,pg_has_role(session_user,'studio_repo_owner','MEMBER') as owner_member from pg_catalog.pg_roles r where r.rolname=session_user")).rows[0];
+   if(!role||role.active_role!=='studio_repo_runtime'||role.login!==login||['rolsuper','rolbypassrls','rolcreaterole','rolcreatedb','rolreplication','rolinherit','owner_member'].some(k=>role[k]!==false))throw Error('Unsafe database role');
+   await q("select set_config('studio_repo.owner_id',$1,true)",[identity.ownerId]);
+   // Trusted adapter must verify the live session and ownership within this transaction.
+   // This is mandatory, not an optional or cached client claim.
+   if(await verifyLiveSession(c,identity)!==true||identity.expiresAt<=clock()){
+    await q('rollback');begun=false;return fail('ACCESS_DENIED')
+   }
+   const owner=identity.ownerId,r=a.repositoryId;
+   let out;
+   switch(a.action){
+    case 'list':{
+     const {rows}=await q('select repository_id,name,revision,created_at from studio_repo_private.repositories where owner_id=$1 order by created_at,repository_id limit 10',[owner]);
+     out={repositories:rows.map(x=>({repositoryId:x.repository_id,name:x.name,revision:numberRevision(x.revision),createdAt:x.created_at}))};break
+    }
+    case 'get':{
+     const root=(await q('select repository_id,name,revision,created_at from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];
+     if(!root){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     const refs=(await q('select name,head,protected from studio_repo_private.refs where owner_id=$1 and repository_id=$2 order by name',[owner,r])).rows;
+     const commits=(await q('select commit_id,parent_id,content_sha256,message,created_at from studio_repo_private.commits where owner_id=$1 and repository_id=$2 order by created_at,commit_id',[owner,r])).rows;
+     const pulls=(await q('select pull_id,source_ref,target_ref,source_head,target_head,title,state,created_at from studio_repo_private.pulls where owner_id=$1 and repository_id=$2 order by created_at,pull_id',[owner,r])).rows;
+     const audit=(await q('select revision,event,occurred_at from studio_repo_private.audit where owner_id=$1 and repository_id=$2 order by revision desc limit 100',[owner,r])).rows;
+     out={repositoryId:root.repository_id,name:root.name,revision:numberRevision(root.revision),refs,commits,pulls,audit:audit.map(x=>({...x,revision:numberRevision(x.revision)}))};break
+    }
+    case 'snapshot':{
+     const row=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
+     if(!row){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     out={repositoryId:r,commitId:row.commit_id,contentSha256:row.content_sha256,workspace:row.workspace};break
+    }
+    case 'create':{
+     const row=(await q('select * from studio_repo_private.create_repository($1,$2::jsonb)',[a.name,JSON.stringify(a.workspace)])).rows[0];
+     out={repositoryId:row.repository_id,head:row.head,revision:numberRevision(row.revision)};break
+    }
+    case 'branch':{
+     const row=(await q('select studio_repo_private.create_branch($1,$2,$3,$4) as revision',[r,a.expectedRevision,a.name,a.startCommit])).rows[0];out={repositoryId:r,revision:numberRevision(row.revision)};break
+    }
+    case 'commit':{
+     const row=(await q('select * from studio_repo_private.append_commit($1,$2,$3,$4,$5::jsonb,$6)',[r,a.expectedRevision,a.name,a.expectedHead,JSON.stringify(a.workspace),a.message])).rows[0];out={repositoryId:r,head:row.head,revision:numberRevision(row.revision)};break
+    }
+    case 'open_pull':{
+     const row=(await q('select * from studio_repo_private.open_pull($1,$2,$3,$4,$5,$6,$7)',[r,a.expectedRevision,a.source,a.target,a.sourceHead,a.targetHead,a.title])).rows[0];out={repositoryId:r,pullId:row.pull_id,revision:numberRevision(row.revision)};break
+    }
+    case 'decide_pull':{
+     const row=(await q('select studio_repo_private.decide_pull($1,$2,$3,$4,$5,$6) as revision',[r,a.expectedRevision,a.pullId,a.sourceHead,a.targetHead,a.approve])).rows[0];out={repositoryId:r,revision:numberRevision(row.revision)};break
+    }
+   }
+   await q('commit');begun=false;return {ok:true,...out};
+  }catch(e){if(begun)try{await c.query('rollback')}catch{broken=true}return fail(safeError(e))}
+  finally{c?.release(broken?new Error('Transaction reset failed'):undefined)}
+ }
+ return Object.freeze({execute});
+}
