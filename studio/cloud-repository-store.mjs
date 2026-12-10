@@ -1,3 +1,4 @@
+import {cloudPortabilityReport} from './cloud-repository-paths.mjs';
 import {credentialFindings} from './credential-preflight.mjs';
 import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile,cloudReleasePackage,cloudResolvePreview,cloudCommitHistory,cloudBranchRelation} from './cloud-repository-reads.mjs';
 import {cloudGitExport,cloudGitRepositoryExport} from './cloud-repository-git-export.mjs';
@@ -10,7 +11,7 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
 const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
 const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview','commit_history','branch_relation']);
+const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview','commit_history','branch_relation','portability_report']);
 export const readCloudAction=action=>reads.has(action);
 const fail=code=>({ok:false,code});
 export function validCloudWorkspace(w){
@@ -36,6 +37,7 @@ export function validCloudAction(a){
   case 'resolve_preview':return exact(a,['action','repositoryId','sourceCommit','targetCommit','choices','nameChoice'])&&id()&&uuid(a.sourceCommit)&&uuid(a.targetCommit)&&a.sourceCommit!==a.targetCommit&&[null,'source','target'].includes(a.nameChoice)&&Array.isArray(a.choices)&&a.choices.length<=90&&a.choices.every(x=>x&&path(x.path)&&(['source','target','delete'].includes(x.choice)?exact(x,['path','choice']):x.choice==='custom'&&exact(x,['path','choice','text'])&&typeof x.text==='string'&&x.text.isWellFormed()&&!x.text.includes('\0')&&bytes(x.text)<=65536))&&new Set(a.choices.map(x=>x.path)).size===a.choices.length;
   case 'three_way':return exact(a,['action','repositoryId','sourceCommit','targetCommit'])&&id()&&uuid(a.sourceCommit)&&uuid(a.targetCommit)&&a.sourceCommit!==a.targetCommit;
   case 'compare':return exact(a,['action','repositoryId','baseCommit','headCommit'])&&id()&&uuid(a.baseCommit)&&uuid(a.headCommit)&&a.baseCommit!==a.headCommit;
+  case 'portability_report':
   case 'tree':
   case 'export_git':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
   case 'file':return exact(a,['action','repositoryId','commitId','path','startLine','endLine'])&&id()&&uuid(a.commitId)&&path(a.path)&&rev(a.startLine)&&rev(a.endLine)&&a.endLine>=a.startLine&&a.endLine-a.startLine<200&&a.endLine<=65537;
@@ -121,13 +123,14 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:row.commit_id,contentSha256:row.content_sha256,workspace:row.workspace};break
     }
+    case 'portability_report':
     case 'tree':
     case 'file':
     case 'search':{
      const row=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
      if(!row||row.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
      if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
-     const data=a.action==='tree'?{nodes:cloudTree(row.workspace)}:a.action==='search'?cloudSearch(row.workspace,a.query):cloudFile(row.workspace,a.path,a.startLine,a.endLine);
+     const data=a.action==='portability_report'?cloudPortabilityReport(row.workspace):a.action==='tree'?{nodes:cloudTree(row.workspace)}:a.action==='search'?cloudSearch(row.workspace,a.query):cloudFile(row.workspace,a.path,a.startLine,a.endLine);
      if(data===null){await q('rollback');begun=false;return fail('NOT_FOUND')}
      out={repositoryId:r,commitId:a.commitId,...data};break
     }

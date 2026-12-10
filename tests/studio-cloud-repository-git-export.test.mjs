@@ -52,3 +52,14 @@ test('single-chain and full-graph Git exports share portable path rejection',()=
   assert.equal(cloudGitRepositoryExport(bad,[{name:'main',head}],[]),null);
  }
 });
+
+
+test('Git exports reject case-aliased directories even when leaf names differ',()=>{
+ for(const files of [[{path:'Src/a.txt',source:'a'},{path:'src/b.txt',source:'b'}],[{path:'src/Lib/a',source:'a'},{path:'src/lib/b',source:'b'}]]){
+  const bad=[{...rows[0],workspace:{files}},rows[1]];
+  assert.equal(cloudGitExport(bad,head),null);
+  assert.equal(cloudGitRepositoryExport(bad,[{name:'main',head}],[]),null);
+ }
+ const valid=[{...rows[0],workspace:{files:[{path:'src/a',source:'a'},{path:'src/b',source:'b'}]}},rows[1]];
+ assert.ok(cloudGitExport(valid,head));assert.ok(cloudGitRepositoryExport(valid,[{name:'main',head}],[]));
+});

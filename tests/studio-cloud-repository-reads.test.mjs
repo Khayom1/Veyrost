@@ -119,3 +119,17 @@ test('commit ancestry order is independent of input order, and branch relation c
  assert.equal(cloudCommitHistory([{commit_id:'x',parent_id:'y'},{commit_id:'y',parent_id:'x'}],'x'),null);
  assert.equal(cloudBranchRelation([{commit_id:'x',parent_id:null},{commit_id:'y',parent_id:null}],'x','y'),null);
 });
+
+
+test('ZIP and three-way previews fail closed on case-aliased directory paths without altering snapshots',()=>{
+ const base={name:'Fixture',files:[],active:null};
+ const left={name:'Fixture',files:[{path:'Src/a',source:'a'}],active:'Src/a'};
+ const right={name:'Fixture',files:[{path:'src/b',source:'b'}],active:'src/b'};
+ const both={...left,files:[...left.files,...right.files]};const original=JSON.stringify(both);
+ assert.equal(cloudReleaseZip(both),null);
+ const review=cloudThreeWayReview(base,left,right);
+ assert.equal(review.hasConflicts,true);assert.deepEqual(review.pathConflicts,[['Src/a','src/b']]);
+ assert.deepEqual(cloudResolvePreview(base,left,right,[],null),{ok:false,code:'CONFLICT'});
+ assert.equal(JSON.stringify(both),original);
+ assert.ok(cloudReleaseZip({...both,files:[{path:'src/a',source:'a'},{path:'src/b',source:'b'}]}));
+});

@@ -143,3 +143,7 @@ Draft [#148](https://github.com/Khayom1/Veyrost/pull/148), stacked on #145; no d
 
 ## Cycle 015 — six repository criterion overlays
 Owner target: each repository-focused cycle closes 5–6 of the 17 original criteria only when full evidence permits; continue independent work if blocked. [Draft #148](https://github.com/Khayom1/Veyrost/pull/148) advances S-005 (safe branch lifecycle), S-007 (pinned review renewal), S-009 (full private fork), S-012 (tagged ZIP/manifest), S-015 (explicit resolution preview), S-006 (pinned history/branch relation). 50 focused V8 assertions; real disposable PostgreSQL PASS at 237fd6c after two fixes; Python ZIP CRC and content PASS; latest code 8292a23. Full integrated CI, UI, live provider, native Git protocol, multi-user review/merge and release remain pending. Counts remain 27 VERIFIED / 20 PARTIAL / 17 UNKNOWN / 4 MISSING; no broad status promotion or production acceptance.
+
+
+### Candidate overlay — portable repository path integrity (2026-12-10 UTC)
+S-002/S-004 and repository export/review criteria: shared portable file-path alias checks and pinned read-only diagnostics added on isolated successor of #148. Exact-source synthetic checks 12/12 plus 6/6 helper; earlier 4/12. No change to scoped VERIFIED counts or deployment; exact-head CI, independent review, UI and authenticated provider gates remain.

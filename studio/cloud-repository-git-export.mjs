@@ -3,8 +3,7 @@
 const bytes=s=>new TextEncoder().encode(s).length;
 const MAX_BYTES=6*1024*1024;
 const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const safePath=p=>typeof p==='string'&&p.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(p)&&!p.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const portablePath=p=>safePath(p)&&!p.split('/').some(s=>s.endsWith('.')||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)||/^git~[1-9]/i.test(s));
+import {portableCloudPath as portablePath,cloudPathsConflict} from './cloud-repository-paths.mjs';
 const sortedFiles=files=>[...files].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
 export function cloudGitExport(rows,head){
  if(!Array.isArray(rows)||!rows.length||rows.length>32||rows[0]?.commit_id!==head)return null;
@@ -16,7 +15,7 @@ export function cloudGitExport(rows,head){
   const paths=[];
   for(const f of row.workspace.files){
    if(!portablePath(f?.path)||typeof f.source!=='string'||!f.source.isWellFormed()||f.source.includes('\0')||f.source.length>65536||bytes(f.source)>65536)return null;
-   const path=f.path.toLowerCase();if(paths.some(p=>p===path||p.startsWith(path+'/')||path.startsWith(p+'/')))return null;paths.push(path);
+   const path=f.path;if(paths.some(p=>cloudPathsConflict(p,path)))return null;paths.push(path);
   }
  }
  const out=[];let size=0;
@@ -51,7 +50,7 @@ export function cloudGitRepositoryExport(rows,refs,tags){
   const paths=[];
   for(const f of row.workspace.files){
    if(!portablePath(f?.path)||typeof f.source!=='string'||!f.source.isWellFormed()||f.source.includes('\0')||f.source.length>65536||bytes(f.source)>65536)return null;
-   const p=f.path.toLowerCase();if(paths.some(x=>x===p||x.startsWith(p+'/')||p.startsWith(x+'/')))return null;paths.push(p);
+   const p=f.path;if(paths.some(x=>cloudPathsConflict(x,p)))return null;paths.push(p);
   }
   graph.set(row.commit_id,row);
  }

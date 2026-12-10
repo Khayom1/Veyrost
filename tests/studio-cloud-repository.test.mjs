@@ -319,3 +319,21 @@ test('commit history pages are immutable owner-scoped and branch comparison repo
  const bad=fixture({commitMetadata:[{...metadata[0],content_sha256:'bad'},...metadata.slice(1)]});assert.equal((await bad.store.execute(identity,action)).code,'SOURCE_UNAVAILABLE');
  const revoked=fixture({live:false});assert.equal((await revoked.store.execute(identity,compare)).code,'ACCESS_DENIED');
 });
+
+
+test('portability diagnostic is pinned, owner-scoped, metadata-only and read-only',async()=>{
+ const action={action:'portability_report',repositoryId,commitId:head};
+ assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);
+ const source={name:'Fixture',files:[{path:'Src/a',source:'first fixture'},{path:'src/b',source:'second fixture'},{path:'CON.txt',source:'third fixture'}],active:'Src/a'};
+ assert.equal(validCloudWorkspace(source),true);
+ const f=fixture({source}),res=await f.store.execute({...identity,mfaAt:now-300001},action);
+ assert.deepEqual(res,{ok:true,repositoryId,commitId:head,portable:false,invalidPaths:['CON.txt'],conflicts:[['Src/a','src/b']]});
+ assert.equal(JSON.stringify(res).includes('first fixture'),false);
+ assert.deepEqual(f.calls.find(x=>x.sql.includes('select commit_id,content_sha256,workspace')).args,[ownerId,repositoryId,head]);
+ assert.equal(f.calls.at(-1).sql,'commit');
+ assert.deepEqual(await fixture().store.execute(identity,action),{ok:true,repositoryId,commitId:head,portable:true,invalidPaths:[],conflicts:[]});
+ assert.equal((await fixture().store.execute(identity,{...action,commitId:second})).code,'NOT_FOUND');
+ assert.equal((await fixture({live:false}).store.execute(identity,action)).code,'ACCESS_DENIED');
+ const rt=runtime({session:{...identity,mfaAt:now-300001}});
+ assert.equal((await rt.http(req(action))).status,200);
+});

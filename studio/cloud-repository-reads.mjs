@@ -1,3 +1,4 @@
+import {portableCloudPath,cloudPathsConflict,cloudPathConflicts} from './cloud-repository-paths.mjs';
 // Pure, bounded read operations for already validated, owner-authorized snapshots.
 // No storage writes, provider calls, execution or untrusted regular expressions.
 const bytes=s=>new TextEncoder().encode(s).length;
@@ -96,11 +97,7 @@ export function cloudThreeWayReview(base,source,target){
   files.push({path,status,baseBytes:size(old),sourceBytes:size(left),targetBytes:size(right)});
   if(status!=='conflict'&&(status==='targetOnly'?right:left)!==undefined)proposed.push(path);
  }
- const pathConflicts=[];
- for(let i=0;i<proposed.length;i++)for(let j=i+1;j<proposed.length;j++){
-  const x=proposed[i].toLowerCase(),y=proposed[j].toLowerCase();
-  if(x===y||x.startsWith(y+'/')||y.startsWith(x+'/'))pathConflicts.push([proposed[i],proposed[j]]);
- }
+ const pathConflicts=cloudPathConflicts(proposed);
  const nameStatus=classify(base.name,source.name,target.name);
  return {files,counts,pathConflicts,nameStatus,hasConflicts:counts.conflict>0||pathConflicts.length>0||nameStatus==='conflict'};
 }
@@ -128,8 +125,8 @@ export function cloudReleaseZip(workspace){
  if(files.length>30)return null;
  const seen=[];
  for(const f of files){
-  if(typeof f.path!=='string'||f.path.length>100||!/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(f.path)||f.path.split('/').some(x=>['.','..','.git','.env'].includes(x.toLowerCase())||x.toLowerCase().startsWith('.env.')||x.endsWith('.')||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)||/^git~[1-9]/i.test(x))||typeof f.source!=='string'||!f.source.isWellFormed()||f.source.includes('\0'))return null;
-  const key=f.path.toLowerCase();if(seen.some(x=>x===key||x.startsWith(key+'/')||key.startsWith(x+'/')))return null;seen.push(key);
+  if(!portableCloudPath(f.path)||typeof f.source!=='string'||!f.source.isWellFormed()||f.source.includes('\0'))return null;
+  const key=f.path;if(seen.some(x=>cloudPathsConflict(x,key)))return null;seen.push(key);
   const name=encoder.encode(f.path),data=encoder.encode(f.source),sum=crc(data);
   if(data.length>65536)return null;
   const local=header(30,[[0,4,0x04034b50],[4,2,20],[6,2,0x800],[12,2,0x21],[14,4,sum],[18,4,data.length],[22,4,data.length],[26,2,name.length]]);
@@ -182,8 +179,7 @@ export function cloudResolvePreview(base,source,target,choices,nameChoice){
  else if(nameChoice==='source')name=source.name;
  else if(nameChoice==='target')name=target.name;
  else return {ok:false,code:'CONFLICT'};
- const seen=[];
- for(const f of files){const p=f.path.toLowerCase();if(seen.some(x=>x===p||x.startsWith(p+'/')||p.startsWith(x+'/')))return {ok:false,code:'CONFLICT'};seen.push(p)}
+ if(cloudPathConflicts(files.map(f=>f.path)).length)return {ok:false,code:'CONFLICT'};
  const active=files.some(f=>f.path===target.active)?target.active:files[0]?.path??null;
  return {ok:true,workspace:{name,files,active}};
 }

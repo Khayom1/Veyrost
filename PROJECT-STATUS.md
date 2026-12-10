@@ -575,3 +575,9 @@ Conservative, reversible change. No other pages or engines modified.
 **Verification:** Core i18n tests (shared export, Principles copy, visible static text) now pass. Remaining specialized tests (search metadata, 3D discovery, document metadata) still need complete translations.
 
 No other engines or pages were modified. Conservative change only.
+
+
+## Studio portable path integrity — 2026-12-10 UTC
+- Isolated successor of #148 exact head `3847c4564fb9281637408850815a2c56d8f164e0`; prior exact-head 5/5 CI workflows successful (not the new head). Registration commit `0d979bb47094c576a157a5df6c4f73e85f9d4ef6`.
+- A case-insensitive directory alias such as `Src/a` alongside `src/b` previously passed both Git export modes and ZIP creation, and independent three-way changes could produce that ambiguous tree. Shared path policy now rejects aliases, file/directory collisions, reserved path components and existing nonportable file names in export formats; three-way metadata reports alias pairs and resolution preview refuses an ambiguous tree. New read-only `portability_report` action accepts only repositoryId and commitId, returning portable, invalidPaths and conflicts from the existing verified owner/repository/commit read. No file bodies, data mutations, new role grants, migration, live API or UI. Existing stored snapshots remain readable; no automatic renaming or deletion. The diagnostic is about paths, not a guarantee of archive size, history integrity or operating-system behavior. Focused exact-source V8 synthetic checks: prior 4/12, corrected 12/12; 6/6 additional helper assertions. Node/Git/ZIP interoperability, full CI, independent review and authenticated staging remain required.
+- Scope: candidate code/tests only, no release, merge, provider, billing or data change. No parity promotion. New exact-head CI and independent review required.
