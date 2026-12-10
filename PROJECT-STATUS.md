@@ -1,5 +1,15 @@
 # VEYROST Project Status
 
+## Studio cycle 013 — release artifact provenance (2026-12-10 UTC)
+
+- Main observed `ea1f51600b92a4ac382c33927500ce9f379a99a6`; unified #145 at `5f7ad9f7021e47df6f65194cc74e060a517c5f2e` has 5/5 exact-head workflows PASS, no submitted reviews or review threads at inspection. #143 exact head 3/3 PASS. #145 is draft and unmerged.
+- Reproduced artifact verification trusting an internally consistent but untrusted manifest, accepting linked files, and not requiring a separate trusted checkout. Harmless synthetic executable Worker, Node 22.16.0 and Git 2.47.3. Existing exact source/test blobs matched the fetched #145 originals. `node --test tests/studio-release.test.mjs`: baseline 4 PASS / 4 FAIL; corrected 8 PASS / 0 FAIL. `node --check scripts/studio-release.mjs` PASS.
+- Patched release tool to reconstruct expected bytes and canonical manifest from separately trusted exact Git commit, reject symlinks/hardlinks/nonregular/oversized files, disable Git replace objects, and run smoke against private copies of trusted committed modules, not mutable artifact paths. The smoke is not a sandbox or signed provenance. Existing three tests preserved; five new tests. No production runtime changed.
+- Source commit `bf7ff8e1d2068df32809cb160f29221e53e11790`, tests `cb38211f297f6c92048d674f9cfd940b27e8e421`. Remote blobs match locally tested bytes: `57b2a914a1a0a71469d1bfd708996e3bdefd5f24`, `2ce0aa150af6296b790d24d6efe853bdf06aeb3f`.
+- Cloudflare read-only metadata inspection: Studio preview deployment active; previous version recorded by provider, rollback execution NOT RUN. No Studio/Marketplace-named D1 database returned and no bindings returned for inspected worker settings. This does not establish actual provider configuration, D1 uniqueness, or authenticated acceptance. No data/secret writes. Direct full local repository checkout unavailable (GitHub DNS). Full final-head CI not verified yet.
+- Isolated stacked branch `fix/studio-release-artifact-trust-20261210` on unified candidate. No main write, deploy, billing, provider activation, live SQL or external registration. Still require integrated exact-head CI, independent review, authenticated staging/tenant separation, compatible storage recovery, actual HTTPS preflight, rollback rehearsal and release authorization. Keep dormant services disabled. No change to 68-criterion score; not 100% ready. Scope is one release-hardening outcome; ×15/10–15 outcomes not established.
+
+
 ## Studio cycle 012 — integration and publication safety evidence (2026-12-10 UTC)
 
 - Main `ea1f51600b92a4ac382c33927500ce9f379a99a6` preserved; exact heads #134 `a4ef03fc343321878973f34aaebb5c2c36c67fcb`, #141 `c3d5bf4f130e215c2d47b6534c745f85fa6fc1cb`, #107 `96aac79bb0f9592bbd35f6665a9b6895cbadbdd3`, #142 `03eaac7ef417a15fe86e001e7e942c1ebfb3290b`, #143 `1eb5197e78dca31c007fbc0d697be8d61acebe5a` integrated with preserved parent history and original records. #145 remains draft; originals overlap, do not merge independently.
