@@ -26,6 +26,7 @@
 <meta property="og:image:height" content="256">
 <meta property="og:image:alt" content="Эмблема VEYROST">
 <meta name="twitter:image:alt" content="Эмблема VEYROST">
+<script type="module" src="/assets/portal-display.mjs"></script>
 </head>
 <body>
 <a class="vr-skip-link" href="#main-content">Перейти к основному содержанию</a>
@@ -86,6 +87,7 @@
       <a id="brief-manual-order" href="/orders#order-form" hidden>Открыть форму заказа и вставить текст вручную</a>
     </section>
   </form>
+<section data-public-display aria-label="Настройки отображения"><label>Тема<select data-display-theme disabled><option value="dark">Тёмная</option><option value="light">Светлая</option><option value="system">Системная</option></select></label><label>Размер текста<select data-display-size disabled><option value="normal">Обычный</option><option value="large">Крупный</option></select></label><button type="button" data-display-reset disabled>Сбросить настройки</button><p data-display-state role="status" aria-live="polite" aria-atomic="true"></p></section>
 </main>
 </body>
 </html>
