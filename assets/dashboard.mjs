@@ -1,8 +1,64 @@
-import {supabase} from "./veyrost-auth-client.mjs";import {isConfirmedUser} from "./veyrost-account-flow.mjs";
-const $=id=>document.getElementById(id);let userId=null,events=[],generation=0;const words={en:["Customer dashboard","My orders","Recent order activity","Refresh","Mark updates read on this device","No orders","No recent activity","Unread updates","Sign in to access your dashboard.","Could not load your dashboard.","Verified session"],ru:["Личный кабинет","Мои заказы","История заказов","Обновить","Прочитать обновления на этом устройстве","Нет заказов","Нет событий","Непрочитанные обновления","Войдите в аккаунт.","Не удалось загрузить кабинет.","Сеанс проверен"],tg:["Панели шахсӣ","Фармоишҳои ман","Таърихи фармоишҳо","Навсозӣ","Дар ин дастгоҳ хондашуда қайд кунед","Фармоиш нест","Ҳодиса нест","Навсозиҳои хонданашуда","Ба ҳисоб ворид шавед.","Панел бор нашуд.","Сессия санҷида шуд"]};let locale="en";try{locale=localStorage.getItem("veyrost-language")||"en"}catch{};locale=locale==="tj"?"tg":locale;const t=words[locale]||words.en;document.documentElement.lang=words[locale]?locale:"en";for(const [id,i] of [["heading",0],["orders-title",1],["events-title",2],["refresh",3],["read",4]])$(id).textContent=t[i];
-function clear(){generation++;userId=null;events=[];$("private-content").hidden=true;$("orders").replaceChildren();$("events").replaceChildren();$("unread").textContent=""}
-function list(id,items,empty){const e=$(id);e.replaceChildren();for(const s of items.length?items:[empty]){const li=document.createElement("li");li.textContent=s;e.append(li)}}
-function seen(){try{return new Set(JSON.parse(localStorage.getItem("veyrost-order-seen:"+userId)||"[]"))}catch{return new Set()}}
-function unread(){const s=seen();$("unread").textContent=t[7]+": "+events.filter(e=>!s.has(e.id)).length}
-async function load(){clear();const epoch=generation;$("refresh").disabled=true;try{const {data,error}=await supabase.auth.getUser();if(epoch!==generation)return;if(error||!isConfirmedUser(data?.user)){$("status").textContent=t[8];return}const a=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();if(a.error||(a.data.nextLevel==="aal2"&&a.data.currentLevel!=="aal2")){$("status").textContent=t[8];return}const uid=data.user.id;const orders=await supabase.from("orders").select("id,order_number,project_title,status,updated_at").eq("customer_id",uid).order("updated_at",{ascending:false}).limit(100);if(orders.error)throw orders.error;const ids=orders.data.map(x=>x.id);const result=ids.length?await supabase.from("order_events").select("id,order_id,event_type,status_to,created_at").in("order_id",ids).order("created_at",{ascending:false}).limit(100):{data:[]};if(result.error)throw result.error;if(epoch!==generation)return;userId=uid;events=result.data;list("orders",orders.data.map(x=>[x.order_number,x.project_title,x.status].filter(Boolean).join(" · ")),t[5]);list("events",events.map(x=>[new Date(x.created_at).toLocaleString(document.documentElement.lang),x.event_type,x.status_to].filter(Boolean).join(" · ")),t[6]);unread();$("status").textContent=t[10];$("private-content").hidden=false}catch{if(epoch===generation)$("status").textContent=t[9]}finally{if(epoch===generation)$("refresh").disabled=false}}
-$("refresh").addEventListener("click",load);$("read").addEventListener("click",()=>{if(!userId)return;try{localStorage.setItem("veyrost-order-seen:"+userId,JSON.stringify([...new Set([...seen(),...events.map(e=>e.id)])].slice(-500)));unread()}catch{$("status").textContent=t[9]}});supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||(userId&&session?.user?.id!==userId)){clear();$("status").textContent=t[8]}});load();
+import {supabase} from "./veyrost-auth-client.mjs";
+import {fetchCustomerDashboard,readSeen,markSeen,countUnread} from "./dashboard-core.mjs";
+const $=id=>document.getElementById(id);
+const view=Object.fromEntries(["heading","orders-title","events-title","refresh","read","private-content","orders","events","unread","status","dashboard-home","dashboard-account","dashboard-orders","dashboard-limit","dashboard-read-note","dashboard-open-orders"].map(id=>[id,$(id)]));
+const copy={
+ en:{heading:"Customer dashboard",orders:"Recent orders",events:"Recent order activity",refresh:"Refresh",read:"Mark updates read on this device",emptyOrders:"No orders yet.",emptyEvents:"No recent activity.",unread:"Unread updates",auth:"Sign in and complete account verification to access your dashboard.",error:"Could not load your dashboard. Retry.",ready:"Dashboard updated.",loading:"Checking session and loading updates…",home:"Home",account:"Account",orderLink:"Orders",limit:"Showing up to 100 recent orders and 100 recent updates.",readNote:"Read markers stay on this device and are not synced to your account.",open:"Open My Orders",saveError:"Could not save read markers on this device.",saved:"Read markers saved on this device.",unknown:"Update",statuses:["Submitted","Reviewing","Accepted","In progress","Waiting for your reply","Completed","Rejected","Cancelled"],types:["Request received","Status updated","Message received"]},
+ ru:{heading:"Личный кабинет",orders:"Недавние заказы",events:"Последние обновления",refresh:"Обновить",read:"Отметить прочитанными на этом устройстве",emptyOrders:"Пока нет заказов.",emptyEvents:"Пока нет обновлений.",unread:"Непрочитанные обновления",auth:"Войдите и завершите проверку аккаунта.",error:"Не удалось загрузить кабинет. Повторите попытку.",ready:"Кабинет обновлён.",loading:"Проверяем сеанс и загружаем обновления…",home:"Главная",account:"Аккаунт",orderLink:"Заказы",limit:"Показано до 100 недавних заказов и 100 обновлений.",readNote:"Отметки о прочтении хранятся на этом устройстве, а не синхронизируются с аккаунтом.",open:"Открыть «Мои заказы»",saveError:"Не удалось сохранить отметки на этом устройстве.",saved:"Отметки сохранены на этом устройстве.",unknown:"Обновление",statuses:["Отправлен","На рассмотрении","Принят","В работе","Ожидает вашего ответа","Завершён","Отклонён","Отменён"],types:["Заявка получена","Статус обновлён","Получено сообщение"]},
+ tg:{heading:"Кабинети муштарӣ",orders:"Фармоишҳои охирин",events:"Навсозиҳои охирини фармоиш",refresh:"Навсозӣ",read:"Дар ин дастгоҳ хондашуда қайд кунед",emptyOrders:"Ҳоло фармоиш нест.",emptyEvents:"Ҳоло навсозӣ нест.",unread:"Навсозиҳои хонданашуда",auth:"Ба ҳисоб ворид шуда, тасдиқи онро анҷом диҳед.",error:"Кабинет бор нашуд. Дубора кӯшиш кунед.",ready:"Кабинет нав шуд.",loading:"Сессия ва навсозиҳо санҷида мешаванд…",home:"Саҳифаи асосӣ",account:"Ҳисоб",orderLink:"Фармоишҳо",limit:"То 100 фармоиш ва 100 навсозии охирин намоиш дода мешавад.",readNote:"Қайдҳои хондашуда танҳо дар ҳамин дастгоҳ мемонанд ва бо ҳисоб ҳамоҳанг намешаванд.",open:"Кушодани «Фармоишҳои ман»",saveError:"Қайдҳо дар ин дастгоҳ захира нашуданд.",saved:"Қайдҳо дар ин дастгоҳ захира шуданд.",unknown:"Навсозӣ",statuses:["Фиристода шуд","Дар баррасӣ","Қабул шуд","Дар иҷро","Интизори ҷавоби шумо","Анҷом ёфт","Рад шуд","Бекор шуд"],types:["Дархост қабул шуд","Ҳолат нав шуд","Паём расид"]}
+};
+let locale="en";try{locale=localStorage.getItem("veyrost-language")||"en"}catch{}
+locale=locale==="tj"?"tg":locale;if(!Object.hasOwn(copy,locale))locale="en";
+const t=copy[locale];document.documentElement.lang=locale;
+for(const [id,key] of Object.entries({"heading":"heading","orders-title":"orders","events-title":"events","refresh":"refresh","read":"read","dashboard-home":"home","dashboard-account":"account","dashboard-orders":"orderLink","dashboard-limit":"limit","dashboard-read-note":"readNote","dashboard-open-orders":"open"}))view[id].textContent=t[key];
+const statuses=["submitted","reviewing","accepted","in_progress","awaiting_customer","completed","rejected","cancelled"];
+const types=["submitted","status_changed","message"];
+const statusLabel=value=>t.statuses[statuses.indexOf(value)]||t.unknown;
+const typeLabel=value=>t.types[types.indexOf(value)]||t.unknown;
+const dateLabel=value=>{const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleString(locale):"";};
+let visibleOwner=null,observedOwner,generation=0,events=[];
+function clearPrivate(){
+  visibleOwner=null;events=[];view["private-content"].hidden=true;
+  view.orders.replaceChildren();view.events.replaceChildren();view.unread.textContent="";
+  view.read.disabled=true;
+}
+function list(id,items,empty){
+  view[id].replaceChildren();
+  for(const text of items.length?items:[empty]){const li=document.createElement("li");li.textContent=text;view[id].append(li);}
+}
+function unread(){
+  let seen=new Set();try{seen=readSeen(localStorage,visibleOwner)}catch{}
+  view.unread.textContent=t.unread+": "+countUnread(events,seen);
+}
+async function load(){
+  const epoch=++generation,expectedOwner=observedOwner,current=()=>epoch===generation&&view["private-content"].isConnected;
+  clearPrivate();view.refresh.disabled=true;view.status.textContent=t.loading;
+  view["private-content"].setAttribute("aria-busy","true");
+  try{
+    const result=await fetchCustomerDashboard(supabase,current,expectedOwner);
+    if(!current())return;
+    if(result.kind!=="ready"){view.status.textContent=t.auth;return;}
+    visibleOwner=result.owner;events=result.events;
+    const titles=new Map(result.orders.map(order=>[order.id,order.project_title]));
+    list("orders",result.orders.map(order=>[order.project_title,statusLabel(order.status)].filter(Boolean).join(" · ")),t.emptyOrders);
+    list("events",events.map(event=>[dateLabel(event.created_at),titles.get(event.order_id),typeLabel(event.event_type),event.status_to?statusLabel(event.status_to):""].filter(Boolean).join(" · ")),t.emptyEvents);
+    unread();view.read.disabled=events.length===0;view.status.textContent=t.ready;
+    view["private-content"].hidden=false;
+  }catch{if(current())view.status.textContent=t.error;}
+  finally{if(current()){view.refresh.disabled=false;view["private-content"].removeAttribute("aria-busy");}}
+}
+view.refresh.addEventListener("click",load);
+view.read.addEventListener("click",()=>{
+  if(!visibleOwner||view["private-content"].hidden)return;
+  let saved=false;try{saved=markSeen(localStorage,visibleOwner,events)}catch{}
+  if(saved){unread();view.status.textContent=t.saved;}else view.status.textContent=t.saveError;
+});
+supabase.auth.onAuthStateChange((event,session)=>{
+  const next=session?.user?.id||null;
+  if(observedOwner===next&&event!=="SIGNED_OUT"&&event!=="USER_UPDATED"&&event!=="MFA_CHALLENGE_VERIFIED")return;
+  observedOwner=next;const ticket=++generation;clearPrivate();view.refresh.disabled=false;
+  view["private-content"].removeAttribute("aria-busy");
+  view.status.textContent=next?t.loading:t.auth;
+  if(next)setTimeout(()=>{if(ticket===generation)void load();},0);
+});
+void load();
