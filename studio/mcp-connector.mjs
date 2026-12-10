@@ -22,6 +22,11 @@ const TOOLS=[
  tool("preview_file_change","Validate a proposed replacement of exactly one existing file against its expected project revision. Does not save or execute anything.",schema({path:str(100),expected_revision:int,source:str(65536,0)},["path","expected_revision","source"]),PROPOSE)
 ];
 const fail=code=>({ok:false,code});
+const proposalTools=[
+ {...tool("submit_project_changes","Submit a private code change proposal for the project owner to review. This stores a pending proposal only; never edits or executes source.",TOOLS.find(t=>t.name==="preview_project_changes").inputSchema,PROPOSE),annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}},
+ tool("get_change_proposal","Read status of a proposal created under this selected project grant. No source is returned.",schema({proposal_id:{type:"string",format:"uuid"}},["proposal_id"]),PROPOSE)
+];
+const availableTools=broker=>typeof broker?.submitProposal==="function"&&typeof broker?.proposalStatus==="function"?[...TOOLS,...proposalTools]:TOOLS;
 export function planProjectChanges(project,grant,args){
  if(!exact(args,["expected_revision","changes"])||!revision(args.expected_revision)||!Array.isArray(args.changes)||args.changes.length<1||args.changes.length>10)return fail("INVALID_ARGUMENTS");
  if(args.expected_revision!==project.revision)return fail("REVISION_CONFLICT");
@@ -59,9 +64,9 @@ export function checkWorkspace(project,grant){
  }
  return bytes(JSON.stringify({name:project.name,files:project.files}))<=524288&&credentialFindings(project.files).length===0;
 }
-export function listMcpTools(){return structuredClone(TOOLS)}
+export function listMcpTools(broker){return structuredClone(availableTools(broker))}
 export async function callMcpTool(name,args,grant,broker,{now=Date.now(),issuer}={}){
- const t=TOOLS.find(x=>x.name===name);
+ const t=availableTools(broker).find(x=>x.name===name);
  if(!t)return fail("UNKNOWN_TOOL");
  if(!validGrant(grant,now,issuer)||!grant.scopes.includes(t.securitySchemes[0].scopes[0]))return fail("ACCESS_DENIED");
  if(!exact(args,t.inputSchema.required))return fail("INVALID_ARGUMENTS");
@@ -69,6 +74,8 @@ export async function callMcpTool(name,args,grant,broker,{now=Date.now(),issuer}
  if(name==="search_code"&&(typeof args.query!=="string"||!args.query||args.query.length>200||/[\r\n]/.test(args.query)))return fail("INVALID_ARGUMENTS");
  if(name==="preview_file_change"&&(!pathOk(args.path)||!revision(args.expected_revision)||typeof args.source!=="string"||bytes(args.source)>65536||args.source.includes("\0")))return fail("INVALID_ARGUMENTS");
  try{
+  if(name==="submit_project_changes")return await broker.submitProposal({grant,args});
+  if(name==="get_change_proposal"){if(!uuid(args.proposal_id))return fail("INVALID_ARGUMENTS");return await broker.proposalStatus({grant,proposalId:args.proposal_id})}
   // A second, independently enforced tenant boundary belongs to the broker.
   const p=await broker.readProject({ownerId:grant.ownerId,projectId:grant.projectId,grant});
   if(!checkWorkspace(p,grant))return fail("PROJECT_UNAVAILABLE");
@@ -128,12 +135,12 @@ export function createStudioMcp({enabled=false,issuer,broker,allowedOrigins=[]}=
   if(!rpc||Array.isArray(rpc)||rpc.jsonrpc!=="2.0"||typeof rpc.method!=="string"||(id!==undefined&&typeof id!=="string"&&!Number.isSafeInteger(id)))return error(-32600,"Invalid request");
   if(id===undefined){if(rpc.method.startsWith("notifications/"))return new Response(null,{status:202,headers:{"Cache-Control":"no-store"}});return error(-32600,"Request ID required")}
   const result=value=>json(200,{jsonrpc:"2.0",id,result:value});
-  if(rpc.method==="initialize")return result({protocolVersion:versions.includes(rpc.params?.protocolVersion)?rpc.params.protocolVersion:versions[0],capabilities:{tools:{}},serverInfo:{name:"veyrost-studio",version:"0.2.0-candidate"}});
+  if(rpc.method==="initialize")return result({protocolVersion:versions.includes(rpc.params?.protocolVersion)?rpc.params.protocolVersion:versions[0],capabilities:{tools:{}},serverInfo:{name:"veyrost-studio",version:"0.3.0-candidate"}});
   if(rpc.method==="ping")return result({});
-  if(rpc.method==="tools/list")return result({tools:listMcpTools()});
+  if(rpc.method==="tools/list")return result({tools:listMcpTools(broker)});
   if(rpc.method!=="tools/call")return error(-32601,"Method not found");
   // Discovery contains static schemas only. Every actual tool call needs OAuth.
-  const requestedTool=TOOLS.find(t=>t.name===rpc.params?.name);
+  const requestedTool=availableTools(broker).find(t=>t.name===rpc.params?.name);
   if(!requestedTool)return error(-32602,"Unknown tool");
   const scope=requestedTool.securitySchemes[0].scopes[0];
   const authRequired=(reason,description)=>result({content:[{type:"text",text:description}],isError:true,_meta:{"mcp/www_authenticate":[challenge+', error="'+reason+'", error_description="'+description+'", scope="'+scope+'"']}});

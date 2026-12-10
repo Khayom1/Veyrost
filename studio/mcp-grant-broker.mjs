@@ -25,7 +25,7 @@ function checkedAuthorization(snapshot,identity,now){
  if(p.projectId!==c.projectId||p.ownerId!==identity.ownerId||p.deleted!==false||snapshot.tokenRevoked!==false)return null;
  return {projectId:c.projectId,expiresAt:Math.min(identity.expiresAt,c.expiresAt,s.expiresAt)};
 }
-export function createGrantBroker({issuer,verifyToken,store,clock=Date.now}={}){
+export function createGrantBroker({issuer,verifyToken,store,reviewService,clock=Date.now}={}){
  if(typeof issuer!=="string"||!/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[^?#]*)?$/.test(issuer)||typeof verifyToken!=="function"||typeof store?.authorizationSnapshot!=="function"||typeof store?.readAuthorizedProject!=="function")throw Error("MCP authorization broker unavailable");
  // Only verified objects minted by this broker can reach its project reader.
  // This is an in-process binding, NOT a replacement for database authorization.
@@ -59,5 +59,14 @@ export function createGrantBroker({issuer,verifyToken,store,clock=Date.now}={}){
    return project;
   }catch{return null}
  }
- return Object.freeze({verifyAccessToken,readProject});
+ function proposalIdentity(grant){
+  const identity=grant&&handles.get(grant);
+  return identity&&validGrant(grant,clock(),issuer)&&sameScopes(grant.scopes,identity.scopes)&&identity.scopes.includes(PROPOSE)?{...identity,scopes:[...identity.scopes]}:null;
+ }
+ const operations={verifyAccessToken,readProject};
+ if(typeof reviewService?.submit==="function"&&typeof reviewService?.status==="function"){
+  operations.submitProposal=async({grant,args}={})=>{const identity=proposalIdentity(grant);if(!identity)return {ok:false,code:"ACCESS_DENIED"};return reviewService.submit({identity,grant,args})};
+  operations.proposalStatus=async({grant,proposalId}={})=>{const identity=proposalIdentity(grant);if(!identity)return {ok:false,code:"ACCESS_DENIED"};return reviewService.status({identity,proposalId})};
+ }
+ return Object.freeze(operations);
 }
