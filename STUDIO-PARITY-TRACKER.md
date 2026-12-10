@@ -1,6 +1,6 @@
 # VEYROST Studio — 68-criterion parity tracker
 
-Cycle 005 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED denotes scoped candidate acceptance, not full GitHub parity; all deployment fields remain NOT VERIFIED. The integrated code head has 3/3 successful CI; separate MCP draft exact-head checks remain pending. This is an evidence map, not a production-readiness percentage.
+Cycle 006 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means scoped candidate acceptance, not full GitHub parity. All deployment fields remain NOT VERIFIED. Local source acceptance and separate cloud PostgreSQL/API acceptance are distinguished.
 
 ## Evidence references
 - **C:** [Core candidate #127](https://github.com/Khayom1/Veyrost/pull/127), head `cef3434322e60970bbec4262425993a045232aa0`, [site validation 48480108769](https://github.com/Khayom1/Veyrost/actions/runs/48480108769), complete suite + Studio browser step success. Relevant tests: native repository, tags, Git export, file recovery, three-way review, editor navigation, line review; mock account only.
@@ -15,11 +15,14 @@ Cycle 005 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED denotes 
 - **I:** Integrated #134 code head `5ba0f8fd869bdf459f851444652789c2e2b5bada`; [site validation](https://github.com/Khayom1/Veyrost/actions/runs/48492228177), 910/910 tests, 49 responsive accessibility browser checks, desktop/mobile merge, release, branch-policy and npm inventory acceptance; AURA and Matter also PASS. Local functionality only, no deployed or real-provider claims.
 - **M5:** Separate MCP #107 `96aac79bb0f9592bbd35f6665a9b6895cbadbdd3`; mandatory shared ingress admission; AURA and isolated PostgreSQL checks PASS, remaining exact-head CI pending. No activated endpoint.
 
+- **R6:** [Local #134](https://github.com/Khayom1/Veyrost/pull/134) `91c73f602706a6b83b819a869a07db7bc68b742f`: 3/3 workflow PASS; [site](https://github.com/Khayom1/Veyrost/actions/runs/48498142971). Historical ref operations, manual resolution and Issues; 919/919 full CI at preceding source head.
+- **DB6:** [Cloud #138](https://github.com/Khayom1/Veyrost/pull/138) `22fa93acf33d296c37eaf6e39bf140b8b364457d`: 4/4 workflow PASS, [PostgreSQL](https://github.com/Khayom1/Veyrost/actions/runs/48497999559), [site](https://github.com/Khayom1/Veyrost/actions/runs/48497999531). Actual disposable DB tenant/CAS acceptance; SDK provider fixture, no live DB/API.
+
 ## Current scoped status counts
 - IMPLEMENTED: 0
 - MISSING: 4
-- PARTIAL: 18
-- UNKNOWN: 21
+- PARTIAL: 19
+- UNKNOWN: 20
 - VERIFIED: 25
 - Total: 68
 - Released: 0 verified by this audit (not a claim that no features are released).
@@ -27,12 +30,12 @@ Cycle 005 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED denotes 
 | ID | Feature | Studio PDF baseline | Current status | Scope | Evidence | Deployment | Remaining gap | Next action |
 |---|---|---|---|---|---|---|---|---|
 | S-001 | Сохтани лоиҳа | Дастрас | VERIFIED | Core | C | NOT VERIFIED | Create/template/import lifecycle | Confirm integrated candidate and release |
-| S-002 | Репозиторийи мустақили Git | Маҳдуд | PARTIAL | Local snapshot graph and Git fast-import export | C | NOT VERIFIED | Real Git object/ref service absent from evidence | Cloud-native Git contract, compatibility and tenancy |
+| S-002 | Репозиторийи мустақили Git | Маҳдуд | PARTIAL | Local snapshot graph/Git export; independent cloud snapshot schema/API candidate | R6, DB6 | NOT VERIFIED | No Git wire-compatible server or activated provider | Real provider and Git interoperability |
 | S-003 | Репозиторийи маҳаллӣ | Дастрас | VERIFIED | Local native graph and IndexedDB | C | NOT VERIFIED | Cloud interoperability not part of local acceptance | Integrated candidate regression |
-| S-004 | Репозиторийи абрӣ | Маҳдуд | PARTIAL | Authenticated cloud workspace list/save; mock provider | L | NOT VERIFIED | Independent cloud Git and real A/B provider acceptance | Isolated authenticated E2E |
-| S-005 | Branch Management | Дастрас | VERIFIED | Local branches and checkout | C | NOT VERIFIED | Remote branch management not demonstrated | Cloud ref lifecycle |
-| S-006 | Commit History | Дастрас | VERIFIED | Local commits and history | C | NOT VERIFIED | Remote immutable history not demonstrated | Git object interoperability |
-| S-007 | Pull Requests | Маҳдуд | PARTIAL | Local pinned pull proposal | C | NOT VERIFIED | Multi-user reviews/permissions | Remote PR model and authorization |
+| S-004 | Репозиторийи абрӣ | Маҳдуд | PARTIAL | Cloud workspace mock plus separate private PostgreSQL repository/API candidate | L, DB6 | NOT VERIFIED | No deployed API or actual managed provider A/B acceptance | Trusted live-session adapter and staging E2E |
+| S-005 | Branch Management | Дастрас | VERIFIED | Local historical branch creation, safe rename/delete and ancestry comparison; cloud branch operations in isolation | R6, DB6 | NOT VERIFIED | Remote provider not active | Staging ref lifecycle |
+| S-006 | Commit History | Дастрас | VERIFIED | Local immutable snapshots and isolated cloud immutable snapshot storage | R6, DB6 | NOT VERIFIED | Cloud source history not deployed | Authenticated cloud lifecycle |
+| S-007 | Pull Requests | Маҳдуд | PARTIAL | Local PRs; owner-only pinned cloud PR and fast-forward operations | R6, DB6 | NOT VERIFIED | No multi-user reviewer authorization | Staging review and multi-user design |
 | S-008 | Merge | Маҳдуд | PARTIAL | Local fast-forward and two-parent divergent merge | I | NOT VERIFIED | Remote and collaborative merge/authorization absent | Validate remote merge contract and reader-compatible rollback |
 | S-009 | Fork | Нест | PARTIAL | Local independent fork from committed HEAD, integrated CI verified | F/I | NOT VERIFIED | Remote fork unavailable in evidence | Remote fork authorization and interoperability |
 | S-010 | Clone | Маҳдуд | PARTIAL | Public GitHub import and local Git fast-import export | C | NOT VERIFIED | Native remote clone protocol not demonstrated | Read-only clone contract and round trip |
@@ -74,10 +77,10 @@ Cycle 005 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED denotes 
 | S-046 | Secret Scanning | Маҳдуд | PARTIAL | Credential preflight and source audit in CI | C/P | NOT VERIFIED | Not exhaustive secret scanning | Expand safe fixture corpus |
 | S-047 | Vulnerability Scanning | Нест | UNKNOWN | Local dependency metadata inventory is not vulnerability scanning | I | NOT VERIFIED | No advisory matching or vulnerability acceptance | Offline advisory data contract and safe matching |
 | S-048 | Branch Protection | Маҳдуд | PARTIAL | Configurable local branch protection, reviewed merge, branch with changes | I | NOT VERIFIED | Not server-side enforcement or multi-user access control | Remote ref policy and authorization |
-| S-049 | Audit Logs | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | No audit-log acceptance | Scoped append-only audit contract |
+| S-049 | Audit Logs | Маҳдуд | PARTIAL | Cloud metadata audit events in transactional PostgreSQL candidate | DB6 | NOT VERIFIED | No production audit stream or retention verification | Real provider audit acceptance |
 | S-050 | Backup & Restore | Дастрас | VERIFIED | Local backup/restore and graph validation | C | NOT VERIFIED | Cloud backup acceptance pending | Disaster recovery test |
 | S-051 | Dependency Security | Нест | PARTIAL | Bounded local npm v2/v3 lockfile inventory and metadata checks | I | NOT VERIFIED | No registry resolution, CVE or package integrity assurance | Advisory matching and artifact integrity |
-| S-052 | Issues | Дастрас | VERIFIED | Local issues and state transitions | C | NOT VERIFIED | Collaboration not demonstrated | Remote issues authorization |
+| S-052 | Issues | Дастрас | VERIFIED | Local issue status, descriptions, Unicode labels, notes and linked refs | R6 | NOT VERIFIED | No cloud/shared issue collaboration | Staging issue persistence and collaboration design |
 | S-053 | Issue Filtering | Дастрас | VERIFIED | Local issue filter and search | C | NOT VERIFIED | Cross-repository filter unverified | Integrated regression |
 | S-054 | Organizations | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No organization model acceptance | Tenant model |
 | S-055 | Teams | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No team model acceptance | Role/permission model |

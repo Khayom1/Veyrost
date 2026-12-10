@@ -1,5 +1,21 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 006 — MAXIMUM ×200 effort target — 2026-12-10 UTC
+
+**Status:** isolated source candidates; no main merge, production deployment, live database migration or new service charges. Owner requests sustained useful implementation and verification, not artificial time consumption. ×200 is an effort target, not a measured multiplier.
+
+### Implemented and verified
+- #134 manual divergent-merge resolution: custom text, explicit review, base/source/target previews, bounded conservative separated-interval suggestion (not full diff3). Source `88163b5aa922e1dca03e07fbfe89a539d06e58e9`.
+- #134 historical branch creation, safe rename/delete, ahead/behind ancestry comparison, parent IDs and capacity display. Deletion limited to inactive, unprotected refs integrated in main and not retained by PR history. Source `d0eee1e49c333a3cea8d2cf3def8cdc0b23809c4`; 3/3 workflows PASS, [919/919 tests, 49 browser checks](https://github.com/Khayom1/Veyrost/actions/runs/48496008481).
+- #134 local Issues: descriptions, Unicode labels, append-only notes, linked commit/PR references and content search, v3 backup validation. `9bec937e361267f4792cf6e3bfed1e9e13c4f122` unit suite 924/924 PASS; browser caught disabled save after a transaction. Fixed at `91c73f602706a6b83b819a869a07db7bc68b742f`; 3/3 workflow PASS. [Exact-head site CI](https://github.com/Khayom1/Veyrost/actions/runs/48498142971). Local UI/state only.
+- New [#138](https://github.com/Khayom1/Veyrost/pull/138) separate cloud snapshot repository: owner-scoped PostgreSQL schema, FORCE RLS, tenant-composite FKs, immutable snapshots, protected main, controlled branch/PR/fast-forward operations, revision CAS, quotas, metadata audit and SHA-256. Source `21ccb7ae12e0e2e9332ce17c20d5b17d2db397c2`.
+- Parameterized transactional store and disabled-by-default HTTP runtime with request validation, credential preflight, ingress/owner quotas, fresh MFA, mandatory trusted live-session adapter and redacted errors. `ae817fcd8551be9706325d9405e4e77d15d6077e`: 4/4 CI PASS. Disposable real PostgreSQL with two independent concurrent clients demonstrated exactly one CAS writer, no partial state, owner isolation, protected refs, immutable snapshots and browser role denial. [Database CI](https://github.com/Khayom1/Veyrost/actions/runs/48497026425).
+- Official Supabase SDK verified-claims + getUser adapter and fail-closed runtime composition: issuer/audience/role/subject/session/AAL2/TOTP checks. `22fa93acf33d296c37eaf6e39bf140b8b364457d`: 4/4 workflows PASS, [site](https://github.com/Khayom1/Veyrost/actions/runs/48497999531), [isolated PostgreSQL](https://github.com/Khayom1/Veyrost/actions/runs/48497999559). Provider fixture only; real managed Auth lifetime/revocation policy and transactional live-session integration not established.
+- Prior cycle exact heads: #134 `16dae7a659d293e2b9dd601dfb93aa7372d45c4b` 3/3, #107 `96aac79bb0f9592bbd35f6665a9b6895cbadbdd3` 4/4, #131 `dd86fc4a99d1aa1e1786dd6167d193eaa0de73c7` 3/3, #132 `f672e8322fc79fa7fc8a77a47bceb4f4616c99d3` 3/3 PASS.
+
+### Remaining gates
+Cloud candidate is not Git wire protocol, multi-user collaboration, or an activated API. Requires reviewed tenant/session adapter, isolated real-provider A/B/MFA tests, deployment/rollback review and explicit owner release approval; merge only through branch protection. Local environment Git DNS unavailable; GitHub API and CI used. Main verified unchanged at `39f65d8dc7d418e373f33978995eec9eb823305b`. Documentation changes require fresh exact-head CI. Preserve historical evidence and scope distinctions.
+
 ## Studio engineering cycle 005 — MAXIMUM execution — 2026-12-10 UTC
 
 **Status:** implemented and tested on isolated draft PRs; no main merge, production deployment, or live schema changes. Owner requests sustained substantive implementation, independent task selection and verification, and short owner-facing reports rather than stopping after one patch. Retain this execution preference in the repository; ×100 is an effort target, not a measured multiplier. Do not wait artificially or claim unlimited chat execution.
