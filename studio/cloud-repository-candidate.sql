@@ -276,7 +276,7 @@ end $$;
 
 -- Revision-pinned branch lifecycle and review renewal. Never rewrite history.
 create function studio_repo_private.rename_branch(r uuid,expected bigint,n text,pin uuid,next_name text) returns bigint
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.lock_repo(r,expected); old_head uuid; locked boolean;
 begin
  select head,protected into old_head,locked from studio_repo_private.refs where owner_id=o and repository_id=r and name=n;
@@ -287,9 +287,9 @@ begin
  if exists(select 1 from studio_repo_private.refs where owner_id=o and repository_id=r and name<>n and (name=next_name or starts_with(name,next_name||'/') or starts_with(next_name,name||'/'))) then raise exception 'branch conflict' using errcode='23505';end if;
  update studio_repo_private.refs set name=next_name where owner_id=o and repository_id=r and name=n;
  return studio_repo_private.bump(o,r,'branch_rename');
-end $;
+end $$;
 create function studio_repo_private.remove_branch(r uuid,expected bigint,n text,pin uuid) returns bigint
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.lock_repo(r,expected); old_head uuid; locked boolean; main_head uuid;
 begin
  select head,protected into old_head,locked from studio_repo_private.refs where owner_id=o and repository_id=r and name=n;
@@ -299,9 +299,9 @@ begin
  if main_head is null or not studio_repo_private.ancestor(o,r,old_head,main_head) or exists(select 1 from studio_repo_private.pulls where owner_id=o and repository_id=r and (source_ref=n or target_ref=n)) then raise exception 'branch history retained' using errcode='23505';end if;
  delete from studio_repo_private.refs where owner_id=o and repository_id=r and name=n;
  return studio_repo_private.bump(o,r,'branch_remove');
-end $;
+end $$;
 create function studio_repo_private.refresh_pull(r uuid,expected bigint,pid uuid,old_sh uuid,old_th uuid,new_sh uuid,new_th uuid) returns table(pull_id uuid,revision bigint)
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.lock_repo(r,expected); p studio_repo_private.pulls%rowtype; next_id uuid:=gen_random_uuid(); v bigint;
 begin
  select * into p from studio_repo_private.pulls where owner_id=o and repository_id=r and pull_id=pid;
@@ -314,11 +314,11 @@ begin
  update studio_repo_private.pulls set state='closed' where owner_id=o and repository_id=r and pull_id=pid;
  insert into studio_repo_private.pulls(owner_id,repository_id,pull_id,source_ref,target_ref,source_head,target_head,title) values(o,r,next_id,p.source_ref,p.target_ref,new_sh,new_th,p.title);
  v:=studio_repo_private.bump(o,r,'pull_refresh');return query select next_id,v;
-end $;
+end $$;
 -- Copy the complete owner-private graph, with scoped UUIDs, immutable tags and
 -- original metadata. No pull requests or audit records are transferred.
 create function studio_repo_private.fork_repository(r uuid,expected bigint,n text) returns table(repository_id uuid,head uuid,revision bigint)
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.lock_repo(r,expected); new_r uuid:=gen_random_uuid(); h uuid; item record; first_row boolean:=true;
 begin
  if n is null or length(btrim(n)) not between 1 and 60 or n ~ '[[:cntrl:]]' then raise exception 'invalid name' using errcode='22023';end if;
@@ -342,7 +342,7 @@ begin
   select t.owner_id,new_r,t.name,t.commit_id,t.created_at from studio_repo_private.tags t where t.owner_id=o and t.repository_id=r;
  insert into studio_repo_private.audit(owner_id,repository_id,revision,event) values(o,new_r,1,'create');
  return query select new_r,h,1::bigint;
-end $;
+end $$;
 
 -- Explicit ownership and permissions, including helper functions.
 do $$
