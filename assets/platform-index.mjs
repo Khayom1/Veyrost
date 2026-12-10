@@ -47,47 +47,17 @@ export default [
   {
     "path": "research.html",
     "title": "Research · Исследования · Таҳқиқот",
-    "keywords": "articles science research science articles publications исследования наука статьи публикации таҳқиқот илм мақола нашрия"
-  },
-  {
-    "path": "research-ru.html",
-    "title": "Исследования",
-    "keywords": "статьи"
-  },
-  {
-    "path": "research-tg.html",
-    "title": "Таҳқиқот",
-    "keywords": "мақолаҳо"
+    "keywords": "articles science research science articles publications исследования наука статьи публикации таҳқиқот илм мақола нашрия Исследования статьи Таҳқиқот мақолаҳо"
   },
   {
     "path": "request-help.html",
     "title": "Open-source help · Помощь · Кӯмак",
-    "keywords": "request support"
-  },
-  {
-    "path": "request-help-ru.html",
-    "title": "Запросить помощь",
-    "keywords": "поддержка"
-  },
-  {
-    "path": "request-help-tg.html",
-    "title": "Дархости кӯмак",
-    "keywords": "лоиҳа"
+    "keywords": "request support Запросить помощь поддержка Дархости кӯмак лоиҳа"
   },
   {
     "path": "person.html",
     "title": "Founder · Основатель · Муассис",
-    "keywords": "profile"
-  },
-  {
-    "path": "person-ru.html",
-    "title": "Основатель",
-    "keywords": "профиль"
-  },
-  {
-    "path": "person-tg.html",
-    "title": "Муассис",
-    "keywords": "профил"
+    "keywords": "profile Основатель профиль Муассис профил"
   },
   {
     "path": "orders.html",
