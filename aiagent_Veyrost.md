@@ -1987,3 +1987,18 @@ New agents should append their completed or blocked run handoffs here, preservin
 ### ChatGPT — Studio MAXIMUM cycle 004 final handoff (2026-12-10 UTC)
 - Owner's ongoing execution preference: ×100 effort target; continue across independent high-value implementation/test work rather than stopping after one patch; preserve evidence in repo and keep owner-facing output concise. No time/multiplier/production claim without evidence. Safety, permission, branch protection and review remain mandatory.
 - Cycle 004 #131 SQLite review-only NOCASE index 5/5 local tests, code/test 3/3 CI; #132 cloud save guard + mobile/desktop mock browser code/test 3/3 CI; integrated #134 from current main with 24 source paths, local fork and bounded outline, 68-ID tracker. Exact code head 919966f9d8294734b74e2e83d27930d7cc91ed6f, site steps Check JavaScript module syntax: success; Build and verify the actual Cloudflare release artifact: success; Run the complete repository test suite: success; Verify Studio project import across desktop and mobile: success; Audit every public page across mobile, tablet and desktop viewports: PENDING; full final-head CI pending. See PROJECT-STATUS.md for exact evidence and blockers. No main merge/deploy or live schema change. Scope released for review.
+
+
+### Preserved PR #124 coordination history (cycle 005)
+
+
+### ChatGPT — Studio responsive accessibility repair (2026-12-10 UTC)
+- Role: frontend accessibility and regression engineer; run ID unknown.
+- Branch: `fix/studio-responsive-accessibility-20261210`; base: `87963aac6a8c466c3408a6ecd0259c425841f947`.
+- Scope: `studio/accessibility-css.mjs` and new focused tests only; avoid worker, provider, auth and active PR files. Preserve current production and branch protections.
+- Status: in progress; exact time unknown.
+
+- Handoff: code change `d01d94a088d15216016c40585a0d65a7950f4dac`; seven Node regressions `12c681881d7fa38a25bb2136f27e602802cf5a75`; isolated browser matrix script `d8e76a73876d1512e46f117bffc26f66a5dd4f87`; targeted read-only CI `caf8df9d73fbb56851a2764b649fe52178364db2`.
+- Six synchronous CSS assertions executed against the fetched candidate; passed. Real Worker response test, Chromium matrix and full CI pending. No claim of live behavior, accessibility certification, or GitHub parity.
+- Existing Studio PRs untouched; scope expanded only to the separate browser fixture and targeted read-only test workflow. No production, billing, credentials, auth or settings changed.
+- Status: candidate ready for CI and independent review; no merge requested.
