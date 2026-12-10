@@ -1,4 +1,4 @@
-import {searchInCategory,searchSuggestions,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
+import {searchCategoryDetailed,searchSuggestions,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
 const root=document.documentElement,base=new URL("../",import.meta.url);
 const labels={en:["Search","Pages and commands","Close","No results","Theme","Light","Dark","System","Text size","Reset"],ru:["Поиск","Страницы и команды","Закрыть","Нет результатов","Тема","Светлая","Тёмная","Системная","Размер текста","Сброс"],tg:["Ҷустуҷӯ","Саҳифаҳо ва фармонҳо","Пӯшидан","Натиҷа нест","Мавзӯъ","Равшан","Торик","Системавӣ","Андозаи матн","Аз нав"]};
@@ -12,6 +12,8 @@ const scopeCopy={
  tg:{label:"Гурӯҳи натиҷаҳо",options:["Ҳамаи натиҷаҳо","Хизматрасонӣ ва кӯмак","Лоиҳаҳо ва Studio","Ҳисоб ва қоидаҳо","Ширкат","Таҳқиқот"],suggestions:"Номҳои пешниҳодшудаи саҳифаҳо",clear:"Пок кардани ҷустуҷӯ",shown:(n,total)=>n+" аз "+total+" натиҷа"}
 };
 const sc=()=>scopeCopy[locale()]||scopeCopy.en;
+const matchHints={en:{normalized:" · Question words omitted",typo:" · Possible matches"},ru:{normalized:" · Служебные слова опущены",typo:" · Возможные совпадения"},tg:{normalized:" · Калимаҳои ёридиҳанда хориҷ шуданд",typo:" · Натиҷаҳои эҳтимолӣ"}};
+const hint=mode=>(matchHints[locale()]||matchHints.en)[mode]||"";
 
 const read=(k,d)=>{try{return localStorage.getItem("veyrost-platform:"+k)||d}catch{return d}};
 const write=(k,v)=>{try{localStorage.setItem("veyrost-platform:"+k,v)}catch{}};
@@ -40,12 +42,13 @@ function localize(){const c=l();button.setAttribute("aria-label",c[0]);title.tex
 function render(){
   results.replaceChildren();
   dialogControls.renderSuggestions();
-  for(const record of searchInCategory(records,q.value,dialogControls.filter.value)){
+  const match=searchCategoryDetailed(records,q.value,dialogControls.filter.value);
+  for(const record of match.results){
     const path=searchDestination(record.path,root.lang,base);
     if(!path)continue;
     const a=el("a",searchTitle(record,root.lang));a.href=path;results.append(a);
   }
-  const count=results.children.length;status.textContent=count?copy().count(count):l()[3];
+  const count=results.children.length;status.textContent=count?copy().count(count)+hint(match.mode):l()[3];
 }
 let opener;function open(){if(dialog.open||document.querySelector("dialog[open]"))return;opener=document.activeElement;localize();render();dialog.showModal();button.setAttribute("aria-expanded","true");q.focus()}
 button.addEventListener("click",open);close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>{dialogControls.reset();results.replaceChildren();status.textContent="";button.setAttribute("aria-expanded","false");if(opener?.isConnected)opener.focus();else button.focus()});q.addEventListener("input",e=>{if(!e.isComposing)render()});q.addEventListener("compositionend",render);q.addEventListener("keydown",e=>{
@@ -96,9 +99,9 @@ if(homeQuery&&homeResults&&homeStatus){
   const c=hc(),value=homeQuery.value.trim();homeQuery.placeholder=c.placeholder;
   const label=document.querySelector("#vp-search-label"),privacy=document.querySelector("#vp-search-privacy");if(label)label.textContent=c.label;if(privacy)privacy.textContent=c.privacy;
   homeControls.renderSuggestions();homeResults.replaceChildren();homeResults.hidden=true;homeStatus.textContent="";if(!value&&homeControls.filter.value==="all")return;
-  const found=searchInCategory(records,value,homeControls.filter.value),matches=found.slice(0,12);
+  const match=searchCategoryDetailed(records,value,homeControls.filter.value),found=match.results,matches=found.slice(0,12);
   for(const record of matches){const url=searchDestination(record.path,root.lang,base);if(!url)continue;const a=el("a",searchTitle(record,root.lang));a.href=url;homeResults.append(a);}
-  const count=homeResults.children.length;homeResults.hidden=count===0;homeStatus.textContent=count?(found.length>count?sc().shown(count,found.length):c.count(count)):c.none;
+  const count=homeResults.children.length;homeResults.hidden=count===0;homeStatus.textContent=count?(found.length>count?sc().shown(count,found.length):c.count(count))+hint(match.mode):c.none;
  };
  homeQuery.disabled=false;homeQuery.addEventListener("input",e=>{if(!e.isComposing)renderHome()});homeQuery.addEventListener("compositionend",renderHome);
  homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){homeControls.reset();renderHome();}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&first){e.preventDefault();(e.key==="ArrowDown"?first:homeResults.querySelector("a:last-child")).focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
