@@ -1933,3 +1933,8 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Existing Supabase public.orders, order_events, order_staff and seven veyrost_ops tables and policies inspected. No DDL, credentials, provider or SMTP configuration changed. Do not expose veyrost_ops directly to clients; proper role-bound APIs still required.
 - Developer tools are HTML/CSS only sandboxed preview, fixed read-only GitHub GET endpoints and device capability checks. Search currently indexes route titles and article slugs, not all text. Theme and localization partial. Dashboard uses authenticated customer-owned orders and events; no new server-backed notifications/chat/storage/finance or agent command interface claimed.
 - Earlier b252135 validation failed due to new routes missing shared account gate and canonical icons; fixed in e5fe090. Final exact-code SHA 562c38d workflows 47485189347 and 47485189189 pending at inspection. Auth email delivery cannot be verified until functional external SMTP/provider credentials and actual login are available; do not disable CAPTCHA or email verification to bypass it. No paid resources created. Scope released; implementation partial.
+
+
+## ChatGPT — Studio cloud repository read suite / cycle 010
+- Status: in_progress; 2026-12-10 UTC. Main inspected: `ea1f51600b92a4ac382c33927500ce9f379a99a6`.
+- Scope: independent continuation of #138/#140; own new cloud read helpers, read actions, isolated tests and candidate status; no edits to other Studio branches or provider/production configuration. Preserve parent drafts; integrated main-target candidate required for CI. No release without review and approval.
