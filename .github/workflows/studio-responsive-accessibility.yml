@@ -1,0 +1,40 @@
+name: Studio responsive accessibility
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studio/accessibility-css.mjs'
+      - 'studio/ide-worker.mjs'
+      - 'scripts/studio-responsive-accessibility-smoke.mjs'
+      - '.github/workflows/studio-responsive-accessibility.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'studio/accessibility-css.mjs'
+      - 'studio/ide-worker.mjs'
+      - 'scripts/studio-responsive-accessibility-smoke.mjs'
+      - '.github/workflows/studio-responsive-accessibility.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  responsive:
+    name: Studio responsive browser checks
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install the existing browser test dependency
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Run isolated responsive accessibility matrix
+        run: node scripts/studio-responsive-accessibility-smoke.mjs
