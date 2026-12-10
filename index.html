@@ -137,24 +137,32 @@
 </div></section>
 
 <section class="section vp-hub" aria-labelledby="vp-hub-title"><div class="container">
-<div class="vp-hub-top"><div><h2 id="vp-hub-title">Explore VEYROST</h2><p>Find products, services, guides and account tools in one place.</p></div></div>
+<div class="vp-hub-top"><div><h2 id="vp-hub-title">Explore VEYROST</h2><p id="vp-hub-description">Find products, services, guides and account tools in one place.</p></div></div>
 <div class="vp-home-search" role="search" aria-labelledby="vp-search-label">
 <label id="vp-search-label" for="vp-home-query">Search VEYROST</label>
 <input id="vp-home-query" type="search" maxlength="160" autocomplete="off" spellcheck="false" aria-describedby="vp-search-privacy" aria-controls="vp-home-results" disabled>
-<p id="vp-search-privacy">Search within VEYROST only. Queries stay in your browser.</p>
+<noscript><p>Search requires JavaScript. The product and service links below are still available.</p></noscript>
+<p id="vp-search-privacy">Search within VEYROST only. This search processes queries locally.</p>
 <div id="vp-home-results" class="vp-home-results" hidden></div><p id="vp-home-status" class="vp-home-status" role="status" aria-live="polite"></p>
 </div>
 <nav class="vp-apps" aria-label="VEYROST products and services">
-<a href="https://studio.veyrost.com/"><span aria-hidden="true">⌘</span><strong>VEYROST Studio</strong></a>
-<a href="/services" data-service-guide><span aria-hidden="true">◇</span><strong>Services</strong></a>
-<a href="/orders"><span aria-hidden="true">▤</span><strong>Orders</strong></a>
-<a href="/projects"><span aria-hidden="true">▦</span><strong>Projects</strong></a>
-<a href="/account"><span aria-hidden="true">◎</span><strong>Account</strong></a>
-<a href="/help" data-help-center><span aria-hidden="true">?</span><strong>Help Center</strong></a>
-<a href="/research"><span aria-hidden="true">◈</span><strong>Research</strong></a>
-<a href="/privacy"><span aria-hidden="true">◇</span><strong>Privacy Policy</strong></a>
-<a href="/studio#workspace-settings"><span aria-hidden="true">⚙</span><strong>Settings</strong></a>
-</nav></div></section>
+<a data-vp-app="studio" href="https://studio.veyrost.com/"><span aria-hidden="true">⌘</span><strong>VEYROST Studio</strong></a>
+<a data-vp-app="services" href="/services" data-service-guide><span aria-hidden="true">◇</span><strong>Services</strong></a>
+<a data-vp-app="orders" href="/orders"><span aria-hidden="true">▤</span><strong>Orders</strong></a>
+<a data-vp-app="projects" href="/projects"><span aria-hidden="true">▦</span><strong>Projects</strong></a>
+<a data-vp-app="account" href="/account"><span aria-hidden="true">◎</span><strong>Account</strong></a>
+<a data-vp-app="help" href="/help" data-help-center><span aria-hidden="true">?</span><strong>Help Center</strong></a>
+<a data-vp-app="research" href="/research"><span aria-hidden="true">◈</span><strong>Research</strong></a>
+<a data-vp-app="privacy" href="/privacy"><span aria-hidden="true">◇</span><strong>Privacy Policy</strong></a>
+<a data-vp-app="settings" href="/studio#workspace-settings"><span aria-hidden="true">⚙</span><strong>Settings</strong></a>
+</nav>
+<section id="vp-shortcuts" class="vp-shortcuts" aria-labelledby="vp-shortcuts-heading">
+<h3 id="vp-shortcuts-heading">Pinned shortcuts</h3>
+<p data-pin-empty>No shortcuts pinned. Choose up to five. No visit history is saved.</p>
+<div class="vp-pin-controls"><label for="vp-pin-choice">Choose a shortcut</label><select id="vp-pin-choice" disabled><option value="">Choose a shortcut</option></select>
+<button type="button" data-pin-add disabled>Pin</button><button type="button" data-pin-remove disabled>Remove</button><button type="button" data-pin-clear disabled>Clear all</button></div>
+<nav data-pin-list aria-label="Your pinned shortcuts"></nav><p data-pin-status role="status" aria-live="polite" aria-atomic="true"></p>
+</section></div></section>
 
 <section class="section" aria-labelledby="home-order-expectations"><div class="container">
   <div class="section-head"><div><h2 id="home-order-expectations">What to expect before you order</h2></div></div>
@@ -175,9 +183,9 @@
 <section class="section" aria-labelledby="home-work"><div class="container">
   <div class="section-head"><div><h2 id="home-work">Selected work</h2><p>Explore the source and current status of our projects.</p></div><a class="arrow-link" href="projects.html">View all projects</a></div>
   <div class="card-grid">
-    <article class="card"><h3>SHAHRVAND</h3><p>A lifestyle app for Android with tracking for water, food and activity.</p><a class="arrow-link" href="project-shahrvand.html">About SHAHRVAND</a></article>
-    <article class="card"><h3>Bozorcha</h3><p>An open-source marketplace prototype with buyer and seller workflows.</p><a class="arrow-link" href="project-bozorcha.html">About Bozorcha</a></article>
-    <article class="card"><h3>SkillGuard</h3><p>A local tool that checks AI agent skills for risky patterns.</p><a class="arrow-link" href="project-skillguard.html">About SkillGuard</a></article>
+    <article class="card"><h3>SHAHRVAND</h3><p>An Android development project for daily planning, shopping lists and practical learning.</p><a class="arrow-link" href="project-shahrvand.html">About SHAHRVAND</a></article>
+    <article class="card"><h3>Bozorcha</h3><p>An open-source multi-vendor marketplace release candidate, not yet production-verified.</p><a class="arrow-link" href="project-bozorcha.html">About Bozorcha</a></article>
+    <article class="card"><h3>SkillGuard</h3><p>A local static-analysis tool for reviewing AI agent skills; findings do not guarantee safety.</p><a class="arrow-link" href="project-skillguard.html">About SkillGuard</a></article>
   </div>
 </div></section>
 
@@ -189,7 +197,7 @@
   </div>
 </div></section>
 </main>
-<footer class="footer"><div class="container"><div class="footer-top"><div><a class="brand" href="index.html" aria-label="VEYROST"><span class="brand-mark" aria-hidden="true"><img src="assets/veyrost-emblem.svg" alt="" width="34" height="34"></span><span class="brand-name">VEYROST</span></a><p class="muted" style="font-size:11px;max-width:410px;margin-top:12px">Independent software studio · Tajikistan</p></div><div class="footer-links"><a href="services.html" data-service-guide>Services</a><a href="projects.html">Projects</a><a href="orders.html">Orders</a><a href="https://studio.veyrost.com/">VEYROST Studio</a><a href="company.html">Company</a><a href="research.html">Research</a><a href="contact.html">Contact</a><a class="community-request-link" data-community-request-link href="request-help.html"><span>PROJECT SUPPORT</span> ↗</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Service Terms</a><a href="press.html">Media &amp; Press Center</a><a href="https://github.com/Khayom1" target="_blank" rel="noopener">GitHub ↗</a></div></div><div class="footer-bottom"><span>© 2026 VEYROST</span></div></div></footer>
+<footer class="footer"><div class="container"><div class="footer-top"><div><a class="brand" href="index.html" aria-label="VEYROST"><span class="brand-mark" aria-hidden="true"><img src="assets/veyrost-emblem.svg" alt="" width="34" height="34"></span><span class="brand-name">VEYROST</span></a><p class="muted" style="font-size:11px;max-width:410px;margin-top:12px">Independent software studio · Tajikistan</p></div><div class="footer-links"><a href="services.html" data-service-guide>Services</a><a href="projects.html">Projects</a><a href="orders.html">Orders</a><a href="https://studio.veyrost.com/">VEYROST Studio</a><a href="company.html">Company</a><a href="research.html">Research</a><a href="contact.html">Contact</a><a class="community-request-link" data-community-request-link href="request-help.html"><span>PROJECT SUPPORT</span> ↗</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Service Terms</a><a href="/status" data-status-link>Service reachability</a><a href="press.html">Media &amp; Press Center</a><a href="https://github.com/Khayom1" target="_blank" rel="noopener">GitHub ↗</a></div></div><div class="footer-bottom"><span>© 2026 VEYROST</span></div></div></footer>
 <div id="site-toast" class="toast" role="status" aria-live="polite"></div><script type="module" src="assets/veyrost-site.js?v=20261207-public2"></script>
 <script type="module" src="assets/platform-ui.mjs?v=2"></script>
 </body></html>
