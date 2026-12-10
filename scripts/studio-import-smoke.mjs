@@ -297,6 +297,36 @@ try{
 
   await page.locator('[data-repo-view=issues]').click();await page.locator('#native-issue-title').fill('Document setup');await page.locator('#native-create-issue').click();await waitText(page,'native-issue-list','Document setup');await page.locator('#native-issue-list').getByRole('button',{name:'Close',exact:true}).click();await waitText(page,'native-issue-list','Closed');await page.locator('#native-issue-filter').selectOption('open');assert.match(await page.locator('#native-issue-list').textContent(),/No entries/);await page.locator('#native-issue-filter').selectOption('closed');await page.locator('#native-issue-search').fill('document');assert.match(await page.locator('#native-issue-list').textContent(),/Document setup/);await page.locator('#native-issue-filter').selectOption('all');await page.locator('#native-issue-search').fill('');await page.locator('#native-issue-list').getByRole('button',{name:'Reopen',exact:true}).click();await waitText(page,'native-issue-list','Open');
   const nativeDownload=page.waitForEvent('download');page.once('dialog',d=>d.accept());await page.locator('#native-export').click();const nativeFile=await nativeDownload;const nativeBackup=JSON.parse(await readFile(await nativeFile.path(),'utf8'));assert.equal(nativeBackup.repository.branches.length,2);assert.equal(nativeBackup.repository.pulls[0].state,'closed');assert.equal(nativeBackup.repository.pulls[1].state,'merged');assert.equal(nativeBackup.repository.commits.length,4);assert.equal(nativeBackup.repository.commits.at(-1).message,'Restore snapshot #1');assert.equal(nativeBackup.format,'veyrost-native-repository-v2');assert.equal(nativeBackup.repository.tags[0].name,'v1.0.0');assert.equal(nativeBackup.repository.tags[0].commit,1);
+
+  // Local fork starts from committed HEAD and stores a separate independent record.
+  const originalHead=nativeBackup.repository.commits.find(c=>c.id===nativeBackup.repository.branches.find(b=>b.name===nativeBackup.repository.current).head);
+  assert.ok(originalHead);
+  page.once('dialog',d=>d.dismiss());await page.locator('#native-fork').click();
+  page.once('dialog',d=>d.accept());await page.locator('#native-fork').click();await waitText(page,'native-status','Local fork created');
+  await page.locator('.workspace-tabs [data-jump=projects]').click();
+  const forkRow=page.locator('#device-list .project-row').filter({hasText:'Local fork'});await forkRow.waitFor();assert.equal(await forkRow.count(),1);
+  page.on('dialog',function acceptFork(d){d.accept()});
+  await forkRow.getByRole('button',{name:'Open',exact:true}).click();await page.locator('#source').waitFor();
+  assert.equal(await page.locator('#source').inputValue(),originalHead.workspace.files.find(f=>f.path===originalHead.workspace.active).source);
+  await page.locator('[data-repo-view=branches]').click();await page.locator('#native-branches').waitFor();await waitText(page,'native-branch-label',nativeBackup.repository.current);
+  const forkDownload=page.waitForEvent('download');await page.locator('#native-export').click();const forkFile=await forkDownload;
+  const forkBackup=JSON.parse(await readFile(await forkFile.path(),'utf8'));
+  assert.deepEqual(forkBackup.repository.commits,nativeBackup.repository.commits);
+  assert.deepEqual(forkBackup.repository.branches,nativeBackup.repository.branches);
+  assert.deepEqual(forkBackup.repository.tags,nativeBackup.repository.tags);
+  assert.deepEqual(forkBackup.repository.pulls,[]);assert.deepEqual(forkBackup.repository.issues,[]);
+  await page.locator('[data-repo-view=edit]').click();await page.locator('#source').fill('fork-only change');
+  await page.locator('#editor-device-save').click();await waitText(page,'device-status','Project saved');
+  await page.locator('[data-repo-view=branches]').click();await page.locator('#native-commit-message').fill('Fork-only commit');await page.locator('#native-commit').click();await waitText(page,'native-commit-list','Fork-only commit');
+  const persisted=await page.evaluate(()=>new Promise((resolve,reject)=>{
+   const req=indexedDB.open('veyrost-studio-device-v1',1);req.onerror=()=>reject(req.error);
+   req.onsuccess=()=>{const db=req.result,tx=db.transaction('projects','readonly'),get=tx.objectStore('projects').getAll();get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);tx.oncomplete=()=>db.close()};
+  }));
+  const copies=persisted.filter(r=>r.localFork===true);assert.equal(copies.length,1);
+  assert.equal(copies[0].repository.commits.at(-1).message,'Fork-only commit');
+  const originals=persisted.filter(r=>r.localFork!==true&&r.repository);
+  assert.equal(originals.length,1);assert.deepEqual(originals[0].repository,nativeBackup.repository);
+  page.removeAllListeners('dialog');
   await page.locator('.workspace-tabs [data-jump=projects]').click();await page.locator('#backup-options summary').click();page.once('dialog',d=>d.accept());await page.locator('#native-restore').setInputFiles({name:'repository.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(nativeBackup))});await waitText(page,'device-status','Repository restored');assert.equal(await page.locator('#device-list .project-row').filter({hasText:'repo'}).count()>=2,true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);assert.deepEqual(errors,[]);console.log('PASS Studio local repository branch, commit, pull request, merge, issue and backup lifecycle',viewport);
   await context.close();
