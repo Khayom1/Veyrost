@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory} from '../studio/cloud-repository-reads.mjs';
+import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview} from '../studio/cloud-repository-reads.mjs';
 const w=(...files)=>({files:files.map(([path,source])=>({path,source}))});
 test('tree deduplicates directories, sorts paths and exposes only UTF-8 size metadata',()=>{
  assert.deepEqual(cloudTree(w(['z.txt','é'],['src/lib/b.js','xyz'],['src/a.js',''])),[
@@ -43,4 +43,26 @@ test('history shows changes, not unchanged commits or source bodies, and refuses
  assert.equal(cloudFileHistory(rows.slice(0,3),'4'),null);
  assert.equal(cloudFileHistory(rows,'other'),null);
  assert.equal(cloudFileHistory([{commit_id:'1',parent_id:'1',source:null},{commit_id:'1',parent_id:null,source:null}],'1'),null);
+});
+
+test('cloud merge base follows complete single-parent ancestry for divergence and fast-forward',()=>{
+ const rows=[{commit_id:'r',parent_id:null},{commit_id:'a',parent_id:'r'},{commit_id:'b',parent_id:'a'},{commit_id:'c',parent_id:'a'}];
+ assert.equal(cloudMergeBase(rows,'b','c'),'a');assert.equal(cloudMergeBase(rows,'a','c'),'a');
+ assert.equal(cloudMergeBase(rows.slice(1),'b','c'),null);assert.equal(cloudMergeBase(rows,'b','b'),null);assert.equal(cloudMergeBase(rows,'b','missing'),null);
+ assert.equal(cloudMergeBase([{commit_id:'a',parent_id:'b'},{commit_id:'b',parent_id:'a'}],'a','b'),null);
+ assert.equal(cloudMergeBase([{commit_id:'a',parent_id:null},{commit_id:'b',parent_id:null}],'a','b'),null);
+});
+test('cloud three-way review distinguishes independent edits, identical changes, conflicts and empty files without leaking source',()=>{
+ const base={name:'Base',...w(['same','x'],['left','a'],['right','a'],['both','a'],['conflict','a'],['delete','a'])};
+ const source={name:'Base',...w(['same','x'],['left','left private text'],['right','a'],['both','b'],['conflict','b'],['empty',''])};
+ const target={name:'New',...w(['same','x'],['left','a'],['right','c'],['both','b'],['conflict','c'],['delete','a'])};
+ const out=cloudThreeWayReview(base,source,target);
+ assert.deepEqual(out.counts,{unchanged:1,sourceOnly:3,targetOnly:1,identical:1,conflict:1});
+ assert.equal(out.nameStatus,'targetOnly');assert.equal(out.hasConflicts,true);assert.equal(JSON.stringify(out).includes('left private text'),false);
+ assert.deepEqual(out.files.find(x=>x.path==='empty'),{path:'empty',status:'sourceOnly',baseBytes:null,sourceBytes:0,targetBytes:null});
+});
+test('cloud three-way review detects combined case/prefix collisions and allows independent non-conflicting edits',()=>{
+ const base={name:'Base',...w()},source={name:'Left',...w(['A','x'])},target={name:'Right',...w(['a/b','y'])};
+ const conflict=cloudThreeWayReview(base,source,target);assert.deepEqual(conflict.pathConflicts,[['A','a/b']]);assert.equal(conflict.nameStatus,'conflict');assert.equal(conflict.hasConflicts,true);
+ const ok=cloudThreeWayReview(base,{name:'Base',...w(['a','x'])},{name:'Base',...w(['b','y'])});assert.equal(ok.hasConflicts,false);assert.deepEqual(ok.pathConflicts,[]);
 });

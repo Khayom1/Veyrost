@@ -62,3 +62,45 @@ export function cloudFileHistory(rows,head){
  }
  return changes;
 }
+
+// Return the unique nearest shared ancestor in the bounded single-parent cloud graph.
+// Reject disconnected, cyclic or incomplete ancestry; never guess a merge base.
+export function cloudMergeBase(rows,sourceId,targetId){
+ if(!Array.isArray(rows)||!rows.length||rows.length>32||sourceId===targetId)return null;
+ const parents=new Map();
+ for(const x of rows){
+  if(typeof x?.commit_id!=='string'||parents.has(x.commit_id)||!(x.parent_id===null||typeof x.parent_id==='string'))return null;
+  parents.set(x.commit_id,x.parent_id);
+ }
+ function chain(id){
+  const seen=new Set(),order=[];
+  while(id!==null){if(seen.has(id)||!parents.has(id))return null;seen.add(id);order.push(id);id=parents.get(id)}
+  return order;
+ }
+ const a=chain(sourceId),b=chain(targetId);
+ if(!a||!b||a.at(-1)!==b.at(-1))return null;
+ const targets=new Set(b);return a.find(id=>targets.has(id))??null;
+}
+// Metadata-only, conservative three-way review. No automatic merge or writes.
+export function cloudThreeWayReview(base,source,target){
+ const maps=[base,source,target].map(w=>new Map(w.files.map(f=>[f.path,f.source])));
+ const [a,b,c]=maps;
+ const paths=[...new Set(maps.flatMap(m=>[...m.keys()]))].sort();
+ const counts={unchanged:0,sourceOnly:0,targetOnly:0,identical:0,conflict:0};
+ const proposed=[],files=[];
+ const classify=(old,left,right)=>left===old&&right===old?'unchanged':left===right?'identical':right===old?'sourceOnly':left===old?'targetOnly':'conflict';
+ for(const path of paths){
+  const old=a.get(path),left=b.get(path),right=c.get(path),status=classify(old,left,right);
+  counts[status]++;
+  const size=s=>s===undefined?null:bytes(s);
+  files.push({path,status,baseBytes:size(old),sourceBytes:size(left),targetBytes:size(right)});
+  if(status!=='conflict'&&(status==='targetOnly'?right:left)!==undefined)proposed.push(path);
+ }
+ const pathConflicts=[];
+ for(let i=0;i<proposed.length;i++)for(let j=i+1;j<proposed.length;j++){
+  const x=proposed[i].toLowerCase(),y=proposed[j].toLowerCase();
+  if(x===y||x.startsWith(y+'/')||y.startsWith(x+'/'))pathConflicts.push([proposed[i],proposed[j]]);
+ }
+ const nameStatus=classify(base.name,source.name,target.name);
+ return {files,counts,pathConflicts,nameStatus,hasConflicts:counts.conflict>0||pathConflicts.length>0||nameStatus==='conflict'};
+}
