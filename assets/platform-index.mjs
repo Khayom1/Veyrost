@@ -22,17 +22,17 @@ export default [
   {
     "path": "/projects/shahrvand",
     "title": "SHAHRVAND · SHAHRVAND (Шахрванд) · SHAHRVAND (Шаҳрванд)",
-    "keywords": "Android project daily habits learning personal development андроид привычки обучение личное развитие шаҳрванд одатҳои ҳаррӯза омӯзиш рушди шахсӣ"
+    "keywords": "Android project daily habits learning personal development андроид привычки обучение личное развитие шаҳрванд одатҳои ҳаррӯза омӯзиш рушди шахсӣ daily planning shopping list practical learning планирование список покупок нақшаи ҳаррӯза рӯйхати харид омӯзиши амалӣ"
   },
   {
     "path": "/projects/bozorcha",
     "title": "Bozorcha · Bozorcha (Бозорча) · Bozorcha (Бозорча)",
-    "keywords": "marketplace software project торговая площадка маркетплейс бозорча бозори онлайн лоиҳаи тиҷорат"
+    "keywords": "marketplace software project торговая площадка маркетплейс бозорча бозори онлайн лоиҳаи тиҷорат multi vendor marketplace seller stock order oversight продавец магазин каталог фурӯшанда мағоза феҳрист"
   },
   {
     "path": "/projects/aura",
     "title": "AURA · AURA · AURA",
-    "keywords": "experimental technology project computer vision hand tracking эксперимент технология компьютерное зрение жесты озмоиш технология шинохти ҳаракати даст"
+    "keywords": "experimental technology project computer vision hand tracking эксперимент технология компьютерное зрение жесты озмоиш технология шинохти ҳаракати даст android hands free cursor gesture андроид управление жестами идоракунии имову ишора курсор"
   },
   {
     "path": "/projects/skillguard",
