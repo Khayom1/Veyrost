@@ -39,6 +39,10 @@ export function validCloudAction(a){
   case 'create':return exact(a,['action','name','workspace'])&&text(a.name,60)&&validCloudWorkspace(a.workspace);
   case 'branch':return exact(a,['action','repositoryId','expectedRevision','name','startCommit'])&&version()&&ref(a.name)&&uuid(a.startCommit);
   case 'commit':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','workspace','message'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&validCloudWorkspace(a.workspace)&&text(a.message,120);
+  case 'tag':return exact(a,['action','repositoryId','expectedRevision','name','commitId'])&&version()&&ref(a.name)&&uuid(a.commitId);
+  case 'rename':return exact(a,['action','repositoryId','expectedRevision','name'])&&version()&&text(a.name,60);
+  case 'fork':return exact(a,['action','repositoryId','commitId','name'])&&id()&&uuid(a.commitId)&&text(a.name,60);
+  case 'restore':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','commitId','message'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&uuid(a.commitId)&&a.expectedHead!==a.commitId&&text(a.message,120);
   case 'open_pull':return exact(a,['action','repositoryId','expectedRevision','source','target','sourceHead','targetHead','title'])&&version()&&ref(a.source)&&ref(a.target)&&a.source!==a.target&&uuid(a.sourceHead)&&uuid(a.targetHead)&&a.sourceHead!==a.targetHead&&text(a.title,120);
   case 'decide_pull':return exact(a,['action','repositoryId','expectedRevision','pullId','sourceHead','targetHead','approve'])&&version()&&uuid(a.pullId)&&uuid(a.sourceHead)&&uuid(a.targetHead)&&a.sourceHead!==a.targetHead&&typeof a.approve==='boolean';
   default:return false;
@@ -96,8 +100,9 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const refs=(await q('select name,head,protected from studio_repo_private.refs where owner_id=$1 and repository_id=$2 order by name',[owner,r])).rows;
      const commits=(await q('select commit_id,parent_id,content_sha256,message,created_at from studio_repo_private.commits where owner_id=$1 and repository_id=$2 order by created_at,commit_id',[owner,r])).rows;
      const pulls=(await q('select pull_id,source_ref,target_ref,source_head,target_head,title,state,created_at from studio_repo_private.pulls where owner_id=$1 and repository_id=$2 order by created_at,pull_id',[owner,r])).rows;
+     const tags=(await q('select name,commit_id,created_at from studio_repo_private.tags where owner_id=$1 and repository_id=$2 order by name',[owner,r])).rows;
      const audit=(await q('select revision,event,occurred_at from studio_repo_private.audit where owner_id=$1 and repository_id=$2 order by revision desc limit 100',[owner,r])).rows;
-     out={repositoryId:root.repository_id,name:root.name,revision:numberRevision(root.revision),refs,commits,pulls,audit:audit.map(x=>({...x,revision:numberRevision(x.revision)}))};break
+     out={repositoryId:root.repository_id,name:root.name,revision:numberRevision(root.revision),refs,commits,pulls,tags,audit:audit.map(x=>({...x,revision:numberRevision(x.revision)}))};break
     }
     case 'snapshot':{
      const row=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
@@ -158,6 +163,25 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
     }
     case 'commit':{
      const row=(await q('select * from studio_repo_private.append_commit($1,$2,$3,$4,$5::jsonb,$6)',[r,a.expectedRevision,a.name,a.expectedHead,JSON.stringify(a.workspace),a.message])).rows[0];out={repositoryId:r,head:row.head,revision:numberRevision(row.revision)};break
+    }
+    case 'tag':{
+     const row=(await q('select studio_repo_private.create_tag($1,$2,$3,$4) as revision',[r,a.expectedRevision,a.name,a.commitId])).rows[0];out={repositoryId:r,revision:numberRevision(row.revision)};break
+    }
+    case 'rename':{
+     const row=(await q('select studio_repo_private.rename_repository($1,$2,$3) as revision',[r,a.expectedRevision,a.name])).rows[0];out={repositoryId:r,revision:numberRevision(row.revision)};break
+    }
+    case 'fork':
+    case 'restore':{
+     const source=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
+     if(!source||source.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(!validCloudWorkspace(source.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(a.action==='fork'){
+      const row=(await q('select * from studio_repo_private.fork_snapshot($1,$2,$3)',[r,a.commitId,a.name])).rows[0];
+      out={repositoryId:row.repository_id,head:row.head,revision:numberRevision(row.revision)};
+     }else{
+      const row=(await q('select * from studio_repo_private.restore_snapshot($1,$2,$3,$4,$5,$6)',[r,a.expectedRevision,a.name,a.expectedHead,a.commitId,a.message])).rows[0];
+      out={repositoryId:r,head:row.head,revision:numberRevision(row.revision)};
+     }break
     }
     case 'open_pull':{
      const row=(await q('select * from studio_repo_private.open_pull($1,$2,$3,$4,$5,$6,$7)',[r,a.expectedRevision,a.source,a.target,a.sourceHead,a.targetHead,a.title])).rows[0];out={repositoryId:r,pullId:row.pull_id,revision:numberRevision(row.revision)};break
