@@ -26,10 +26,11 @@ export function search(records, query) {
   if (!terms.length) return norm(input) ? [] : [...records];
   const rank = fuzzy => records.map((record,index)=>{
     const title=words(record.title), body=words([record.path,record.keywords].join(" "));
-    let score=0;
+    let score=0,corrections=0;
     for(const term of terms){
       const points=title.includes(term)?8:title.some(word=>word.includes(term))?5:body.includes(term)?3:body.some(word=>word.includes(term))?1:fuzzy&&title.some(word=>nearWord(term,word))?0.5:fuzzy&&body.some(word=>nearWord(term,word))?0.25:0;
       if(!points)return {record,index,score:-1};
+      if(points<1&&++corrections>1)return {record,index,score:-1};
       score+=points;
     }
     return {record,index,score};
@@ -53,7 +54,7 @@ export function searchDestination(path, language, base){
  if(!local)return null;
  // Resolve to the canonical browser route; storage aliases otherwise cause a redirect.
  const absolute=local.startsWith("/")?local:"/"+local;
- const route=absolute==="/index.html"?"/":absolute.replace(/\.html$/i,"").replace(/^\/project-/, "/projects/");
+ const route=/\/index\.html$/i.test(absolute)?absolute.slice(0,-10):absolute.replace(/\.html$/i,"").replace(/^\/project-/, "/projects/");
  try{
    const origin=new URL(base);
    if(!["http:","https:"].includes(origin.protocol)||origin.username||origin.password)return null;
@@ -64,4 +65,25 @@ export function searchTitle(record,language){
  const pieces=String(record.title??"").split(" · ");
  const i=language==="ru"?1:["tg","tj"].includes(language)?2:0;
  return pieces.length===3?pieces[i]:String(record.title??"");
+}
+
+// Categories are explicit editorial metadata, not inferred from queries or browsing history.
+export const SEARCH_CATEGORIES=Object.freeze(["all","services","projects","account","company","research"]);
+export function searchInCategory(records,query,category="all"){
+ if(!SEARCH_CATEGORIES.includes(category))return [];
+ return search(category==="all"?records:records.filter(r=>r.category===category),query);
+}
+// Suggestions complete a published localized page title; never echo arbitrary input or store it.
+export function searchSuggestions(records,query,language,category="all"){
+ const input=String(query??"");const q=words(input);
+ if(input.length>160||fold(input).length<2||!q.length||q.some(w=>w.length>80))return [];
+ const suggestions=[];const seen=new Set();
+ for(const record of searchInCategory(records,input,category)){
+  const title=searchTitle(record,language),tokens=words(title);
+  if(fold(title)===fold(input)||seen.has(title))continue;
+  const prefix=tokens.some((word,i)=>q.every((term,j)=>j===q.length-1?tokens[i+j]?.startsWith(term):tokens[i+j]===term));
+  if(!prefix)continue;
+  seen.add(title);suggestions.push(title);if(suggestions.length===4)break;
+ }
+ return suggestions;
 }
