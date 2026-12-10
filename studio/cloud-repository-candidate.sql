@@ -304,14 +304,14 @@ create function studio_repo_private.refresh_pull(r uuid,expected bigint,pid uuid
 language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.lock_repo(r,expected); p studio_repo_private.pulls%rowtype; next_id uuid:=gen_random_uuid(); v bigint;
 begin
- select * into p from studio_repo_private.pulls where owner_id=o and repository_id=r and pull_id=pid;
+ select q.* into p from studio_repo_private.pulls q where q.owner_id=o and q.repository_id=r and q.pull_id=pid;
  if not found or p.state<>'open' or old_sh is distinct from p.source_head or old_th is distinct from p.target_head or (old_sh=new_sh and old_th=new_th)
   or new_sh is null or new_th is null or new_sh=new_th
   or not exists(select 1 from studio_repo_private.refs where owner_id=o and repository_id=r and name=p.source_ref and head=new_sh)
   or not exists(select 1 from studio_repo_private.refs where owner_id=o and repository_id=r and name=p.target_ref and head=new_th)
   or studio_repo_private.ancestor(o,r,new_sh,new_th) then raise exception 'proposal conflict' using errcode='40001';end if;
  if (select count(*) from studio_repo_private.pulls where owner_id=o and repository_id=r)>=64 then raise exception 'proposal quota' using errcode='54000';end if;
- update studio_repo_private.pulls set state='closed' where owner_id=o and repository_id=r and pull_id=pid;
+ update studio_repo_private.pulls q set state='closed' where q.owner_id=o and q.repository_id=r and q.pull_id=pid;
  insert into studio_repo_private.pulls(owner_id,repository_id,pull_id,source_ref,target_ref,source_head,target_head,title) values(o,r,next_id,p.source_ref,p.target_ref,new_sh,new_th,p.title);
  v:=studio_repo_private.bump(o,r,'pull_refresh');return query select next_id,v;
 end $$;
