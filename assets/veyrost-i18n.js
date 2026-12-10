@@ -900,4 +900,34 @@ Object.assign(tj, {
 });
 Object.assign(ru, {"VEYROST Studio":"VEYROST Studio"});
 Object.assign(tj, {"VEYROST Studio":"VEYROST Studio"});
+Object.assign(en, {
+  "A new request uses 20 VRC from your free account credits when you have enough. VRC is not money or a payment for development. Accepted development work is currently free of charge within the agreed scope and available capacity. Paid services are planned but not available yet.": "A new request uses 20 VRC from your free account credits when you have enough. VRC is not money or a payment for development. Accepted development work is currently free of charge within the agreed scope and available capacity. Paid services are planned but not available yet.",
+  "What to expect before you order": "What to expect before you order",
+  "Scope and acceptance": "Scope and acceptance",
+  "Submitting a request does not guarantee acceptance or a delivery date. Small accepted projects can be delivered as agreed; larger projects may be limited to a working MVP.": "Submitting a request does not guarantee acceptance or a delivery date. Small accepted projects can be delivered as agreed; larger projects may be limited to a working MVP.",
+  "Costs and boundaries": "Costs and boundaries",
+  "Third-party costs such as domains or hosting are not automatically included. Review the service details before submitting a request.": "Third-party costs such as domains or hosting are not automatically included. Review the service details before submitting a request.",
+  "Protect your information": "Protect your information",
+  "Describe the problem and expected result without sharing passwords, private keys, verification codes or sensitive customer data.": "Describe the problem and expected result without sharing passwords, private keys, verification codes or sensitive customer data."
+});
+Object.assign(ru, {
+  "A new request uses 20 VRC from your free account credits when you have enough. VRC is not money or a payment for development. Accepted development work is currently free of charge within the agreed scope and available capacity. Paid services are planned but not available yet.": "На новую заявку расходуется 20 VRC из бесплатных баллов аккаунта, если их достаточно. VRC — не деньги и не оплата разработки. Сейчас разработка по принятым заявкам бесплатна в пределах согласованного объёма и доступных ресурсов. Платные услуги планируются, но пока недоступны.",
+  "What to expect before you order": "Что нужно знать перед заказом",
+  "Scope and acceptance": "Объём работ и принятие заявки",
+  "Submitting a request does not guarantee acceptance or a delivery date. Small accepted projects can be delivered as agreed; larger projects may be limited to a working MVP.": "Отправка заявки не гарантирует её принятие или срок выполнения. Небольшие принятые проекты могут быть выполнены в согласованном объёме; крупные — ограничены рабочим MVP.",
+  "Costs and boundaries": "Расходы и ограничения",
+  "Third-party costs such as domains or hosting are not automatically included. Review the service details before submitting a request.": "Сторонние расходы, например на домен или хостинг, не включены автоматически. Ознакомьтесь с условиями услуг перед отправкой заявки.",
+  "Protect your information": "Защищайте свои данные",
+  "Describe the problem and expected result without sharing passwords, private keys, verification codes or sensitive customer data.": "Опишите задачу и ожидаемый результат, не передавая пароли, закрытые ключи, коды подтверждения или конфиденциальные данные клиентов."
+});
+Object.assign(tj, {
+  "A new request uses 20 VRC from your free account credits when you have enough. VRC is not money or a payment for development. Accepted development work is currently free of charge within the agreed scope and available capacity. Paid services are planned but not available yet.": "Барои дархости нав аз холҳои ройгони ҳисоб 20 VRC истифода мешавад, агар холҳо кофӣ бошанд. VRC пул ё пардохти таҳияи лоиҳа нест. Ҳоло таҳияи лоиҳаҳои қабулшуда дар доираи ҳаҷми мувофиқашуда ва имкониятҳои мавҷуда ройгон аст. Хизматрасониҳои пулакӣ дар нақшаанд, вале ҳанӯз дастрас нестанд.",
+  "What to expect before you order": "Пеш аз фармоиш чиро бояд донед",
+  "Scope and acceptance": "Ҳаҷми кор ва қабули дархост",
+  "Submitting a request does not guarantee acceptance or a delivery date. Small accepted projects can be delivered as agreed; larger projects may be limited to a working MVP.": "Фиристодани дархост қабул ё муҳлати иҷрои онро кафолат намедиҳад. Лоиҳаҳои хурди қабулшуда метавонанд дар ҳаҷми мувофиқашуда иҷро шаванд; лоиҳаҳои калон метавонанд бо MVP-и коршоям маҳдуд шаванд.",
+  "Costs and boundaries": "Хароҷот ва маҳдудиятҳо",
+  "Third-party costs such as domains or hosting are not automatically included. Review the service details before submitting a request.": "Хароҷоти хидматҳои беруна, масалан домен ё хостинг, худкор дохил намешаванд. Пеш аз фиристодани дархост бо шартҳои хизматрасонӣ шинос шавед.",
+  "Protect your information": "Маълумоти худро ҳифз кунед",
+  "Describe the problem and expected result without sharing passwords, private keys, verification codes or sensitive customer data.": "Мушкилот ва натиҷаи дилхоҳро шарҳ диҳед, аммо паролҳо, калидҳои махфӣ, рамзҳои тасдиқ ё маълумоти ҳассоси муштариёнро нафиристед."
+});
 export const dictionaries = { en, ru, tj };

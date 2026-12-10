@@ -2,7 +2,7 @@
 
 > Independent software development studio and browser-based coding workspace in Tajikistan. Accepted development work is currently free of charge within the agreed scope and available capacity. Paid services are planned but not available yet.
 
-VEYROST reviews requests for websites, Android apps, Telegram bots, scripts and automation. Small accepted tasks may be delivered as working results; larger projects may be limited to an agreed MVP. Acceptance is not automatic. VRC are internal request credits, not money. Third-party expenses such as domains and hosting are not automatically included.
+VEYROST reviews requests for websites, Android apps, Telegram bots, scripts and automation. Small accepted tasks may be delivered as working results; larger projects may be limited to an agreed MVP. Acceptance is not automatic. A new request uses 20 VRC from free account credits when enough credits are available. VRC are internal request credits, not money. Third-party expenses such as domains and hosting are not automatically included. Do not submit passwords, private keys, verification codes or sensitive customer data.
 
 ## VEYROST Studio
 
@@ -16,6 +16,9 @@ Users can request development help or independently create and edit source files
 - [Services (English)](https://veyrost.com/services)
 - [Services (Тоҷикӣ)](https://veyrost.com/services-tg)
 - [Services (Русский)](https://veyrost.com/services-ru)
+- [Prepare a project brief](https://veyrost.com/brief)
+- [Customer orders and request tracking](https://veyrost.com/orders)
+- [Privacy policy](https://veyrost.com/privacy)
 - [Projects](https://veyrost.com/projects)
 - [Company](https://veyrost.com/company)
 - [Help](https://veyrost.com/help)
