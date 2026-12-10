@@ -28,6 +28,8 @@ try{
   });
   await page.goto(origin+'/');
   await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');
+  const warnsOnExit=()=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+  assert.equal(await warnsOnExit(),false,'an untouched initial workspace should not warn');
   await page.locator('#language').selectOption('en');
   assert.equal(await page.locator('#new-project-name').getAttribute('aria-label'),'Project name');
   assert.equal(await page.locator('#template').getAttribute('aria-label'),'Project template');
@@ -178,8 +180,20 @@ try{
   await assertFiles(page,['README.md','sql/schema.sql','sql/queries.sql']);assert.equal(await page.locator('#project-name').inputValue(),'Schema test');
   await page.locator('#language').selectOption('en');assert.equal(await page.locator('#focus-editor').textContent(),'Focus mode');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   assert.deepEqual(errors,[]);
+  await page.locator('#source').fill('session-only recovery marker');
+  assert.equal(await warnsOnExit(),true,'an unsaved draft should warn before reload');
+  await page.reload();
+  await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');
+  await page.locator('#open-editor').click();
+  assert.equal(await page.locator('#source').inputValue(),'session-only recovery marker');
+  assert.equal(await warnsOnExit(),true,'a recovered session-only draft should still warn');
+  const consent=page.waitForEvent('dialog',{timeout:5000}).then(dialog=>dialog.accept());
+  await page.locator('#editor-device-save').click();
+  await consent;
+  await waitText(page,'device-status','Project saved');
+  assert.equal(await warnsOnExit(),false,'device save should clear the warning');
   await context.close();
-  console.log('PASS Studio project import',viewport);
+  console.log('PASS Studio project import and draft recovery',viewport);
  }
  // Isolated mock auth/storage: verify that completing MFA cannot silently send the workspace.
  const context=await browser.newContext({viewport:{width:390,height:844}});
