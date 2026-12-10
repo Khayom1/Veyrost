@@ -38,9 +38,11 @@ const labels={
 function tr(locale,key){return labels[key][locale==="tg"?0:locale==="ru"?1:2]}
 function element(doc,tag,text){const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 function caption(doc,parent,title,value){const p=element(doc,"p");p.append(element(doc,"strong",title+": "),element(doc,"span",value));parent.append(p)}
-function status(doc,parent){const s=element(doc,"p");s.setAttribute("role","status");s.setAttribute("aria-live","polite");parent.append(s);return s}
+function status(doc,parent){const s=element(doc,"p");s.className="mcp-status";s.setAttribute("role","status");s.setAttribute("aria-live","polite");s.setAttribute("aria-atomic","true");s.tabIndex=-1;parent.append(s);return s}
 function button(doc,title){const b=element(doc,"button",title);b.type="button";return b}
-function check(doc,title){const label=element(doc,"label"),input=element(doc,"input");input.type="checkbox";label.append(input,doc.createTextNode(" "+title));return {label,input}}
+function check(doc,title){const label=element(doc,"label"),input=element(doc,"input");label.className="mcp-check";input.type="checkbox";label.append(input,doc.createTextNode(" "+title));return {label,input}}
+function start(root,locale,title){root.classList.add("mcp-owner");root.lang=["tg","ru","en"].includes(locale)?locale:"en";const h=element(root.ownerDocument,"h1",title);h.tabIndex=-1;root.replaceChildren(h);return h}
+function actions(doc,root,primary,secondary){const row=element(doc,"div");row.className="mcp-actions";primary.dataset.primary="";row.append(primary,secondary);root.append(row)}
 export function consentRequestId(fragment){
  if(typeof fragment!=="string"||!fragment.startsWith("#"))return null;
  const p=new URLSearchParams(fragment.slice(1)),ids=p.getAll("request");
@@ -72,7 +74,7 @@ export function createOwnerApi({getOwnerToken,fetchImpl=fetch}={}){
 function validConsent(x){return x&&typeof x.clientId==="string"&&x.clientId.length<=200&&typeof x.redirectUri==="string"&&x.redirectUri.length<=500&&x.resource===ORIGIN+"/mcp"&&Number.isSafeInteger(x.expiresAt)&&Array.isArray(x.scopes)&&x.scopes.length>0&&x.scopes.length<=2&&new Set(x.scopes).size===x.scopes.length&&x.scopes.every(s=>Object.hasOwn(scopeLabels,s))&&Array.isArray(x.projects)&&x.projects.length<=10&&x.projects.every(p=>uuid(p.projectId)&&typeof p.name==="string"&&p.name.length<=60&&Number.isSafeInteger(p.revision)&&p.revision>0)}
 export async function mountConsent(root,{api,requestId,locale="en",clock=Date.now,navigate=url=>location.assign(url)}={}){
  const doc=root.ownerDocument,t=k=>tr(locale,k);
- root.replaceChildren(element(doc,"h1",t("consent")));const message=status(doc,root);message.textContent=t("loading");
+ start(root,locale,t("consent"));const message=status(doc,root);message.textContent=t("loading");
  if(!requestOk(requestId)){message.textContent=t("failed");return}
  let info;try{info=await api("/api/mcp-oauth/inspect",{requestId});if(!validConsent(info))throw Error("shape")}catch{message.textContent=t("failed");return}
  if(info.expiresAt<=clock()){message.textContent=t("expired");return}
@@ -86,7 +88,7 @@ export async function mountConsent(root,{api,requestId,locale="en",clock=Date.no
  for(const p of info.projects){const option=element(doc,"option",p.name+" · "+p.revision);option.value=p.projectId;select.append(option)}
  label.append(select);root.append(label);
  const confirmed=check(doc,t("confirm"));root.append(confirmed.label);
- const approve=button(doc,t("approve")),deny=button(doc,t("deny"));root.append(approve,deny);
+ const approve=button(doc,t("approve")),deny=button(doc,t("deny"));actions(doc,root,approve,deny);
  let busy=false,finished=false;
  function sync(){approve.disabled=busy||finished||!confirmed.input.checked||!info.projects.some(p=>p.projectId===select.value)||info.expiresAt<=clock();deny.disabled=busy||finished;select.disabled=busy||finished;confirmed.input.disabled=busy||finished}
  select.addEventListener("change",sync);confirmed.input.addEventListener("change",sync);
@@ -104,7 +106,7 @@ export async function mountConsent(root,{api,requestId,locale="en",clock=Date.no
  approve.addEventListener("click",()=>decide("approve"));deny.addEventListener("click",()=>decide("deny"));
 }
 export async function mountGrantManager(root,{api,locale="en",clock=Date.now}={}){
- const doc=root.ownerDocument,t=k=>tr(locale,k);root.replaceChildren(element(doc,"h1",t("grants")));const message=status(doc,root);message.textContent=t("loading");
+ const doc=root.ownerDocument,t=k=>tr(locale,k);start(root,locale,t("grants"));const message=status(doc,root);message.textContent=t("loading");
  let r;try{r=await api("/api/mcp-oauth/grants",{action:"list",grantId:null});if(!Array.isArray(r.grants)||r.grants.length>100)throw Error("shape")}catch{message.textContent=t("failed");return}
  message.textContent=r.grants.length?"":t("empty");
  for(const g of r.grants){
@@ -115,12 +117,12 @@ export async function mountGrantManager(root,{api,locale="en",clock=Date.now}={}
  }
 }
 export async function mountProposalReview(root,{api,projectId,proposalId,locale="en"}={}){
- const doc=root.ownerDocument,t=k=>tr(locale,k);root.replaceChildren(element(doc,"h1",t("review")));const message=status(doc,root);message.textContent=t("loading");
+ const doc=root.ownerDocument,t=k=>tr(locale,k);start(root,locale,t("review"));const message=status(doc,root);message.textContent=t("loading");
  if(!uuid(projectId)||!uuid(proposalId)){message.textContent=t("failed");return}
  let r;try{r=await api("/api/mcp-review",{projectId,proposalId});if(r.projectId!==projectId||r.proposalId!==proposalId||!Array.isArray(r.changes)||r.changes.length<1||r.changes.length>10||typeof r.stale!=="boolean"||typeof r.digest!=="string"||!/^[0-9a-f]{64}$/.test(r.digest)||r.changes.some(c=>typeof c.path!=="string"||typeof c.after!=="string"||c.before!==null&&typeof c.before!=="string"||c.after.length>65536||(c.before?.length??0)>65536))throw Error("shape")}catch{message.textContent=t("failed");return}
  message.textContent=r.stale?t("stale"):"";
- for(const c of r.changes){const section=element(doc,"section");section.append(element(doc,"h2",c.path),element(doc,"h3",t("before")),element(doc,"pre",c.before??""),element(doc,"h3",t("after")),element(doc,"pre",c.after));root.append(section)}
- const confirmed=check(doc,t("reviewConfirm")),approve=button(doc,t("apply")),reject=button(doc,t("deny"));root.append(confirmed.label,approve,reject);
+ for(const c of r.changes){const section=element(doc,"section"),diff=element(doc,"div"),before=element(doc,"div"),after=element(doc,"div");diff.className="mcp-diff";before.append(element(doc,"h3",t("before")),element(doc,"pre",c.before??""));after.append(element(doc,"h3",t("after")),element(doc,"pre",c.after));diff.append(before,after);section.append(element(doc,"h2",c.path),diff);root.append(section)}
+ const confirmed=check(doc,t("reviewConfirm")),approve=button(doc,t("apply")),reject=button(doc,t("deny"));root.append(confirmed.label);actions(doc,root,approve,reject);
  let busy=false,done=false;const sync=()=>{approve.disabled=busy||done||r.stale||!confirmed.input.checked;reject.disabled=busy||done;confirmed.input.disabled=busy||done};
  confirmed.input.addEventListener("change",sync);sync();
  async function decision(choice){sync();if(choice==="approve"?approve.disabled:reject.disabled)return;busy=true;sync();try{const result=await api("/api/mcp-review/decision",{projectId,proposalId,decision:choice,reviewedDigest:r.digest});if(result.state!==(choice==="approve"?"approved":"rejected"))throw Error("decision");done=true;message.textContent=t(choice==="approve"?"applied":"rejected")}catch{message.textContent=t("failed")}finally{busy=false;sync()}}
