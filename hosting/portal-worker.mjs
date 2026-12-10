@@ -1,6 +1,6 @@
 import { routes, storagePaths } from "./portal-routes.mjs";
 import { allowedPortalAsset } from "./portal-assets.mjs";
-import { protectedDocument, documentPolicy, sensitivePermissions, localBriefDocument, localBriefPolicy, localHelpDocument, localHelpPolicy } from "./portal-security.mjs";
+import { protectedDocument, documentPolicy, sensitivePermissions, localBriefDocument, localBriefPolicy, localHelpDocument, localHelpPolicy, localStatusDocument, localStatusPolicy } from "./portal-security.mjs";
 
 const apex = "veyrost.com";
 const privatePage = /^\/(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i;
@@ -15,9 +15,10 @@ export default {
     const path = url.pathname;
     const localBrief = localBriefDocument.test(path);
     const localHelp = localHelpDocument.test(path);
+    const localStatus = localStatusDocument.test(path);
     const headers = new Headers({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'", "Referrer-Policy": privatePage.test(path) ? "no-referrer" : "strict-origin-when-cross-origin" });
-    if (localBrief || localHelp) {
-      headers.set("Content-Security-Policy", localHelp ? localHelpPolicy : localBriefPolicy);
+    if (localBrief || localHelp || localStatus) {
+      headers.set("Content-Security-Policy", localStatus ? localStatusPolicy : localHelp ? localHelpPolicy : localBriefPolicy);
       headers.set("Permissions-Policy", sensitivePermissions);
       headers.set("Referrer-Policy", "no-referrer");
     }
@@ -65,7 +66,7 @@ export default {
       }
     }
     for (const [name, value] of headers) if (name !== "content-security-policy" || !(protectedDocument.test(path) && request.method === "GET" && asset.status === 200 && /text\/html/i.test(result.get("content-type") || ""))) result.set(name, value);
-    result.set("Referrer-Policy", privatePage.test(path) || localBrief || localHelp ? "no-referrer" : "strict-origin-when-cross-origin");
+    result.set("Referrer-Policy", privatePage.test(path) || localBrief || localHelp || localStatus ? "no-referrer" : "strict-origin-when-cross-origin");
     return new Response(request.method === "HEAD" ? null : body, { status: asset.status, headers: result });
   }
 };
