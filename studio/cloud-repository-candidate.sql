@@ -35,6 +35,42 @@ begin
  if cardinality(paths)=0 then return jsonb_typeof(w->'active')='null'; end if;
  a:=w->>'active'; return coalesce(jsonb_typeof(w->'active')='string' and a=any(paths),false);
 end $$;
+-- Pilot logical-source admission ledger; not a billing meter. No automatic refund.
+-- Global counters have no tenant IDs; only the NOLOGIN definer owner can access them.
+create table studio_repo_private.global_budget(
+ singleton boolean primary key default true check(singleton),
+ source_bytes bigint not null default 0 check(source_bytes between 0 and 52428800),
+ repositories integer not null default 0 check(repositories between 0 and 100)
+);
+insert into studio_repo_private.global_budget(singleton) values(true);
+alter table studio_repo_private.global_budget owner to studio_repo_owner;
+revoke all on studio_repo_private.global_budget from public,anon,authenticated,studio_repo_runtime;
+create table studio_repo_private.owner_budget(
+ owner_id uuid primary key references auth.users(id) on delete cascade,
+ source_bytes bigint not null check(source_bytes between 0 and 10485760),
+ repositories integer not null check(repositories between 0 and 10)
+);
+alter table studio_repo_private.owner_budget owner to studio_repo_owner;
+alter table studio_repo_private.owner_budget enable row level security;
+alter table studio_repo_private.owner_budget force row level security;
+create policy budget_owner_boundary on studio_repo_private.owner_budget for all to studio_repo_owner using(owner_id=studio_repo_private.bound_owner()) with check(owner_id=studio_repo_private.bound_owner());
+revoke all on studio_repo_private.owner_budget from public,anon,authenticated,studio_repo_runtime;
+-- Atomic reservations serialize cross-tenant writes without revealing other owners.
+-- A failed later write rolls back both counters with the source transaction.
+create function studio_repo_private.reserve_budget(o uuid,b bigint,new_repo boolean) returns void
+language plpgsql security invoker set search_path='' as $
+declare n integer;
+begin
+ if o is null or o is distinct from studio_repo_private.bound_owner() or b is null or b not between 1 and 450000 or new_repo is null then raise exception 'repository capacity unavailable' using errcode='54000'; end if;
+ n:=case when new_repo then 1 else 0 end;
+ update studio_repo_private.global_budget set source_bytes=source_bytes+b,repositories=repositories+n
+ where singleton and source_bytes<=52428800-b and repositories<=100-n;
+ if not found then raise exception 'repository capacity unavailable' using errcode='54000'; end if;
+ insert into studio_repo_private.owner_budget as q(owner_id,source_bytes,repositories) values(o,b,n)
+ on conflict(owner_id) do update set source_bytes=q.source_bytes+excluded.source_bytes,repositories=q.repositories+excluded.repositories
+ where q.source_bytes<=10485760-excluded.source_bytes and q.repositories<=10-excluded.repositories;
+ if not found then raise exception 'repository capacity unavailable' using errcode='54000'; end if;
+end $;
 create table studio_repo_private.repositories(
  owner_id uuid not null references auth.users(id) on delete cascade,
  repository_id uuid not null default gen_random_uuid(),
@@ -132,6 +168,7 @@ begin
  if n is null or length(btrim(n)) not between 1 and 60 or not studio_repo_private.valid_workspace(w) then raise exception 'invalid repository' using errcode='22023'; end if;
  perform pg_advisory_xact_lock(hashtextextended(o::text,70219));
  if (select count(*) from studio_repo_private.repositories q where q.owner_id=o)>=10 then raise exception 'repository quota' using errcode='54000'; end if;
+ perform studio_repo_private.reserve_budget(o,octet_length(w::text),true);
  insert into studio_repo_private.repositories(owner_id,repository_id,name) values(o,r,btrim(n));
  insert into studio_repo_private.commits(owner_id,repository_id,commit_id,workspace,content_sha256,message) values(o,r,h,w,encode(sha256(convert_to(w::text,'UTF8')),'hex'),'Initial snapshot');
  insert into studio_repo_private.refs(owner_id,repository_id,name,head,protected) values(o,r,'main',h,true);
@@ -156,9 +193,10 @@ begin
  if not found or expected_head is distinct from old_head then raise exception 'branch conflict' using errcode='40001'; end if;
  if locked then raise exception 'protected branch' using errcode='42501'; end if;
  if not studio_repo_private.valid_workspace(w) or msg is null or length(btrim(msg)) not between 1 and 120 or msg ~ '[[:cntrl:]]' then raise exception 'invalid snapshot' using errcode='22023'; end if;
- if (select count(*) from studio_repo_private.commits where owner_id=o and repository_id=r)>=32 or (select coalesce(sum(octet_length(workspace::text)),0) from studio_repo_private.commits where owner_id=o and repository_id=r)+octet_length(w::text)>16777216 then raise exception 'history quota' using errcode='54000'; end if;
+ if (select count(*) from studio_repo_private.commits where owner_id=o and repository_id=r)>=32 or (select coalesce(sum(octet_length(workspace::text)),0) from studio_repo_private.commits where owner_id=o and repository_id=r)+octet_length(w::text)>5242880 then raise exception 'history quota' using errcode='54000'; end if;
  digest:=encode(sha256(convert_to(w::text,'UTF8')),'hex');
  if exists(select 1 from studio_repo_private.commits where owner_id=o and repository_id=r and commit_id=old_head and content_sha256=digest and workspace=w) then raise exception 'no change' using errcode='22023'; end if;
+ perform studio_repo_private.reserve_budget(o,octet_length(w::text),false);
  insert into studio_repo_private.commits(owner_id,repository_id,commit_id,parent_id,workspace,content_sha256,message) values(o,r,h,old_head,w,digest,btrim(msg));
  update studio_repo_private.refs f set head=h where f.owner_id=o and f.repository_id=r and f.name=n;
  rev:=studio_repo_private.bump(o,r,'commit');return query select h,rev;
