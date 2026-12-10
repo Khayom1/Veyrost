@@ -56,7 +56,7 @@ export function validateCustomerSnapshot(owner,orders,related){
   if(!Array.isArray(rows))return false;
   const seen=new Set();
   for(const row of rows){
-   if(!row||!ids.has(row.order_id)||(key==="replies"&&row.customer_id!==owner))return false;
+   if(!row||!ids.has(row.order_id))return false;
    if(key==="questionnaires"||key==="releases"){if(seen.has(row.order_id))return false;seen.add(row.order_id)}
   }
  }
@@ -74,10 +74,10 @@ export async function sendCustomerReply(client,{owner,orderId,key,body,current})
   failure=result?.error||Error("reply_unavailable");
  }catch(error){failure=error}
  if(!current())return false;
- const prior=await client.from("order_customer_replies").select("order_id,customer_id,client_key,body").eq("order_id",orderId).eq("customer_id",owner).eq("client_key",key).maybeSingle();
+ const prior=await client.from("order_customer_replies").select("order_id,client_key,body").eq("order_id",orderId).eq("client_key",key).maybeSingle();
  if(!current())return false;
  const r=prior?.data;
- if(prior?.error||!r||r.order_id!==orderId||r.customer_id!==owner||r.client_key!==key||r.body!==body)throw failure;
+ if(prior?.error||!r||r.order_id!==orderId||r.client_key!==key||r.body!==body)throw failure;
  return true;
 }
 export function validateReleaseDecision({orderId,version,decision,feedback,publicConsent},orders,releases){
