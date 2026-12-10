@@ -23,3 +23,15 @@ export function localizeSearchPath(path, language){
   return Object.hasOwn(localized,path) && Object.hasOwn(localized[path],locale)?localized[path][locale]:path;
 }
 export const themeValue = value => ["light","dark","system"].includes(value)?value:"dark";
+
+// Only the exact first-party Studio origin is allowed outside portal-relative routes.
+export function searchDestination(path, language, base){
+ if(path==="https://studio.veyrost.com/")return path;
+ const local=localizeSearchPath(path,language);
+ return local?new URL(local,base).href:null;
+}
+export function searchTitle(record,language){
+ const pieces=String(record.title??"").split(" · ");
+ const i=language==="ru"?1:["tg","tj"].includes(language)?2:0;
+ return pieces.length===3?pieces[i]:String(record.title??"");
+}

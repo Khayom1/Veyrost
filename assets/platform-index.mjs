@@ -5,6 +5,11 @@ export default [
     "keywords": "home company"
   },
   {
+    "path": "https://studio.veyrost.com/",
+    "title": "VEYROST Studio · VEYROST Studio · VEYROST Studio",
+    "keywords": "code editor IDE repository developer local files branch commit pull request issue GitHub Supabase coding программирование редактор код репозиторий файлы барномасозӣ муҳаррир код лоиҳа файл шоха"
+  },
+  {
     "path": "/services",
     "title": "Services · Услуги · Хизматрасониҳо",
     "keywords": "website web app Android Telegram bot script automation design UX UI technical audit сайт приложение бот скрипт автоматизация дизайн аудит сомона барнома бот скрипт тарроҳӣ аудит"
@@ -36,8 +41,8 @@ export default [
   },
   {
     "path": "studio.html",
-    "title": "Workspace · Рабочая среда · Муҳити корӣ",
-    "keywords": "settings layout"
+    "title": "Display settings · Настройки интерфейса · Танзимоти намоиш",
+    "keywords": "settings layout theme display preferences тема оформление танзимот намоиш"
   },
   {
     "path": "research.html",

@@ -1,4 +1,4 @@
-import {search,localizeSearchPath,themeValue} from "./platform-core.mjs";
+import {search,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
 const root=document.documentElement,base=new URL("../",import.meta.url);
 const labels={en:["Search","Pages and commands","Close","No results","Theme","Light","Dark","System","Text size","Reset"],ru:["Поиск","Страницы и команды","Закрыть","Нет результатов","Тема","Светлая","Тёмная","Системная","Размер текста","Сброс"],tg:["Ҷустуҷӯ","Саҳифаҳо ва фармонҳо","Пӯшидан","Натиҷа нест","Мавзӯъ","Равшан","Торик","Системавӣ","Андозаи матн","Аз нав"]};
@@ -17,9 +17,9 @@ function localize(){const c=l();button.setAttribute("aria-label",c[0]);title.tex
 function render(){
   results.replaceChildren();
   for(const record of search(records,q.value)){
-    const path=localizeSearchPath(record.path,root.lang);
+    const path=searchDestination(record.path,root.lang,base);
     if(!path)continue;
-    const a=el("a",record.title);a.href=new URL(path,base).href;results.append(a);
+    const a=el("a",searchTitle(record,root.lang));a.href=path;results.append(a);
   }
   if(!results.querySelector("a"))results.append(el("p",l()[3]));
 }
@@ -42,3 +42,21 @@ results.addEventListener("keydown",e=>{
   else if(e.key==="ArrowUp"){e.preventDefault();(index?links[index-1]:q).focus()}
   else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus()}
 });document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();open()}});theme.addEventListener("change",()=>{preference=themeValue(theme.value);write("theme",preference);apply()});size.addEventListener("change",()=>{write("text",size.value);apply()});reset.addEventListener("click",()=>{preference="dark";write("theme",preference);write("text","normal");apply();localize()});window.addEventListener("veyrost:languagechange",()=>{localize();if(dialog.open)render()});localize();
+
+// Home search uses the same ranked, local-only public index as the global dialog.
+const homeQuery=document.querySelector("#vp-home-query"),homeResults=document.querySelector("#vp-home-results"),homeStatus=document.querySelector("#vp-home-status");
+if(homeQuery&&homeResults&&homeStatus){
+ const homeCopy={en:{placeholder:"Search VEYROST",count:n=>n+" results",none:"No matching results"},ru:{placeholder:"Поиск по VEYROST",count:n=>"Результатов: "+n,none:"Ничего не найдено"},tg:{placeholder:"Ҷустуҷӯ дар VEYROST",count:n=>"Натиҷаҳо: "+n,none:"Натиҷае ёфт нашуд"}};
+ const hc=()=>homeCopy[root.lang==="tj"?"tg":root.lang]||homeCopy.en;
+ const renderHome=()=>{
+  const c=hc(),value=homeQuery.value.trim().slice(0,160);homeQuery.placeholder=c.placeholder;
+  homeResults.replaceChildren();homeResults.hidden=!value;homeStatus.textContent="";if(!value)return;
+  const matches=search(records,value).slice(0,12);
+  for(const record of matches){const url=searchDestination(record.path,root.lang,base);if(!url)continue;const a=el("a",searchTitle(record,root.lang));a.href=url;homeResults.append(a);}
+  const count=homeResults.children.length;homeStatus.textContent=count?c.count(count):c.none;
+ };
+ homeQuery.disabled=false;homeQuery.addEventListener("input",renderHome);
+ homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){homeQuery.value="";renderHome();}else if(e.key==="ArrowDown"&&first){e.preventDefault();first.focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
+ homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();homeQuery.value="";renderHome();}});
+ window.addEventListener("veyrost:languagechange",renderHome);renderHome();
+}
