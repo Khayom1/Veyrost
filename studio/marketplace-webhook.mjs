@@ -23,5 +23,5 @@ export async function marketplaceWebhook(req,env){
  const action=data?.action,purchase=data?.marketplace_purchase,account=purchase?.account?.id,plan=purchase?.plan?.id;
  if(!["purchased","cancelled","changed","pending_change","pending_change_cancelled"].includes(action)||!Number.isSafeInteger(account)||account<1||!Number.isSafeInteger(plan)||plan<1)return json(422,{ok:false});
  // Store minimal event metadata only. Never treat a webhook as authentication or grant repo access.
- try{await env.STUDIO_MARKETPLACE_DB.prepare("INSERT OR IGNORE INTO studio_marketplace_events (delivery_id, action, account_id, plan_id, received_at) VALUES (?, ?, ?, ?, ?)").bind(delivery,action,String(account),String(plan),new Date().toISOString()).run();return json(200,{ok:true})}catch{return json(503,{ok:false})}
+ try{await env.STUDIO_MARKETPLACE_DB.prepare("INSERT OR IGNORE INTO studio_marketplace_events (delivery_id, action, account_id, plan_id, received_at) VALUES (?, ?, ?, ?, ?)").bind(delivery.toLowerCase(),action,String(account),String(plan),new Date().toISOString()).run();return json(200,{ok:true})}catch{return json(503,{ok:false})}
 }
