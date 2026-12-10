@@ -7,7 +7,7 @@ import {classifyAssurance,accountSecuritySnapshot,safeNextPath,getPendingDestina
 const user={id:"synthetic-A",email:"a@example.invalid",email_confirmed_at:"2026-12-01",user_metadata:{full_name:"Fixture A",secret:"excluded"},created_at:"2026-12-01"};
 function exportClient(overrides={}){
  const calls=[];
- const base={orders:[{id:"o1",customer_id:user.id,project_title:"First",unexpected:"excluded"},{id:"o2",customer_id:user.id,project_title:"Second"}],order_events:[{id:"e1",order_id:"o1",message:"fixture"}],order_customer_replies:[{id:"r1",order_id:"o1",customer_id:user.id,body:"fixture reply"}],order_questionnaires:[{order_id:"o2",questions:[]}],order_project_releases:[{order_id:"o1",version:1,stage:"preview"}]};
+ const base={orders:[{id:"o1",customer_id:user.id,project_title:"First",unexpected:"excluded"},{id:"o2",customer_id:user.id,project_title:"Second"}],order_events:[{order_id:"o1",message:"fixture",created_at:"2026-12-01"}],order_customer_replies:[{client_key:"r1",order_id:"o1",body:"fixture reply"}],order_questionnaires:[{order_id:"o2",questions:[]}],order_project_releases:[{order_id:"o1",version:1,stage:"preview"}]};
  const tables={...base,...overrides.tables};
  let reads=0;
  const client={auth:{getUser:async()=>({data:{user:overrides.users?.[reads++]??user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal2"}})}},from(table){
@@ -28,7 +28,7 @@ test("export includes the bounded authorized subset with deterministic paginatio
  const {client,calls}=exportClient();
  const out=JSON.parse(await collectAccountExport(client,{expectedOwner:user.id,pageSize:1,now:()=>new Date("2026-12-10T00:00:00Z")}));
  assert.equal(out.orders.length,2);assert.equal(out.events.length,1);assert.equal(out.replies.length,1);assert.equal(out.questionnaires.length,1);assert.equal(out.releases.length,1);
- assert.equal(out.orders[0].unexpected,undefined);assert.equal(out.profile.secret,undefined);assert.equal(out.events[0].id,undefined);
+ assert.equal(out.orders[0].unexpected,undefined);assert.equal(out.profile.secret,undefined);assert.equal(out.events[0].id,undefined);assert.equal(out.replies[0].client_key,undefined);
  assert.match(out.scope,/not a full data archive/);assert.ok(calls.some(c=>c.table==="orders"&&c.from===1));
  assert.ok(calls.filter(c=>["order_questionnaires","order_project_releases"].includes(c.table)).every(c=>c.order==="order_id"));
 });
@@ -36,7 +36,7 @@ test("export fails closed on unexpected owner, cross-customer records, duplicate
  const denied=[
   [exportClient().client,{expectedOwner:"B"}],
   [exportClient({tables:{orders:[{id:"bad",customer_id:"B"}]},ignoreFilter:true}).client,{}],
-  [exportClient({tables:{order_customer_replies:[{id:"wrong",order_id:"o1",customer_id:"B",body:"private"}]}}).client,{}],
+  [exportClient({tables:{order_customer_replies:[{client_key:"wrong",order_id:"foreign",body:"private"}]},ignoreFilter:true}).client,{}],
   [exportClient({tables:{orders:[{id:"o1",customer_id:user.id},{id:"o1",customer_id:user.id}]}}).client,{}],
   [exportClient({users:[user,{...user,id:"B"}]}).client,{}],
   [exportClient({count:10}).client,{maxRows:2}],
@@ -68,7 +68,7 @@ test("order snapshot rejects foreign ownership and cross-order associations",()=
  assert.equal(validateCustomerSnapshot(user.id,[{...order,customer_id:"B"}],empty),false);
  assert.equal(validateCustomerSnapshot(user.id,[order,order],empty),false);
  for(const key of Object.keys(empty))assert.equal(validateCustomerSnapshot(user.id,[order],{...empty,[key]:[{order_id:"different"}]}),false);
- assert.equal(validateCustomerSnapshot(user.id,[order],{...empty,replies:[{order_id:order.id,customer_id:"B"}]}),false);
+ assert.equal(validateCustomerSnapshot(user.id,[order],{...empty,replies:[{order_id:order.id,body:"RLS-authorized fixture"}]}),true);
  assert.equal(validateCustomerSnapshot(user.id,[order],{...empty,releases:[{order_id:order.id},{order_id:order.id}]}),false);
 });
 test("release decision requires current preview version and explicit consent",()=>{
@@ -89,9 +89,9 @@ test("reply retry resolves only the exact prior body and current owner, includin
  const exact={order_id:data.orderId,customer_id:data.owner,client_key:data.key,body:data.body};
  for(const throwInsert of [false,true]){
   const {client,calls}=replyClient({prior:exact,throwInsert});
-  assert.equal(await sendCustomerReply(client,data),true);assert.ok(calls.some(c=>c[0]==="customer_id"&&c[1]===data.owner));
+  assert.equal(await sendCustomerReply(client,data),true);assert.ok(calls.some(c=>c[0]==="client_key"&&c[1]===data.key));
  }
- for(const prior of [null,{...exact,body:"Different"},{...exact,customer_id:"B"},{...exact,order_id:"o2"}])await assert.rejects(sendCustomerReply(replyClient({prior}).client,data));
+ for(const prior of [null,{...exact,body:"Different"},{...exact,client_key:"different"},{...exact,order_id:"o2"}])await assert.rejects(sendCustomerReply(replyClient({prior}).client,data));
  const gate=createCustomerSessionGate();gate.changeOwner(user.id);const token=gate.snapshot();
  const {client,calls}=replyClient({prior:exact,onInsert:()=>{gate.changeOwner("B");gate.changeOwner(user.id)}});
  assert.equal(await sendCustomerReply(client,{...data,current:()=>gate.current(token)}),false);assert.equal(calls.length,1);
