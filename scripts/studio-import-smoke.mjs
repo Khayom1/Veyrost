@@ -157,6 +157,7 @@ try{
   assert.deepEqual(errors,[]);
   await page.locator('.workspace-tabs [data-jump=integrations]').click();
   await page.locator('#integration-filter').fill('github');
+  await page.locator('#public-git-status').waitFor({state:'attached'});assert.equal(await page.locator('#integration-connect').isVisible(),false);
   assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
   await page.locator('#integration-filter').fill('no-such-service');
   assert.equal(await page.locator('#integration-empty').isVisible(),true);
@@ -166,6 +167,9 @@ try{
   await page.locator('#integration-category').selectOption('ai');
   assert.equal(await page.locator('#integration-catalog article:visible').count(),1);
   assert.equal(await page.locator('#integration-catalog article:visible h2').textContent(),'AI / MCP');
+  const reportDownload=page.waitForEvent('download');await page.locator('#ai-review-export').click();const reportFile=await reportDownload;assert.equal(reportFile.suggestedFilename(),'veyrost-review.md');assert.match(await readFile(await reportFile.path(),'utf8'),/No source code/);
+  await page.locator('#integration-category').selectOption('hosting');await page.locator('#static-check').click();assert.equal(await page.locator('#static-export').isDisabled(),true);
+  await page.locator('#integration-category').selectOption('ai');
   await page.locator('#integration-filter').fill('github');assert.equal(await page.locator('#integration-empty').isVisible(),true);
   await page.locator('#integration-category').selectOption('all');await page.locator('#integration-filter').fill('data storage');
   assert.equal(await page.locator('#integration-catalog article:visible').count(),1);

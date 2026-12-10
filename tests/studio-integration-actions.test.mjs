@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../studio/ide-worker.mjs';
+const origin='https://studio.veyrost.com';
+const js=await(await worker.fetch(new Request(origin+'/studio.js'),{})).text();
+const html=await(await worker.fetch(new Request(origin),{})).text();
+const s=js.slice(js.indexOf('function staticPackageCheck('),js.indexOf('$("ai-review-export").onclick'));
+const {staticPackageCheck,makeReviewReport}=new Function('validate','importPath','credentialFindings','byteSize','cloudProjectFits',s+';return {staticPackageCheck,makeReviewReport}')(w=>w?.files?w:null,p=>!p.includes('.git'),files=>files.some(f=>f.source==='fixture-private')?['fixture']:[],s=>new TextEncoder().encode(s).length,()=>true);
+test('static packaging requires a root entry and rejects reserved paths and credential findings',()=>{assert.equal(staticPackageCheck({files:[{path:'src/index.html',source:'hello'}]}).error,'staticMissing');assert.equal(staticPackageCheck({files:[{path:'index.html',source:'fixture-private'}]}).error,'staticUnsafe');assert.equal(staticPackageCheck({files:[{path:'index.html',source:'hello'},{path:'.git/config',source:''}]}).error,'staticUnsafe');assert.ok(staticPackageCheck({files:[{path:'index.html',source:'hello'}]}).workspace)});
+test('manual AI review report has aggregate findings, never names or source',()=>{const report=makeReviewReport({name:'private-name',files:[{path:'private-file.json',source:'fixture-private'}]});assert.match(report,/Invalid JSON files: 1/);assert.match(report,/Credential preflight flags: 1/);for(const value of ['private-name','private-file.json','fixture-private'])assert.ok(!report.includes(value))});
+test('provider statuses are independent and real actions are wired',()=>{for(const id of ['public-git-status','external-db-status','git-import-mode','git-cancel','ai-review-export','static-check','static-export'])assert.ok(html.includes('id="'+id+'"'));assert.match(js,/readProviderStatus\("\/github\/api\/status"\)/);assert.match(js,/readProviderStatus\("\/supabase\/api\/status"\)/);assert.match(js,/planProjectImport\(state,added,mode,repo\.split/);assert.match(js,/gitController\?\.abort\(\)/);assert.match(js,/staticCheckedVersion!==editVersion\|\|staticCheckedEpoch!==authEpoch/)});
