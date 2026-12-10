@@ -44,3 +44,11 @@ test('full export rejects missing parents, cycles, dangling snapshots, conflicti
  assert.equal(cloudGitRepositoryExport(graph,refs,[{name:'v1',commit_id:'bad'}]),null);
  assert.equal(cloudGitRepositoryExport(graph,refs.filter(x=>x.name!=='main'),tags),null);
 });
+
+test('single-chain and full-graph Git exports share portable path rejection',()=>{
+ for(const path of ['.git./config','CON.txt','git~1/x','trailing.']){
+  const bad=[{...rows[0],workspace:{files:[{path,source:'fixture'}]}},rows[1]];
+  assert.equal(cloudGitExport(bad,head),null);
+  assert.equal(cloudGitRepositoryExport(bad,[{name:'main',head}],[]),null);
+ }
+});

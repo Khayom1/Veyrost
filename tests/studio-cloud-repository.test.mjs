@@ -6,7 +6,7 @@ const now=1800000000000,ownerId='11111111-1111-4111-8111-111111111111',sessionId
 const identity={ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+600000,mfaAt:now-1000};
 const workspace={name:'Fixture',files:[{path:'a.txt',source:'hello'}],active:'a.txt'};
 const login='studio_repo_runtime_fixture',role={active_role:'studio_repo_runtime',login,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,rolinherit:false,owner_member:false};
-function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[],exportRows=[],graphRows=[],graphRefs=[],graphTags=[],graphRevision=2,ancestryRows=[]}={}){
+function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[],exportRows=[],graphRows=[],graphRefs=[],graphTags=[],graphRevision=2,ancestryRows=[],commitMetadata=[]}={}){
  const calls=[],releases=[];let checked=0;
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
@@ -19,6 +19,7 @@ function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[
   if(sql.includes('fork_snapshot(')||sql.includes('restore_snapshot('))return {rows:[{repository_id:repositoryId,head,revision:'2'}]};
   if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
   if(sql.includes('select repository_id,revision from'))return {rows:graphRevision===null?[]:[{repository_id:repositoryId,revision:String(graphRevision)}]};
+  if(sql.includes('select commit_id,parent_id,content_sha256,message,created_at from studio_repo_private.commits'))return {rows:commitMetadata};
   if(sql.includes('select commit_id,parent_id from studio_repo_private.commits'))return {rows:ancestryRows};
   if(sql.includes('select commit_id,parent_id,workspace,message from studio_repo_private.commits'))return {rows:graphRows};
   if(sql.includes('select name,head from studio_repo_private.refs'))return {rows:graphRefs};
@@ -301,4 +302,20 @@ test('resolved three-way preview validates the resulting workspace and never wri
  const f=fixture(options),out=await f.store.execute({...identity,mfaAt:now-300001},action);assert.equal(out.ok,true);assert.deepEqual(out.workspace,make('Resolved'));assert.equal(f.calls.some(x=>x.sql.includes('append_commit(')),false);
  const missing=fixture(options);assert.equal((await missing.store.execute(identity,{...action,choices:[]})).code,'CONFLICT');
  const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,200);
+});
+
+test('commit history pages are immutable owner-scoped and branch comparison reports exact pins',async()=>{
+ const third='66666666-6666-4666-8666-666666666666',row=(id,parent)=>({commit_id:id,parent_id:parent,content_sha256:'a'.repeat(64),message:'Fixture',created_at:'2026-01-01T00:00:00Z'});
+ const metadata=[row(third,second),row(head,null),row(second,head)];
+ const action={action:'commit_history',repositoryId,commitId:third,offset:0,limit:2},compare={action:'branch_relation',repositoryId,sourceCommit:third,targetCommit:head};
+ for(const a of [action,compare]){assert.equal(validCloudAction(a),true);assert.equal(validCloudAction({...a,ownerId}),false)}
+ for(const a of [{...action,offset:-1},{...action,limit:21},{...action,offset:1.5}])assert.equal(validCloudAction(a),false);
+ const f=fixture({commitMetadata:metadata,ancestryRows:metadata});
+ const out=await f.store.execute({...identity,mfaAt:now-300001},action);assert.equal(out.ok,true);assert.equal(out.total,3);assert.equal(out.nextOffset,2);assert.deepEqual(out.commits.map(c=>c.commitId),[third,second]);assert.equal('workspace' in out.commits[0],false);
+ const last=await f.store.execute(identity,{...action,offset:2});assert.deepEqual(last.commits.map(c=>c.commitId),[head]);assert.equal(last.nextOffset,null);
+ const relation=await f.store.execute(identity,compare);assert.equal(relation.ok,true);assert.equal(relation.ahead,2);assert.equal(relation.behind,0);assert.equal(relation.baseCommit,head);
+ for(const call of f.calls.filter(x=>x.sql.includes('from studio_repo_private.commits')))assert.deepEqual(call.args,[ownerId,repositoryId]);
+ const broken=fixture({commitMetadata:metadata.slice(0,2)});assert.equal((await broken.store.execute(identity,action)).code,'SOURCE_UNAVAILABLE');
+ const bad=fixture({commitMetadata:[{...metadata[0],content_sha256:'bad'},...metadata.slice(1)]});assert.equal((await bad.store.execute(identity,action)).code,'SOURCE_UNAVAILABLE');
+ const revoked=fixture({live:false});assert.equal((await revoked.store.execute(identity,compare)).code,'ACCESS_DENIED');
 });

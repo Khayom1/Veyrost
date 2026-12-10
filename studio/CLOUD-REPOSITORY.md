@@ -63,3 +63,7 @@ The read-only `three_way` action accepts repositoryId, sourceCommit and targetCo
 
 ## Candidate: tag-pinned source package and conflict-resolution preview
 `release_package` reads an exact owner/repository/tag/commit join and returns a deterministic bounded ZIP STORE source archive, CRC-32 and SHA-256 manifest (archive plus files), with no publishing, signing, assets hosting or server execution. `resolve_preview` computes the same immutable merge base as three_way, requires an exact explicit choice for every conflicting path (source, target, delete, custom) and a name choice only when needed, preserves independent changes, rejects cross-path collisions and revalidates the proposed workspace including credential checks. It never commits or merges. Both are owner-scoped read actions; no new SQL grants or route. Python ZIP interoperability and JS/store regressions included; full CI pending.
+
+
+## Candidate: pinned commit history and branch relation
+`commit_history` follows immutable owner-scoped ancestry rather than wall-clock sort order, validates metadata, returns bounded 1–20 row pages and explicit next offset. `branch_relation` derives the unique common ancestor and exact ahead/behind counts (including identical pins); incomplete/cyclic ancestry fails closed. Both are read-only and independent of mutable branch names. Single-chain Git export now shares the existing full-graph portable-path rejection. No new permissions or live API. Focused JS and store regressions included.

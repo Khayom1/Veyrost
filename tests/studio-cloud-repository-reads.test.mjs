@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile,cloudReleaseZip,cloudReleasePackage,cloudResolvePreview} from '../studio/cloud-repository-reads.mjs';
+import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile,cloudReleaseZip,cloudReleasePackage,cloudResolvePreview,cloudCommitHistory,cloudBranchRelation} from '../studio/cloud-repository-reads.mjs';
 const w=(...files)=>({files:files.map(([path,source])=>({path,source}))});
 test('tree deduplicates directories, sorts paths and exposes only UTF-8 size metadata',()=>{
  assert.deepEqual(cloudTree(w(['z.txt','é'],['src/lib/b.js','xyz'],['src/a.js',''])),[
@@ -106,4 +106,16 @@ test('resolution preview requires exact explicit conflicts, preserves independen
  assert.equal(source.files[0].source,'left');assert.equal(target.files[0].source,'right');
  const clean={name:'Base',active:null,...w()},one={name:'Base',active:'A',...w(['A','x'])},two={name:'Base',active:'a/b',...w(['a/b','y'])};
  assert.equal(cloudResolvePreview(clean,one,two,[],null).code,'CONFLICT');
+});
+
+test('commit ancestry order is independent of input order, and branch relation counts exact divergence',()=>{
+ const rows=[{commit_id:'c',parent_id:'a'},{commit_id:'r',parent_id:null},{commit_id:'b',parent_id:'a'},{commit_id:'a',parent_id:'r'},{commit_id:'d',parent_id:'b'}];
+ assert.deepEqual(cloudCommitHistory(rows,'d').map(x=>x.commit_id),['d','b','a','r']);
+ assert.deepEqual(cloudBranchRelation(rows,'d','c'),{baseCommit:'a',ahead:2,behind:1,relation:'diverged'});
+ assert.deepEqual(cloudBranchRelation(rows,'d','a'),{baseCommit:'a',ahead:2,behind:0,relation:'ahead'});
+ assert.deepEqual(cloudBranchRelation(rows,'a','d'),{baseCommit:'a',ahead:0,behind:2,relation:'behind'});
+ assert.deepEqual(cloudBranchRelation(rows,'d','d'),{baseCommit:'d',ahead:0,behind:0,relation:'identical'});
+ assert.equal(cloudCommitHistory(rows.filter(x=>x.commit_id!=='a'),'d'),null);
+ assert.equal(cloudCommitHistory([{commit_id:'x',parent_id:'y'},{commit_id:'y',parent_id:'x'}],'x'),null);
+ assert.equal(cloudBranchRelation([{commit_id:'x',parent_id:null},{commit_id:'y',parent_id:null}],'x','y'),null);
 });

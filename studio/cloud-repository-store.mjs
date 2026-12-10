@@ -1,5 +1,5 @@
 import {credentialFindings} from './credential-preflight.mjs';
-import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile,cloudReleasePackage,cloudResolvePreview} from './cloud-repository-reads.mjs';
+import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile,cloudReleasePackage,cloudResolvePreview,cloudCommitHistory,cloudBranchRelation} from './cloud-repository-reads.mjs';
 import {cloudGitExport,cloudGitRepositoryExport} from './cloud-repository-git-export.mjs';
 
 // Candidate only. No runtime role, pool, routes or provider session verifier is configured here.
@@ -10,7 +10,7 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
 const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
 const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview']);
+const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview','commit_history','branch_relation']);
 export const readCloudAction=action=>reads.has(action);
 const fail=code=>({ok:false,code});
 export function validCloudWorkspace(w){
@@ -30,6 +30,8 @@ export function validCloudAction(a){
   case 'get':return exact(a,['action','repositoryId'])&&id();
   case 'export_repository':return exact(a,['action','repositoryId','expectedRevision'])&&version();
   case 'snapshot':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
+  case 'commit_history':return exact(a,['action','repositoryId','commitId','offset','limit'])&&id()&&uuid(a.commitId)&&Number.isInteger(a.offset)&&a.offset>=0&&a.offset<=32&&Number.isInteger(a.limit)&&a.limit>=1&&a.limit<=20;
+  case 'branch_relation':return exact(a,['action','repositoryId','sourceCommit','targetCommit'])&&id()&&uuid(a.sourceCommit)&&uuid(a.targetCommit);
   case 'release_package':return exact(a,['action','repositoryId','name','commitId'])&&id()&&ref(a.name)&&uuid(a.commitId);
   case 'resolve_preview':return exact(a,['action','repositoryId','sourceCommit','targetCommit','choices','nameChoice'])&&id()&&uuid(a.sourceCommit)&&uuid(a.targetCommit)&&a.sourceCommit!==a.targetCommit&&[null,'source','target'].includes(a.nameChoice)&&Array.isArray(a.choices)&&a.choices.length<=90&&a.choices.every(x=>x&&path(x.path)&&(['source','target','delete'].includes(x.choice)?exact(x,['path','choice']):x.choice==='custom'&&exact(x,['path','choice','text'])&&typeof x.text==='string'&&x.text.isWellFormed()&&!x.text.includes('\0')&&bytes(x.text)<=65536))&&new Set(a.choices.map(x=>x.path)).size===a.choices.length;
   case 'three_way':return exact(a,['action','repositoryId','sourceCommit','targetCommit'])&&id()&&uuid(a.sourceCommit)&&uuid(a.targetCommit)&&a.sourceCommit!==a.targetCommit;
@@ -164,6 +166,23 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const changes=cloudFileHistory(rows,a.commitId);
      if(changes===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:a.commitId,path:a.path,changes};break
+    }
+    case 'commit_history':{
+     const {rows}=await q('select commit_id,parent_id,content_sha256,message,created_at from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
+     if(!rows.some(x=>x.commit_id===a.commitId)){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(rows.some(x=>!uuid(x.commit_id)||(x.parent_id!==null&&!uuid(x.parent_id))||typeof x.content_sha256!=='string'||!/^[a-f0-9]{64}$/.test(x.content_sha256)||!text(x.message,120)||!Number.isFinite(Date.parse(x.created_at)))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const history=cloudCommitHistory(rows,a.commitId);
+     if(!history){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const commits=history.slice(a.offset,a.offset+a.limit).map(x=>({commitId:x.commit_id,parentId:x.parent_id,contentSha256:x.content_sha256,message:x.message,createdAt:x.created_at}));
+     out={repositoryId:r,commitId:a.commitId,total:history.length,commits,nextOffset:a.offset+a.limit<history.length?a.offset+a.limit:null};break
+    }
+    case 'branch_relation':{
+     const {rows}=await q('select commit_id,parent_id from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
+     if(!rows.some(x=>x.commit_id===a.sourceCommit)||!rows.some(x=>x.commit_id===a.targetCommit)){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(rows.some(x=>!uuid(x.commit_id)||(x.parent_id!==null&&!uuid(x.parent_id)))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const relation=cloudBranchRelation(rows,a.sourceCommit,a.targetCommit);
+     if(!relation){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     out={repositoryId:r,sourceCommit:a.sourceCommit,targetCommit:a.targetCommit,...relation};break
     }
     case 'release_package':{
      const row=(await q('select t.commit_id,c.workspace from studio_repo_private.tags t join studio_repo_private.commits c on c.owner_id=t.owner_id and c.repository_id=t.repository_id and c.commit_id=t.commit_id where t.owner_id=$1 and t.repository_id=$2 and t.name=$3 and t.commit_id=$4',[owner,r,a.name,a.commitId])).rows[0];

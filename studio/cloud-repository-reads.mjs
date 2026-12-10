@@ -187,3 +187,26 @@ export function cloudResolvePreview(base,source,target,choices,nameChoice){
  const active=files.some(f=>f.path===target.active)?target.active:files[0]?.path??null;
  return {ok:true,workspace:{name,files,active}};
 }
+
+// Pinned commit history independent of timestamp ordering and the current ref.
+// Every path to root must be complete; never silently omit a missing parent.
+export function cloudCommitHistory(rows,head){
+ if(!Array.isArray(rows)||rows.length<1||rows.length>32)return null;
+ const map=new Map();
+ for(const row of rows){if(typeof row?.commit_id!=='string'||map.has(row.commit_id)||!(row.parent_id===null||typeof row.parent_id==='string'))return null;map.set(row.commit_id,row)}
+ const order=[],seen=new Set();let id=head;
+ while(id!==null){
+  if(seen.has(id)||!map.has(id))return null;
+  seen.add(id);const row=map.get(id);order.push(row);id=row.parent_id;
+ }
+ return order.length?order:null;
+}
+export function cloudBranchRelation(rows,sourceId,targetId){
+ const source=cloudCommitHistory(rows,sourceId),target=cloudCommitHistory(rows,targetId);
+ if(!source||!target||source.at(-1).commit_id!==target.at(-1).commit_id)return null;
+ const ids=new Set(target.map(c=>c.commit_id));
+ const base=source.find(c=>ids.has(c.commit_id))?.commit_id;
+ if(!base)return null;
+ const ahead=source.findIndex(c=>c.commit_id===base),behind=target.findIndex(c=>c.commit_id===base);
+ return {baseCommit:base,ahead,behind,relation:ahead===0&&behind===0?'identical':behind===0?'ahead':ahead===0?'behind':'diverged'};
+}
