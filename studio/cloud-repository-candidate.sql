@@ -112,9 +112,16 @@ create table studio_repo_private.pulls(
  check(source_ref<>target_ref and source_head<>target_head)
 );
 create unique index studio_repo_open_pair on studio_repo_private.pulls(owner_id,repository_id,source_ref,target_ref) where state='open';
+create table studio_repo_private.tags(
+ owner_id uuid not null, repository_id uuid not null,
+ name text not null check(studio_repo_private.valid_ref(name)),
+ commit_id uuid not null, created_at timestamptz not null default clock_timestamp(),
+ primary key(owner_id,repository_id,name),
+ foreign key(owner_id,repository_id,commit_id) references studio_repo_private.commits
+);
 create table studio_repo_private.audit(
  owner_id uuid not null, repository_id uuid not null, revision bigint not null check(revision>0),
- event text not null check(event in ('create','branch','commit','pull','merge','close')),
+ event text not null check(event in ('create','branch','commit','pull','merge','close','tag','rename')),
  occurred_at timestamptz not null default clock_timestamp(),
  primary key(owner_id,repository_id,revision),
  foreign key(owner_id,repository_id) references studio_repo_private.repositories on delete cascade
@@ -122,7 +129,7 @@ create table studio_repo_private.audit(
 do $$
 declare n text;
 begin
- foreach n in array array['repositories','commits','refs','pulls','audit'] loop
+ foreach n in array array['repositories','commits','refs','pulls','tags','audit'] loop
   execute format('alter table studio_repo_private.%I owner to studio_repo_owner',n);
   execute format('alter table studio_repo_private.%I enable row level security',n);
   execute format('alter table studio_repo_private.%I force row level security',n);
@@ -228,6 +235,44 @@ begin
  update studio_repo_private.pulls set state=case when approve then 'merged' else 'closed' end where owner_id=o and repository_id=r and pull_id=pid;
  return studio_repo_private.bump(o,r,case when approve then 'merge' else 'close' end);
 end $$;
+-- Non-destructive lifecycle operations on the same revision and tenant boundary.
+create function studio_repo_private.create_tag(r uuid,expected bigint,n text,pin uuid) returns bigint
+language plpgsql security definer set search_path='' as $
+declare o uuid:=studio_repo_private.lock_repo(r,expected);
+begin
+ if not studio_repo_private.valid_ref(n) or not exists(select 1 from studio_repo_private.commits where owner_id=o and repository_id=r and commit_id=pin) then raise exception 'invalid tag' using errcode='22023'; end if;
+ if (select count(*) from studio_repo_private.tags where owner_id=o and repository_id=r)>=64 then raise exception 'tag quota' using errcode='54000'; end if;
+ if exists(select 1 from studio_repo_private.tags where owner_id=o and repository_id=r and (name=n or starts_with(name,n||'/') or starts_with(n,name||'/'))) then raise exception 'tag conflict' using errcode='23505'; end if;
+ insert into studio_repo_private.tags(owner_id,repository_id,name,commit_id) values(o,r,n,pin);
+ return studio_repo_private.bump(o,r,'tag');
+end $;
+create function studio_repo_private.rename_repository(r uuid,expected bigint,n text) returns bigint
+language plpgsql security definer set search_path='' as $
+declare o uuid:=studio_repo_private.lock_repo(r,expected);
+begin
+ if n is null or length(btrim(n)) not between 1 and 60 or n ~ '[[:cntrl:]]' then raise exception 'invalid name' using errcode='22023'; end if;
+ update studio_repo_private.repositories set name=btrim(n) where owner_id=o and repository_id=r and name<>btrim(n);
+ if not found then raise exception 'no change' using errcode='22023'; end if;
+ return studio_repo_private.bump(o,r,'rename');
+end $;
+create function studio_repo_private.fork_snapshot(r uuid,pin uuid,n text) returns table(repository_id uuid,head uuid,revision bigint)
+language plpgsql security definer set search_path='' as $
+declare o uuid:=studio_repo_private.bound_owner(); w jsonb;
+begin
+ if o is null then raise exception 'repository unavailable' using errcode='42501'; end if;
+ select workspace into w from studio_repo_private.commits c where c.owner_id=o and c.repository_id=r and c.commit_id=pin;
+ if not found then raise exception 'repository unavailable' using errcode='42501'; end if;
+ if n is null or length(btrim(n)) not between 1 and 60 or n ~ '[[:cntrl:]]' then raise exception 'invalid name' using errcode='22023'; end if;
+ return query select x.repository_id,x.head,x.revision from studio_repo_private.create_repository(n,w) x;
+end $;
+create function studio_repo_private.restore_snapshot(r uuid,expected bigint,n text,expected_head uuid,pin uuid,msg text) returns table(head uuid,revision bigint)
+language plpgsql security definer set search_path='' as $
+declare o uuid:=studio_repo_private.lock_repo(r,expected); w jsonb;
+begin
+ select workspace into w from studio_repo_private.commits c where c.owner_id=o and c.repository_id=r and c.commit_id=pin;
+ if not found then raise exception 'invalid snapshot' using errcode='22023'; end if;
+ return query select x.head,x.revision from studio_repo_private.append_commit(r,expected,n,expected_head,w,msg) x;
+end $;
 -- Explicit ownership and permissions, including helper functions.
 do $$
 declare f record;
@@ -235,7 +280,7 @@ begin
  for f in select p.oid::regprocedure as sig,p.proname from pg_proc p join pg_namespace n on p.pronamespace=n.oid where n.nspname='studio_repo_private' loop
   execute format('alter function %s owner to studio_repo_owner',f.sig);
   execute format('revoke all on function %s from public,anon,authenticated,studio_repo_runtime',f.sig);
-  if f.proname in ('bound_owner','create_repository','create_branch','append_commit','open_pull','decide_pull') then execute format('grant execute on function %s to studio_repo_runtime',f.sig); end if;
+  if f.proname in ('bound_owner','create_repository','create_branch','append_commit','open_pull','decide_pull','create_tag','rename_repository','fork_snapshot','restore_snapshot') then execute format('grant execute on function %s to studio_repo_runtime',f.sig); end if;
  end loop;
 end $$;
 commit;
