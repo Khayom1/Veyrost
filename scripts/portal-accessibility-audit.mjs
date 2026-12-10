@@ -30,7 +30,7 @@ const env={ASSETS:{async fetch(request){
 }}};
 const server=createServer(async(req,res)=>{
  try{
-  const result=await worker.fetch(new Request("http://"+req.headers.host+req.url),env);
+  const result=await worker.fetch(new Request("http://"+req.headers.host+req.url,{method:req.method}),env);
   res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
  }catch{res.writeHead(500);res.end("Fixture error");}
 });
