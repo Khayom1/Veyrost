@@ -2,6 +2,7 @@ import {createPinnedTokenVerifier} from "./mcp-token-verifier.mjs";
 import {createGrantBroker} from "./mcp-grant-broker.mjs";
 import {createReviewService} from "./mcp-review-service.mjs";
 import {createStudioMcp} from "./mcp-connector.mjs";
+import {protectMcpHttp} from "./mcp-rate-limit.mjs";
 
 const ORIGIN="https://studio.veyrost.com";
 const REVIEW="/api/mcp-review",DECIDE="/api/mcp-review/decision";
@@ -34,14 +35,18 @@ export function createOwnerReviewHttp(service){
 // The caller must supply independently verified, production-grade persistence,
 // owner-session verification, and issuer configuration. No fallback to memory,
 // test keys, permissive tokens, or an unauthenticated project reader.
-export async function createStudioMcpRuntime({enabled=false,allowProposals=false,issuer,clients,publicKeys,grantStore,reviewStore,verifyOwnerSession,allowedOrigins=[],clock=Date.now}={}){
+export async function createStudioMcpRuntime({enabled=false,allowProposals=false,issuer,clients,publicKeys,grantStore,reviewStore,verifyOwnerSession,allowedOrigins=[],clock=Date.now,rateLimit,requestIdentity}={}){
  const disabled=()=>json(503,{ok:false,code:"MCP_SETUP_PENDING"});
  if(enabled!==true)return Object.freeze({mcp:disabled,ownerReview:disabled});
+ if(typeof rateLimit?.consume!=="function"||typeof requestIdentity!=="function")throw Error("Trusted shared MCP admission required");
  if(!grantStore||typeof grantStore.authorizationSnapshot!=="function"||typeof grantStore.readAuthorizedProject!=="function")throw Error("Grant store required");
  const verifyToken=await createPinnedTokenVerifier({issuer,clients,publicKeys,clock});
  let reviewService=null;
  if(allowProposals===true)reviewService=createReviewService({store:reviewStore,issuer,verifyOwnerSession,clock});
  const broker=createGrantBroker({issuer,verifyToken,store:grantStore,reviewService,clock});
  const mcp=createStudioMcp({enabled:true,issuer,broker,allowedOrigins,clock});
- return Object.freeze({mcp,ownerReview:reviewService?createOwnerReviewHttp(reviewService):disabled});
+ return Object.freeze({
+  mcp:protectMcpHttp(mcp,{rateLimit,requestIdentity,routes:["/mcp","/.well-known/oauth-protected-resource/mcp"]}),
+  ownerReview:reviewService?protectMcpHttp(createOwnerReviewHttp(reviewService),{rateLimit,requestIdentity,routes:[REVIEW,DECIDE]}):disabled
+ });
 }

@@ -47,15 +47,18 @@ export function createPostgresRateLimiter({pool,limiterLogin,hmacKey}={}){
  }
  return Object.freeze({consume});
 }
-export function protectMcpHttp(handler,{rateLimit,requestIdentity}={}){
+export function protectMcpHttp(handler,{rateLimit,requestIdentity,routes=["/mcp","/.well-known/oauth-protected-resource/mcp","/api/mcp-review","/api/mcp-review/decision"]}={}){
  if(typeof handler!=="function"||typeof rateLimit?.consume!=="function"||typeof requestIdentity!=="function")throw Error("MCP limiter required");
+ const validRoutes=new Set(["/mcp","/.well-known/oauth-protected-resource/mcp","/api/mcp-review","/api/mcp-review/decision"]);
+ if(!Array.isArray(routes)||!routes.length||routes.some(r=>!validRoutes.has(r)))throw Error("MCP route scope required");
+ const allowed=new Set(routes);
  return async req=>{
-  const denied=(status,code)=>new Response(JSON.stringify({error:code}),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...(status===429?{"Retry-After":"60"}:{})}});
+  const denied=(status,code)=>new Response(JSON.stringify({error:code}),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer",...(status===429?{"Retry-After":"60"}:{})}});
   try{
    const u=new URL(req.url);
-   if(u.origin!=="https://studio.veyrost.com"||!Object.hasOwn(mapping,u.pathname)||!["mcp","discovery","review"].includes(mapping[u.pathname]))return denied(403,"ACCESS_DENIED");
+   if(u.origin!=="https://studio.veyrost.com"||!allowed.has(u.pathname))return denied(403,"ACCESS_DENIED");
    const identity=await requestIdentity(req);
-   if(typeof identity!=="string"||!identity||identity.length>200)return denied(503,"SERVICE_UNAVAILABLE");
+   if(typeof identity!=="string"||!identity||identity.length>200||/[\x00-\x1f\x7f]/.test(identity))return denied(503,"SERVICE_UNAVAILABLE");
    if(await rateLimit.consume({bucket:u.pathname,identity})!==true)return denied(429,"RATE_LIMITED");
   }catch{return denied(503,"SERVICE_UNAVAILABLE")}
   return handler(req);

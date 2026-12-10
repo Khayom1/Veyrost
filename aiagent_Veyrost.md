@@ -1969,3 +1969,7 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Follow-up (2026-12-10 UTC): MCP transport standards checks, owner UI accessibility and responsive design, scoped regression tests. No live routes or database changes. Main checked: `c2927c55575d00973febe4afcb4970a81170ff4f`.
 
 - 0.6 candidate implementation `19e64d242a16a0aee08e1f3cde838ec1cf911f58`: MCP HTTP validation, isolated responsive owner stylesheet and accessibility smoke extensions; ten authored contrast pairs checked against WCAG thresholds. New tests and standards evidence matrix recorded; full new CI, live integration and manual accessibility audit remain gates. Prior 0.5 CI 4/4 PASS. Main checked: `c2927c55575d00973febe4afcb4970a81170ff4f`.
+
+
+### ChatGPT — Studio MCP admission cycle 005 (2026-12-10 UTC)
+- Separate draft #107: existing rate-limit adapter was not mandatory at runtime composition. Added required shared limiter and trusted ingress resolver, exact distinct route scopes, failure-closed admission before broker and review, control-character identity rejection, focused regression cases. Existing authorization/owner approval remains required. No production binding or deployment; exact-head CI pending. Scope released for review.

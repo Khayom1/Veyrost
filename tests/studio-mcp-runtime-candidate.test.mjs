@@ -18,7 +18,7 @@ async function signedFixture(){
  const reference=createReferenceReviewStore({projects:[{ownerId,projectId,name:'Fixture',revision:1,files:[{path:'a.txt',source:'original'}]}],consents:[{...identity,revoked:false}],sessions:[reviewer]});
  const snapshot=s=>({consent:s.consents[0],session:s.sessions[0],project:{ownerId,projectId,deleted:false},tokenRevoked:false});
  const grantStore={authorizationSnapshot:async()=>snapshot(reference.snapshot()),readAuthorizedProject:async()=>{const s=reference.snapshot();return {authorization:snapshot(s),project:s.projects[0]}}};
- return {token,reference,config:{enabled:true,issuer,clients:[identity.clientId],publicKeys:[jwk],grantStore,reviewStore:reference,verifyOwnerSession:async t=>t==='fixture-owner'?reviewer:null}};
+ return {token,reference,config:{enabled:true,issuer,clients:[identity.clientId],publicKeys:[jwk],grantStore,rateLimit:{consume:async()=>true},requestIdentity:async()=>"fixture-ingress",reviewStore:reference,verifyOwnerSession:async t=>t==='fixture-owner'?reviewer:null}};
 }
 const rpc=(method,params={},token)=>new Request(MCP_RESOURCE,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
 const owner=(path,args,token='fixture-owner',origin=base)=>new Request(base+path,{method:'POST',headers:{origin,'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(args)});
@@ -59,4 +59,25 @@ test('owner HTTP rejects missing origin, unauthorized shape, oversized body and 
  assert.equal((await http(mk({origin:base,'content-type':'application/json',authorization:'Bearer x','sec-fetch-site':'cross-site'}))).status,403);
  assert.equal((await http(mk({origin:base,'content-type':'application/json',authorization:'Bearer x'},'x'.repeat(4097)))).status,400);
  assert.equal(calls,0);
+});
+
+
+test('composed runtime requires shared admission and applies it before broker/reviewer access',async()=>{
+ const {config,token,reference}=await signedFixture();
+ await assert.rejects(()=>createStudioMcpRuntime({...config,rateLimit:undefined}),/admission required/);
+ await assert.rejects(()=>createStudioMcpRuntime({...config,requestIdentity:undefined}),/admission required/);
+ let mode='deny',calls=[],reads=0,ownerReads=0;
+ const grantStore={...config.grantStore,authorizationSnapshot:async(...args)=>{reads++;return config.grantStore.authorizationSnapshot(...args)}};
+ const verifyOwnerSession=async(...args)=>{ownerReads++;return config.verifyOwnerSession(...args)};
+ const r=await createStudioMcpRuntime({...config,allowProposals:true,grantStore,verifyOwnerSession,rateLimit:{consume:async value=>{calls.push(value);if(mode==='error')throw Error('fixture');return mode==='allow'}}});
+ const read=()=>rpc('tools/call',{name:'get_project',arguments:{}},token);
+ assert.equal((await r.mcp(read())).status,429);
+ assert.equal((await r.ownerReview(owner('/api/mcp-review',{}))).status,429);
+ assert.equal(reads,0);assert.equal(ownerReads,0);assert.equal(reference.snapshot().projects[0].revision,1);
+ mode='error';assert.equal((await r.mcp(read())).status,503);assert.equal(reads,0);
+ mode='allow';assert.equal((await result(r,read())).isError,false);assert.ok(reads>0);
+ assert.deepEqual(calls.map(x=>x.bucket),['/mcp','/api/mcp-review','/mcp','/mcp']);
+ const before=calls.length;assert.equal((await r.mcp(owner('/api/mcp-review',{}))).status,403);
+ assert.equal((await r.ownerReview(rpc('tools/list'))).status,403);assert.equal(calls.length,before);
+ const noIdentity=await createStudioMcpRuntime({...config,requestIdentity:async()=>null});assert.equal((await noIdentity.mcp(read())).status,503);
 });

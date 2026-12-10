@@ -23,3 +23,16 @@ test('HTTP guard blocks before handler and fails closed',async()=>{
  assert.equal(handled,0);const guard=protectMcpHttp(handler,{requestIdentity:async()=> 'fixture',rateLimit:{consume:async()=>true}});
  assert.equal((await guard(req)).status,200);assert.equal(handled,1);assert.equal((await guard(new Request('https://foreign.test/mcp'))).status,403);
 });
+
+
+test('route-scoped admission rejects unrelated paths and control-character identities before quota use',async()=>{
+ let admitted=0,handled=0;const handler=async()=>{handled++;return new Response('ok')};
+ const opts={requestIdentity:async()=> 'fixture',rateLimit:{consume:async()=>{admitted++;return true}},routes:['/mcp']};
+ const guard=protectMcpHttp(handler,opts);
+ assert.equal((await guard(new Request(base+'/api/mcp-review'))).status,403);
+ assert.equal((await guard(new Request(base+'/.well-known/oauth-authorization-server/mcp-oauth'))).status,403);
+ assert.equal((await protectMcpHttp(handler,{...opts,requestIdentity:async()=> 'bad\nidentity'})(new Request(base+'/mcp'))).status,503);
+ assert.equal(admitted,0);assert.equal(handled,0);
+ assert.equal((await guard(new Request(base+'/mcp'))).status,200);assert.equal(admitted,1);assert.equal(handled,1);
+ assert.throws(()=>protectMcpHttp(handler,{...opts,routes:[]}),/route scope/);
+});
