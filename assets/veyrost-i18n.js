@@ -1,6 +1,13 @@
 // VEYROST interface translations. English is the canonical source language.
 const en = {};
 const ru = {
+  "Pinned shortcuts":"Закреплённые ссылки",
+  "No shortcuts pinned. Choose up to five. No visit history is saved.":"Нет закреплённых ссылок. Выберите до пяти. История посещений не сохраняется.",
+  "Choose a shortcut":"Выберите ссылку",
+  "Pin":"Закрепить",
+  "Remove":"Убрать",
+  "Clear all":"Очистить",
+  "Your pinned shortcuts":"Ваши закреплённые ссылки",
   "Service reachability":"Доступность сервисов",
 "Settings":"Настройки","Overview":"Обзор","Projects":"Проекты","Workspace":"Рабочая среда","Company":"Компания","Research":"Исследования","Contact":"Контакты",
 "ENGINEERING GROUP":"ИНЖЕНЕРНАЯ ГРУППА","AURA OFF":"AURA ВЫКЛ","AURA ON":"AURA ВКЛ","MOVE ITEMS":"ПЕРЕМЕСТИТЬ БЛОКИ","FINISH EDIT":"ЗАВЕРШИТЬ РЕДАКТИРОВАНИЕ",
@@ -68,6 +75,13 @@ const ru = {
 "Email":"Электронная почта","Telegram":"Телеграм","GitHub ↗":"GitHub ↗"
 };
 const tj = {
+  "Pinned shortcuts":"Пайвандҳои интихобшуда",
+  "No shortcuts pinned. Choose up to five. No visit history is saved.":"Пайванд интихоб нашудааст. То панҷ пайванд интихоб кунед. Таърихи боздид сабт намешавад.",
+  "Choose a shortcut":"Пайвандро интихоб кунед",
+  "Pin":"Илова",
+  "Remove":"Хориҷ",
+  "Clear all":"Пок кардани ҳама",
+  "Your pinned shortcuts":"Пайвандҳои интихобкардаи шумо",
   "Service reachability":"Дастрасии хизматрасониҳо",
 "Settings":"Танзимот","Overview":"Шарҳи умумӣ","Projects":"Лоиҳаҳо","Workspace":"Муҳити корӣ","Company":"Ширкат","Research":"Таҳқиқот","Contact":"Тамос",
 "ENGINEERING GROUP":"ГУРӮҲИ МУҲАНДИСӢ","AURA OFF":"AURA ХОМӮШ","AURA ON":"AURA ФАЪОЛ","MOVE ITEMS":"ҶОЙИВАЗКУНИИ ҚИСМҲО","FINISH EDIT":"АНҶОМИ ТАҲРИР",
