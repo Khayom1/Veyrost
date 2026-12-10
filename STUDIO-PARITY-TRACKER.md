@@ -163,3 +163,7 @@ Freshness rechecks and pooled connection disposal plus immutable read pin valida
 
 ### Candidate overlay — repository integrity
 Read-only revision-pinned diagnostic with PostgreSQL hash recomputation and bounded ancestry, references, protection and review checks; synthetic 13/13 PASS. No parity promotion or deployment; full SQL/Node CI and staging gates remain.
+
+
+### Verification supplement — authorization and integrity candidate
+Transaction baseline 1/11 -> 11/11; combined selected callbacks 41/41 (16 omitted due to runtime), new integrity 13/13. #151 previous exact head five workflows PASS; new isolated PostgreSQL fixture registered, not yet run. No status promotion, live activation or release.
