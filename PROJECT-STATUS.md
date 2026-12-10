@@ -1,5 +1,25 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 008 — six-feature acceptance — 2026-12-10 UTC
+
+**Owner execution rule:** each future execution cycle targets at least six independently accepted missing/partial baseline criteria, with complete scoped implementation, regression tests and exact-head evidence. Select another feasible criterion when blocked. No artificially extended runtime, false green statuses, or conflation of local acceptance with broad GitHub parity. MAXIMUM ×200 remains an effort target, not a measured multiplier. Actual duration NOT MEASURED.
+
+Baseline: integrated #134 `aec4f176097b0dd0f26aef4c7ddb5fdb13218045` 3/3 workflows PASS; separate #138 `080179fa0a4585dadb28f0ea6911f386a85b9c64` 4/4 PASS. Source PDF (68 items) and live tracker reviewed. Main observed `ea1f51600b92a4ac382c33927500ce9f379a99a6`. No main writes, deployment, new service purchase, credentials or live migration.
+
+Six local workflows implemented in #134:
+- S-023: optional editable syntax overlay and separate highlighted source viewer, bounded tokenization for JS/TS, JSON, Python, HTML, CSS, SQL, Markdown, plain-text/IME/forced-color fallback, native textarea remains canonical. Scoped acceptance VERIFIED, not complete grammar/parser or all languages.
+- S-027: sanitized HTML and text-only Markdown headings/paragraphs/code-block preview, live refresh on edits without scripts/network, bounded rendering. Local static preview PASS; general interactive runtime remains PARTIAL.
+- S-038: dedicated SQL-file entry point, create/open via existing project file lifecycle, local SQL statement outline/navigation, SQL highlighting. Scoped editing VERIFIED; no database execution or dialect-complete parser.
+- S-046: redacted local workspace credential scan with existing preflight plus literal bearer, key identifier, URL credential and assignment checks; index/line/code only and stale context guards. Local scan PASS; provider validation/history/push-protection coverage remains PARTIAL.
+- S-047: offline import of user-selected OSV JSON, explicit npm versions and bounded strict SEMVER event evaluation (introduced, fixed, last_affected, limit), withdrawn/unsupported handling. Local matching PASS; live trusted feed and broad ecosystem coverage remain PARTIAL.
+- S-051: CycloneDX 1.7-format component inventory export, deduplicated locked npm identities, explicit incomplete composition; no package install, artifact integrity verification or dependency graph certification. Local export PASS; full dependency security remains PARTIAL.
+
+Source commits: `db35bb4eec6904e4ab5b6bdacc2cd8e168ea54cf`, `f33135a9d404cd3d25bc95d13d2afcf0d85e2e90`. Repairs: browser fixture backup navigation, auth reset source-order regression, editor settings visibility and asynchronous panel render acceptance `b29a11a473ee5edc6d9cd3e27ff8887ce1a20b00`, `47dd7e76144cc78a5aaf1199419a23f235a2b2a1`. Existing regression assertions not weakened. Full Node suite and Studio desktop/mobile browser step PASS. Exact acceptance [site CI](https://github.com/Khayom1/Veyrost/actions/runs/48521697782): VEYROST site validation: in_progress (48521697782); AURA engine checks: success (48521697942); Matter Engine checks: success (48521697919). Initial 8 logic checks plus 8 SemVer assertions passed; 11 new Node test cases and integrated desktop/mobile browser coverage. Final documentation commit triggers independent CI.
+
+**Tracker:** 25 VERIFIED -> 27 VERIFIED, 19 PARTIAL -> 20 PARTIAL, 20 UNKNOWN -> 17 UNKNOWN, 4 MISSING unchanged; 68 total. Six scoped workflows accepted; only two original rows upgraded to VERIFIED because broad gaps remain. This does not meet the requested six fully closed original criteria. No production acceptance or full parity claim. Scope released for review. Next: actual provider-safe acceptance, full static preview compatibility, secret history coverage, trusted advisory source and artifact integrity, independent accessibility and rollback.
+
+References for implementation: https://ossf.github.io/osv-schema/ ; https://cyclonedx.org/docs/1.7/json/ . No full specification certification claimed.
+
 ## Studio engineering cycle 007 — MAXIMUM ×200 effort target — 2026-12-10 UTC
 
 **Scope:** compare all 68 PDF criteria with current scoped candidate evidence; separate mandatory, improvement, optional and costly features from independent cost/dependency categories; implement safe low-spend work. Owner requests maximal useful work, not artificial time or unmeasured multiplier. No billing, production migration or deployment authorized by this cycle.

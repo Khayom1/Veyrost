@@ -1,6 +1,6 @@
 # VEYROST Studio — 68-criterion parity tracker
 
-Cycle 007 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means scoped candidate acceptance, not full GitHub parity. Deployment remains NOT VERIFIED. Priority/cost plan: STUDIO-PRIORITY-COST-ROADMAP.md.
+Cycle 008 · 2026-12-10 UTC. VERIFIED denotes scoped acceptance; not broad GitHub parity or production. Six local workflows accepted; two original criteria upgraded.
 
 ## Evidence references
 - **C:** [Core candidate #127](https://github.com/Khayom1/Veyrost/pull/127), head `cef3434322e60970bbec4262425993a045232aa0`, [site validation 48480108769](https://github.com/Khayom1/Veyrost/actions/runs/48480108769), complete suite + Studio browser step success. Relevant tests: native repository, tags, Git export, file recovery, three-way review, editor navigation, line review; mock account only.
@@ -21,12 +21,14 @@ Cycle 007 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 - **D7:** [#134 diagnostics](https://github.com/Khayom1/Veyrost/commit/483482df1edc3d5f4e4e6791f48650b615f37e29), unit and Studio browser steps PASS; exact workflow state: VEYROST site validation: in_progress (48517739392); AURA engine checks: success (48517739431); Matter Engine checks: success (48517739453).
 - **B7:** [#138 pilot budget](https://github.com/Khayom1/Veyrost/commit/080179fa0a4585dadb28f0ea6911f386a85b9c64), [isolated PostgreSQL](https://github.com/Khayom1/Veyrost/actions/runs/48518000276) PASS, cross-owner final slot race and atomic quota acceptance. No deployed quota or actual provider spend verified.
 
+- **T8:** [#134 six local tools](https://github.com/Khayom1/Veyrost/commit/47dd7e76144cc78a5aaf1199419a23f235a2b2a1), [site CI](https://github.com/Khayom1/Veyrost/actions/runs/48521697782): full Node and Studio desktop/mobile steps PASS; VEYROST site validation: in_progress (48521697782); AURA engine checks: success (48521697942); Matter Engine checks: success (48521697919). Local-only scope.
+
 ## Current scoped status counts
 - IMPLEMENTED: 0
 - MISSING: 4
-- PARTIAL: 19
-- UNKNOWN: 20
-- VERIFIED: 25
+- PARTIAL: 20
+- UNKNOWN: 17
+- VERIFIED: 27
 - Total: 68
 - Released: 0 verified by this audit (not a claim that no features are released).
 
@@ -54,11 +56,11 @@ Cycle 007 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 | S-020 | Ҷустуҷӯи код | Дастрас | VERIFIED | Local search/navigation | C | NOT VERIFIED | Cross-repository search unverified | Indexing and bounded search |
 | S-021 | Find & Replace | Дастрас | VERIFIED | Literal match navigation/replacement | C | NOT VERIFIED | Regex and advanced modes not demonstrated | Add bounded advanced search |
 | S-022 | Undo / Redo | Дастрас | VERIFIED | Local undo/redo and recovery flow | C | NOT VERIFIED | Multi-user undo not demonstrated | Integrated regression |
-| S-023 | Syntax Highlighting | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | No current focused syntax audit | Inspect editor lexer and highlighting |
+| S-023 | Syntax Highlighting | Маҳдуд | VERIFIED | Bounded editable syntax overlay and source view | T8 | NOT VERIFIED | Grammar completeness and language breadth limited | Independent accessibility, physical devices and release |
 | S-024 | IntelliSense | Нест | PARTIAL | Local bounded outline and non-executing file diagnostics; no completion | O, I, D7 | NOT VERIFIED | Full parser and type-aware completion absent | Language tooling with bounded resources |
 | S-025 | Terminal | Нест | MISSING | Policy explicitly excludes server execution | P | NOT VERIFIED | No terminal sandbox | Isolated sandbox architecture and resource controls |
 | S-026 | Debugger | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No debugger acceptance | Design isolated debugging model |
-| S-027 | Live Preview | Маҳдуд | PARTIAL | Local static preview | C | NOT VERIFIED | Arbitrary execution not supported | Secure preview isolation and compatibility |
+| S-027 | Live Preview | Маҳдуд | PARTIAL | Live safe static HTML and Markdown preview | T8 | NOT VERIFIED | No arbitrary CSS/JS runtime; limited Markdown | Safe preview compatibility |
 | S-028 | Иҷрои код | Нест | MISSING | No server execution per Studio policy | P | NOT VERIFIED | No isolated runtime | Sandbox and resource contract |
 | S-029 | Шаблонҳои лоиҳа | Дастрас | VERIFIED | Local project templates/browser smoke | C | NOT VERIFIED | Broader templates not assessed | Template validation and catalog |
 | S-030 | AI Assistant | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | No real AI acceptance | Inspect adapter and credential consent |
@@ -69,7 +71,7 @@ Cycle 007 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 | S-035 | MCP Integration | Маҳдуд | PARTIAL | Disabled MCP foundation with mandatory admission; exact prior CI 4/4 PASS | M, M5 | NOT VERIFIED | Real issuer/provider acceptance absent | Staging configuration and integration |
 | S-036 | Пайвастшавӣ ба Supabase | Маҳдуд | PARTIAL | Scoped integration candidate and cloud workspace mock | C/L | NOT VERIFIED | Real provider authorization acceptance pending | Test least-privilege consent in staging |
 | S-037 | Database Management-и дохилӣ | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | Database administration not verified | Inspect read-only database scope |
-| S-038 | SQL Editor-и махсус | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | SQL editor execution not verified | SQL editing and permission contract |
+| S-038 | SQL Editor-и махсус | Маҳдуд | VERIFIED | Dedicated SQL-file editing, highlighting and statement navigation | T8 | NOT VERIFIED | No database execution or complete dialect parser | Authorized database integration |
 | S-039 | CI/CD | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | Project-user CI/CD not verified; repo CI is separate | Isolated job orchestration |
 | S-040 | Automation | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | Product automation not verified | Trigger/run state machine |
 | S-041 | Hosting | Нест | MISSING | Studio policy excludes automatic publishing | P | NOT VERIFIED | No hosting acceptance | Authorized static deployment flow |
@@ -77,12 +79,12 @@ Cycle 007 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 | S-043 | Cloud Runtime | Нест | MISSING | Studio policy excludes server execution | P | NOT VERIFIED | No runtime isolation | Sandbox contract |
 | S-044 | Package Registry | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No package registry acceptance | Registry scope and permissions |
 | S-045 | MFA | Дастрас | PARTIAL | Mock MFA and authenticated save workflow | C/L | NOT VERIFIED | Actual account/provider acceptance pending | Owner-approved staging MFA E2E |
-| S-046 | Secret Scanning | Маҳдуд | PARTIAL | Credential preflight and source audit in CI | C/P | NOT VERIFIED | Not exhaustive secret scanning | Expand safe fixture corpus |
-| S-047 | Vulnerability Scanning | Нест | UNKNOWN | Local dependency metadata inventory is not vulnerability scanning | I | NOT VERIFIED | No advisory matching or vulnerability acceptance | Offline advisory data contract and safe matching |
+| S-046 | Secret Scanning | Маҳдуд | PARTIAL | Redacted local secret scan and navigation, preflight patterns | T8 | NOT VERIFIED | History, provider verification and broad push protection absent | History scan and safe rule corpus |
+| S-047 | Vulnerability Scanning | Нест | PARTIAL | Offline OSV explicit npm version and SEMVER matching | T8 | NOT VERIFIED | No trusted current feed or other ecosystems | Advisory provenance/freshness and coverage |
 | S-048 | Branch Protection | Маҳдуд | PARTIAL | Configurable local branch protection, reviewed merge, branch with changes | I | NOT VERIFIED | Not server-side enforcement or multi-user access control | Remote ref policy and authorization |
 | S-049 | Audit Logs | Маҳдуд | PARTIAL | Transactional cloud metadata audit with quota rollback and contention acceptance | DB6, B7 | NOT VERIFIED | No production audit stream or retention acceptance | Real provider audit acceptance |
 | S-050 | Backup & Restore | Дастрас | VERIFIED | Local backup/restore and graph validation | C | NOT VERIFIED | Cloud backup acceptance pending | Disaster recovery test |
-| S-051 | Dependency Security | Нест | PARTIAL | Bounded local npm v2/v3 lockfile inventory and metadata checks | I | NOT VERIFIED | No registry resolution, CVE or package integrity assurance | Advisory matching and artifact integrity |
+| S-051 | Dependency Security | Нест | PARTIAL | npm inventory, offline advisories and incomplete CycloneDX component export | I, T8 | NOT VERIFIED | No installed artifact integrity or certified dependency graph | Integrity and trusted package graph |
 | S-052 | Issues | Дастрас | VERIFIED | Local issue status, descriptions, Unicode labels, notes and linked refs | R6 | NOT VERIFIED | No cloud/shared issue collaboration | Staging issue persistence and collaboration design |
 | S-053 | Issue Filtering | Дастрас | VERIFIED | Local issue filter and search | C | NOT VERIFIED | Cross-repository filter unverified | Integrated regression |
 | S-054 | Organizations | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No organization model acceptance | Tenant model |

@@ -33,11 +33,11 @@ Cycle 007 / 2026-12-10 UTC. Basis: attached GitHub_vs_VEYROST_Studio(1).pdf (68 
 | S-020 | Ҷустуҷӯи код | Available in PDF | VERIFIED | P0 mandatory | L — local | Indexing and bounded search |
 | S-021 | Find & Replace | Available in PDF | VERIFIED | P0 mandatory | L — local | Add bounded advanced search |
 | S-022 | Undo / Redo | Available in PDF | VERIFIED | P0 mandatory | L — local | Integrated regression |
-| S-023 | Syntax Highlighting | Available in PDF | UNKNOWN | P1 improvement | L — local | Local non-executing highlight/diagnostics |
+| S-023 | Syntax Highlighting | Available in PDF | VERIFIED | P1 improvement | L — local | Independent accessibility, physical devices and release |
 | S-024 | IntelliSense | Available in PDF | PARTIAL | P1 improvement | L — local | Local bounded language tooling before full language server |
 | S-025 | Terminal | Available in PDF | MISSING | P3 defer costly | H — compute | Defer arbitrary shell; isolated sandbox only |
 | S-026 | Debugger | Available in PDF | UNKNOWN | P3 defer costly | H — compute | Defer real debugger until sandbox |
-| S-027 | Live Preview | Available in PDF | PARTIAL | P0 mandatory | L — local | Secure preview isolation and compatibility |
+| S-027 | Live Preview | Available in PDF | PARTIAL | P0 mandatory | L — local | Safe preview compatibility |
 | S-028 | Иҷрои код | Available in PDF | MISSING | P3 defer costly | H — compute | No arbitrary code execution before isolation |
 | S-029 | Шаблонҳои лоиҳа | Available in PDF | VERIFIED | P0 mandatory | L — local | Template validation and catalog |
 | S-030 | AI Assistant | Available in PDF | UNKNOWN | P2 optional | E — external | Opt-in user-owned provider; no funded tokens |
@@ -48,7 +48,7 @@ Cycle 007 / 2026-12-10 UTC. Basis: attached GitHub_vs_VEYROST_Studio(1).pdf (68 
 | S-035 | MCP Integration | Available in PDF | PARTIAL | P1 improvement | Q — quota | Finish real authorized staging; disabled default |
 | S-036 | Пайвастшавӣ ба Supabase | Available in PDF | PARTIAL | P1 improvement | Q — quota | Existing scoped provider only; no new billing |
 | S-037 | Database Management-и дохилӣ | Absent in PDF | UNKNOWN | P2 optional | Q — quota | Read-only schema viewer first |
-| S-038 | SQL Editor-и махсус | Limited in PDF | UNKNOWN | P2 optional | Q — quota | Local SQL editing, no unrestricted remote execution |
+| S-038 | SQL Editor-и махсус | Limited in PDF | VERIFIED | P2 optional | Q — quota | Authorized database integration |
 | S-039 | CI/CD | Available in PDF | UNKNOWN | P1 improvement | Q — quota | Use existing public-repo CI for product development; user job service separate |
 | S-040 | Automation | Available in PDF | UNKNOWN | P1 improvement | Q — quota | Bounded local automation design |
 | S-041 | Hosting | Available in PDF | MISSING | P1 improvement | Q — quota | Static deploy export first; explicit hosted quota |
@@ -56,12 +56,12 @@ Cycle 007 / 2026-12-10 UTC. Basis: attached GitHub_vs_VEYROST_Studio(1).pdf (68 
 | S-043 | Cloud Runtime | Available in PDF | MISSING | P3 defer costly | H — compute | Defer always-on compute |
 | S-044 | Package Registry | Available in PDF | UNKNOWN | P2 optional | E — external | Defer hosted registry; package export first |
 | S-045 | MFA | Available in PDF | PARTIAL | P0 mandatory | Q — quota | Real MFA acceptance in authorized staging |
-| S-046 | Secret Scanning | Available in PDF | PARTIAL | P0 mandatory | L — local | Conservative local credential preflight, redacted findings |
-| S-047 | Vulnerability Scanning | Available in PDF | UNKNOWN | P1 improvement | L — local | Offline advisory data and matching; no live scanner claim |
+| S-046 | Secret Scanning | Available in PDF | PARTIAL | P0 mandatory | L — local | History scan and safe rule corpus |
+| S-047 | Vulnerability Scanning | Available in PDF | PARTIAL | P1 improvement | L — local | Advisory provenance/freshness and coverage |
 | S-048 | Branch Protection | Available in PDF | PARTIAL | P0 mandatory | Q — quota | Local policy plus tested cloud protected refs |
 | S-049 | Audit Logs | Available in PDF | PARTIAL | P0 mandatory | Q — quota | Metadata-only audit and retention limit |
 | S-050 | Backup & Restore | Available in PDF | VERIFIED | P0 mandatory | L — local | Disaster recovery test |
-| S-051 | Dependency Security | Available in PDF | PARTIAL | P1 improvement | L — local | Advisory matching and artifact integrity |
+| S-051 | Dependency Security | Available in PDF | PARTIAL | P1 improvement | L — local | Integrity and trusted package graph |
 | S-052 | Issues | Available in PDF | VERIFIED | P0 mandatory | L — local | Staging issue persistence and collaboration design |
 | S-053 | Issue Filtering | Available in PDF | VERIFIED | P0 mandatory | L — local | Integrated regression |
 | S-054 | Organizations | Available in PDF | UNKNOWN | P1 improvement | Q — quota | Tenant permission model after core |
@@ -96,3 +96,6 @@ Do not claim ×200 measured: target effort only. Confirm exact CI and record evi
 ## Cycle 007 acceptance evidence
 - Local diagnostics: 483482df1edc3d5f4e4e6791f48650b615f37e29 (unit suite and Studio browser steps PASS).
 - Cloud budget: 080179fa0a4585dadb28f0ea6911f386a85b9c64 (isolated PostgreSQL quotas and cross-tenant final-slot race PASS). No real billing or deployment verification.
+
+## Cycle 008 gate
+Minimum target: six independently accepted original missing/partial criteria per execution cycle. Prioritize P0/P1; do not change scope merely to green a row. See PROJECT-STATUS.md for six local workflow outcomes and two verified baseline upgrades.
