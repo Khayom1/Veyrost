@@ -1,4 +1,4 @@
-import {searchCategoryDetailed,searchSuggestions,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
+import {advancedSearch,correctedTitle,searchSuggestions,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
 const root=document.documentElement,base=new URL("../",import.meta.url);
 const labels={en:["Search","Pages and commands","Close","No results","Theme","Light","Dark","System","Text size","Reset"],ru:["Поиск","Страницы и команды","Закрыть","Нет результатов","Тема","Светлая","Тёмная","Системная","Размер текста","Сброс"],tg:["Ҷустуҷӯ","Саҳифаҳо ва фармонҳо","Пӯшидан","Натиҷа нест","Мавзӯъ","Равшан","Торик","Системавӣ","Андозаи матн","Аз нав"]};
@@ -14,6 +14,8 @@ const scopeCopy={
 const sc=()=>scopeCopy[locale()]||scopeCopy.en;
 const matchHints={en:{normalized:" · Question words omitted",typo:" · Possible matches"},ru:{normalized:" · Служебные слова опущены",typo:" · Возможные совпадения"},tg:{normalized:" · Калимаҳои ёридиҳанда хориҷ шуданд",typo:" · Натиҷаҳои эҳтимолӣ"}};
 const hint=mode=>(matchHints[locale()]||matchHints.en)[mode]||"";
+const advancedCopy={en:{mode:"Match",modes:["All words","Exact phrase"],scope:"Scope",scopes:["All pages","Public information only"],more:"Show all results",correction:"Possible title"},ru:{mode:"Совпадение",modes:["Все слова","Точная фраза"],scope:"Область",scopes:["Все страницы","Только публичная информация"],more:"Показать все результаты",correction:"Возможное название"},tg:{mode:"Мувофиқат",modes:["Ҳамаи калимаҳо","Ибораи дақиқ"],scope:"Доира",scopes:["Ҳамаи саҳифаҳо","Танҳо маълумоти оммавӣ"],more:"Ҳамаи натиҷаҳоро нишон деҳ",correction:"Унвони эҳтимолӣ"}};
+const ac=()=>advancedCopy[locale()]||advancedCopy.en;
 
 const read=(k,d)=>{try{return localStorage.getItem("veyrost-platform:"+k)||d}catch{return d}};
 const write=(k,v)=>{try{localStorage.setItem("veyrost-platform:"+k,v)}catch{}};
@@ -30,19 +32,21 @@ function searchControls(prefix,input,onRender){
  const tools=el("div"),label=el("label"),filter=el("select"),clear=el("button"),suggestions=el("div"),heading=el("p"),buttons=el("div");
  tools.className="vp-search-tools";filter.id=prefix+"-category";label.htmlFor=filter.id;clear.type="button";clear.id=prefix+"-clear";
  suggestions.className="vp-suggestions";suggestions.hidden=true;suggestions.setAttribute("role","group");heading.id=prefix+"-suggestions-label";suggestions.setAttribute("aria-labelledby",heading.id);buttons.className="vp-suggestion-buttons";suggestions.append(heading,buttons);
- tools.append(label,filter,clear);
- function localizeControls(){const c=sc(),selected=filter.value||"all";label.textContent=c.label;filter.replaceChildren(...SEARCH_CATEGORIES.map((value,i)=>option(value,c.options[i])));filter.value=SEARCH_CATEGORIES.includes(selected)?selected:"all";clear.textContent=c.clear;heading.textContent=c.suggestions;}
- function reset(){filter.value="all";input.value="";suggestions.hidden=true;buttons.replaceChildren();}
- function renderSuggestions(){const items=searchSuggestions(records,input.value,root.lang,filter.value);buttons.replaceChildren();suggestions.hidden=!items.length;for(const name of items){const b=el("button",name);b.type="button";b.addEventListener("click",()=>{input.value=name;onRender();input.focus()});buttons.append(b)}}
- filter.addEventListener("change",onRender);clear.addEventListener("click",()=>{reset();onRender();input.focus()});localizeControls();
- return {tools,suggestions,filter,localize:localizeControls,reset,renderSuggestions};
+ const modeLabel=el("label"),mode=el("select"),scopeLabel=el("label"),scope=el("select");mode.id=prefix+"-mode";modeLabel.htmlFor=mode.id;scope.id=prefix+"-scope";scopeLabel.htmlFor=scope.id;
+ tools.append(label,filter,modeLabel,mode,scopeLabel,scope,clear);
+ const options=()=>({category:filter.value,mode:mode.value,scope:scope.value});
+ function localizeControls(){const c=sc(),selected=filter.value||"all";label.textContent=c.label;filter.replaceChildren(...SEARCH_CATEGORIES.map((value,i)=>option(value,c.options[i])));filter.value=SEARCH_CATEGORIES.includes(selected)?selected:"all";clear.textContent=c.clear;heading.textContent=c.suggestions;const a=ac(),m=mode.value,s=scope.value;modeLabel.textContent=a.mode;scopeLabel.textContent=a.scope;mode.replaceChildren(...SEARCH_MODES.map((v,i)=>option(v,a.modes[i])));scope.replaceChildren(...SEARCH_SCOPES.map((v,i)=>option(v,a.scopes[i])));mode.value=SEARCH_MODES.includes(m)?m:"all-words";scope.value=SEARCH_SCOPES.includes(s)?s:"all";}
+ function reset(){filter.value="all";mode.value="all-words";scope.value="all";input.value="";suggestions.hidden=true;buttons.replaceChildren();}
+ function renderSuggestions(){const opts=options(),eligible=advancedSearch(records,"",opts).results;const correction=correctedTitle(eligible,input.value,root.lang,opts);const items=opts.mode==="phrase"?[]:searchSuggestions(eligible,input.value,root.lang,filter.value);if(correction&&!items.includes(correction))items.unshift(correction);buttons.replaceChildren();suggestions.hidden=!items.length;for(const name of items){const b=el("button",name);b.type="button";if(name===correction)b.setAttribute("aria-label",ac().correction+": "+name);b.addEventListener("click",()=>{input.value=name;onRender();input.focus()});buttons.append(b)}}
+ for(const select of [filter,mode,scope])select.addEventListener("change",onRender);clear.addEventListener("click",()=>{reset();onRender();input.focus()});localizeControls();
+ return {tools,suggestions,filter,options,localize:localizeControls,reset,renderSuggestions};
 }
 const dialogControls=searchControls("vp-dialog",q,render);notice.after(dialogControls.tools,dialogControls.suggestions);
 function localize(){const c=l();button.setAttribute("aria-label",c[0]);title.textContent=c[1];close.textContent=c[2];q.placeholder=c[0];q.setAttribute("aria-label",c[0]);theme.setAttribute("aria-label",c[4]);theme.replaceChildren(...["light","dark","system"].map((v,i)=>option(v,c[5+i])));theme.value=preference;size.setAttribute("aria-label",c[8]);size.replaceChildren(option("normal","A"),option("large","A+"));size.value=read("text","normal");reset.textContent=c[9];notice.textContent=copy().notice;dialogControls.localize();}
 function render(){
   results.replaceChildren();
   dialogControls.renderSuggestions();
-  const match=searchCategoryDetailed(records,q.value,dialogControls.filter.value);
+  const match=advancedSearch(records,q.value,dialogControls.options());
   for(const record of match.results){
     const path=searchDestination(record.path,root.lang,base);
     if(!path)continue;
@@ -51,6 +55,7 @@ function render(){
   const count=results.children.length;status.textContent=count?copy().count(count)+hint(match.mode):l()[3];
 }
 let opener;function open(){if(dialog.open||document.querySelector("dialog[open]"))return;opener=document.activeElement;localize();render();dialog.showModal();button.setAttribute("aria-expanded","true");q.focus()}
+window.addEventListener("pagehide",()=>{dialogControls.reset();results.replaceChildren();status.textContent="";if(dialog.open)dialog.close()});
 button.addEventListener("click",open);close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>{dialogControls.reset();results.replaceChildren();status.textContent="";button.setAttribute("aria-expanded","false");if(opener?.isConnected)opener.focus();else button.focus()});q.addEventListener("input",e=>{if(!e.isComposing)render()});q.addEventListener("compositionend",render);q.addEventListener("keydown",e=>{
   if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
   const links=[...results.querySelectorAll("a")];
@@ -94,17 +99,18 @@ if(homeQuery&&homeResults&&homeStatus){
    if(key==="research")link.href=locale()==="ru"?"/research-ru":locale()==="tg"?"/research-tg":"/research";
   }
  }
- const homeControls=searchControls("vp-home",homeQuery,()=>renderHome());homeResults.before(homeControls.tools,homeControls.suggestions);
+ const homeControls=searchControls("vp-home",homeQuery,()=>{expanded=false;renderHome()});homeResults.before(homeControls.tools,homeControls.suggestions);
+ let expanded=false;const more=el("button");more.type="button";more.className="vp-more-results";more.hidden=true;homeResults.after(more);more.addEventListener("click",()=>{expanded=true;renderHome();homeResults.querySelectorAll("a")[12]?.focus()});
  const renderHome=()=>{
   const c=hc(),value=homeQuery.value.trim();homeQuery.placeholder=c.placeholder;
   const label=document.querySelector("#vp-search-label"),privacy=document.querySelector("#vp-search-privacy");if(label)label.textContent=c.label;if(privacy)privacy.textContent=c.privacy;
-  homeControls.renderSuggestions();homeResults.replaceChildren();homeResults.hidden=true;homeStatus.textContent="";if(!value&&homeControls.filter.value==="all")return;
-  const match=searchCategoryDetailed(records,value,homeControls.filter.value),found=match.results,matches=found.slice(0,12);
+  homeControls.renderSuggestions();homeResults.replaceChildren();homeResults.hidden=true;more.hidden=true;homeStatus.textContent="";if(!value&&homeControls.filter.value==="all"&&homeControls.options().scope==="all")return;
+  const match=advancedSearch(records,value,homeControls.options()),found=match.results,matches=expanded?found:found.slice(0,12);more.textContent=ac().more;more.hidden=matches.length>=found.length;
   for(const record of matches){const url=searchDestination(record.path,root.lang,base);if(!url)continue;const a=el("a",searchTitle(record,root.lang));a.href=url;homeResults.append(a);}
   const count=homeResults.children.length;homeResults.hidden=count===0;homeStatus.textContent=count?(found.length>count?sc().shown(count,found.length):c.count(count))+hint(match.mode):c.none;
  };
- homeQuery.disabled=false;homeQuery.addEventListener("input",e=>{if(!e.isComposing)renderHome()});homeQuery.addEventListener("compositionend",renderHome);
- homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){homeControls.reset();renderHome();}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&first){e.preventDefault();(e.key==="ArrowDown"?first:homeResults.querySelector("a:last-child")).focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
- homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();homeControls.reset();renderHome();}});
- window.addEventListener("veyrost:languagechange",()=>{localizeHub();homeControls.localize();renderHome()});localizeHub();renderHome();
+ homeQuery.disabled=false;homeQuery.addEventListener("input",e=>{if(!e.isComposing){expanded=false;renderHome()}});homeQuery.addEventListener("compositionend",()=>{expanded=false;renderHome()});
+ homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){expanded=false;homeControls.reset();renderHome();}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&first){e.preventDefault();(e.key==="ArrowDown"?first:homeResults.querySelector("a:last-child")).focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
+ homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();expanded=false;homeControls.reset();renderHome();}});
+ window.addEventListener("pagehide",()=>{expanded=false;homeControls.reset();renderHome()});window.addEventListener("veyrost:languagechange",()=>{localizeHub();homeControls.localize();renderHome()});localizeHub();renderHome();
 }
