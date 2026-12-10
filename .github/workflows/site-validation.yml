@@ -82,6 +82,13 @@ jobs:
           node scripts/isolated-release-smoke.mjs "$dir/site"
           printf 'dir=%s\n' "$dir" >> "$GITHUB_OUTPUT"
 
+      - name: Build and verify isolated Studio Worker artifact
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" == "$(git rev-parse HEAD)" ]]
+          dir="$(mktemp -d "$RUNNER_TEMP/veyrost-studio-release.XXXXXXXX")"
+          node scripts/studio-release.mjs "$dir/studio" "$GITHUB_SHA"
+
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
@@ -100,6 +107,10 @@ jobs:
       - name: Verify Studio project import across desktop and mobile
         if: hashFiles('scripts/studio-import-smoke.mjs') != ''
         run: node scripts/studio-import-smoke.mjs
+
+      - name: Verify MCP owner consent and review across desktop and mobile
+        if: hashFiles('scripts/studio-mcp-owner-smoke.mjs') != ''
+        run: node scripts/studio-mcp-owner-smoke.mjs
 
       - name: Verify account interactions with SDK failure and mocked signup
         run: node scripts/account-interaction-smoke.mjs
