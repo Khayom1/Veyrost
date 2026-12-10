@@ -13,6 +13,12 @@ on:
       - 'tests/studio-cloud-repository-reads.test.mjs'
       - 'studio/cloud-repository-store.mjs'
       - 'studio/cloud-repository-http.mjs'
+      - 'studio/cloud-repository-integrity.mjs'
+      - 'studio/cloud-repository-admission.mjs'
+      - 'studio/cloud-repository-paths.mjs'
+      - 'tests/studio-cloud-repository-integrity.test.mjs'
+      - 'tests/studio-cloud-repository-transaction.test.mjs'
+      - 'tests/studio-cloud-repository-admission.test.mjs'
       - 'tests/studio-cloud-repository.test.mjs'
       - '.github/workflows/studio-cloud-repository-postgres.yml'
   workflow_dispatch:
