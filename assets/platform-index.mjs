@@ -7,7 +7,7 @@ export default [
   {
     "path": "/services",
     "title": "Services · Услуги · Хизматрасониҳо",
-    "keywords": "websites Telegram applications automation сайты сомона"
+    "keywords": "website web app Android Telegram bot script automation design UX UI technical audit сайт приложение бот скрипт автоматизация дизайн аудит сомона барнома бот скрипт тарроҳӣ аудит"
   },
   {
     "path": "projects.html",
@@ -22,12 +22,12 @@ export default [
   {
     "path": "/brief",
     "title": "Project brief · Описание проекта · Тавсифи лоиҳа",
-    "keywords": "order application brief заявка фармоиш дархост"
+    "keywords": "order application brief project description draft заявка описание проекта черновик фармоиш дархост тавсифи лоиҳа бриф"
   },
   {
     "path": "/help",
     "title": "Help Center · Справочный центр · Маркази кӯмак",
-    "keywords": "services project examples orders templates справка кӯмак"
+    "keywords": "services project examples orders templates FAQ password recovery справка помощь пароль восстановление кӯмак савол рамз барқарор"
   },
   {
     "path": "contact.html",
@@ -87,12 +87,12 @@ export default [
   {
     "path": "orders.html",
     "title": "Orders · Заказы · Фармоишҳо",
-    "keywords": "customer portal"
+    "keywords": "customer portal order tracking status VRC заказ статус заявки фармоиш пайгирӣ ҳолат"
   },
   {
     "path": "account.html",
     "title": "Account · Аккаунт · Ҳисоб",
-    "keywords": "login"
+    "keywords": "login sign in register account password recovery вход регистрация пароль воридшавӣ сабти ном ҳисоб рамз"
   },
   {
     "path": "posts/cepochka-protivorechiy-prompt-tehnika-ru.html",
@@ -158,5 +158,30 @@ export default [
     "path": "dashboard.html",
     "title": "Dashboard · Панель · Панели шахсӣ",
     "keywords": "orders activity notifications"
+  },
+  {
+    "path": "/portfolio",
+    "title": "Portfolio · Портфолио · Намунаҳои кор",
+    "keywords": "projects work examples кейсы проекты намуна лоиҳа"
+  },
+  {
+    "path": "/press",
+    "title": "Media and press · Пресс-центр · Маркази матбуот",
+    "keywords": "press kit media newsroom СМИ журналист матбуот хабар"
+  },
+  {
+    "path": "/privacy",
+    "title": "Privacy policy · Политика конфиденциальности · Сиёсати махфият",
+    "keywords": "personal data security privacy данные конфиденциальность маълумоти шахсӣ амният"
+  },
+  {
+    "path": "/terms",
+    "title": "Service terms · Условия услуг · Шартҳои хизмат",
+    "keywords": "legal terms conditions rules договор условия қоида шартҳо"
+  },
+  {
+    "path": "/reports",
+    "title": "Delivered projects · Выполненные проекты · Лоиҳаҳои анҷомёфта",
+    "keywords": "delivery reports completed results отчёт результаты ҳисобот натиҷа"
   }
 ];
