@@ -19,3 +19,5 @@ References: https://supabase.com/docs/guides/auth/jwts ; https://supabase.com/do
 
 ## Cycle 007 — pilot budget gate
 Atomic reservations on a private singleton global ledger and FORCE RLS owner ledger cap source JSONB text at 50 MiB cumulative globally, 10 MiB per owner, 5 MiB per repository, 100 repository creations globally and 10 per owner. Source reservations and repository operations commit or roll back together. No runtime direct ledger access, no automatic quota refunds or automatic data deletion. Reads, export and metadata operations remain possible subject to their existing checks. This conservative pilot is a logical source limit only; database overhead, traffic, CPU, and all other services still require independent provider headroom/billing controls. Release requires authorized reconciliation, monitoring, and independent capacity/security review. No production changes.
+
+A disposable two-owner concurrent final-slot test also verifies that the shared cap cannot be overrun and that losing writes do not leave partial commit/audit/reservation state.
