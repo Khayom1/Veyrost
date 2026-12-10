@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../studio/ide-worker.mjs';
+const js=await(await worker.fetch(new Request('https://studio.veyrost.com/studio.js'),{})).text();
+const s=js.slice(js.indexOf('function repositoryEntries('),js.indexOf('let repoView='));
+const {repositoryEntries,repositoryChanges,repositoryDiff,safeVersionSummary}=new Function('byteSize',s+';return {repositoryEntries,repositoryChanges,repositoryDiff,safeVersionSummary}')(x=>new TextEncoder().encode(x).length);
+const files=[{path:'src/a.js',source:'a'},{path:'README.md',source:'Read'},{path:'src/lib/b.js',source:'b'}];
+test('repository browser groups directories and filters full paths',()=>{assert.deepEqual(repositoryEntries(files).map(x=>x.path),['src/','README.md']);assert.deepEqual(repositoryEntries(files,'src/').map(x=>x.path),['src/lib/','src/a.js']);assert.deepEqual(repositoryEntries(files,'','B.JS').map(x=>x.path),['src/lib/b.js']);assert.equal(files.length,3)});
+test('change comparison detects added, deleted and modified files without mutation',()=>{const before={files:[{path:'a',source:'1'},{path:'b',source:'2'}]},after={files:[{path:'a',source:'3'},{path:'c',source:'4'}]};assert.deepEqual(repositoryChanges(before,after).map(x=>[x.path,x.kind]),[['a','repoModified'],['b','repoDeleted'],['c','repoAdded']]);assert.equal(before.files[0].source,'1')});
+test('bounded diff retains changed lines and handles added/deleted content',()=>{assert.deepEqual(repositoryDiff('a\nb\nc','a\nx\nc'),{start:2,oldLines:['b'],newLines:['x'],limited:false});assert.deepEqual(repositoryDiff(null,'new').oldLines,[]);assert.deepEqual(repositoryDiff('old',null).newLines,[]);assert.equal(repositoryDiff('a','x'.repeat(1001)).limited,true);assert.equal(repositoryDiff('a','x\ny',1).limited,true)});
+test('version summary is bounded and strips control characters',()=>{assert.equal(safeVersionSummary('hello\nworld'),'hello world');assert.equal(safeVersionSummary('x'.repeat(200)).length,120);assert.equal(safeVersionSummary(null),'')});

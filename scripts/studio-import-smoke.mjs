@@ -43,7 +43,7 @@ try{
   await page.locator('#new-project-options summary').click();assert.equal(await page.locator('#new-project-name').isVisible(),true);await page.locator('#new-project-options summary').click();
   await page.locator('#menu').click();assert.equal(await page.locator('#workspace-main').evaluate(el=>el.inert),true);
   await page.keyboard.press('Escape');assert.equal(await page.locator('#workspace-main').evaluate(el=>el.inert),false);assert.equal(await page.locator('#menu').evaluate(el=>el===document.activeElement),true);
-  await page.locator('#open-editor').click();
+  await page.locator('#open-repository').click();await page.locator('#repo-browser').waitFor();assert.equal(await page.locator('#ide').isVisible(),false);await page.locator('#repo-filter').fill('index.html');await page.locator('#repo-entries button').first().click();await page.locator('#repo-edit-file').click();assert.equal(await page.locator('#source').isVisible(),true);
   assert.equal(await page.locator('#file-options').getAttribute('open'),null);await page.locator('#file-options summary').click();assert.equal(await page.locator('#rename-file').isVisible(),true);await page.locator('#file-options summary').click();
   assert.equal(await page.locator('#save-sync').isVisible(),false);
   assert.equal(await page.locator('#save-cloud').isVisible(),false);
@@ -115,6 +115,7 @@ try{
   page.once('dialog',dialog=>dialog.accept());await page.locator('#editor-device-save').click();
   await waitText(page,'device-status','Project saved');
   await page.locator('#source').fill('version two');
+  await page.locator('[data-repo-view=changes]').click();await waitText(page,'repo-change-status','1');await page.locator('#repo-change-list button').first().click();assert.match(await page.locator('#repo-diff-source').textContent(),/version two/);await page.locator('[data-repo-view=edit]').click();
   await page.locator('#save-options summary').click();await page.locator('#editor-keep-version').check();await page.locator('#save-options summary').click();await page.locator('#editor-device-save').click();
   await waitText(page,'device-status','Project saved');await page.waitForFunction(()=>!document.getElementById('editor-device-save').disabled);
   await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');
@@ -203,6 +204,7 @@ try{
   await consent;
   await waitText(page,'device-status','Project saved');
   assert.equal(await warnsOnExit(),false,'device save should clear the warning');
+  await page.locator('#source').fill('repository revision two');await page.locator('[data-repo-view=history]').click();await page.locator('#repo-commit-message').fill('Second local version');await page.locator('#repo-save-version').click();await waitText(page,'repo-history-status','Version saved');assert.match(await page.locator('#repo-history-list').textContent(),/Second local version/);assert.match(await page.locator('#repo-history-list').textContent(),/Version 1/);await page.locator('[data-repo-view=edit]').click();
   await page.locator('.workspace-tabs [data-jump=integrations]').click();await page.locator('#integration-category').selectOption('code');await page.getByRole('button',{name:'Import public repository',exact:true}).click();await page.locator('#git-repo').fill('fixture/repo');await page.locator('#git-load').click();await page.locator('#git-files input').waitFor();await page.locator('#git-files input').check();assert.equal(await page.locator('#git-import-mode').inputValue(),'new');page.once('dialog',dialog=>dialog.accept());await page.locator('#git-import').click();await page.locator('#page-editor').waitFor();await assertFiles(page,['index.html']);assert.equal(await page.locator('#source').inputValue(),'<h1>GitHub fixture</h1>');
   await page.locator('.workspace-tabs [data-jump=integrations]').click();await page.locator('#integration-category').selectOption('hosting');await page.locator('#static-check').click();assert.equal(await page.locator('#static-export').isEnabled(),true);const zipDownload=page.waitForEvent('download');await page.locator('#static-export').click();assert.match((await zipDownload).suggestedFilename(),/\.zip$/);await page.locator('.workspace-tabs [data-jump=editor]').click();await page.locator('#source').fill('<h1>Changed</h1>');await page.locator('.workspace-tabs [data-jump=integrations]').click();assert.equal(await page.locator('#static-export').isDisabled(),true);assert.deepEqual(errors,[]);
   await context.close();
