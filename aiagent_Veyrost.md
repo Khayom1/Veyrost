@@ -1933,3 +1933,94 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Existing Supabase public.orders, order_events, order_staff and seven veyrost_ops tables and policies inspected. No DDL, credentials, provider or SMTP configuration changed. Do not expose veyrost_ops directly to clients; proper role-bound APIs still required.
 - Developer tools are HTML/CSS only sandboxed preview, fixed read-only GitHub GET endpoints and device capability checks. Search currently indexes route titles and article slugs, not all text. Theme and localization partial. Dashboard uses authenticated customer-owned orders and events; no new server-backed notifications/chat/storage/finance or agent command interface claimed.
 - Earlier b252135 validation failed due to new routes missing shared account gate and canonical icons; fixed in e5fe090. Final exact-code SHA 562c38d workflows 47485189347 and 47485189189 pending at inspection. Auth email delivery cannot be verified until functional external SMTP/provider credentials and actual login are available; do not disable CAPTCHA or email verification to bypass it. No paid resources created. Scope released; implementation partial.
+
+
+### ChatGPT — Studio integrated core candidate (2026-12-10 UTC)
+- Role: integration and regression engineer. Base 87963aac6a8c466c3408a6ecd0259c425841f947. Scope: reconcile existing reviewed-by-CI candidates #102–106, #94 and preserve #117 accessibility; no provider activation, main changes or production deployment. Candidate branch only. Existing PR branches remain untouched. Status: in progress; run time unknown.
+
+- Integrated exact source versions from #102, #104, #105 (HTML/CSS/JS only; retained main accessibility import and route), #94 (ABOUT only), #103 and #106 (unchanged base blobs verified). Preserved original PR branches and attributed existing source contributions; not newly authored by this run.
+- Added original bounded line-aware review renderer and six regression tests: `332bbf5e7817eb430d8d3bb1bd1d04fa304b328f`, `495ef70104500531ef08da06d988bc4fe00a44ff`.
+- Verification: full client JS syntax parsed; 242 HTML IDs unique before diff-only change; 12 inherited native/editor tests passed in V8 fixture harness using JSON clone/UTF-8 shims, six new diff test cases passed in V8. Not full Node/Worker/browser CI. Existing smoke reconciliation write was rejected by the tool; this remains a release blocker. Do not deploy or merge without reconciling tests and passing exact-head CI.
+- Main observed during handoff: f39bdfca9801e3caa8854c626f334fbbf5f0a90b. No provider activation, production, billing, branch protection changes. #107 remains separate; #124 remains separate. Status: draft integration candidate, independent review required.
+
+
+#### Continuation: browser gate and read-only conflict analysis (2026-12-10 UTC)
+- Previous exact-head CI: Node suite 816/816 passed; browser smoke failed at outdated single-step review assertion (run 48474161449). Fixed specific failing assertion in b4835787905861734f681a0153e86b2b96c11c1c and expanded actual browser scenarios in 1f3b7ee75e127f74928a75b03f720b395a0cf445 and 89b92c02ccb21ba08ab1b31ed9a8713549289565. No test removed.
+- Implemented pinned three-way file analysis and path conflict preview in ef85b5aa30daabe90a8e095a98aa141497d7d682; nine regression cases in 4ed497c8378f39086e6492465a6f4e640eb036c9 passed in isolated V8 fixture harness. Client syntax and 245 unique IDs passed. Documentation ac66188e6d0e835fb7da1e33d0df85e1408140ea. No actual divergent merge or external writes enabled.
+- Latest observed main: f39bdfca9801e3caa8854c626f334fbbf5f0a90b. New exact-head CI and staging remain necessary. Keep draft #127 unmerged until browser and other checks pass; no billing, production or permissions changed.
+
+
+#### Continuation: safe local revision recovery and pull-request refresh (2026-12-10 UTC)
+- Scope: integration candidate #127 only; native repository engine, its localized UI, focused tests and browser tests. Preserve original PR branches. Main observed: b63cddf8c7d1eaf3ba3c707d3143cbbf3f10f3ad. No external provider activation or production release. Status: in progress.
+
+- Prior head 0122904833df70c39094bac1c9520a3825fddfbb: full site validation, AURA and Matter PASS; browser import, customer journey, public responsive checks PASS (run 48475109565). This does not certify the new head.
+- Implemented immutable snapshot recovery and stale review renewal (f336f97d5b731cad4808e9b9a0fc05285562503d); 7 new focused tests (f584a6a17dd4cb856ce0fbfb5e722cb0157ca326). 34 focused assertions passed in a V8 fixture harness with JSON clone/UTF-8 shims, including earlier regressions. Browser lifecycle expanded in 89ac797234741ee5039f0d73fd6783d6b791f154.
+- Implemented selective historical file recovery (9216c27a9515ac7469b7c2bec3c2cb27d4c73aa9); 5 new focused tests (6cbb2f9ff9e644445e795b1268a30e9a6e9a2667) passed in V8. Browser cancellation and undo assertions in 6e852dcd275f66ce07e26e6c43074778206ec70a. Documentation c6eba94e4b6be4306fe0264d873310d605a65b47. Client syntax PASS.
+- Main observed b63cddf8c7d1eaf3ba3c707d3143cbbf3f10f3ad. Draft #127 remains isolated; exact final-head CI, independent review and release gates still required. No divergent merge, cloud collaboration, provider activation, billing, production or branch-protection changes. Status: implementation and focused checks complete, full CI pending.
+
+
+#### Continuation: local version tags and release snapshot packaging (2026-12-10 UTC)
+- Scope: #127 candidate only; backward-readable v1 backups, explicitly versioned v2 tagged repositories, immutable tag pins, local artifact export, regression and browser tests. No production, external writes or billing. Latest main 39f65d8dc7d418e373f33978995eec9eb823305b. Status: in progress.
+
+- Implemented immutable local tags and pinned ZIP export (b7cf2f66731809313f1798703bbfac5858b19c5c), tag credential preflight (7cc13042203f015bf60ff6bee69321c90ff18df6), 7 new regression cases (fee5f1b4a031461a2347d08b1f6f3b716b76085a), browser coverage (9b4b49ca5f9a8bafbec9da21d4257903f107d162). 46 focused tests passed in V8 fixture harness with plain-data clone and UTF-8 shims.
+- Implemented local Git fast-import portability (8a1e3603b4d0bcf3e0aca0f83476db722d7d964f), real-Git CI test file (bb4784be975058f2304660fa3b4ced68976a3acf) and browser download coverage (dd14c1f2d48114b528ea025170de488950c6f5e4). Generated 722-byte fixture imported into actual local Git in an isolated temporary directory; exact bytes, two branches, tag, ancestry, no unintended refs and git fsck PASS. Full new CI remains pending. Docs 776fe365ad74ebd4d4c48f0b0ed3f381e34b0166.
+- Previous exact head 30fe786448bc303d751123c53231f0c2f95a9713: all three workflows PASS, including actual Studio desktop/mobile browser tests. Does not certify new head. Latest main 39f65d8dc7d418e373f33978995eec9eb823305b. V2 tagged data requires reader-compatible rollback planning; old versions reject v2. No public release hosting, Git server, cloud collaboration, billing or production writes enabled. Keep draft #127 isolated until final-head checks and compatible rollback gate. Status: implementation and focused verification complete.
+
+
+### ChatGPT — Studio cloud project list cycle 002 (2026-12-10 UTC)
+- Scope: cloud project list controls and focused tests on separate branch `fix/studio-cloud-project-list-20261210`, baseline 39f65d8dc7d418e373f33978995eec9eb823305b. Search and sorting are local to the authorized list, no new backend calls or permission changes. Relevant renderCloud source matches integrated draft #127; reconcile shared file before merge. Preserve existing PRs. Status: in progress.
+
+
+### ChatGPT — Studio cloud project list handoff (2026-12-10 UTC)
+- PR #132 draft; code 1ae8fd14cc4b5e193c4c1c4fdc1c4ede0def3e8f, test commit c743b34bc7382394f7c7875a87bafeff3014f98d. Added authorized-list-only search/sort, localized count, empty and unavailable states, sign-out reset. Three copied pure-helper tests passed locally (Node 22.16.0); five full worker tests added, CI tracked separately. No actual authenticated browser or production test. PR #131 exact prior head c0a84129466d5cfd655b7111659f2ee972d9db0e had three successful workflows. Two local Node SQLite tests using byte-matched schema and corrected webhook passed, including reproduction of historical uppercase collision (not actual D1). No production data accessed or changed. Reconcile #127 shared file and both ledgers; no merge/deploy without approval. Scope released.
+
+
+### ChatGPT — Studio cloud refresh concurrency cycle 003 (2026-12-10 UTC)
+- Continued isolated draft PR #132, prior head afb2647a5d6fff475e7da76a33a7d5b5fc10b79a (3/3 CI success). Main base 39f65d8dc7d418e373f33978995eec9eb823305b. Same-account overlapping refresh responses could overwrite or clear a newer list. Extracted exact served refresh function and reproduced four stale-response failures; existing sign-out protection passed. Added a monotonically increasing request sequence and preserved owner_id filter and auth epoch. Five synthetic V8 scenarios passed after correction (not a browser or provider test). Code bbbdc688301130910eafe7e27db720ec129114f7, worker blob d4d659021c96362c54e6dd2aed773c47b3156472; test commit 7011ede4b3d22e54f59c0ccb0e51097fd599d9c1 adds five served-worker regressions. CI queued/pending on that head. Reconcile #127 worker/ledgers before merge; #131 historical delivery risk remains. No main push, merge, deployment, schema or production changes. Scope released pending review and exact-head CI.
+
+
+### ChatGPT — Studio integrated review cycle 004 (2026-12-10 UTC)
+- Owner requests maximum substantial engineering, ×100 effort target rather than fabricated multiplier; minimize chat reporting, persist evidence, continue with independent work until execution, permissions or safety boundaries. Retain branch protection and all release gates.
+- New cloud candidate #132: manual refresh locks during save/auth, explicit superseded-save notice, new mocked mobile/desktop browser acceptance. Core #127 head cef3434322e60970bbec4262425993a045232aa0; cloud #132 head a5bf5c515904746efff622400f40ac74a6434260. New integrated candidate built from current main 39f65d8dc7d418e373f33978995eec9eb823305b, with 15 grouped exact-context cloud edits applied to core worker, roundtrip reconstruction verified, client JS parsed; existing core source/ledger retained. Marketplace #131 kept separate: review-only NOCASE index and 5/5 local SQLite tests (not applied to D1). No deployment or main mutation.
+
+
+### ChatGPT — Studio MAXIMUM cycle 004 final handoff (2026-12-10 UTC)
+- Owner's ongoing execution preference: ×100 effort target; continue across independent high-value implementation/test work rather than stopping after one patch; preserve evidence in repo and keep owner-facing output concise. No time/multiplier/production claim without evidence. Safety, permission, branch protection and review remain mandatory.
+- Cycle 004 #131 SQLite review-only NOCASE index 5/5 local tests, code/test 3/3 CI; #132 cloud save guard + mobile/desktop mock browser code/test 3/3 CI; integrated #134 from current main with 24 source paths, local fork and bounded outline, 68-ID tracker. Exact code head 919966f9d8294734b74e2e83d27930d7cc91ed6f, site steps Check JavaScript module syntax: success; Build and verify the actual Cloudflare release artifact: success; Run the complete repository test suite: success; Verify Studio project import across desktop and mobile: success; Audit every public page across mobile, tablet and desktop viewports: PENDING; full final-head CI pending. See PROJECT-STATUS.md for exact evidence and blockers. No main merge/deploy or live schema change. Scope released for review.
+
+
+### Preserved PR #124 coordination history (cycle 005)
+
+
+### ChatGPT — Studio responsive accessibility repair (2026-12-10 UTC)
+- Role: frontend accessibility and regression engineer; run ID unknown.
+- Branch: `fix/studio-responsive-accessibility-20261210`; base: `87963aac6a8c466c3408a6ecd0259c425841f947`.
+- Scope: `studio/accessibility-css.mjs` and new focused tests only; avoid worker, provider, auth and active PR files. Preserve current production and branch protections.
+- Status: in progress; exact time unknown.
+
+- Handoff: code change `d01d94a088d15216016c40585a0d65a7950f4dac`; seven Node regressions `12c681881d7fa38a25bb2136f27e602802cf5a75`; isolated browser matrix script `d8e76a73876d1512e46f117bffc26f66a5dd4f87`; targeted read-only CI `caf8df9d73fbb56851a2764b649fe52178364db2`.
+- Six synchronous CSS assertions executed against the fetched candidate; passed. Real Worker response test, Chromium matrix and full CI pending. No claim of live behavior, accessibility certification, or GitHub parity.
+- Existing Studio PRs untouched; scope expanded only to the separate browser fixture and targeted read-only test workflow. No production, billing, credentials, auth or settings changed.
+- Status: candidate ready for CI and independent review; no merge requested.
+
+
+### ChatGPT — Studio MAXIMUM cycle 005 handoff (2026-12-10 UTC)
+- Durable owner execution preference: continue across substantial independent engineering tasks, reproduce/fix/test/review, record exact evidence in repository, concise owner-facing response; ×100 is effort target not measured multiplier. No artificial wait, unrestricted execution, production claim, or bypass of release/authorization gates.
+- #134: integrated #124 responsive work; added two-parent divergent merge and v3 validation, local SHA-256 release manifest/ZIP verification, bounded npm inventory, fixed old-test extraction regression, configurable local branch protection and safe branch-with-changes. Code head 5ba0f8fd869bdf459f851444652789c2e2b5bada; 3/3 workflows PASS, site 48492228177: 910/910 tests, 49 browser accessibility checks, Studio desktop/mobile lifecycle and public route audit. #107 separate admission hardening 96aac79bb0f9592bbd35f6665a9b6895cbadbdd3, remaining CI pending. #131/#132 final documentation heads 3/3 PASS each. No production/main mutation. See PROJECT-STATUS.md and STUDIO-PARITY-TRACKER.md. Scope released for review.
+
+## Cycle 006 — Studio — 2026-12-10 UTC
+Owner preference: maximum useful independent engineering and verification, ×200 target not measured. Source #134 91c73f602706a6b83b819a869a07db7bc68b742f: manual conflict resolution, branch history/rename/delete/compare, Issues descriptions/labels/notes/links; fixed browser disabled-button regression, 3/3 workflow PASS. #138 22fa93acf33d296c37eaf6e39bf140b8b364457d: private PostgreSQL snapshot repository, transactional store, disabled HTTP API, verified SDK owner adapter; 4/4 CI PASS; isolated concurrent CAS writer and tenant tests passed. No main or live provider mutation. See PROJECT-STATUS.md, STUDIO-PARITY-TRACKER.md and cloud candidate CLOUD-REPOSITORY.md. Scope released for review.
+
+
+### ChatGPT — Studio cycle 007 (2026-12-10 UTC)
+Scope: 68-criterion priority/cost roadmap, local editor diagnostics, isolated cloud budget review. Owner requests ×200 effort target, no new spend or unapproved production changes. Source baseline #134 5ab0a6d4706be25719e41f41297f624a92c535d6; main ea1f51600b92a4ac382c33927500ce9f379a99a6, changes limited to index.html and branding test with no candidate overlap. Preserve existing branches and release gates. No live provider changes.
+
+### Cycle 007 closure — 2026-12-10 UTC
+All 68 priority/cost rows mapped; #134 483482df1edc3d5f4e4e6791f48650b615f37e29 diagnostics and repaired regression, VEYROST site validation: in_progress (48517739392); AURA engine checks: success (48517739431); Matter Engine checks: success (48517739453); #138 080179fa0a4585dadb28f0ea6911f386a85b9c64 atomic pilot budget, two-owner global slot race and PostgreSQL acceptance PASS, AURA engine checks: success (48518000307); Studio cloud repository isolated PostgreSQL checks: success (48518000276); VEYROST site validation: in_progress (48518000233); Matter Engine checks: success (48518000267). Main ea1f51600b92a4ac382c33927500ce9f379a99a6; no main, production or billing writes. Scope released for review. See PROJECT-STATUS.md. ×200 effort target, actual multiplier not measured.
+
+
+### Studio cycle 008 — ChatGPT — 2026-12-10 UTC
+Owner requests minimum six real missing/partial criteria per cycle, with exact acceptance and no unsupported green status. Scope #134: local syntax view, dedicated SQL editing workflow, static Markdown/HTML preview, credential findings, imported advisory matching, dependency export. No paid infrastructure, live execution, main merge or production deployment. Base aec4f176097b0dd0f26aef4c7ddb5fdb13218045.
+
+### Cycle 008 closure — 2026-12-10 UTC
+Owner rule: target six fully accepted original missing/partial criteria per execution cycle; never mark unsupported broad parity green. #134 47dd7e76144cc78a5aaf1199419a23f235a2b2a1: six local workflows implemented and browser/unit PASS; S-023 and S-038 scoped VERIFIED, S-027/046/047/051 PARTIAL. VEYROST site validation: in_progress (48521697782); AURA engine checks: success (48521697942); Matter Engine checks: success (48521697919). No production, main or billing changes. Full original six-row target not achieved. Scope released for review.
