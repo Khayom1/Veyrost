@@ -12,6 +12,8 @@ async function fixture(){
  const store={transaction:fn=>{const next=tail.then(async()=>{const draft=structuredClone(state);const tx={
   insertAuthorizationRequest:r=>{draft.requests[r.id]=structuredClone(r)},
   lockAuthorizationRequest:id=>structuredClone(draft.requests[id]??null),
+  bindAuthorizationRequest:(id,r)=>{const a=draft.requests[id];if(!a||a.reviewOwnerId&& (a.reviewOwnerId!==r.ownerId||a.reviewSessionId!==r.sessionId))return false;a.reviewOwnerId=r.ownerId;a.reviewSessionId=r.sessionId;return true},
+  listOwnerProjects:o=>o===ownerId?[{projectId,name:'Fixture',revision:1}]:[],
   consumeAuthorizationRequest:id=>{if(!draft.requests[id])return false;delete draft.requests[id];return true},
   lockOwnerSession:r=>revoked?null:{...r},
   lockOwnerProject:(o,p)=>o===ownerId&&p===projectId,
@@ -23,7 +25,7 @@ async function fixture(){
  };const result=await fn(tx);state=draft;return result});tail=next.catch(()=>{});return next}};
  const pair=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),privateJwk=await webcrypto.subtle.exportKey('jwk',pair.privateKey),signingKey=await webcrypto.subtle.importKey('jwk',privateJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
  const publicJwk={...await webcrypto.subtle.exportKey('jwk',pair.publicKey),alg:'ES256',use:'sig',kid:'fixture'};
- const core=await createOAuthCore({issuer,clients:[{clientId,redirectUris:[redirect]}],publicJwk,signingKey,store,verifyOwnerSession:async t=>t==='owner'?reviewer:null,clock:()=>now});
+ const core=await createOAuthCore({issuer,clients:[{clientId,redirectUris:[redirect]}],publicJwk,signingKey,store,verifyOwnerSession:async t=>t==='owner'?reviewer:t==='second-session'?{...reviewer,sessionId:projectId}:null,clock:()=>now});
  const verify=await createPinnedTokenVerifier({issuer,clients:[clientId],publicKeys:[publicJwk],clock:()=>now});
  const req={response_type:'code',client_id:clientId,redirect_uri:redirect,resource:MCP_RESOURCE,scope:'studio:project:read studio:project:propose',state:'opaque-state',code_challenge:challenge,code_challenge_method:'S256'};
  const exchange=code=>({grant_type:'authorization_code',client_id:clientId,redirect_uri:redirect,resource:MCP_RESOURCE,code,code_verifier:verifier});
@@ -38,7 +40,9 @@ test('exact client, redirect, resource, scope and S256 are required; metadata is
 test('explicit owner consent, exact project, signed access token and one-time code exchange',async()=>{
  const x=await fixture(),start=await x.core.begin(x.req);assert.equal(start.ok,true);
  assert.equal((await x.core.inspect('foreign',start.requestId)).error,'access_denied');
- const review=await x.core.inspect('owner',start.requestId);assert.equal(review.clientId,clientId);assert.equal(review.scopes.length,2);
+ assert.equal((await x.core.decide('owner',{requestId:start.requestId,projectId,decision:'approve'})).error,'access_denied');
+ const review=await x.core.inspect('owner',start.requestId);assert.equal(review.clientId,clientId);assert.equal(review.scopes.length,2);assert.deepEqual(review.projects,[{projectId,name:'Fixture',revision:1}]);
+ assert.equal((await x.core.inspect('second-session',start.requestId)).error,'access_denied');assert.equal((await x.core.decide('second-session',{requestId:start.requestId,projectId,decision:'approve'})).error,'access_denied');
  assert.equal((await x.core.decide('owner',{requestId:start.requestId,projectId:ownerId,decision:'approve'})).error,'access_denied');
  const decided=await x.core.decide('owner',{requestId:start.requestId,projectId,decision:'approve'});assert.equal(decided.ok,true);
  const url=new URL(decided.redirect),code=url.searchParams.get('code');assert.equal(url.origin,'https://client.example.test');assert.equal(url.searchParams.get('state'),'opaque-state');assert.equal(url.searchParams.get('iss'),issuer);assert.equal(Object.keys(x.snapshot().codes).length,1);
@@ -52,8 +56,9 @@ test('explicit owner consent, exact project, signed access token and one-time co
 });
 test('denial, revoked session, expired code and expired consent cannot authorize',async()=>{
  const x=await fixture(),a=await x.core.begin(x.req);
+ await x.core.inspect('owner',a.requestId);
  const deny=await x.core.decide('owner',{requestId:a.requestId,projectId:null,decision:'deny'});assert.equal(new URL(deny.redirect).searchParams.get('error'),'access_denied');assert.equal(Object.keys(x.snapshot().grants).length,0);
  const y=await fixture(),b=await y.core.begin(y.req);y.revoke();assert.equal((await y.core.decide('owner',{requestId:b.requestId,projectId,decision:'approve'})).error,'access_denied');
- const z=await fixture(),c=await z.core.begin(z.req),d=await z.core.decide('owner',{requestId:c.requestId,projectId,decision:'approve'}),code=new URL(d.redirect).searchParams.get('code');z.advance(120001);assert.equal((await z.core.exchange(z.exchange(code))).error,'invalid_grant');
- const w=await fixture(),e=await w.core.begin(w.req);w.advance(600001);assert.equal((await w.core.decide('owner',{requestId:e.requestId,projectId,decision:'approve'})).error,'access_denied');
+ const z=await fixture(),c=await z.core.begin(z.req);await z.core.inspect('owner',c.requestId);const d=await z.core.decide('owner',{requestId:c.requestId,projectId,decision:'approve'}),code=new URL(d.redirect).searchParams.get('code');z.advance(120001);assert.equal((await z.core.exchange(z.exchange(code))).error,'invalid_grant');
+ const w=await fixture(),e=await w.core.begin(w.req);await w.core.inspect('owner',e.requestId);w.advance(600001);assert.equal((await w.core.decide('owner',{requestId:e.requestId,projectId,decision:'approve'})).error,'access_denied');
 });

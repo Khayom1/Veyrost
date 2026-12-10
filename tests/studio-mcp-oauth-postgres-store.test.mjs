@@ -31,6 +31,7 @@ test('owner binding, grant write and authorization request consumption are trans
  const x=fixture();await x.store.transaction(async tx=>{
   assert.equal((await tx.lockOwnerSession(reviewer,now)).ownerId,ownerId);
   assert.equal((await tx.lockAuthorizationRequest(requestId)).id,requestId);
+  assert.equal(await tx.bindAuthorizationRequest(requestId,reviewer),true);
   assert.equal((await tx.lockOwnerProject(ownerId,projectId)).projectId,projectId);
   await tx.insertGrant({ownerId,sessionId,projectId,grantId,clientId:'fixture',scopes:['studio:project:read'],expiresAt:now+600000,revoked:false});
   await tx.insertCode({ownerId,grantId,codeHash,challenge:'C'.repeat(43),clientId:'fixture',redirectUri:'https://client.example.test/callback',resource:'https://studio.veyrost.com/mcp',expiresAt:now+120000});

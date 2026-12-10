@@ -58,7 +58,10 @@ export async function createOAuthCore({issuer,clients,publicJwk,signingKey,store
    return await store.transaction(async tx=>{
     const live=await tx.lockOwnerSession(r,now),request=await tx.lockAuthorizationRequest(requestId);
     if(!liveMatches(live,r,now)||!consentValid(request,now))return fail("access_denied");
-    return {ok:true,clientId:request.params.client_id,scopes:scopes(request.params.scope),resource:MCP_RESOURCE,expiresAt:request.expiresAt};
+    if(!await tx.bindAuthorizationRequest(requestId,live))return fail("access_denied");
+    const projects=await tx.listOwnerProjects(live.ownerId);
+    if(!Array.isArray(projects)||projects.length>10||projects.some(p=>!uuid(p.projectId)||typeof p.name!=="string"||p.name.length>60||!Number.isSafeInteger(p.revision)||p.revision<1))return fail("temporarily_unavailable");
+    return {ok:true,clientId:request.params.client_id,scopes:scopes(request.params.scope),resource:MCP_RESOURCE,expiresAt:request.expiresAt,projects};
    })
   }catch{return fail("temporarily_unavailable")}
  }
@@ -68,7 +71,7 @@ export async function createOAuthCore({issuer,clients,publicJwk,signingKey,store
    const r=await verifyOwnerSession(token),now=clock();if(!fresh(r,now))return fail("access_denied");
    return await store.transaction(async tx=>{
     const live=await tx.lockOwnerSession(r,now),request=await tx.lockAuthorizationRequest(input.requestId);
-    if(!liveMatches(live,r,now)||!consentValid(request,now))return fail("access_denied");
+    if(!liveMatches(live,r,now)||!consentValid(request,now)||request.reviewOwnerId!==r.ownerId||request.reviewSessionId!==r.sessionId)return fail("access_denied");
     const p=request.params;
     if(input.decision==="deny"){
      if(!await tx.consumeAuthorizationRequest(request.id))throw Error("request race");

@@ -11,12 +11,15 @@ grant select(owner_id,project_id,name,revision) on public.studio_projects to stu
 create policy studio_mcp_issuer_select on public.studio_projects for select to studio_mcp_issuer using(owner_id=studio_mcp_private.bound_owner());
 grant select,insert on studio_mcp_private.consents to studio_mcp_issuer;
 grant update(revoked) on studio_mcp_private.consents to studio_mcp_issuer;
-create policy issuer_consent_boundary on studio_mcp_private.consents for all to studio_mcp_issuer using(owner_id=studio_mcp_private.bound_owner()) with check(owner_id=studio_mcp_private.bound_owner());
+create policy issuer_consent_boundary on studio_mcp_private.consents for all to studio_mcp_issuer using(owner_id=studio_mcp_private.bound_owner()) with check(owner_id=studio_mcp_private.bound_owner() and exists(select 1 from public.studio_projects p where p.owner_id=consents.owner_id and p.project_id=consents.project_id));
 create table studio_mcp_private.authorization_requests(
  request_hash text primary key check(request_hash ~ '^[A-Za-z0-9_-]{43}$'),
  params jsonb not null check(jsonb_typeof(params)='object' and octet_length(params::text)<=4096),
  created_at timestamptz not null,
- expires_at timestamptz not null check(expires_at=created_at+interval '10 minutes')
+ expires_at timestamptz not null check(expires_at=created_at+interval '10 minutes'),
+ review_owner_id uuid references auth.users(id) on delete cascade,
+ review_session_id uuid,
+ check((review_owner_id is null)=(review_session_id is null))
 );
 create table studio_mcp_private.authorization_codes(
  code_hash text primary key check(code_hash ~ '^[A-Za-z0-9_-]{43}$'),
@@ -36,6 +39,7 @@ alter table studio_mcp_private.authorization_codes enable row level security;
 alter table studio_mcp_private.authorization_codes force row level security;
 revoke all on studio_mcp_private.authorization_requests,studio_mcp_private.authorization_codes from public,anon,authenticated,studio_mcp_runtime;
 grant select,insert,delete on studio_mcp_private.authorization_requests,studio_mcp_private.authorization_codes to studio_mcp_issuer;
+grant update(review_owner_id,review_session_id) on studio_mcp_private.authorization_requests to studio_mcp_issuer;
 -- Requests/codes contain only opaque hashes and protocol metadata, never
 -- tokens, passwords or project source. Trusted issuer only; no client SQL.
 -- The global request quota uses an advisory lock and a bounded expiry window.
@@ -43,7 +47,7 @@ create policy issuer_requests on studio_mcp_private.authorization_requests for a
 create policy issuer_codes_select on studio_mcp_private.authorization_codes for select to studio_mcp_issuer
  using(code_hash=nullif(current_setting('studio_mcp.code_hash',true),'') or expires_at<=clock_timestamp());
 create policy issuer_codes_insert on studio_mcp_private.authorization_codes for insert to studio_mcp_issuer
- with check(owner_id=studio_mcp_private.bound_owner());
+ with check(owner_id=studio_mcp_private.bound_owner() and exists(select 1 from studio_mcp_private.consents c where c.grant_id=authorization_codes.grant_id and c.owner_id=authorization_codes.owner_id and c.client_id=authorization_codes.client_id and not c.revoked));
 create policy issuer_codes_delete on studio_mcp_private.authorization_codes for delete to studio_mcp_issuer
  using((owner_id=studio_mcp_private.bound_owner() and code_hash=nullif(current_setting('studio_mcp.code_hash',true),'')) or expires_at<=clock_timestamp());
 commit;

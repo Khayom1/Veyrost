@@ -48,8 +48,17 @@ export function createOAuthPostgresStore({pool,issuerLogin}={}){
     if(!owner||!hashOk(id)||requestHash!==null)throw Error("Request binding");
     requestHash=await hash(id);
     await q("select pg_advisory_xact_lock(hashtextextended($1,824033))",[requestHash]);
-    const r=one(await q("select params,created_at,expires_at from studio_mcp_private.authorization_requests where request_hash=$1 and expires_at>clock_timestamp()",[requestHash]));
-    return r?{id,params:r.params,createdAt:ms(r.created_at),expiresAt:ms(r.expires_at)}:null;
+    const r=one(await q("select params,created_at,expires_at,review_owner_id,review_session_id from studio_mcp_private.authorization_requests where request_hash=$1 and expires_at>clock_timestamp()",[requestHash]));
+    return r?{id,params:r.params,createdAt:ms(r.created_at),expiresAt:ms(r.expires_at),reviewOwnerId:r.review_owner_id??null,reviewSessionId:r.review_session_id??null}:null;
+   },
+   bindAuthorizationRequest:async(id,reviewer)=>{
+    if(!owner||reviewer.ownerId!==owner||!uuid(reviewer.sessionId)||!requestHash||!hashOk(id)||await hash(id)!==requestHash)return false;
+    const r=await q("update studio_mcp_private.authorization_requests set review_owner_id=$2::uuid,review_session_id=$3::uuid where request_hash=$1 and expires_at>clock_timestamp() and ((review_owner_id is null and review_session_id is null) or (review_owner_id=$2::uuid and review_session_id=$3::uuid))",[requestHash,owner,reviewer.sessionId]);return r.rowCount===1;
+   },
+   listOwnerProjects:async id=>{
+    await bind(id);
+    const r=await q("select project_id,name,revision from public.studio_projects where owner_id=$1::uuid order by name,project_id limit 10",[id]);
+    return r.rows.filter(p=>uuid(p.project_id)&&typeof p.name==="string"&&p.name.length<=60&&Number.isSafeInteger(Number(p.revision))&&Number(p.revision)>0).map(p=>({projectId:p.project_id,name:p.name,revision:Number(p.revision)}));
    },
    consumeAuthorizationRequest:async id=>{
     if(!owner||!requestHash||!hashOk(id)||await hash(id)!==requestHash)return false;
@@ -78,8 +87,10 @@ export function createOAuthPostgresStore({pool,issuerLogin}={}){
    lockExchangeGrant:async(e,now)=>{
     if(!codeHash||e.codeHash!==codeHash||e.ownerId!==owner||!uuid(e.grantId))return null;
     const r=one(await q("select grant_id,owner_id,project_id,session_id,client_id,scopes,expires_at,revoked from studio_mcp_private.consents where grant_id=$1::uuid and owner_id=$2::uuid",[e.grantId,owner]));
-    if(!r||r.revoked!==false||r.client_id!==e.clientId||!scopeOk(r.scopes)||!await session(owner,r.session_id,ms(r.expires_at),now)||!await project(owner,r.project_id))return null;
-    return {grantId:r.grant_id,ownerId:r.owner_id,projectId:r.project_id,sessionId:r.session_id,clientId:r.client_id,scopes:r.scopes,expiresAt:ms(r.expires_at),revoked:false};
+    if(!r||r.revoked!==false||r.client_id!==e.clientId||!scopeOk(r.scopes))return null;
+    const live=await session(owner,r.session_id,ms(r.expires_at),now);
+    if(!live||!await project(owner,r.project_id))return null;
+    return {grantId:r.grant_id,ownerId:r.owner_id,projectId:r.project_id,sessionId:r.session_id,clientId:r.client_id,scopes:r.scopes,expiresAt:live.expiresAt,revoked:false};
    },
    consumeCode:async h=>{
     if(!owner||!codeHash||h!==codeHash)return false;
