@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCloudRepositoryStore,validCloudAction,validCloudWorkspace} from '../studio/cloud-repository-store.mjs';
+import {createCloudRepositoryStore,validCloudAction,validCloudWorkspace,compareCloudWorkspaces} from '../studio/cloud-repository-store.mjs';
 import {createCloudRepositoryHttp} from '../studio/cloud-repository-http.mjs';
 const now=1800000000000,ownerId='11111111-1111-4111-8111-111111111111',sessionId='22222222-2222-4222-8222-222222222222',repositoryId='33333333-3333-4333-8333-333333333333',head='44444444-4444-4444-8444-444444444444';
 const identity={ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+600000,mfaAt:now-1000};
 const workspace={name:'Fixture',files:[{path:'a.txt',source:'hello'}],active:'a.txt'};
 const login='studio_repo_runtime_fixture',role={active_role:'studio_repo_runtime',login,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,rolinherit:false,owner_member:false};
-function fixture({unsafe=false,live=true,error,source=workspace}={}){
+function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[]}={}){
  const calls=[],releases=[];let checked=0;
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
   if(sql.includes('pg_catalog.pg_roles'))return {rows:[{...role,owner_member:unsafe}]};
   if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
+  if(sql.includes('select commit_id,workspace'))return {rows:comparisonRows};
   if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[{commit_id:head,content_sha256:'a'.repeat(64),workspace:source}]};
   if(sql.includes('select repository_id,name,revision'))return {rows:[]};
   return {rows:[]}
@@ -74,4 +75,43 @@ test('admission, invalid identity, malformed action and fresh MFA fail closed',a
 test('HTTP maps stable error status and strips arbitrary storage error details',async()=>{
  const f=runtime({result:{ok:false,code:'REVISION_CONFLICT',detail:'private fixture'}});const r=await f.http(req({action:'list'}));assert.equal(r.status,409);assert.deepEqual(await r.json(),{ok:false,code:'REVISION_CONFLICT'});assert.equal(r.headers.get('cache-control'),'no-store');
  const unknown=runtime({result:{ok:false,code:'unexpected',detail:'private fixture'}});const res=await unknown.http(req({action:'list'}));assert.equal(res.status,503);assert.deepEqual(await res.json(),{ok:false,code:'SERVICE_UNAVAILABLE'})
+});
+
+const second='55555555-5555-4555-8555-555555555555';
+const compare={action:'compare',repositoryId,baseCommit:head,headCommit:second};
+const before={name:'Fixture',active:'old.txt',files:[{path:'old.txt',source:'deleted fixture'},{path:'change.txt',source:'a'},{path:'same.txt',source:''}]};
+const after={name:'Renamed',active:'new.txt',files:[{path:'new.txt',source:'new fixture'},{path:'same.txt',source:''},{path:'change.txt',source:'é'}]};
+test('cloud compare classifies each path, byte lengths and workspace metadata without file bodies',()=>{
+ const out=compareCloudWorkspaces(before,after);
+ assert.deepEqual(out,{files:[{path:'change.txt',status:'modified',baseBytes:1,headBytes:2},{path:'new.txt',status:'added',baseBytes:null,headBytes:11},{path:'old.txt',status:'deleted',baseBytes:15,headBytes:null},{path:'same.txt',status:'unchanged',baseBytes:0,headBytes:0}],counts:{added:1,deleted:1,modified:1,unchanged:1},nameChanged:true,activeChanged:true});
+ assert.equal(JSON.stringify(out).includes('deleted fixture'),false);
+ assert.deepEqual(compareCloudWorkspaces(before,before).counts,{added:0,deleted:0,modified:0,unchanged:3});
+ assert.throws(()=>compareCloudWorkspaces(before,{...after,active:'missing'}),/Invalid snapshot/);
+});
+test('cloud compare requires distinct valid commit IDs and rejects caller-supplied owner',()=>{
+ assert.equal(validCloudAction(compare),true);
+ for(const invalid of [{...compare,ownerId},{...compare,headCommit:head},{...compare,baseCommit:'invalid'},{...compare,repositoryId:'invalid'}])assert.equal(validCloudAction(invalid),false);
+});
+test('cloud compare uses a single owner/repository scoped read and permits non-fresh MFA reads',async()=>{
+ const f=fixture({comparisonRows:[{commit_id:second,workspace:after},{commit_id:head,workspace:before}]});
+ const result=await f.store.execute({...identity,mfaAt:now-300001},compare);
+ assert.deepEqual(result,{ok:true,repositoryId,baseCommit:head,headCommit:second,...compareCloudWorkspaces(before,after)});
+ const read=f.calls.find(x=>x.sql.includes('select commit_id,workspace'));
+ assert.deepEqual(read.args,[ownerId,repositoryId,head,second]);
+ assert.match(read.sql,/owner_id=\$1 and repository_id=\$2 and commit_id in \(\$3,\$4\)/);
+ assert.equal(f.calls.at(-1).sql,'commit');
+});
+test('cloud compare fails closed on missing, unrelated or invalid snapshots',async()=>{
+ for(const rows of [[],[{commit_id:head,workspace:before}],[{commit_id:head,workspace:before},{commit_id:repositoryId,workspace:after}]]){
+  const f=fixture({comparisonRows:rows});assert.deepEqual(await f.store.execute(identity,compare),{ok:false,code:'NOT_FOUND'});assert.equal(f.calls.at(-1).sql,'rollback');
+ }
+ const f=fixture({comparisonRows:[{commit_id:head,workspace:before},{commit_id:second,workspace:{...after,active:'missing'}}]});
+ assert.deepEqual(await f.store.execute(identity,compare),{ok:false,code:'SOURCE_UNAVAILABLE'});assert.equal(f.calls.at(-1).sql,'rollback');
+ const revoked=fixture({live:false});assert.deepEqual(await revoked.store.execute(identity,compare),{ok:false,code:'ACCESS_DENIED'});assert.equal(revoked.calls.some(x=>x.sql.includes('select commit_id,workspace')),false);
+});
+test('HTTP comparison remains authenticated and rate limited but is not a fresh-MFA write',async()=>{
+ const old=runtime({session:{...identity,mfaAt:now-300001}});
+ assert.equal((await old.http(req(compare))).status,200);assert.deepEqual(old.calls,['cloud-repository-ingress','auth','cloud-repository-owner','store']);
+ const denied=runtime({allow:false});assert.equal((await denied.http(req(compare))).status,429);assert.equal(denied.calls.includes('store'),false);
+ const invalid=runtime();assert.equal((await invalid.http(req({...compare,ownerId}))).status,400);assert.equal(invalid.calls.includes('store'),false);
 });
