@@ -26,6 +26,7 @@
 <meta property="og:image:alt" content="Нишони VEYROST">
 <meta name="twitter:image:alt" content="Нишони VEYROST">
 <script type="module" src="/assets/portal-display.mjs"></script>
+<script type="module" src="/assets/portal-feedback.mjs"></script>
 </head>
 <body>
 <a class="vr-skip-link" href="#main-content">Гузаштан ба муҳтавои асосӣ</a>
@@ -80,6 +81,12 @@
 Дастгоҳ, браузер ва вақти тахминӣ: …
 Матни хато (бе рамз, код ё маълумоти махфӣ): …</textarea><button type="button" data-copy="format-3" hidden>Нусха гиред</button></details></div><p id="copy-status" role="status" data-done="Нусха гирифта шуд." data-manual="Матнро интихоб карда нусха гиред."></p></section>
 <section class="guide fallback"><h2>Агар масъала боқӣ монд</h2><p>Агар ба ҳисоби худ ё ба фармоиши мушаххас дастрасӣ надошта бошед ва роҳҳои боло кумак накарданд, аз саҳифаи тамос истифода баред. Рамз ва коди тасдиқро нафиристед.</p><a href="/contact">Роҳҳои тамос ↗</a></section>
+<section id="feedback" class="feedback-draft" data-feedback-draft aria-labelledby="feedback-heading"><h2 id="feedback-heading">Омода кардани пешниҳод</h2><p>Матни пешниҳодро омода карда, нусхабардорӣ кунед ва роҳи тамосро интихоб кунед. Ҳеҷ чиз худкор фиристода ё сабт намешавад.</p><p id="feedback-privacy">Рамз, коди тасдиқ ва маълумоти шахсиро нанависед.</p>
+<label for="feedback-topic">Мавзӯъ</label><select id="feedback-topic" data-feedback-topic disabled><option value="bug">Мушкили техникӣ</option><option value="idea">Пешниҳод</option><option value="clarity">Дастури нофаҳмо</option><option value="accessibility">Дастрасӣ</option><option value="other">Дигар</option></select>
+<label for="feedback-title">Хулоса</label><input id="feedback-title" data-feedback-title type="text" maxlength="100" aria-describedby="feedback-privacy" autocomplete="off" spellcheck="false" disabled>
+<label for="feedback-details">Тафсилот</label><textarea id="feedback-details" data-feedback-details maxlength="1000" rows="5" aria-describedby="feedback-privacy" autocomplete="off" spellcheck="false" disabled></textarea>
+<div class="feedback-actions"><button data-feedback-prepare type="button" disabled>Омода кардани пешнавис</button><button data-feedback-copy type="button" disabled>Нусхабардорӣ</button><button data-feedback-clear type="button" disabled>Пок кардан</button></div>
+<label for="feedback-output">Матни пешнавис</label><textarea id="feedback-output" data-feedback-output rows="5" readonly spellcheck="false"></textarea><p data-feedback-state role="status" aria-live="polite" aria-atomic="true"></p><a href="/contact">Роҳҳои тамос</a></section>
 <section data-public-display aria-label="Танзимоти намоиш"><label>Мавзӯъ<select data-display-theme disabled><option value="dark">Торик</option><option value="light">Равшан</option><option value="system">Системавӣ</option></select></label><label>Андозаи матн<select data-display-size disabled><option value="normal">Оддӣ</option><option value="large">Калон</option></select></label><button type="button" data-display-reset disabled>Барқарор кардани намоиш</button><p data-display-state role="status" aria-live="polite" aria-atomic="true"></p></section>
 </main>
 <footer class="page">VEYROST · <a href="/">Сомонаи асосӣ</a> · <a href="/status-tg">Дастрасии хизматрасониҳо</a></footer>
