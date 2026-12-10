@@ -1,5 +1,16 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 004 — cloud library acceptance — 2026-12-10 UTC
+
+**Status: code and mock browser acceptance passed on exact code/test head, no production deployment.**
+
+- Fixed competing manual refreshes during save/authentication; disabled refresh and integration checks during write preflight, guarded handlers, added explicit retry message when a refresh is superseded. Source commit [048aabce61dac57abe4dac0e237c79d73d76c5df](https://github.com/Khayom1/Veyrost/commit/048aabce61dac57abe4dac0e237c79d73d76c5df).
+- Added authenticated synthetic provider/browser acceptance at mobile and desktop viewports: search, sort, localized count, empty, no match, provider failure, stale responses, write preflight lock, sign-out and re-login, owner-scoped query contract. Test module [b21716a037aa974c123da816952263ca7b424f29](https://github.com/Khayom1/Veyrost/commit/b21716a037aa974c123da816952263ca7b424f29), CI wiring [a5bf5c515904746efff622400f40ac74a6434260](https://github.com/Khayom1/Veyrost/commit/a5bf5c515904746efff622400f40ac74a6434260).
+- Exact code/test head `a5bf5c515904746efff622400f40ac74a6434260`: [AURA 48487122724](https://github.com/Khayom1/Veyrost/actions/runs/48487122724), [Matter 48487122752](https://github.com/Khayom1/Veyrost/actions/runs/48487122752), [site 48487122723](https://github.com/Khayom1/Veyrost/actions/runs/48487122723) all successful. Real provider/physical device acceptance not claimed. New documentation head CI must be rechecked.
+- Integrated with #127 source in separate [draft #134](https://github.com/Khayom1/Veyrost/pull/134); preserve #132 and #127 for review. Do not merge overlapping source PRs independently. No direct main push, merge, provider or production change.
+
+---
+
 ## Studio engineering cycle 003 — 2026-12-10 (UTC)
 
 **Status: concurrency correction committed to existing isolated draft PR #132; focused synthetic reproduction passed; exact-head CI and authenticated browser/provider acceptance pending. NOT merged or deployed.**
