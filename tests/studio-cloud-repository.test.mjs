@@ -11,6 +11,9 @@ function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
   if(sql.includes('pg_catalog.pg_roles'))return {rows:[{...role,owner_member:unsafe}]};
+  if(sql.includes('rename_branch(')||sql.includes('remove_branch('))return {rows:[{revision:'3'}]};
+  if(sql.includes('refresh_pull('))return {rows:[{pull_id:head,revision:'3'}]};
+  if(sql.includes('fork_repository('))return {rows:[{repository_id:repositoryId,head,revision:'1'}]};
   if(sql.includes('append_commit(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{head,revision:'3'}]}}
   if(sql.includes('create_tag(')||sql.includes('rename_repository('))return {rows:[{revision:'2'}]};
   if(sql.includes('fork_snapshot(')||sql.includes('restore_snapshot('))return {rows:[{repository_id:repositoryId,head,revision:'2'}]};
@@ -253,4 +256,29 @@ test('cloud single-file recovery reuses atomic commit and preserves unrelated co
  const collision=fixture({...options,comparisonRows:[{commit_id:head,workspace:old},{commit_id:second,workspace:{name:'Current',active:'A.txt/x',files:[{path:'A.txt/x',source:'keep'}]}}]});assert.deepEqual(await collision.store.execute(identity,action),{ok:false,code:'INVALID_ARGUMENTS'});assert.equal(collision.calls.some(x=>x.sql.includes('append_commit(')),false);
  const stale=fixture(options);assert.deepEqual(await stale.store.execute({...identity,mfaAt:now-300001},action),{ok:false,code:'FRESH_MFA_REQUIRED'});assert.equal(stale.calls.length,0);
  const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,403);
+});
+
+test('branch lifecycle and review renewal require exact revision pins and fresh MFA',async()=>{
+ const third='66666666-6666-4666-8666-666666666666';
+ const rename={action:'rename_branch',repositoryId,expectedRevision:2,name:'feature',expectedHead:head,nextName:'feature-new'};
+ const remove={action:'remove_branch',repositoryId,expectedRevision:2,name:'feature',expectedHead:head};
+ const refresh={action:'refresh_pull',repositoryId,expectedRevision:2,pullId:third,oldSourceHead:head,oldTargetHead:second,sourceHead:third,targetHead:second};
+ for(const [a,fn,args] of [[rename,'rename_branch',[repositoryId,2,'feature',head,'feature-new']],[remove,'remove_branch',[repositoryId,2,'feature',head]],[refresh,'refresh_pull',[repositoryId,2,third,head,second,third,second]]]){
+  assert.equal(validCloudAction(a),true);assert.equal(validCloudAction({...a,ownerId}),false);assert.equal(validCloudAction({...a,expectedRevision:0}),false);
+  const f=fixture();assert.equal((await f.store.execute(identity,a)).ok,true);assert.deepEqual(f.calls.find(x=>x.sql.includes(fn+'(')).args,args);assert.equal(f.calls.at(-1).sql,'commit');
+  const stale=fixture();assert.equal((await stale.store.execute({...identity,mfaAt:now-300001},a)).code,'FRESH_MFA_REQUIRED');assert.equal(stale.calls.length,0);
+  const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(a))).status,403);
+ }
+ assert.equal(validCloudAction({...rename,nextName:'../x'}),false);assert.equal(validCloudAction({...rename,nextName:'feature'}),false);
+ assert.equal(validCloudAction({...refresh,sourceHead:head}),false);
+});
+test('full fork validates every owner-scoped snapshot and revision before atomic copy',async()=>{
+ const action={action:'fork_repository',repositoryId,expectedRevision:2,name:'Independent copy'};
+ const options={graphRows:[{commit_id:head,parent_id:null,message:'Initial',workspace},{commit_id:second,parent_id:head,message:'Second',workspace:after}],graphRefs:[{name:'main',head:second}],graphTags:[{name:'v1',commit_id:head}]};
+ assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);
+ const f=fixture(options),out=await f.store.execute(identity,action);assert.equal(out.ok,true);assert.deepEqual(f.calls.find(x=>x.sql.includes('fork_repository(')).args,[repositoryId,2,'Independent copy']);
+ const stale=fixture({...options,graphRevision:3});assert.equal((await stale.store.execute(identity,action)).code,'REVISION_CONFLICT');
+ const broken=fixture({...options,graphRows:options.graphRows.slice(1)});assert.equal((await broken.store.execute(identity,action)).code,'SOURCE_UNAVAILABLE');assert.equal(broken.calls.some(x=>x.sql.includes('fork_repository(')),false);
+ const revoked=fixture({...options,live:false});assert.equal((await revoked.store.execute(identity,action)).code,'ACCESS_DENIED');
+ const old=fixture(options);assert.equal((await old.store.execute({...identity,mfaAt:now-300001},action)).code,'FRESH_MFA_REQUIRED');assert.equal(old.calls.length,0);
 });

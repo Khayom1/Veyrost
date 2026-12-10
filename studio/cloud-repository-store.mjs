@@ -39,6 +39,10 @@ export function validCloudAction(a){
   case 'compare_file':return exact(a,['action','repositoryId','baseCommit','headCommit','path'])&&id()&&uuid(a.baseCommit)&&uuid(a.headCommit)&&a.baseCommit!==a.headCommit&&path(a.path);
   case 'file_history':return exact(a,['action','repositoryId','commitId','path'])&&id()&&uuid(a.commitId)&&path(a.path);
   case 'create':return exact(a,['action','name','workspace'])&&text(a.name,60)&&validCloudWorkspace(a.workspace);
+  case 'rename_branch':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','nextName'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&ref(a.nextName)&&a.name!==a.nextName;
+  case 'remove_branch':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead'])&&version()&&ref(a.name)&&uuid(a.expectedHead);
+  case 'refresh_pull':return exact(a,['action','repositoryId','expectedRevision','pullId','oldSourceHead','oldTargetHead','sourceHead','targetHead'])&&version()&&uuid(a.pullId)&&uuid(a.oldSourceHead)&&uuid(a.oldTargetHead)&&uuid(a.sourceHead)&&uuid(a.targetHead)&&a.sourceHead!==a.targetHead&&(a.oldSourceHead!==a.sourceHead||a.oldTargetHead!==a.targetHead);
+  case 'fork_repository':return exact(a,['action','repositoryId','expectedRevision','name'])&&version()&&text(a.name,60);
   case 'branch':return exact(a,['action','repositoryId','expectedRevision','name','startCommit'])&&version()&&ref(a.name)&&uuid(a.startCommit);
   case 'commit':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','workspace','message'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&validCloudWorkspace(a.workspace)&&text(a.message,120);
   case 'tag':return exact(a,['action','repositoryId','expectedRevision','name','commitId'])&&version()&&ref(a.name)&&uuid(a.commitId);
@@ -183,6 +187,29 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
     }
     case 'create':{
      const row=(await q('select * from studio_repo_private.create_repository($1,$2::jsonb)',[a.name,JSON.stringify(a.workspace)])).rows[0];
+     out={repositoryId:row.repository_id,head:row.head,revision:numberRevision(row.revision)};break
+    }
+    case 'rename_branch':{
+     const row=(await q('select studio_repo_private.rename_branch($1,$2,$3,$4,$5) as revision',[r,a.expectedRevision,a.name,a.expectedHead,a.nextName])).rows[0];
+     out={repositoryId:r,revision:numberRevision(row.revision)};break
+    }
+    case 'remove_branch':{
+     const row=(await q('select studio_repo_private.remove_branch($1,$2,$3,$4) as revision',[r,a.expectedRevision,a.name,a.expectedHead])).rows[0];
+     out={repositoryId:r,revision:numberRevision(row.revision)};break
+    }
+    case 'refresh_pull':{
+     const row=(await q('select * from studio_repo_private.refresh_pull($1,$2,$3,$4,$5,$6,$7)',[r,a.expectedRevision,a.pullId,a.oldSourceHead,a.oldTargetHead,a.sourceHead,a.targetHead])).rows[0];
+     out={repositoryId:r,pullId:row.pull_id,revision:numberRevision(row.revision)};break
+    }
+    case 'fork_repository':{
+     const root=(await q('select repository_id,revision from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];
+     if(!root||root.repository_id!==r){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(numberRevision(root.revision)!==a.expectedRevision){await q('rollback');begun=false;return fail('REVISION_CONFLICT')}
+     const {rows}=await q('select commit_id,parent_id,workspace,message from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
+     const refs=(await q('select name,head from studio_repo_private.refs where owner_id=$1 and repository_id=$2 limit 17',[owner,r])).rows;
+     const tags=(await q('select name,commit_id from studio_repo_private.tags where owner_id=$1 and repository_id=$2 limit 65',[owner,r])).rows;
+     if(rows.some(x=>!validCloudWorkspace(x.workspace)||!text(x.message,120))||refs.some(x=>!ref(x.name))||tags.some(x=>!ref(x.name))||cloudGitRepositoryExport(rows,refs,tags)===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const row=(await q('select * from studio_repo_private.fork_repository($1,$2,$3)',[r,a.expectedRevision,a.name])).rows[0];
      out={repositoryId:row.repository_id,head:row.head,revision:numberRevision(row.revision)};break
     }
     case 'branch':{

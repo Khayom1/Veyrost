@@ -121,7 +121,7 @@ create table studio_repo_private.tags(
 );
 create table studio_repo_private.audit(
  owner_id uuid not null, repository_id uuid not null, revision bigint not null check(revision>0),
- event text not null check(event in ('create','branch','commit','pull','merge','close','tag','rename')),
+ event text not null check(event in ('create','branch','commit','pull','merge','close','tag','rename','branch_rename','branch_remove','pull_refresh')),
  occurred_at timestamptz not null default clock_timestamp(),
  primary key(owner_id,repository_id,revision),
  foreign key(owner_id,repository_id) references studio_repo_private.repositories on delete cascade
@@ -273,6 +273,77 @@ begin
  if not found then raise exception 'invalid snapshot' using errcode='22023'; end if;
  return query select x.head,x.revision from studio_repo_private.append_commit(r,expected,n,expected_head,w,msg) x;
 end $$;
+
+-- Revision-pinned branch lifecycle and review renewal. Never rewrite history.
+create function studio_repo_private.rename_branch(r uuid,expected bigint,n text,pin uuid,next_name text) returns bigint
+language plpgsql security definer set search_path='' as $
+declare o uuid:=studio_repo_private.lock_repo(r,expected); old_head uuid; locked boolean;
+begin
+ select head,protected into old_head,locked from studio_repo_private.refs where owner_id=o and repository_id=r and name=n;
+ if not found or pin is distinct from old_head then raise exception 'branch conflict' using errcode='40001';end if;
+ if locked or n='main' then raise exception 'protected branch' using errcode='42501';end if;
+ if not studio_repo_private.valid_ref(next_name) or n=next_name then raise exception 'invalid branch' using errcode='22023';end if;
+ if exists(select 1 from studio_repo_private.pulls where owner_id=o and repository_id=r and (source_ref=n or target_ref=n)) then raise exception 'branch retained by review' using errcode='23505';end if;
+ if exists(select 1 from studio_repo_private.refs where owner_id=o and repository_id=r and name<>n and (name=next_name or starts_with(name,next_name||'/') or starts_with(next_name,name||'/'))) then raise exception 'branch conflict' using errcode='23505';end if;
+ update studio_repo_private.refs set name=next_name where owner_id=o and repository_id=r and name=n;
+ return studio_repo_private.bump(o,r,'branch_rename');
+end $;
+create function studio_repo_private.remove_branch(r uuid,expected bigint,n text,pin uuid) returns bigint
+language plpgsql security definer set search_path='' as $
+declare o uuid:=studio_repo_private.lock_repo(r,expected); old_head uuid; locked boolean; main_head uuid;
+begin
+ select head,protected into old_head,locked from studio_repo_private.refs where owner_id=o and repository_id=r and name=n;
+ if not found or pin is distinct from old_head then raise exception 'branch conflict' using errcode='40001';end if;
+ if locked or n='main' then raise exception 'protected branch' using errcode='42501';end if;
+ select head into main_head from studio_repo_private.refs where owner_id=o and repository_id=r and name='main';
+ if main_head is null or not studio_repo_private.ancestor(o,r,old_head,main_head) or exists(select 1 from studio_repo_private.pulls where owner_id=o and repository_id=r and (source_ref=n or target_ref=n)) then raise exception 'branch history retained' using errcode='23505';end if;
+ delete from studio_repo_private.refs where owner_id=o and repository_id=r and name=n;
+ return studio_repo_private.bump(o,r,'branch_remove');
+end $;
+create function studio_repo_private.refresh_pull(r uuid,expected bigint,pid uuid,old_sh uuid,old_th uuid,new_sh uuid,new_th uuid) returns table(pull_id uuid,revision bigint)
+language plpgsql security definer set search_path='' as $
+declare o uuid:=studio_repo_private.lock_repo(r,expected); p studio_repo_private.pulls%rowtype; next_id uuid:=gen_random_uuid(); v bigint;
+begin
+ select * into p from studio_repo_private.pulls where owner_id=o and repository_id=r and pull_id=pid;
+ if not found or p.state<>'open' or old_sh is distinct from p.source_head or old_th is distinct from p.target_head or (old_sh=new_sh and old_th=new_th)
+  or new_sh is null or new_th is null or new_sh=new_th
+  or not exists(select 1 from studio_repo_private.refs where owner_id=o and repository_id=r and name=p.source_ref and head=new_sh)
+  or not exists(select 1 from studio_repo_private.refs where owner_id=o and repository_id=r and name=p.target_ref and head=new_th)
+  or studio_repo_private.ancestor(o,r,new_sh,new_th) then raise exception 'proposal conflict' using errcode='40001';end if;
+ if (select count(*) from studio_repo_private.pulls where owner_id=o and repository_id=r)>=64 then raise exception 'proposal quota' using errcode='54000';end if;
+ update studio_repo_private.pulls set state='closed' where owner_id=o and repository_id=r and pull_id=pid;
+ insert into studio_repo_private.pulls(owner_id,repository_id,pull_id,source_ref,target_ref,source_head,target_head,title) values(o,r,next_id,p.source_ref,p.target_ref,new_sh,new_th,p.title);
+ v:=studio_repo_private.bump(o,r,'pull_refresh');return query select next_id,v;
+end $;
+-- Copy the complete owner-private graph, with scoped UUIDs, immutable tags and
+-- original metadata. No pull requests or audit records are transferred.
+create function studio_repo_private.fork_repository(r uuid,expected bigint,n text) returns table(repository_id uuid,head uuid,revision bigint)
+language plpgsql security definer set search_path='' as $
+declare o uuid:=studio_repo_private.lock_repo(r,expected); new_r uuid:=gen_random_uuid(); h uuid; item record; first_row boolean:=true;
+begin
+ if n is null or length(btrim(n)) not between 1 and 60 or n ~ '[[:cntrl:]]' then raise exception 'invalid name' using errcode='22023';end if;
+ select f.head into h from studio_repo_private.refs f where f.owner_id=o and f.repository_id=r and f.name='main' and f.protected;
+ if h is null then raise exception 'invalid repository' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended(o::text,70219));
+ if (select count(*) from studio_repo_private.repositories q where q.owner_id=o)>=10 then raise exception 'repository quota' using errcode='54000';end if;
+ if (select count(*) from studio_repo_private.commits c where c.owner_id=o and c.repository_id=r) not between 1 and 32
+ or (select sum(octet_length(c.workspace::text)) from studio_repo_private.commits c where c.owner_id=o and c.repository_id=r)>5242880
+ or (select count(*) from studio_repo_private.refs f where f.owner_id=o and f.repository_id=r)>16
+ or (select count(*) from studio_repo_private.tags t where t.owner_id=o and t.repository_id=r)>64 then raise exception 'repository quota' using errcode='54000';end if;
+ for item in select octet_length(x.workspace::text) as bytes from studio_repo_private.commits x where x.owner_id=o and x.repository_id=r order by x.commit_id loop
+  perform studio_repo_private.reserve_budget(o,item.bytes,first_row);first_row:=false;
+ end loop;
+ insert into studio_repo_private.repositories(owner_id,repository_id,name) values(o,new_r,btrim(n));
+ insert into studio_repo_private.commits(owner_id,repository_id,commit_id,parent_id,workspace,content_sha256,message,created_at)
+  select x.owner_id,new_r,x.commit_id,x.parent_id,x.workspace,x.content_sha256,x.message,x.created_at from studio_repo_private.commits x where x.owner_id=o and x.repository_id=r;
+ insert into studio_repo_private.refs(owner_id,repository_id,name,head,protected)
+  select f.owner_id,new_r,f.name,f.head,f.protected from studio_repo_private.refs f where f.owner_id=o and f.repository_id=r;
+ insert into studio_repo_private.tags(owner_id,repository_id,name,commit_id,created_at)
+  select t.owner_id,new_r,t.name,t.commit_id,t.created_at from studio_repo_private.tags t where t.owner_id=o and t.repository_id=r;
+ insert into studio_repo_private.audit(owner_id,repository_id,revision,event) values(o,new_r,1,'create');
+ return query select new_r,h,1::bigint;
+end $;
+
 -- Explicit ownership and permissions, including helper functions.
 do $$
 declare f record;
@@ -280,7 +351,7 @@ begin
  for f in select p.oid::regprocedure as sig,p.proname from pg_proc p join pg_namespace n on p.pronamespace=n.oid where n.nspname='studio_repo_private' loop
   execute format('alter function %s owner to studio_repo_owner',f.sig);
   execute format('revoke all on function %s from public,anon,authenticated,studio_repo_runtime',f.sig);
-  if f.proname in ('bound_owner','create_repository','create_branch','append_commit','open_pull','decide_pull','create_tag','rename_repository','fork_snapshot','restore_snapshot') then execute format('grant execute on function %s to studio_repo_runtime',f.sig); end if;
+  if f.proname in ('bound_owner','create_repository','create_branch','append_commit','open_pull','decide_pull','create_tag','rename_repository','fork_snapshot','restore_snapshot','rename_branch','remove_branch','refresh_pull','fork_repository') then execute format('grant execute on function %s to studio_repo_runtime',f.sig); end if;
  end loop;
 end $$;
 commit;
