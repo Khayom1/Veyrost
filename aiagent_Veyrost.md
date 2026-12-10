@@ -2017,3 +2017,7 @@ Scope: 68-criterion priority/cost roadmap, local editor diagnostics, isolated cl
 
 ### Cycle 007 closure — 2026-12-10 UTC
 All 68 priority/cost rows mapped; #134 483482df1edc3d5f4e4e6791f48650b615f37e29 diagnostics and repaired regression, VEYROST site validation: in_progress (48517739392); AURA engine checks: success (48517739431); Matter Engine checks: success (48517739453); #138 080179fa0a4585dadb28f0ea6911f386a85b9c64 atomic pilot budget, two-owner global slot race and PostgreSQL acceptance PASS, AURA engine checks: success (48518000307); Studio cloud repository isolated PostgreSQL checks: success (48518000276); VEYROST site validation: in_progress (48518000233); Matter Engine checks: success (48518000267). Main ea1f51600b92a4ac382c33927500ce9f379a99a6; no main, production or billing writes. Scope released for review. See PROJECT-STATUS.md. ×200 effort target, actual multiplier not measured.
+
+
+### Studio cycle 008 — ChatGPT — 2026-12-10 UTC
+Owner requests minimum six real missing/partial criteria per cycle, with exact acceptance and no unsupported green status. Scope #134: local syntax view, dedicated SQL editing workflow, static Markdown/HTML preview, credential findings, imported advisory matching, dependency export. No paid infrastructure, live execution, main merge or production deployment. Base aec4f176097b0dd0f26aef4c7ddb5fdb13218045.
