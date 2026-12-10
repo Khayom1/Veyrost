@@ -1,6 +1,8 @@
 export const norm = value => String(value ?? "").normalize("NFKC").toLowerCase().trim();
 const fold = value => norm(value).replace(/[ёқғҳҷӯӣ]/g,c=>({"ё":"е","қ":"к","ғ":"г","ҳ":"х","ҷ":"ч","ӯ":"у","ӣ":"и"})[c]);
 const words = value => fold(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const containsPhrase=(haystack,needle)=>needle.length>0&&haystack.some((_,i)=>needle.every((term,j)=>haystack[i+j]===term));
+const titleGroups=record=>String(record.title??"").split(" · ").map(words);
 // One edit or adjacent transposition, only for sufficiently long terms.
 function nearWord(term, word) {
   if (term.length < 4 || word.length < 4 || Math.abs(term.length-word.length)>1) return false;
@@ -36,6 +38,8 @@ export function searchDetailed(records, query) {
       if(points<1&&++corrections>1)return {record,index,score:-1};
       score+=points;
     }
+    // Tie-break multi-word queries by a contiguous title phrase, without displacing stronger literal matches.
+    if(queryTerms.length>1&&titleGroups(record).some(tokens=>containsPhrase(tokens,queryTerms)))score+=0.125;
     return {record,index,score};
   }).filter(item=>item.score>=0).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.record);
   const exact=rank(terms,false);
@@ -96,4 +100,34 @@ export function searchSuggestions(records,query,language,category="all"){
   seen.add(title);suggestions.push(title);if(suggestions.length===4)break;
  }
  return suggestions;
+}
+
+// Advanced local search: literal phrases and public-only scope; no query operators, regex or remote API.
+export const SEARCH_MODES=Object.freeze(["all-words","phrase"]);
+export const SEARCH_SCOPES=Object.freeze(["all","public"]);
+export const ACCOUNT_TOOL_PATHS=Object.freeze(["account.html","orders.html","dashboard.html","studio.html"]);
+export function advancedSearch(records,query,{category="all",mode="all-words",scope="all"}={}){
+ if(!SEARCH_CATEGORIES.includes(category)||!SEARCH_MODES.includes(mode)||!SEARCH_SCOPES.includes(scope))return {results:[],mode:"none"};
+ const eligible=records.filter(r=>(category==="all"||r.category===category)&&(scope==="all"||!ACCOUNT_TOOL_PATHS.includes(r.path)));
+ if(mode==="all-words")return searchDetailed(eligible,query);
+ const input=String(query??"");
+ if(input.length>160)return {results:[],mode:"none"};
+ const terms=words(input);
+ if(!terms.length)return norm(input)?{results:[],mode:"none"}:{results:eligible,mode:"browse"};
+ const matches=eligible.map((record,index)=>{
+  const title=titleGroups(record).some(tokens=>containsPhrase(tokens,terms));
+  const metadata=[record.path,record.keywords].some(value=>containsPhrase(words(value),terms));
+  return {record,index,score:title?2:metadata?1:0};
+ }).filter(r=>r.score).sort((a,b)=>b.score-a.score||a.index-b.index).map(r=>r.record);
+ return {results:matches,mode:matches.length?"phrase":"none"};
+}
+export function correctedTitle(records,query,language,options={}){
+ const matched=advancedSearch(records,query,options);
+ if(matched.mode!=="typo"||matched.results.length!==1)return null;
+ const title=searchTitle(matched.results[0],language);
+ // Only offer a published title when the query and title have a single typo.
+ const q=words(query),t=words(title);
+ if(q.length!==t.length||q.length===0||q.filter((word,i)=>word!==t[i]).length!==1)return null;
+ if(!q.every((word,i)=>word===t[i]||nearWord(word,t[i])))return null;
+ return title;
 }
