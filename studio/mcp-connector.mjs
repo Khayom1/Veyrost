@@ -6,7 +6,7 @@ export const MCP_RESOURCE="https://studio.veyrost.com/mcp";
 const READ="studio:project:read",PROPOSE="studio:project:propose";
 const uuid=s=>typeof s==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s);
 const revision=n=>Number.isSafeInteger(n)&&n>0;
-const exact=(o,keys)=>!!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).sort().join(",")===keys.slice().sort().join(",");
+const exact=(o,keys)=>!!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 const pathOk=p=>typeof p==="string"&&p.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(p)&&p.split("/").every(s=>s!=="."&&s!==".."&&s.toLowerCase()!==".git"&&!/^\.env(?:\.|$)/i.test(s));
 const bytes=s=>new TextEncoder().encode(s).length;
 const str=(maxLength,minLength=1)=>({type:"string",minLength,maxLength});
@@ -70,7 +70,7 @@ export async function callMcpTool(name,args,grant,broker,{now=Date.now(),issuer}
  if(name==="preview_file_change"&&(!pathOk(args.path)||!revision(args.expected_revision)||typeof args.source!=="string"||bytes(args.source)>65536||args.source.includes("\0")))return fail("INVALID_ARGUMENTS");
  try{
   // A second, independently enforced tenant boundary belongs to the broker.
-  const p=await broker.readProject({ownerId:grant.ownerId,projectId:grant.projectId});
+  const p=await broker.readProject({ownerId:grant.ownerId,projectId:grant.projectId,grant});
   if(!checkWorkspace(p,grant))return fail("PROJECT_UNAVAILABLE");
   const meta={projectId:p.projectId,revision:p.revision};
   if(name==="get_project")return {ok:true,...meta,name:p.name,fileCount:p.files.length};
