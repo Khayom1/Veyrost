@@ -102,6 +102,23 @@ export async function createOAuthCore({issuer,clients,publicJwk,signingKey,store
    });
   }catch{return fail("temporarily_unavailable")}
  }
+ // Grant management is owner-only, independent of the MCP access token.
+ async function ownerGrants(token,input){
+  if(typeof token!=="string"||!token||token.length>4096||!exact(input,["action","grantId"])||!["list","revoke"].includes(input.action)||input.action==="list"&&input.grantId!==null||input.action==="revoke"&&!uuid(input.grantId))return fail("invalid_request");
+  try{
+   const r=await verifyOwnerSession(token),now=clock();if(!fresh(r,now))return fail("access_denied");
+   return await store.transaction(async tx=>{
+    const live=await tx.lockOwnerSession(r,now);if(!liveMatches(live,r,now))return fail("access_denied");
+    if(input.action==="list"){
+     const grants=await tx.listOwnerGrants(r.ownerId);
+     if(!Array.isArray(grants)||grants.length>100)return fail("temporarily_unavailable");
+     return {ok:true,grants:grants.map(g=>({grantId:g.grantId,projectId:g.projectId,clientId:g.clientId,scopes:g.scopes,expiresAt:g.expiresAt,revoked:g.revoked}))};
+    }
+    const revoked=await tx.revokeOwnerGrant(r.ownerId,input.grantId);
+    return revoked?{ok:true,revoked:true}:fail("access_denied");
+   });
+  }catch{return fail("temporarily_unavailable")}
+ }
  const metadata=Object.freeze({issuer,authorization_endpoint:issuer+"/authorize",token_endpoint:issuer+"/token",jwks_uri:issuer+"/jwks",response_types_supported:["code"],grant_types_supported:["authorization_code"],code_challenge_methods_supported:["S256"],token_endpoint_auth_methods_supported:["none"],scopes_supported:["studio:project:read","studio:project:propose"],authorization_response_iss_parameter_supported:true});
- return Object.freeze({metadata:()=>structuredClone(metadata),jwks:()=>({keys:[{...jwk}]}),begin,inspect,decide,exchange});
+ return Object.freeze({metadata:()=>structuredClone(metadata),jwks:()=>({keys:[{...jwk}]}),begin,inspect,decide,exchange,ownerGrants});
 }
