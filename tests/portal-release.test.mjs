@@ -162,3 +162,17 @@ test("public Help is indexable and cannot send search data through network APIs 
  const preview=await get("https://preview.workers.dev/help");assert.match(preview.headers.get("x-robots-tag"),/noindex/);
  const home=await get(base+"/");assert.doesNotMatch(home.headers.get("content-security-policy"),/connect-src 'none'/);
 });
+
+test("status routes are public, indexable and constrained to same-origin read checks",async()=>{
+ for(const path of ["/status","/status-ru","/status-tg"]){
+  for(const method of ["GET","HEAD"]){
+   const response=await get(base+path,method);assert.equal(response.status,200);
+   const directives=response.headers.get("content-security-policy").split("; ");
+   for(const directive of ["default-src 'none'","script-src 'self'","script-src-attr 'none'","connect-src 'self'","form-action 'none'","frame-src 'none'","worker-src 'none'"])assert.ok(directives.includes(directive),path+" "+directive);
+   assert.equal(response.headers.get("referrer-policy"),"no-referrer");assert.match(response.headers.get("permissions-policy"),/camera=\(\)/);assert.equal(response.headers.get("x-robots-tag"),null);
+   if(method==="HEAD")assert.equal(await response.text(),"");
+  }
+  const alias=await get(base+path+".html");assert.equal(alias.status,308);assert.equal(alias.headers.get("location"),base+path);
+ }
+ assert.match((await get("https://preview.workers.dev/status")).headers.get("x-robots-tag"),/noindex/);
+});
