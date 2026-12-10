@@ -1944,3 +1944,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 ## ChatGPT — Studio cloud lifecycle / cycle 011
 - Status: in progress. Main inspected: ea1f51600b92a4ac382c33927500ce9f379a99a6; #141 prior exact head 49bb122ab728a4b6ff7f12b801c44b93400d533b 4/4 CI PASS.
 - Scope: immutable cloud tags, repository metadata rename, owner snapshot fork, non-destructive snapshot recovery on unprotected branch, SQL/API tests. Extend #141; no provider activation or live migration.
+
+- Handoff: immutable tag, repository rename, private snapshot fork and non-destructive restore implemented; initial SQL quote regression fixed at cd1b49a54d2b53cb8d7b786840725312796cc28e. PostgreSQL/AURA/Matter PASS; complete repository test step PASS, responsive browser workflow pending at capture. Tracker 6c7be88a92a3e06ebcc7b06226b9bab36c0b339e and status 5359b3bb019e402eef200188aff5108823f8b376 saved. No production changes; draft #141 remains open. Scope implementation complete, release/provider/UI gates remain. Preserve overlapping PRs and reconcile canonical tracker.
