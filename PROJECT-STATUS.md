@@ -1,5 +1,13 @@
 # VEYROST Project Status
 
+## Studio cycle 012 — integration and publication safety evidence (2026-12-10 UTC)
+
+- Main `ea1f51600b92a4ac382c33927500ce9f379a99a6` preserved; exact heads #134 `a4ef03fc343321878973f34aaebb5c2c36c67fcb`, #141 `c3d5bf4f130e215c2d47b6534c745f85fa6fc1cb`, #107 `96aac79bb0f9592bbd35f6665a9b6895cbadbdd3`, #142 `03eaac7ef417a15fe86e001e7e942c1ebfb3290b`, #143 `1eb5197e78dca31c007fbc0d697be8d61acebe5a` integrated with preserved parent history and original records. #145 remains draft; originals overlap, do not merge independently.
+- Integration head `88ca6c6fc43f9ff20a9253da60b79a7c2ac7b423`: 111 changed files including inherited work, 130 commits including inherited history, 4/5 CI workflows PASS; site test suite 1059 PASS / 1 FAIL due to historical overlay rows accidentally counted as canonical criteria. No claim 130 new commits or 111 new features.
+- Corrected source `ce1920246a79b00e17ea4689f4199c3a831510a0`: tracker canonical count restored to 68 without weakening test or deleting evidence. Browser/server scanner synchronized; Git commit input is bounded to 256 bytes, strict JSON/UTF-8 and exact fields; file case/prefix collision, UTF-8 size and total source limits enforced before GitHub installation token creation. Four new regression cases include disabled route and no-network checks. At capture all four non-site CI workflows and complete site Node test step PASS; browser stage pending. 
+- New isolated release builder: exact SHA, six regular Worker modules only, manifest SHA-256 and per-module hashes, no SQL/dormant MCP/cloud/vault modules, no credentials, no deployment, zero-network Worker smoke, missing/extra/tampered file rejection; CI executes actual artifact verification. Three focused fixture regressions added. Final head CI pending.
+- Still required: full final-head CI, independent code review, physical browser acceptance, v3-compatible storage rollback, actual private provider staging (Auth/MFA/RLS, D1 uniqueness and history, GitHub dedicated installation), authorized HTTPS preflight, rollback and release approval. Dormant services remain unconnected. No paid resources, production data access, production schema writes or deployment. 68-criterion counts remain unchanged; no broad parity or 100% readiness claim. Project attachments were not replaced.
+
 ## Studio engineering cycle 012 — unified safe-release candidate — 2026-12-10 UTC
 
 Five exact candidate streams reconciled on current main. Combined CI and provider/UI acceptance remain required; no production deployment, live migration or release claim. Browser/server credential preflight synchronized. Earlier records retained below.
