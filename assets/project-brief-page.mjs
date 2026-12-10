@@ -172,4 +172,5 @@ for (const link of document.querySelectorAll(".languages a[hreflang]")) {
 }
 
 updatePreview();
-form.hidden = false;
+// Reserve the complete form layout before initialization; enable only after handlers are installed.
+for (const control of form.querySelectorAll("[data-brief-pending]")) control.disabled = false;
