@@ -48,7 +48,7 @@ export function planProjectChanges(project,grant,args){
 export function validGrant(grant,now,issuer){
  return !!grant&&typeof issuer==="string"&&issuer.startsWith("https://")&&grant.issuer===issuer&&grant.audience===MCP_RESOURCE&&uuid(grant.ownerId)&&uuid(grant.projectId)&&grant.aal==="aal2"&&grant.anonymous===false&&grant.revoked===false&&typeof grant.expiresAt==="number"&&grant.expiresAt>now&&grant.expiresAt<=now+15*60*1000&&Array.isArray(grant.scopes)&&grant.scopes.length>0&&grant.scopes.every(s=>s===READ||s===PROPOSE);
 }
-function checkWorkspace(project,grant){
+export function checkWorkspace(project,grant){
  if(!project||project.ownerId!==grant.ownerId||project.projectId!==grant.projectId||!revision(project.revision)||typeof project.name!=="string"||project.name.length>60||!Array.isArray(project.files)||project.files.length>30)return false;
  const seen=new Set();
  for(const f of project.files){
