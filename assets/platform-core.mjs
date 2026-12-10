@@ -17,17 +17,20 @@ function nearWord(term, word) {
   while(i<short.length&&short[i]===long[i])i++;
   return short.slice(i)===long.slice(i+1);
 }
-export function search(records, query) {
+// Remove only common question scaffolding after literal matching fails.
+// Keep negations and domain terms; never substitute a query with a remote request.
+const QUESTION_WORDS=new Set(words("how what where when can could would do does did i my me please a an the to of for in on is are как где что когда можно могу мне мой моя мои пожалуйста в на по для чи чӣ тавр чигуна чӣгуна куҷо кай ман маро метавонам кунам кардан аз ба дар бо"));
+export function searchDetailed(records, query) {
   const input = String(query ?? "");
   // Bound programmatic callers as well as the HTML maxlength controls.
-  if (input.length > 160) return [];
+  if (input.length > 160) return {results:[],mode:"none"};
   const terms = [...new Set(words(input))];
   // A blank query opens the command list; punctuation alone is not a query.
-  if (!terms.length) return norm(input) ? [] : [...records];
-  const rank = fuzzy => records.map((record,index)=>{
+  if (!terms.length) return norm(input) ? {results:[],mode:"none"} : {results:[...records],mode:"browse"};
+  const rank = (queryTerms,fuzzy) => records.map((record,index)=>{
     const title=words(record.title), body=words([record.path,record.keywords].join(" "));
     let score=0,corrections=0;
-    for(const term of terms){
+    for(const term of queryTerms){
       const points=title.includes(term)?8:title.some(word=>word.includes(term))?5:body.includes(term)?3:body.some(word=>word.includes(term))?1:fuzzy&&title.some(word=>nearWord(term,word))?0.5:fuzzy&&body.some(word=>nearWord(term,word))?0.25:0;
       if(!points)return {record,index,score:-1};
       if(points<1&&++corrections>1)return {record,index,score:-1};
@@ -35,9 +38,15 @@ export function search(records, query) {
     }
     return {record,index,score};
   }).filter(item=>item.score>=0).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.record);
-  const exact=rank(false);
-  return exact.length?exact:rank(true);
+  const exact=rank(terms,false);
+  if(exact.length)return {results:exact,mode:"exact"};
+  const reduced=terms.filter(term=>!QUESTION_WORDS.has(term));
+  const changed=reduced.length>0&&reduced.length<terms.length;
+  if(changed){const normalized=rank(reduced,false);if(normalized.length)return {results:normalized,mode:"normalized"};}
+  const corrected=rank(changed?reduced:terms,true);
+  return {results:corrected,mode:corrected.length?"typo":"none"};
 }
+export function search(records,query){return searchDetailed(records,query).results;}
 export const safePath = path => typeof path==="string" && path===path.trim() && (path==="/" || /^\/?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.html)?$/i.test(path));
 const localized = Object.freeze({"/services":{ru:"/services-ru",tg:"/services-tg"},"/help":{ru:"/help-ru",tg:"/help-tg"},"/status":{ru:"/status-ru",tg:"/status-tg"},"/brief":{ru:"/brief-ru",tg:"/brief-tg"}, "research.html":{ru:"/research-ru",tg:"/research-tg"}, "request-help.html":{ru:"/request-help-ru",tg:"/request-help-tg"}, "person.html":{ru:"/person-ru",tg:"/person-tg"}, "posts/chain-of-contradiction-prompt-technique-en.html":{ru:"/posts/cepochka-protivorechiy-prompt-tehnika-ru",tg:"/posts/chain-of-contradiction-prompt-technique-tg"}, "posts/counterfactual-adversarial-self-critique-prompt-en.html":{ru:"/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru",tg:"/posts/counterfactual-adversarial-self-critique-prompt-tg"}, "posts/devils-advocate-prompt-ai-self-critique-en.html":{ru:"/posts/prompt-advokat-dyavola-samokritika-ii-ru",tg:"/posts/devils-advocate-prompt-ai-self-critique-tg"}, "posts/three-phase-verification-prompt-en.html":{ru:"/posts/trehfaznaya-verifikaciya-prompt-ru",tg:"/posts/three-phase-verification-prompt-tg"}});
 export function localizeSearchPath(path, language){
@@ -69,10 +78,11 @@ export function searchTitle(record,language){
 
 // Categories are explicit editorial metadata, not inferred from queries or browsing history.
 export const SEARCH_CATEGORIES=Object.freeze(["all","services","projects","account","company","research"]);
-export function searchInCategory(records,query,category="all"){
- if(!SEARCH_CATEGORIES.includes(category))return [];
- return search(category==="all"?records:records.filter(r=>r.category===category),query);
+export function searchCategoryDetailed(records,query,category="all"){
+ if(!SEARCH_CATEGORIES.includes(category))return {results:[],mode:"none"};
+ return searchDetailed(category==="all"?records:records.filter(r=>r.category===category),query);
 }
+export function searchInCategory(records,query,category="all"){return searchCategoryDetailed(records,query,category).results;}
 // Suggestions complete a published localized page title; never echo arbitrary input or store it.
 export function searchSuggestions(records,query,language,category="all"){
  const input=String(query??"");const q=words(input);
