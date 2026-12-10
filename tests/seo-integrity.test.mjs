@@ -83,7 +83,8 @@ test("published sitemap pages have exact self-canonicals and reciprocal locale a
   assert.match(published, /<loc>https:\/\/veyrost\.com\/brief<\/loc>/);
   assert.match(published, /<loc>https:\/\/veyrost\.com\/brief-ru<\/loc>/);
   assert.match(published, /<loc>https:\/\/veyrost\.com\/brief-tg<\/loc>/);
-  assert.equal(result.localizedPageCount, 30);
+  for (const suffix of ["", "-ru", "-tg"]) assert.ok(published.includes("<loc>https://veyrost.com/status"+suffix+"</loc>"));
+  assert.equal(result.localizedPageCount, 33);
   assert.equal(result.profilePageCount, 3);
   assert.equal(result.projectDirectoryItemCount, 22);
   assert.equal(result.articlePageCount, 12);
