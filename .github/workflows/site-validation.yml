@@ -94,7 +94,7 @@ jobs:
 
       - name: Install Chromium for responsive browser testing
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1 axe-core@4.14.1
           npx playwright install --with-deps chromium
 
       - name: Verify Studio project import across desktop and mobile
@@ -111,6 +111,11 @@ jobs:
 
       - name: Audit every public page across mobile, tablet and desktop viewports
         run: node scripts/responsive-smoke.mjs
+
+      - name: Measure automated public accessibility findings (not WCAG certification)
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: node scripts/portal-accessibility-audit.mjs "$RELEASE_DIR/site"
 
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
