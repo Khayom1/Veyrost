@@ -112,10 +112,10 @@ jobs:
       - name: Audit every public page across mobile, tablet and desktop viewports
         run: node scripts/responsive-smoke.mjs
 
-      - name: Measure automated public accessibility findings (not WCAG certification)
+      - name: Enforce automated public accessibility findings (not WCAG certification)
         env:
           RELEASE_DIR: ${{ steps.portal.outputs.dir }}
-        run: node scripts/portal-accessibility-audit.mjs "$RELEASE_DIR/site"
+        run: node scripts/portal-accessibility-audit.mjs "$RELEASE_DIR/site" --strict
 
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
