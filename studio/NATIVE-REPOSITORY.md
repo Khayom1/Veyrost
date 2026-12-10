@@ -7,3 +7,9 @@ Full repository backups contain the last saved working copy and all native commi
 Repository review: the current local branch is shown above the editor. Commit and PR reviews compare individual files as bounded text excerpts; stale or diverged PRs disable merge. Issue and pull request status filters work without changing repository data. No new database schema or repository backup format is introduced.
 
 Backup integrity checks also require one root, an existing main branch, case-insensitively non-conflicting branch paths, unique open source/target pairs, reachable pinned PR commits, and valid fast-forward merge ancestry. Creating a pull request for a source already contained in the target is rejected. No backup format change, automatic deletion, or remote execution is introduced.
+
+
+## Three-way review (candidate)
+Pull request review now computes a read-only file-level comparison of the pinned source and target revisions against their nearest common ancestor. It distinguishes source-only and target-only changes, identical edits and conservative same-file conflicts; independently detects case-insensitive or ancestor/descendant path collisions in the proposed non-conflicting file set. A conflict may still be resolvable by a human; this is not a line-level three-way merge or a prediction that merging will succeed. The preview lists at most 80 entries and shows counts for the complete bounded repository. It cannot modify a workspace, commit, branch or pull request. The existing fast-forward-only merge, stale-head and dirty-working-copy safeguards remain unchanged. Review UI is localized in Tajik, Russian and English.
+
+Verification: focused tests in `tests/studio-three-way-review.test.mjs` and browser coverage in `scripts/studio-import-smoke.mjs`. Require full exact-head CI and staging before publication.
