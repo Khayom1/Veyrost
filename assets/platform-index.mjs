@@ -20,6 +20,31 @@ export default [
     "keywords": "portfolio repository GitHub"
   },
   {
+    "path": "/projects/shahrvand",
+    "title": "SHAHRVAND · SHAHRVAND (Шахрванд) · SHAHRVAND (Шаҳрванд)",
+    "keywords": "Android project daily habits learning personal development андроид привычки обучение личное развитие шаҳрванд одатҳои ҳаррӯза омӯзиш рушди шахсӣ"
+  },
+  {
+    "path": "/projects/bozorcha",
+    "title": "Bozorcha · Bozorcha (Бозорча) · Bozorcha (Бозорча)",
+    "keywords": "marketplace software project торговая площадка маркетплейс бозорча бозори онлайн лоиҳаи тиҷорат"
+  },
+  {
+    "path": "/projects/aura",
+    "title": "AURA · AURA · AURA",
+    "keywords": "experimental technology project computer vision hand tracking эксперимент технология компьютерное зрение жесты озмоиш технология шинохти ҳаракати даст"
+  },
+  {
+    "path": "/projects/skillguard",
+    "title": "SkillGuard · SkillGuard · SkillGuard",
+    "keywords": "AI agent skill static analysis security findings local scanner статический анализ навыков ИИ безопасность проверка таҳлили статикӣ амният малакаҳои зеҳни сунъӣ"
+  },
+  {
+    "path": "/projects/veyrost-devkit",
+    "title": "VEYROST-DEVKIT · VEYROST-DEVKIT · VEYROST-DEVKIT",
+    "keywords": "repository health quality selected security checks developer reports репозиторий качество проверка безопасности отчёты разработчика репозиторий сифат санҷиши амният ҳисоботи барномасоз"
+  },
+  {
     "path": "company.html",
     "title": "Company · Компания · Ширкат",
     "keywords": "engineering"
