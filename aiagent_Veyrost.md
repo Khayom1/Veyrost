@@ -1939,3 +1939,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 - Status: in progress; base `86c07a3efa253e1de728200f9d548d0d96653522`; branch `feat/studio-mcp-connector-foundation-20261210`.
 - Scope: separate MCP candidate module, capability/tool schemas, scoped project read and proposed edits, tests and deployment contract. No changes to ide-worker or provider credentials, no production activation. Do not expose device-only workspaces.
+
+- Implementation head `d5332735163d0f9956d166523e5cdee1f9a527e7`: five scoped MCP tools, disabled-by-default transport candidate, broker contract, tests and documentation. 27 direct core assertions passed using synthetic data and substitute UTF-8/clone helpers; full HTTP/Node CI and live OAuth/broker integration pending. No route or private data exposed. Main observed: `86c07a3efa253e1de728200f9d548d0d96653522`.
