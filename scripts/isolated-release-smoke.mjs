@@ -29,6 +29,18 @@ for(const path of ["/account","/orders","/dashboard","/moderator"]){
  assert.match(r.headers.get("x-robots-tag")||"",/noindex/);
  const h=await request(path,"HEAD");assert.equal(h.status,200);assert.equal(await h.text(),"");checks++;
 }
+// The local-only builder must not send customer inputs to any network endpoint.
+for(const path of ["/brief","/brief-ru","/brief-tg"]){
+ for(const method of ["GET","HEAD"]){
+  const r=await request(path,method);assert.equal(r.status,200,path);
+  const csp=r.headers.get("content-security-policy")||"";
+  for(const directive of ["default-src 'none'","script-src 'self'","script-src-attr 'none'","connect-src 'none'","form-action 'none'","frame-src 'none'","object-src 'none'"])assert.ok(csp.split("; ").includes(directive),path+" "+directive);
+  assert.equal(r.headers.get("referrer-policy"),"no-referrer");
+  assert.match(r.headers.get("permissions-policy")||"",/camera=\(\)/);
+  if(method==="HEAD")assert.equal(await r.text(),"");
+  checks++;
+ }
+}
 for(const path of ["/404.html","/hosting/PORTAL-MIGRATION.md","/supabase/config.toml","/scripts/portal-release.mjs","/.git/config","/missing-staging-page",
  "/spatial", "/spatial.html", "/spatial-world.mjs", "/3d", "/3d/", "/3d/index.html", "/3d/src/main.js",
  "/aura-lab", "/matter-lab", "/engineering-status", "/developer-tools", "/developer-tools.html", "/assets/developer-tools.mjs"]){
