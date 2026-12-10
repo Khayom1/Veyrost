@@ -16,7 +16,7 @@ const fixture=`<!doctype html><html lang="en"><meta name="viewport" content="wid
 <div class="repo-panel"><div class="repo-toolbar"><input aria-label="Filter"><button>Open</button></div><div class="repo-entry"><button class="repo-entry-name">${'longfilename'.repeat(30)}.js</button><span>Text file</span></div><pre>${'x'.repeat(1000)}</pre></div>
 <div class="editor-controls"><button id="editor-action">Undo</button><select><option>15px</option></select></div>
 <div class="code"><pre>1</pre><textarea id="source" aria-label="Code">const value = 1;</textarea></div>
-<dialog id="file-dialog"><form><h2>New file</h2><input id="file-path" aria-label="File path"><p>${'Test dialog content. '.repeat(70)}</p><div class="actions"><button type="button">Apply</button></div></form></dialog>
+<dialog id="file-dialog"><form><h2>New file</h2><input id="file-path" aria-label="File path"><p>${'Test dialog content. '.repeat(250)}</p><div class="actions"><button type="button">Apply</button></div></form></dialog>
 </main></body></html>`;
 try{
  for(const viewport of [{width:320,height:700},{width:390,height:844},{width:768,height:1024},{width:1280,height:800},{width:568,height:320}]){
