@@ -1942,3 +1942,9 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Added original bounded line-aware review renderer and six regression tests: `332bbf5e7817eb430d8d3bb1bd1d04fa304b328f`, `495ef70104500531ef08da06d988bc4fe00a44ff`.
 - Verification: full client JS syntax parsed; 242 HTML IDs unique before diff-only change; 12 inherited native/editor tests passed in V8 fixture harness using JSON clone/UTF-8 shims, six new diff test cases passed in V8. Not full Node/Worker/browser CI. Existing smoke reconciliation write was rejected by the tool; this remains a release blocker. Do not deploy or merge without reconciling tests and passing exact-head CI.
 - Main observed during handoff: f39bdfca9801e3caa8854c626f334fbbf5f0a90b. No provider activation, production, billing, branch protection changes. #107 remains separate; #124 remains separate. Status: draft integration candidate, independent review required.
+
+
+#### Continuation: browser gate and read-only conflict analysis (2026-12-10 UTC)
+- Previous exact-head CI: Node suite 816/816 passed; browser smoke failed at outdated single-step review assertion (run 48474161449). Fixed specific failing assertion in b4835787905861734f681a0153e86b2b96c11c1c and expanded actual browser scenarios in 1f3b7ee75e127f74928a75b03f720b395a0cf445 and 89b92c02ccb21ba08ab1b31ed9a8713549289565. No test removed.
+- Implemented pinned three-way file analysis and path conflict preview in ef85b5aa30daabe90a8e095a98aa141497d7d682; nine regression cases in 4ed497c8378f39086e6492465a6f4e640eb036c9 passed in isolated V8 fixture harness. Client syntax and 245 unique IDs passed. Documentation ac66188e6d0e835fb7da1e33d0df85e1408140ea. No actual divergent merge or external writes enabled.
+- Latest observed main: f39bdfca9801e3caa8854c626f334fbbf5f0a90b. New exact-head CI and staging remain necessary. Keep draft #127 unmerged until browser and other checks pass; no billing, production or permissions changed.
