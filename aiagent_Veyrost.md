@@ -1937,3 +1937,8 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 ### ChatGPT — Studio integrated core candidate (2026-12-10 UTC)
 - Role: integration and regression engineer. Base 87963aac6a8c466c3408a6ecd0259c425841f947. Scope: reconcile existing reviewed-by-CI candidates #102–106, #94 and preserve #117 accessibility; no provider activation, main changes or production deployment. Candidate branch only. Existing PR branches remain untouched. Status: in progress; run time unknown.
+
+- Integrated exact source versions from #102, #104, #105 (HTML/CSS/JS only; retained main accessibility import and route), #94 (ABOUT only), #103 and #106 (unchanged base blobs verified). Preserved original PR branches and attributed existing source contributions; not newly authored by this run.
+- Added original bounded line-aware review renderer and six regression tests: `332bbf5e7817eb430d8d3bb1bd1d04fa304b328f`, `495ef70104500531ef08da06d988bc4fe00a44ff`.
+- Verification: full client JS syntax parsed; 242 HTML IDs unique before diff-only change; 12 inherited native/editor tests passed in V8 fixture harness using JSON clone/UTF-8 shims, six new diff test cases passed in V8. Not full Node/Worker/browser CI. Existing smoke reconciliation write was rejected by the tool; this remains a release blocker. Do not deploy or merge without reconciling tests and passing exact-head CI.
+- Main observed during handoff: f39bdfca9801e3caa8854c626f334fbbf5f0a90b. No provider activation, production, billing, branch protection changes. #107 remains separate; #124 remains separate. Status: draft integration candidate, independent review required.
