@@ -2148,3 +2148,5 @@ Owner rule: target six fully accepted original missing/partial criteria per exec
 
 ### ChatGPT — Studio transaction authorization and pool hygiene (2026-12-10 UTC)
 - Status: in progress. Isolated successor of #151 exact head `d4bed2e274d580f6895fe5af553638dada91c1c3`; main observed `ea1f51600b92a4ac382c33927500ce9f379a99a6`. Scope: cloud repository transaction authorization freshness, DB pool error disposal, exact immutable pin checks and focused tests. No live route, database, schema, credential, provider, billing, merge or deploy. Preserve overlapping candidates.
+
+- Transaction candidate `c9ac7166533ab91f92f9bca378e70bfea4b8a338`: 1/11 -> 11/11 focused synthetic V8 callbacks; combined 41/41 (16 omitted due to runtime facilities). Additional scope: revision-pinned read-only repository integrity report (PostgreSQL hash, commit graph, refs, tags, pull pins), focused tests and docs; existing disabled API only, no new SQL grants or schema. Main rechecked `ea1f51600b92a4ac382c33927500ce9f379a99a6`.
