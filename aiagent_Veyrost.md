@@ -1947,3 +1947,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 - Status: in progress on `feat/studio-editor-match-navigation-20261210`, stacked on PR #104 at `1fb85c5b940b42211db9e49ca37ade96fabf0e60`; main inspected at `86c07a3efa253e1de728200f9d548d0d96653522`.
 - Scope: current-file match navigation, selected literal replacement, keyboard/mobile controls, translations and regression tests. No production, provider or storage changes.
+
+- Implementation commit: `64ad0b9d2944c5ee97d74738599e5477fc818e6b`. 14 direct pure-function assertions and complete client-script parse passed in the available JS runtime; four unique UI identifiers verified. Added Node regression suite, localized UI and docs. Full CI and real browser checks not run. Main observed before handoff: `86c07a3efa253e1de728200f9d548d0d96653522`.
