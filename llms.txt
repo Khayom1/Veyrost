@@ -28,3 +28,13 @@ Users can request development help or independently create and edit source files
 - [Contact](https://veyrost.com/contact)
 - [Service terms](https://veyrost.com/terms)
 - [Sitemap](https://veyrost.com/sitemap.xml)
+
+## Official project profiles
+
+These are development-project descriptions, not claims of commercial release, adoption, or guaranteed availability. Check each linked source repository for current status and licensing.
+
+- [SHAHRVAND](https://veyrost.com/projects/shahrvand): Android project for daily habits, learning and personal development.
+- [Bozorcha](https://veyrost.com/projects/bozorcha): marketplace software project.
+- [AURA](https://veyrost.com/projects/aura): experimental technology project.
+- [SkillGuard](https://veyrost.com/projects/skillguard): local-first static analysis of AI-agent skills and bundled files; not a guarantee of safety.
+- [VEYROST-DEVKIT](https://veyrost.com/projects/veyrost-devkit): repository quality and selected security checks; not a security certification.
