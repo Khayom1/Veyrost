@@ -1,7 +1,9 @@
-import { formatProjectBrief, saveProjectBrief, validateProjectBrief } from "./project-brief.mjs";
+import { formatProjectBrief, parseBriefService, saveProjectBrief, validateProjectBrief } from "./project-brief.mjs";
 
 const form = document.querySelector("#brief-form");
 const service = document.querySelector("#brief-service");
+const requestedService = parseBriefService(location.search);
+if (requestedService && [...service.options].some(option => option.value === requestedService)) service.value = requestedService;
 const title = document.querySelector("#brief-title");
 const scope = document.querySelector("#brief-scope");
 const scopeHint = document.querySelector("#brief-scope-hint");

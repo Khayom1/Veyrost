@@ -66,3 +66,8 @@ h3 { font-size: 1.3rem; }
   outline-offset: 2px;
   box-shadow: 0 0 0 6px #ffffff;
 }
+
+/* Service-specific links retain the selected category when opening a brief. */
+.service-actions { display: flex; flex-wrap: wrap; gap: .5rem .65rem; margin: .75rem 0 0; }
+.service-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .8rem; border: 1px solid var(--line); border-radius: .5rem; font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
+.service-actions a:hover { border-color: var(--accent); text-decoration: underline; }

@@ -1,6 +1,13 @@
 export const BRIEF_STORAGE_KEY = "veyrost-project-brief:v1";
 export const BRIEF_TTL_MS = 60 * 60 * 1000;
-const services = new Set(["website", "web_app", "mobile_app", "telegram_bot", "automation_ai", "audit", "other"]);
+const services = new Set(["website", "web_app", "mobile_app", "telegram_bot", "automation_ai", "design", "audit", "other"]);
+
+// Query input can only select an existing service; never populate user text or submit a request.
+export function parseBriefService(search) {
+  if (typeof search !== "string" || search.length > 2048) return null;
+  const values = new URLSearchParams(search).getAll("service");
+  return values.length === 1 && services.has(values[0]) ? values[0] : null;
+}
 
 export function validateProjectBrief(value) {
   if (!value || !services.has(value.service) || typeof value.title !== "string" || typeof value.details !== "string") return null;
