@@ -82,6 +82,11 @@ jobs:
           node scripts/isolated-release-smoke.mjs "$dir/site"
           printf 'dir=%s\n' "$dir" >> "$GITHUB_OUTPUT"
 
+      - name: Verify artifact identity and rehearse isolated static restore
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: node scripts/portal-artifact-integrity.mjs "$RELEASE_DIR/site" "$RELEASE_DIR/release.json"
+
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
