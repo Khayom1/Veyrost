@@ -45,6 +45,7 @@ jobs:
             -f studio/cloud-repository-candidate.sql \
             -f tests/fixtures/studio-cloud-repository-smoke.sql \
             -f tests/fixtures/studio-cloud-repository-budget.sql \
-            -f tests/fixtures/studio-cloud-repository-reads.sql
+            -f tests/fixtures/studio-cloud-repository-reads.sql \
+            -f tests/fixtures/studio-cloud-repository-lifecycle.sql
           bash scripts/studio-cloud-repository-race.sh "$bindir/psql" "$root/socket" 55432 "$root"
           bash scripts/studio-cloud-budget-race.sh "$bindir/psql" "$root/socket" 55432 "$root"
