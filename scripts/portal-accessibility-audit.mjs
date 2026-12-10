@@ -8,6 +8,7 @@ import axe from "axe-core";
 import worker from "../hosting/portal-worker.mjs";
 import { storagePaths } from "../hosting/portal-routes.mjs";
 import { summarizeLabSample } from "./portal-lab-metrics.mjs";
+import { auditLabResourceBudget, RESOURCE_BUDGET } from "./portal-resource-budget.mjs";
 
 const root=await realpath(process.argv[2]);
 const strict=process.argv.includes("--strict");
@@ -109,6 +110,9 @@ try{
  console.log("A11Y_SUMMARY",JSON.stringify(summary));
  assert.equal(lab.length,paths.length*2);
  console.log("PORTAL_LAB_SUMMARY",JSON.stringify({scope:"local Chromium, unthrottled, external requests blocked; 500 ms passive observation after load; not Lighthouse, not field CWV",samples:lab.length,lcpObserved:lab.filter(x=>x.lcpMs!==null).length,clsObserved:lab.filter(x=>x.cls!==null).length,lcpAbove2500:lab.filter(x=>x.lcpMs!==null&&x.lcpMs>2500).length,clsAbovePointOne:lab.filter(x=>x.cls!==null&&x.cls>0.1).length,inp:"NOT_MEASURED",fieldCWV:"NOT_MEASURED"}));
+ const budgetFindings=auditLabResourceBudget(lab);
+ console.log("PORTAL_RESOURCE_BUDGET",JSON.stringify({samples:lab.length,limits:RESOURCE_BUDGET,findings:budgetFindings,scope:"isolated browser resources only; not provider quotas or billing"}));
+ if(strict&&budgetFindings.length)process.exitCode=1;
  for(const finding of findings)console.log("A11Y_FINDING",JSON.stringify(finding));
  if(strict&&findings.length)process.exitCode=1;
 }finally{await browser?.close();server.close()}
