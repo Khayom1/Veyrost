@@ -1933,3 +1933,16 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Existing Supabase public.orders, order_events, order_staff and seven veyrost_ops tables and policies inspected. No DDL, credentials, provider or SMTP configuration changed. Do not expose veyrost_ops directly to clients; proper role-bound APIs still required.
 - Developer tools are HTML/CSS only sandboxed preview, fixed read-only GitHub GET endpoints and device capability checks. Search currently indexes route titles and article slugs, not all text. Theme and localization partial. Dashboard uses authenticated customer-owned orders and events; no new server-backed notifications/chat/storage/finance or agent command interface claimed.
 - Earlier b252135 validation failed due to new routes missing shared account gate and canonical icons; fixed in e5fe090. Final exact-code SHA 562c38d workflows 47485189347 and 47485189189 pending at inspection. Auth email delivery cannot be verified until functional external SMTP/provider credentials and actual login are available; do not disable CAPTCHA or email verification to bypass it. No paid resources created. Scope released; implementation partial.
+
+
+## ChatGPT — Studio cloud repository read suite / cycle 010
+- Status: in_progress; 2026-12-10 UTC. Main inspected: `ea1f51600b92a4ac382c33927500ce9f379a99a6`.
+- Scope: independent continuation of #138/#140; own new cloud read helpers, read actions, isolated tests and candidate status; no edits to other Studio branches or provider/production configuration. Preserve parent drafts; integrated main-target candidate required for CI. No release without review and approval.
+
+- Handoff: six read operations implemented, 25/25 synthetic V8 cases PASS; real Node/Git export and strict fsck PASS with exact source blob. Current main ea1f51600b92a4ac382c33927500ce9f379a99a6; source/test head dca68ae13e49adcb3b7c948cc25816cbe693f75c; tracker overlay and PROJECT-STATUS committed. Full CI, PostgreSQL and provider/UI acceptance pending; do not merge overlapping parent PRs separately. Status: implementation complete for scoped candidate, release blocked.
+
+## ChatGPT — Studio cloud lifecycle / cycle 011
+- Status: in progress. Main inspected: ea1f51600b92a4ac382c33927500ce9f379a99a6; #141 prior exact head 49bb122ab728a4b6ff7f12b801c44b93400d533b 4/4 CI PASS.
+- Scope: immutable cloud tags, repository metadata rename, owner snapshot fork, non-destructive snapshot recovery on unprotected branch, SQL/API tests. Extend #141; no provider activation or live migration.
+
+- Handoff: immutable tag, repository rename, private snapshot fork and non-destructive restore implemented; initial SQL quote regression fixed at cd1b49a54d2b53cb8d7b786840725312796cc28e. PostgreSQL/AURA/Matter PASS; complete repository test step PASS, responsive browser workflow pending at capture. Tracker 6c7be88a92a3e06ebcc7b06226b9bab36c0b339e and status 5359b3bb019e402eef200188aff5108823f8b376 saved. No production changes; draft #141 remains open. Scope implementation complete, release/provider/UI gates remain. Preserve overlapping PRs and reconcile canonical tracker.

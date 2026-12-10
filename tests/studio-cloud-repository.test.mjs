@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCloudRepositoryStore,validCloudAction,validCloudWorkspace,compareCloudWorkspaces} from '../studio/cloud-repository-store.mjs';
+import {createCloudRepositoryHttp} from '../studio/cloud-repository-http.mjs';
+const now=1800000000000,ownerId='11111111-1111-4111-8111-111111111111',sessionId='22222222-2222-4222-8222-222222222222',repositoryId='33333333-3333-4333-8333-333333333333',head='44444444-4444-4444-8444-444444444444';
+const identity={ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+600000,mfaAt:now-1000};
+const workspace={name:'Fixture',files:[{path:'a.txt',source:'hello'}],active:'a.txt'};
+const login='studio_repo_runtime_fixture',role={active_role:'studio_repo_runtime',login,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,rolinherit:false,owner_member:false};
+function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[],exportRows=[]}={}){
+ const calls=[],releases=[];let checked=0;
+ const client={query:async(sql,args=[])=>{
+  calls.push({sql,args});
+  if(sql.includes('pg_catalog.pg_roles'))return {rows:[{...role,owner_member:unsafe}]};
+  if(sql.includes('create_tag(')||sql.includes('rename_repository('))return {rows:[{revision:'2'}]};
+  if(sql.includes('fork_snapshot(')||sql.includes('restore_snapshot('))return {rows:[{repository_id:repositoryId,head,revision:'2'}]};
+  if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
+  if(sql.includes('select commit_id,parent_id,workspace,message from chain'))return {rows:exportRows};
+  if(sql.includes('with recursive chain'))return {rows:historyRows};
+  if(sql.includes('select commit_id,workspace'))return {rows:comparisonRows};
+  if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[{commit_id:head,content_sha256:'a'.repeat(64),workspace:source}]};
+  if(sql.includes('select repository_id,name,revision'))return {rows:[]};
+  return {rows:[]}
+ },release:e=>releases.push(e)};
+ const store=createCloudRepositoryStore({pool:{connect:async()=>client},login,clock:()=>now,verifyLiveSession:async(c,who)=>{checked++;assert.equal(c,client);assert.equal(who.ownerId,ownerId);return live}});
+ return {store,calls,releases,checks:()=>checked}
+}
+test('validated action excludes caller-supplied identity, secrets, collisions and reserved paths',()=>{
+ assert.equal(validCloudAction({action:'create',name:'Fixture',workspace}),true);
+ assert.equal(validCloudAction({action:'list',ownerId}),false);
+ assert.equal(validCloudAction({action:'branch',repositoryId,expectedRevision:1,name:'HEAD',startCommit:head}),false);
+ assert.equal(validCloudWorkspace({...workspace,files:[{path:'a',source:''},{path:'A/b',source:''}],active:'a'}),false);
+ assert.equal(validCloudWorkspace({...workspace,files:[{path:'.env',source:'fixture'}],active:'.env'}),false);
+ assert.equal(validCloudWorkspace({...workspace,files:[{path:'private.key',source:'fixture'}],active:'private.key'}),false);
+ assert.equal(validCloudWorkspace({...workspace,active:'missing'}),false);
+ assert.equal(validCloudWorkspace({...workspace,files:[{path:'a.txt',source:'\ud800'}]}),false);
+});
+test('store binds verified owner and uses parameterized writes in one transaction',async()=>{
+ const f=fixture(),r=await f.store.execute(identity,{action:'create',name:'Fixture',workspace});assert.deepEqual(r,{ok:true,repositoryId,head,revision:1});
+ assert.equal(f.checks(),1);assert.deepEqual(f.calls.find(x=>x.sql.includes('set_config')).args,[ownerId]);
+ const write=f.calls.find(x=>x.sql.includes('create_repository('));assert.deepEqual(write.args,['Fixture',JSON.stringify(workspace)]);
+ assert.equal(f.calls[0].sql,'begin isolation level repeatable read');assert.equal(f.calls.at(-1).sql,'commit');assert.equal(f.releases.length,1)
+});
+test('unsafe role and revoked live session deny before repository reads or writes',async()=>{
+ for(const [opts,code] of [[{unsafe:true},'SERVICE_UNAVAILABLE'],[{live:false},'ACCESS_DENIED']]){
+  const f=fixture(opts),r=await f.store.execute(identity,{action:'list'});assert.equal(r.code,code);assert.equal(f.calls.some(x=>x.sql.includes('from studio_repo_private.repositories')),false);assert.equal(f.calls.at(-1).sql,'rollback')
+ }
+ const f=fixture();assert.equal((await f.store.execute({...identity,revoked:true},{action:'list'})).code,'ACCESS_DENIED');assert.equal(f.calls.length,0);
+ assert.equal((await f.store.execute({...identity,mfaAt:now-300001},{action:'create',name:'Fixture',workspace})).code,'FRESH_MFA_REQUIRED');assert.equal(f.calls.length,0);
+});
+test('stale revision or storage failure rolls back, never discloses database details',async()=>{
+ for(const [error,code] of [['40001','REVISION_CONFLICT'],['unexpected','SERVICE_UNAVAILABLE']]){
+  const f=fixture({error}),r=await f.store.execute(identity,{action:'create',name:'Fixture',workspace});assert.deepEqual(r,{ok:false,code});assert.equal(f.calls.at(-1).sql,'rollback')
+ }
+});
+test('explicit snapshot reads are owner/repository/commit scoped and credential checked',async()=>{
+ const f=fixture(),r=await f.store.execute(identity,{action:'snapshot',repositoryId,commitId:head});assert.equal(r.ok,true);assert.deepEqual(r.workspace,workspace);
+ assert.deepEqual(f.calls.find(x=>x.sql.includes('select commit_id,content_sha256,workspace')).args,[ownerId,repositoryId,head]);
+ const bad=fixture({source:{name:'Fixture',files:[{path:'private.key',source:'fixture'}],active:'private.key'}});
+ assert.deepEqual(await bad.store.execute(identity,{action:'snapshot',repositoryId,commitId:head}),{ok:false,code:'SOURCE_UNAVAILABLE'});
+});
+const endpoint='https://studio.veyrost.com/api/cloud-repository';
+const req=(action,extra={})=>new Request(endpoint,{method:'POST',headers:{origin:'https://studio.veyrost.com','content-type':'application/json',authorization:'Bearer fixture-token',...extra},body:JSON.stringify(action)});
+function runtime({allow=true,session=identity,result={ok:true,repositories:[]}}={}){
+ const calls=[];const http=createCloudRepositoryHttp({enabled:true,clock:()=>now,requestIdentity:async()=> 'fixture-ingress',rateLimit:{consume:async x=>{calls.push(x.bucket);return allow}},verifyOwnerSession:async token=>{calls.push('auth');assert.equal(token,'fixture-token');return session},store:{execute:async(s,a)=>{calls.push('store');assert.equal(s.ownerId,ownerId);return result}}});return {http,calls}
+}
+test('disabled by default; exact same-origin admission and owner grant required',async()=>{
+ assert.equal((await createCloudRepositoryHttp()(req({action:'list'}))).status,503);
+ assert.throws(()=>createCloudRepositoryHttp({enabled:true}),/configuration required/);
+ const f=runtime();assert.equal((await f.http(req({action:'list'},{origin:'https://foreign.test'}))).status,403);assert.equal(f.calls.length,0);
+ assert.equal((await f.http(req({action:'list'},{authorization:''}))).status,401);assert.equal(f.calls.length,0);
+ assert.equal((await f.http(req({action:'list'}))).status,200);assert.deepEqual(f.calls,['cloud-repository-ingress','auth','cloud-repository-owner','store']);
+});
+test('admission, invalid identity, malformed action and fresh MFA fail closed',async()=>{
+ const denied=runtime({allow:false});assert.equal((await denied.http(req({action:'list'}))).status,429);assert.deepEqual(denied.calls,['cloud-repository-ingress']);
+ const revoked=runtime({session:{...identity,revoked:true}});assert.equal((await revoked.http(req({action:'list'}))).status,401);assert.equal(revoked.calls.includes('store'),false);
+ const invalid=runtime();assert.equal((await invalid.http(req({action:'list',ownerId}))).status,400);assert.equal(invalid.calls.includes('store'),false);
+ const old=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await old.http(req({action:'create',name:'Fixture',workspace}))).status,403);assert.equal(old.calls.includes('store'),false)
+});
+test('HTTP maps stable error status and strips arbitrary storage error details',async()=>{
+ const f=runtime({result:{ok:false,code:'REVISION_CONFLICT',detail:'private fixture'}});const r=await f.http(req({action:'list'}));assert.equal(r.status,409);assert.deepEqual(await r.json(),{ok:false,code:'REVISION_CONFLICT'});assert.equal(r.headers.get('cache-control'),'no-store');
+ const unknown=runtime({result:{ok:false,code:'unexpected',detail:'private fixture'}});const res=await unknown.http(req({action:'list'}));assert.equal(res.status,503);assert.deepEqual(await res.json(),{ok:false,code:'SERVICE_UNAVAILABLE'})
+});
+
+const second='55555555-5555-4555-8555-555555555555';
+const compare={action:'compare',repositoryId,baseCommit:head,headCommit:second};
+const before={name:'Fixture',active:'old.txt',files:[{path:'old.txt',source:'deleted fixture'},{path:'change.txt',source:'a'},{path:'same.txt',source:''}]};
+const after={name:'Renamed',active:'new.txt',files:[{path:'new.txt',source:'new fixture'},{path:'same.txt',source:''},{path:'change.txt',source:'é'}]};
+test('cloud compare classifies each path, byte lengths and workspace metadata without file bodies',()=>{
+ const out=compareCloudWorkspaces(before,after);
+ assert.deepEqual(out,{files:[{path:'change.txt',status:'modified',baseBytes:1,headBytes:2},{path:'new.txt',status:'added',baseBytes:null,headBytes:11},{path:'old.txt',status:'deleted',baseBytes:15,headBytes:null},{path:'same.txt',status:'unchanged',baseBytes:0,headBytes:0}],counts:{added:1,deleted:1,modified:1,unchanged:1},nameChanged:true,activeChanged:true});
+ assert.equal(JSON.stringify(out).includes('deleted fixture'),false);
+ assert.deepEqual(compareCloudWorkspaces(before,before).counts,{added:0,deleted:0,modified:0,unchanged:3});
+ assert.throws(()=>compareCloudWorkspaces(before,{...after,active:'missing'}),/Invalid snapshot/);
+});
+test('cloud compare requires distinct valid commit IDs and rejects caller-supplied owner',()=>{
+ assert.equal(validCloudAction(compare),true);
+ for(const invalid of [{...compare,ownerId},{...compare,headCommit:head},{...compare,baseCommit:'invalid'},{...compare,repositoryId:'invalid'}])assert.equal(validCloudAction(invalid),false);
+});
+test('cloud compare uses a single owner/repository scoped read and permits non-fresh MFA reads',async()=>{
+ const f=fixture({comparisonRows:[{commit_id:second,workspace:after},{commit_id:head,workspace:before}]});
+ const result=await f.store.execute({...identity,mfaAt:now-300001},compare);
+ assert.deepEqual(result,{ok:true,repositoryId,baseCommit:head,headCommit:second,...compareCloudWorkspaces(before,after)});
+ const read=f.calls.find(x=>x.sql.includes('select commit_id,workspace'));
+ assert.deepEqual(read.args,[ownerId,repositoryId,head,second]);
+ assert.match(read.sql,/owner_id=\$1 and repository_id=\$2 and commit_id in \(\$3,\$4\)/);
+ assert.equal(f.calls.at(-1).sql,'commit');
+});
+test('cloud compare fails closed on missing, unrelated or invalid snapshots',async()=>{
+ for(const rows of [[],[{commit_id:head,workspace:before}],[{commit_id:head,workspace:before},{commit_id:repositoryId,workspace:after}]]){
+  const f=fixture({comparisonRows:rows});assert.deepEqual(await f.store.execute(identity,compare),{ok:false,code:'NOT_FOUND'});assert.equal(f.calls.at(-1).sql,'rollback');
+ }
+ const f=fixture({comparisonRows:[{commit_id:head,workspace:before},{commit_id:second,workspace:{...after,active:'missing'}}]});
+ assert.deepEqual(await f.store.execute(identity,compare),{ok:false,code:'SOURCE_UNAVAILABLE'});assert.equal(f.calls.at(-1).sql,'rollback');
+ const revoked=fixture({live:false});assert.deepEqual(await revoked.store.execute(identity,compare),{ok:false,code:'ACCESS_DENIED'});assert.equal(revoked.calls.some(x=>x.sql.includes('select commit_id,workspace')),false);
+});
+test('HTTP comparison remains authenticated and rate limited but is not a fresh-MFA write',async()=>{
+ const old=runtime({session:{...identity,mfaAt:now-300001}});
+ assert.equal((await old.http(req(compare))).status,200);assert.deepEqual(old.calls,['cloud-repository-ingress','auth','cloud-repository-owner','store']);
+ const denied=runtime({allow:false});assert.equal((await denied.http(req(compare))).status,429);assert.equal(denied.calls.includes('store'),false);
+ const invalid=runtime();assert.equal((await invalid.http(req({...compare,ownerId}))).status,400);assert.equal(invalid.calls.includes('store'),false);
+});
+
+const treeAction={action:'tree',repositoryId,commitId:head};
+const fileAction={action:'file',repositoryId,commitId:head,path:'a.txt',startLine:1,endLine:1};
+const searchAction={action:'search',repositoryId,commitId:head,query:'hello'};
+const diffAction={...compare,action:'compare_file',path:'change.txt'};
+const historyAction={action:'file_history',repositoryId,commitId:second,path:'a.txt'};
+test('cloud read schemas reject foreign identity, invalid ranges, reserved paths and invalid queries',()=>{
+ for(const action of [treeAction,fileAction,searchAction,diffAction,historyAction]){
+  assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);
+ }
+ for(const invalid of [{...fileAction,startLine:0},{...fileAction,endLine:201},{...fileAction,startLine:3,endLine:2},{...fileAction,path:'../a'},{...fileAction,path:'.git/config'},{...searchAction,query:''},{...searchAction,query:'x'.repeat(121)},{...searchAction,query:'a\nb'},{...diffAction,headCommit:head},{...historyAction,commitId:'invalid'}])assert.equal(validCloudAction(invalid),false);
+});
+test('tree, file and search are pinned to owner, repository and explicit immutable commit',async()=>{
+ for(const [action,key,expected] of [[treeAction,'nodes',[{path:'a.txt',kind:'file',bytes:5}]],[fileAction,'lines',[{number:1,text:'hello'}]],[searchAction,'matches',[{path:'a.txt',line:1,column:1,length:5}]]]){
+  const f=fixture();const r=await f.store.execute({...identity,mfaAt:now-300001},action);
+  assert.equal(r.ok,true);assert.deepEqual(r[key],expected);
+  const read=f.calls.find(x=>x.sql.includes('select commit_id,content_sha256,workspace'));
+  assert.deepEqual(read.args,[ownerId,repositoryId,head]);assert.equal(f.calls.at(-1).sql,'commit');
+ }
+ const missing=fixture();assert.deepEqual(await missing.store.execute(identity,{...fileAction,path:'missing'}),{ok:false,code:'NOT_FOUND'});
+ const wrong=fixture();assert.deepEqual(await wrong.store.execute(identity,{...treeAction,commitId:second}),{ok:false,code:'NOT_FOUND'});
+ const bad=fixture({source:{...workspace,active:'missing'}});assert.deepEqual(await bad.store.execute(identity,searchAction),{ok:false,code:'SOURCE_UNAVAILABLE'});
+});
+test('cloud file diff checks both pins and refuses absent paths or unsafe snapshots',async()=>{
+ const rows=[{commit_id:head,workspace:before},{commit_id:second,workspace:after}];
+ const f=fixture({comparisonRows:rows}),r=await f.store.execute(identity,diffAction);
+ assert.equal(r.ok,true);assert.equal(r.complete,true);assert.deepEqual(r.operations.map(x=>x.kind),['delete','add']);
+ const missing=fixture({comparisonRows:rows});assert.deepEqual(await missing.store.execute(identity,{...diffAction,path:'missing'}),{ok:false,code:'NOT_FOUND'});
+ const denied=fixture({comparisonRows:[rows[0]]});assert.deepEqual(await denied.store.execute(identity,diffAction),{ok:false,code:'NOT_FOUND'});
+});
+test('cloud file history follows owner-scoped parent chain and returns no source',async()=>{
+ const rows=[{commit_id:second,parent_id:head,source:'changed fixture'},{commit_id:head,parent_id:null,source:'hello'}];
+ const f=fixture({historyRows:rows});const r=await f.store.execute(identity,historyAction);
+ assert.equal(r.ok,true);assert.deepEqual(r.changes.map(x=>x.status),['modified','added']);assert.equal(JSON.stringify(r).includes('changed fixture'),false);
+ const read=f.calls.find(x=>x.sql.includes('with recursive chain'));assert.deepEqual(read.args,[ownerId,repositoryId,second,'a.txt']);assert.match(read.sql,/c\.owner_id=\$1 and c\.repository_id=\$2/);
+ const missing=fixture();assert.deepEqual(await missing.store.execute(identity,historyAction),{ok:false,code:'NOT_FOUND'});
+ const broken=fixture({historyRows:rows.slice(0,1)});assert.deepEqual(await broken.store.execute(identity,historyAction),{ok:false,code:'SOURCE_UNAVAILABLE'});
+ const invalid=fixture({historyRows:[{...rows[0],source:7},rows[1]]});assert.deepEqual(await invalid.store.execute(identity,historyAction),{ok:false,code:'SOURCE_UNAVAILABLE'});
+});
+test('every added read action preserves AAL2 admission and write MFA classification',async()=>{
+ for(const action of [treeAction,fileAction,searchAction,diffAction,historyAction]){
+  const f=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await f.http(req(action))).status,200);
+  const denied=runtime({session:{...identity,aal:'aal1'}});assert.equal((await denied.http(req(action))).status,401);assert.equal(denied.calls.includes('store'),false);
+ }
+ const write=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await write.http(req({action:'create',name:'Fixture',workspace}))).status,403);
+});
+
+test('Git export requires a verified owner and pinned complete ancestry',async()=>{
+ const action={action:'export_git',repositoryId,commitId:second};
+ const rows=[{commit_id:second,parent_id:head,message:'Second',workspace:after},{commit_id:head,parent_id:null,message:'First',workspace:before}];
+ assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);
+ const f=fixture({exportRows:rows}),r=await f.store.execute({...identity,mfaAt:now-300001},action);
+ assert.equal(r.ok,true);assert.equal(r.format,'git-fast-import-v1');assert.equal(r.snapshotCount,2);assert.ok(r.stream.includes('commit refs/heads/studio-export'));
+ const read=f.calls.find(x=>x.sql.includes('with recursive chain'));assert.deepEqual(read.args,[ownerId,repositoryId,second]);
+ assert.match(read.sql,/c\.owner_id=\$1 and c\.repository_id=\$2/);
+ const wrong=fixture({exportRows:rows.slice(0,1)});assert.deepEqual(await wrong.store.execute(identity,action),{ok:false,code:'SOURCE_UNAVAILABLE'});
+ const absent=fixture();assert.deepEqual(await absent.store.execute(identity,action),{ok:false,code:'NOT_FOUND'});
+ const revoked=fixture({live:false,exportRows:rows});assert.deepEqual(await revoked.store.execute(identity,action),{ok:false,code:'ACCESS_DENIED'});
+ const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,200);
+});
+
+const tagAction={action:'tag',repositoryId,expectedRevision:1,name:'v1.0',commitId:head};
+const renameAction={action:'rename',repositoryId,expectedRevision:1,name:'Renamed'};
+const forkAction={action:'fork',repositoryId,commitId:head,name:'Forked'};
+const restoreAction={action:'restore',repositoryId,expectedRevision:1,name:'feature',expectedHead:second,commitId:head,message:'Restore'};
+test('lifecycle validates exact pins, rejects caller identity and malformed refs',()=>{
+ for(const a of [tagAction,renameAction,forkAction,restoreAction]){assert.equal(validCloudAction(a),true);assert.equal(validCloudAction({...a,ownerId}),false)}
+ for(const a of [{...tagAction,name:'../tag'},{...tagAction,expectedRevision:0},{...renameAction,name:''},{...forkAction,commitId:'invalid'},{...restoreAction,expectedHead:head},{...restoreAction,message:''}])assert.equal(validCloudAction(a),false);
+});
+test('lifecycle mutations use parameterized calls and retain fresh-MFA requirement',async()=>{
+ for(const [a,name,args] of [[tagAction,'create_tag',[repositoryId,1,'v1.0',head]],[renameAction,'rename_repository',[repositoryId,1,'Renamed']],[forkAction,'fork_snapshot',[repositoryId,head,'Forked']],[restoreAction,'restore_snapshot',[repositoryId,1,'feature',second,head,'Restore']]]){
+  const f=fixture();assert.equal((await f.store.execute(identity,a)).ok,true);
+  assert.deepEqual(f.calls.find(x=>x.sql.includes(name+'(')).args,args);
+  assert.equal(f.calls.at(-1).sql,'commit');
+  const old=fixture();assert.deepEqual(await old.store.execute({...identity,mfaAt:now-300001},a),{ok:false,code:'FRESH_MFA_REQUIRED'});assert.equal(old.calls.length,0);
+  const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(a))).status,403);
+ }
+});
+test('fork and recovery refuse missing or unsafe source before mutation',async()=>{
+ for(const a of [forkAction,restoreAction]){
+  const missing=fixture();assert.deepEqual(await missing.store.execute(identity,{...a,commitId:repositoryId}),{ok:false,code:'NOT_FOUND'});
+  const unsafe=fixture({source:{...workspace,active:'missing'}});assert.deepEqual(await unsafe.store.execute(identity,a),{ok:false,code:'SOURCE_UNAVAILABLE'});
+  for(const f of [missing,unsafe]){assert.equal(f.calls.some(x=>x.sql.includes('fork_snapshot(')||x.sql.includes('restore_snapshot(')),false);assert.equal(f.calls.at(-1).sql,'rollback')}
+ }
+});

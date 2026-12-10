@@ -1,5 +1,36 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 011 — 2026-12-10 UTC
+
+**Status:** four cloud lifecycle mutations implemented in #141; disposable PostgreSQL and complete repository test step passed after regression repair. Not merged or deployed.
+- Request: recheck and close remaining Studio gaps; continue actual implementation, do not claim 100% without evidence.
+- Starting main: `ea1f51600b92a4ac382c33927500ce9f379a99a6`; prior #141 head `49bb122ab728a4b6ff7f12b801c44b93400d533b` all four CI workflows PASS. Prior integrated candidate remains unmerged.
+- Target: 10–15 meaningful outcomes / ×15 if feasible; actual four scoped mutations and one regression repair, duration NOT MEASURED, ×15 not established. Selected S-004/S-005/S-009/S-011/S-016/S-017/S-048/S-049.
+- SQL `5e521db39cfba45a547a47f61895ddbd8c6547f5`: immutable named tags, revision-checked metadata rename, private snapshot fork, append-only snapshot restoration. API `cf8e8e5a919354a0419927eadc76f7c29a742420`: validated actions, fresh MFA and parameterized storage, tag metadata; fork/restore source preflight.
+- SQL integration fixture `cbc2883dbfd340dab34f791668bedb9017ccab5b`; CI `13ae5a08ef63616710408aafca7fda2a31ca53f4`; API tests `a56cba07513abbe3a0f9c0c6cb5628f07729836d` (three new test cases). Initial SQL run 48530498761 failed due to collapsed dollar-quote delimiters. Corrected source at `cd1b49a54d2b53cb8d7b786840725312796cc28e` (not by weakening tests).
+- Exact corrected source head: PostgreSQL [48530632008](https://github.com/Khayom1/Veyrost/actions/runs/48530632008) PASS, AURA [48530631973](https://github.com/Khayom1/Veyrost/actions/runs/48530631973) PASS, Matter [48530632268](https://github.com/Khayom1/Veyrost/actions/runs/48530632268) PASS. Site [48530632051](https://github.com/Khayom1/Veyrost/actions/runs/48530632051) complete repository test step PASS, browser stages still running at capture. No fabricated test counts. Real disposable PostgreSQL tenant, revision, protected ref, quota, tag and recovery acceptance passed.
+- Security: no direct tag mutation, no destructive reset, no cross-owner source read or fork, no new public grants; protected main restore denied. Fork is single snapshot, not full history. Existing limits and fresh MFA retained. No live SQL, provider/billing/credential changes, no deployment. Final doc commits require fresh CI.
+- Tracker preserved 68 IDs: 27 VERIFIED / 20 PARTIAL / 17 UNKNOWN / 4 MISSING (scoped baseline; 0 production releases verified by audit). New evidence overlay committed `6c7be88a92a3e06ebcc7b06226b9bab36c0b339e`; no unearned status promotion. Repo copies updated; original ChatGPT Project uploads not replaced.
+- Remaining: authenticated provider staging, cloud UI, full-history fork, native Git protocol, multi-user rights, runtime/CI, hosting, AI/MCP and other tracker gaps. Next gate: finish latest #141 CI, reconcile shared docs with #134, verify actual session adapter and provider in approved staging, then UI end-to-end and review/rollback. No merge without release gates and authorization.
+
+---
+
+## Studio engineering cycle 010 — 2026-12-10 UTC
+
+**Status:** six additional read operations and one integrated cloud candidate implemented; focused verification passed, not merged or deployed.
+- Request: complete remaining Studio gaps, prioritizing independent repository, Git compatibility, source browsing and review.
+- Starting main: `ea1f51600b92a4ac382c33927500ce9f379a99a6`; #138 `080179fa0a4585dadb28f0ea6911f386a85b9c64`; #140 `efc66d6d608ed82c37b025f11ee7acb6f40d8c7f`; #134 `a4ef03fc343321878973f34aaebb5c2c36c67fcb`. #140's stacked base is outside the main-only workflow trigger, so no PR CI runs were returned for that head.
+- Prior evidence: Cycle 008 tracker 27 verified / 20 partial / 17 unknown / 4 missing (68 total); previous #134 complete 910/910 plus 49 browser accessibility checks at its recorded code head. #138 previous exact-head four workflows success. No comparable full-suite improvement established.
+- Selected criteria: S-002, S-004, S-006, S-010, S-013, S-014, S-017, S-019, S-020, S-050. Actual work: tree, exact file range, literal code search, numbered line diff, file change history, Git fast-import export. Previous commit comparison retained. No artificial claim of 10–15 major features or ×15 improvement; duration not measured.
+- Implementation: `studio/cloud-repository-reads.mjs`, `studio/cloud-repository-git-export.mjs`, `studio/cloud-repository-store.mjs`, `studio/cloud-repository-http.mjs`; tests in `tests/studio-cloud-repository*.test.mjs`; isolated SQL fixture `tests/fixtures/studio-cloud-repository-reads.sql`; dedicated CI updated. Source/test head `dca68ae13e49adcb3b7c948cc25816cbe693f75c`; workflow `433765e905a3c64176cbf05098514f4a5512c643`.
+- Tests: 25/25 exact fetched-source cases PASS in V8 with synthetic Node/Web API shims, not a real DB/browser/Node suite. Git export source blob `41622bcabd1388077065ed46eb717473017b1c58` matched local bytes; Node 22.16.0 syntax PASS; Git 2.47.3 actual fast-import, Unicode, history, deletion, empty file and strict fsck PASS. Full local repo checkout blocked by GitHub DNS; actual disposable PostgreSQL and exact-head CI pending.
+- Security: mandatory verified owner, pinned repository/commit queries, existing rate limits, AAL2, write fresh-MFA unchanged; no server code execution, new permissions, or live schema changes. Explicit incomplete line diff and bounded export; no Git wire server. No live provider, UI or production claim.
+- Branch: `integration/studio-cloud-repository-read-suite-20261210`, based on #140 and including #138. Current main is one unrelated commit ahead of common base (index and logo test); require integration with current main and exact-head CI before merge. Preserve #134, #107 and #131 separately. Do not merge overlapping cloud parents independently. No merge, deployment, provider activation, billing, credential or production data change.
+- Tracker: baseline counts unchanged; scoped evidence overlay recorded. Shared documentation overlap with #134 must be reconciled. ChatGPT project uploads were not edited; repo copies contain evidence. No claim all 68 complete.
+- Next gate: exact integrated PR CI, real disposable SQL, authorized managed-provider staging and UI acceptance; then collaborative access/remote refs, native Git protocol, sandboxed CI/runtime and other parity gaps.
+
+---
+
 ## Current source-evidence summary — 2026-12-03
 
 **Implemented source criteria: 121 / 127 (95.28%)**  
