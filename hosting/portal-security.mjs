@@ -31,3 +31,20 @@ export async function documentPolicy(html) {
   ].join("; ");
 }
 export const sensitivePermissions = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=()";
+
+// The public brief builder is entirely local: no API, telemetry, inline scripts,
+// or native form submissions are needed. Navigation to the order portal is explicit.
+export const localBriefDocument = /^\/brief(?:-ru|-tg)?(?:\.html)?\/?$/i;
+export const localBriefPolicy = [
+  basePolicy,
+  "default-src 'none'",
+  "script-src 'self'",
+  "script-src-attr 'none'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "worker-src 'none'",
+  "frame-src 'none'"
+].join("; ");
