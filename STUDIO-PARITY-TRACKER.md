@@ -147,3 +147,7 @@ Owner target: each repository-focused cycle closes 5–6 of the 17 original crit
 
 ### Candidate overlay — portable repository path integrity (2026-12-10 UTC)
 S-002/S-004 and repository export/review criteria: shared portable file-path alias checks and pinned read-only diagnostics added on isolated successor of #148. Exact-source synthetic checks 12/12 plus 6/6 helper; earlier 4/12. No change to scoped VERIFIED counts or deployment; exact-head CI, independent review, UI and authenticated provider gates remain.
+
+
+### Candidate overlay — Cloud Repository request admission (2026-12-10 UTC)
+Existing scoped security criteria: bounded body deadline, exact byte-length validation and safe stream cancellation in disabled candidate API; local Node 8/8 parser regressions. No parity status promotion; integrated CI and live acceptance pending.

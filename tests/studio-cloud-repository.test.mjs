@@ -337,3 +337,11 @@ test('portability diagnostic is pinned, owner-scoped, metadata-only and read-onl
  const rt=runtime({session:{...identity,mfaAt:now-300001}});
  assert.equal((await rt.http(req(action))).status,200);
 });
+
+
+test('HTTP body admission returns stable size and encoding errors without invoking storage',async()=>{
+ const f=runtime();const big=await f.http(req({action:'list'},{'content-length':'524289'}));assert.equal(big.status,413);assert.deepEqual(await big.json(),{ok:false,code:'BODY_TOO_LARGE'});assert.equal(f.calls.includes('store'),false);
+ const mismatch=runtime();const short=await mismatch.http(req({action:'list'},{'content-length':'2'}));assert.equal(short.status,400);assert.equal(mismatch.calls.includes('store'),false);
+ const compressed=runtime();const encoded=await compressed.http(req({action:'list'},{'content-encoding':'gzip'}));assert.equal(encoded.status,415);assert.deepEqual(compressed.calls,[]);
+ const plain=runtime();assert.equal((await plain.http(req({action:'list'},{'content-encoding':'identity'}))).status,200);assert.equal(plain.calls.includes('store'),true);
+});
