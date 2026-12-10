@@ -1937,3 +1937,7 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 ### ChatGPT — Studio webhook idempotency audit (2026-12-10 UTC)
 - Scope: `studio/marketplace-webhook.mjs` and new focused test; separate branch `fix/studio-webhook-idempotency-20261210` from 39f65d8dc7d418e373f33978995eec9eb823305b. Verify consistent delivery identifiers and duplicate event handling with synthetic fixtures only. No provider activation or deployment; preserve #127, #124 and #107. Status: in progress.
+
+
+### ChatGPT — Studio webhook idempotency handoff (2026-12-10 UTC)
+- Code 7791da39eb9130df9d6e5c8c24a599d5c15c87ee; tests cfd8eb1a42cd478b741546b2fa4ac838e0732814; draft PR #131. Local Node 22.16.0: baseline 4/5, fixed 5/5, module syntax PASS; GitHub blobs matched locally tested files. D1 modeled in memory, no real DB or provider test. Existing workflow status on code/test head: AURA/Matter passed; site validation in progress. No merge/deploy, no production changes. Scope released; next action check PR CI on latest head and verify real D1 uniqueness/historic delivery IDs in an isolated environment before any activation. Preserve unrelated PRs.
