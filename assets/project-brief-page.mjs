@@ -1,7 +1,8 @@
-import { formatProjectBrief, parseBriefService, saveProjectBrief, validateProjectBrief } from "./project-brief.mjs";
+import { formatProjectBrief, parseBriefService, saveProjectBrief, validateProjectBrief, createBriefRevision } from "./project-brief.mjs";
 import { formatPortableBrief } from "./project-brief-export.mjs";
 
 const form = document.querySelector("#brief-form");
+const revision=createBriefRevision();let transferring=false;
 const service = document.querySelector("#brief-service");
 const requestedService = parseBriefService(location.search);
 if (requestedService && [...service.options].some(option => option.value === requestedService)) service.value = requestedService;
@@ -72,6 +73,7 @@ function getBrief() {
 }
 
 form.addEventListener("input", event => {
+  revision.invalidate();
   if (errors.has(event.target) && event.target.hasAttribute("aria-invalid")) validateField(event.target);
   if (requiredFields.every(field => !field.hasAttribute("aria-invalid"))) {
     validationSummary.hidden = true;
@@ -102,13 +104,14 @@ function showManualCopy(text) {
 }
 
 document.querySelector("#brief-copy").addEventListener("click", async () => {
+  const stamp=revision.snapshot();
   const text = portableBrief();
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    notice.textContent = notice.dataset.copied;
+    if(revision.current(stamp))notice.textContent = notice.dataset.copied;
   } catch {
-    showManualCopy(text);
+    if(revision.current(stamp))showManualCopy(text);
   }
 });
 
@@ -133,6 +136,7 @@ document.querySelector("#brief-download").addEventListener("click", () => {
 
 form.addEventListener("submit", event => {
   event.preventDefault();
+  if(transferring)return;
   const draft = getBrief();
   if (!draft) return;
   let saved = false;
@@ -142,13 +146,14 @@ form.addEventListener("submit", event => {
     // Accessing sessionStorage itself may be unavailable.
   }
   if (saved) {
+    transferring=true;
     const locale = document.documentElement.lang;
     try {
       localStorage.setItem("veyrost-language", locale === "tg" ? "tj" : locale);
     } catch {
       // The brief can still transfer if the preference cannot be saved.
     }
-    location.assign(manualOrder.href);
+    try{location.assign(manualOrder.href)}catch{transferring=false;manualOrder.hidden=false;notice.textContent=notice.dataset.unavailable;}
   } else {
     manualOrder.hidden = false;
     notice.textContent = notice.dataset.unavailable;
@@ -171,6 +176,8 @@ for (const link of document.querySelectorAll(".languages a[hreflang]")) {
   });
 }
 
+window.addEventListener("pagehide",()=>revision.invalidate());
+window.addEventListener("pageshow",()=>{transferring=false});
 updatePreview();
 // Reserve the complete form layout before initialization; enable only after handlers are installed.
 for (const control of form.querySelectorAll("[data-brief-pending]")) control.disabled = false;
