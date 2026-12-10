@@ -135,3 +135,7 @@ No status upgrades to broad VERIFIED or RELEASED. The 68 original ID counts rema
 
 ## Cycle 012 — integrated safe-release checkpoint
 Unified core #134, cloud #141, MCP #107, Marketplace #142, credential #143 on current main. Browser/server credential preflight synchronized. Combined CI pending; no criteria count promotion, production acceptance, live provider or schema changes. All original 68 criteria retained.
+
+
+## Cycle 014 — repository portability and review overlay
+Draft [#148](https://github.com/Khayom1/Veyrost/pull/148), stacked on #145; no deployment. S-002/S-004/S-010: full branch/tag snapshot graph Git fast-import (11 focused checks and real Git round trip). S-013/S-014: owner-pinned three-way metadata review with computed base and conflict flags (15 checks). S-017: selective ancestor-file recovery via existing atomic protected append (9 checks). Source heads 234983c, 131c213, d8a93df respectively; full CI/UI/provider acceptance pending. Remote Git wire protocol, multi-user review and merge, real provider and release are still outstanding. Canonical 68 counts unchanged: VERIFIED 27, PARTIAL 20, UNKNOWN 17, MISSING 4. No broad parity or production claim.
