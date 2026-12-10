@@ -28,7 +28,7 @@ export function createCloudRepositoryHttp({enabled=false,store,verifyOwnerSessio
    if(await rateLimit.consume({bucket:'cloud-repository-owner',identity:identity.ownerId})!==true)return failure(429,'RATE_LIMITED',{'Retry-After':'60'});
    let action;try{action=await readBody(req)}catch{return failure(400,'INVALID_ARGUMENTS')}
    if(!validCloudAction(action))return failure(400,'INVALID_ARGUMENTS');
-   if(!['list','get','snapshot'].includes(action.action)&&clock()-identity.mfaAt>300000)return failure(403,'FRESH_MFA_REQUIRED');
+   if(!['list','get','snapshot','compare'].includes(action.action)&&clock()-identity.mfaAt>300000)return failure(403,'FRESH_MFA_REQUIRED');
    const out=await store.execute(identity,action);
    if(out?.ok===true)return json(200,out);
    const code=Object.hasOwn(statuses,out?.code)?out.code:'SERVICE_UNAVAILABLE';
