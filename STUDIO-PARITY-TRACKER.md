@@ -155,3 +155,7 @@ Existing scoped security criteria: bounded body deadline, exact byte-length vali
 
 ### Verification supplement — portability and admission
 Focused diagnostic 10/10 and selected fetched-source test callbacks 30/30 in synthetic V8 (16 omitted, no full local suite); Node stream parser 8/8 and baseline comparison 2/6 -> 6/6. Keep current scoped classifications unchanged. Review, actual provider/device acceptance, complete exact-head CI and safe release remain gates.
+
+
+### Candidate overlay — transaction authorization
+Freshness rechecks and pooled connection disposal plus immutable read pin validation; synthetic tests 1/11 -> 11/11. No status promotion, provider activation or release; full exact-head CI pending.
