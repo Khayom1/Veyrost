@@ -8,6 +8,7 @@ import { routes } from "../hosting/portal-routes.mjs";
 import { portalAssets } from "../hosting/portal-assets.mjs";
 import { auditSeo } from "./seo-integrity.mjs";
 import { auditSite } from "./site-integrity.mjs";
+import { auditArtifactBudget } from "./portal-resource-budget.mjs";
 
 export const PRIMARY_ORIGIN = "https://veyrost.com";
 const LEGACY_ORIGIN = "https://veyrost.is-a.dev";
@@ -70,6 +71,8 @@ export async function buildPortalRelease({ root, destination, commit }) {
     if (bytes > MAX_BYTES) throw new Error("Static portal release exceeds the byte limit");
     released.set(path, data);
   }
+  const budgetFindings=auditArtifactBudget({bytes,files:released.size});
+  if(budgetFindings.length)throw new Error("Portal resource budget exceeded: "+JSON.stringify(budgetFindings));
   await mkdir(out);
   for (const [path, data] of released) {
     const target = join(out, path);
