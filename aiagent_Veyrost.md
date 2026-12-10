@@ -1945,3 +1945,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Follow-up (2026-12-10 UTC): ChatGPT custom MCP registration compatibility, authentication challenge and atomic multi-file proposal validation. Same branch; no live route or private data exposure. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
 
 - Follow-up implementation `a22b0ceff98f1999d5309309721053298a8cc59b`: MCP mixed-auth discovery, tool-level OAuth challenges, six tools and atomic multi-file proposal preview. 29 synthetic core/mock HTTP assertions passed; actual Node CI, issuer/broker, live consent and deployment remain unverified. Main inspected: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Follow-up (2026-12-10 UTC): scoped OAuth grant broker and live access checks using a verified issuer and independent consent/session store contract; negative tests. No deployment, production bindings, broad database access or secret configuration. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
