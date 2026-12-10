@@ -1,6 +1,6 @@
 import {credentialFindings} from './credential-preflight.mjs';
 import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory} from './cloud-repository-reads.mjs';
-import {cloudGitExport} from './cloud-repository-git-export.mjs';
+import {cloudGitExport,cloudGitRepositoryExport} from './cloud-repository-git-export.mjs';
 
 // Candidate only. No runtime role, pool, routes or provider session verifier is configured here.
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
@@ -10,7 +10,7 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
 const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
 const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git']);
+const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository']);
 export const readCloudAction=action=>reads.has(action);
 const fail=code=>({ok:false,code});
 export function validCloudWorkspace(w){
@@ -28,6 +28,7 @@ export function validCloudAction(a){
  switch(a.action){
   case 'list':return exact(a,['action']);
   case 'get':return exact(a,['action','repositoryId'])&&id();
+  case 'export_repository':return exact(a,['action','repositoryId','expectedRevision'])&&version();
   case 'snapshot':return exact(a,['action','repositoryId','commitId'])&&id()&&uuid(a.commitId);
   case 'compare':return exact(a,['action','repositoryId','baseCommit','headCommit'])&&id()&&uuid(a.baseCommit)&&uuid(a.headCommit)&&a.baseCommit!==a.headCommit;
   case 'tree':
@@ -119,6 +120,18 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const data=a.action==='tree'?{nodes:cloudTree(row.workspace)}:a.action==='search'?cloudSearch(row.workspace,a.query):cloudFile(row.workspace,a.path,a.startLine,a.endLine);
      if(data===null){await q('rollback');begun=false;return fail('NOT_FOUND')}
      out={repositoryId:r,commitId:a.commitId,...data};break
+    }
+    case 'export_repository':{
+     const root=(await q('select repository_id,revision from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];
+     if(!root||root.repository_id!==r){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(numberRevision(root.revision)!==a.expectedRevision){await q('rollback');begun=false;return fail('REVISION_CONFLICT')}
+     const {rows}=await q('select commit_id,parent_id,workspace,message from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
+     const refs=(await q('select name,head from studio_repo_private.refs where owner_id=$1 and repository_id=$2 limit 17',[owner,r])).rows;
+     const tags=(await q('select name,commit_id from studio_repo_private.tags where owner_id=$1 and repository_id=$2 limit 65',[owner,r])).rows;
+     if(rows.some(x=>!validCloudWorkspace(x.workspace)||!text(x.message,120))||refs.some(x=>!ref(x.name))||tags.some(x=>!ref(x.name))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const exported=cloudGitRepositoryExport(rows,refs,tags);
+     if(exported===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     out={repositoryId:r,revision:a.expectedRevision,...exported};break
     }
     case 'export_git':{
      const {rows}=await q(`with recursive chain as (

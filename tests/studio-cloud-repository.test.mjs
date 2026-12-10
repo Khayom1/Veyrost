@@ -6,7 +6,7 @@ const now=1800000000000,ownerId='11111111-1111-4111-8111-111111111111',sessionId
 const identity={ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+600000,mfaAt:now-1000};
 const workspace={name:'Fixture',files:[{path:'a.txt',source:'hello'}],active:'a.txt'};
 const login='studio_repo_runtime_fixture',role={active_role:'studio_repo_runtime',login,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,rolinherit:false,owner_member:false};
-function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[],exportRows=[]}={}){
+function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[],exportRows=[],graphRows=[],graphRefs=[],graphTags=[],graphRevision=2}={}){
  const calls=[],releases=[];let checked=0;
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
@@ -14,6 +14,10 @@ function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[
   if(sql.includes('create_tag(')||sql.includes('rename_repository('))return {rows:[{revision:'2'}]};
   if(sql.includes('fork_snapshot(')||sql.includes('restore_snapshot('))return {rows:[{repository_id:repositoryId,head,revision:'2'}]};
   if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
+  if(sql.includes('select repository_id,revision from'))return {rows:graphRevision===null?[]:[{repository_id:repositoryId,revision:String(graphRevision)}]};
+  if(sql.includes('select commit_id,parent_id,workspace,message from studio_repo_private.commits'))return {rows:graphRows};
+  if(sql.includes('select name,head from studio_repo_private.refs'))return {rows:graphRefs};
+  if(sql.includes('select name,commit_id from studio_repo_private.tags'))return {rows:graphTags};
   if(sql.includes('select commit_id,parent_id,workspace,message from chain'))return {rows:exportRows};
   if(sql.includes('with recursive chain'))return {rows:historyRows};
   if(sql.includes('select commit_id,workspace'))return {rows:comparisonRows};
@@ -203,4 +207,18 @@ test('fork and recovery refuse missing or unsafe source before mutation',async()
   const unsafe=fixture({source:{...workspace,active:'missing'}});assert.deepEqual(await unsafe.store.execute(identity,a),{ok:false,code:'SOURCE_UNAVAILABLE'});
   for(const f of [missing,unsafe]){assert.equal(f.calls.some(x=>x.sql.includes('fork_snapshot(')||x.sql.includes('restore_snapshot(')),false);assert.equal(f.calls.at(-1).sql,'rollback')}
  }
+});
+
+test('repository export is revision-pinned, owner-scoped and read-only',async()=>{
+ const action={action:'export_repository',repositoryId,expectedRevision:2};
+ const options={graphRows:[{commit_id:head,parent_id:null,message:'Initial',workspace},{commit_id:second,parent_id:head,message:'Second',workspace:after}],graphRefs:[{name:'main',head:second}],graphTags:[{name:'v1',commit_id:head}]};
+ assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);assert.equal(validCloudAction({...action,expectedRevision:0}),false);
+ const f=fixture(options),r=await f.store.execute({...identity,mfaAt:now-300001},action);assert.equal(r.ok,true);assert.equal(r.snapshotCount,2);assert.equal(r.tagCount,1);assert.equal(r.revision,2);
+ for(const call of f.calls.filter(x=>x.sql.includes('from studio_repo_private.'))){assert.deepEqual(call.args,[ownerId,repositoryId]);assert.match(call.sql,/owner_id=\$1 and repository_id=\$2/)}
+ assert.equal(f.calls.at(-1).sql,'commit');
+ const stale=fixture({...options,graphRevision:3});assert.deepEqual(await stale.store.execute(identity,action),{ok:false,code:'REVISION_CONFLICT'});assert.equal(stale.calls.some(x=>x.sql.includes('from studio_repo_private.commits')),false);
+ const missing=fixture({...options,graphRevision:null});assert.deepEqual(await missing.store.execute(identity,action),{ok:false,code:'NOT_FOUND'});
+ const broken=fixture({...options,graphRows:options.graphRows.slice(1)});assert.deepEqual(await broken.store.execute(identity,action),{ok:false,code:'SOURCE_UNAVAILABLE'});
+ const revoked=fixture({...options,live:false});assert.deepEqual(await revoked.store.execute(identity,action),{ok:false,code:'ACCESS_DENIED'});
+ const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,200);
 });
