@@ -58,7 +58,7 @@ revoke all on studio_repo_private.owner_budget from public,anon,authenticated,st
 -- Atomic reservations serialize cross-tenant writes without revealing other owners.
 -- A failed later write rolls back both counters with the source transaction.
 create function studio_repo_private.reserve_budget(o uuid,b bigint,new_repo boolean) returns void
-language plpgsql security invoker set search_path='' as $
+language plpgsql security invoker set search_path='' as $$
 declare n integer;
 begin
  if o is null or o is distinct from studio_repo_private.bound_owner() or b is null or b not between 1 and 450000 or new_repo is null then raise exception 'repository capacity unavailable' using errcode='54000'; end if;
@@ -70,7 +70,7 @@ begin
  on conflict(owner_id) do update set source_bytes=q.source_bytes+excluded.source_bytes,repositories=q.repositories+excluded.repositories
  where q.source_bytes<=10485760-excluded.source_bytes and q.repositories<=10-excluded.repositories;
  if not found then raise exception 'repository capacity unavailable' using errcode='54000'; end if;
-end $;
+end $$;
 create table studio_repo_private.repositories(
  owner_id uuid not null references auth.users(id) on delete cascade,
  repository_id uuid not null default gen_random_uuid(),
