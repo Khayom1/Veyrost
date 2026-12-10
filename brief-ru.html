@@ -28,17 +28,18 @@
 <meta name="twitter:image:alt" content="Эмблема VEYROST">
 </head>
 <body>
+<a class="vr-skip-link" href="#main-content">Перейти к основному содержанию</a>
 <header class="top"><div class="top-inner">
   <a class="brand" href="/" aria-label="VEYROST · Главная"><img src="/assets/veyrost-emblem.svg" alt="" width="31" height="31">VEYROST</a>
   <nav class="languages" aria-label="Язык"><a href="/brief" hreflang="en" lang="en">English</a> <a href="/brief-ru" hreflang="ru" lang="ru" aria-current="page">Русский</a> <a href="/brief-tg" hreflang="tg" lang="tg">Тоҷикӣ</a></nav>
 </div></header>
-<main class="page brief-page">
+<main id="main-content" class="page brief-page" tabindex="-1">
   <section class="hero" aria-labelledby="brief-heading">
     <h1 id="brief-heading">Подготовьте описание проекта</h1>
-    <p class="intro">Описание можно подготовить без аккаунта. Указывайте только сведения о проекте и не добавляйте пароли, платёжные данные или личные данные других людей.</p>
+    <p class="intro">Описание можно подготовить без аккаунта. Не добавляйте пароли, закрытые ключи, коды подтверждения, платёжные данные или личные данные других людей.</p>
     <a href="/help-ru">Помощь с проектом</a>
   </section>
-  <noscript><p>Включите JavaScript или воспользуйтесь готовыми шаблонами. <a href="/help-ru#templates">Помощь с проектом</a></p></noscript>
+  <noscript><p>Включите JavaScript или воспользуйтесь готовыми шаблонами. <a href="/help-ru#templates">Помощь с проектом</a> · <a href="/orders#order-form">Открыть форму заказа</a></p></noscript>
   <form id="brief-form" class="brief-grid" hidden novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Ваш проект</h2>
@@ -74,10 +75,12 @@
       <textarea id="brief-preview" rows="10" readonly aria-label="Текст описания проекта"></textarea>
       <div class="brief-actions">
         <button type="button" id="brief-copy">Скопировать описание</button>
+        <button type="button" id="brief-download">Скачать текстовую копию</button>
         <button type="submit" class="primary">Перенести описание в форму заказа</button>
       </div>
       <p>После перехода черновик можно перенести из этой вкладки в течение часа. После входа вы сами решаете, переносить ли его в форму.</p>
-      <p id="brief-status" role="status" data-complete="Добавьте несколько символов, чтобы описание было понятнее." data-copied="Описание скопировано вместе с названием проекта." data-manual="Выделите и скопируйте текст из предпросмотра." data-unavailable="Браузер не смог сохранить черновик. Скопируйте его, затем откройте форму заказа."></p>
+      <p class="brief-local-note">Скопируйте или скачайте текстовую копию перед уходом со страницы. Поля не сохраняются автоматически. Файл создаётся на вашем устройстве и не загружается на сервер.</p>
+      <p id="brief-status" role="status" data-empty="Введите название проекта или некоторые сведения перед копированием или скачиванием." data-download="Текстовый файл подготовлен. Проверьте загрузки." data-complete="Добавьте несколько символов, чтобы описание было понятнее." data-copied="Описание скопировано вместе с названием проекта и услугой." data-manual="Выделите и скопируйте текст из предпросмотра." data-unavailable="Браузер не смог сохранить черновик. Скопируйте его, затем откройте форму заказа."></p>
       <a id="brief-manual-order" href="/orders#order-form" hidden>Открыть форму заказа и вставить текст вручную</a>
     </section>
   </form>
