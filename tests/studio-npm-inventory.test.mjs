@@ -62,3 +62,10 @@ test('UI uses current workspace and epoch, explicit consent and credential prefl
  for(const term of ['npmInventoryState.epoch===authEpoch','npmInventoryState.version===editVersion','npmInventoryState.workspace===state','credentialFindings','confirm(tr("npmInventoryConfirm"))','out.textContent='])assert.ok(ui.includes(term),term);
  assert.equal(ui.includes('fetch('),false);
 });
+
+test('tilde and caret ranges remain ordinary declarations; HTTP credentials and weak hash metadata are both flagged',()=>{
+ const m={dependencies:{a:'~1.0.0',b:'^2.0.0'}},l={lockfileVersion:3,packages:{'':m,'node_modules/a':{version:'1.0.0',resolved:'http://fixture:private@example.invalid/a',integrity:'sha1-YQ=='}}};
+ const r=scan(fixture(m,l));
+ assert.equal(has(r,'nonstandard-declaration'),false);
+ for(const code of ['insecure-http-source','resolved-url-credentials','weak-integrity-metadata'])assert.ok(has(r,code),code);
+});
