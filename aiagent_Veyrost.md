@@ -2131,3 +2131,7 @@ Owner rule: target six fully accepted original missing/partial criteria per exec
 - Status: in progress; local synthetic reproduction and correction completed, remote source reconciliation pending.
 
 - Handoff: completed focused implementation and synthetic regression; baseline 4/8, corrected 8/8 PASS; source/test blobs `57b2a914a1a0a71469d1bfd708996e3bdefd5f24` and `2ce0aa150af6296b790d24d6efe853bdf06aeb3f`. Source `bf7ff8e1d2068df32809cb160f29221e53e11790`, tests `cb38211f297f6c92048d674f9cfd940b27e8e421`. PROJECT-STATUS updated. Full CI and independent review pending; no deployment. Base #145 exact-head PASS is not candidate final-head CI.
+
+
+### ChatGPT — Studio portable repository integrity (2026-12-10 UTC)
+- Status: in progress; isolated successor of #148 exact head `3847c4564fb9281637408850815a2c56d8f164e0`, main observed `ea1f51600b92a4ac382c33927500ce9f379a99a6`. Owns cloud path portability helper, Git export, ZIP and merge preview, pinned read-only diagnostic and focused tests. No live routing, schema, data, billing, credentials, merge or deploy. Preserve overlapping candidates; do not merge independently.
