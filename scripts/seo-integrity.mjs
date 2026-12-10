@@ -2,20 +2,10 @@ import { readFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { routes, storagePaths } from "../hosting/portal-routes.mjs";
+import { routes, storagePaths, localeGroups } from "../hosting/portal-routes.mjs";
 
 const DEFAULT_BASE_URL = "https://veyrost.com";
-const REQUIRED_LOCALE_GROUPS = [
-  { en: "/help.html", ru: "/help-ru.html", tg: "/help-tg.html" },
-  { en: "/services.html", ru: "/services-ru.html", tg: "/services-tg.html" },
-  { en: "/request-help.html", ru: "/request-help-ru.html", tg: "/request-help-tg.html" },
-  { en: "/person.html", ru: "/person-ru.html", tg: "/person-tg.html" },
-  { en: "/research.html", ru: "/research-ru.html", tg: "/research-tg.html" },
-  { en: "/posts/counterfactual-adversarial-self-critique-prompt-en.html", ru: "/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html", tg: "/posts/counterfactual-adversarial-self-critique-prompt-tg.html" },
-  { en: "/posts/three-phase-verification-prompt-en.html", ru: "/posts/trehfaznaya-verifikaciya-prompt-ru.html", tg: "/posts/three-phase-verification-prompt-tg.html" },
-  { en: "/posts/chain-of-contradiction-prompt-technique-en.html", ru: "/posts/cepochka-protivorechiy-prompt-tehnika-ru.html", tg: "/posts/chain-of-contradiction-prompt-technique-tg.html" },
-  { en: "/posts/devils-advocate-prompt-ai-self-critique-en.html", ru: "/posts/prompt-advokat-dyavola-samokritika-ii-ru.html", tg: "/posts/devils-advocate-prompt-ai-self-critique-tg.html" }
-];
+const REQUIRED_LOCALE_GROUPS = localeGroups;
 
 function parseAttributes(tag) {
   const attributes = new Map();
