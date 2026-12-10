@@ -30,3 +30,22 @@ test("search results preserve safe Studio and localized service routes",()=>{
   assert.equal(searchDestination(first("услгуи"),"ru",base),"https://veyrost.com/services-ru");
   assert.equal(searchDestination("https://example.com/","en",base),null);
 });
+
+
+test("multilingual privacy requests reach the policy explaining export and deletion limitations",()=>{
+  for (const q of ["delete account","download personal data","retention consent","удалить аккаунт","экспорт данных","хранение данных","ҳазфи ҳисоб","содироти маълумот","нигоҳдории маълумот"]) {
+    assert.equal(first(q),"/privacy",q);
+  }
+});
+test("multilingual customer navigation resolves real first-party destinations",()=>{
+  const cases=[["submit brief","/brief"],["оформить заказ","/brief"],["дархости нав","/brief"],["track order","orders.html"],["статус заказа","orders.html"],["ҳолати фармоиш","orders.html"],["reset password","account.html"],["сброс пароля","account.html"],["барқарор парол","account.html"],["write code","https://studio.veyrost.com/"],["писать код","https://studio.veyrost.com/"],["навиштани код","https://studio.veyrost.com/"]];
+  for(const [q,path] of cases)assert.equal(first(q),path,q);
+});
+test("all index paths resolve only to the portal or exact Studio origin",()=>{
+  const base=new URL("https://veyrost.com/");
+  for(const r of records)for(const lang of ["en","ru","tg"]){
+    const url=searchDestination(r.path,lang,base);
+    assert.ok(url,r.path);
+    assert.ok(["https://veyrost.com","https://studio.veyrost.com"].includes(new URL(url).origin),url);
+  }
+});
