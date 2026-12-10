@@ -35,7 +35,7 @@ main>section:not(.hero){margin-top:1.6rem}
 .guide p{margin:.45rem 0 .6rem}
 .guide a{display:inline-block;padding:.28rem 0}
 summary{font-weight:700;cursor:pointer;padding:.3rem 0}
-#help-results:empty,#copy-status:empty{display:none}
+#help-results:empty,#copy-status:empty{margin:0;min-height:0}
 footer.page{margin-top:2rem;padding:1rem 0 2rem;border-top:1px solid var(--stroke)}
 
 /* Keyboard-only bypass of repeated navigation (WCAG 2.4.1). */
@@ -58,3 +58,13 @@ footer.page{margin-top:2rem;padding:1rem 0 2rem;border-top:1px solid var(--strok
   outline-offset: 2px;
   box-shadow: 0 0 0 6px #ffffff;
 }
+
+/* Keep the live status in the accessibility tree and protect narrow/zoomed layouts. */
+.search-line input{min-width:0;max-width:100%;min-height:44px}
+#help-results,#copy-status{overflow-wrap:anywhere}
+.topics a{overflow-wrap:anywhere;min-width:0;line-height:1.4}
+.guide a{overflow-wrap:anywhere;min-height:44px;padding:.55rem 0}
+@media(forced-colors:active){:focus-visible{outline:3px solid Highlight}.topics a,.guide,input,button,textarea{border:1px solid ButtonText}}
+
+/* Disabled before local search initializes; keep the same dimensions. */
+button:disabled,input:disabled{cursor:default;opacity:.72}

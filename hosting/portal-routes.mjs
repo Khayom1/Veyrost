@@ -50,6 +50,9 @@ export const pageFiles = [
   "services-ru.html",
   "services-tg.html",
   "services.html",
+  "status-ru.html",
+  "status-tg.html",
+  "status.html",
   "studio.html",
 ];
 
