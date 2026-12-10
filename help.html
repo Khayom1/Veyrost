@@ -26,6 +26,7 @@
 <meta property="og:image:alt" content="VEYROST emblem">
 <meta name="twitter:image:alt" content="VEYROST emblem">
 <script type="module" src="/assets/portal-display.mjs"></script>
+<script type="module" src="/assets/portal-feedback.mjs"></script>
 </head>
 <body>
 <a class="vr-skip-link" href="#main-content">Skip to main content</a>
@@ -80,6 +81,12 @@ What I expected and what happened: …
 Device, browser and approximate time: …
 Error text (no passwords, codes or sensitive data): …</textarea><button type="button" data-copy="format-3" hidden>Copy</button></details></div><p id="copy-status" role="status" data-done="Copied." data-manual="Select the text and copy it manually."></p></section>
 <section class="guide fallback"><h2>Still need help?</h2><p>If you cannot access your account or order and the guides did not solve it, use the contact page. Never send a password or verification code.</p><a href="/contact">Contact options ↗</a></section>
+<section id="feedback" class="feedback-draft" data-feedback-draft aria-labelledby="feedback-heading"><h2 id="feedback-heading">Prepare feedback</h2><p>Write a feedback draft here, then copy it and choose a support channel. Nothing is automatically sent or saved.</p><p id="feedback-privacy">Do not include passwords, verification codes or personal data.</p>
+<label for="feedback-topic">Topic</label><select id="feedback-topic" data-feedback-topic disabled><option value="bug">Technical issue</option><option value="idea">Feature suggestion</option><option value="clarity">Unclear guidance</option><option value="accessibility">Accessibility</option><option value="other">Other</option></select>
+<label for="feedback-title">Summary</label><input id="feedback-title" data-feedback-title type="text" maxlength="100" aria-describedby="feedback-privacy" autocomplete="off" spellcheck="false" disabled>
+<label for="feedback-details">Details</label><textarea id="feedback-details" data-feedback-details maxlength="1000" rows="5" aria-describedby="feedback-privacy" autocomplete="off" spellcheck="false" disabled></textarea>
+<div class="feedback-actions"><button data-feedback-prepare type="button" disabled>Prepare draft</button><button data-feedback-copy type="button" disabled>Copy draft</button><button data-feedback-clear type="button" disabled>Clear</button></div>
+<label for="feedback-output">Draft text</label><textarea id="feedback-output" data-feedback-output rows="5" readonly spellcheck="false"></textarea><p data-feedback-state role="status" aria-live="polite" aria-atomic="true"></p><a href="/contact">Open contact options</a></section>
 <section data-public-display aria-label="Display preferences"><label>Theme<select data-display-theme disabled><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label><label>Text size<select data-display-size disabled><option value="normal">Standard</option><option value="large">Large</option></select></label><button type="button" data-display-reset disabled>Reset display</button><p data-display-state role="status" aria-live="polite" aria-atomic="true"></p></section>
 </main>
 <footer class="page">VEYROST · <a href="/">Home</a> · <a href="/status">Service reachability</a></footer>
