@@ -24,3 +24,19 @@ A disposable two-owner concurrent final-slot test also verifies that the shared 
 
 ## Cycle 009 — read-only commit comparison
 Candidate adds an exact `compare` action with repositoryId, baseCommit and headCommit UUIDs. Both snapshots must belong to the transaction-bound owner and same repository; missing and unrelated IDs share NOT_FOUND. A bounded deterministic file inventory reports added, deleted, modified and unchanged paths with UTF-8 byte counts plus workspace name/active-file change flags, never file bodies. No new database mutation, schema, quota, provider, or network permissions. Reads require the existing verified AAL2 session and admission limits; fresh MFA is still mandatory for writes. This is metadata comparison, not line diff, merge, rename detection or a deployed UI. Five regression tests added; exact-head CI and real PostgreSQL/staging/API and UI acceptance remain required. Do not merge or deploy without review and owner approval. Parent PR #138 must be reviewed first; avoid merging overlapping candidates independently.
+
+## Cycle 010 — owner-scoped read suite and Git export
+The read-only operations share the same admission classification in HTTP and storage. Each selects an explicit immutable commit or pair of commits, scoped to the verified owner and repository. The route remains disabled and is not installed in production. No browser-visible private content outside an authenticated owner response; no new database mutation or role grant.
+
+| Action | Additional arguments | Response |
+|---|---|---|
+| tree | commitId | sorted directory/file entries, UTF-8 sizes |
+| file | commitId, path, startLine, endLine | up to 200 exact numbered lines, total line count, out-of-range flag |
+| search | commitId, query | case-sensitive literal match positions (UTF-16 columns), max 100 results and explicit truncation |
+| compare_file | baseCommit, headCommit, path | exact numbered line operations; explicit incomplete result beyond 240 lines per side |
+| file_history | commitId, path | added/modified/deleted metadata from complete single-parent ancestry, no source bodies |
+| export_git | commitId | single-chain Git fast-import stream, synthetic identity/fixed timestamp, original messages and text files |
+
+All actions also require repositoryId. Read responses do not alter revision, refs or audit. Missing cross-repository/owner pins are NOT_FOUND; incomplete or unsafe stored source fails closed. Export is explicit, authenticated and rate limited, with existing AAL2 requirements; does not run Git or any user code on the server. The original snapshot UUIDs and stored SHA-256 are not native Git IDs. The output imports into a new local Git repository; not remote clone/push/pull, a multi-ref export or signed commit history. Existing pilot source quotas remain intact. 
+
+Evidence: 25/25 exact fetched JavaScript source cases passed in isolated V8 using synthetic test/assert and Web API shims, including inherited compare tests and new store/HTTP paths. Export module blob `41622bcabd1388077065ed46eb717473017b1c58` matched local tested bytes; Node 22.16.0 + Git 2.47.3 real fast-import round trip, history, Unicode, deletion, empty file and strict fsck passed. Added actual disposable PostgreSQL pinned-pair/recursive-history tenant boundary fixture to CI; real PostgreSQL run pending. Full suite, authenticated staging, UI and release acceptance remain required. No production or billing change.
