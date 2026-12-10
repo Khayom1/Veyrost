@@ -23,5 +23,16 @@ try{
    }
   }
  }
+ // Exercise real legacy selector contracts with CSS fixtures, not production claims.
+ for(const family of ["services","request"]){
+  const page=await browser.newPage({viewport:{width:320,height:900}});
+  try{
+   await page.setContent('<html data-platform-theme="light"><body data-vr-ui="'+family+'"><main><a class="wordmark" href="#">VEYROST</a><div class="request-help-steps"><li><p>Step</p></li></div><div class="request-help-status-row"><span>Status</span><strong>Ready</strong></div><div class="request-help-language-switch"><a aria-current="page" href="#">TG</a></div></main></body></html>');
+   await page.addStyleTag({content:css});
+   const d=await page.evaluate(()=>({root:getComputedStyle(document.documentElement).backgroundColor,body:getComputedStyle(document.body).color,step:getComputedStyle(document.querySelector("li")).backgroundColor,status:getComputedStyle(document.querySelector("strong")).color,target:document.querySelector("[aria-current]").getBoundingClientRect().height}));
+   assert.equal(d.root,"rgb(243, 245, 250)");assert.equal(d.body,"rgb(23, 40, 59)");checks+=2;
+   if(family==="request"){assert.equal(d.step,"rgb(255, 255, 255)");assert.equal(d.status,"rgb(23, 40, 59)");checks+=2;}
+  }finally{await page.close();}
+ }
  console.log("Design system synthetic browser assertions PASS:",checks);
 }finally{await browser.close();}

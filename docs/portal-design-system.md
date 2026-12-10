@@ -19,3 +19,10 @@ Run node --test tests/portal-design-system.test.mjs and node scripts/portal-desi
 Open PR #116 and portal successor #149 overlap with shared styling; reconcile rather than discard their fixes. Do not merge/deploy before exact-head CI, review, release artifact validation, staging and production evidence. Account, Help Center and Studio have separate style contracts and are not migrated by this change. Do not change production, auth, DNS or main directly. Revert this commit if regression occurs.
 
 References: https://m3.material.io/ ; https://www.w3.org/TR/WCAG22/ ; https://www.designtokens.org/tr/2025.10/format/ (future interchange, no claim of format compliance).
+
+## Interchange and governance
+Use `node scripts/export-portal-design-tokens.mjs > /tmp/veyrost-colors.tokens.json` for design-tool interchange. It exports only the 32 semantic colors as DTCG-style sRGB tokens, derived from the actual CSS, and fails on missing/duplicate roles. It is not a full design-tool library or a claim of complete DTCG compliance. CSS remains canonical until a repository-wide token migration is reviewed.
+
+Component lifecycle: proposed → reviewed → candidate → released → deprecated. Each new component requires semantic HTML, keyboard behavior, visible focus, light/dark and forced-colors checks, three-language text, empty/error/loading states as applicable, and release artifact evidence. Existing selectors must remain compatible; breaking changes require migration instructions. Product-specific behavior belongs in the owning feature, not token CSS.
+
+Known scope limits: existing gradients and image overlays need per-element contrast checks; account, help, and Studio have independent layers; typography and spacing are not yet exported. Do not publish invented component completeness percentages.

@@ -267,3 +267,49 @@ body[data-vr-ui] :is(.card,.feature-panel,.panel,.aside,.ordercard,.request-help
   body[data-vr-ui] :is(.button,.btn,.filter-select,.search-box input,[data-vds-feedback]){border:1px solid ButtonText;}
   body[data-vr-ui] :is(.hero-title .gradient){color:CanvasText;background:none;}
 }
+
+
+/* Page-family adapters: the legacy service/request styles used fixed dark colors.
+   Preserve their layout while allowing the semantic palette to drive readability. */
+html[data-platform-theme=light]:has(body[data-vr-ui]:not([data-vr-ui=article])){
+  background:#f3f5fa;
+  color-scheme:light;
+}
+html[data-platform-theme=light] body[data-vr-ui=services]{
+  --ink:var(--vds-text);
+  --muted:var(--vds-muted);
+  --accent:var(--vds-accent);
+  --line:var(--vds-border);
+}
+html[data-platform-theme=light] body[data-vr-ui=services] :is(.wordmark,nav [aria-current]){color:var(--vds-text);}
+html[data-platform-theme=light] body[data-vr-ui=services] a:not(.primary):hover{color:var(--vds-accent);text-decoration:underline;}
+html[data-platform-theme=light] body[data-vr-ui=services] .primary:hover{background:var(--vds-primary);color:var(--vds-on-primary);text-decoration:underline;}
+html[data-platform-theme=light] body[data-vr-ui=request]{
+  --cyan:var(--vds-accent);
+  --muted:var(--vds-muted);
+  --line:var(--vds-border);
+}
+html[data-platform-theme=light] body[data-vr-ui=request] :is(.request-help-steps li,.request-help-boundaries){
+  background:var(--vds-surface);
+  border-color:var(--vds-border);
+  color:var(--vds-text);
+}
+html[data-platform-theme=light] body[data-vr-ui=request] :is(.request-help-status-row span,.request-help-steps p,.request-help-nav a,.request-help-language-switch a){
+  color:var(--vds-muted);
+}
+html[data-platform-theme=light] body[data-vr-ui=request] :is(.request-help-status-row strong,.request-help-nav a:hover){
+  color:var(--vds-text);
+}
+html[data-platform-theme=light] body[data-vr-ui=request] .request-help-language-switch a[aria-current=page]{
+  background:var(--vds-primary);
+  color:var(--vds-on-primary);
+}
+body[data-vr-ui=request] :is(.request-help-nav a,.request-help-language-switch a){
+  min-block-size:var(--vds-target);
+}
+body[data-vr-ui=request] .request-help-language-switch a{min-inline-size:var(--vds-target);}
+body[data-vr-ui=request] .request-help-status-row strong{overflow-wrap:anywhere;}
+@media(forced-colors:active){
+  body[data-vr-ui=request] .request-help-language-switch a[aria-current=page],
+  body[data-vr-ui=services] nav [aria-current]{border:2px solid Highlight;}
+}
