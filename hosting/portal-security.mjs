@@ -48,3 +48,7 @@ export const localBriefPolicy = [
   "worker-src 'none'",
   "frame-src 'none'"
 ].join("; ");
+
+// Help is a public static guide. Local search and template copy need no API or form submission.
+export const localHelpDocument = /^\/help(?:-ru|-tg)?(?:\.html)?\/?$/i;
+export const localHelpPolicy = localBriefPolicy;
