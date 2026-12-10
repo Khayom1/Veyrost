@@ -61,7 +61,7 @@ export async function createOAuthCore({issuer,clients,publicJwk,signingKey,store
     if(!await tx.bindAuthorizationRequest(requestId,live))return fail("access_denied");
     const projects=await tx.listOwnerProjects(live.ownerId);
     if(!Array.isArray(projects)||projects.length>10||projects.some(p=>!uuid(p.projectId)||typeof p.name!=="string"||p.name.length>60||!Number.isSafeInteger(p.revision)||p.revision<1))return fail("temporarily_unavailable");
-    return {ok:true,clientId:request.params.client_id,scopes:scopes(request.params.scope),resource:MCP_RESOURCE,expiresAt:request.expiresAt,projects};
+    return {ok:true,clientId:request.params.client_id,redirectUri:request.params.redirect_uri,scopes:scopes(request.params.scope),resource:MCP_RESOURCE,expiresAt:request.expiresAt,projects};
    })
   }catch{return fail("temporarily_unavailable")}
  }
