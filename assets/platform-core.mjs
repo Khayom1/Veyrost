@@ -143,9 +143,9 @@ export function publishedRouteMatch(records,input){
  const raw=String(input??"").trim();
  if(!/^(?:\/|https?:\/\/)/i.test(raw))return null;
  try{
-  if(raw.startsWith("//")||raw.includes("\\")||raw.length>160)return [];
+  if(raw.startsWith("//")||raw.includes("\\")||/[\x00-\x20%?#]/.test(raw)||/(?:^|\/)\.{1,2}(?:\/|$)/.test(raw)||raw.length>160)return [];
   const target=new URL(raw,"https://veyrost.com/");
-  if(target.username||target.password||target.search||target.hash||!["https:","http:"].includes(target.protocol))return [];
+  if(target.username||target.password||target.port||target.search||target.hash||target.protocol!=="https:")return [];
   const origin=target.origin==="https://studio.veyrost.com"?target.origin:target.hostname==="veyrost.com"||target.hostname==="www.veyrost.com"?"https://veyrost.com":null;
   if(!origin)return [];
   const route=target.pathname.replace(/\/index\.html$/i,"/").replace(/\.html$/i,"").replace(/^\/project-/,"/projects/");
