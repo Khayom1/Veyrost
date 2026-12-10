@@ -2135,3 +2135,5 @@ Owner rule: target six fully accepted original missing/partial criteria per exec
 
 ### ChatGPT — Studio portable repository integrity (2026-12-10 UTC)
 - Status: in progress; isolated successor of #148 exact head `3847c4564fb9281637408850815a2c56d8f164e0`, main observed `ea1f51600b92a4ac382c33927500ce9f379a99a6`. Owns cloud path portability helper, Git export, ZIP and merge preview, pinned read-only diagnostic and focused tests. No live routing, schema, data, billing, credentials, merge or deploy. Preserve overlapping candidates; do not merge independently.
+
+- Additional isolated scope: cloud repository HTTP JSON stream admission, new bounded parser and focused Node tests. Source/test path-integrity commit `10917e2f4734d2069e38e519237065bb1ba3bd97`; main rechecked `ea1f51600b92a4ac382c33927500ce9f379a99a6`. Existing owner admission and disabled route retained. No production activation. Status: in progress.
