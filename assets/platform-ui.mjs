@@ -11,7 +11,7 @@ apply();mq.addEventListener("change",apply);
 const el=(tag,t)=>{const e=document.createElement(tag);if(t)e.textContent=t;return e};
 const button=el("button","⌕");button.type="button";button.className="vp-trigger";button.setAttribute("aria-keyshortcuts","Control+K Meta+K");document.body.append(button);
 const dialog=el("dialog");dialog.className="vp-dialog";dialog.setAttribute("aria-labelledby","vp-title");
-const title=el("h2");title.id="vp-title";const close=el("button"),q=el("input"),theme=el("select"),size=el("select"),reset=el("button"),results=el("div");close.type=reset.type="button";q.type="search";q.autocomplete="off";results.className="vp-results";results.setAttribute("aria-live","polite");dialog.append(title,close,q,theme,size,reset,results);document.body.append(dialog);
+const title=el("h2");title.id="vp-title";const close=el("button"),q=el("input"),theme=el("select"),size=el("select"),reset=el("button"),results=el("div");close.type=reset.type="button";q.type="search";q.autocomplete="off";q.maxLength=160;results.className="vp-results";results.setAttribute("aria-live","polite");dialog.append(title,close,q,theme,size,reset,results);document.body.append(dialog);
 function option(v,t){const o=el("option",t);o.value=v;return o}
 function localize(){const c=l();button.setAttribute("aria-label",c[0]);title.textContent=c[1];close.textContent=c[2];q.placeholder=c[0];q.setAttribute("aria-label",c[0]);theme.setAttribute("aria-label",c[4]);theme.replaceChildren(...["light","dark","system"].map((v,i)=>option(v,c[5+i])));theme.value=preference;size.setAttribute("aria-label",c[8]);size.replaceChildren(option("normal","A"),option("large","A+"));size.value=read("text","normal");reset.textContent=c[9];}
 function render(){
@@ -46,17 +46,18 @@ results.addEventListener("keydown",e=>{
 // Home search uses the same ranked, local-only public index as the global dialog.
 const homeQuery=document.querySelector("#vp-home-query"),homeResults=document.querySelector("#vp-home-results"),homeStatus=document.querySelector("#vp-home-status");
 if(homeQuery&&homeResults&&homeStatus){
- const homeCopy={en:{placeholder:"Search VEYROST",count:n=>n+" results",none:"No matching results"},ru:{placeholder:"Поиск по VEYROST",count:n=>"Результатов: "+n,none:"Ничего не найдено"},tg:{placeholder:"Ҷустуҷӯ дар VEYROST",count:n=>"Натиҷаҳо: "+n,none:"Натиҷае ёфт нашуд"}};
+ const homeCopy={en:{label:"Search VEYROST",privacy:"Search within VEYROST only. Queries stay in your browser.",placeholder:"Search VEYROST",count:n=>n+" results",none:"No matching results"},ru:{label:"Поиск по VEYROST",privacy:"Поиск только по VEYROST. Запросы остаются в вашем браузере.",placeholder:"Поиск по VEYROST",count:n=>"Результатов: "+n,none:"Ничего не найдено"},tg:{label:"Ҷустуҷӯ дар VEYROST",privacy:"Ҷустуҷӯ танҳо дар VEYROST. Дархостҳо дар браузери шумо мемонанд.",placeholder:"Ҷустуҷӯ дар VEYROST",count:n=>"Натиҷаҳо: "+n,none:"Натиҷае ёфт нашуд"}};
  const hc=()=>homeCopy[root.lang==="tj"?"tg":root.lang]||homeCopy.en;
  const renderHome=()=>{
   const c=hc(),value=homeQuery.value.trim().slice(0,160);homeQuery.placeholder=c.placeholder;
+  const label=document.querySelector("#vp-search-label"),privacy=document.querySelector("#vp-search-privacy");if(label)label.textContent=c.label;if(privacy)privacy.textContent=c.privacy;
   homeResults.replaceChildren();homeResults.hidden=!value;homeStatus.textContent="";if(!value)return;
   const matches=search(records,value).slice(0,12);
   for(const record of matches){const url=searchDestination(record.path,root.lang,base);if(!url)continue;const a=el("a",searchTitle(record,root.lang));a.href=url;homeResults.append(a);}
   const count=homeResults.children.length;homeStatus.textContent=count?c.count(count):c.none;
  };
  homeQuery.disabled=false;homeQuery.addEventListener("input",renderHome);
- homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){homeQuery.value="";renderHome();}else if(e.key==="ArrowDown"&&first){e.preventDefault();first.focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
- homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();homeQuery.value="";renderHome();}});
+ homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){homeQuery.value="";renderHome();}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&first){e.preventDefault();(e.key==="ArrowDown"?first:homeResults.querySelector("a:last-child")).focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
+ homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();homeQuery.value="";renderHome();}});
  window.addEventListener("veyrost:languagechange",renderHome);renderHome();
 }
