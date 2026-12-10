@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {validateCustomerSnapshot,sendCustomerReply,validateReleaseDecision,createCustomerSessionGate} from "../assets/order-submission-safety.mjs";
+import {collectAccountExport} from "../assets/account-export.mjs";
+import {classifyAssurance,accountSecuritySnapshot,safeNextPath,getPendingDestination} from "../assets/veyrost-account-flow.mjs";
+
+const user={id:"synthetic-A",email:"a@example.invalid",email_confirmed_at:"2026-12-01",user_metadata:{full_name:"Fixture A",secret:"excluded"},created_at:"2026-12-01"};
+function exportClient(overrides={}){
+ const calls=[];
+ const base={orders:[{id:"o1",customer_id:user.id,project_title:"First",unexpected:"excluded"},{id:"o2",customer_id:user.id,project_title:"Second"}],order_events:[{id:"e1",order_id:"o1",message:"fixture"}],order_customer_replies:[{id:"r1",order_id:"o1",customer_id:user.id,body:"fixture reply"}],order_questionnaires:[{order_id:"o2",questions:[]}],order_project_releases:[{order_id:"o1",version:1,stage:"preview"}]};
+ const tables={...base,...overrides.tables};
+ let reads=0;
+ const client={auth:{getUser:async()=>({data:{user:overrides.users?.[reads++]??user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal2"}})}},from(table){
+  const q={table,columns:null,filter:null,orderKey:null,select(columns,options){this.columns=columns;assert.equal(options.count,"exact");return this},eq(k,v){this.filter=[k,[v]];return this},in(k,v){this.filter=[k,v];return this},order(k){this.orderKey=k;return this},async range(from,to){
+   calls.push({table,from,to,filter:this.filter,order:this.orderKey});
+   const records=tables[table]??[];
+   const rows=overrides.ignoreFilter?records:records.filter(r=>this.filter[1].includes(r[this.filter[0]]));
+   const sorted=[...rows].sort((a,b)=>String(a[this.orderKey]).localeCompare(String(b[this.orderKey])));
+   const data=sorted.slice(from,to+1);
+   if(overrides.onPage)overrides.onPage();
+   return {data,count:overrides.count??rows.length};
+  }};
+  return q;
+ }};
+ return {client,calls};
+}
+test("export includes the bounded authorized subset with deterministic pagination and no unexpected fields",async()=>{
+ const {client,calls}=exportClient();
+ const out=JSON.parse(await collectAccountExport(client,{expectedOwner:user.id,pageSize:1,now:()=>new Date("2026-12-10T00:00:00Z")}));
+ assert.equal(out.orders.length,2);assert.equal(out.events.length,1);assert.equal(out.replies.length,1);assert.equal(out.questionnaires.length,1);assert.equal(out.releases.length,1);
+ assert.equal(out.orders[0].unexpected,undefined);assert.equal(out.profile.secret,undefined);assert.equal(out.events[0].id,undefined);
+ assert.match(out.scope,/not a full data archive/);assert.ok(calls.some(c=>c.table==="orders"&&c.from===1));
+ assert.ok(calls.filter(c=>["order_questionnaires","order_project_releases"].includes(c.table)).every(c=>c.order==="order_id"));
+});
+test("export fails closed on unexpected owner, cross-customer records, duplicate rows, changed session and caps",async()=>{
+ const denied=[
+  [exportClient().client,{expectedOwner:"B"}],
+  [exportClient({tables:{orders:[{id:"bad",customer_id:"B"}]},ignoreFilter:true}).client,{}],
+  [exportClient({tables:{order_customer_replies:[{id:"wrong",order_id:"o1",customer_id:"B",body:"private"}]}}).client,{}],
+  [exportClient({tables:{orders:[{id:"o1",customer_id:user.id},{id:"o1",customer_id:user.id}]}}).client,{}],
+  [exportClient({users:[user,{...user,id:"B"}]}).client,{}],
+  [exportClient({count:10}).client,{maxRows:2}],
+  [exportClient().client,{maxBytes:10}]
+ ];
+ for(const [client,options] of denied)await assert.rejects(collectAccountExport(client,options),/export unavailable/);
+ let active=true;
+ await assert.rejects(collectAccountExport(exportClient({onPage:()=>{active=false}}).client,{current:()=>active}),/export unavailable/);
+});
+test("MFA rejects unavailable or inconsistent responses and security checkup verifies the same owner",async()=>{
+ assert.equal(classifyAssurance({currentLevel:"aal1",nextLevel:"aal1"}),"verified");
+ assert.equal(classifyAssurance({currentLevel:"aal1",nextLevel:"aal2"}),"challenge");
+ assert.equal(classifyAssurance({currentLevel:"aal2",nextLevel:"aal2"}),"verified");
+ for(const x of [null,{}, {currentLevel:"aal2",nextLevel:"aal1"},{currentLevel:"unknown",nextLevel:"aal2"}])assert.equal(classifyAssurance(x),"unavailable");
+ assert.deepEqual(await accountSecuritySnapshot(exportClient().client,user.id),{emailVerified:true,mfaEnabled:true,mfaVerified:false,sessionVerified:true});
+ await assert.rejects(accountSecuritySnapshot(exportClient({users:[user,{...user,id:"B"}]}).client,user.id),/unavailable/);
+});
+test("pending destinations remove auth credentials and preserve validated route fragments",()=>{
+ assert.equal(safeNextPath("/orders.html?access_token=fixture&refresh_token=fixture#my-orders"),"/orders#my-orders");
+ assert.equal(safeNextPath("/brief-tg.html?service=website&secret=fixture"),"/brief-tg?service=website");
+ assert.equal(safeNextPath("/orders#access_token=fixture"),"/orders");
+ assert.equal(safeNextPath("/%252fexample.invalid"),"/");
+ assert.equal(getPendingDestination('{"path":"/orders","createdAt":0}',NaN),null);
+});
+const order={id:"o1",customer_id:user.id,status:"awaiting_customer"};
+const empty={events:[],replies:[],questionnaires:[],releases:[]};
+test("order snapshot rejects foreign ownership and cross-order associations",()=>{
+ assert.equal(validateCustomerSnapshot(user.id,[order],empty),true);
+ assert.equal(validateCustomerSnapshot(user.id,[{...order,customer_id:"B"}],empty),false);
+ assert.equal(validateCustomerSnapshot(user.id,[order,order],empty),false);
+ for(const key of Object.keys(empty))assert.equal(validateCustomerSnapshot(user.id,[order],{...empty,[key]:[{order_id:"different"}]}),false);
+ assert.equal(validateCustomerSnapshot(user.id,[order],{...empty,replies:[{order_id:order.id,customer_id:"B"}]}),false);
+ assert.equal(validateCustomerSnapshot(user.id,[order],{...empty,releases:[{order_id:order.id},{order_id:order.id}]}),false);
+});
+test("release decision requires current preview version and explicit consent",()=>{
+ const base={orderId:"o1",version:2,decision:"approved",feedback:"",publicConsent:true};
+ const releases=[{order_id:"o1",version:2,stage:"preview"}];
+ assert.deepEqual(validateReleaseDecision(base,[order],releases),{p_order:"o1",p_version:2,p_decision:"approved",p_feedback:null,p_public:true});
+ assert.equal(validateReleaseDecision({...base,publicConsent:"true"},[order],releases).p_public,false);
+ assert.equal(validateReleaseDecision({...base,decision:"changes_requested",feedback:"Please revise the fixture."},[order],releases).p_public,false);
+ for(const input of [{...base,version:1},{...base,decision:"invalid"},{...base,decision:"changes_requested",feedback:"short"},{...base,feedback:"x".repeat(2001)}])assert.equal(validateReleaseDecision(input,[order],releases),null);
+ assert.equal(validateReleaseDecision(base,[order],[{...releases[0],stage:"published"}]),null);
+});
+function replyClient({prior,throwInsert=false,success=false,onInsert=()=>{}}={}){
+ const calls=[];
+ return {calls,client:{from(table){assert.equal(table,"order_customer_replies");return {async insert(payload){calls.push(["insert",payload]);onInsert();if(throwInsert)throw Error("offline");return success?{}:{error:Error("ambiguous result")}},select(){calls.push(["select"]);return this},eq(key,value){calls.push([key,value]);return this},async maybeSingle(){return {data:prior}}}}}};
+}
+test("reply retry resolves only the exact prior body and current owner, including transport errors",async()=>{
+ const data={owner:user.id,orderId:"o1",key:"key",body:"Synthetic reply content",current:()=>true};
+ const exact={order_id:data.orderId,customer_id:data.owner,client_key:data.key,body:data.body};
+ for(const throwInsert of [false,true]){
+  const {client,calls}=replyClient({prior:exact,throwInsert});
+  assert.equal(await sendCustomerReply(client,data),true);assert.ok(calls.some(c=>c[0]==="customer_id"&&c[1]===data.owner));
+ }
+ for(const prior of [null,{...exact,body:"Different"},{...exact,customer_id:"B"},{...exact,order_id:"o2"}])await assert.rejects(sendCustomerReply(replyClient({prior}).client,data));
+ const gate=createCustomerSessionGate();gate.changeOwner(user.id);const token=gate.snapshot();
+ const {client,calls}=replyClient({prior:exact,onInsert:()=>{gate.changeOwner("B");gate.changeOwner(user.id)}});
+ assert.equal(await sendCustomerReply(client,{...data,current:()=>gate.current(token)}),false);assert.equal(calls.length,1);
+});
