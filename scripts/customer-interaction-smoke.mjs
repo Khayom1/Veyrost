@@ -30,7 +30,7 @@ const env = {ASSETS: {async fetch(request) {
 }}};
 const server = createServer(async (request, response) => {
   try {
-    const result = await worker.fetch(new Request("http://" + request.headers.host + request.url), env);
+    const result = await worker.fetch(new Request("http://" + request.headers.host + request.url,{method:request.method}), env);
     response.writeHead(result.status, Object.fromEntries(result.headers));
     response.end(Buffer.from(await result.arrayBuffer()));
   } catch (error) {
