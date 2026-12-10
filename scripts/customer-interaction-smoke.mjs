@@ -195,6 +195,18 @@ try {
     await page.locator("#project-search").fill("skillguard");
     assert.equal(await projects.count(), 1);
     assert.match(await projects.first().textContent(), /SkillGuard/);
+    const profile = projects.first().locator('a[data-project-profile="skillguard"]');
+    assert.equal(await profile.getAttribute("href"),"/projects/skillguard");
+    await profile.click();
+    await page.waitForURL(origin+"/projects/skillguard");
+    assert.match(await page.locator("h1").textContent(),/SkillGuard/);
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"),"https://veyrost.com/projects/skillguard");
+    assert.ok(await page.getByRole("link",{name:"Projects",exact:true}).isVisible());
+    await page.getByRole("link",{name:"Projects",exact:true}).click();
+    await page.waitForURL(origin+"/projects");
+    await page.locator("#project-search").waitFor();
+    assert.equal(await page.locator("#project-grid a[data-project-profile]").count(),5);
+
     await page.locator("#project-search").fill("veyrost-missing-project-sample");
     assert.equal(await projects.count(), 0);
 
