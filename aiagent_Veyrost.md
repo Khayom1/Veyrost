@@ -1939,3 +1939,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 - Status: in progress; branch `fix/studio-scoped-supabase-selection-20261210`; main `86c07a3efa253e1de728200f9d548d0d96653522`.
 - Scope: scoped OAuth form and selected-project prefill, bounded request parsing and regression tests. No provider registration, database access, secrets, or deployment.
+
+- Implementation `cc75e61bb54a08e0d4767fff704f4e360db33050`: bounded form parsing, strict selection and provider consent prefill; callback remains scoped. Module syntax passed; Node/CI and real provider tests pending. Main observed: `86c07a3efa253e1de728200f9d548d0d96653522`.
