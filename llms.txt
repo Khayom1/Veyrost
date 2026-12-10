@@ -29,6 +29,10 @@ Users can request development help or independently create and edit source files
 - [Help (English)](https://veyrost.com/help)
 - [Help (Русский)](https://veyrost.com/help-ru)
 - [Help (Тоҷикӣ)](https://veyrost.com/help-tg)
+- [Public service reachability (English)](https://veyrost.com/status)
+- [Public service reachability (Русский)](https://veyrost.com/status-ru)
+- [Public service reachability (Тоҷикӣ)](https://veyrost.com/status-tg)
+  - Optional browser checks of five public pages; not monitoring, uptime, account, order or Studio backend verification.
 - [Contact](https://veyrost.com/contact)
 - [Service terms](https://veyrost.com/terms)
 - [Sitemap](https://veyrost.com/sitemap.xml)
