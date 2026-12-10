@@ -26,6 +26,7 @@
 <meta property="og:image:height" content="256">
 <meta property="og:image:alt" content="VEYROST emblem">
 <meta name="twitter:image:alt" content="VEYROST emblem">
+<script type="module" src="/assets/portal-display.mjs"></script>
 </head>
 <body>
 <a class="vr-skip-link" href="#main-content">Skip to main content</a>
@@ -86,6 +87,7 @@
       <a id="brief-manual-order" href="/orders#order-form" hidden>Open the order form to paste it yourself</a>
     </section>
   </form>
+<section data-public-display aria-label="Display preferences"><label>Theme<select data-display-theme disabled><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label><label>Text size<select data-display-size disabled><option value="normal">Standard</option><option value="large">Large</option></select></label><button type="button" data-display-reset disabled>Reset display</button><p data-display-state role="status" aria-live="polite" aria-atomic="true"></p></section>
 </main>
 </body>
 </html>
