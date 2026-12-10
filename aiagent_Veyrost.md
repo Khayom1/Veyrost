@@ -1937,3 +1937,7 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 ### ChatGPT — Studio cloud project list cycle 002 (2026-12-10 UTC)
 - Scope: cloud project list controls and focused tests on separate branch `fix/studio-cloud-project-list-20261210`, baseline 39f65d8dc7d418e373f33978995eec9eb823305b. Search and sorting are local to the authorized list, no new backend calls or permission changes. Relevant renderCloud source matches integrated draft #127; reconcile shared file before merge. Preserve existing PRs. Status: in progress.
+
+
+### ChatGPT — Studio cloud project list handoff (2026-12-10 UTC)
+- PR #132 draft; code 1ae8fd14cc4b5e193c4c1c4fdc1c4ede0def3e8f, test commit c743b34bc7382394f7c7875a87bafeff3014f98d. Added authorized-list-only search/sort, localized count, empty and unavailable states, sign-out reset. Three copied pure-helper tests passed locally (Node 22.16.0); five full worker tests added, CI tracked separately. No actual authenticated browser or production test. PR #131 exact prior head c0a84129466d5cfd655b7111659f2ee972d9db0e had three successful workflows. Two local Node SQLite tests using byte-matched schema and corrected webhook passed, including reproduction of historical uppercase collision (not actual D1). No production data accessed or changed. Reconcile #127 shared file and both ledgers; no merge/deploy without approval. Scope released.
