@@ -16,3 +16,6 @@ Run the full repository tests and Studio browser smoke on the exact PR head. New
 
 ## Current-file match navigation
 Open Search, then use Previous/Next to select a literal match in the current file. Navigation wraps and announces the result. Ctrl/Cmd+F opens Studio search when the code field has focus; F3/Shift+F3 navigate when search is open. Replace selection changes exactly one selected match after confirmation, validates the full workspace and records an undoable edit. Existing all-file and project-wide replace actions remain separate. No external request or data upload is introduced.
+
+## Local file outline (candidate)
+Open **File outline** beneath the file tree. It lists likely declarations in JavaScript/TypeScript and Python, or Markdown headings outside fenced code. Clicking an entry moves the cursor to its line without editing source. Results use a bounded heuristic (100 symbols, first 20,000 lines, up to 512 characters per scanned line and existing 1 MiB input bound), not a complete parser, semantic IntelliSense or a debugger. Edits clear stale results; Refresh rebuilds the list. Account, workspace and edit-version checks prevent stale navigation. No source execution, transmission or dependency. Test: `tests/studio-file-outline.test.mjs`, mobile/desktop Studio browser smoke.
