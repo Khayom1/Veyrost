@@ -123,11 +123,12 @@ export function advancedSearch(records,query,{category="all",mode="all-words",sc
 }
 export function correctedTitle(records,query,language,options={}){
  const matched=advancedSearch(records,query,options);
- if(matched.mode!=="typo"||matched.results.length!==1)return null;
- const title=searchTitle(matched.results[0],language);
- // Only offer a published title when the query and title have a single typo.
- const q=words(query),t=words(title);
- if(q.length!==t.length||q.length===0||q.filter((word,i)=>word!==t[i]).length!==1)return null;
- if(!q.every((word,i)=>word===t[i]||nearWord(word,t[i])))return null;
- return title;
+ if(matched.mode!=="typo")return null;
+ // A correction is offered only when exactly one localized published title is one edit away.
+ const q=words(query);
+ const titles=[...new Set(matched.results.map(record=>searchTitle(record,language)).filter(title=>{
+  const t=words(title);
+  return q.length===t.length&&q.length>0&&q.filter((word,i)=>word!==t[i]).length===1&&q.every((word,i)=>word===t[i]||nearWord(word,t[i]));
+ }))];
+ return titles.length===1?titles[0]:null;
 }
