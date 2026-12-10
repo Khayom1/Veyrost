@@ -13,7 +13,7 @@ export function validateProjectBrief(value) {
   if (!value || !services.has(value.service) || typeof value.title !== "string" || typeof value.details !== "string") return null;
   const title = value.title.trim();
   const details = value.details.trim();
-  if (title.length < 3 || title.length > 140 || details.length < 30 || details.length > 5000) return null;
+  if (title.length < 3 || title.length > 140 || details.length < 30 || details.length > 5000 || /[\u0000-\u001f\u007f]/u.test(title) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(details)) return null;
   return { service: value.service, title, details };
 }
 
@@ -29,8 +29,9 @@ export function saveProjectBrief(storage, draft, now = Date.now()) {
   const data = validateProjectBrief(draft);
   if (!data || !Number.isFinite(now)) return false;
   try {
-    storage.setItem(BRIEF_STORAGE_KEY, JSON.stringify({ ...data, createdAt: now }));
-    return true;
+    const serialized=JSON.stringify({ ...data, createdAt: now });
+    storage.setItem(BRIEF_STORAGE_KEY, serialized);
+    return storage.getItem(BRIEF_STORAGE_KEY)===serialized;
   } catch {
     return false;
   }
@@ -59,3 +60,6 @@ export function clearProjectBrief(storage) {
     return false;
   }
 }
+
+// A stale asynchronous copy must not replace a newer preview or report success for edited text.
+export function createBriefRevision(){let revision=0;return {invalidate(){revision++},snapshot(){return revision},current(value){return value===revision}}}
