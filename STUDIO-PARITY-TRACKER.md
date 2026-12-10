@@ -115,8 +115,8 @@ Source branch: integration/studio-cloud-repository-read-suite-20261210, incorpor
 | S-004 / S-006 | Immutable cloud tree and file reads, scoped parent traversal | Real authenticated provider/UI acceptance |
 | S-013 / S-014 | Cloud pinned commit inventory and numbered file line diff | Multi-user review, three-way merge, larger diff and remote UI |
 | S-017 / S-019 | Exact line-range reads and file change history | Cloud recovery writes and UI |
-| S-020 | Scoped literal snapshot code search with explicit truncation | Cross-repository indexing and UI |
-| S-050 | Owner-pinned Git export for selected snapshot ancestry | Managed backup, restore, multi-ref fidelity and disaster recovery |
+| `S-020` | Scoped literal snapshot code search with explicit truncation | Cross-repository indexing and UI |
+| `S-050` | Owner-pinned Git export for selected snapshot ancestry | Managed backup, restore, multi-ref fidelity and disaster recovery |
 
 No production status changes; all 68 original IDs retained. Baseline: VERIFIED 27, PARTIAL 20, UNKNOWN 17, MISSING 4; 0 released verified in the cited audit. Do not merge overlapping #138/#140 separately from the integrated cloud candidate without reconciliation.
 
@@ -126,8 +126,8 @@ Source head `cd1b49a54d2b53cb8d7b786840725312796cc28e` in [draft PR #141](https:
 | ID | New scoped evidence | Remaining gap |
 |---|---|---|
 | S-004 / S-005 | Repository metadata rename with revision CAS; authenticated DB contract | Cloud provider and integrated UI |
-| S-009 | Private owner-pinned snapshot fork, new repository/root and quota accounting | Full-history fork and shared authorization/UI |
-| S-011 | Immutable named cloud tags; namespace collision, tenant and audit guards | Remote Git refs and UI |
+| `S-009` | Private owner-pinned snapshot fork, new repository/root and quota accounting | Full-history fork and shared authorization/UI |
+| `S-011` | Immutable named cloud tags; namespace collision, tenant and audit guards | Remote Git refs and UI |
 | S-016 / S-017 | Non-destructive recovery by new commit on unprotected branch; historical source preserved | File-selective cloud recovery and integrated UI |
 | S-048 / S-049 | Protected branch restore denied, scoped access and audited revisions verified in disposable PostgreSQL | Provider acceptance and collaborative enforcement |
 
