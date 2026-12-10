@@ -1943,3 +1943,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Implementation head `d5332735163d0f9956d166523e5cdee1f9a527e7`: five scoped MCP tools, disabled-by-default transport candidate, broker contract, tests and documentation. 27 direct core assertions passed using synthetic data and substitute UTF-8/clone helpers; full HTTP/Node CI and live OAuth/broker integration pending. No route or private data exposed. Main observed: `86c07a3efa253e1de728200f9d548d0d96653522`.
 
 - Follow-up (2026-12-10 UTC): ChatGPT custom MCP registration compatibility, authentication challenge and atomic multi-file proposal validation. Same branch; no live route or private data exposure. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
+
+- Follow-up implementation `a22b0ceff98f1999d5309309721053298a8cc59b`: MCP mixed-auth discovery, tool-level OAuth challenges, six tools and atomic multi-file proposal preview. 29 synthetic core/mock HTTP assertions passed; actual Node CI, issuer/broker, live consent and deployment remain unverified. Main inspected: `86c07a3efa253e1de728200f9d548d0d96653522`.
