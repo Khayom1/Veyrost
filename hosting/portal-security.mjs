@@ -52,3 +52,7 @@ export const localBriefPolicy = [
 // Help is a public static guide. Local search and template copy need no API or form submission.
 export const localHelpDocument = /^\/help(?:-ru|-tg)?(?:\.html)?\/?$/i;
 export const localHelpPolicy = localBriefPolicy;
+
+// The status page makes only opt-in same-origin HEAD requests; no third-party APIs.
+export const localStatusDocument = /^\/status(?:-ru|-tg)?(?:\.html)?\/?$/i;
+export const localStatusPolicy = localBriefPolicy.replace("connect-src 'none'","connect-src 'self'");
