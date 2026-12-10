@@ -40,3 +40,11 @@ test('backups reject malformed extended metadata; fork excludes issues and can d
  const fork=M.nativeForkRecord({id:'old',revision:1,workspace:w,repository:r},1,'fork',5000);
  assert.equal(fork.repository.version,1);assert.deepEqual(fork.repository.issues,[]);assert.equal(r.version,3)
 });
+
+
+test('opening an authorized issue detail restores controls disabled during a prior transaction',()=>{
+ const source=js.slice(js.indexOf('function renderNativeIssueDetail('),js.indexOf('function nativeRender(record)'));
+ assert.ok(source.includes('nativeRecord!==record||record.revision!==deviceRevision'));
+ assert.ok(source.includes('$("native-issue-save").disabled=false'));
+ assert.ok(source.includes('$("native-issue-dismiss").disabled=false'));
+});
