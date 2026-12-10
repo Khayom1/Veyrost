@@ -155,7 +155,7 @@ try {
     assert.equal(await homeSearch.inputValue(),"");
     const prefix={en:"serv",ru:"услу",tg:"хизмат"}[htmlLang];
     await homeSearch.fill(prefix);
-    const suggestion=page.locator(".vp-home-search .vp-suggestion-buttons button").filter({hasText:serviceLabel});
+    const suggestion=page.locator(".vp-home-search .vp-suggestion-buttons").getByRole("button",{name:serviceLabel,exact:true});
     assert.equal(await suggestion.count(),1);
     await suggestion.click();
     assert.equal(await homeSearch.inputValue(),serviceLabel);
