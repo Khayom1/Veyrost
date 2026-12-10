@@ -24,8 +24,11 @@ test("all public HTML routes use the canonical self-contained SVG favicon and ke
     const html = await read(path);
     // The 404 body also serves at missing nested URLs; its assets must resolve from the origin.
     const prefix = path === "404.html" ? "/assets/" : "../".repeat(path.split("/").length-1)+"assets/";
-    assert.ok(html.includes(`rel="icon" type="image/png" sizes="256x256" href="${prefix}veyrost-emblem.png"`), path + " favicon");
-    assert.ok(html.includes(`rel="apple-touch-icon" href="${prefix}veyrost-emblem.png"`), path + " touch icon");
+    // The canonical home must advertise the crawlable PNG, not the retired noindex image URL.
+    const png = path === "index.html" ? "veyrost-logo.png" : "veyrost-emblem.png";
+    assert.ok(html.includes(`rel="icon" type="image/png" sizes="256x256" href="${prefix}${png}"`), path + " favicon");
+    assert.ok(html.includes(`rel="apple-touch-icon" href="${prefix}${png}"`), path + " touch icon");
+    if (path === "index.html") assert.doesNotMatch(html, /<link\b[^>]*href="[^"]*veyrost-emblem\.png"[^>]*>/i, "homepage must not advertise a retired PNG");
     assert.ok(html.includes(`rel="icon" type="image/svg+xml" sizes="any" href="${prefix}veyrost-emblem.svg"`), path + " SVG favicon");
     assert.doesNotMatch(html, /<img\b[^>]*src="[^"]*veyrost-emblem\.png"/, path + " must use SVG for visible emblem");
   }
