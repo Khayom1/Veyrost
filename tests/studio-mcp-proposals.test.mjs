@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPendingProposal,planOwnerDecision} from '../studio/mcp-proposals.mjs';
+import {MCP_RESOURCE} from '../studio/mcp-connector.mjs';
+const now=1800000000000,issuer='https://auth.example.test',ownerId='11111111-1111-4111-8111-111111111111',projectId='22222222-2222-4222-8222-222222222222',sessionId='33333333-3333-4333-8333-333333333333',id='44444444-4444-4444-8444-444444444444',other='55555555-5555-4555-8555-555555555555';
+const grant=()=>({issuer,audience:MCP_RESOURCE,ownerId,projectId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+60000,scopes:['studio:project:propose']});
+const project=()=>({ownerId,projectId,revision:4,name:'Test',files:[{path:'a.js',source:'const a=1;'}]});
+const reviewer=()=>({ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,authenticatedAt:now,expiresAt:now+60000});
+const args=()=>({expected_revision:4,changes:[{path:'a.js',operation:'replace',source:'const a=2;'},{path:'b.js',operation:'create',source:'const b=1;'}]});
+const create=(extra={})=>createPendingProposal({project:project(),grant:grant(),args:args(),issuer,now,id,...extra});
+const decide=(p,extra={})=>planOwnerDecision({proposal:p,project:project(),reviewer:reviewer(),decision:'approve',reviewedDigest:p.digest,now,...extra});
+test('proposal binds exact source, revision, owner, expiry and project without editing files',async()=>{
+ const original=project(),input=args(),r=await create({project:original,args:input});
+ assert.equal(r.ok,true);assert.equal(r.proposal.state,'pending');assert.match(r.proposal.digest,/^[0-9a-f]{64}$/);assert.equal(r.proposal.expiresAt,now+86400000);
+ input.changes[0].source='tampered';assert.equal(r.proposal.changes[0].source,'const a=2;');assert.deepEqual(original,project());
+ assert.equal((await create({grant:{...grant(),scopes:['studio:project:read']}})).code,'ACCESS_DENIED');
+ assert.equal((await create({project:{...project(),ownerId:other}})).code,'PROJECT_UNAVAILABLE');
+ assert.equal((await create({args:{...args(),expected_revision:3}})).code,'REVISION_CONFLICT');
+ assert.equal((await create({args:{expected_revision:4,changes:[{path:'.env',operation:'create',source:'X=1'}]}})).code,'INVALID_ARGUMENTS');
+});
+test('owner decision requires fresh live MFA, exact reviewed digest and unchanged revision',async()=>{
+ const {proposal:p}=await create();
+ for(const patch of [{ownerId:other},{aal:'aal1'},{anonymous:true},{revoked:true},{authenticatedAt:now-300001},{authenticatedAt:now+1},{expiresAt:now},{sessionId:'invalid'}])assert.equal((await decide(p,{reviewer:{...reviewer(),...patch}})).code,'ACCESS_DENIED');
+ assert.equal((await decide(p,{reviewedDigest:'a'.repeat(64)})).code,'REVIEW_MISMATCH');
+ const modified=structuredClone(p);modified.changes[0].source='altered';assert.equal((await decide(modified)).code,'REVIEW_MISMATCH');
+ assert.equal((await decide({...p,state:'approved'})).code,'ALREADY_DECIDED');
+ assert.equal((await decide(p,{now:p.expiresAt,reviewer:{...reviewer(),authenticatedAt:p.expiresAt,expiresAt:p.expiresAt+60000}})).code,'PROPOSAL_EXPIRED');
+ assert.equal((await decide(p,{project:{...project(),revision:5}})).code,'REVISION_CONFLICT');
+ assert.equal((await decide(p,{project:{...project(),projectId:other}})).code,'PROJECT_UNAVAILABLE');
+ assert.equal((await decide(p,{decision:'execute'})).code,'INVALID_DECISION');
+});
+test('approval produces atomic next revision plan; rejection never returns edited files',async()=>{
+ const {proposal:p}=await create(),original=project();
+ const approved=await decide(p,{project:original});
+ assert.equal(approved.ok,true);assert.equal(approved.expectedRevision,4);assert.equal(approved.nextRevision,5);
+ assert.deepEqual(approved.files,[{path:'a.js',source:'const a=2;'},{path:'b.js',source:'const b=1;'}]);assert.deepEqual(original,project());
+ assert.equal(approved.expectedDigest,p.digest);
+ const rejected=await decide(p,{decision:'reject',project:{...project(),revision:5}});
+ assert.equal(rejected.state,'rejected');assert.equal(Object.hasOwn(rejected,'files'),false);
+});
