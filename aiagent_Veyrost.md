@@ -1948,3 +1948,7 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Previous exact-head CI: Node suite 816/816 passed; browser smoke failed at outdated single-step review assertion (run 48474161449). Fixed specific failing assertion in b4835787905861734f681a0153e86b2b96c11c1c and expanded actual browser scenarios in 1f3b7ee75e127f74928a75b03f720b395a0cf445 and 89b92c02ccb21ba08ab1b31ed9a8713549289565. No test removed.
 - Implemented pinned three-way file analysis and path conflict preview in ef85b5aa30daabe90a8e095a98aa141497d7d682; nine regression cases in 4ed497c8378f39086e6492465a6f4e640eb036c9 passed in isolated V8 fixture harness. Client syntax and 245 unique IDs passed. Documentation ac66188e6d0e835fb7da1e33d0df85e1408140ea. No actual divergent merge or external writes enabled.
 - Latest observed main: f39bdfca9801e3caa8854c626f334fbbf5f0a90b. New exact-head CI and staging remain necessary. Keep draft #127 unmerged until browser and other checks pass; no billing, production or permissions changed.
+
+
+#### Continuation: safe local revision recovery and pull-request refresh (2026-12-10 UTC)
+- Scope: integration candidate #127 only; native repository engine, its localized UI, focused tests and browser tests. Preserve original PR branches. Main observed: b63cddf8c7d1eaf3ba3c707d3143cbbf3f10f3ad. No external provider activation or production release. Status: in progress.
