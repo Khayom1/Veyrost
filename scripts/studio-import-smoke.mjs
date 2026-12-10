@@ -106,6 +106,18 @@ try{
   const selectFile=async name=>page.locator('#file-list .file-button').filter({hasText:name}).click();
   await selectFile('README.md');
   await page.locator('#file-options summary').click();await page.locator('#duplicate-file').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),1);await page.locator('#history-undo').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),0);await page.locator('#file-options summary').click();
+  // The local outline navigates text without changing the file; stale rows are cleared.
+  await selectFile('README.md');const outlineSource='# Intro\n\n## Салом\n~~~\n# hidden\n~~~';
+  await page.locator('#source').fill(outlineSource);await page.locator('#file-outline summary').click();
+  const outlineItems=page.locator('#outline-list button');await outlineItems.first().waitFor();
+  assert.equal(await outlineItems.count(),2);await outlineItems.filter({hasText:'Салом'}).click();
+  assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),outlineSource.indexOf('## Салом'));
+  assert.equal(await page.locator('#source').inputValue(),outlineSource);
+  await page.locator('#source').fill('# New heading');assert.equal(await outlineItems.count(),0);
+  assert.match(await page.locator('#outline-status').textContent(),/File changed/);
+  await page.locator('#outline-refresh').click();assert.equal(await outlineItems.count(),1);
+  await selectFile('src/a.txt');assert.match(await page.locator('#outline-status').textContent(),/not supported/);
+  await page.locator('#file-outline summary').click();
   await selectFile('README.md');await page.locator('#source').fill('first\nsecond\nthird');await page.locator('.editor-options summary').click();await page.locator('#goto-line').fill('2');await page.locator('#goto-line-apply').click();assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),6);
   await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),false);
   await page.locator('#tab-indent').check();await page.locator('#source').focus();await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),true);await page.locator('#tab-indent').uncheck();await page.locator('#font-size').selectOption('17');await page.locator('.editor-options summary').click();await page.locator('#source').fill('needle needle');
