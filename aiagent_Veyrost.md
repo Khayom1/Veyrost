@@ -2124,3 +2124,8 @@ Owner rule: target six fully accepted original missing/partial criteria per exec
 ## ChatGPT — Studio unified safe-release integration / cycle 012
 - Status: in progress. Main checked: ea1f51600b92a4ac382c33927500ce9f379a99a6.
 - Scope: integrate exact #134/#141/#107/#142/#143 candidate heads on isolated main-based branch; preserve provenance and shared ledgers, reconcile credential preflight, test combined source and release artifact. No production deployment, schema changes, paid resources, secrets or bypass of review gates.
+
+
+### ChatGPT — Studio artifact provenance verification (2026-12-10)
+- Scope: isolated stacked review on #145 at `5f7ad9f7021e47df6f65194cc74e060a517c5f2e`; main observed `ea1f51600b92a4ac382c33927500ce9f379a99a6`. Owns only `scripts/studio-release.mjs`, `tests/studio-release.test.mjs`, and append-only handoff records. No change to live routing, credentials, database, billing or deploy. Preserve the integrated candidate and prior histories.
+- Status: in progress; local synthetic reproduction and correction completed, remote source reconciliation pending.
