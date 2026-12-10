@@ -2,17 +2,17 @@ export default [
   {
     "path": "index.html",
     "title": "Overview · Обзор · Шарҳи умумӣ",
-    "keywords": "home company"
+    "keywords": "home company homepage main page главная страница хона саҳифаи асосӣ"
   },
   {
     "path": "https://studio.veyrost.com/",
     "title": "VEYROST Studio · VEYROST Studio · VEYROST Studio",
-    "keywords": "code editor IDE repository developer local files branch commit pull request issue GitHub Supabase coding программирование редактор код репозиторий файлы барномасозӣ муҳаррир код лоиҳа файл шоха"
+    "keywords": "code editor IDE repository developer local files branch commit pull request issue GitHub Supabase coding программирование редактор код репозиторий файлы барномасозӣ муҳаррир код лоиҳа файл шоха workspace create project write code source files рабочая среда создать проект писать код муҳити корӣ сохтани лоиҳа навиштани код"
   },
   {
     "path": "/services",
     "title": "Services · Услуги · Хизматрасониҳо",
-    "keywords": "website web app Android Telegram bot script automation design UX UI technical audit сайт приложение бот скрипт автоматизация дизайн аудит сомона барнома бот скрипт тарроҳӣ аудит"
+    "keywords": "website web app Android Telegram bot script automation design UX UI technical audit сайт приложение бот скрипт автоматизация дизайн аудит сомона барнома бот скрипт тарроҳӣ аудит software development create website заказать сайт разработка приложения сохтани сомона таҳияи барнома хизматрасонӣ"
   },
   {
     "path": "projects.html",
@@ -27,27 +27,27 @@ export default [
   {
     "path": "/brief",
     "title": "Project brief · Описание проекта · Тавсифи лоиҳа",
-    "keywords": "order application brief project description draft заявка описание проекта черновик фармоиш дархост тавсифи лоиҳа бриф"
+    "keywords": "order application brief project description draft заявка описание проекта черновик фармоиш дархост тавсифи лоиҳа бриф new request submit brief create order request quote новая заявка оформить заказ техническое задание сохтани фармоиш дархости нав пешниҳоди фармоиш супориши техникӣ"
   },
   {
     "path": "/help",
     "title": "Help Center · Справочный центр · Маркази кӯмак",
-    "keywords": "services project examples orders templates FAQ password recovery справка помощь пароль восстановление кӯмак савол рамз барқарор"
+    "keywords": "services project examples orders templates FAQ password recovery справка помощь пароль восстановление кӯмак савол рамз барқарор help guide documentation troubleshoot how to инструкция руководство помощь восстановить доступ дастур роҳнамо ёрӣ барқарор кардани дастрасӣ"
   },
   {
     "path": "contact.html",
     "title": "Contact · Контакты · Тамос",
-    "keywords": "email support"
+    "keywords": "email support feedback contact support связаться обратная связь служба поддержки тамос гирифтан дастгирӣ фикру пешниҳод"
   },
   {
     "path": "studio.html",
     "title": "Display settings · Настройки интерфейса · Танзимоти намоиш",
-    "keywords": "settings layout theme display preferences тема оформление танзимот намоиш"
+    "keywords": "settings layout theme display preferences тема оформление танзимот намоиш accessibility display text size font language contrast доступность размер текста шрифт язык дастрасӣ андозаи матн забон мавзӯъ"
   },
   {
     "path": "research.html",
     "title": "Research · Исследования · Таҳқиқот",
-    "keywords": "articles science"
+    "keywords": "articles science research science articles publications исследования наука статьи публикации таҳқиқот илм мақола нашрия"
   },
   {
     "path": "research-ru.html",
@@ -92,12 +92,12 @@ export default [
   {
     "path": "orders.html",
     "title": "Orders · Заказы · Фармоишҳо",
-    "keywords": "customer portal order tracking status VRC заказ статус заявки фармоиш пайгирӣ ҳолат"
+    "keywords": "customer portal order tracking status VRC заказ статус заявки фармоиш пайгирӣ ҳолат my orders track order order history order status мои заказы история заказов статус заказа фармоишҳои ман таърихи фармоиш ҳолати фармоиш"
   },
   {
     "path": "account.html",
     "title": "Account · Аккаунт · Ҳисоб",
-    "keywords": "login sign in register account password recovery вход регистрация пароль воридшавӣ сабти ном ҳисоб рамз"
+    "keywords": "login sign in register account password recovery вход регистрация пароль воридшавӣ сабти ном ҳисоб рамз sign in login sign up registration reset password two factor MFA session security вход войти регистрация сброс пароля двухфакторная аутентификация сессия безопасность ворид шудан бақайдгирӣ барқарор парол рамз амнияти ҳисоб сессия"
   },
   {
     "path": "posts/cepochka-protivorechiy-prompt-tehnika-ru.html",
@@ -162,12 +162,12 @@ export default [
   {
     "path": "dashboard.html",
     "title": "Dashboard · Панель · Панели шахсӣ",
-    "keywords": "orders activity notifications"
+    "keywords": "orders activity notifications personal dashboard notifications account activity личный кабинет уведомления панель пользователя огоҳинома панели корбар"
   },
   {
     "path": "/portfolio",
     "title": "Portfolio · Портфолио · Намунаҳои кор",
-    "keywords": "projects work examples кейсы проекты намуна лоиҳа"
+    "keywords": "projects work examples кейсы проекты намуна лоиҳа examples of work projects examples примеры работ портфолио намунаҳои кор намунаи лоиҳа"
   },
   {
     "path": "/press",
@@ -177,16 +177,16 @@ export default [
   {
     "path": "/privacy",
     "title": "Privacy policy · Политика конфиденциальности · Сиёсати махфият",
-    "keywords": "personal data security privacy данные конфиденциальность маълумоти шахсӣ амният"
+    "keywords": "personal data security privacy данные конфиденциальность маълумоти шахсӣ амният privacy controls data export download personal data delete account deletion retention consent data access correction политика приватность экспорт данных скачать данные удалить аккаунт удаление аккаунта хранение данных согласие исправление данных махфият содироти маълумот боргирии маълумот ҳазфи ҳисоб нест кардани ҳисоб нигоҳдории маълумот ризоият ислоҳи маълумот"
   },
   {
     "path": "/terms",
     "title": "Service terms · Условия услуг · Шартҳои хизмат",
-    "keywords": "legal terms conditions rules договор условия қоида шартҳо"
+    "keywords": "legal terms conditions rules договор условия қоида шартҳо terms of service service rules limitations terms agreement условия обслуживания правила ограничения договор шартҳои хизматрасонӣ қоидаҳои хизмат маҳдудиятҳо"
   },
   {
     "path": "/reports",
     "title": "Delivered projects · Выполненные проекты · Лоиҳаҳои анҷомёфта",
-    "keywords": "delivery reports completed results отчёт результаты ҳисобот натиҷа"
+    "keywords": "delivery reports completed results отчёт результаты ҳисобот натиҷа completed orders delivery result delivered project выполненные заказы результаты доставка фармоишҳои анҷомёфта натиҷаи кор таҳвил"
   }
 ];
