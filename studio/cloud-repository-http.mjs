@@ -1,4 +1,4 @@
-import {cloudIdentity,validCloudAction} from './cloud-repository-store.mjs';
+import {cloudIdentity,validCloudAction,readCloudAction} from './cloud-repository-store.mjs';
 const ORIGIN='https://studio.veyrost.com',ROUTE='/api/cloud-repository';
 const json=(status,data,extra={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",...extra}});
 const failure=(status,code,extra)=>json(status,{ok:false,code},extra);
@@ -28,7 +28,7 @@ export function createCloudRepositoryHttp({enabled=false,store,verifyOwnerSessio
    if(await rateLimit.consume({bucket:'cloud-repository-owner',identity:identity.ownerId})!==true)return failure(429,'RATE_LIMITED',{'Retry-After':'60'});
    let action;try{action=await readBody(req)}catch{return failure(400,'INVALID_ARGUMENTS')}
    if(!validCloudAction(action))return failure(400,'INVALID_ARGUMENTS');
-   if(!['list','get','snapshot','compare'].includes(action.action)&&clock()-identity.mfaAt>300000)return failure(403,'FRESH_MFA_REQUIRED');
+   if(!readCloudAction(action.action)&&clock()-identity.mfaAt>300000)return failure(403,'FRESH_MFA_REQUIRED');
    const out=await store.execute(identity,action);
    if(out?.ok===true)return json(200,out);
    const code=Object.hasOwn(statuses,out?.code)?out.code:'SERVICE_UNAVAILABLE';
