@@ -95,64 +95,24 @@ export default [
     "keywords": "login sign in register account password recovery вход регистрация пароль воридшавӣ сабти ном ҳисоб рамз sign in login sign up registration reset password two factor MFA session security вход войти регистрация сброс пароля двухфакторная аутентификация сессия безопасность ворид шудан бақайдгирӣ барқарор парол рамз амнияти ҳисоб сессия"
   },
   {
-    "path": "posts/cepochka-protivorechiy-prompt-tehnika-ru.html",
-    "title": "cepochka protivorechiy prompt tehnika ru",
-    "keywords": "Research · Таҳқиқот · Исследования"
-  },
-  {
     "path": "posts/chain-of-contradiction-prompt-technique-en.html",
-    "title": "chain of contradiction prompt technique en",
-    "keywords": "Research · Таҳқиқот · Исследования"
-  },
-  {
-    "path": "posts/chain-of-contradiction-prompt-technique-tg.html",
-    "title": "chain of contradiction prompt technique tg",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "title": "Chain of Contradiction: A Prompt Pattern for Stress-Testing Decisions · Цепочка противоречий: промпт для проверки сложных решений · Занҷири зиддият: промпт барои санҷиши қарорҳои ЗС",
+    "keywords": "Research · Таҳқиқот · Исследования decision stress testing contradiction prompt проверка решений противоречия санҷиши қарорҳо зиддият cepochka-protivorechiy-prompt-tehnika-ru chain-of-contradiction-prompt-technique-tg"
   },
   {
     "path": "posts/counterfactual-adversarial-self-critique-prompt-en.html",
-    "title": "counterfactual adversarial self critique prompt en",
-    "keywords": "Research · Таҳқиқот · Исследования"
-  },
-  {
-    "path": "posts/counterfactual-adversarial-self-critique-prompt-tg.html",
-    "title": "counterfactual adversarial self critique prompt tg",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "title": "Counterfactual Adversarial Self-Critique: The Prompt That Makes AI Challenge Itself · Контрфактическая состязательная самокритика: промпт, который заставляет ИИ спорить с собой · Худтанқиди рақобатии контрфактуалӣ: промпт барои бозбинии ҷавоби ЗС",
+    "keywords": "Research · Таҳқиқот · Исследования AI self critique counterfactual самокритика ИИ контрфактуальный худтанқидӣ бозбинӣ kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru counterfactual-adversarial-self-critique-prompt-tg"
   },
   {
     "path": "posts/devils-advocate-prompt-ai-self-critique-en.html",
-    "title": "devils advocate prompt ai self critique en",
-    "keywords": "Research · Таҳқиқот · Исследования"
-  },
-  {
-    "path": "posts/devils-advocate-prompt-ai-self-critique-tg.html",
-    "title": "devils advocate prompt ai self critique tg",
-    "keywords": "Research · Таҳқиқот · Исследования"
-  },
-  {
-    "path": "posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html",
-    "title": "kontrfakticheskaya sostyazatelnaya samokritika pro ru",
-    "keywords": "Research · Таҳқиқот · Исследования"
-  },
-  {
-    "path": "posts/prompt-advokat-dyavola-samokritika-ii-ru.html",
-    "title": "prompt advokat dyavola samokritika ii ru",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "title": "The Devil's Advocate Prompt: A Structured Way to Challenge AI Recommendations · Промпт «Адвокат дьявола»: структурированная проверка рекомендаций ИИ · Промпти «Адвокати шайтон»: чӣ гуна тавсияи ЗС-ро танқидӣ санҷем",
+    "keywords": "Research · Таҳқиқот · Исследования devils advocate AI recommendation critique адвокат дьявола проверка рекомендаций адвокати шайтон санҷиши тавсия prompt-advokat-dyavola-samokritika-ii-ru devils-advocate-prompt-ai-self-critique-tg"
   },
   {
     "path": "posts/three-phase-verification-prompt-en.html",
-    "title": "three phase verification prompt en",
-    "keywords": "Research · Таҳқиқот · Исследования"
-  },
-  {
-    "path": "posts/three-phase-verification-prompt-tg.html",
-    "title": "three phase verification prompt tg",
-    "keywords": "Research · Таҳқиқот · Исследования"
-  },
-  {
-    "path": "posts/trehfaznaya-verifikaciya-prompt-ru.html",
-    "title": "trehfaznaya verifikaciya prompt ru",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "title": "Three-Phase Verification Pipeline: The Prompt That Turns AI Into a Peer Reviewer · Трёхфазная верификация: промпт, который превращает ИИ в рецензента · Раванди санҷиши се марҳила: промпт барои бозбинии ҷавоби ЗС",
+    "keywords": "Research · Таҳқиқот · Исследования peer review three phase verification проверка три этапа рецензирование се марҳила санҷиш бозбинӣ trehfaznaya-verifikaciya-prompt-ru three-phase-verification-prompt-tg"
   },
   {
     "path": "dashboard.html",
