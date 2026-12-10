@@ -26,6 +26,8 @@ export function searchDetailed(records, query) {
   const input = String(query ?? "");
   // Bound programmatic callers as well as the HTML maxlength controls.
   if (input.length > 160) return {results:[],mode:"none"};
+  const routeMatch=publishedRouteMatch(records,input);
+  if(routeMatch!==null)return {results:routeMatch,mode:routeMatch.length?"route":"none"};
   const terms = [...new Set(words(input))];
   // A blank query opens the command list; punctuation alone is not a query.
   if (!terms.length) return norm(input) ? {results:[],mode:"none"} : {results:[...records],mode:"browse"};
@@ -47,6 +49,8 @@ export function searchDetailed(records, query) {
   const reduced=terms.filter(term=>!QUESTION_WORDS.has(term));
   const changed=reduced.length>0&&reduced.length<terms.length;
   if(changed){const normalized=rank(reduced,false);if(normalized.length)return {results:normalized,mode:"normalized"};}
+  const intent=matchLocalIntent(records,input);
+  if(intent.length)return {results:intent,mode:"intent"};
   const corrected=rank(changed?reduced:terms,true);
   return {results:corrected,mode:corrected.length?"typo":"none"};
 }
@@ -131,4 +135,36 @@ export function correctedTitle(records,query,language,options={}){
   return q.length===t.length&&q.length>0&&q.filter((word,i)=>word!==t[i]).length===1&&q.every((word,i)=>word===t[i]||nearWord(word,t[i]));
  }))];
  return titles.length===1?titles[0]:null;
+}
+
+// Recognize an exact published portal route. Never fetch pasted URLs, follow query strings,
+// accept credentials or use an external website as a search target.
+export function publishedRouteMatch(records,input){
+ const raw=String(input??"").trim();
+ if(!/^(?:\/|https?:\/\/)/i.test(raw))return null;
+ try{
+  if(raw.startsWith("//")||raw.includes("\\")||raw.length>160)return [];
+  const target=new URL(raw,"https://veyrost.com/");
+  if(target.username||target.password||target.search||target.hash||!["https:","http:"].includes(target.protocol))return [];
+  const origin=target.origin==="https://studio.veyrost.com"?target.origin:target.hostname==="veyrost.com"||target.hostname==="www.veyrost.com"?"https://veyrost.com":null;
+  if(!origin)return [];
+  const route=target.pathname.replace(/\/index\.html$/i,"/").replace(/\.html$/i,"").replace(/^\/project-/,"/projects/");
+  const canonical=origin+(route!=="/"?route.replace(/\/$/,""):route);
+  return records.filter(record=>["en","ru","tg"].some(lang=>searchDestination(record.path,lang,"https://veyrost.com/")===canonical));
+ }catch{return []}
+}
+// Curated multilingual intentions only when literal retrieval fails. No embeddings,
+// external inference, web crawling or user profiling.
+const INTENTS=Object.freeze([
+ {path:"/privacy",phrases:["digital footprint","цифровой след","изи рақамӣ"]},
+ {path:"/help",phrases:["file a complaint","подать жалобу","арз кардан","can't sign in","не удаётся войти","ворид шуда наметавонам"]},
+ {path:"orders.html",phrases:["request progress","ход заявки","пешрафти дархост"]},
+ {path:"/brief",phrases:["scope of work","техническое задание","супориши техникӣ"]},
+ {path:"/status",phrases:["is the site down","сайт не работает","сомона кор намекунад"]}
+]);
+export function matchLocalIntent(records,input){
+ const phrase=words(input).join(" ");
+ const matched=INTENTS.filter(intent=>intent.phrases.some(text=>words(text).join(" ")===phrase));
+ if(matched.length!==1)return [];
+ return records.filter(record=>record.path===matched[0].path);
 }
