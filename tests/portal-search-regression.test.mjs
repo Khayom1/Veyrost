@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { search, searchDestination } from "../assets/platform-core.mjs";
+import { search, searchDestination, searchTitle, safePath } from "../assets/platform-core.mjs";
 import records from "../assets/platform-index.mjs";
+import { storagePaths } from "../hosting/portal-routes.mjs";
+import { readFileSync } from "node:fs";
 
 const first = q => search(records,q)[0]?.path;
 test("blank command list and punctuation-only queries differ",()=>{
@@ -62,7 +64,7 @@ test("research, open-source help and founder navigate to the active language",()
     assert.equal(searchDestination(record.path,"ru",base),base.origin+"/"+path+"-ru");
     assert.equal(searchDestination(record.path,"tg",base),base.origin+"/"+path+"-tg");
     assert.equal(searchDestination(record.path,"tj",base),base.origin+"/"+path+"-tg");
-    assert.equal(searchDestination(record.path,"en",base),base.origin+"/"+path+".html");
+    assert.equal(searchDestination(record.path,"en",base),base.origin+"/"+path);
   }
 });
 test("localized portal families have one index record and no duplicate destinations",()=>{
@@ -74,4 +76,62 @@ test("localized portal families have one index record and no duplicate destinati
     const urls=records.map(r=>searchDestination(r.path,lang,base));
     assert.equal(new Set(urls).size,urls.length,lang);
   }
+});
+
+test("five verified project profiles are directly discoverable",()=>{
+  const queries=[
+    ["/projects/shahrvand",["SHAHRVAND","Шахрванд","шаҳрванд"]],
+    ["/projects/bozorcha",["Bozorcha","маркетплейс","бозори онлайн"]],
+    ["/projects/aura",["AURA","компьютерное зрение","ҳаракат даст"]],
+    ["/projects/skillguard",["SkillGuard","статический анализ навыков","таҳлили статикӣ"]],
+    ["/projects/veyrost-devkit",["VEYROST-DEVKIT","качество репозиторий","сифат репозиторий"]]
+  ];
+  for(const [path,terms] of queries)for(const query of terms){
+    const match=search(records,query).find(r=>r.path===path);
+    assert.ok(match,query);
+    for(const lang of ["en","ru","tg","tj"])assert.equal(searchDestination(match.path,lang,new URL("https://veyrost.com/")),"https://veyrost.com"+path);
+  }
+});
+test("four research families display published titles in the selected language",()=>{
+  const families=[
+    ["chain-of-contradiction-prompt-technique-en","cepochka-protivorechiy-prompt-tehnika-ru","chain-of-contradiction-prompt-technique-tg",["chain of contradiction","цепочка противоречий","занҷири зиддият"]],
+    ["counterfactual-adversarial-self-critique-prompt-en","kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru","counterfactual-adversarial-self-critique-prompt-tg",["counterfactual adversarial","контрфактическая состязательная","худтанқиди рақобатии"]],
+    ["devils-advocate-prompt-ai-self-critique-en","prompt-advokat-dyavola-samokritika-ii-ru","devils-advocate-prompt-ai-self-critique-tg",["advocate prompt","адвокат дьявола","адвокати шайтон"]],
+    ["three-phase-verification-prompt-en","trehfaznaya-verifikaciya-prompt-ru","three-phase-verification-prompt-tg",["three phase verification","трёхфазная верификация","санҷиши се марҳила"]]
+  ];
+  assert.equal(records.filter(r=>r.path.startsWith("posts/")).length,4);
+  for(const [en,ru,tg,queries] of families){
+    const record=records.find(r=>r.path==="posts/"+en+".html");
+    assert.ok(record,en);
+    for(const [i,lang] of ["en","ru","tg"].entries()){
+      assert.ok(search(records,queries[i]).includes(record),queries[i]);
+      assert.equal(searchDestination(record.path,lang,new URL("https://veyrost.com/")),"https://veyrost.com/posts/"+[en,ru,tg][i]);
+      assert.ok(searchTitle(record,lang).includes(" "),lang);
+    }
+  }
+});
+test("every sitemap URL is reachable from the local index in at least one language",()=>{
+  const origin="https://veyrost.com";
+  const sitemap=readFileSync(new URL("../sitemap.xml",import.meta.url),"utf8");
+  const urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
+  assert.ok(urls.length>=40);
+  const reachable=new Set(records.flatMap(r=>["en","ru","tg"].map(lang=>searchDestination(r.path,lang,new URL(origin)))));
+  for(const url of urls)assert.ok(reachable.has(url),"Missing sitemap URL: "+url);
+  for(const url of reachable){
+    const parsed=new URL(url);
+    if(parsed.origin==="https://studio.veyrost.com"){assert.equal(parsed.pathname,"/");continue;}
+    assert.equal(parsed.origin,origin);
+    assert.ok(storagePaths.has(parsed.pathname),"Unknown Worker route: "+parsed.pathname);
+    assert.ok(!parsed.pathname.endsWith(".html"),"Noncanonical: "+parsed.pathname);
+    assert.notEqual(parsed.pathname,"/moderator");
+  }
+});
+test("search engine bounds input and rejects malformed routes and base URLs",()=>{
+  assert.deepEqual(search(records,"a".repeat(161)),[]);
+  assert.deepEqual(search(records," ".repeat(161)),[]);
+  assert.ok(search(records,"studio").length);
+  for(const path of ["foo\n"," foo","//example.com","../account","/a?x=1","/a#x","/a%2fb","javascript:alert(1)"])assert.equal(safePath(path),false,path);
+  for(const base of ["file:///tmp/site/","https://user:pass@example.com/","invalid"])assert.equal(searchDestination("index.html","en",base),null,base);
+  assert.equal(searchDestination("index.html","en",new URL("https://veyrost.com/assets/")),"https://veyrost.com/");
+  assert.equal(searchDestination("orders.html","en",new URL("https://veyrost.com/")),"https://veyrost.com/orders");
 });
