@@ -151,3 +151,7 @@ S-002/S-004 and repository export/review criteria: shared portable file-path ali
 
 ### Candidate overlay — Cloud Repository request admission (2026-12-10 UTC)
 Existing scoped security criteria: bounded body deadline, exact byte-length validation and safe stream cancellation in disabled candidate API; local Node 8/8 parser regressions. No parity status promotion; integrated CI and live acceptance pending.
+
+
+### Verification supplement — portability and admission
+Focused diagnostic 10/10 and selected fetched-source test callbacks 30/30 in synthetic V8 (16 omitted, no full local suite); Node stream parser 8/8 and baseline comparison 2/6 -> 6/6. Keep current scoped classifications unchanged. Review, actual provider/device acceptance, complete exact-head CI and safe release remain gates.
