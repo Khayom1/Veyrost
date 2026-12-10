@@ -110,9 +110,13 @@ export function searchSuggestions(records,query,language,category="all"){
 export const SEARCH_MODES=Object.freeze(["all-words","phrase"]);
 export const SEARCH_SCOPES=Object.freeze(["all","public"]);
 export const ACCOUNT_TOOL_PATHS=Object.freeze(["account.html","orders.html","dashboard.html","studio.html"]);
+function isAccountTool(path){
+ if(path==="https://studio.veyrost.com/")return false;
+ return typeof path==="string"&&/^\/?(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i.test(path);
+}
 export function advancedSearch(records,query,{category="all",mode="all-words",scope="all"}={}){
  if(!SEARCH_CATEGORIES.includes(category)||!SEARCH_MODES.includes(mode)||!SEARCH_SCOPES.includes(scope))return {results:[],mode:"none"};
- const eligible=records.filter(r=>(category==="all"||r.category===category)&&(scope==="all"||!ACCOUNT_TOOL_PATHS.includes(r.path)));
+ const eligible=records.filter(r=>(category==="all"||r.category===category)&&(scope==="all"||!isAccountTool(r.path)));
  if(mode==="all-words")return searchDetailed(eligible,query);
  const input=String(query??"");
  if(input.length>160)return {results:[],mode:"none"};
@@ -149,8 +153,10 @@ export function publishedRouteMatch(records,input){
   const origin=target.origin==="https://studio.veyrost.com"?target.origin:target.hostname==="veyrost.com"||target.hostname==="www.veyrost.com"?"https://veyrost.com":null;
   if(!origin)return [];
   const route=target.pathname.replace(/\/index\.html$/i,"/").replace(/\.html$/i,"").replace(/^\/project-/,"/projects/");
-  const canonical=origin+(route!=="/"?route.replace(/\/$/,""):route);
-  return records.filter(record=>["en","ru","tg"].some(lang=>searchDestination(record.path,lang,"https://veyrost.com/")===canonical));
+  // Normalize only the trailing slash of a validated first-party route, not its origin.
+  const comparable=value=>value?.replace(/\/$/,"");
+  const canonical=comparable(origin+route);
+  return records.filter(record=>["en","ru","tg"].some(lang=>comparable(searchDestination(record.path,lang,"https://veyrost.com/"))===canonical));
  }catch{return []}
 }
 // Curated multilingual intentions only when literal retrieval fails. No embeddings,
