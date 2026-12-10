@@ -237,7 +237,7 @@ begin
 end $$;
 -- Non-destructive lifecycle operations on the same revision and tenant boundary.
 create function studio_repo_private.create_tag(r uuid,expected bigint,n text,pin uuid) returns bigint
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.lock_repo(r,expected);
 begin
  if not studio_repo_private.valid_ref(n) or not exists(select 1 from studio_repo_private.commits where owner_id=o and repository_id=r and commit_id=pin) then raise exception 'invalid tag' using errcode='22023'; end if;
@@ -245,18 +245,18 @@ begin
  if exists(select 1 from studio_repo_private.tags where owner_id=o and repository_id=r and (name=n or starts_with(name,n||'/') or starts_with(n,name||'/'))) then raise exception 'tag conflict' using errcode='23505'; end if;
  insert into studio_repo_private.tags(owner_id,repository_id,name,commit_id) values(o,r,n,pin);
  return studio_repo_private.bump(o,r,'tag');
-end $;
+end $$;
 create function studio_repo_private.rename_repository(r uuid,expected bigint,n text) returns bigint
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.lock_repo(r,expected);
 begin
  if n is null or length(btrim(n)) not between 1 and 60 or n ~ '[[:cntrl:]]' then raise exception 'invalid name' using errcode='22023'; end if;
  update studio_repo_private.repositories set name=btrim(n) where owner_id=o and repository_id=r and name<>btrim(n);
  if not found then raise exception 'no change' using errcode='22023'; end if;
  return studio_repo_private.bump(o,r,'rename');
-end $;
+end $$;
 create function studio_repo_private.fork_snapshot(r uuid,pin uuid,n text) returns table(repository_id uuid,head uuid,revision bigint)
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.bound_owner(); w jsonb;
 begin
  if o is null then raise exception 'repository unavailable' using errcode='42501'; end if;
@@ -264,15 +264,15 @@ begin
  if not found then raise exception 'repository unavailable' using errcode='42501'; end if;
  if n is null or length(btrim(n)) not between 1 and 60 or n ~ '[[:cntrl:]]' then raise exception 'invalid name' using errcode='22023'; end if;
  return query select x.repository_id,x.head,x.revision from studio_repo_private.create_repository(n,w) x;
-end $;
+end $$;
 create function studio_repo_private.restore_snapshot(r uuid,expected bigint,n text,expected_head uuid,pin uuid,msg text) returns table(head uuid,revision bigint)
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare o uuid:=studio_repo_private.lock_repo(r,expected); w jsonb;
 begin
  select workspace into w from studio_repo_private.commits c where c.owner_id=o and c.repository_id=r and c.commit_id=pin;
  if not found then raise exception 'invalid snapshot' using errcode='22023'; end if;
  return query select x.head,x.revision from studio_repo_private.append_commit(r,expected,n,expected_head,w,msg) x;
-end $;
+end $$;
 -- Explicit ownership and permissions, including helper functions.
 do $$
 declare f record;
