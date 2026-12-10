@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { search, localizeSearchPath, safePath } from "../assets/platform-core.mjs";
+import { search, localizeSearchPath, searchDisplayTitle, safePath } from "../assets/platform-core.mjs";
 import records from "../assets/platform-index.mjs";
 import { rankHelp } from "../assets/help-center.mjs";
 import { storagePaths, routes } from "../hosting/portal-routes.mjs";
@@ -15,7 +15,7 @@ test("search ranks title matches and handles punctuation and Tajik spelling",()=
   assert.equal(search(records,"qzzxyznotfound").length,0);
 });
 test("localized search routes stay on the portal and preserve the selected locale",()=>{
-  for(const path of ["/services","/brief","/help"]){
+  for(const path of ["/services","/brief","/help","/research","/person","/request-help"]){
     for(const [lang,suffix] of [["en",""],["ru","-ru"],["tg","-tg"],["tj","-tg"]]){
       assert.equal(localizeSearchPath(path,lang),path+suffix);
       assert.ok(storagePaths.has(path+suffix));
@@ -42,4 +42,14 @@ test("help answers reflect the catalog, privacy and anonymous brief workflow in 
     assert.ok(order.includes('href="/brief'+suffix+'"'));
     assert.ok(order.includes('href="/orders#order-form"'));
   }
+});
+
+test("navigation inventory uses canonical unique routes and localized labels",()=>{
+ const paths=records.map(x=>x.path);
+ assert.equal(new Set(paths).size,paths.length);
+ for(const path of paths)assert.ok(path.startsWith("/")&&storagePaths.has(path),path);
+ for(const base of ["/research","/request-help","/person"]){assert.ok(paths.includes(base));assert.ok(!paths.includes(base+"-ru"));assert.ok(!paths.includes(base+"-tg"));}
+ const service=records.find(x=>x.path==="/services");assert.equal(searchDisplayTitle(service,"en"),"Services");assert.equal(searchDisplayTitle(service,"ru"),"Услуги");assert.equal(searchDisplayTitle(service,"tj"),"Хизматрасониҳо");
+ for(const article of records.filter(x=>x.path.startsWith("/posts/"))){assert.ok(["en","ru","tg"].includes(article.locale));assert.equal(searchDisplayTitle(article,"ru"),article.title);}
+ assert.match(records.find(x=>x.path==="/studio").title,/Display preferences/);
 });

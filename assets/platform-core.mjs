@@ -16,10 +16,16 @@ export function search(records, query) {
   }).filter(item=>item.score>=0).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.record);
 }
 export const safePath = path => typeof path==="string" && (path==="/" || /^\/?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.html)?$/i.test(path));
-const localized = Object.freeze({"/services":{ru:"/services-ru",tg:"/services-tg"},"/help":{ru:"/help-ru",tg:"/help-tg"},"/brief":{ru:"/brief-ru",tg:"/brief-tg"}});
+const localized = Object.freeze(Object.fromEntries(["services","help","brief","research","request-help","person"].map(name=>["/"+name,{ru:"/"+name+"-ru",tg:"/"+name+"-tg"}])));
+export const normalizeLocale = language => language==="tj"?"tg":["en","ru","tg"].includes(language)?language:"en";
+export function searchDisplayTitle(record,language){
+  const parts=String(record.title).split(" · ");
+  const locale=normalizeLocale(language);
+  return !record.locale&&parts.length===3?parts[["en","ru","tg"].indexOf(locale)]:record.title;
+}
 export function localizeSearchPath(path, language){
   if(!safePath(path))return null;
-  const locale=language==="tj"?"tg":language;
+  const locale=normalizeLocale(language);
   return Object.hasOwn(localized,path) && Object.hasOwn(localized[path],locale)?localized[path][locale]:path;
 }
 export const themeValue = value => ["light","dark","system"].includes(value)?value:"dark";

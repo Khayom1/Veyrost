@@ -1,4 +1,4 @@
-import {search,localizeSearchPath,themeValue} from "./platform-core.mjs";
+import {search,localizeSearchPath,searchDisplayTitle,normalizeLocale,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
 const root=document.documentElement,base=new URL("../",import.meta.url);
 const labels={en:["Search","Pages and commands","Close","No results","Theme","Light","Dark","System","Text size","Reset"],ru:["Поиск","Страницы и команды","Закрыть","Нет результатов","Тема","Светлая","Тёмная","Системная","Размер текста","Сброс"],tg:["Ҷустуҷӯ","Саҳифаҳо ва фармонҳо","Пӯшидан","Натиҷа нест","Мавзӯъ","Равшан","Торик","Системавӣ","Андозаи матн","Аз нав"]};
@@ -19,7 +19,7 @@ function render(){
   for(const record of search(records,q.value)){
     const path=localizeSearchPath(record.path,root.lang);
     if(!path)continue;
-    const a=el("a",record.title);a.href=new URL(path,base).href;results.append(a);
+    const a=el("a",searchDisplayTitle(record,root.lang));a.href=new URL(path,base).href;a.lang=record.locale||normalizeLocale(root.lang);if(new URL(a.href).pathname===location.pathname)a.setAttribute("aria-current","page");results.append(a);
   }
   if(!results.querySelector("a"))results.append(el("p",l()[3]));
 }
