@@ -11,6 +11,7 @@ function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
   if(sql.includes('pg_catalog.pg_roles'))return {rows:[{...role,owner_member:unsafe}]};
+  if(sql.includes('append_commit(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{head,revision:'3'}]}}
   if(sql.includes('create_tag(')||sql.includes('rename_repository('))return {rows:[{revision:'2'}]};
   if(sql.includes('fork_snapshot(')||sql.includes('restore_snapshot('))return {rows:[{repository_id:repositoryId,head,revision:'2'}]};
   if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private fixture detail'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
@@ -236,4 +237,20 @@ test('cloud three-way API computes the merge base under owner scope, rejects bro
  const unsafe=fixture({...options,comparisonRows:options.comparisonRows.slice(0,2)});assert.deepEqual(await unsafe.store.execute(identity,action),{ok:false,code:'SOURCE_UNAVAILABLE'});
  const revoked=fixture({...options,live:false});assert.deepEqual(await revoked.store.execute(identity,action),{ok:false,code:'ACCESS_DENIED'});
  const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,200);
+});
+
+test('cloud single-file recovery reuses atomic commit and preserves unrelated content',async()=>{
+ const old={name:'Old',active:'a.txt',files:[{path:'a.txt',source:'old'},{path:'b.txt',source:'obsolete'}]},current={name:'Current',active:'b.txt',files:[{path:'a.txt',source:'new'},{path:'b.txt',source:'keep'}]};
+ const action={action:'restore_file',repositoryId,expectedRevision:2,name:'feature',expectedHead:second,commitId:head,path:'a.txt',message:'Recover file'};
+ const options={ancestryRows:[{commit_id:head,parent_id:null},{commit_id:second,parent_id:head}],comparisonRows:[{commit_id:head,workspace:old},{commit_id:second,workspace:current}]};
+ assert.equal(validCloudAction(action),true);assert.equal(validCloudAction({...action,ownerId}),false);assert.equal(validCloudAction({...action,path:'.git/config'}),false);
+ const f=fixture(options),out=await f.store.execute(identity,action);assert.equal(out.ok,true);assert.equal(out.revision,3);
+ const write=f.calls.find(x=>x.sql.includes('append_commit('));assert.deepEqual(write.args,[repositoryId,2,'feature',second,JSON.stringify({name:'Current',files:[{path:'a.txt',source:'old'},{path:'b.txt',source:'keep'}],active:'b.txt'}),'Recover file']);
+ assert.equal(f.calls.at(-1).sql,'commit');
+ for(const [opts,a,code] of [[options,{...action,path:'missing'},'NOT_FOUND'],[{...options,comparisonRows:[{commit_id:head,workspace:old},{commit_id:second,workspace:old}]},action,'CONFLICT'],[{...options,ancestryRows:[{commit_id:head,parent_id:null},{commit_id:second,parent_id:null}]},action,'CONFLICT'],[{...options,error:'42501'},action,'ACCESS_DENIED'],[{...options,error:'40001'},action,'REVISION_CONFLICT']]){
+  const failed=fixture(opts);assert.deepEqual(await failed.store.execute(identity,a),{ok:false,code});assert.equal(failed.calls.at(-1).sql,'rollback');
+ }
+ const collision=fixture({...options,comparisonRows:[{commit_id:head,workspace:old},{commit_id:second,workspace:{name:'Current',active:'A.txt/x',files:[{path:'A.txt/x',source:'keep'}]}}]});assert.deepEqual(await collision.store.execute(identity,action),{ok:false,code:'INVALID_ARGUMENTS'});assert.equal(collision.calls.some(x=>x.sql.includes('append_commit(')),false);
+ const stale=fixture(options);assert.deepEqual(await stale.store.execute({...identity,mfaAt:now-300001},action),{ok:false,code:'FRESH_MFA_REQUIRED'});assert.equal(stale.calls.length,0);
+ const h=runtime({session:{...identity,mfaAt:now-300001}});assert.equal((await h.http(req(action))).status,403);
 });

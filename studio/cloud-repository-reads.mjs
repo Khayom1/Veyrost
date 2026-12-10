@@ -104,3 +104,15 @@ export function cloudThreeWayReview(base,source,target){
  const nameStatus=classify(base.name,source.name,target.name);
  return {files,counts,pathConflicts,nameStatus,hasConflicts:counts.conflict>0||pathConflicts.length>0||nameStatus==='conflict'};
 }
+
+// Restore exactly one previously saved text file without altering any other file,
+// project name or current active file (unless restoring into an empty workspace).
+export function cloudRecoverFile(current,historical,path){
+ const old=historical.files.find(f=>f.path===path);
+ if(!old)return {ok:false,code:'NOT_FOUND'};
+ const existing=current.files.find(f=>f.path===path);
+ if(existing?.source===old.source)return {ok:false,code:'CONFLICT'};
+ const files=current.files.map(f=>f.path===path?{path,source:old.source}:{path:f.path,source:f.source});
+ if(!existing)files.push({path,source:old.source});
+ return {ok:true,workspace:{name:current.name,files,active:current.active??path}};
+}

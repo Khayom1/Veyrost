@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview} from '../studio/cloud-repository-reads.mjs';
+import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile} from '../studio/cloud-repository-reads.mjs';
 const w=(...files)=>({files:files.map(([path,source])=>({path,source}))});
 test('tree deduplicates directories, sorts paths and exposes only UTF-8 size metadata',()=>{
  assert.deepEqual(cloudTree(w(['z.txt','é'],['src/lib/b.js','xyz'],['src/a.js',''])),[
@@ -65,4 +65,14 @@ test('cloud three-way review detects combined case/prefix collisions and allows 
  const base={name:'Base',...w()},source={name:'Left',...w(['A','x'])},target={name:'Right',...w(['a/b','y'])};
  const conflict=cloudThreeWayReview(base,source,target);assert.deepEqual(conflict.pathConflicts,[['A','a/b']]);assert.equal(conflict.nameStatus,'conflict');assert.equal(conflict.hasConflicts,true);
  const ok=cloudThreeWayReview(base,{name:'Base',...w(['a','x'])},{name:'Base',...w(['b','y'])});assert.equal(ok.hasConflicts,false);assert.deepEqual(ok.pathConflicts,[]);
+});
+
+test('single-file recovery preserves unrelated files, metadata and inputs',()=>{
+ const current={name:'Current',active:'other',...w(['a','new'],['other','keep'])},historical={name:'Old',active:'a',...w(['a','old'],['other','obsolete'])};
+ const out=cloudRecoverFile(current,historical,'a');
+ assert.deepEqual(out,{ok:true,workspace:{name:'Current',active:'other',...w(['a','old'],['other','keep'])}});
+ assert.equal(current.files[0].source,'new');assert.equal(historical.files[1].source,'obsolete');
+ assert.deepEqual(cloudRecoverFile(current,historical,'missing'),{ok:false,code:'NOT_FOUND'});
+ assert.deepEqual(cloudRecoverFile(historical,historical,'a'),{ok:false,code:'CONFLICT'});
+ const empty={name:'Current',active:null,...w()};assert.deepEqual(cloudRecoverFile(empty,historical,'a'),{ok:true,workspace:{name:'Current',active:'a',...w(['a','old'])}});
 });

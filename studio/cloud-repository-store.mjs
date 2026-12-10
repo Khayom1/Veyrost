@@ -1,5 +1,5 @@
 import {credentialFindings} from './credential-preflight.mjs';
-import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview} from './cloud-repository-reads.mjs';
+import {cloudTree,cloudFile,cloudSearch,cloudFileDiff,cloudFileHistory,cloudMergeBase,cloudThreeWayReview,cloudRecoverFile} from './cloud-repository-reads.mjs';
 import {cloudGitExport,cloudGitRepositoryExport} from './cloud-repository-git-export.mjs';
 
 // Candidate only. No runtime role, pool, routes or provider session verifier is configured here.
@@ -44,6 +44,7 @@ export function validCloudAction(a){
   case 'tag':return exact(a,['action','repositoryId','expectedRevision','name','commitId'])&&version()&&ref(a.name)&&uuid(a.commitId);
   case 'rename':return exact(a,['action','repositoryId','expectedRevision','name'])&&version()&&text(a.name,60);
   case 'fork':return exact(a,['action','repositoryId','commitId','name'])&&id()&&uuid(a.commitId)&&text(a.name,60);
+  case 'restore_file':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','commitId','path','message'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&uuid(a.commitId)&&a.expectedHead!==a.commitId&&path(a.path)&&text(a.message,120);
   case 'restore':return exact(a,['action','repositoryId','expectedRevision','name','expectedHead','commitId','message'])&&version()&&ref(a.name)&&uuid(a.expectedHead)&&uuid(a.commitId)&&a.expectedHead!==a.commitId&&text(a.message,120);
   case 'open_pull':return exact(a,['action','repositoryId','expectedRevision','source','target','sourceHead','targetHead','title'])&&version()&&ref(a.source)&&ref(a.target)&&a.source!==a.target&&uuid(a.sourceHead)&&uuid(a.targetHead)&&a.sourceHead!==a.targetHead&&text(a.title,120);
   case 'decide_pull':return exact(a,['action','repositoryId','expectedRevision','pullId','sourceHead','targetHead','approve'])&&version()&&uuid(a.pullId)&&uuid(a.sourceHead)&&uuid(a.targetHead)&&a.sourceHead!==a.targetHead&&typeof a.approve==='boolean';
@@ -195,6 +196,20 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
     }
     case 'rename':{
      const row=(await q('select studio_repo_private.rename_repository($1,$2,$3) as revision',[r,a.expectedRevision,a.name])).rows[0];out={repositoryId:r,revision:numberRevision(row.revision)};break
+    }
+    case 'restore_file':{
+     const {rows}=await q('select commit_id,parent_id from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
+     if(!rows.some(x=>x.commit_id===a.commitId)||!rows.some(x=>x.commit_id===a.expectedHead)){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     if(rows.some(x=>!uuid(x.commit_id)||(x.parent_id!==null&&!uuid(x.parent_id)))||cloudMergeBase(rows,a.commitId,a.expectedHead)!==a.commitId){await q('rollback');begun=false;return fail('CONFLICT')}
+     const snapshots=(await q('select commit_id,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id in ($3,$4)',[owner,r,a.commitId,a.expectedHead])).rows;
+     const old=snapshots.find(x=>x.commit_id===a.commitId),current=snapshots.find(x=>x.commit_id===a.expectedHead);
+     if(snapshots.length!==2||!old||!current||!validCloudWorkspace(old.workspace)||!validCloudWorkspace(current.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     const recovered=cloudRecoverFile(current.workspace,old.workspace,a.path);
+     if(!recovered.ok){await q('rollback');begun=false;return fail(recovered.code)}
+     if(!validCloudWorkspace(recovered.workspace)){await q('rollback');begun=false;return fail('INVALID_ARGUMENTS')}
+     // Reuse the existing atomic append contract: branch/head CAS, protection, quota and audit.
+     const row=(await q('select * from studio_repo_private.append_commit($1,$2,$3,$4,$5::jsonb,$6)',[r,a.expectedRevision,a.name,a.expectedHead,JSON.stringify(recovered.workspace),a.message])).rows[0];
+     out={repositoryId:r,head:row.head,revision:numberRevision(row.revision)};break
     }
     case 'fork':
     case 'restore':{
