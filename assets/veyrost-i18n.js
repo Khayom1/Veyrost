@@ -1,6 +1,14 @@
 // VEYROST interface translations. English is the canonical source language.
 const en = {};
 const ru = {
+  "Pinned shortcuts":"Закреплённые ссылки",
+  "No shortcuts pinned. Choose up to five. No visit history is saved.":"Нет закреплённых ссылок. Выберите до пяти. История посещений не сохраняется.",
+  "Choose a shortcut":"Выберите ссылку",
+  "Pin":"Закрепить",
+  "Remove":"Убрать",
+  "Clear all":"Очистить",
+  "Your pinned shortcuts":"Ваши закреплённые ссылки",
+  "Service reachability":"Доступность сервисов",
 "Settings":"Настройки","Overview":"Обзор","Projects":"Проекты","Workspace":"Рабочая среда","Company":"Компания","Research":"Исследования","Contact":"Контакты",
 "ENGINEERING GROUP":"ИНЖЕНЕРНАЯ ГРУППА","AURA OFF":"AURA ВЫКЛ","AURA ON":"AURA ВКЛ","MOVE ITEMS":"ПЕРЕМЕСТИТЬ БЛОКИ","FINISH EDIT":"ЗАВЕРШИТЬ РЕДАКТИРОВАНИЕ",
 "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN":"НЕЗАВИСИМАЯ ТЕХНОЛОГИЧЕСКАЯ ИНИЦИАТИВА · ТАДЖИКИСТАН",
@@ -67,6 +75,14 @@ const ru = {
 "Email":"Электронная почта","Telegram":"Телеграм","GitHub ↗":"GitHub ↗"
 };
 const tj = {
+  "Pinned shortcuts":"Пайвандҳои интихобшуда",
+  "No shortcuts pinned. Choose up to five. No visit history is saved.":"Пайванд интихоб нашудааст. То панҷ пайванд интихоб кунед. Таърихи боздид сабт намешавад.",
+  "Choose a shortcut":"Пайвандро интихоб кунед",
+  "Pin":"Илова",
+  "Remove":"Хориҷ",
+  "Clear all":"Пок кардани ҳама",
+  "Your pinned shortcuts":"Пайвандҳои интихобкардаи шумо",
+  "Service reachability":"Дастрасии хизматрасониҳо",
 "Settings":"Танзимот","Overview":"Шарҳи умумӣ","Projects":"Лоиҳаҳо","Workspace":"Муҳити корӣ","Company":"Ширкат","Research":"Таҳқиқот","Contact":"Тамос",
 "ENGINEERING GROUP":"ГУРӮҲИ МУҲАНДИСӢ","AURA OFF":"AURA ХОМӮШ","AURA ON":"AURA ФАЪОЛ","MOVE ITEMS":"ҶОЙИВАЗКУНИИ ҚИСМҲО","FINISH EDIT":"АНҶОМИ ТАҲРИР",
 "INDEPENDENT TECHNOLOGY INITIATIVE · TAJIKISTAN":"ТАШАББУСИ МУСТАҚИЛИ ТЕХНОЛОГӢ · ТОҶИКИСТОН",
@@ -806,11 +822,11 @@ Object.assign(ru, {
   "Selected work":"Избранные работы",
   "Explore the source and current status of our projects.":"Посмотрите исходный код и узнайте текущее состояние проектов.",
   "View all projects":"Все проекты",
-  "A lifestyle app for Android with tracking for water, food and activity.":"Приложение для Android для учёта воды, питания и активности.",
+  "An Android development project for daily planning, shopping lists and practical learning.":"Проект Android для ежедневного планирования, списков покупок и практического обучения.",
   "About SHAHRVAND":"О SHAHRVAND",
-  "An open-source marketplace prototype with buyer and seller workflows.":"Прототип маркетплейса с открытым кодом и функциями для покупателей и продавцов.",
+  "An open-source multi-vendor marketplace release candidate, not yet production-verified.":"Кандидат на выпуск маркетплейса с открытым кодом и несколькими продавцами; эксплуатация ещё не подтверждена.",
   "About Bozorcha":"О Bozorcha",
-  "A local tool that checks AI agent skills for risky patterns.":"Локальный инструмент для поиска рискованных шаблонов в навыках ИИ-агентов.",
+  "A local static-analysis tool for reviewing AI agent skills; findings do not guarantee safety.":"Локальный инструмент статического анализа навыков ИИ-агентов; результаты не гарантируют безопасность.",
   "About SkillGuard":"О SkillGuard",
   "Have a question before starting?":"Есть вопросы перед началом?",
   "Find out what we can build, prepare your brief, or ask us about your project.":"Узнайте, что мы можем сделать, подготовьте заявку или задайте нам вопрос о проекте.",
@@ -837,11 +853,11 @@ Object.assign(tj, {
   "Selected work":"Корҳои интихобшуда",
   "Explore the source and current status of our projects.":"Коди манбаъ ва вазъи ҷории лоиҳаҳоро бинед.",
   "View all projects":"Ҳамаи лоиҳаҳо",
-  "A lifestyle app for Android with tracking for water, food and activity.":"Барномаи Android барои сабти об, ғизо ва фаъолияти ҷисмонӣ.",
+  "An Android development project for daily planning, shopping lists and practical learning.":"Лоиҳаи Android барои нақшаи ҳаррӯза, рӯйхати харид ва омӯзиши амалӣ.",
   "About SHAHRVAND":"Дар бораи SHAHRVAND",
-  "An open-source marketplace prototype with buyer and seller workflows.":"Намунаи бозори онлайн бо коди кушода ва имконот барои харидорону фурӯшандагон.",
+  "An open-source multi-vendor marketplace release candidate, not yet production-verified.":"Номзади нашри бозори онлайн бо коди кушода ва чанд фурӯшанда; истифодаи истеҳсолӣ ҳанӯз тасдиқ нашудааст.",
   "About Bozorcha":"Дар бораи Bozorcha",
-  "A local tool that checks AI agent skills for risky patterns.":"Абзоре барои ошкор кардани аломатҳои хатар дар малакаҳои агентҳои зеҳни сунъӣ дар дастгоҳи худ.",
+  "A local static-analysis tool for reviewing AI agent skills; findings do not guarantee safety.":"Абзори таҳлили статикии маҳаллӣ барои баррасии малакаҳои агентҳои зеҳни сунъӣ; натиҷаҳо амниятро кафолат намедиҳанд.",
   "About SkillGuard":"Дар бораи SkillGuard",
   "Have a question before starting?":"Пеш аз оғоз савол доред?",
   "Find out what we can build, prepare your brief, or ask us about your project.":"Бинед, ки мо чӣ сохта метавонем, дархостатонро омода кунед ё дар бораи лоиҳа ба мо савол диҳед.",
@@ -932,4 +948,7 @@ Object.assign(tj, {
 });
 Object.assign(ru, {"Explore VEYROST":"Возможности VEYROST","Find products, services, guides and account tools in one place.":"Продукты, услуги, руководства и настройки аккаунта в одном месте.","Search VEYROST":"Поиск по VEYROST","Search within VEYROST only. Queries stay in your browser.":"Поиск только по VEYROST. Запросы остаются в вашем браузере.","VEYROST products and services":"Продукты и услуги VEYROST","⌘":"⌘","◇":"◇","▤":"▤","▦":"▦","◎":"◎","?":"?","◈":"◈","⚙":"⚙"});
 Object.assign(tj, {"Explore VEYROST":"Имкониятҳои VEYROST","Find products, services, guides and account tools in one place.":"Маҳсулот, хизматрасонӣ, дастурҳо ва воситаҳои ҳисоб дар як ҷо.","Search VEYROST":"Ҷустуҷӯ дар VEYROST","Search within VEYROST only. Queries stay in your browser.":"Ҷустуҷӯ танҳо дар VEYROST. Дархостҳо дар браузери шумо мемонанд.","VEYROST products and services":"Маҳсулот ва хизматрасониҳои VEYROST","⌘":"⌘","◇":"◇","▤":"▤","▦":"▦","◎":"◎","?":"?","◈":"◈","⚙":"⚙"});
+// Keep the static home fallback and the runtime search disclosure in sync with the shared dictionaries.
+Object.assign(ru, {"Search within VEYROST only. This search processes queries locally.":"Поиск только по VEYROST. Этот поиск обрабатывает запросы локально.","Search requires JavaScript. The product and service links below are still available.":"Для поиска необходим JavaScript. Ссылки на продукты и услуги ниже по-прежнему доступны."});
+Object.assign(tj, {"Search within VEYROST only. This search processes queries locally.":"Ҷустуҷӯ танҳо дар VEYROST. Ин ҷустуҷӯ дархостҳоро маҳаллӣ коркард мекунад.","Search requires JavaScript. The product and service links below are still available.":"Барои ҷустуҷӯ JavaScript зарур аст. Пайвандҳои маҳсулот ва хизматрасониҳо дар поён дастрасанд."});
 export const dictionaries = { en, ru, tj };
