@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 export async function runStudioMergeSmoke(browser,worker,origin){
  for(const viewport of [{width:390,height:844},{width:1280,height:800}]){
   const context=await browser.newContext({viewport});
@@ -26,7 +27,19 @@ export async function runStudioMergeSmoke(browser,worker,origin){
    const out=JSON.parse(await readFile(await file.path(),'utf8'));assert.equal(out.format,'veyrost-native-repository-v3');
    assert.deepEqual(out.repository.commits.at(-1).workspace.files,[{path:'a.txt',source:'source'},{path:'b.txt',source:'target-only'}]);
    assert.equal(out.repository.commits.at(-1).parent,3);assert.equal(out.repository.commits.at(-1).mergeParent,2);
-   assert.equal(out.repository.pulls[0].state,'merged');assert.deepEqual(errors,[]);
+   assert.equal(out.repository.pulls[0].state,'merged');
+   await page.locator('#native-tags summary').click();await page.locator('#native-tag-name').fill('release-1');await page.locator('#native-tag-commit').selectOption(String(out.repository.commits.at(-1).id));await page.locator('#native-tag-create').click();
+   const tag=page.locator('#native-tag-list .repo-entry').filter({hasText:'release-1'});await tag.waitFor();
+   const manifestEvent=page.waitForEvent('download');await tag.getByRole('button',{name:'Release manifest',exact:true}).click();const manifestFile=await manifestEvent;
+   const manifest=JSON.parse(await readFile(await manifestFile.path(),'utf8'));assert.equal(manifestFile.suggestedFilename(),'release-1.release.json');assert.equal(manifest.commit,out.repository.commits.at(-1).id);
+   const zipEvent=page.waitForEvent('download');await tag.getByRole('button',{name:'Download tagged ZIP',exact:true}).click();const zipFile=await zipEvent;
+   const zip=await readFile(await zipFile.path());assert.equal(manifest.archive.sha256,createHash('sha256').update(zip).digest('hex'));
+   const chooserEvent=page.waitForEvent('filechooser');await tag.getByRole('button',{name:'Verify ZIP',exact:true}).click();await (await chooserEvent).setFiles({name:'release-1.zip',mimeType:'application/zip',buffer:zip});
+   await page.waitForFunction(()=>document.getElementById('native-release-status').textContent.includes('matches the selected tag exactly'));
+   const tampered=Buffer.from(zip);tampered[0]^=1;
+   const chooserBad=page.waitForEvent('filechooser');await tag.getByRole('button',{name:'Verify ZIP',exact:true}).click();await (await chooserBad).setFiles({name:'modified.zip',mimeType:'application/zip',buffer:tampered});
+   await page.waitForFunction(()=>document.getElementById('native-release-status').textContent.includes('does not match'));
+   assert.deepEqual(errors,[]);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
    console.log('PASS Studio divergent merge and v3 backup',viewport);
   }finally{await context.close()}
