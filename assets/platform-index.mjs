@@ -68,7 +68,7 @@ export default [
   {
     "path": "/help",
     "title": "Help Center · Справочный центр · Маркази кӯмак",
-    "keywords": "services project examples orders templates FAQ password recovery справка помощь пароль восстановление кӯмак савол рамз барқарор help guide documentation troubleshoot how to инструкция руководство помощь восстановить доступ дастур роҳнамо ёрӣ барқарор кардани дастрасӣ",
+    "keywords": "services project examples orders templates FAQ password recovery справка помощь пароль восстановление кӯмак савол рамз барқарор help guide documentation troubleshoot how to инструкция руководство помощь восстановить доступ дастур роҳнамо ёрӣ барқарор кардани дастрасӣ feedback draft report issue черновик отзыва сообщение об ошибке пешниҳоди фикр мушкили техникӣ",
     "category": "services"
   },
   {
