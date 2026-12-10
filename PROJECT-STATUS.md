@@ -1,5 +1,17 @@
 # VEYROST Project Status
 
+## Studio engineering — request admission release hardening — 2026-12-10 UTC
+
+**Status: isolated source and focused regressions passed; draft PR #142, stacked on #131; no release.**
+
+- Main observed: `ea1f51600b92a4ac382c33927500ce9f379a99a6`; exact main push CI 3/3 success. Latest observed #134 core 3/3, #141 cloud repository 4/4 (including isolated PostgreSQL), #107 MCP 4/4, #131 Marketplace 3/3 workflow success. Do not treat separate green PRs as a green combined release.
+- Fixed malformed signature admission before body acquisition, bounded streamed request allocation, controlled read/cancellation failures, invalid or mismatched declared length, strict UTF-8 decoding, fail-closed signature verifier exceptions. Existing authenticated event handling and persistence unchanged.
+- Source [dade1dc4eb5cd5a58fbc3999e755004a30edbb35](https://github.com/Khayom1/Veyrost/commit/dade1dc4eb5cd5a58fbc3999e755004a30edbb35); tests [dd3f3633141df94becd81c5541a995a5c98f80db](https://github.com/Khayom1/Veyrost/commit/dd3f3633141df94becd81c5541a995a5c98f80db). Local Node 22.16.0: initial nine cases 4 pass / 5 fail on exact parent blob; corrected 11 new and five inherited cases 16/16 PASS; syntax PASS. Source and test blob hashes matched GitHub. No full checkout, actual D1, provider E2E or live mutation.
+- [PR #142](https://github.com/Khayom1/Veyrost/pull/142), draft, based on #131. Exact final-head CI and independent review pending. Preserve #134, #141, #107 and #131. No automatic merge/deploy, billing, credentials or migration.
+- Remaining release gates: combined latest-main candidate and regression, authenticated staging isolation with real provider, D1 read-only aggregate review and approved migration/rollback, scoped deployment approval, physical device acceptance. Terminal/runtime/hosting require separate safe architecture; do not expose incomplete features or claim parity.
+
+---
+
 ## Studio engineering cycle 004 — Marketplace isolated review — 2026-12-10 UTC
 
 **Status: reviewed SQL candidate and actual local SQLite fixtures passed; no D1 deployment or production data access.**
