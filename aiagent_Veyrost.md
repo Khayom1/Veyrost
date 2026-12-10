@@ -1939,3 +1939,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 - Status: in progress on `fix/studio-github-file-policy-20261210`; base `86c07a3efa253e1de728200f9d548d0d96653522`.
 - Scope: `studio/public-github.mjs`, `tests/studio-public-github.test.mjs` only; align direct reads with authorized regular text-file listing and test denial paths. No production changes, no credential changes, no overlap with native repository review PR #102.
+
+- Implementation commit: `251f24d9a80818203377d600107b6c51304623dc`. Direct reads now verify eligible tree entries and read the checked blob SHA; regression tests exercise authorized reads, denied modes/paths/repos, invalid blob metadata and malformed text. CI and live OAuth verification pending. Main observed before handoff: `86c07a3efa253e1de728200f9d548d0d96653522`.
