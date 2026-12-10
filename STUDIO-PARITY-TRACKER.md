@@ -1,6 +1,6 @@
 # VEYROST Studio — 68-criterion parity tracker
 
-Cycle 006 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means scoped candidate acceptance, not full GitHub parity. All deployment fields remain NOT VERIFIED. Local source acceptance and separate cloud PostgreSQL/API acceptance are distinguished.
+Cycle 007 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means scoped candidate acceptance, not full GitHub parity. Deployment remains NOT VERIFIED. Priority/cost plan: STUDIO-PRIORITY-COST-ROADMAP.md.
 
 ## Evidence references
 - **C:** [Core candidate #127](https://github.com/Khayom1/Veyrost/pull/127), head `cef3434322e60970bbec4262425993a045232aa0`, [site validation 48480108769](https://github.com/Khayom1/Veyrost/actions/runs/48480108769), complete suite + Studio browser step success. Relevant tests: native repository, tags, Git export, file recovery, three-way review, editor navigation, line review; mock account only.
@@ -18,6 +18,9 @@ Cycle 006 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 - **R6:** [Local #134](https://github.com/Khayom1/Veyrost/pull/134) `91c73f602706a6b83b819a869a07db7bc68b742f`: 3/3 workflow PASS; [site](https://github.com/Khayom1/Veyrost/actions/runs/48498142971). Historical ref operations, manual resolution and Issues; 919/919 full CI at preceding source head.
 - **DB6:** [Cloud #138](https://github.com/Khayom1/Veyrost/pull/138) `22fa93acf33d296c37eaf6e39bf140b8b364457d`: 4/4 workflow PASS, [PostgreSQL](https://github.com/Khayom1/Veyrost/actions/runs/48497999559), [site](https://github.com/Khayom1/Veyrost/actions/runs/48497999531). Actual disposable DB tenant/CAS acceptance; SDK provider fixture, no live DB/API.
 
+- **D7:** [#134 diagnostics](https://github.com/Khayom1/Veyrost/commit/483482df1edc3d5f4e4e6791f48650b615f37e29), unit and Studio browser steps PASS; exact workflow state: VEYROST site validation: in_progress (48517739392); AURA engine checks: success (48517739431); Matter Engine checks: success (48517739453).
+- **B7:** [#138 pilot budget](https://github.com/Khayom1/Veyrost/commit/080179fa0a4585dadb28f0ea6911f386a85b9c64), [isolated PostgreSQL](https://github.com/Khayom1/Veyrost/actions/runs/48518000276) PASS, cross-owner final slot race and atomic quota acceptance. No deployed quota or actual provider spend verified.
+
 ## Current scoped status counts
 - IMPLEMENTED: 0
 - MISSING: 4
@@ -32,7 +35,7 @@ Cycle 006 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 | S-001 | Сохтани лоиҳа | Дастрас | VERIFIED | Core | C | NOT VERIFIED | Create/template/import lifecycle | Confirm integrated candidate and release |
 | S-002 | Репозиторийи мустақили Git | Маҳдуд | PARTIAL | Local snapshot graph/Git export; independent cloud snapshot schema/API candidate | R6, DB6 | NOT VERIFIED | No Git wire-compatible server or activated provider | Real provider and Git interoperability |
 | S-003 | Репозиторийи маҳаллӣ | Дастрас | VERIFIED | Local native graph and IndexedDB | C | NOT VERIFIED | Cloud interoperability not part of local acceptance | Integrated candidate regression |
-| S-004 | Репозиторийи абрӣ | Маҳдуд | PARTIAL | Cloud workspace mock plus separate private PostgreSQL repository/API candidate | L, DB6 | NOT VERIFIED | No deployed API or actual managed provider A/B acceptance | Trusted live-session adapter and staging E2E |
+| S-004 | Репозиторийи абрӣ | Маҳдуд | PARTIAL | Cloud workspace mock plus separate private PostgreSQL repository/API and atomic pilot budget | L, DB6, B7 | NOT VERIFIED | No activated provider, actual A/B acceptance or real quota headroom | Trusted live-session, provider capacity and staging E2E |
 | S-005 | Branch Management | Дастрас | VERIFIED | Local historical branch creation, safe rename/delete and ancestry comparison; cloud branch operations in isolation | R6, DB6 | NOT VERIFIED | Remote provider not active | Staging ref lifecycle |
 | S-006 | Commit History | Дастрас | VERIFIED | Local immutable snapshots and isolated cloud immutable snapshot storage | R6, DB6 | NOT VERIFIED | Cloud source history not deployed | Authenticated cloud lifecycle |
 | S-007 | Pull Requests | Маҳдуд | PARTIAL | Local PRs; owner-only pinned cloud PR and fast-forward operations | R6, DB6 | NOT VERIFIED | No multi-user reviewer authorization | Staging review and multi-user design |
@@ -42,8 +45,8 @@ Cycle 006 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 | S-011 | Tags | Нест | VERIFIED | Local immutable tags and tagged ZIP | C | NOT VERIFIED | Remote tags not demonstrated | Remote refs and protection |
 | S-012 | Releases | Нест | PARTIAL | Local tagged ZIP, per-file and archive SHA-256 manifest, exact ZIP verification | I | NOT VERIFIED | Remote release publication, notes/assets and signing absent | Authorized release lifecycle |
 | S-013 | Code Review | Дастрас | VERIFIED | Local read-only bounded line review | C | NOT VERIFIED | Remote collaborative code review not demonstrated | Review comments/permissions |
-| S-014 | Three-way Comparison | Маҳдуд | PARTIAL | Local pinned three-way comparison and divergent merge | I | NOT VERIFIED | Whole-file resolution only; no remote comparison | Line-level and remote collaboration design |
-| S-015 | Conflict Resolution | Маҳдуд | PARTIAL | Explicit local whole-file conflict choices, persisted two-parent merge | I | NOT VERIFIED | No line-level editor or remote conflict resolution | Validated line-resolution UX and cloud merge model |
+| S-014 | Three-way Comparison | Маҳдуд | PARTIAL | Local pinned three-way comparison and bounded manual conflict resolution | I, R6 | NOT VERIFIED | No remote collaboration; limited merge suggestion | Remote comparison design |
+| S-015 | Conflict Resolution | Маҳдуд | PARTIAL | Local whole-file and explicit manual resolution; conservative separated-change suggestion | I, R6 | NOT VERIFIED | No full diff3 or remote collaboration | Broader conflict model |
 | S-016 | Snapshot Recovery | Дастрас | VERIFIED | Local restore snapshot creates new commit | C | NOT VERIFIED | Cloud recovery not demonstrated | Remote restore lifecycle |
 | S-017 | File Recovery | Дастрас | VERIFIED | Selective file recovery with stale-state guard | C | NOT VERIFIED | Cloud recovery not demonstrated | Integrated regression |
 | S-018 | Муҳаррири онлайн | Дастрас | VERIFIED | Browser editor | C | NOT VERIFIED | Full editor parity not implied | Accessibility and large-workspace acceptance |
@@ -52,7 +55,7 @@ Cycle 006 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 | S-021 | Find & Replace | Дастрас | VERIFIED | Literal match navigation/replacement | C | NOT VERIFIED | Regex and advanced modes not demonstrated | Add bounded advanced search |
 | S-022 | Undo / Redo | Дастрас | VERIFIED | Local undo/redo and recovery flow | C | NOT VERIFIED | Multi-user undo not demonstrated | Integrated regression |
 | S-023 | Syntax Highlighting | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | No current focused syntax audit | Inspect editor lexer and highlighting |
-| S-024 | IntelliSense | Нест | PARTIAL | Bounded heuristic outline, integrated CI verified; no completion | O/I | NOT VERIFIED | Full parser, type-aware completion and diagnostics absent | Language-service contract |
+| S-024 | IntelliSense | Нест | PARTIAL | Local bounded outline and non-executing file diagnostics; no completion | O, I, D7 | NOT VERIFIED | Full parser and type-aware completion absent | Language tooling with bounded resources |
 | S-025 | Terminal | Нест | MISSING | Policy explicitly excludes server execution | P | NOT VERIFIED | No terminal sandbox | Isolated sandbox architecture and resource controls |
 | S-026 | Debugger | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No debugger acceptance | Design isolated debugging model |
 | S-027 | Live Preview | Маҳдуд | PARTIAL | Local static preview | C | NOT VERIFIED | Arbitrary execution not supported | Secure preview isolation and compatibility |
@@ -63,7 +66,7 @@ Cycle 006 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 | S-032 | AI Code Review | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | No actual AI review acceptance | Distinguish static review from AI |
 | S-033 | AI Bug Fixing | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No bug-fix acceptance | Reviewable patches and approval |
 | S-034 | AI Agents | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | No agent acceptance | Isolated agent protocol |
-| S-035 | MCP Integration | Маҳдуд | PARTIAL | Separate disabled MCP foundation with mandatory admission | M/M5 | NOT VERIFIED | Real issuer/ingress/provider acceptance and remaining CI | Staging configuration and exact-head CI |
+| S-035 | MCP Integration | Маҳдуд | PARTIAL | Disabled MCP foundation with mandatory admission; exact prior CI 4/4 PASS | M, M5 | NOT VERIFIED | Real issuer/provider acceptance absent | Staging configuration and integration |
 | S-036 | Пайвастшавӣ ба Supabase | Маҳдуд | PARTIAL | Scoped integration candidate and cloud workspace mock | C/L | NOT VERIFIED | Real provider authorization acceptance pending | Test least-privilege consent in staging |
 | S-037 | Database Management-и дохилӣ | Нест | UNKNOWN | Baseline missing | PDF | NOT VERIFIED | Database administration not verified | Inspect read-only database scope |
 | S-038 | SQL Editor-и махсус | Маҳдуд | UNKNOWN | Baseline limited | PDF | NOT VERIFIED | SQL editor execution not verified | SQL editing and permission contract |
@@ -77,7 +80,7 @@ Cycle 006 · 2026-12-10 UTC. Historical PDF baseline retained. VERIFIED means sc
 | S-046 | Secret Scanning | Маҳдуд | PARTIAL | Credential preflight and source audit in CI | C/P | NOT VERIFIED | Not exhaustive secret scanning | Expand safe fixture corpus |
 | S-047 | Vulnerability Scanning | Нест | UNKNOWN | Local dependency metadata inventory is not vulnerability scanning | I | NOT VERIFIED | No advisory matching or vulnerability acceptance | Offline advisory data contract and safe matching |
 | S-048 | Branch Protection | Маҳдуд | PARTIAL | Configurable local branch protection, reviewed merge, branch with changes | I | NOT VERIFIED | Not server-side enforcement or multi-user access control | Remote ref policy and authorization |
-| S-049 | Audit Logs | Маҳдуд | PARTIAL | Cloud metadata audit events in transactional PostgreSQL candidate | DB6 | NOT VERIFIED | No production audit stream or retention verification | Real provider audit acceptance |
+| S-049 | Audit Logs | Маҳдуд | PARTIAL | Transactional cloud metadata audit with quota rollback and contention acceptance | DB6, B7 | NOT VERIFIED | No production audit stream or retention acceptance | Real provider audit acceptance |
 | S-050 | Backup & Restore | Дастрас | VERIFIED | Local backup/restore and graph validation | C | NOT VERIFIED | Cloud backup acceptance pending | Disaster recovery test |
 | S-051 | Dependency Security | Нест | PARTIAL | Bounded local npm v2/v3 lockfile inventory and metadata checks | I | NOT VERIFIED | No registry resolution, CVE or package integrity assurance | Advisory matching and artifact integrity |
 | S-052 | Issues | Дастрас | VERIFIED | Local issue status, descriptions, Unicode labels, notes and linked refs | R6 | NOT VERIFIED | No cloud/shared issue collaboration | Staging issue persistence and collaboration design |
