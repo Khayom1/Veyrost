@@ -3,6 +3,17 @@ import { allowedPortalAsset } from "./portal-assets.mjs";
 import { protectedDocument, documentPolicy, sensitivePermissions, localBriefDocument, localBriefPolicy, localHelpDocument, localHelpPolicy, localStatusDocument, localStatusPolicy } from "./portal-security.mjs";
 
 const apex = "veyrost.com";
+// A missing allowlisted asset is a release/service failure, not a genuine unknown URL.
+function unavailable(request,headers){
+ const result=new Headers(headers);
+ result.set("Cache-Control","no-store");
+ result.set("X-Robots-Tag","noindex, nofollow");
+ result.set("Retry-After","60");
+ result.set("Content-Type","text/plain; charset=utf-8");
+ result.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+ result.set("Referrer-Policy","no-referrer");
+ return new Response(request.method==="HEAD"?null:"VEYROST — temporarily unavailable. Please try again later.",{status:503,headers:result});
+}
 const privatePage = /^\/(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i;
 
 export default {
@@ -42,14 +53,17 @@ export default {
     url.pathname = storagePaths.get(path) ?? path;
     if (url.pathname === "/404.html" || !allowedPortalAsset(url.pathname)) {
       url.pathname = "/404.html"; url.search = "";
-      const missing = await env.ASSETS.fetch(new Request(url, request));
+      let missing;
+      try{missing=await env.ASSETS.fetch(new Request(url,request));}catch{/* Preserve genuine unknown-route 404. */}
       const result = new Headers(headers);
       result.set("Content-Type", "text/html; charset=utf-8");
       result.set("Cache-Control", "no-store");
       result.set("X-Robots-Tag", "noindex, nofollow");
-      return new Response(request.method === "HEAD" ? null : missing.body, {status:404,headers:result});
+      return new Response(request.method === "HEAD" ? null : missing?.ok ? missing.body : "VEYROST — page not found.", {status:404,headers:result});
     }
-    const asset = await env.ASSETS.fetch(new Request(url, request));
+    let asset;
+    try{asset=await env.ASSETS.fetch(new Request(url,request));}catch{return unavailable(request,headers);}
+    if(!asset||!(asset.ok||asset.status===304))return unavailable(request,headers);
     let body = asset.body;
     const result = new Headers(asset.headers);
     // Keep multilingual plain-text public media material readable in browsers.
@@ -59,8 +73,9 @@ export default {
     if (protectedDocument.test(path) && asset.status === 200 && /text\/html/i.test(result.get("content-type") || "")) {
       result.set("Permissions-Policy", sensitivePermissions);
       if (request.method === "GET") {
-        const html = await asset.text();
-        result.set("Content-Security-Policy", await documentPolicy(html));
+        let html,policy;
+        try{html=await asset.text();policy=await documentPolicy(html);}catch{return unavailable(request,headers);}
+        result.set("Content-Security-Policy",policy);
         for (const name of ["content-length","content-encoding","etag","last-modified"]) result.delete(name);
         body = html;
       }
