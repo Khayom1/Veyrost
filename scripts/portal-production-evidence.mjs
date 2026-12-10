@@ -17,6 +17,14 @@ export const sentinelFiles = Object.freeze([
   ["/assets/help-center.mjs", "assets/help-center.mjs"]
 ].map(pair=>Object.freeze(pair)));
 const MAX_BYTES = 2 * 1024 * 1024;
+function acceptedMediaType(file, header) {
+  const type=(header??"").split(";",1)[0].trim().toLowerCase();
+  if(file.endsWith(".html"))return type==="text/html";
+  if(file.endsWith(".mjs"))return type==="text/javascript"||type==="application/javascript";
+  if(file.endsWith(".xml"))return type==="application/xml"||type==="text/xml";
+  if(file.endsWith(".txt"))return type==="text/plain";
+  return false;
+}
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 async function boundedBody(response) {
   if (!response.body) throw Error("missing response body");
@@ -47,11 +55,17 @@ export async function verifyPublicSamples({artifactDir,fetcher=fetch}) {
       if(response.status!==200) {
         item.state="HTTP_MISMATCH";
         await response.body?.cancel();
-      } else if(response.url && response.url!==PRIMARY_ORIGIN+path) {
+      } else if(response.redirected || (response.url && response.url!==PRIMARY_ORIGIN+path)) {
         item.state="ORIGIN_OR_ROUTE_MISMATCH";
         await response.body?.cancel();
       } else if(response.headers.get("x-robots-tag")?.toLowerCase().includes("noindex")) {
         item.state="INDEXABILITY_MISMATCH";
+        await response.body?.cancel();
+      } else if(!acceptedMediaType(file,response.headers.get("content-type"))) {
+        item.state="MEDIA_TYPE_MISMATCH";
+        await response.body?.cancel();
+      } else if(response.headers.get("x-content-type-options")?.trim().toLowerCase()!=="nosniff") {
+        item.state="SECURITY_HEADER_MISMATCH";
         await response.body?.cancel();
       } else {
         const bytes=await boundedBody(response);
