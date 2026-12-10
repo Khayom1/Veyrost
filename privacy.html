@@ -17,7 +17,7 @@
 <link rel="icon" type="image/png" sizes="256x256" href="assets/veyrost-emblem.png">
 <link rel="apple-touch-icon" href="assets/veyrost-emblem.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="assets/veyrost-emblem.svg">
-<style>body{background:#10151d;color:#eef1f5;font:1rem/1.65 system-ui,sans-serif;margin:0}main{width:min(100% - 2rem,46rem);margin:2rem auto 4rem}a{color:#92defb}h1,h2{line-height:1.2}h2{margin-top:2rem}header img{vertical-align:middle;margin-right:.65rem}section{scroll-margin-top:1rem}nav a{margin-right:1rem}</style>
+<style>body{background:#10151d;color:#eef1f5;font:1rem/1.65 system-ui,sans-serif;margin:0}main{width:min(100% - 2rem,46rem);margin:2rem auto 4rem}a{color:#92defb}h1,h2{line-height:1.2}h2{margin-top:2rem}header img{vertical-align:middle;margin-right:.65rem}section{scroll-margin-top:1rem}nav a{margin-right:1rem}.privacy-controls{border:1px solid #77839b;border-radius:12px;padding:16px;margin:18px 0}.privacy-controls h3{margin:0 0 8px}.privacy-actions{display:flex;flex-wrap:wrap;gap:8px}.privacy-actions :is(a,button){display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px;max-width:100%;overflow-wrap:anywhere;padding:8px 12px;border:1px solid #8290a7;border-radius:8px;background:#172033;color:#f0f4fb;font:inherit;text-decoration:none;cursor:pointer}.privacy-actions button:disabled{opacity:.65;cursor:default}.privacy-actions :focus-visible{outline:3px solid #79b8ff;outline-offset:3px}.privacy-status:empty{display:none}@media(forced-colors:active){.privacy-actions :focus-visible{outline-color:Highlight}}</style>
 <link rel="stylesheet" href="/assets/veyrost-portal-ui.css?v=20261206-unified1" data-vr-ui-release="20261206-unified1">
 <meta property="og:image" content="https://veyrost.com/assets/veyrost-logo.png">
 <meta property="og:image:type" content="image/png">
@@ -30,10 +30,11 @@
 <body data-vr-ui="document"><main>
 <header><a href="/"><img src="assets/veyrost-emblem.svg" width="36" height="36" alt="">VEYROST</a></header>
 <h1>Privacy Policy</h1>
-<p>Updated / Навсозӣ / Обновлено: <time datetime="2026-12-07">2026-12-07</time></p>
+<p>Updated / Навсозӣ / Обновлено: <time datetime="2026-12-10">2026-12-10</time></p>
 <nav aria-label="Languages"><a href="#english" lang="en">English</a><a href="#tajik" lang="tg">Тоҷикӣ</a><a href="#russian" lang="ru">Русский</a></nav>
 <section id="english" lang="en" aria-label="Privacy Policy">
 <h2>Privacy Policy</h2>
+<section class="privacy-controls" aria-labelledby="privacy-controls-en"><h3 id="privacy-controls-en">Privacy controls</h3><p>Manage your account data and browser display preferences. Resetting display preferences affects only theme and text size on this browser; it does not delete your account, orders, Studio projects or saved sessions.</p><div class="privacy-actions"><a href="/account">Account and security settings</a><a href="https://studio.veyrost.com/studio-policy" rel="noreferrer">Studio privacy and use</a><button type="button" data-reset-display="en" disabled>Reset display preferences</button></div><p class="privacy-status" role="status" aria-live="polite"></p></section>
 <p>This notice covers the VEYROST website and customer portal at veyrost.com. It describes the current account, project-request and VRC workflows; separate customer products may need their own notices.</p>
 <h3>Account and authentication</h3>
 <p>We process your email address, name, account identifier, authentication and session information. With Google Sign-In, the basic profile may also include a profile picture. We do not request Gmail or Google Drive access or your Google password through this sign-in flow. Email/password registration, confirmation and recovery use Supabase Auth. Authentication codes and passwords are for verification, not project descriptions. Optional authenticator-based MFA adds another verification step.</p>
@@ -53,6 +54,7 @@
 </section>
 <section id="tajik" lang="tg" aria-label="Сиёсати махфият">
 <h2>Сиёсати махфият</h2>
+<section class="privacy-controls" aria-labelledby="privacy-controls-tg"><h3 id="privacy-controls-tg">Идоракунии махфият</h3><p>Маълумоти ҳисоб ва танзимоти намоиши браузерро идора кунед. Барқароркунии танзимоти намоиш танҳо мавзӯъ ва андозаи матнро дар ин браузер тағйир медиҳад; ҳисоб, фармоишҳо, лоиҳаҳои Studio ва сессияҳо ҳазф намешаванд.</p><div class="privacy-actions"><a href="/account">Танзимоти ҳисоб ва амният</a><a href="https://studio.veyrost.com/studio-policy" rel="noreferrer">Махфият ва истифодаи Studio</a><button type="button" data-reset-display="tg" disabled>Барқарор кардани танзимоти намоиш</button></div><p class="privacy-status" role="status" aria-live="polite"></p></section>
 <p>Ин огоҳинома ба сомона ва портали муштариёни VEYROST дар veyrost.com дахл дорад. Он равандҳои ҷории ҳисоб, дархости лоиҳа ва VRC-ро шарҳ медиҳад; маҳсулоти ҷудогонаи муштариён метавонанд огоҳиномаи алоҳида дошта бошанд.</p>
 <h3>Ҳисоб ва тасдиқи шахсият</h3>
 <p>Мо суроғаи почта, ном, идентификатори ҳисоб ва маълумоти воридшавию сессияро коркард мекунем. Ҳангоми воридшавӣ бо Google профили асосӣ метавонад аксро низ дар бар гирад. Дар ин раванд дастрасӣ ба Gmail, Google Drive ё пароли Google талаб намешавад. Бақайдгирӣ бо почта ва рамз, тасдиқ ва барқароркунӣ тавассути Supabase Auth анҷом мешаванд. Рамзҳои тасдиқ ва паролҳо барои тасдиқи шахсиятанд, на барои шарҳи лоиҳа. MFA-и ихтиёрӣ тавассути барномаи тасдиқкунанда қадами иловагии санҷиш медиҳад.</p>
@@ -72,6 +74,7 @@
 </section>
 <section id="russian" lang="ru" aria-label="Политика конфиденциальности">
 <h2>Политика конфиденциальности</h2>
+<section class="privacy-controls" aria-labelledby="privacy-controls-ru"><h3 id="privacy-controls-ru">Управление конфиденциальностью</h3><p>Управляйте данными аккаунта и настройками отображения браузера. Сброс затрагивает только тему и размер текста в этом браузере; аккаунт, заявки, проекты Studio и сохранённые сессии не удаляются.</p><div class="privacy-actions"><a href="/account">Настройки аккаунта и безопасности</a><a href="https://studio.veyrost.com/studio-policy" rel="noreferrer">Конфиденциальность и правила Studio</a><button type="button" data-reset-display="ru" disabled>Сбросить настройки отображения</button></div><p class="privacy-status" role="status" aria-live="polite"></p></section>
 <p>Уведомление относится к сайту и клиентскому порталу VEYROST на veyrost.com. Оно описывает текущие процессы аккаунтов, заявок и VRC; отдельным клиентским продуктам могут требоваться собственные уведомления.</p>
 <h3>Аккаунт и аутентификация</h3>
 <p>Мы обрабатываем адрес электронной почты, имя, идентификатор аккаунта, сведения об аутентификации и сессиях. При входе через Google основные данные профиля могут включать фотографию. Этот способ входа не запрашивает доступ к Gmail, Google Диску или паролю Google. Регистрация по почте и паролю, подтверждение и восстановление выполняются через Supabase Auth. Коды и пароли предназначены для проверки, а не для описания проекта. Дополнительную проверку обеспечивает необязательная MFA через приложение-аутентификатор.</p>
@@ -90,4 +93,4 @@
 <p><a href="/account">Настройки аккаунта</a> · <a href="/contact">Связаться с VEYROST</a> · <a href="https://myaccount.google.com/connections">Google Account</a></p>
 </section>
 <p><a href="/terms">Service Terms</a> · <a href="/contact">Contact</a></p>
-</main></body></html>
+</main><script type="module" src="/assets/privacy-controls.mjs"></script></body></html>
