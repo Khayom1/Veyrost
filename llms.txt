@@ -16,7 +16,9 @@ Users can request development help or independently create and edit source files
 - [Services (English)](https://veyrost.com/services)
 - [Services (Тоҷикӣ)](https://veyrost.com/services-tg)
 - [Services (Русский)](https://veyrost.com/services-ru)
-- [Prepare a project brief](https://veyrost.com/brief)
+- [Prepare a project brief (English)](https://veyrost.com/brief)
+- [Prepare a project brief (Русский)](https://veyrost.com/brief-ru)
+- [Prepare a project brief (Тоҷикӣ)](https://veyrost.com/brief-tg)
 - [Customer orders and request tracking](https://veyrost.com/orders) (account access may be required; not a public source of customer data)
 - [Privacy policy](https://veyrost.com/privacy)
 - [Projects](https://veyrost.com/projects)
@@ -24,7 +26,9 @@ Users can request development help or independently create and edit source files
 - [Media and Press Center](https://veyrost.com/press)
 - [Selected work and portfolio](https://veyrost.com/portfolio)
 - [Research](https://veyrost.com/research)
-- [Help](https://veyrost.com/help)
+- [Help (English)](https://veyrost.com/help)
+- [Help (Русский)](https://veyrost.com/help-ru)
+- [Help (Тоҷикӣ)](https://veyrost.com/help-tg)
 - [Contact](https://veyrost.com/contact)
 - [Service terms](https://veyrost.com/terms)
 - [Sitemap](https://veyrost.com/sitemap.xml)
@@ -33,8 +37,8 @@ Users can request development help or independently create and edit source files
 
 These are development-project descriptions, not claims of commercial release, adoption, or guaranteed availability. Check each linked source repository for current status and licensing.
 
-- [SHAHRVAND](https://veyrost.com/projects/shahrvand): Android project for daily habits, learning and personal development.
-- [Bozorcha](https://veyrost.com/projects/bozorcha): marketplace software project.
-- [AURA](https://veyrost.com/projects/aura): experimental technology project.
+- [SHAHRVAND](https://veyrost.com/projects/shahrvand): Android development project for daily planning, shopping lists and practical learning.
+- [Bozorcha](https://veyrost.com/projects/bozorcha): open-source multi-vendor marketplace release candidate; not yet production-verified.
+- [AURA](https://veyrost.com/projects/aura): Android hands-free interaction research prototype.
 - [SkillGuard](https://veyrost.com/projects/skillguard): local-first static analysis of AI-agent skills and bundled files; not a guarantee of safety.
 - [VEYROST-DEVKIT](https://veyrost.com/projects/veyrost-devkit): repository quality and selected security checks; not a security certification.
