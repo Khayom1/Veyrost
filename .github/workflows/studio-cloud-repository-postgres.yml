@@ -1,0 +1,37 @@
+name: Studio cloud repository isolated PostgreSQL checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studio/cloud-repository-candidate.sql'
+      - 'tests/fixtures/studio-cloud-repository-*.sql'
+      - '.github/workflows/studio-cloud-repository-postgres.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run isolated PostgreSQL repository acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          bindir="$(pg_config --bindir)"
+          root="$(mktemp -d)"
+          mkdir "$root/socket"
+          cleanup() {
+            "$bindir/pg_ctl" -D "$root/data" -m immediate stop >/dev/null 2>&1 || true
+            rm -rf -- "$root"
+          }
+          trap cleanup EXIT
+          "$bindir/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale
+          "$bindir/pg_ctl" -D "$root/data" -l "$root/log" -o "-h '' -k $root/socket -p 55432" -w start
+          "$bindir/psql" -X -v ON_ERROR_STOP=1 -h "$root/socket" -p 55432 -d postgres \
+            -f tests/fixtures/studio-cloud-repository-fixture.sql \
+            -f studio/cloud-repository-candidate.sql \
+            -f tests/fixtures/studio-cloud-repository-smoke.sql
