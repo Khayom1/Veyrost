@@ -38,7 +38,7 @@ export function search(records, query) {
   return exact.length?exact:rank(true);
 }
 export const safePath = path => typeof path==="string" && path===path.trim() && (path==="/" || /^\/?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.html)?$/i.test(path));
-const localized = Object.freeze({"/services":{ru:"/services-ru",tg:"/services-tg"},"/help":{ru:"/help-ru",tg:"/help-tg"},"/brief":{ru:"/brief-ru",tg:"/brief-tg"}, "research.html":{ru:"/research-ru",tg:"/research-tg"}, "request-help.html":{ru:"/request-help-ru",tg:"/request-help-tg"}, "person.html":{ru:"/person-ru",tg:"/person-tg"}});
+const localized = Object.freeze({"/services":{ru:"/services-ru",tg:"/services-tg"},"/help":{ru:"/help-ru",tg:"/help-tg"},"/brief":{ru:"/brief-ru",tg:"/brief-tg"}, "research.html":{ru:"/research-ru",tg:"/research-tg"}, "request-help.html":{ru:"/request-help-ru",tg:"/request-help-tg"}, "person.html":{ru:"/person-ru",tg:"/person-tg"}, "posts/chain-of-contradiction-prompt-technique-en.html":{ru:"/posts/cepochka-protivorechiy-prompt-tehnika-ru",tg:"/posts/chain-of-contradiction-prompt-technique-tg"}, "posts/counterfactual-adversarial-self-critique-prompt-en.html":{ru:"/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru",tg:"/posts/counterfactual-adversarial-self-critique-prompt-tg"}, "posts/devils-advocate-prompt-ai-self-critique-en.html":{ru:"/posts/prompt-advokat-dyavola-samokritika-ii-ru",tg:"/posts/devils-advocate-prompt-ai-self-critique-tg"}, "posts/three-phase-verification-prompt-en.html":{ru:"/posts/trehfaznaya-verifikaciya-prompt-ru",tg:"/posts/three-phase-verification-prompt-tg"}});
 export function localizeSearchPath(path, language){
   if(!safePath(path))return null;
   const locale=language==="tj"?"tg":language;
