@@ -1,5 +1,61 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 001 — 2026-12-10 (UTC)
+    
+**Status: implementation and focused regression verified on isolated branch; NOT merged or deployed.**  
+**Next action: validate draft PR #131 on its latest head, then review the actual D1 uniqueness contract and historical delivery IDs in an isolated environment.**
+
+### Baseline and evidence
+- Repository: [Khayom1/Veyrost](https://github.com/Khayom1/Veyrost), public, default branch `main`.
+- Observed and rechecked main SHA: [39f65d8dc7d418e373f33978995eec9eb823305b](https://github.com/Khayom1/Veyrost/commit/39f65d8dc7d418e373f33978995eec9eb823305b).
+- Previous PROJECT-STATUS.md blob: `f1dc1679ca24157a2c2366367eef0c319c1bedf6`. The 2026-12-03 evidence summary below is retained as historical evidence, not a new Studio progress or release score.
+- Main push checks: [production public smoke #48476261205](https://github.com/Khayom1/Veyrost/actions/runs/48476261205), [AURA #48476261371](https://github.com/Khayom1/Veyrost/actions/runs/48476261371), [site validation #48476261503](https://github.com/Khayom1/Veyrost/actions/runs/48476261503) all reported success. The site validation job reported the complete repository suite and browser steps successful; exact test totals were not retrieved. Public smoke is not proof of an authenticated Studio/provider release.
+- Comparison reference: GitHub_vs_VEYROST_Studio.pdf, dated 2026-12-10, 68 working criteria. Its 25 available / 18 limited / 25 absent Studio assessment includes candidate work and is not independently re-scored here. No feature is marked released from the PDF alone.
+- [PR #127](https://github.com/Khayom1/Veyrost/pull/127), head `cef3434322e60970bbec4262425993a045232aa0`, open/draft/unmerged at recheck. AURA [48480108822](https://github.com/Khayom1/Veyrost/actions/runs/48480108822), Matter [48480108751](https://github.com/Khayom1/Veyrost/actions/runs/48480108751), site validation [48480108769](https://github.com/Khayom1/Veyrost/actions/runs/48480108769) all reported success at recheck. Preserve its integrated source; #124 (accessibility) and #107 (MCP) remain separate candidates.
+- Open PRs and changed files for the relevant Studio candidates were inspected. The selected source/test paths do not overlap those candidates; the append-only shared coordination ledger does overlap and must be reconciled during review. No existing PR was merged or closed.
+
+### Completed work
+- Selected scope: Marketplace webhook delivery idempotency, not the unfinished Marketplace product.
+- Confirmed with a synthetic signed-event fixture that equivalent delivery UUID spellings could be recorded as distinct keys by the in-memory persistence model. This is not evidence of a production incident.
+- Canonicalized the validated delivery identifier before persistence in `studio/marketplace-webhook.mjs`. Existing HMAC checks, payload rules, provider-disabled behavior and database write scope are unchanged.
+- Added `tests/studio-marketplace-webhook.test.mjs` with five regression cases.
+- Coordination ledger updated on the isolated branch only.
+- Branch: `fix/studio-webhook-idempotency-20261210`.
+- Code commit: [7791da39eb9130df9d6e5c8c24a599d5c15c87ee](https://github.com/Khayom1/Veyrost/commit/7791da39eb9130df9d6e5c8c24a599d5c15c87ee).
+- Test commit: [cfd8eb1a42cd478b741546b2fa4ac838e0732814](https://github.com/Khayom1/Veyrost/commit/cfd8eb1a42cd478b741546b2fa4ac838e0732814).
+- Coordination handoff commit: [c545f46dd31a694c269dc3d104b2a7141b46d27e](https://github.com/Khayom1/Veyrost/commit/c545f46dd31a694c269dc3d104b2a7141b46d27e).
+- Review candidate: [draft PR #131](https://github.com/Khayom1/Veyrost/pull/131). This status document's own commit and latest review SHA can be obtained from the PR; a file cannot contain its own final commit hash.
+
+### Test and release evidence
+| Check | Result |
+|---|---|
+| Original module + new regression tests | 4 PASS / 1 FAIL; exit 1 |
+| Corrected module + same regression tests | 5 PASS / 0 FAIL; exit 0 |
+| Corrected module syntax (Node 22.16.0) | PASS |
+| GitHub source/test blobs vs local tested bytes | Exact match |
+| Full local checkout / full suite | NOT RUN (container GitHub DNS unavailable) |
+| Real D1, production or authenticated provider E2E | NOT RUN |
+| Final PR head CI | PENDING verification |
+
+Local commands: `node --check studio/marketplace-webhook.mjs`; `node --test tests/studio-marketplace-webhook.test.mjs`. Tested source blob `27927f6c57ce2db653a6639349aca9174eb52cdc`; tested test blob `e1b419b8f98a9fcce3ecc4977920d69ed0bf00f9`. Fixtures use synthetic signing material and a Map, not a live D1 database. The original module blob matched main before reproduction.
+
+On the code/test head cfd8eb1a42cd478b741546b2fa4ac838e0732814, AURA [48480672787](https://github.com/Khayom1/Veyrost/actions/runs/48480672787) and Matter [48480672863](https://github.com/Khayom1/Veyrost/actions/runs/48480672863) reported success; site validation [48480672763](https://github.com/Khayom1/Veyrost/actions/runs/48480672763) was in progress when inspected. These are not final documentation-head results. Recheck all checks on the exact latest PR head.
+
+### Published / not published
+- Code, tests and evidence committed to the isolated public review branch; draft PR created.
+- No direct main push, merge, production deployment, provider activation, billing, credential changes, schema changes or production data writes performed in this cycle.
+- No claim that Marketplace is available, that a real D1 uniqueness constraint was verified, or that the entire platform is production-ready.
+
+### Remaining work and next-cycle handoff
+1. Start with PR #131, latest main and exact latest PR SHA. Inspect its full CI and resolve genuine failures without weakening tests. Do not repeat the already reproduced and fixed code unless regression evidence requires it.
+2. Inspect the actual D1 schema and uniqueness constraint, check historical mixed-format identifiers in an isolated fixture/database, and test repeat delivery behavior using the real database engine. No production data mutation; any migration requires explicit review.
+3. Reconcile the append-only coordination ledger and any main changes before approval. Keep #131 draft pending owner approval and review; do not merge or deploy automatically.
+4. Re-evaluate #127 on its current head and resolve release gates; do not merge overlapping originals independently. Track #124 and #107 separately.
+5. Larger product gaps remain unverified or incomplete: independent cloud Git/repository workflows, safe code execution/terminal, AI and MCP, collaboration, CI/CD, hosting, and authenticated provider acceptance. The comparison PDF is a backlog reference, not a release certificate.
+6. Preserve prior historical entries below. Record new work with exact SHA, test outcomes, PR state and release evidence. Do not increment a completion percentage without re-auditing the same criteria.
+
+---
+
 ## Current source-evidence summary — 2026-12-03
 
 **Implemented source criteria: 121 / 127 (95.28%)**  
