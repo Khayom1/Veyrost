@@ -2129,3 +2129,5 @@ Owner rule: target six fully accepted original missing/partial criteria per exec
 ### ChatGPT — Studio artifact provenance verification (2026-12-10)
 - Scope: isolated stacked review on #145 at `5f7ad9f7021e47df6f65194cc74e060a517c5f2e`; main observed `ea1f51600b92a4ac382c33927500ce9f379a99a6`. Owns only `scripts/studio-release.mjs`, `tests/studio-release.test.mjs`, and append-only handoff records. No change to live routing, credentials, database, billing or deploy. Preserve the integrated candidate and prior histories.
 - Status: in progress; local synthetic reproduction and correction completed, remote source reconciliation pending.
+
+- Handoff: completed focused implementation and synthetic regression; baseline 4/8, corrected 8/8 PASS; source/test blobs `57b2a914a1a0a71469d1bfd708996e3bdefd5f24` and `2ce0aa150af6296b790d24d6efe853bdf06aeb3f`. Source `bf7ff8e1d2068df32809cb160f29221e53e11790`, tests `cb38211f297f6c92048d674f9cfd940b27e8e421`. PROJECT-STATUS updated. Full CI and independent review pending; no deployment. Base #145 exact-head PASS is not candidate final-head CI.
