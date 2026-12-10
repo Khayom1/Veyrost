@@ -1940,3 +1940,7 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Scope: independent continuation of #138/#140; own new cloud read helpers, read actions, isolated tests and candidate status; no edits to other Studio branches or provider/production configuration. Preserve parent drafts; integrated main-target candidate required for CI. No release without review and approval.
 
 - Handoff: six read operations implemented, 25/25 synthetic V8 cases PASS; real Node/Git export and strict fsck PASS with exact source blob. Current main ea1f51600b92a4ac382c33927500ce9f379a99a6; source/test head dca68ae13e49adcb3b7c948cc25816cbe693f75c; tracker overlay and PROJECT-STATUS committed. Full CI, PostgreSQL and provider/UI acceptance pending; do not merge overlapping parent PRs separately. Status: implementation complete for scoped candidate, release blocked.
+
+## ChatGPT — Studio cloud lifecycle / cycle 011
+- Status: in progress. Main inspected: ea1f51600b92a4ac382c33927500ce9f379a99a6; #141 prior exact head 49bb122ab728a4b6ff7f12b801c44b93400d533b 4/4 CI PASS.
+- Scope: immutable cloud tags, repository metadata rename, owner snapshot fork, non-destructive snapshot recovery on unprotected branch, SQL/API tests. Extend #141; no provider activation or live migration.
