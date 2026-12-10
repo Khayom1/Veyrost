@@ -30,3 +30,34 @@ test("conditional public asset responses remain 304 and redirects do not call th
  const alias=await worker.fetch(request("/help.html"),provider(()=>{throw Error("must not be called")}));
  assert.equal(alias.status,308);assert.equal(alias.headers.get("location"),origin+"/help");
 });
+
+test("protected documents ignore conditional and range requests and keep full response policy",async()=>{
+ const html="<script>window.fixture = true;</script>";
+ const conditional={"range":"bytes=0-5","if-range":"\"fixture\"","if-none-match":"\"fixture\"","if-modified-since":"Thu, 01 Jan 1970 00:00:00 GMT","if-match":"\"fixture\"","if-unmodified-since":"Thu, 01 Jan 1970 00:00:00 GMT"};
+ for(const path of ["/account","/account.html?code=fixture","/orders","/dashboard","/moderator"]){
+  for(const method of ["GET","HEAD"]){
+   const r=await worker.fetch(new Request(origin+path,{method,headers:conditional}),provider(req=>{
+    for(const name of Object.keys(conditional))assert.equal(req.headers.get(name),null,name);
+    return new Response(method==="HEAD"?null:html,{headers:{"content-type":"text/html",etag:'"fixture"'}});
+   }));
+   assert.equal(r.status,200,path);
+   assert.match(r.headers.get("cache-control"),/no-store/);
+   if(method==="GET"){
+    assert.match(r.headers.get("content-security-policy"),/sha256-/);
+    assert.equal(await r.text(),html);
+   }else assert.equal(await r.text(),"");
+  }
+ }
+});
+
+test("protected documents reject unexpected partial or conditional upstream representations",async()=>{
+ for(const status of [204,206,304]){
+  for(const path of ["/account","/orders","/dashboard","/moderator"]){
+   const r=await worker.fetch(request(path),provider(()=>new Response(status===206?"private-partial-fixture":null,{status,headers:{"content-type":"text/html"}})));
+   assert.equal(r.status,503,path+" "+status);
+   assert.equal(r.headers.get("cache-control"),"no-store");
+   assert.match(r.headers.get("content-security-policy"),/default-src 'none'/);
+   assert.doesNotMatch(await r.text(),/private-partial-fixture/);
+  }
+ }
+});
