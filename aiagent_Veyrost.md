@@ -1945,3 +1945,7 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 ### ChatGPT — Studio Marketplace request admission review (2026-12-10 UTC)
 - Scope: stacked isolated candidate on #131, request stream handling, strict UTF-8 and signature admission, focused new regression tests. Starting main ea1f51600b92a4ac382c33927500ce9f379a99a6; parent dd86fc4a99d1aa1e1786dd6167d193eaa0de73c7. No live provider, schema, production, credentials or billing changes. Preserve #131 and other candidates; no direct main update. Status: in progress.
+
+
+### ChatGPT — Marketplace request admission handoff (2026-12-10 UTC)
+- Scope released. Source dade1dc4eb5cd5a58fbc3999e755004a30edbb35; tests dd3f3633141df94becd81c5541a995a5c98f80db. Exact local source baseline blob 27927f6c57ce2db653a6639349aca9174eb52cdc: 4/9 passed; corrected source e4df3e8aacce6a5bb73155476901b0c192bf7b90 and test e4fbaff293729ec0ba8b217d89ed8c0905f7106b: Node 22.16.0 syntax and 11/11 focused tests PASS. GitHub blobs match. No live D1 test, production deployment, provider activation or schema change. Stacked on #131; retain review-only migration. Full CI and independent review required. Latest observed main ea1f51600b92a4ac382c33927500ce9f379a99a6. No merge.
