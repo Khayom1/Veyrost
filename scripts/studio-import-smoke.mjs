@@ -16,7 +16,7 @@ const assertFiles=async(page,expected)=>assert.deepEqual((await page.locator('#f
 try{
  const root=join(temp,'folder-project');await mkdir(join(root,'src'),{recursive:true});await writeFile(join(root,'src','a.txt'),'Салом');await writeFile(join(root,'README.md'),'folder');
  for(const viewport of [{width:1280,height:800},{width:768,height:1024},{width:390,height:844},{width:320,height:700}]){
-  const context=await browser.newContext({viewport,acceptDownloads:true});
+  const context=await browser.newContext({viewport,acceptDownloads:true,hasTouch:viewport.width<=390});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
@@ -34,6 +34,26 @@ try{
   });
   await page.goto(origin+'/');
   await page.waitForFunction(()=>document.documentElement.dataset.studioReady==='true');
+  // Accessibility regression checks use the actual served Studio CSS.
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('#menu').evaluate(el=>el===document.activeElement),true,'first keyboard target');
+  assert.equal(await page.locator('#menu').evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+  assert.ok(await page.locator('#menu').evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth)>=2),'visible keyboard focus');
+  for(const language of ['tg','ru','en']){
+   await page.locator('#language').selectOption(language);
+   assert.equal(await page.locator('html').getAttribute('lang'),language);
+  }
+  if(viewport.width<=390){
+   for(const selector of ['#menu','#account-nav','#language']){
+    const bounds=await page.locator(selector).boundingBox();
+    assert.ok(bounds&&bounds.height>=44,selector+' touch target');
+   }
+  }
+  await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
+  assert.equal(await page.evaluate(()=>matchMedia('(forced-colors: active)').matches),true);
+  assert.equal(await page.locator('.workspace-tabs button[aria-current=page]').evaluate(el=>getComputedStyle(el).borderTopWidth),'2px');
+  assert.ok(await page.locator('#nav').evaluate(el=>getComputedStyle(el).transitionDuration.split(',').every(v=>parseFloat(v)<=.01)),'reduced motion');
+  await page.emulateMedia({forcedColors:'none',reducedMotion:'no-preference'});
   const warnsOnExit=()=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
   assert.equal(await warnsOnExit(),false,'an untouched initial workspace should not warn');
   await page.locator('#language').selectOption('en');

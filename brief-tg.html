@@ -40,10 +40,12 @@
     <a href="/help-tg">Роҳнамои лоиҳа</a>
   </section>
   <noscript><p>Барои истифодаи ин саҳифа JavaScript-ро фаъол кунед ё аз қолабҳои тайёр истифода баред. <a href="/help-tg#templates">Роҳнамои лоиҳа</a> · <a href="/orders#order-form">Кушодани варақаи фармоиш</a></p></noscript>
-  <form id="brief-form" class="brief-grid" hidden novalidate>
+  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" hidden novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Лоиҳаи шумо</h2>
-      <label for="brief-service">Навъи хизматрасонӣ</label>
+      <p id="brief-required-note">Майдонҳои дорои * ҳатмӣ мебошанд. Дигар майдонҳо ихтиёрианд.</p>
+      <p id="brief-validation-summary" role="alert" hidden></p>
+      <label for="brief-service">Навъи хизматрасонӣ <span aria-hidden="true">*</span></label>
       <select id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="Масалан, сомонае, ки муштариён хизматҳоро мебинанд ва дархост мефиристанд.">Сомона</option>
 <option value="web_app" data-hint="Масалан, абзоре барои кормандон, ки дархостҳоро дар браузер мебинанд ва нав мекунанд.">Веб-барнома</option>
 <option value="mobile_app" data-hint="Масалан, барномаи Android барои кор аз телефон.">Барномаи мобилӣ</option>
@@ -53,17 +55,17 @@
 <option value="audit" data-hint="Масалан, муайян кардани сабаби сустии саҳифаи муҳим.">Аудити техникӣ</option>
 <option value="other" data-hint="Кореро, ки мехоҳед осонтар шавад, шарҳ диҳед.">Ҳанӯз намедонам</option></select>
       <small id="brief-service-hint"></small>
-      <label for="brief-title">Номи лоиҳа</label>
+      <label for="brief-title">Номи лоиҳа <span aria-hidden="true">*</span></label>
       <input id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
       <label for="brief-scope">Ҳаҷми кор</label>
       <select id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Як натиҷаеро шарҳ диҳед, ки барои истифода омода бошад.">Лоиҳаи хурд</option>
 <option data-hint="Як вазифаи асосиеро шарҳ диҳед, ки дар версияи аввал бояд санҷида шавад.">Версияи аввалини коршоям (MVP)</option></select>
       <small id="brief-scope-hint"></small>
-      <label for="brief-problem">Кадом мушкилро ҳал кардан мехоҳед?</label>
+      <label for="brief-problem">Кадом мушкилро ҳал кардан мехоҳед? <span aria-hidden="true">*</span></label>
 <textarea id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
-<label for="brief-audience">Натиҷаро кӣ истифода мебарад?</label>
+<label for="brief-audience">Натиҷаро кӣ истифода мебарад? <span aria-hidden="true">*</span></label>
 <textarea id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
-<label for="brief-result">Натиҷаи тайёр бояд кадом корро анҷом диҳад?</label>
+<label for="brief-result">Натиҷаи тайёр бояд кадом корро анҷом диҳад? <span aria-hidden="true">*</span></label>
 <textarea id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
 <label for="brief-check">Аз куҷо мефаҳмед, ки кор дуруст шуд? (ихтиёрӣ)</label>
 <textarea id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
@@ -80,7 +82,7 @@
       </div>
       <p>Баъди гузаштан ба варақа, тавсифро дар ҳамин ҷадвали браузер то як соат истифода бурда метавонед. Баъди ворид шудан худатон интихоб мекунед, ки онро ба варақа гузоред ё не.</p>
       <p class="brief-local-note">Пеш аз баромадан аз саҳифа нусхаи матниро гиред. Майдонҳо худкор захира намешаванд. Файл дар дастгоҳи шумо сохта мешавад, на дар сервер.</p>
-      <p id="brief-status" role="status" data-empty="Пеш аз нусхабардорӣ ё гирифтани файл номи лоиҳа ё маълумотро ворид кунед." data-download="Файли матнӣ омода шуд. Боргириҳоро санҷед." data-complete="Чанд аломати дигар илова кунед, то лоиҳа равшантар шавад." data-copied="Тавсиф, номи лоиҳа ва навъи хизмат нусха гирифта шуданд." data-manual="Матнро аз пешнамоиш интихоб кунед ва нусха гиред." data-unavailable="Браузер тавсифро нигоҳ дошта натавонист. Нусха гиред ва баъд варақаи фармоишро кушоед."></p>
+      <p id="brief-status" role="status" data-short="Камаш {min} аломат ворид кунед." data-summary="Пеш аз идома майдонҳои ишорашударо санҷед." data-switch="Ҳангоми иваз кардани забон матни ин саҳифа гум мешавад. Аввал нусхаи матниро гиред. Идома медиҳед?" data-empty="Пеш аз нусхабардорӣ ё гирифтани файл номи лоиҳа ё маълумотро ворид кунед." data-download="Файли матнӣ омода шуд. Боргириҳоро санҷед." data-complete="Чанд аломати дигар илова кунед, то лоиҳа равшантар шавад." data-copied="Тавсиф, номи лоиҳа ва навъи хизмат нусха гирифта шуданд." data-manual="Матнро аз пешнамоиш интихоб кунед ва нусха гиред." data-unavailable="Браузер тавсифро нигоҳ дошта натавонист. Нусха гиред ва баъд варақаи фармоишро кушоед."></p>
       <a id="brief-manual-order" href="/orders#order-form" hidden>Варақаро кушоед ва матнро худатон гузоред</a>
     </section>
   </form>
