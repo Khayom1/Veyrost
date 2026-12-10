@@ -1,5 +1,6 @@
 import {advancedSearch,correctedTitle,searchSuggestions,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
+import {mountShortcuts} from "./portal-shortcuts.mjs";
 import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText} from "./portal-display.mjs";
 const root=document.documentElement,base=new URL("../",import.meta.url);
 const labels={en:["Search","Pages and commands","Close","No results","Theme","Light","Dark","System","Text size","Reset"],ru:["Поиск","Страницы и команды","Закрыть","Нет результатов","Тема","Светлая","Тёмная","Системная","Размер текста","Сброс"],tg:["Ҷустуҷӯ","Саҳифаҳо ва фармонҳо","Пӯшидан","Натиҷа нест","Мавзӯъ","Равшан","Торик","Системавӣ","Андозаи матн","Аз нав"]};
@@ -115,5 +116,5 @@ if(homeQuery&&homeResults&&homeStatus){
  homeQuery.disabled=false;homeQuery.addEventListener("input",e=>{if(!e.isComposing){expanded=false;renderHome()}});homeQuery.addEventListener("compositionend",()=>{expanded=false;renderHome()});
  homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){expanded=false;homeControls.reset();renderHome();}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&first){e.preventDefault();(e.key==="ArrowDown"?first:homeResults.querySelector("a:last-child")).focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
  homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();expanded=false;homeControls.reset();renderHome();}});
- window.addEventListener("pagehide",()=>{expanded=false;homeControls.reset();renderHome()});window.addEventListener("veyrost:languagechange",()=>{localizeHub();homeControls.localize();renderHome()});localizeHub();renderHome();
+ window.addEventListener("pagehide",()=>{expanded=false;homeControls.reset();renderHome()});window.addEventListener("veyrost:languagechange",()=>{localizeHub();homeControls.localize();renderHome()});localizeHub();renderHome();mountShortcuts();
 }
