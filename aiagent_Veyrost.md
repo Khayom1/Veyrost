@@ -1933,3 +1933,11 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Existing Supabase public.orders, order_events, order_staff and seven veyrost_ops tables and policies inspected. No DDL, credentials, provider or SMTP configuration changed. Do not expose veyrost_ops directly to clients; proper role-bound APIs still required.
 - Developer tools are HTML/CSS only sandboxed preview, fixed read-only GitHub GET endpoints and device capability checks. Search currently indexes route titles and article slugs, not all text. Theme and localization partial. Dashboard uses authenticated customer-owned orders and events; no new server-backed notifications/chat/storage/finance or agent command interface claimed.
 - Earlier b252135 validation failed due to new routes missing shared account gate and canonical icons; fixed in e5fe090. Final exact-code SHA 562c38d workflows 47485189347 and 47485189189 pending at inspection. Auth email delivery cannot be verified until functional external SMTP/provider credentials and actual login are available; do not disable CAPTCHA or email verification to bypass it. No paid resources created. Scope released; implementation partial.
+
+
+### ChatGPT — Studio native history integrity (2026-12-10 UTC)
+
+- Status: in progress on `fix/studio-native-history-integrity-20261210`, stacked on PR #102 at `6b55ba9a973e050a17c534c4bcf8e9dc85978a6f`; main inspected at `86c07a3efa253e1de728200f9d548d0d96653522`.
+- Scope: native repository validation, backup restoration, and dedicated regression tests only. Do not change PR #102's own branch or production.
+
+- Implementation commit: `155260a907da4469befc253448701d52a5c04ddb`. Added graph and ancestry checks, rejected already-integrated PR sources, added regression tests and documentation. CI pending; no production changes. Main observed before handoff: `86c07a3efa253e1de728200f9d548d0d96653522`.
