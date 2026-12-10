@@ -41,6 +41,7 @@ import { applyMotionPreference } from "./motion-preferences.mjs?v=20261202-mobil
 
 applyMotionPreference(window);
 import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
+import { getProjectProfilePath } from "./project-directory.mjs";
 import { normalizeComparisonIds, toggleComparisonId, resolveComparisonProjects, PROJECT_COMPARE_LIMIT } from "./project-compare.mjs?v=20261202-project-compare1";
 import { bindResponsiveLanguageSwitch } from "./responsive-language-switch.mjs?v=20261203-header-visible1";
 let language="en";
@@ -240,7 +241,7 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
    const compareControl=repositoryUrl&&p.visibility!=="private"?`<button class="project-compare-toggle" type="button" data-project-compare="${escapeHTML(p.id)}" aria-pressed="${selected}">${escapeHTML(copy(selected?"removeCompare":"addCompare"))}</button>`:"";
    return `<article class="card project-card" data-veyrost-layout-item data-layout-id="project-${escapeHTML(p.id)}">
     <div class="card-foot"><span class="tag purple">${escapeHTML(p.group)}</span><span class="tag">${escapeHTML(p.status)}</span></div>
-    <h3>${escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
+    <h3>${getProjectProfilePath(p.id)?`<a href="${escapeHTML(getProjectProfilePath(p.id))}" data-project-profile="${escapeHTML(p.id)}">${escapeHTML(p.name)}</a>`:escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
     <div class="project-meta"><span class="tag">${escapeHTML(p.type)}</span>${p.updated?'<span class="tag">'+escapeHTML(p.updated)+'</span>':''}</div>
     ${compareControl?`<div class="project-card-actions">${compareControl}</div>`:""}
     <div class="card-foot"><span class="project-repo">PUBLIC REPOSITORY</span>${sourceLink}</div></article>`;

@@ -26,6 +26,7 @@
 <meta property="og:image:height" content="256">
 <meta property="og:image:alt" content="Эмблема VEYROST">
 <meta name="twitter:image:alt" content="Эмблема VEYROST">
+<script type="module" src="/assets/portal-display.mjs"></script>
 </head>
 <body>
 <a class="vr-skip-link" href="#main-content">Перейти к основному содержанию</a>
@@ -40,13 +41,13 @@
     <a href="/help-ru">Помощь с проектом</a>
   </section>
   <noscript><p>Включите JavaScript или воспользуйтесь готовыми шаблонами. <a href="/help-ru#templates">Помощь с проектом</a> · <a href="/orders#order-form">Открыть форму заказа</a></p></noscript>
-  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" hidden novalidate>
+  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Ваш проект</h2>
       <p id="brief-required-note">Поля со знаком * обязательны. Остальные поля необязательны.</p>
       <p id="brief-validation-summary" role="alert" hidden></p>
       <label for="brief-service">Вид услуги <span aria-hidden="true">*</span></label>
-      <select id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="Например, сайт, где клиенты могут посмотреть услуги и отправить заявку.">Сайт</option>
+      <select disabled data-brief-pending id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="Например, сайт, где клиенты могут посмотреть услуги и отправить заявку.">Сайт</option>
 <option value="web_app" data-hint="Например, инструмент для сотрудников, чтобы просматривать и обновлять заявки в браузере.">Веб-приложение</option>
 <option value="mobile_app" data-hint="Например, приложение Android для работы с телефона.">Мобильное приложение</option>
 <option value="telegram_bot" data-hint="Например, бот, который отвечает на вопросы и записывает заявки.">Telegram-бот</option>
@@ -54,31 +55,31 @@
 <option value="design" data-hint="Например, улучшение непонятного экрана или проектирование удобной навигации.">UI / UX-дизайн</option>
 <option value="audit" data-hint="Например, разбор причин медленной работы важной страницы.">Технический аудит</option>
 <option value="other" data-hint="Опишите работу, которую хочется упростить.">Пока не знаю</option></select>
-      <small id="brief-service-hint"></small>
+      <small id="brief-service-hint">Например, сайт, где клиенты могут посмотреть услуги и отправить заявку.</small>
       <label for="brief-title">Название проекта <span aria-hidden="true">*</span></label>
-      <input id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
+      <input disabled data-brief-pending id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
       <label for="brief-scope">Объём работы</label>
-      <select id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Опишите один результат, который нужен в готовом к использованию виде.">Небольшой проект</option>
+      <select disabled data-brief-pending id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Опишите один результат, который нужен в готовом к использованию виде.">Небольшой проект</option>
 <option data-hint="Опишите один сценарий, который нужно проверить в первой версии.">Первая рабочая версия (MVP)</option></select>
-      <small id="brief-scope-hint"></small>
+      <small id="brief-scope-hint">Опишите один результат, который нужен в готовом к использованию виде.</small>
       <label for="brief-problem">Какую проблему вы хотите решить? <span aria-hidden="true">*</span></label>
-<textarea id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
+<textarea disabled data-brief-pending id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
 <label for="brief-audience">Кто будет пользоваться результатом? <span aria-hidden="true">*</span></label>
-<textarea id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
+<textarea disabled data-brief-pending id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
 <label for="brief-result">Что готовый результат должен уметь? <span aria-hidden="true">*</span></label>
-<textarea id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
+<textarea disabled data-brief-pending id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
 <label for="brief-check">Как вы узнаете, что всё работает? (необязательно)</label>
-<textarea id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
+<textarea disabled data-brief-pending id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
 <label for="brief-constraints">Бюджет, сроки или другие ограничения (необязательно)</label>
-<textarea id="brief-constraints" rows="3" maxlength="500" data-brief-field></textarea>
+<textarea disabled data-brief-pending id="brief-constraints" rows="3" maxlength="500" data-brief-field></textarea>
     </section>
     <section class="brief-card" aria-labelledby="brief-preview-heading">
       <h2 id="brief-preview-heading">Предпросмотр описания</h2>
-      <textarea id="brief-preview" rows="10" readonly aria-label="Текст описания проекта"></textarea>
+      <textarea disabled data-brief-pending id="brief-preview" rows="10" readonly aria-label="Текст описания проекта"></textarea>
       <div class="brief-actions">
-        <button type="button" id="brief-copy">Скопировать описание</button>
-        <button type="button" id="brief-download">Скачать текстовую копию</button>
-        <button type="submit" class="primary">Перенести описание в форму заказа</button>
+        <button disabled data-brief-pending type="button" id="brief-copy">Скопировать описание</button>
+        <button disabled data-brief-pending type="button" id="brief-download">Скачать текстовую копию</button>
+        <button disabled data-brief-pending type="submit" class="primary">Перенести описание в форму заказа</button>
       </div>
       <p>После перехода черновик можно перенести из этой вкладки в течение часа. После входа вы сами решаете, переносить ли его в форму.</p>
       <p class="brief-local-note">Скопируйте или скачайте текстовую копию перед уходом со страницы. Поля не сохраняются автоматически. Файл создаётся на вашем устройстве и не загружается на сервер.</p>
@@ -86,6 +87,7 @@
       <a id="brief-manual-order" href="/orders#order-form" hidden>Открыть форму заказа и вставить текст вручную</a>
     </section>
   </form>
+<section data-public-display aria-label="Настройки отображения"><label>Тема<select data-display-theme disabled><option value="dark">Тёмная</option><option value="light">Светлая</option><option value="system">Системная</option></select></label><label>Размер текста<select data-display-size disabled><option value="normal">Обычный</option><option value="large">Крупный</option></select></label><button type="button" data-display-reset disabled>Сбросить настройки</button><p data-display-state role="status" aria-live="polite" aria-atomic="true"></p></section>
 </main>
 </body>
 </html>

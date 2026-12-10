@@ -26,6 +26,7 @@
 <meta property="og:image:height" content="256">
 <meta property="og:image:alt" content="Нишони VEYROST">
 <meta name="twitter:image:alt" content="Нишони VEYROST">
+<script type="module" src="/assets/portal-display.mjs"></script>
 </head>
 <body>
 <a class="vr-skip-link" href="#main-content">Гузаштан ба муҳтавои асосӣ</a>
@@ -40,13 +41,13 @@
     <a href="/help-tg">Роҳнамои лоиҳа</a>
   </section>
   <noscript><p>Барои истифодаи ин саҳифа JavaScript-ро фаъол кунед ё аз қолабҳои тайёр истифода баред. <a href="/help-tg#templates">Роҳнамои лоиҳа</a> · <a href="/orders#order-form">Кушодани варақаи фармоиш</a></p></noscript>
-  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" hidden novalidate>
+  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Лоиҳаи шумо</h2>
       <p id="brief-required-note">Майдонҳои дорои * ҳатмӣ мебошанд. Дигар майдонҳо ихтиёрианд.</p>
       <p id="brief-validation-summary" role="alert" hidden></p>
       <label for="brief-service">Навъи хизматрасонӣ <span aria-hidden="true">*</span></label>
-      <select id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="Масалан, сомонае, ки муштариён хизматҳоро мебинанд ва дархост мефиристанд.">Сомона</option>
+      <select disabled data-brief-pending id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="Масалан, сомонае, ки муштариён хизматҳоро мебинанд ва дархост мефиристанд.">Сомона</option>
 <option value="web_app" data-hint="Масалан, абзоре барои кормандон, ки дархостҳоро дар браузер мебинанд ва нав мекунанд.">Веб-барнома</option>
 <option value="mobile_app" data-hint="Масалан, барномаи Android барои кор аз телефон.">Барномаи мобилӣ</option>
 <option value="telegram_bot" data-hint="Масалан, бот барои ҷавоб ба саволҳо ва сабти дархостҳо.">Боти Telegram</option>
@@ -54,31 +55,31 @@
 <option value="design" data-hint="Масалан, беҳтар кардани экрани нофаҳмо ё тарроҳии паймоиши осон.">Тарроҳии UI / UX</option>
 <option value="audit" data-hint="Масалан, муайян кардани сабаби сустии саҳифаи муҳим.">Аудити техникӣ</option>
 <option value="other" data-hint="Кореро, ки мехоҳед осонтар шавад, шарҳ диҳед.">Ҳанӯз намедонам</option></select>
-      <small id="brief-service-hint"></small>
+      <small id="brief-service-hint">Масалан, сомонае, ки муштариён хизматҳоро мебинанд ва дархост мефиристанд.</small>
       <label for="brief-title">Номи лоиҳа <span aria-hidden="true">*</span></label>
-      <input id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
+      <input disabled data-brief-pending id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
       <label for="brief-scope">Ҳаҷми кор</label>
-      <select id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Як натиҷаеро шарҳ диҳед, ки барои истифода омода бошад.">Лоиҳаи хурд</option>
+      <select disabled data-brief-pending id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Як натиҷаеро шарҳ диҳед, ки барои истифода омода бошад.">Лоиҳаи хурд</option>
 <option data-hint="Як вазифаи асосиеро шарҳ диҳед, ки дар версияи аввал бояд санҷида шавад.">Версияи аввалини коршоям (MVP)</option></select>
-      <small id="brief-scope-hint"></small>
+      <small id="brief-scope-hint">Як натиҷаеро шарҳ диҳед, ки барои истифода омода бошад.</small>
       <label for="brief-problem">Кадом мушкилро ҳал кардан мехоҳед? <span aria-hidden="true">*</span></label>
-<textarea id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
+<textarea disabled data-brief-pending id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
 <label for="brief-audience">Натиҷаро кӣ истифода мебарад? <span aria-hidden="true">*</span></label>
-<textarea id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
+<textarea disabled data-brief-pending id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
 <label for="brief-result">Натиҷаи тайёр бояд кадом корро анҷом диҳад? <span aria-hidden="true">*</span></label>
-<textarea id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
+<textarea disabled data-brief-pending id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
 <label for="brief-check">Аз куҷо мефаҳмед, ки кор дуруст шуд? (ихтиёрӣ)</label>
-<textarea id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
+<textarea disabled data-brief-pending id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
 <label for="brief-constraints">Буҷа, муҳлат ё маҳдудиятҳои дигар (ихтиёрӣ)</label>
-<textarea id="brief-constraints" rows="3" maxlength="500" data-brief-field></textarea>
+<textarea disabled data-brief-pending id="brief-constraints" rows="3" maxlength="500" data-brief-field></textarea>
     </section>
     <section class="brief-card" aria-labelledby="brief-preview-heading">
       <h2 id="brief-preview-heading">Пешнамоиши тавсиф</h2>
-      <textarea id="brief-preview" rows="10" readonly aria-label="Матни тавсифи лоиҳа"></textarea>
+      <textarea disabled data-brief-pending id="brief-preview" rows="10" readonly aria-label="Матни тавсифи лоиҳа"></textarea>
       <div class="brief-actions">
-        <button type="button" id="brief-copy">Нусхаи тавсифро гиред</button>
-        <button type="button" id="brief-download">Гирифтани нусхаи матнӣ</button>
-        <button type="submit" class="primary">Тавсифро ба варақаи фармоиш баред</button>
+        <button disabled data-brief-pending type="button" id="brief-copy">Нусхаи тавсифро гиред</button>
+        <button disabled data-brief-pending type="button" id="brief-download">Гирифтани нусхаи матнӣ</button>
+        <button disabled data-brief-pending type="submit" class="primary">Тавсифро ба варақаи фармоиш баред</button>
       </div>
       <p>Баъди гузаштан ба варақа, тавсифро дар ҳамин ҷадвали браузер то як соат истифода бурда метавонед. Баъди ворид шудан худатон интихоб мекунед, ки онро ба варақа гузоред ё не.</p>
       <p class="brief-local-note">Пеш аз баромадан аз саҳифа нусхаи матниро гиред. Майдонҳо худкор захира намешаванд. Файл дар дастгоҳи шумо сохта мешавад, на дар сервер.</p>
@@ -86,6 +87,7 @@
       <a id="brief-manual-order" href="/orders#order-form" hidden>Варақаро кушоед ва матнро худатон гузоред</a>
     </section>
   </form>
+<section data-public-display aria-label="Танзимоти намоиш"><label>Мавзӯъ<select data-display-theme disabled><option value="dark">Торик</option><option value="light">Равшан</option><option value="system">Системавӣ</option></select></label><label>Андозаи матн<select data-display-size disabled><option value="normal">Оддӣ</option><option value="large">Калон</option></select></label><button type="button" data-display-reset disabled>Барқарор кардани намоиш</button><p data-display-state role="status" aria-live="polite" aria-atomic="true"></p></section>
 </main>
 </body>
 </html>
