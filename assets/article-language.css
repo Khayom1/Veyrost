@@ -8,3 +8,6 @@
 .article-language-links a{box-sizing:border-box}
 body{overflow-wrap:anywhere}
 article pre{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Reserve the declared intrinsic image ratio; preserve responsive width. */
+img.banner{height:auto;aspect-ratio:auto 1024 / 576}

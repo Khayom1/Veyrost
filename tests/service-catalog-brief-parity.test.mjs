@@ -8,7 +8,9 @@ test('all localized brief forms expose the same service types as the order form'
  const order = read('orders.html').match(/<select id="service"[^>]*>([\s\S]*?)<\/select>/)[1];
  const expected = values(order).filter(Boolean).sort();
  for(const suffix of ['', '-ru','-tg']){
-  const brief = read('brief'+suffix+'.html').match(/<select id="brief-service"[^>]*>([\s\S]*?)<\/select>/)[1];
+  const match = read('brief'+suffix+'.html').match(/<select\b[^>]*\bid="brief-service"[^>]*>([\s\S]*?)<\/select>/);
+  assert.ok(match, `Missing brief-service select: ${suffix || "en"}`);
+  const brief = match[1];
   assert.deepEqual(values(brief).sort(), expected);
  }
 });
