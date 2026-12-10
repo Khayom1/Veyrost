@@ -19,6 +19,9 @@ export async function runStudioMergeSmoke(browser,worker,origin){
    await page.locator('[data-repo-view=pulls]').click();await page.locator('#native-pull-list').getByRole('button',{name:'Compare',exact:true}).click();
    const panel=page.locator('#native-resolve-panel');await panel.waitFor();const apply=page.locator('#native-resolve-merge');
    assert.equal(await apply.isDisabled(),true);
+   await panel.locator('select').selectOption('manual');assert.equal(await apply.isDisabled(),true);
+   await panel.locator('textarea').fill('combined manual result');await panel.getByRole('checkbox',{name:'I reviewed the manual result'}).check();assert.equal(await apply.isEnabled(),true);
+   await panel.locator('textarea').fill('changed after review');assert.equal(await apply.isDisabled(),true);
    await panel.locator('select').selectOption('source');assert.equal(await apply.isEnabled(),true);
    await apply.click();await page.waitForFunction(()=>document.getElementById('native-pull-list').textContent.includes('Merged'));
    await page.locator('[data-repo-view=edit]').click();assert.equal(await page.locator('#source').inputValue(),'source');

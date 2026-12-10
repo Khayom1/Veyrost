@@ -14,7 +14,7 @@ const check=w=>{
  if(paths.some((p,i)=>paths.some((q,j)=>i!==j&&(p===q||q.startsWith(p+'/')))))return null;
  return structuredClone(w);
 };
-const M=new Function('deviceSnapshotWorkspace','credentialFindings','byteSize',a+b+';return {nativeInit,nativeApply,nativeHead,nativeCheck,nativeBackup,readNativeBackup,nativeAncestor,nativeCommonAncestor,nativeDivergentInputs,nativeResolveDivergence,nativeGitStream}')(check,()=>[],s=>Buffer.byteLength(s));
+const M=new Function('deviceSnapshotWorkspace','credentialFindings','byteSize',a+b+';return {nativeInit,nativeApply,nativeHead,nativeCheck,nativeBackup,readNativeBackup,nativeAncestor,nativeCommonAncestor,nativeDivergentInputs,nativeResolveDivergence,nativeGitStream,nativeLineSuggestion}')(check,()=>[],s=>Buffer.byteLength(s));
 const w=(name,obj)=>({name,active:Object.keys(obj)[0]??null,files:Object.entries(obj).map(([path,source])=>({path,source}))});
 const base=w('Repo',{'a.txt':'old','b.txt':'old'});
 function fixture(source=w('Repo',{'a.txt':'source','b.txt':'old'}),target=w('Repo',{'a.txt':'old','b.txt':'target'})){
@@ -97,4 +97,30 @@ test('Git fast-import preserves both merge parents and the resolved tree',()=>{
   assert.equal(run(['show','main^1:a.txt']),'old');assert.equal(run(['show','main^1:b.txt']),'target');
   assert.equal(run(['rev-list','--parents','-n','1','main']).trim().split(' ').length,3);run(['fsck','--full']);
  }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('manual conflict result preserves both parents and validates exact choice shape',()=>{
+ const f=fixture(w('Repo',{'a.txt':'left','b.txt':'old'}),w('Repo',{'a.txt':'right','b.txt':'target'}));
+ const action={...f.action,choices:[{path:'a.txt',choice:'manual',source:'combined\n🌱'}]};
+ const out=merge(f,action);assert.equal(out.checkout.files[0].source,'combined\n🌱');assert.equal(out.checkout.files[1].source,'target');
+ assert.equal(M.nativeHead(out.repo,'main').mergeParent,f.input.source.id);
+ for(const choice of [{path:'a.txt',choice:'manual'},{path:'a.txt',choice:'manual',source:'\0'},{path:'a.txt',choice:'manual',source:'\ud800'},{path:'a.txt',choice:'manual',source:'x'.repeat(1048577)},{path:'a.txt',choice:'source',source:'extra'},{path:'a.txt',choice:'suggested'}])assert.throws(()=>merge(f,{...f.action,choices:[choice]}),/nativeConflict/);
+ assert.equal(merge(f,{...action,choices:[{path:'a.txt',choice:'manual',source:''}]}).checkout.files[0].source,'');
+});
+test('conservative line suggestion combines separated edits, never touching or overlapping intervals',()=>{
+ const suggest=M.nativeLineSuggestion;
+ assert.equal(suggest('a\nb\nc','A\nb\nc','a\nb\nC'),'A\nb\nC');
+ assert.equal(suggest('a\nb','A\nb','a\nB'),null);
+ assert.equal(suggest('a\nb\nc','a\nx\nc','a\ny\nc'),null);
+ assert.equal(suggest('a\nb\nc','x\na\nb\nc','a\nb\nc\ny'),'x\na\nb\nc\ny');
+ assert.equal(suggest('a\r\nb\r\nc\r\n','A\r\nb\r\nc\r\n','a\r\nb\r\nC\r\n'),'A\r\nb\r\nC\r\n');
+ assert.equal(suggest(null,'a','b'),null);assert.equal(suggest('a','\0','b'),null);
+ assert.equal(suggest('a'.repeat(65537),'b','c'),null);
+});
+test('suggestion is recomputed from pinned revisions, not accepted from caller',()=>{
+ const f=fixture(w('Repo',{'a.txt':'left','b.txt':'old'}),w('Repo',{'a.txt':'right','b.txt':'target'}));
+ const input={base:{workspace:w('Repo',{'a.txt':'a\nb\nc'})},source:{workspace:w('Repo',{'a.txt':'A\nb\nc'})},target:{workspace:w('Repo',{'a.txt':'a\nb\nC'})},conflicts:['a.txt'],nameConflict:false};
+ assert.equal(M.nativeResolveDivergence(input,[{path:'a.txt',choice:'suggested'}],null,check).files[0].source,'A\nb\nC');
+ assert.equal(M.nativeResolveDivergence(input,[{path:'a.txt',choice:'suggested',source:'forged'}],null,check),null);
+ assert.throws(()=>merge(f,{...f.action,choices:[{path:'a.txt',choice:'suggested'}]}),/nativeConflict/);
 });
