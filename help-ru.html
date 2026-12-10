@@ -26,6 +26,7 @@
 <meta property="og:image:alt" content="Эмблема VEYROST">
 <meta name="twitter:image:alt" content="Эмблема VEYROST">
 <script type="module" src="/assets/portal-display.mjs"></script>
+<script type="module" src="/assets/portal-feedback.mjs"></script>
 </head>
 <body>
 <a class="vr-skip-link" href="#main-content">Перейти к основному содержанию</a>
@@ -80,6 +81,12 @@
 Устройство, браузер и примерное время: …
 Текст ошибки без паролей, кодов и других секретов: …</textarea><button type="button" data-copy="format-3" hidden>Копировать</button></details></div><p id="copy-status" role="status" data-done="Скопировано." data-manual="Выделите и скопируйте текст вручную."></p></section>
 <section class="guide fallback"><h2>Нужна помощь?</h2><p>Если советы не помогли получить доступ к аккаунту или заказу, откройте страницу контактов. Никому не отправляйте пароль или код подтверждения.</p><a href="/contact">Способы связи ↗</a></section>
+<section id="feedback" class="feedback-draft" data-feedback-draft aria-labelledby="feedback-heading"><h2 id="feedback-heading">Подготовить отзыв</h2><p>Составьте черновик, затем скопируйте его и выберите способ связи. Ничего не отправляется и не сохраняется автоматически.</p><p id="feedback-privacy">Не указывайте пароли, коды подтверждения и персональные данные.</p>
+<label for="feedback-topic">Тема</label><select id="feedback-topic" data-feedback-topic disabled><option value="bug">Техническая проблема</option><option value="idea">Предложение</option><option value="clarity">Непонятная инструкция</option><option value="accessibility">Доступность</option><option value="other">Другое</option></select>
+<label for="feedback-title">Краткое описание</label><input id="feedback-title" data-feedback-title type="text" maxlength="100" aria-describedby="feedback-privacy" autocomplete="off" spellcheck="false" disabled>
+<label for="feedback-details">Подробности</label><textarea id="feedback-details" data-feedback-details maxlength="1000" rows="5" aria-describedby="feedback-privacy" autocomplete="off" spellcheck="false" disabled></textarea>
+<div class="feedback-actions"><button data-feedback-prepare type="button" disabled>Подготовить черновик</button><button data-feedback-copy type="button" disabled>Копировать</button><button data-feedback-clear type="button" disabled>Очистить</button></div>
+<label for="feedback-output">Текст черновика</label><textarea id="feedback-output" data-feedback-output rows="5" readonly spellcheck="false"></textarea><p data-feedback-state role="status" aria-live="polite" aria-atomic="true"></p><a href="/contact">Способы связи</a></section>
 <section data-public-display aria-label="Настройки отображения"><label>Тема<select data-display-theme disabled><option value="dark">Тёмная</option><option value="light">Светлая</option><option value="system">Системная</option></select></label><label>Размер текста<select data-display-size disabled><option value="normal">Обычный</option><option value="large">Крупный</option></select></label><button type="button" data-display-reset disabled>Сбросить настройки</button><p data-display-state role="status" aria-live="polite" aria-atomic="true"></p></section>
 </main>
 <footer class="page">VEYROST · <a href="/">Главная</a> · <a href="/status-ru">Доступность сервисов</a></footer>
