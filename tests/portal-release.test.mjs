@@ -147,3 +147,18 @@ test("404 document assets use root-relative paths at every missing URL", async (
   assert.doesNotMatch(html, /\b(?:href|src)=["']assets\//i);
   assert.match(html, /href="\/assets\/veyrost-emblem\.png"/);
 });
+
+test("public Help is indexable and cannot send search data through network APIs or form submission",async()=>{
+ for(const path of ["/help","/help-ru","/help-tg"]){
+  for(const method of ["GET","HEAD"]){
+   const response=await get(base+path,method);assert.equal(response.status,200);
+   const csp=response.headers.get("content-security-policy");
+   for(const directive of ["default-src 'none'","script-src 'self'","connect-src 'none'","form-action 'none'","frame-src 'none'","worker-src 'none'"])assert.ok(csp.includes(directive),path+" "+directive);
+   assert.equal(response.headers.get("referrer-policy"),"no-referrer");assert.match(response.headers.get("permissions-policy"),/camera=\(\)/);assert.equal(response.headers.get("x-robots-tag"),null);
+   if(method==="HEAD")assert.equal(await response.text(),"");
+  }
+  const alias=await get(base+path+".html");assert.equal(alias.status,308);assert.equal(alias.headers.get("location"),base+path);
+ }
+ const preview=await get("https://preview.workers.dev/help");assert.match(preview.headers.get("x-robots-tag"),/noindex/);
+ const home=await get(base+"/");assert.doesNotMatch(home.headers.get("content-security-policy"),/connect-src 'none'/);
+});
