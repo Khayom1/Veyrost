@@ -1953,3 +1953,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Follow-up (2026-12-10 UTC): owner-reviewed MCP change proposal lifecycle with immutable review content, expiry, revision CAS, and atomic store contract. No real storage or production activation. Main checked: `86c07a3efa253e1de728200f9d548d0d96653522`.
 
 - Owner-review implementation `c46c1e0fb22a2bfc7463e49cabc35f7402d27fd8`: pending proposal, content digest, 24-hour expiry, fresh owner MFA, immutable reviewed snapshot and revision-checked approval/rejection planner. 33 assertions in three regression cases passed with a deterministic digest test double. Real WebCrypto/Node CI, durable transactional storage, review UI and issuer still pending; not enabled. Main checked: `20f2ef04561721105f95c2d1cf36752416d4557f`.
+
+- Follow-up (2026-12-10 UTC): cryptographic token verification, owner-review service, bounded proposal storage/atomic lifecycle reference adapter, integration tests and release contract. No live provider or production changes. Main checked: `20f2ef04561721105f95c2d1cf36752416d4557f`.
