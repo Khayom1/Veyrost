@@ -125,17 +125,22 @@ export function createStudioMcp({enabled=false,issuer,broker,allowedOrigins=[],c
   if(origin&&!allowedOrigins.includes(origin))return json(403,{error:"Origin denied"});
   if(u.pathname==="/.well-known/oauth-protected-resource/mcp"&&req.method==="GET")return json(200,{resource:MCP_RESOURCE,authorization_servers:[issuer],scopes_supported:[READ,PROPOSE],bearer_methods_supported:["header"]});
   if(u.pathname!=="/mcp")return json(404,{error:"Not found"});
-  if(req.method!=="POST")return json(405,{error:"Method not allowed"},{Allow:"POST"});
+  if(u.searchParams.has("access_token"))return json(400,{error:"Tokens must use the Authorization header"});
+  const protocol=req.headers.get("mcp-protocol-version");
+  if(protocol!==null&&!versions.includes(protocol))return json(400,{error:"Unsupported MCP protocol version"});
+  if(req.method!=="POST")return json(405,{error:"Method not allowed; server uses stateless JSON responses"},{Allow:"POST"});
+  const accept=req.headers.get("accept");
+  if(accept&&!accept.split(",").some(part=>{const [type,...params]=part.trim().toLowerCase().split(";");return ["application/json","application/*","*/*"].includes(type.trim())&&!params.some(p=>/^\s*q\s*=\s*0(?:\.0*)?\s*$/.test(p))}))return json(406,{error:"JSON response not acceptable"});
   if((req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase()!=="application/json")return json(415,{error:"JSON required"});
   const auth=req.headers.get("authorization")||"";
   const challenge='Bearer resource_metadata="'+resourceMetadata+'"';
   let rpc;try{rpc=await boundedJson(req)}catch{return json(400,{error:"Invalid or oversized JSON"})}
   const id=rpc?.id;
-  const error=(code,message)=>json(200,{jsonrpc:"2.0",id:id??null,error:{code,message}});
-  if(!rpc||Array.isArray(rpc)||rpc.jsonrpc!=="2.0"||typeof rpc.method!=="string"||(id!==undefined&&typeof id!=="string"&&!Number.isSafeInteger(id)))return error(-32600,"Invalid request");
-  if(id===undefined){if(rpc.method.startsWith("notifications/"))return new Response(null,{status:202,headers:{"Cache-Control":"no-store"}});return error(-32600,"Request ID required")}
+  const error=(code,message,status=200)=>json(status,{jsonrpc:"2.0",id:typeof id==="string"||Number.isSafeInteger(id)?id:null,error:{code,message}});
+  if(!rpc||typeof rpc!=="object"||Array.isArray(rpc)||rpc.jsonrpc!=="2.0"||typeof rpc.method!=="string"||!rpc.method||Object.hasOwn(rpc,"result")||Object.hasOwn(rpc,"error")||(id!==undefined&&typeof id!=="string"&&!Number.isSafeInteger(id))||(rpc.params!==undefined&&(!rpc.params||typeof rpc.params!=="object"||Array.isArray(rpc.params))))return error(-32600,"Invalid request",400);
+  if(id===undefined){if(["notifications/initialized","notifications/cancelled"].includes(rpc.method))return new Response(null,{status:202,headers:{"Cache-Control":"no-store"}});return error(-32600,"Unsupported notification",400)}
   const result=value=>json(200,{jsonrpc:"2.0",id,result:value});
-  if(rpc.method==="initialize")return result({protocolVersion:versions.includes(rpc.params?.protocolVersion)?rpc.params.protocolVersion:versions[0],capabilities:{tools:{}},serverInfo:{name:"veyrost-studio",version:"0.3.0-candidate"}});
+  if(rpc.method==="initialize")return result({protocolVersion:versions.includes(rpc.params?.protocolVersion)?rpc.params.protocolVersion:versions[0],capabilities:{tools:{}},serverInfo:{name:"veyrost-studio",version:"0.6.0-candidate"}});
   if(rpc.method==="ping")return result({});
   if(rpc.method==="tools/list")return result({tools:listMcpTools(broker)});
   if(rpc.method!=="tools/call")return error(-32601,"Method not found");

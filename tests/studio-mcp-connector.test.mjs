@@ -77,3 +77,19 @@ test('anonymous discovery never consults data or token broker; unauthenticated c
  const expired=await (await send('tools/call',{name:'list_files',arguments:{}},'Bearer synthetic')).json();
  assert.equal(expired.result.isError,true);assert.equal(reads,0);assert.equal(verifications,1);
 });
+
+test('stateless Streamable HTTP version, media type, notifications and URI token boundaries',async()=>{
+ let reads=0;const server=createStudioMcp({enabled:true,issuer,broker:{...broker,readProject:async()=>{reads++;return project()}}});
+ const send=(body,headers={},url=MCP_RESOURCE)=>server(new Request(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)}));
+ const rpc={jsonrpc:'2.0',id:1,method:'tools/list'};
+ assert.equal((await send(rpc,{'mcp-protocol-version':'invalid'})).status,400);
+ assert.equal((await send(rpc,{'mcp-protocol-version':'2025-11-25',accept:'application/json, text/event-stream'})).status,200);
+ assert.equal((await send(rpc,{accept:'text/event-stream'})).status,406);
+ assert.equal((await send(rpc,{accept:'application/json;q=0'})).status,406);
+ assert.equal((await send(rpc,{},MCP_RESOURCE+'?access_token=synthetic')).status,400);
+ assert.equal((await server(new Request(MCP_RESOURCE))).status,405);
+ assert.equal((await send({jsonrpc:'2.0',method:'notifications/initialized'})).status,202);
+ assert.equal((await send({jsonrpc:'2.0',method:'notifications/unknown'})).status,400);
+ for(const malformed of [[],{...rpc,id:null},{...rpc,params:[]},{...rpc,result:{}},{...rpc,method:''}])assert.equal((await send(malformed)).status,400);
+ assert.equal(reads,0);
+});
