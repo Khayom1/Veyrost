@@ -35,7 +35,7 @@ export function search(records, query) {
   return exact.length?exact:rank(true);
 }
 export const safePath = path => typeof path==="string" && (path==="/" || /^\/?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.html)?$/i.test(path));
-const localized = Object.freeze({"/services":{ru:"/services-ru",tg:"/services-tg"},"/help":{ru:"/help-ru",tg:"/help-tg"},"/brief":{ru:"/brief-ru",tg:"/brief-tg"}});
+const localized = Object.freeze({"/services":{ru:"/services-ru",tg:"/services-tg"},"/help":{ru:"/help-ru",tg:"/help-tg"},"/brief":{ru:"/brief-ru",tg:"/brief-tg"}, "research.html":{ru:"/research-ru",tg:"/research-tg"}, "request-help.html":{ru:"/request-help-ru",tg:"/request-help-tg"}, "person.html":{ru:"/person-ru",tg:"/person-tg"}});
 export function localizeSearchPath(path, language){
   if(!safePath(path))return null;
   const locale=language==="tj"?"tg":language;
