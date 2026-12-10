@@ -1939,3 +1939,5 @@ New agents should append their completed or blocked run handoffs here, preservin
 
 - Status: in progress on `fix/studio-native-history-integrity-20261210`, stacked on PR #102 at `6b55ba9a973e050a17c534c4bcf8e9dc85978a6f`; main inspected at `86c07a3efa253e1de728200f9d548d0d96653522`.
 - Scope: native repository validation, backup restoration, and dedicated regression tests only. Do not change PR #102's own branch or production.
+
+- Implementation commit: `155260a907da4469befc253448701d52a5c04ddb`. Added graph and ancestry checks, rejected already-integrated PR sources, added regression tests and documentation. CI pending; no production changes. Main observed before handoff: `86c07a3efa253e1de728200f9d548d0d96653522`.
