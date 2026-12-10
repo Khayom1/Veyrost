@@ -21,6 +21,7 @@ test('search updates the guide cards, topics, empty message and clear action wit
   const one={'#help-search':search,'#help-clear':clear,'#help-search-ui':ui,'#help-results':status,'#copy-status':copyStatus};
   mountHelp({querySelector:s=>one[s],querySelectorAll:s=>s==='[data-guide]'?cards:s==='#help-topics a'?links:[]});
   assert.equal(ui.hidden,false);
+  assert.equal(search.disabled,false);assert.equal(clear.disabled,false);
   search.value='код';search.events.input();assert.deepEqual(cards.map(x=>x.hidden),[false,true]);assert.deepEqual(links.map(x=>x.hidden),[false,true]);assert.equal(status.textContent,'Found: 1');
   search.value='foobar';search.events.input();assert.equal(status.textContent,'No answer');
   clear.events.click();assert.equal(status.textContent,'');assert.ok(search.focused);assert.ok(cards.every(c=>!c.hidden));
@@ -33,6 +34,9 @@ test('all three public help pages expose fourteen static answers and three copya
     assert.ok(portalAssets.includes(file));
     const html=await readFile(new URL('../'+file,import.meta.url),'utf8');
     assert.ok(html.includes('<html lang="'+lang+'">'));
+    assert.match(html,/id="help-search-ui">/);
+    assert.match(html,/id="help-search" disabled/);
+    assert.match(html,/id="help-clear" disabled/);
     assert.equal((html.match(/data-guide data-keywords/g)||[]).length,14);
     assert.equal((html.match(/<textarea readonly/g)||[]).length,3);
     const faq=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
