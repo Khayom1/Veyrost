@@ -53,7 +53,7 @@ test("order import and discard retain authorization guard and explicit customer 
   const h=read("orders.html");
   assert.match(h,/type="button" id="brief-discard-button"/);
   assert.match(h,/briefImportDecision\(draft,intakeFields\(\),intakeServiceOptions\(\)\)/);
-  assert.match(h,/if\(\$\("#order"\)\.hidden\|\|!window\.confirm\(c\.confirm\)\)return/);
+  assert.match(h,/if\(\$\("#order"\)\.hidden\|\|customerSession\.pending\(\)\|\|!window\.confirm\(c\.confirm\)\)return/);
   assert.match(h,/if\(!clearPreparedBrief\(\)\)\{notice\.textContent=c\.unavailable;return;\}/);
   assert.match(h,/sessionStorage\.removeItem\("veyrost-order-service"\);if\(canApplyServiceSelection/);
   assert.match(h,/if\(!user\)\{try\{sessionStorage\.setItem\("veyrost-order-service",v\)/);
