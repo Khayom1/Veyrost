@@ -1940,3 +1940,8 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Branch: `fix/studio-responsive-accessibility-20261210`; base: `87963aac6a8c466c3408a6ecd0259c425841f947`.
 - Scope: `studio/accessibility-css.mjs` and new focused tests only; avoid worker, provider, auth and active PR files. Preserve current production and branch protections.
 - Status: in progress; exact time unknown.
+
+- Handoff: code change `d01d94a088d15216016c40585a0d65a7950f4dac`; seven Node regressions `12c681881d7fa38a25bb2136f27e602802cf5a75`; isolated browser matrix script `d8e76a73876d1512e46f117bffc26f66a5dd4f87`; targeted read-only CI `caf8df9d73fbb56851a2764b649fe52178364db2`.
+- Six synchronous CSS assertions executed against the fetched candidate; passed. Real Worker response test, Chromium matrix and full CI pending. No claim of live behavior, accessibility certification, or GitHub parity.
+- Existing Studio PRs untouched; scope expanded only to the separate browser fixture and targeted read-only test workflow. No production, billing, credentials, auth or settings changed.
+- Status: candidate ready for CI and independent review; no merge requested.
