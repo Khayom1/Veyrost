@@ -172,5 +172,11 @@ export default [
     "title": "Delivered projects · Выполненные проекты · Лоиҳаҳои анҷомёфта",
     "keywords": "delivery reports completed results отчёт результаты ҳисобот натиҷа completed orders delivery result delivered project выполненные заказы результаты доставка фармоишҳои анҷомёфта натиҷаи кор таҳвил",
     "category": "services"
+  },
+  {
+    "path": "/status",
+    "title": "Service reachability · Доступность сервисов · Дастрасии хизматрасониҳо",
+    "keywords": "service status public page availability health check outage недоступность статус сервисов проверка доступности ҳолати хизматрасониҳо санҷиши дастрасӣ",
+    "category": "services"
   }
 ];
