@@ -28,17 +28,18 @@
 <meta name="twitter:image:alt" content="Нишони VEYROST">
 </head>
 <body>
+<a class="vr-skip-link" href="#main-content">Гузаштан ба муҳтавои асосӣ</a>
 <header class="top"><div class="top-inner">
   <a class="brand" href="/" aria-label="VEYROST · Сомонаи асосӣ"><img src="/assets/veyrost-emblem.svg" alt="" width="31" height="31">VEYROST</a>
   <nav class="languages" aria-label="Забон"><a href="/brief" hreflang="en" lang="en">English</a> <a href="/brief-ru" hreflang="ru" lang="ru">Русский</a> <a href="/brief-tg" hreflang="tg" lang="tg" aria-current="page">Тоҷикӣ</a></nav>
 </div></header>
-<main class="page brief-page">
+<main id="main-content" class="page brief-page" tabindex="-1">
   <section class="hero" aria-labelledby="brief-heading">
     <h1 id="brief-heading">Тавсифи лоиҳаро омода кунед</h1>
-    <p class="intro">Тавсифро бе ҳисоб омода карда метавонед. Рамз, маълумоти пардохт ва маълумоти шахсии дигаронро нанависед.</p>
+    <p class="intro">Тавсифро бе ҳисоб омода карда метавонед. Паролҳо, калидҳои махфӣ, рамзҳои тасдиқ, маълумоти пардохт ва маълумоти шахсии дигаронро нанависед.</p>
     <a href="/help-tg">Роҳнамои лоиҳа</a>
   </section>
-  <noscript><p>Барои истифодаи ин саҳифа JavaScript-ро фаъол кунед ё аз қолабҳои тайёр истифода баред. <a href="/help-tg#templates">Роҳнамои лоиҳа</a></p></noscript>
+  <noscript><p>Барои истифодаи ин саҳифа JavaScript-ро фаъол кунед ё аз қолабҳои тайёр истифода баред. <a href="/help-tg#templates">Роҳнамои лоиҳа</a> · <a href="/orders#order-form">Кушодани варақаи фармоиш</a></p></noscript>
   <form id="brief-form" class="brief-grid" hidden novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Лоиҳаи шумо</h2>
@@ -74,10 +75,12 @@
       <textarea id="brief-preview" rows="10" readonly aria-label="Матни тавсифи лоиҳа"></textarea>
       <div class="brief-actions">
         <button type="button" id="brief-copy">Нусхаи тавсифро гиред</button>
+        <button type="button" id="brief-download">Гирифтани нусхаи матнӣ</button>
         <button type="submit" class="primary">Тавсифро ба варақаи фармоиш баред</button>
       </div>
       <p>Баъди гузаштан ба варақа, тавсифро дар ҳамин ҷадвали браузер то як соат истифода бурда метавонед. Баъди ворид шудан худатон интихоб мекунед, ки онро ба варақа гузоред ё не.</p>
-      <p id="brief-status" role="status" data-complete="Чанд аломати дигар илова кунед, то лоиҳа равшантар шавад." data-copied="Тавсиф ва номи лоиҳа нусха гирифта шуданд." data-manual="Матнро аз пешнамоиш интихоб кунед ва нусха гиред." data-unavailable="Браузер тавсифро нигоҳ дошта натавонист. Нусха гиред ва баъд варақаи фармоишро кушоед."></p>
+      <p class="brief-local-note">Пеш аз баромадан аз саҳифа нусхаи матниро гиред. Майдонҳо худкор захира намешаванд. Файл дар дастгоҳи шумо сохта мешавад, на дар сервер.</p>
+      <p id="brief-status" role="status" data-empty="Пеш аз нусхабардорӣ ё гирифтани файл номи лоиҳа ё маълумотро ворид кунед." data-download="Файли матнӣ омода шуд. Боргириҳоро санҷед." data-complete="Чанд аломати дигар илова кунед, то лоиҳа равшантар шавад." data-copied="Тавсиф, номи лоиҳа ва навъи хизмат нусха гирифта шуданд." data-manual="Матнро аз пешнамоиш интихоб кунед ва нусха гиред." data-unavailable="Браузер тавсифро нигоҳ дошта натавонист. Нусха гиред ва баъд варақаи фармоишро кушоед."></p>
       <a id="brief-manual-order" href="/orders#order-form" hidden>Варақаро кушоед ва матнро худатон гузоред</a>
     </section>
   </form>
