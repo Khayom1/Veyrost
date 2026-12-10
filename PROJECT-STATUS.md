@@ -1,5 +1,21 @@
 # VEYROST Project Status
 
+## Studio engineering cycle 010 — 2026-12-10 UTC
+
+**Status:** six additional read operations and one integrated cloud candidate implemented; focused verification passed, not merged or deployed.
+- Request: complete remaining Studio gaps, prioritizing independent repository, Git compatibility, source browsing and review.
+- Starting main: `ea1f51600b92a4ac382c33927500ce9f379a99a6`; #138 `080179fa0a4585dadb28f0ea6911f386a85b9c64`; #140 `efc66d6d608ed82c37b025f11ee7acb6f40d8c7f`; #134 `a4ef03fc343321878973f34aaebb5c2c36c67fcb`. #140's stacked base is outside the main-only workflow trigger, so no PR CI runs were returned for that head.
+- Prior evidence: Cycle 008 tracker 27 verified / 20 partial / 17 unknown / 4 missing (68 total); previous #134 complete 910/910 plus 49 browser accessibility checks at its recorded code head. #138 previous exact-head four workflows success. No comparable full-suite improvement established.
+- Selected criteria: S-002, S-004, S-006, S-010, S-013, S-014, S-017, S-019, S-020, S-050. Actual work: tree, exact file range, literal code search, numbered line diff, file change history, Git fast-import export. Previous commit comparison retained. No artificial claim of 10–15 major features or ×15 improvement; duration not measured.
+- Implementation: `studio/cloud-repository-reads.mjs`, `studio/cloud-repository-git-export.mjs`, `studio/cloud-repository-store.mjs`, `studio/cloud-repository-http.mjs`; tests in `tests/studio-cloud-repository*.test.mjs`; isolated SQL fixture `tests/fixtures/studio-cloud-repository-reads.sql`; dedicated CI updated. Source/test head `dca68ae13e49adcb3b7c948cc25816cbe693f75c`; workflow `433765e905a3c64176cbf05098514f4a5512c643`.
+- Tests: 25/25 exact fetched-source cases PASS in V8 with synthetic Node/Web API shims, not a real DB/browser/Node suite. Git export source blob `41622bcabd1388077065ed46eb717473017b1c58` matched local bytes; Node 22.16.0 syntax PASS; Git 2.47.3 actual fast-import, Unicode, history, deletion, empty file and strict fsck PASS. Full local repo checkout blocked by GitHub DNS; actual disposable PostgreSQL and exact-head CI pending.
+- Security: mandatory verified owner, pinned repository/commit queries, existing rate limits, AAL2, write fresh-MFA unchanged; no server code execution, new permissions, or live schema changes. Explicit incomplete line diff and bounded export; no Git wire server. No live provider, UI or production claim.
+- Branch: `integration/studio-cloud-repository-read-suite-20261210`, based on #140 and including #138. Current main is one unrelated commit ahead of common base (index and logo test); require integration with current main and exact-head CI before merge. Preserve #134, #107 and #131 separately. Do not merge overlapping cloud parents independently. No merge, deployment, provider activation, billing, credential or production data change.
+- Tracker: baseline counts unchanged; scoped evidence overlay recorded. Shared documentation overlap with #134 must be reconciled. ChatGPT project uploads were not edited; repo copies contain evidence. No claim all 68 complete.
+- Next gate: exact integrated PR CI, real disposable SQL, authorized managed-provider staging and UI acceptance; then collaborative access/remote refs, native Git protocol, sandboxed CI/runtime and other parity gaps.
+
+---
+
 ## Current source-evidence summary — 2026-12-03
 
 **Implemented source criteria: 121 / 127 (95.28%)**  
