@@ -57,3 +57,15 @@ test('project selection terminates stalled and inconsistent synthetic requests',
  for(const length of ['bad','1','100'])assert.equal((await readProjectSelection(form('project='+a,{'content-length':length}))).status,400);
  assert.equal((await readProjectSelection(form('project='+a,{'content-encoding':'gzip'}))).status,415);
 });
+
+test('integration POST routes reject contradictory Fetch Metadata before any OAuth or session operation',async()=>{
+ for(const site of ['same-site','cross-site','none','']){
+  const start=await supabaseIntegration(form('project='+a,{'sec-fetch-site':site}),env);
+  assert.equal(start.status,403);assert.equal(start.headers.get('set-cookie'),null);
+  const disconnect=await supabaseIntegration(new Request(base+'/supabase/disconnect',{method:'POST',headers:{origin:base,'sec-fetch-site':site}}),env);
+  assert.equal(disconnect.status,403);assert.equal(disconnect.headers.get('set-cookie'),null);
+ }
+ assert.equal((await readProjectSelection(form('project='+a,{'content-encoding':''}))).status,415);
+ const allowed=await supabaseIntegration(form('project='+a,{'sec-fetch-site':'same-origin'}),env);
+ assert.equal(allowed.status,303);
+});

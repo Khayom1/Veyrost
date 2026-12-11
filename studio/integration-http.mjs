@@ -2,13 +2,18 @@
 const cookieName=/^__Host-studio-(?:gh-state|gh-public|sb-state|sb-project)$/;
 const sealedValue=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const maximumAge=1800;
+// Cookie-authenticated mutations require the exact Studio origin; sibling hosts are not trusted.
+export function sameOriginIntegrationPost(req){
+ const site=req.headers.get("sec-fetch-site");
+ return req.method==="POST"&&req.headers.get("origin")==="https://studio.veyrost.com"&&(site===null||site==="same-origin");
+}
 export function integrationCookie(name,value,age){
- if(!cookieName.test(name)||typeof value!=="string"||!Number.isSafeInteger(age)||age<0||age>maximumAge||
+ if(typeof name!=="string"||!cookieName.test(name)||typeof value!=="string"||!Number.isSafeInteger(age)||age<0||age>maximumAge||
     (age===0?value!=="":value.length>3500||!sealedValue.test(value)))throw Error("invalid integration cookie");
  return name+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+age;
 }
 export function readIntegrationCookie(req,name){
- if(!cookieName.test(name))return "";
+ if(typeof name!=="string"||!cookieName.test(name))return "";
  const header=req.headers.get("cookie")||"";
  if(header.length>16384)return "";
  const matches=header.split(";").map(x=>x.trim()).filter(x=>x.startsWith(name+"="));
@@ -22,7 +27,7 @@ export async function readIntegrationForm(req,{deadlineMs=10000}={}){
  const fail=status=>({ok:false,status});
  const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
  if(type!=="application/x-www-form-urlencoded"){discard(req.body);return fail(415);}
- const encoding=(req.headers.get("content-encoding")||"identity").trim().toLowerCase();
+ const encoding=(req.headers.get("content-encoding")??"identity").trim().toLowerCase();
  if(encoding!=="identity"){discard(req.body);return fail(415);}
  const header=req.headers.get("content-length"),declared=header===null?null:/^\d+$/.test(header)?Number(header):NaN;
  if(declared!==null&&!Number.isSafeInteger(declared)){discard(req.body);return fail(400);}
@@ -66,17 +71,26 @@ export async function readIntegrationForm(req,{deadlineMs=10000}={}){
 }
 
 // No provider response may keep an integration request alive indefinitely.
-async function providerRequest(url,init,{fetcher=fetch,deadlineMs=12000,maxBytes=524288,parse=true}={}){
+async function providerRequest(url,init,{fetcher=fetch,deadlineMs=12000,maxBytes=524288,parse=true,signal=init?.signal}={}){
  if(!Number.isSafeInteger(deadlineMs)||deadlineMs<1||deadlineMs>12000||
     !Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>4194304)throw Error("invalid provider limits");
  const target=new URL(url);
  if(target.protocol!=="https:"||target.username||target.password||
     !["https://api.github.com","https://github.com","https://api.supabase.com"].includes(target.origin))throw Error("invalid provider origin");
+ if(signal?.aborted)throw Error("provider cancelled");
  const controller=new AbortController(),expires=performance.now()+deadlineMs;
  const active=()=>!controller.signal.aborted&&performance.now()<expires;
  let timer;
  const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("provider deadline"));},deadlineMs);});
+ let onAbort;
+ const cancelled=new Promise((_,reject)=>{
+  if(!signal)return;
+  onAbort=()=>{controller.abort();reject(Error("provider cancelled"));};
+  signal.addEventListener("abort",onAbort,{once:true});
+  if(signal.aborted)onAbort();
+ });
  const work=(async()=>{
+  if(!active())throw Error("provider cancelled");
   const response=await fetcher(target.href,{...init,redirect:"error",signal:controller.signal});
   if(!active()){discard(response.body);throw Error("provider deadline");}
   if(response.redirected||(response.url&&response.url!==target.href)){discard(response.body);throw Error("provider route");}
@@ -109,8 +123,8 @@ async function providerRequest(url,init,{fetcher=fetch,deadlineMs=12000,maxBytes
    try{reader.releaseLock();}catch{}
   }
  })();
- try{return await Promise.race([work,expired]);}
- finally{clearTimeout(timer);controller.abort();}
+ try{return await Promise.race([work,expired,cancelled]);}
+ finally{clearTimeout(timer);if(onAbort)signal.removeEventListener("abort",onAbort);controller.abort();}
 }
 export function fetchIntegrationJson(url,init,options){return providerRequest(url,init,options);}
 export function fetchIntegrationStatus(url,init,options){return providerRequest(url,init,{...options,parse:false});}

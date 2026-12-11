@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {integrationCookie,readIntegrationCookie,fetchIntegrationJson,fetchIntegrationStatus} from '../studio/integration-http.mjs';
+import {integrationCookie,readIntegrationCookie,fetchIntegrationJson,fetchIntegrationStatus,sameOriginIntegrationPost} from '../studio/integration-http.mjs';
 const name='__Host-studio-gh-state',value='synthetic.fixture';
 test('integration cookie attributes and lifetime are explicit and host-only',()=>{
  assert.equal(integrationCookie(name,value,600),name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600');
@@ -31,4 +31,35 @@ test('provider failures and status-only responses discard their body without wai
  assert.deepEqual(await fetchIntegrationJson(url,{},{fetcher:async()=>response(503)}),{ok:false,status:503,data:null});
  assert.deepEqual(await fetchIntegrationStatus(url,{},{fetcher:async()=>response(200)}),{ok:true,status:200,data:null});
  assert.equal(cancelled,2);
+});
+
+test('cookie-authenticated POST requires exact origin and consistent Fetch Metadata',()=>{
+ const origin='https://studio.veyrost.com';
+ const req=(headers,method='POST')=>new Request(origin+'/github/api/disconnect',{method,headers});
+ assert.equal(sameOriginIntegrationPost(req({origin})),true);
+ assert.equal(sameOriginIntegrationPost(req({origin,'sec-fetch-site':'same-origin'})),true);
+ for(const site of ['cross-site','same-site','none',''])assert.equal(sameOriginIntegrationPost(req({origin,'sec-fetch-site':site})),false);
+ assert.equal(sameOriginIntegrationPost(req({origin:'https://veyrost.com'})),false);
+ assert.equal(sameOriginIntegrationPost(req({})),false);
+ assert.equal(sameOriginIntegrationPost(req({origin},'GET')),false);
+ assert.throws(()=>integrationCookie([name],value,600));
+ assert.equal(readIntegrationCookie(req({cookie:name+'='+value}),[name]),'');
+});
+test('provider cancellation prevents dispatch and terminates stalled fetches and bodies',async()=>{
+ const url='https://api.github.com/fixture',pre=new AbortController();
+ pre.abort();let calls=0;
+ await assert.rejects(fetchIntegrationJson(url,{signal:pre.signal},{fetcher:async()=>{calls++;return Response.json({ok:true})}}),/provider cancelled/);
+ assert.equal(calls,0);
+ const pending=new AbortController();let forwarded;
+ const stalled=fetchIntegrationJson(url,{},{signal:pending.signal,fetcher:async(_,init)=>{forwarded=init.signal;return new Promise(()=>{})}});
+ pending.abort();
+ await assert.rejects(stalled,/provider cancelled/);
+ assert.equal(forwarded.aborted,true);
+ const reading=new AbortController();let cancelCount=0;
+ let started;const ready=new Promise(resolve=>{started=resolve});
+ const response=new Response(new ReadableStream({pull(){started();return new Promise(()=>{})},cancel(){cancelCount++;return new Promise(()=>{})}}));
+ const body=fetchIntegrationJson(url,{},{signal:reading.signal,fetcher:async()=>response});
+ await ready;await new Promise(resolve=>setTimeout(resolve,0));reading.abort();
+ await assert.rejects(body,/provider cancelled/);
+ assert.equal(cancelCount,1);
 });
