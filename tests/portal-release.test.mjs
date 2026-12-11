@@ -178,3 +178,17 @@ test("status routes are public, indexable and constrained to same-origin read ch
  }
  assert.match((await get("https://preview.workers.dev/status")).headers.get("x-robots-tag"),/noindex/);
 });
+
+test("privacy controls use an indexable local-only document policy",async()=>{
+ for(const method of ["GET","HEAD"]){
+  const response=await get(base+"/privacy",method);
+  assert.equal(response.status,200);
+  const csp=response.headers.get("content-security-policy");
+  for(const directive of ["default-src 'none'","script-src 'self'","style-src 'self'","connect-src 'none'","form-action 'none'","frame-src 'none'","worker-src 'none'"])assert.ok(csp.includes(directive),directive);
+  assert.equal(response.headers.get("referrer-policy"),"no-referrer");
+  assert.equal(response.headers.get("x-robots-tag"),null);
+  assert.match(response.headers.get("permissions-policy"),/camera=\(\)/);
+  if(method==="HEAD")assert.equal(await response.text(),"");
+ }
+ const alias=await get(base+"/privacy.html");assert.equal(alias.status,308);assert.equal(alias.headers.get("location"),base+"/privacy");
+});

@@ -9,3 +9,13 @@ test("partial storage failure is accurately reported and unrelated data is prese
 test("privacy shortcut reset removes only the selected shortcut key and offers three language controls",()=>{const map=new Map([["veyrost-platform:shortcuts",'["help"]'],["veyrost-platform:theme","light"],["session-fixture","keep"]]);assert.equal(clearPinnedShortcuts({removeItem(key){map.delete(key)}}),true);assert.deepEqual([...map.entries()],[["veyrost-platform:theme","light"],["session-fixture","keep"]]);assert.equal(clearPinnedShortcuts({removeItem(){throw Error("denied")}}),false);const html=readFileSync("privacy.html","utf8");for(const lang of ["en","ru","tg"])assert.ok(html.includes('data-clear-shortcuts="'+lang+'" disabled'));});
 
 test("motion reset only removes its own key in every privacy locale",()=>{const map=new Map([["veyrost-setting:reduced-motion","true"],["veyrost-platform:theme","light"],["veyrost-platform:shortcuts",'["help"]'],["synthetic-session","keep"]]);assert.equal(resetMotionPreference({removeItem:k=>map.delete(k)}),true);assert.equal(map.size,3);assert.equal(map.get("veyrost-platform:theme"),"light");assert.equal(map.get("synthetic-session"),"keep");assert.equal(resetMotionPreference(null),false);const html=readFileSync("privacy.html","utf8");for(const lang of ["en","ru","tg"])assert.ok(html.includes('data-reset-motion="'+lang+'" disabled'));});
+
+test("privacy policy externalizes its styling and keeps local-only controls compatible with CSP",()=>{
+ const html=readFileSync("privacy.html","utf8");
+ assert.doesNotMatch(html,/<style\b|\sstyle\s*=|\son[a-z]+\s*=/i);
+ assert.ok(html.includes('href="/assets/privacy-page.css"'));
+ assert.ok(allowedPortalAsset("/assets/privacy-page.css"));
+ const css=readFileSync("assets/privacy-page.css","utf8");
+ assert.match(css,/\.privacy-actions/);
+ assert.doesNotMatch(css,/@import|url\s*\(/i);
+});

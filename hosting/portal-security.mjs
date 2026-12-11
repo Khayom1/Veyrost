@@ -57,3 +57,7 @@ export const localHelpPolicy = localBriefPolicy;
 // The status page makes only opt-in same-origin HEAD requests; no third-party APIs.
 export const localStatusDocument = /^\/status(?:-ru|-tg)?(?:\.html)?\/?$/i;
 export const localStatusPolicy = localBriefPolicy.replace("connect-src 'none'","connect-src 'self'");
+
+// Privacy controls are local browser preferences; no provider requests or form submissions.
+export const localPrivacyDocument = /^\/privacy(?:\.html)?\/?$/i;
+export const localPrivacyPolicy = localBriefPolicy;
