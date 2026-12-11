@@ -1,7 +1,7 @@
 import {advancedSearch,correctedTitle,searchSuggestions,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
 import {mountShortcuts} from "./portal-shortcuts.mjs";
-import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText} from "./portal-display.mjs";
+import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText,displayStatusMessage} from "./portal-display.mjs";
 const root=document.documentElement,base=new URL("../",import.meta.url);
 const labels={en:["Search","Pages and commands","Close","No results","Theme","Light","Dark","System","Text size","Reset"],ru:["Поиск","Страницы и команды","Закрыть","Нет результатов","Тема","Светлая","Тёмная","Системная","Размер текста","Сброс"],tg:["Ҷустуҷӯ","Саҳифаҳо ва фармонҳо","Пӯшидан","Натиҷа нест","Мавзӯъ","Равшан","Торик","Системавӣ","Андозаи матн","Аз нав"]};
 const locale=()=>root.lang==="tj"?"tg":root.lang;
@@ -23,13 +23,13 @@ let displayStore=null;try{displayStore=window.localStorage}catch{}
 const mq=matchMedia("(prefers-color-scheme: light)");let display=readDisplay(displayStore);
 function apply(){applyDisplay(root,display,mq.matches)}
 apply();mq.addEventListener("change",apply);
-function refreshDisplay(){display=readDisplay(displayStore);apply();if(dialog.open)localize()}
+function refreshDisplay(){display=readDisplay(displayStore);apply();if(dialog.open){syncDisplayControls();displayStatus.textContent=""}}
 window.addEventListener("storage",e=>{if(e.key===null||DISPLAY_KEYS.includes(e.key))refreshDisplay()});
 window.addEventListener("pageshow",e=>{if(e.persisted)refreshDisplay()});
 const el=(tag,t)=>{const e=document.createElement(tag);if(t)e.textContent=t;return e};
 const button=el("button","⌕");button.type="button";button.className="vp-trigger";button.setAttribute("aria-keyshortcuts","Control+K Meta+K");button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","vp-dialog");button.setAttribute("aria-expanded","false");document.body.append(button);
 const dialog=el("dialog");dialog.id="vp-dialog";dialog.className="vp-dialog";dialog.setAttribute("aria-labelledby","vp-title");
-const title=el("h2");title.id="vp-title";const close=el("button"),q=el("input"),theme=el("select"),size=el("select"),reset=el("button"),results=el("div"),status=el("p"),notice=el("p");close.type=reset.type="button";q.type="search";q.autocomplete="off";q.maxLength=160;q.spellcheck=false;q.setAttribute("aria-controls","vp-results");q.setAttribute("aria-describedby","vp-dialog-notice");notice.id="vp-dialog-notice";notice.className="vp-search-notice";results.id="vp-results";results.className="vp-results";status.className="vp-result-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");dialog.append(title,close,q,notice,theme,size,reset,status,results);document.body.append(dialog);
+const title=el("h2");title.id="vp-title";const close=el("button"),q=el("input"),theme=el("select"),size=el("select"),reset=el("button"),results=el("div"),status=el("p"),notice=el("p");close.type=reset.type="button";q.type="search";q.autocomplete="off";q.maxLength=160;q.spellcheck=false;q.setAttribute("aria-controls","vp-results");q.setAttribute("aria-describedby","vp-dialog-notice");notice.id="vp-dialog-notice";notice.className="vp-search-notice";results.id="vp-results";results.className="vp-results";status.className="vp-result-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");const displayPanel=el("fieldset"),displayHeading=el("legend"),themeLabel=el("label"),sizeLabel=el("label"),displayStatus=el("p");displayPanel.className="vp-display-settings";theme.id="vp-display-theme";size.id="vp-display-size";themeLabel.htmlFor=theme.id;sizeLabel.htmlFor=size.id;displayStatus.id="vp-display-status";displayStatus.setAttribute("role","status");displayStatus.setAttribute("aria-live","polite");displayPanel.append(displayHeading,themeLabel,theme,sizeLabel,size,reset,displayStatus);dialog.append(title,close,q,notice,displayPanel,status,results);document.body.append(dialog);
 function option(v,t){const o=el("option",t);o.value=v;return o}
 // Native select and buttons: keyboard and touch accessible without ARIA combobox emulation.
 function searchControls(prefix,input,onRender){
@@ -46,7 +46,9 @@ function searchControls(prefix,input,onRender){
  return {tools,suggestions,filter,options,localize:localizeControls,reset,renderSuggestions};
 }
 const dialogControls=searchControls("vp-dialog",q,render);notice.after(dialogControls.tools,dialogControls.suggestions);
-function localize(){const c=l();button.setAttribute("aria-label",c[0]);title.textContent=c[1];close.textContent=c[2];q.placeholder=c[0];q.setAttribute("aria-label",c[0]);theme.setAttribute("aria-label",c[4]);theme.replaceChildren(...["light","dark","system"].map((v,i)=>option(v,c[5+i])));theme.value=display.theme;size.setAttribute("aria-label",c[8]);size.replaceChildren(option("normal","A"),option("large","A+"));size.value=display.text;reset.textContent=c[9];notice.textContent=copy().notice;dialogControls.localize();}
+const displayCopy={en:["Display settings","Normal","Large"],ru:["Настройки отображения","Обычный","Крупный"],tg:["Танзимоти намоиш","Муқаррарӣ","Калон"]};
+function syncDisplayControls(){theme.value=display.theme;size.value=display.text}
+function localize(){const c=l(),d=displayCopy[locale()]||displayCopy.en;button.setAttribute("aria-label",c[0]);title.textContent=c[1];close.textContent=c[2];q.placeholder=c[0];q.setAttribute("aria-label",c[0]);displayHeading.textContent=d[0];themeLabel.textContent=c[4];theme.replaceChildren(...["light","dark","system"].map((v,i)=>option(v,c[5+i])));sizeLabel.textContent=c[8];size.replaceChildren(option("normal",d[1]),option("large",d[2]));syncDisplayControls();reset.textContent=c[9];notice.textContent=copy().notice;dialogControls.localize();}
 function render(){
   results.replaceChildren();
   dialogControls.renderSuggestions();
@@ -58,7 +60,7 @@ function render(){
   }
   const count=results.children.length;status.textContent=count?copy().count(count)+hint(match.mode):l()[3];
 }
-let opener;function open(){if(dialog.open||document.querySelector("dialog[open]"))return;opener=document.activeElement;localize();render();dialog.showModal();button.setAttribute("aria-expanded","true");q.focus()}
+let opener;function open(){if(dialog.open||document.querySelector("dialog[open]"))return;opener=document.activeElement;displayStatus.textContent="";localize();render();dialog.showModal();button.setAttribute("aria-expanded","true");q.focus()}
 window.addEventListener("pagehide",()=>{dialogControls.reset();results.replaceChildren();status.textContent="";if(dialog.open)dialog.close()});
 button.addEventListener("click",open);close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>{dialogControls.reset();results.replaceChildren();status.textContent="";button.setAttribute("aria-expanded","false");if(opener?.isConnected)opener.focus();else button.focus()});q.addEventListener("input",e=>{if(!e.isComposing)render()});q.addEventListener("compositionend",render);q.addEventListener("keydown",e=>{
   if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
@@ -77,7 +79,7 @@ results.addEventListener("keydown",e=>{
   if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(index+1,links.length-1)].focus()}
   else if(e.key==="ArrowUp"){e.preventDefault();(index?links[index-1]:q).focus()}
   else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus()}
-});document.addEventListener("keydown",e=>{if(e.defaultPrevented||e.isComposing||e.repeat||e.altKey||e.shiftKey)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]")){e.preventDefault();open()}});theme.addEventListener("change",()=>{display={...display,theme:themeValue(theme.value)};writeDisplay(displayStore,"theme",display.theme);apply()});size.addEventListener("change",()=>{display={...display,text:normalizeText(size.value)};writeDisplay(displayStore,"text",display.text);apply()});reset.addEventListener("click",()=>{resetDisplay(displayStore);display={theme:"dark",text:"normal"};apply();localize()});window.addEventListener("veyrost:languagechange",()=>{localize();if(dialog.open)render()});localize();
+});document.addEventListener("keydown",e=>{if(e.defaultPrevented||e.isComposing||e.repeat||e.altKey||e.shiftKey)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]")){e.preventDefault();open()}});theme.addEventListener("change",()=>{display={...display,theme:themeValue(theme.value)};const ok=writeDisplay(displayStore,"theme",display.theme);apply();displayStatus.textContent=displayStatusMessage(locale(),"change",ok)});size.addEventListener("change",()=>{display={...display,text:normalizeText(size.value)};const ok=writeDisplay(displayStore,"text",display.text);apply();displayStatus.textContent=displayStatusMessage(locale(),"change",ok)});reset.addEventListener("click",()=>{const ok=resetDisplay(displayStore);display={theme:"dark",text:"normal"};apply();syncDisplayControls();displayStatus.textContent=displayStatusMessage(locale(),"reset",ok)});window.addEventListener("veyrost:languagechange",()=>{displayStatus.textContent="";localize();if(dialog.open)render()});localize();
 
 // Home search uses the same ranked, local-only public index as the global dialog.
 const homeQuery=document.querySelector("#vp-home-query"),homeResults=document.querySelector("#vp-home-results"),homeStatus=document.querySelector("#vp-home-status");
