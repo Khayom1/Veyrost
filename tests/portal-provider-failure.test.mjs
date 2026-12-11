@@ -61,3 +61,35 @@ test("protected documents reject unexpected partial or conditional upstream repr
   }
  }
 });
+
+test("protected routes reject unexpected media types rather than serving unprotected markup",async()=>{
+ for(const path of ["/account","/account.html?code=fixture","/orders","/dashboard","/moderator"]){
+  for(const method of ["GET","HEAD"]){
+   for(const type of [null,"application/xhtml+xml","application/text/html","text/htmlx","text/plain"]){
+    const r=await worker.fetch(request(path,method),provider(()=>new Response(method==="HEAD"?null:new TextEncoder().encode("<script>private-fixture()</script>"),{headers:type?{"content-type":type}:{}})));
+    assert.equal(r.status,503,path+" "+method+" "+type);
+    assert.match(r.headers.get("content-security-policy"),/default-src 'none'/);
+    assert.equal(r.headers.get("cache-control"),"no-store");
+    assert.doesNotMatch(await r.text(),/private-fixture/);
+   }
+   const valid=await worker.fetch(request(path,method),provider(()=>new Response(method==="HEAD"?null:"<script>window.fixture=true;</script>",{headers:{"content-type":"Text/HTML; charset=utf-8"}})));
+   assert.equal(valid.status,200);
+   assert.equal(valid.headers.get("content-type"),"text/html; charset=utf-8");
+   if(method==="GET")assert.match(valid.headers.get("content-security-policy"),/sha256-/);
+  }
+ }
+});
+test("provider failure returns 503 without waiting for stalled stream cancellation",async()=>{
+ let cancels=0,timer;
+ const body=new ReadableStream({cancel(){cancels++;return new Promise(()=>{})}});
+ try{
+  const response=await Promise.race([
+   worker.fetch(request("/account"),provider(()=>new Response(body,{status:500}))),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("failure response stalled")),1000)})
+  ]);
+  assert.equal(response.status,503);
+  assert.equal(cancels,1);
+  assert.equal(response.headers.get("cache-control"),"no-store");
+  assert.match(await response.text(),/temporarily unavailable/);
+ }finally{clearTimeout(timer)}
+});
