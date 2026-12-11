@@ -47,3 +47,16 @@ Deno.test("lookup deadline aborts an unresponsive provider", async () => {
   expect(result, "unavailable");
   expect(requestSignal?.aborted, true);
 });
+
+Deno.test("password screening honours incoming cancellation and discards late provider bodies",async()=>{
+ const early=new AbortController();early.abort();let calls=0;
+ expect(await checkPwnedPassword(input,{signal:early.signal,fetchImpl:async()=>{calls++;return new Response(other+":1");}}),"unavailable");
+ expect(calls,0);
+ const abort=new AbortController();let started!:()=>void,late!:(value:Response)=>void;
+ const ready=new Promise<void>(resolve=>{started=resolve;});
+ const pending=checkPwnedPassword(input,{signal:abort.signal,fetchImpl:()=>{started();return new Promise<Response>(resolve=>{late=resolve;});}});
+ await ready;abort.abort();expect(await pending,"unavailable");
+ let cancelled=0;
+ late(new Response(new ReadableStream<Uint8Array>({cancel(){cancelled++;}}),{headers:{"content-type":"text/plain"}}));
+ await new Promise(resolve=>setTimeout(resolve,0));expect(cancelled,1);
+});

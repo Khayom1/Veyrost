@@ -52,6 +52,10 @@ export function createAuthHandler(options:Options){
   const fetchImpl=options.fetchImpl||fetch,now=options.now||Date.now;
   const upstreamTimeoutMs=Number.isSafeInteger(options.upstreamTimeoutMs)&&(options.upstreamTimeoutMs??0)>0?Math.min(options.upstreamTimeoutMs!,20_000):20_000;
   const limiter=createWindowLimiter({windowMs:60_000,maxEntries:10_000});
+  // Separate per-account bucket across ingress IPs within this isolate. Random keyed digest
+  // avoids retaining plaintext email or a stable cross-isolate identifier in quota state.
+  const accountLimiter=createWindowLimiter({windowMs:60_000,maxEntries:10_000});
+  const accountKey=crypto.subtle.importKey("raw",crypto.getRandomValues(new Uint8Array(32)),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
   return async(req:Request):Promise<Response>=>{
     const origin=req.headers.get("origin"),ch=cors(origin,options.env);
     if(origin!==null&&!ch["access-control-allow-origin"])return json({error:"origin_not_allowed"},403,ch);
@@ -73,9 +77,18 @@ export function createAuthHandler(options:Options){
     const base=(options.env.get("SUPABASE_URL")||"").replace(/\/+$/,""),key=publicKey(options.env);
     if(!base||!key)return json({error:"auth_service_not_configured"},503,ch);
     if(req.headers.get("apikey")!==key)return json({error:"invalid_publishable_key"},401,ch);
+    if(action==="sign_up"||action==="sign_in"){
+      try{
+        const digest=await crypto.subtle.sign("HMAC",await accountKey,new TextEncoder().encode(action+"\u0000"+email.toLowerCase()));
+        const identity=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+        if(req.signal.aborted)return json({error:"invalid_body"},400,ch);
+        const accountRate=accountLimiter.consume(identity,now(),action==="sign_up"?3:8);
+        if(accountRate!=="allowed")return json({error:accountRate==="limited"?"rate_limit_exceeded":"rate_limit_capacity_reached"},accountRate==="limited"?429:503,{...ch,"retry-after":"60"});
+      }catch{return json({error:"rate_limit_capacity_reached"},503,{...ch,"retry-after":"60"});}
+    }
     let endpoint="",body:Record<string,unknown>={};
     if(action==="sign_up"){
-      const verdict=await checkPwnedPassword(password,{fetchImpl});
+      const verdict=await checkPwnedPassword(password,{fetchImpl,signal:req.signal});
       if(verdict==="compromised")return json({error:"password_compromised"},400,ch);
       if(verdict!=="clear")return json({error:"password_check_unavailable"},503,ch);
       endpoint="/auth/v1/signup";body={email,password};

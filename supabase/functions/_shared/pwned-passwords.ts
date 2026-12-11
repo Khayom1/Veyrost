@@ -1,17 +1,18 @@
 import { readBoundedRequestBody } from "./request-body.ts";
 
 type PasswordVerdict = "clear" | "compromised" | "unavailable";
-type Options = { fetchImpl?: (url: string, init?: RequestInit) => Promise<Response>; timeoutMs?: number };
+type Options = { fetchImpl?: (url: string, init?: RequestInit) => Promise<Response>; timeoutMs?: number; signal?: AbortSignal };
 const rangeOrigin = "https://api.pwnedpasswords.com/range/";
 const maxRangeBytes = 512 * 1024;
 
 /** Pwned Passwords uses SHA-1 only as the range lookup key, not to store passwords. */
 export async function checkPwnedPassword(password: string, options: Options = {}): Promise<PasswordVerdict> {
   const timeoutMs=options.timeoutMs??3000;
-  if(!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>10000||typeof password!=="string"||!password)return "unavailable";
+  if(!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>10000||typeof password!=="string"||!password||options.signal?.aborted)return "unavailable";
   const expires=performance.now()+timeoutMs;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (()=>void) | undefined;
   const unavailable = "unavailable" as const;
   const lookup = async (): Promise<PasswordVerdict> => {
     try {
@@ -28,6 +29,10 @@ export async function checkPwnedPassword(password: string, options: Options = {}
         redirect: "error",
         signal: controller.signal,
       });
+      if(controller.signal.aborted || performance.now()>=expires){
+        try{void response.body?.cancel().catch(()=>{});}catch{}
+        return unavailable;
+      }
       if (response.status !== 200 || !/^text\/plain(?:\s*;|\s*$)/i.test(response.headers.get("content-type") ?? "")) {
         void response.body?.cancel().catch(() => {});
         return unavailable;
@@ -58,10 +63,17 @@ export async function checkPwnedPassword(password: string, options: Options = {}
       resolve(unavailable);
     }, options.timeoutMs ?? 3_000);
   });
+  const cancelled = new Promise<PasswordVerdict>(resolve=>{
+    if(!options.signal)return;
+    onAbort=()=>{controller.abort();resolve(unavailable);};
+    options.signal.addEventListener("abort",onAbort,{once:true});
+    if(options.signal.aborted)onAbort();
+  });
   try {
-    return await Promise.race([lookup(), timeout]);
+    return await Promise.race([lookup(), timeout, cancelled]);
   } finally {
     clearTimeout(timer);
+    if(onAbort)options.signal?.removeEventListener("abort",onAbort);
     controller.abort();
   }
 }

@@ -62,3 +62,12 @@ Deno.test("whitespace-normalized identities share the same quota", () => {
   if (limiter.consume("test-a", 0, 1) !== "limited") throw new Error("normalized quota not enforced");
   if (limiter.size() !== 1) throw new Error("duplicate bucket created");
 });
+
+Deno.test("invalid clocks, identity sizes and limits cannot create or reset quota buckets",()=>{
+ const limiter=createWindowLimiter({windowMs:100});
+ if(limiter.consume("a",1000,1)!=="allowed")throw Error("initial quota");
+ for(const now of [NaN,Infinity,-Infinity])if(limiter.consume("a",now,1)!=="capacity")throw Error("invalid time accepted");
+ for(const count of [0,-1,Infinity,1.1])if(limiter.consume("b",1000,count)!=="capacity")throw Error("invalid quota accepted");
+ if(limiter.consume("x".repeat(513),1000,1)!=="capacity"||limiter.size()!==1)throw Error("unbounded state");
+ if(limiter.consume("a",1000,1)!=="limited")throw Error("invalid input reset quota");
+});

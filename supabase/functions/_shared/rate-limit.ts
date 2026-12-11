@@ -27,9 +27,9 @@ export function createWindowLimiter(options: LimiterOptions = {}) {
 
   function consume(key: string, timestamp: number, maximum: number): WindowLimitDecision {
     const normalizedKey = typeof key === "string" ? key.trim() : "";
-    if (!normalizedKey) return "capacity";
+    if (!normalizedKey || normalizedKey.length>512 || !Number.isFinite(timestamp) || !Number.isSafeInteger(maximum) || maximum<1) return "capacity";
 
-    const observedTime = Number.isFinite(timestamp) ? timestamp : Date.now();
+    const observedTime = timestamp;
     // Wall-clock rollback must never erase active quotas or admit a fresh window.
     const now = Math.max(observedTime, lastObservedTime);
     lastObservedTime = now;
@@ -41,7 +41,7 @@ export function createWindowLimiter(options: LimiterOptions = {}) {
       nextCleanupAt = now + cleanupIntervalMs;
     }
 
-    const limit = Number.isSafeInteger(maximum) && maximum > 0 ? maximum : 1;
+    const limit = maximum;
     let bucket = buckets.get(normalizedKey);
     if (bucket && now - bucket.startedAt >= windowMs) {
       bucket = undefined;

@@ -265,3 +265,24 @@ Deno.test("auth cancellation interrupts a pending provider call",async()=>{
  const pending=h(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},signal:abort.signal,body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"fixture-password"})}));
  await ready;abort.abort();const r=await pending;assertEquals(r.status,502);
 });
+
+Deno.test("account-scoped quotas bound repeated sign-in across ingress IPs without affecting another account",async()=>{
+ let calls=0,clock=1000;
+ const handler=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),now:()=>clock,fetchImpl:async()=>{calls++;return Response.json({access_token:"fixture.access",refresh_token:"fixture.refresh"});}});
+ const send=(email:string,i:number)=>handler(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon","cf-connecting-ip":"192.0.2."+i},body:JSON.stringify({action:"sign_in",email,password:"fixture-password"})}));
+ for(let i=1;i<=8;i++)assertEquals((await send(i%2?"A@b.co":"a@b.co",i)).status,200);
+ assertEquals((await send("a@b.co",9)).status,429);
+ assertEquals((await send("c@b.co",10)).status,200);
+ clock+=60000;assertEquals((await send("a@b.co",11)).status,200);
+ assertEquals(calls,10);
+});
+Deno.test("cancelled sign-up stops screening and does not dispatch account creation",async()=>{
+ const controller=new AbortController();let started!:()=>void;
+ const ready=new Promise<void>(resolve=>{started=resolve;});let signup=0;
+ const handler=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async(url)=>{
+  if(String(url).startsWith("https://api.pwnedpasswords.com/range/")){started();return new Promise<Response>(()=>{});}
+  signup++;return Response.json({user:{id:"fixture"}});
+ }});
+ const pending=handler(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},signal:controller.signal,body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"fixture-password"})}));
+ await ready;controller.abort();assertEquals((await pending).status,503);assertEquals(signup,0);
+});
