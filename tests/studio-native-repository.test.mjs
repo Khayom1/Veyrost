@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import worker from '../studio/ide-worker.mjs';
 const js=await(await worker.fetch(new Request('https://studio.veyrost.com/studio.js'),{})).text();
 const a=js.slice(js.indexOf('function repositoryChanges('),js.indexOf('let repoView='));
-const b=js.slice(js.indexOf('function nativeSame('),js.indexOf('let nativeRequest='));
+const b=js.slice(js.indexOf('function nativeSame('),js.indexOf('function nativeMergeReadiness('));
 const {nativeInit,nativeApply,nativeHead,nativeName,nativeBackup,readNativeBackup}=new Function('deviceSnapshotWorkspace','credentialFindings','byteSize',a+b+';return {nativeInit,nativeApply,nativeHead,nativeName,nativeBackup,readNativeBackup}')(w=>structuredClone(w),()=>[],s=>new TextEncoder().encode(s).length);
 const w=s=>({name:'Repo',active:'a.txt',files:[{path:'a.txt',source:s}]});
 const apply=(r,kind,opts={},s='one')=>nativeApply(r,{kind,...opts},w(s),2000);
