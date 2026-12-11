@@ -1,12 +1,13 @@
 // Candidate API only. Bound JSON input without waiting for an untrusted stream's cancellation.
 const MAX_BODY=524288,DEFAULT_DEADLINE=10000;
 const fail=(status,code='INVALID_ARGUMENTS')=>({ok:false,status,code});
-export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
+async function readBoundedBody(req,{deadlineMs=DEFAULT_DEADLINE,maxBytes=MAX_BODY,parse=JSON.parse}={}){
+ if(!Number.isInteger(maxBytes)||maxBytes<1||maxBytes>MAX_BODY)throw Error('Invalid body limit');
  if(!Number.isInteger(deadlineMs)||deadlineMs<1||deadlineMs>DEFAULT_DEADLINE)throw Error('Invalid body deadline');
  const header=req.headers.get('content-length');
  if(header!==null&&!/^\d+$/.test(header))return fail(400);
  const declared=header===null?null:Number(header);
- if(declared!==null&&(!Number.isSafeInteger(declared)||declared>MAX_BODY))return fail(413,'BODY_TOO_LARGE');
+ if(declared!==null&&(!Number.isSafeInteger(declared)||declared>maxBytes))return fail(413,'BODY_TOO_LARGE');
  if(!req.body||req.signal?.aborted)return fail(400);
  let reader,timer,onAbort,finished=false,stopped=false;
  const signal=req.signal,expiresAt=performance.now()+deadlineMs;
@@ -28,13 +29,13 @@ export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
     if(done){finished=true;break}
     if(!(value instanceof Uint8Array))return fail(400);
     length+=value.byteLength;
-    if(length>MAX_BODY)return fail(413,'BODY_TOO_LARGE');
+    if(length>maxBytes)return fail(413,'BODY_TOO_LARGE');
     if(declared!==null&&length>declared)return fail(400);
     body+=decoder.decode(value,{stream:true});
    }
    if(declared!==null&&length!==declared)return fail(400);
    const beforeParse=admissionFailure();if(beforeParse)return beforeParse;
-   const value=JSON.parse(body+decoder.decode());
+   const value=parse(body+decoder.decode());
    return admissionFailure()||{ok:true,value};
   };
   return await Promise.race([consume(),timeout,aborted]);
@@ -48,4 +49,12 @@ export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
    reader.releaseLock();
   }
  }
+}
+
+export function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
+ return readBoundedBody(req,{deadlineMs});
+}
+// Shared bounded UTF-8 admission for OAuth form and JSON transports.
+export function readBoundedUtf8Body(req,{maxBytes,deadlineMs=DEFAULT_DEADLINE}={}){
+ return readBoundedBody(req,{maxBytes,deadlineMs,parse:value=>value});
 }
