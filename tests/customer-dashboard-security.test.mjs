@@ -25,7 +25,7 @@ test("dashboard selects only explicitly granted customer columns",async()=>{
  assert.deepEqual(calls.filter(x=>x[0]==="select").map(x=>x[1]),[DASHBOARD_ORDER_COLUMNS,DASHBOARD_EVENT_COLUMNS]);
 });
 test("unconfirmed, mismatched and MFA-incomplete sessions never fetch orders",async()=>{
- for(const config of [{user:null},{user:{id:"B",email_confirmed_at:"now"}},{assurance:{currentLevel:"aal1",nextLevel:"aal2"}},{assurance:null}]){
+ for(const config of [{user:null},{user:{id:"B",email_confirmed_at:"now"}},{assurance:{currentLevel:"aal1",nextLevel:"aal2"}},{assurance:null},{assurance:{}},{assurance:{currentLevel:"aal2",nextLevel:"aal1"}}]){
   const {client,calls}=fake(config);const result=await fetchCustomerDashboard(client,()=>true,"A");
   assert.notEqual(result.kind,"ready");assert.equal(calls.length,0);
  }
@@ -54,4 +54,14 @@ test("read markers are per account, bounded, resilient to corrupt storage, and c
  assert.ok(markSeen(storage,"A",many));assert.equal(readSeen(storage,"A").size,500);
  data.set("veyrost-dashboard-seen:v2:A","{}");assert.equal(readSeen(storage,"A").size,0);
  assert.equal(markSeen({getItem(){throw Error()},setItem(){throw Error()}},"A",updates),false);
+});
+
+test("dashboard does not return private data when the verified owner changes during loading",async()=>{
+ const {client}=fake();
+ let reads=0;
+ client.auth.getUser=async()=>({data:{user:{id:++reads===1?"A":"B",email_confirmed_at:"now"}}});
+ const result=await fetchCustomerDashboard(client,()=>true,"A");
+ assert.notEqual(result.kind,"ready");
+ assert.equal(Object.hasOwn(result,"orders"),false);
+ assert.equal(Object.hasOwn(result,"events"),false);
 });
