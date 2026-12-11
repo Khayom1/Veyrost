@@ -120,7 +120,11 @@ test("additional information uses a separate customer-only submission channel", 
   assert.match(replies,/set status='reviewing',customer_message='Additional information received/);
   assert.match(replies,/insert\(order_id,client_key,body\)/);
   assert.doesNotMatch(replies,/grant update.*authenticated/i);
-  assert.match(moduleSource,/from\("order_customer_replies"\)\.insert\(\{order_id:id,client_key:key,body\}\)/);
+  const safety=readFileSync(resolve(root,"assets/order-submission-safety.mjs"),"utf8");
+  assert.match(moduleSource,/sendCustomerReply\(supabase,\{owner,orderId:id,key,body,current\}\)/);
+  assert.match(safety,/const payload=\{order_id:orderId,client_key:key,body\}/);
+  assert.match(safety,/from\("order_customer_replies"\)\.insert\(payload\)/);
+  assert.match(safety,/select\("order_id,client_key,body"\)/);
   assert.match(moduleSource,/o\.status==="awaiting_customer"\?/);
   assert.match(moduleSource,/esc\(readableReply\(x\.body\)\)/);
   assert.match(html,/data-tip="tipScope"/);
@@ -203,9 +207,11 @@ test("account data export uses explicit granted columns and includes customer pr
  const account=readFileSync(resolve(root,"account.html"),"utf8");
  const start=account.indexOf('action("export-account"'),end=account.indexOf("async function initializeAuth",start);
  assert.ok(start>=0&&end>start);
- const source=account.slice(start,end);
+ const source=readFileSync(resolve(root,"assets/account-export.mjs"),"utf8");
+ assert.match(account.slice(start,end),/collectAccountExport\(supabase,\{current,expectedOwner:identity\}\)/);
  assert.doesNotMatch(source,/\.select\("\*"\)/);
- for(const table of ["orders","order_events","order_customer_replies","order_questionnaires","order_project_releases"])assert.ok(source.includes('from("'+table+'")'),table);
+ assert.match(source,/orders:\{columns:"id,customer_id,project_title/);
+ for(const table of ["order_events","order_customer_replies","order_questionnaires","order_project_releases"])assert.ok(source.includes('table:"'+table+'"'),table);
 });
 test("order progress is rendered by a real reusable function",()=>{
  assert.match(moduleSource,/function progressMarkup\(o,related,label\)/);

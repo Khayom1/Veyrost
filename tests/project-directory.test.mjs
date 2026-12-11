@@ -103,3 +103,23 @@ test("repository links accept only canonical HTTPS GitHub paths for the portfoli
     assert.equal(getSafeRepositoryUrl(value), null, String(value));
   }
 });
+
+import { getProjectProfilePath } from "../assets/project-directory.mjs";
+import { storagePaths } from "../hosting/portal-routes.mjs";
+test("project profiles are exact first-party routes, available in static cards and the release router", async()=>{
+ const html=await readFile(new URL("../projects.html",import.meta.url),"utf8");
+ const llms=await readFile(new URL("../llms.txt",import.meta.url),"utf8");
+ const sitemap=await readFile(new URL("../sitemap.xml",import.meta.url),"utf8");
+ const pairs=[["bozorcha","bozorcha"],["skillguard","skillguard"],["devkit","veyrost-devkit"],["aura","aura"],["shahrvand","shahrvand"]];
+ for(const [id,slug] of pairs){
+  const route="/projects/"+slug;
+  assert.equal(getProjectProfilePath(id),route);
+  assert.ok(html.includes('href="'+route+'" data-project-profile="'+id+'"'),id);
+  assert.ok(llms.includes("https://veyrost.com"+route+")"),id);
+  assert.ok(sitemap.includes("<loc>https://veyrost.com"+route+"</loc>"),id);
+  assert.equal(storagePaths.get(route),"/project-"+slug+".html");
+  const profile=await readFile(new URL(".."+storagePaths.get(route),import.meta.url),"utf8");
+  assert.ok(profile.includes('rel="canonical" href="https://veyrost.com'+route+'"'),id);
+ }
+ for(const bad of [null,undefined,"",{}, "__proto__","constructor","toString","../skillguard","https://example.com","scancam","gimi"])assert.equal(getProjectProfilePath(bad),null,String(bad));
+});

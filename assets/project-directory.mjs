@@ -65,3 +65,15 @@ export function getSafeRepositoryUrl(value, owner = "Khayom1") {
     return null;
   }
 }
+
+// Exact, published profile routes only. Unknown, private and upstream projects have no profile.
+const projectProfiles = Object.freeze({
+  "bozorcha": "/projects/bozorcha",
+  "skillguard": "/projects/skillguard",
+  "devkit": "/projects/veyrost-devkit",
+  "aura": "/projects/aura",
+  "shahrvand": "/projects/shahrvand"
+});
+export function getProjectProfilePath(id) {
+  return typeof id === "string" && Object.hasOwn(projectProfiles,id) ? projectProfiles[id] : null;
+}

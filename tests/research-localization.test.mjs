@@ -83,3 +83,5 @@ test("Research locale bootstrap sets the site language before shared localizatio
   assert.ok(bootstrap.includes('localStorage.setItem("veyrost-language"'));
   assert.ok(html.indexOf("assets/research-locales.mjs") < html.indexOf("assets/veyrost-site.js"));
 });
+
+test("Research and founder route bootstraps never redirect a shared locale URL",async()=>{for(const file of ["research-locales.mjs","route-language.mjs"]){const source=await readFile(new URL("../assets/"+file,import.meta.url),"utf8");assert.doesNotMatch(source,/location\.replace/);for(const lang of ["en","ru","tg"]){let writes=0;const document={documentElement:{lang,dataset:{localeGroup:"person",pageLocale:lang}},addEventListener(){}};new Function("document","localStorage","location",source)(document,{getItem:()=>lang==="en"?"ru":"en",setItem(){writes++}},{replace(){throw Error("unexpected redirect")}});assert.equal(document.documentElement.lang,lang);assert.equal(writes,0);}}});
