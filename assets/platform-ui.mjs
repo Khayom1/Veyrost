@@ -1,4 +1,4 @@
-import {advancedSearch,correctedTitle,searchSuggestions,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
+import {searchPresentation,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
 import {mountShortcuts} from "./portal-shortcuts.mjs";
 import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText,displayStatusMessage} from "./portal-display.mjs";
@@ -33,17 +33,18 @@ const title=el("h2");title.id="vp-title";const close=el("button"),q=el("input"),
 function option(v,t){const o=el("option",t);o.value=v;return o}
 // Native select and buttons: keyboard and touch accessible without ARIA combobox emulation.
 function searchControls(prefix,input,onRender){
- const tools=el("div"),label=el("label"),filter=el("select"),clear=el("button"),suggestions=el("div"),heading=el("p"),buttons=el("div");
+ const tools=el("div"),label=el("label"),filter=el("select"),clear=el("button"),suggestions=el("div"),heading=el("p"),buttons=el("div"),advanced=el("details"),advancedSummary=el("summary"),advancedFields=el("div");
+ advanced.className="vp-advanced-search";advancedFields.className="vp-advanced-fields";advanced.append(advancedSummary,advancedFields);
  tools.className="vp-search-tools";filter.id=prefix+"-category";label.htmlFor=filter.id;clear.type="button";clear.id=prefix+"-clear";
  suggestions.className="vp-suggestions";suggestions.hidden=true;suggestions.setAttribute("role","group");heading.id=prefix+"-suggestions-label";suggestions.setAttribute("aria-labelledby",heading.id);buttons.className="vp-suggestion-buttons";suggestions.append(heading,buttons);
  const modeLabel=el("label"),mode=el("select"),scopeLabel=el("label"),scope=el("select");mode.id=prefix+"-mode";modeLabel.htmlFor=mode.id;scope.id=prefix+"-scope";scopeLabel.htmlFor=scope.id;
- tools.append(label,filter,modeLabel,mode,scopeLabel,scope,clear);
+ advancedFields.append(modeLabel,mode,scopeLabel,scope);tools.append(label,filter,advanced,clear);
  const options=()=>({category:filter.value,mode:mode.value,scope:scope.value});
- function localizeControls(){const c=sc(),selected=filter.value||"all";label.textContent=c.label;filter.replaceChildren(...SEARCH_CATEGORIES.map((value,i)=>option(value,c.options[i])));filter.value=SEARCH_CATEGORIES.includes(selected)?selected:"all";clear.textContent=c.clear;heading.textContent=c.suggestions;const a=ac(),m=mode.value,s=scope.value;modeLabel.textContent=a.mode;scopeLabel.textContent=a.scope;mode.replaceChildren(...SEARCH_MODES.map((v,i)=>option(v,a.modes[i])));scope.replaceChildren(...SEARCH_SCOPES.map((v,i)=>option(v,a.scopes[i])));mode.value=SEARCH_MODES.includes(m)?m:"all-words";scope.value=SEARCH_SCOPES.includes(s)?s:"all";}
+ function localizeControls(){const c=sc(),selected=filter.value||"all";label.textContent=c.label;filter.replaceChildren(...SEARCH_CATEGORIES.map((value,i)=>option(value,c.options[i])));filter.value=SEARCH_CATEGORIES.includes(selected)?selected:"all";clear.textContent=c.clear;heading.textContent=c.suggestions;const a=ac(),m=mode.value,s=scope.value;advancedSummary.textContent={en:"Advanced search",ru:"Расширенный поиск",tg:"Ҷустуҷӯи пешрафта"}[locale()]||"Advanced search";modeLabel.textContent=a.mode;scopeLabel.textContent=a.scope;mode.replaceChildren(...SEARCH_MODES.map((v,i)=>option(v,a.modes[i])));scope.replaceChildren(...SEARCH_SCOPES.map((v,i)=>option(v,a.scopes[i])));mode.value=SEARCH_MODES.includes(m)?m:"all-words";scope.value=SEARCH_SCOPES.includes(s)?s:"all";}
  function reset(){filter.value="all";mode.value="all-words";scope.value="all";input.value="";suggestions.hidden=true;buttons.replaceChildren();}
- function renderSuggestions(){const opts=options(),eligible=advancedSearch(records,"",opts).results;const correction=correctedTitle(eligible,input.value,root.lang,opts);const items=opts.mode==="phrase"?[]:searchSuggestions(eligible,input.value,root.lang,filter.value);if(correction&&!items.includes(correction))items.unshift(correction);buttons.replaceChildren();suggestions.hidden=!items.length;for(const name of items){const b=el("button",name);b.type="button";if(name===correction)b.setAttribute("aria-label",ac().correction+": "+name);b.addEventListener("click",()=>{input.value=name;onRender();input.focus()});buttons.append(b)}}
+ function renderSuggestions(match){const {correction,suggestions:items}=match;buttons.replaceChildren();suggestions.hidden=!items.length;for(const name of items){const b=el("button",name);b.type="button";if(name===correction)b.setAttribute("aria-label",ac().correction+": "+name);b.addEventListener("click",()=>{input.value=name;onRender();input.focus()});buttons.append(b)}}
  for(const select of [filter,mode,scope])select.addEventListener("change",onRender);clear.addEventListener("click",()=>{reset();onRender();input.focus()});localizeControls();
- return {tools,suggestions,filter,options,localize:localizeControls,reset,renderSuggestions};
+ return {tools,suggestions,filter,options,localize:localizeControls,reset,renderSuggestions,collapse:()=>{advanced.open=false}};
 }
 const dialogControls=searchControls("vp-dialog",q,render);notice.after(dialogControls.tools,dialogControls.suggestions);
 const displayCopy={en:["Display settings","Normal","Large"],ru:["Настройки отображения","Обычный","Крупный"],tg:["Танзимоти намоиш","Муқаррарӣ","Калон"]};
@@ -51,8 +52,8 @@ function syncDisplayControls(){theme.value=display.theme;size.value=display.text
 function localize(){const c=l(),d=displayCopy[locale()]||displayCopy.en;button.setAttribute("aria-label",c[0]);title.textContent=c[1];close.textContent=c[2];q.placeholder=c[0];q.setAttribute("aria-label",c[0]);displayHeading.textContent=d[0];themeLabel.textContent=c[4];theme.replaceChildren(...["light","dark","system"].map((v,i)=>option(v,c[5+i])));sizeLabel.textContent=c[8];size.replaceChildren(option("normal",d[1]),option("large",d[2]));syncDisplayControls();reset.textContent=c[9];notice.textContent=copy().notice;dialogControls.localize();}
 function render(){
   results.replaceChildren();
-  dialogControls.renderSuggestions();
-  const match=advancedSearch(records,q.value,dialogControls.options());
+  const match=searchPresentation(records,q.value,root.lang,dialogControls.options());
+  dialogControls.renderSuggestions(match);
   for(const record of match.results){
     const path=searchDestination(record.path,root.lang,base);
     if(!path)continue;
@@ -61,8 +62,8 @@ function render(){
   const count=results.children.length;status.textContent=count?copy().count(count)+hint(match.mode):l()[3];
 }
 let opener;function open(){if(dialog.open||document.querySelector("dialog[open]"))return;opener=document.activeElement;displayStatus.textContent="";localize();render();dialog.showModal();button.setAttribute("aria-expanded","true");q.focus()}
-window.addEventListener("pagehide",()=>{dialogControls.reset();results.replaceChildren();status.textContent="";if(dialog.open)dialog.close()});
-button.addEventListener("click",open);close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>{dialogControls.reset();results.replaceChildren();status.textContent="";button.setAttribute("aria-expanded","false");if(opener?.isConnected)opener.focus();else button.focus()});q.addEventListener("input",e=>{if(!e.isComposing)render()});q.addEventListener("compositionend",render);q.addEventListener("keydown",e=>{
+window.addEventListener("pagehide",()=>{dialogControls.reset();dialogControls.collapse();results.replaceChildren();status.textContent="";if(dialog.open)dialog.close()});
+button.addEventListener("click",open);close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>{dialogControls.reset();dialogControls.collapse();results.replaceChildren();status.textContent="";button.setAttribute("aria-expanded","false");if(opener?.isConnected)opener.focus();else button.focus()});q.addEventListener("input",e=>{if(!e.isComposing)render()});q.addEventListener("compositionend",render);q.addEventListener("keydown",e=>{
   if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
   const links=[...results.querySelectorAll("a")];
   if(!links.length)return;
@@ -110,13 +111,13 @@ if(homeQuery&&homeResults&&homeStatus){
  const renderHome=()=>{
   const c=hc(),value=homeQuery.value.trim();homeQuery.placeholder=c.placeholder;
   const label=document.querySelector("#vp-search-label"),privacy=document.querySelector("#vp-search-privacy");if(label)label.textContent=c.label;if(privacy)privacy.textContent=c.privacy;
-  homeControls.renderSuggestions();homeResults.replaceChildren();homeResults.hidden=true;more.hidden=true;homeStatus.textContent="";if(!value&&homeControls.filter.value==="all"&&homeControls.options().scope==="all")return;
-  const match=advancedSearch(records,value,homeControls.options()),found=match.results,matches=expanded?found:found.slice(0,12);more.textContent=ac().more;more.hidden=matches.length>=found.length;
+  const opts=homeControls.options();homeResults.replaceChildren();homeResults.hidden=true;more.hidden=true;homeStatus.textContent="";if(!value&&opts.category==="all"&&opts.scope==="all"){homeControls.renderSuggestions({correction:null,suggestions:[]});return;}
+  const match=searchPresentation(records,value,root.lang,opts),found=match.results,matches=expanded?found:found.slice(0,12);homeControls.renderSuggestions(match);more.textContent=ac().more;more.hidden=matches.length>=found.length;
   for(const record of matches){const url=searchDestination(record.path,root.lang,base);if(!url)continue;const a=el("a",searchTitle(record,root.lang));a.href=url;homeResults.append(a);}
   const count=homeResults.children.length;homeResults.hidden=count===0;homeStatus.textContent=count?(found.length>count?sc().shown(count,found.length):c.count(count))+hint(match.mode):c.none;
  };
  homeQuery.disabled=false;homeQuery.addEventListener("input",e=>{if(!e.isComposing){expanded=false;renderHome()}});homeQuery.addEventListener("compositionend",()=>{expanded=false;renderHome()});
  homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){expanded=false;homeControls.reset();renderHome();}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&first){e.preventDefault();(e.key==="ArrowDown"?first:homeResults.querySelector("a:last-child")).focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
  homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();expanded=false;homeControls.reset();renderHome();}});
- window.addEventListener("pagehide",()=>{expanded=false;homeControls.reset();renderHome()});window.addEventListener("veyrost:languagechange",()=>{localizeHub();homeControls.localize();renderHome()});localizeHub();renderHome();mountShortcuts();
+ window.addEventListener("pagehide",()=>{expanded=false;homeControls.reset();homeControls.collapse();renderHome()});window.addEventListener("veyrost:languagechange",()=>{localizeHub();homeControls.localize();renderHome()});localizeHub();renderHome();mountShortcuts();
 }
