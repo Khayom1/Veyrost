@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DISPLAY_KEYS,normalizeTheme,normalizeText,readDisplay,writeDisplay,resetDisplay,applyDisplay} from "../assets/portal-display.mjs";
+import {DISPLAY_KEYS,normalizeTheme,normalizeText,readDisplay,writeDisplay,resetDisplay,applyDisplay,displayStatusMessage} from "../assets/portal-display.mjs";
 import {SHORTCUT_KEY,SHORTCUT_IDS,SHORTCUT_LIMIT,normalizeShortcuts,readShortcuts,updateShortcuts,persistShortcuts} from "../assets/portal-shortcuts.mjs";
 import {FEEDBACK_TOPICS,FEEDBACK_MAX,createFeedbackDraft} from "../assets/portal-feedback.mjs";
 import {allowedPortalAsset} from "../hosting/portal-assets.mjs";
@@ -57,3 +57,9 @@ test("feedback draft is local text only, validates fields and localized topics, 
  }
  assert.ok(allowedPortalAsset("/assets/portal-feedback.mjs"));
 });
+ test("display status distinguishes persistence from temporary changes in three languages",()=>{
+ for(const lang of ["en","ru","tg"]){const saved=displayStatusMessage(lang,"change",true),temporary=displayStatusMessage(lang,"change",false),reset=displayStatusMessage(lang,"reset",true),failed=displayStatusMessage(lang,"reset",false);assert.equal(new Set([saved,temporary,reset,failed]).size,4);assert.ok([saved,temporary,reset,failed].every(x=>typeof x==="string"&&x.length>10));}
+ assert.equal(displayStatusMessage("tj","change",false),displayStatusMessage("tg","change",false));assert.equal(displayStatusMessage("unknown","reset",false),displayStatusMessage("en","reset",false));
+ assert.match(displayStatusMessage("en","change",false),/page only/);assert.match(displayStatusMessage("en","reset",false),/could not/);
+ const source=readFileSync("assets/platform-ui.mjs","utf8");assert.match(source,/themeLabel\.htmlFor=theme\.id/);assert.match(source,/sizeLabel\.htmlFor=size\.id/);assert.match(source,/displayStatus\.setAttribute\("role","status"\)/);assert.match(source,/syncDisplayControls\(\);displayStatus\.textContent=displayStatusMessage\(locale\(\),"reset",ok\)/);
+ });
