@@ -951,4 +951,6 @@ Object.assign(tj, {"Explore VEYROST":"Имкониятҳои VEYROST","Find prod
 // Keep the static home fallback and the runtime search disclosure in sync with the shared dictionaries.
 Object.assign(ru, {"Search within VEYROST only. This search processes queries locally.":"Поиск только по VEYROST. Этот поиск обрабатывает запросы локально.","Search requires JavaScript. The product and service links below are still available.":"Для поиска необходим JavaScript. Ссылки на продукты и услуги ниже по-прежнему доступны."});
 Object.assign(tj, {"Search within VEYROST only. This search processes queries locally.":"Ҷустуҷӯ танҳо дар VEYROST. Ин ҷустуҷӯ дархостҳоро маҳаллӣ коркард мекунад.","Search requires JavaScript. The product and service links below are still available.":"Барои ҷустуҷӯ JavaScript зарур аст. Пайвандҳои маҳсулот ва хизматрасониҳо дар поён дастрасанд."});
+Object.assign(ru, {"Display settings":"Настройки отображения"});
+Object.assign(tj, {"Display settings":"Танзимоти намоиш"});
 export const dictionaries = { en, ru, tj };
