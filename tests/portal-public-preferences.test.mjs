@@ -63,3 +63,10 @@ test("feedback draft is local text only, validates fields and localized topics, 
  assert.match(displayStatusMessage("en","change",false),/page only/);assert.match(displayStatusMessage("en","reset",false),/could not/);
  const source=readFileSync("assets/platform-ui.mjs","utf8");assert.match(source,/themeLabel\.htmlFor=theme\.id/);assert.match(source,/sizeLabel\.htmlFor=size\.id/);assert.match(source,/displayStatus\.setAttribute\("role","status"\)/);assert.match(source,/syncDisplayControls\(\);displayStatus\.textContent=displayStatusMessage\(locale\(\),"reset",ok\)/);
  });
+
+test("feedback validation identifies the exact invalid fields and handles unknown locales safely",()=>{
+ assert.deepEqual(createFeedbackDraft({topic:"bug",title:" ",details:" "}).fields,["title","details"]);
+ assert.deepEqual(createFeedbackDraft({topic:"invalid",title:"a\nb",details:"x".repeat(1001)}).fields,["topic","title","details"]);
+ assert.deepEqual(createFeedbackDraft({topic:"bug",title:"ok",details:" "}).fields,["details"]);
+ assert.equal(createFeedbackDraft({topic:"bug",title:"ok",details:"valid"},"__proto__").ok,true);
+});
