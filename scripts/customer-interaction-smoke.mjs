@@ -231,6 +231,11 @@ try {
     assert.deepEqual(leaks,[],"The synthetic local search value must not enter a request");
     page.off("request",observe);
     const trigger=page.locator(".vp-trigger"), dialog=page.locator("#vp-dialog"), dialogSearch=dialog.locator('input[type="search"]');
+    const settingsEntry=page.locator("#vp-display-entry");await settingsEntry.click();await dialog.waitFor({state:"visible"});
+    assert.equal(await page.locator(":focus").getAttribute("id"),"vp-display-theme");
+    const motion=dialog.locator("#vp-display-motion");assert.equal(await motion.inputValue(),"system");await motion.selectOption("reduce");assert.equal(await page.evaluate(()=>document.documentElement.classList.contains("reduced-motion")),true);assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-setting:reduced-motion")),"true");
+    await motion.selectOption("system");assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-setting:reduced-motion")),null);
+    await page.keyboard.press("Escape");await dialog.waitFor({state:"hidden"});await page.waitForFunction(()=>document.activeElement?.id==="vp-display-entry");
     await trigger.click();
     await dialog.waitFor({state:"visible"});
     assert.equal(await trigger.getAttribute("aria-expanded"),"true");
