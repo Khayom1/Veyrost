@@ -1,6 +1,8 @@
-let supabase;
 import { accountEntryPath, AUTH_PENDING_NEXT_KEY, getPendingDestination, isConfirmedUser, classifyAssurance, safeNextPath, serializePendingDestination } from "./veyrost-account-flow.mjs";
 
+// Inject browser boundaries for deterministic, offline regression tests.
+export function createPrivatePageGuard({document,location,window,localStorage,loadClient=()=>import("./veyrost-auth-client.mjs")}){
+let supabase;
 const root = document.documentElement;
 const nextKey = AUTH_PENDING_NEXT_KEY;
 const accountPath = accountEntryPath(location.origin);
@@ -54,7 +56,7 @@ function verifiedOwner(user){
 async function protectPage() {
   root.classList.add("veyrost-auth-pending");
   try {
-    ({supabase}=await import("./veyrost-auth-client.mjs"));
+    ({supabase}=await loadClient());
     const { data, error } = await supabase.auth.getUser();
     if (error && temporaryFailure(error)) { showUnavailable(); return; }
     const owner=verifiedOwner(data?.user);
@@ -91,5 +93,9 @@ if (!/^\/account(?:\.html)?\/?$/i.test(location.pathname)) {
   // on restore to rerun all account and page-specific data initialization.
   window.addEventListener("pagehide",event=>{if(event.persisted)root.classList.add("veyrost-auth-pending");});
   window.addEventListener("pageshow",event=>{if(event.persisted){root.classList.add("veyrost-auth-pending");location.reload();}});
-  protectPage();
+  return protectPage();
+}
+}
+if(typeof window!=="undefined"&&typeof document!=="undefined"){
+  createPrivatePageGuard({document,location,window,localStorage:{getItem:key=>window.localStorage.getItem(key),setItem:(key,value)=>window.localStorage.setItem(key,value),removeItem:key=>window.localStorage.removeItem(key)}});
 }

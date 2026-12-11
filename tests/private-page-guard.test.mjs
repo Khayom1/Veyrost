@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createPrivatePageGuard} from "../assets/veyrost-auth-guard.mjs";
+const pending="veyrost-auth-pending";
+const confirmed=id=>({id,email_confirmed_at:"2026-12-01"});
+function fixture({owners=["A","A"],assurance={currentLevel:"aal1",nextLevel:"aal1"},duringAssurance,failImport=false}={}){
+ const classes=new Set(),handlers=new Map(),redirects=[],stored=new Map();
+ let reads=0,reloads=0,notify=()=>{},replacement=null;
+ const document={documentElement:{lang:"en",classList:{add:s=>classes.add(s),remove:s=>classes.delete(s)}},
+ body:{replaceChildren:value=>{replacement=value;}},
+ createElement:tag=>({tag,style:{},append(){},addEventListener(){}})};
+ const location={origin:"https://veyrost.com",pathname:"/dashboard",search:"",hash:"",
+ replace:path=>redirects.push(path),reload:()=>{reloads++;}};
+ const window={addEventListener:(event,handler)=>handlers.set(event,handler)};
+ const localStorage={getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)};
+ const loadClient=async()=>{
+  if(failImport)throw Error("offline fixture");
+  return {supabase:{auth:{
+   getUser:async()=>({data:{user:owners[Math.min(reads++,owners.length-1)]?confirmed(owners[Math.min(reads-1,owners.length-1)]):null}}),
+   onAuthStateChange:fn=>{notify=fn;},
+   mfa:{getAuthenticatorAssuranceLevel:async()=>{duringAssurance?.(notify);return {data:assurance};}}
+  }}};
+ };
+ return {classes,redirects,stored,handlers,get reloads(){return reloads;},get reads(){return reads;},get replacement(){return replacement;},
+ run:()=>createPrivatePageGuard({document,location,window,localStorage,loadClient}),
+ event:(...args)=>notify(...args)};
+}
+test("guard opens only after verified owner and assurance agree twice",async()=>{
+ const f=fixture();await f.run();
+ assert.equal(f.reads,2);assert.equal(f.classes.has(pending),false);assert.deepEqual(f.redirects,[]);
+ f.event("TOKEN_REFRESHED",{user:confirmed("A")});assert.equal(f.classes.has(pending),false);
+});
+test("guard keeps the view closed on owner change or sign-out during admission",async()=>{
+ for(const options of [{owners:["A","B"]},{duringAssurance:notify=>notify("SIGNED_OUT",null)},{duringAssurance:notify=>notify("TOKEN_REFRESHED",null)}]){
+  const f=fixture(options);await f.run();
+  assert.equal(f.classes.has(pending),true);assert.deepEqual(f.redirects,["/account"]);
+ }
+});
+test("guard closes a previously verified page after an account switch",async()=>{
+ const f=fixture();await f.run();f.event("SIGNED_IN",{user:confirmed("B")});f.event("SIGNED_OUT",null);
+ assert.equal(f.classes.has(pending),true);assert.deepEqual(f.redirects,["/account"]);
+});
+test("guard never admits an incomplete MFA state or absent verified account",async()=>{
+ for(const options of [{assurance:{currentLevel:"aal1",nextLevel:"aal2"}},{owners:[null]}]){
+  const f=fixture(options);await f.run();assert.equal(f.classes.has(pending),true);assert.deepEqual(f.redirects,["/account"]);
+ }
+ for(const options of [{assurance:{}},{failImport:true}]){
+  const f=fixture(options);await f.run();assert.equal(f.replacement.tag,"main");assert.deepEqual(f.redirects,[]);
+ }
+});
+test("cached private views are hidden before caching and reloaded on restoration",async()=>{
+ const f=fixture();await f.run();
+ f.handlers.get("pagehide")({persisted:false});assert.equal(f.classes.has(pending),false);
+ f.handlers.get("pagehide")({persisted:true});assert.equal(f.classes.has(pending),true);
+ f.handlers.get("pageshow")({persisted:true});assert.equal(f.reloads,1);assert.equal(f.classes.has(pending),true);
+});
