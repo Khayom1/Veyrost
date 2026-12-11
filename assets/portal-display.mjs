@@ -1,5 +1,6 @@
 // Explicit display preferences shared by the portal and independent public guides.
-// Only these two values are read or written; no search, account or project data.
+// Theme and text reset are deliberately scoped to two keys; motion is independent.
+import {MOTION_MODES,REDUCED_MOTION_STORAGE_KEY,readMotionPreference,writeMotionPreference,applyMotionMode} from "./motion-preferences.mjs";
 export const DISPLAY_KEYS=Object.freeze(["veyrost-platform:theme","veyrost-platform:text"]);
 export const normalizeTheme=value=>["dark","light","system"].includes(value)?value:"dark";
 export const normalizeText=value=>value==="large"?"large":"normal";
@@ -56,16 +57,19 @@ export function mountPublicDisplay(doc=document,win=window){
  let storage=null;try{storage=win.localStorage}catch{}
  const root=doc.documentElement,theme=panel.querySelector("[data-display-theme]"),size=panel.querySelector("[data-display-size]"),reset=panel.querySelector("[data-display-reset]"),status=panel.querySelector("[data-display-state]");
  if(!theme||!size||!reset||!status)return null;
+ const motion=panel.querySelector("[data-display-motion]");
  const mq=displayMedia(win);
- let preferences=readDisplay(storage);
+ let preferences=readDisplay(storage),motionMode=readMotionPreference(storage);
+ function applyMotion(){applyMotionMode(motionMode,win);if(motion)motion.value=motionMode;win.dispatchEvent?.(new Event("veyrost:motionpreferencechange"))}
  const apply=()=>{applyDisplay(root,preferences,mq?.matches===true);theme.value=preferences.theme;size.value=preferences.text};
  const change=(field,value)=>{preferences={...preferences,[field]:field==="theme"?normalizeTheme(value):normalizeText(value)};apply();status.textContent=displayStatusMessage(root.lang,"change",writeDisplay(storage,field,value))};
  theme.addEventListener("change",()=>change("theme",theme.value));
  size.addEventListener("change",()=>change("text",size.value));
+ motion?.addEventListener("change",()=>{if(!MOTION_MODES.includes(motion.value))return;motionMode=motion.value;applyMotion();status.textContent=displayStatusMessage(root.lang,"change",writeMotionPreference(storage,motionMode))});
  reset.addEventListener("click",()=>{const ok=resetDisplay(storage);preferences={theme:"dark",text:"normal"};apply();status.textContent=displayStatusMessage(root.lang,"reset",ok)});
  observeDisplayMedia(mq,apply);
- win.addEventListener("storage",e=>{if(isPreferenceStorageEvent(e,storage)&&(e.key===null||DISPLAY_KEYS.includes(e.key))){preferences=syncDisplayPreference(storage,preferences,e.key);apply()}});
- win.addEventListener("pageshow",e=>{if(e.persisted){preferences=readDisplay(storage);apply()}});
- apply();theme.disabled=size.disabled=reset.disabled=false;return {apply};
+ win.addEventListener("storage",e=>{if(!isPreferenceStorageEvent(e,storage))return;if(e.key===null||DISPLAY_KEYS.includes(e.key)){preferences=syncDisplayPreference(storage,preferences,e.key);apply();status.textContent=""}if(e.key===null||e.key===REDUCED_MOTION_STORAGE_KEY){motionMode=readMotionPreference(storage);applyMotion();status.textContent=""}});
+ win.addEventListener("pageshow",e=>{if(e.persisted){preferences=readDisplay(storage);motionMode=readMotionPreference(storage);apply();applyMotion();status.textContent=""}});
+ apply();applyMotion();theme.disabled=size.disabled=reset.disabled=false;if(motion)motion.disabled=false;return {apply};
 }
 if(typeof document!=="undefined")mountPublicDisplay();

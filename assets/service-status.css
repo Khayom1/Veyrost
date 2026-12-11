@@ -13,3 +13,8 @@ html[data-platform-text=large]{font-size:18px}
 html[data-platform-theme=light]{color-scheme:light;--bg:#f5f7fb;--panel:#fff;--text:#172033;--muted:#374151;--link:#075985;--border:#64748b;--focus:#075985}
 html[data-platform-theme=dark]{color-scheme:dark;--bg:#10151d;--panel:#172033;--text:#eef1f5;--muted:#c5d0e2;--link:#92defb;--border:#8290a7;--focus:#79b8ff}
 html[data-platform-theme=light] .check-result[data-state=reachable]{color:#166534}html[data-platform-theme=light] .check-result:is([data-state=http-response],[data-state=unverified]){color:#92400e}html[data-platform-theme=dark] .check-result[data-state=reachable]{color:#a6f4b8}html[data-platform-theme=dark] .check-result:is([data-state=http-response],[data-state=unverified]){color:#ffd59a}
+
+/* Explicit motion preference: preserve focus and avoid smooth scroll for reduced motion. */
+html.reduced-motion{scroll-behavior:auto!important}
+html.reduced-motion *,html.reduced-motion *::before,html.reduced-motion *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+@media(prefers-reduced-motion:reduce){html:not(.veyrost-motion-full),html:not(.veyrost-motion-full) *{scroll-behavior:auto!important}html:not(.veyrost-motion-full) *,html:not(.veyrost-motion-full) *::before,html:not(.veyrost-motion-full) *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

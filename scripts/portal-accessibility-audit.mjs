@@ -120,8 +120,10 @@ try{
    await page.goto(origin+path,{waitUntil:"domcontentloaded"});
    await page.locator("[data-display-theme]").selectOption("light");
    await page.locator("[data-display-size]").selectOption("large");
+   await page.locator("[data-display-motion]").selectOption("reduce");
    await inspect(page,path,width,"light-large");
    await page.locator("[data-display-reset]").click();
+   await page.locator("[data-display-motion]").selectOption("system");
   }
   await context.close();
  }

@@ -51,9 +51,9 @@ const ALIASES = {
     "кушода ройгон дархости оммавӣ манбаи кушода опенсорс ҷомеа"
   ],
   "data-export": [
-    "export account data download personal information copy json portability download my information",
-    "выгрузка экспорт скачать данные аккаунта копия персональные сведения переносимость",
-    "содирот боргирӣ маълумоти ҳисоб нусха маълумоти шахсӣ зеркашӣ"
+    "export account data download information copy json portability download my information",
+    "выгрузка экспорт скачать данные аккаунта копия сведений переносимость",
+    "содирот боргирӣ маълумоти ҳисоб нусха зеркашӣ"
   ],
   "data-deletion": [
     "delete account close account erase account remove account request deletion erasure",

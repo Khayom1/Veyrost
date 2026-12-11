@@ -379,6 +379,7 @@ try {
     assert.deepEqual(draftLeaks,[]);page.off("request",observeDraft);
     await page.locator('[data-display-theme]').selectOption("light");
     await page.locator('[data-display-size]').selectOption("large");
+    await page.locator("[data-display-motion]").selectOption("reduce");assert.equal(await page.evaluate(()=>document.documentElement.classList.contains("reduced-motion")),true);assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-setting:reduced-motion")),"true");
     assert.deepEqual(await page.evaluate(()=>[document.documentElement.dataset.platformTheme,document.documentElement.dataset.platformText]),["light","large"]);
     console.log("PASS local feedback draft validation, edit invalidation, clear and no transmission:",width,htmlLang);
     // Status is opt-in, bounded, locale-aware and never uses customer or Studio endpoints.
@@ -391,6 +392,7 @@ try {
     await page.waitForFunction(()=>document.documentElement.dataset.platformTheme==="light"&&document.documentElement.dataset.platformText==="large");
     assert.equal(await page.locator('[data-display-theme]').inputValue(),"light");
     assert.equal(await page.locator('[data-display-size]').inputValue(),"large");
+    assert.equal(await page.locator("[data-display-motion]").inputValue(),"reduce");assert.equal(await page.evaluate(()=>document.documentElement.classList.contains("reduced-motion")),true);
     const checkButton=page.locator("#check-public");await checkButton.waitFor();
     assert.equal(await page.locator('[data-state="unchecked"]').count(),5);
     assert.deepEqual(statusRequests,[],"No automatic status traffic");
@@ -420,7 +422,10 @@ try {
     await page.waitForURL(origin + briefPath);
     await page.waitForFunction(()=>document.documentElement.dataset.platformTheme==="light"&&document.documentElement.dataset.platformText==="large");
     assert.equal(await page.locator('[data-display-theme]').inputValue(),"light");
+    assert.equal(await page.locator("[data-display-motion]").inputValue(),"reduce");
     await page.locator('[data-display-reset]').click();
+    assert.equal(await page.locator("[data-display-motion]").inputValue(),"reduce");
+    await page.locator("[data-display-motion]").selectOption("system");assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-setting:reduced-motion")),null);
     assert.deepEqual(await page.evaluate(()=>[document.documentElement.dataset.platformTheme,document.documentElement.dataset.platformText,localStorage.getItem("veyrost-platform:theme"),localStorage.getItem("veyrost-platform:text")]),["dark","normal",null,null]);
     console.log("PASS display theme and text-size persistence across Help, Status and Brief and isolated reset:",width,htmlLang);
     await page.locator("#brief-form").waitFor();

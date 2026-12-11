@@ -90,3 +90,8 @@ html[data-platform-theme=light] .languages a[aria-current],html[data-platform-th
 .feedback-draft :is(input,select,textarea)[aria-invalid=true]{outline:2px solid currentColor;outline-offset:2px;border-style:dashed}.feedback-draft [data-feedback-state]{overflow-wrap:anywhere}@media(forced-colors:active){.feedback-draft :is(input,select,textarea)[aria-invalid=true]{outline-color:Highlight}}
 
 .feedback-draft [data-feedback-fallback][hidden]{display:none!important}
+
+/* Explicit motion preference: preserve focus and avoid smooth scroll for reduced motion. */
+html.reduced-motion{scroll-behavior:auto!important}
+html.reduced-motion *,html.reduced-motion *::before,html.reduced-motion *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+@media(prefers-reduced-motion:reduce){html:not(.veyrost-motion-full),html:not(.veyrost-motion-full) *{scroll-behavior:auto!important}html:not(.veyrost-motion-full) *,html:not(.veyrost-motion-full) *::before,html:not(.veyrost-motion-full) *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

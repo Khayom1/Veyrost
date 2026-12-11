@@ -24,7 +24,7 @@ test("shared display preferences are explicit, validated and independent of sess
 test("all nine standalone localized guides expose functional display settings and release-owned script",()=>{
  for(const root of ["help","brief","status"])for(const suffix of ["","-ru","-tg"]){
   const h=readFileSync(root+suffix+".html","utf8");
-  for(const marker of ['data-public-display','data-display-theme disabled','data-display-size disabled','data-display-reset disabled','data-display-state role="status"','src="/assets/portal-display.mjs"'])assert.ok(h.includes(marker),root+suffix+":"+marker);
+  for(const marker of ['data-public-display','data-display-theme disabled','data-display-size disabled','data-display-motion disabled','data-display-reset disabled','data-display-state role="status"','src="/assets/portal-display.mjs"'])assert.ok(h.includes(marker),root+suffix+":"+marker);
  }
  assert.ok(allowedPortalAsset("/assets/portal-display.mjs"));
 });
