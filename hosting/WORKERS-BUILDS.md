@@ -14,3 +14,7 @@ The build checks the exact checked-out Git commit, constructs the allowlisted st
 Treat the build as failed unless the release checks pass and a non-active version tagged with the exact Git SHA appears in Cloudflare. Do not substitute `wrangler deploy`, enable public preview URLs, or serve the repository directory as static assets.
 
 A human-approved release is separate: verify the current live version and the candidate, test the candidate before shifting traffic, and retain the last known good version for rollback. Confirm production traffic, the canonical HTTPS routes, and account and order functions after promotion. Do not test restore against production data.
+
+## Local configuration inventory
+
+The root `.env.example` documents the existing environment names without real values. It is not a shared deployment configuration. Keep Studio Worker secrets, Supabase Edge Function secrets and GitHub production-environment credentials in their separate stores. Never pass the entire example to a provider; copy only the keys appropriate for an isolated environment. The `ASSETS` static asset binding and optional `STUDIO_MARKETPLACE_DB` D1 binding are provider bindings, not dotenv values. No feature or paid resource is activated by the example.

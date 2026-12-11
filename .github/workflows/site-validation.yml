@@ -87,6 +87,22 @@ jobs:
           RELEASE_DIR: ${{ steps.portal.outputs.dir }}
         run: node scripts/portal-artifact-integrity.mjs "$RELEASE_DIR/site" "$RELEASE_DIR/release.json"
 
+      - name: Verify exact inactive Cloudflare upload package without provider credentials
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$(mktemp -d "$RUNNER_TEMP/veyrost-upload.XXXXXXXX")"
+          trap 'rm -rf "$dir"' EXIT
+          cp -R "$RELEASE_DIR/site" "$dir/site"
+          for module in portal-worker.mjs portal-assets.mjs portal-routes.mjs portal-security.mjs; do
+            GIT_NO_REPLACE_OBJECTS=1 git show "$GITHUB_SHA:hosting/$module" > "$dir/$module"
+          done
+          node scripts/cloudflare-upload-verify.mjs config > "$dir/wrangler.json"
+          printf '%s\n' "$GITHUB_SHA" > "$dir/source.sha"
+          node scripts/cloudflare-upload-verify.mjs verify "$dir" "$GITHUB_SHA"
+
       - name: Build and verify isolated Studio Worker artifact
         run: |
           set -euo pipefail
