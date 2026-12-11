@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker from "../hosting/portal-worker.mjs";
+import worker, { fetchPortalAsset } from "../hosting/portal-worker.mjs";
 const origin="https://veyrost.com";
 const request=(path,method="GET")=>new Request(origin+path,{method});
 const provider=fetch=>({ASSETS:{fetch}});
@@ -114,4 +114,53 @@ test("aborted protected request cancels an otherwise pending provider body",asyn
  assert.equal(r.status,503);
  assert.equal(cancels,1);
  assert.equal(body.locked,false);
+});
+
+test("asset provider deadline rejects stalled headers and cancels a late body",async()=>{
+ let resolve,forwarded,cancelled=0;
+ const pending=fetchPortalAsset(req=>{forwarded=req;return new Promise(r=>{resolve=r})},request("/account"),{deadlineMs:20});
+ await assert.rejects(pending,/Asset unavailable/);
+ assert.equal(forwarded.signal.aborted,true);
+ resolve(new Response(new ReadableStream({cancel(){cancelled++;return new Promise(()=>{})}})));
+ await new Promise(r=>setTimeout(r,0));
+ assert.equal(cancelled,1);
+});
+test("asset provider respects incoming abort and monotonic deadline",async()=>{
+ const controller=new AbortController();let forwarded;
+ const pending=fetchPortalAsset(req=>{forwarded=req;return new Promise(()=>{})},new Request(origin+"/account",{signal:controller.signal}));
+ controller.abort();
+ await assert.rejects(pending,/Asset unavailable/);
+ assert.equal(forwarded.signal.aborted,true);
+ let cancelled=0;
+ await assert.rejects(fetchPortalAsset(()=>{
+  const until=performance.now()+25;while(performance.now()<until){}
+  return new Response(new ReadableStream({cancel(){cancelled++}}));
+ },request("/account"),{deadlineMs:5}),/Asset unavailable/);
+ assert.equal(cancelled,1);
+});
+test("valid asset header responses retain conditional status and body",async()=>{
+ const original=new Response("fixture",{headers:{"content-type":"text/plain"}});
+ const received=await fetchPortalAsset(req=>{assert.equal(req.headers.get("range"),"bytes=0-2");return original},new Request(origin+"/assets/platform-core.mjs",{headers:{range:"bytes=0-2"}}));
+ assert.equal(received,original);assert.equal(await received.text(),"fixture");
+});
+test("unknown routes never reinterpret provider errors or partial non-HTML content as an HTML document",async()=>{
+ for(const [status,type] of [[200,"text/plain"],[206,"text/html"],[304,"text/html"],[500,"text/html"]]){
+  let cancelled=0;
+  const r=await worker.fetch(new Request(origin+"/unknown-route?private=fixture",{headers:{range:"bytes=0-2","if-none-match":'"fixture"'}}),provider(req=>{
+   assert.equal(new URL(req.url).search,"");
+   assert.equal(req.headers.get("range"),null);assert.equal(req.headers.get("if-none-match"),null);
+   return new Response(status===304?null:new ReadableStream({cancel(){cancelled++;return new Promise(()=>{})}}),{status,headers:{"content-type":type}});
+  }));
+  assert.equal(r.status,404);assert.match(r.headers.get("content-type"),/^text\/plain/);
+  assert.match(r.headers.get("content-security-policy"),/default-src 'none'/);
+  assert.equal(await r.text(),"VEYROST — page not found.");
+  assert.equal(cancelled,status===304?0:1);
+ }
+});
+test("complete HTML error documents retain genuine 404 and HEAD media-type parity",async()=>{
+ for(const method of ["GET","HEAD"]){
+  const r=await worker.fetch(request("/unknown-route",method),provider(()=>new Response(method==="GET"?"<h1>Not found</h1>":null,{headers:{"content-type":"text/html"}})));
+  assert.equal(r.status,404);assert.match(r.headers.get("content-type"),/^text\/html/);
+  assert.equal(await r.text(),method==="GET"?"<h1>Not found</h1>":"");
+ }
 });
