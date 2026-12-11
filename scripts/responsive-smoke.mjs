@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 const ROOT = process.cwd();
 const PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const WIDTHS = [320, 360, 375, 390, 414, 600, 760, 768, 900, 980, 1024, 1280, 1440, 1920, 2560];
+const WIDTHS = [320, 360, 375, 390, 412, 414, 600, 760, 768, 900, 980, 1024, 1280, 1440, 1920, 2560];
 const EXCLUDED_PAGES = new Set(["googlecd88ff81f0b6c527.html"]);
 const failures = [];
 const totals = { pages: 0, viewportChecks: 0, resourceErrors: 0, javascriptErrors: 0 };
