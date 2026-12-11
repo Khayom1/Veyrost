@@ -1,3 +1,4 @@
+import {readBoundedUtf8Body} from "./cloud-repository-admission.mjs";
 import {createPinnedTokenVerifier} from "./mcp-token-verifier.mjs";
 import {createGrantBroker} from "./mcp-grant-broker.mjs";
 import {createReviewService} from "./mcp-review-service.mjs";
@@ -8,17 +9,15 @@ const ORIGIN="https://studio.veyrost.com";
 const REVIEW="/api/mcp-review",DECIDE="/api/mcp-review/decision";
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"}});
 const codes={INVALID_ARGUMENTS:400,ACCESS_DENIED:403,PROPOSAL_UNAVAILABLE:404,PROJECT_UNAVAILABLE:404,PROPOSAL_EXPIRED:410,ALREADY_DECIDED:409,REVIEW_MISMATCH:409,REVISION_CONFLICT:409,SERVICE_UNAVAILABLE:503};
-async function body(req){
- const length=req.headers.get("content-length");
- if(length!==null&&(!/^\d+$/.test(length)||Number(length)>4096))throw Error("size");
- if(!req.body)throw Error("body");
- const reader=req.body.getReader(),dec=new TextDecoder("utf-8",{fatal:true});
- let raw="",size=0;
- try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4096){await reader.cancel();throw Error("size")}raw+=dec.decode(value,{stream:true})}return JSON.parse(raw+dec.decode())}finally{reader.releaseLock()}
+async function body(req,deadlineMs){
+ const value=await readBoundedUtf8Body(req,{maxBytes:4096,deadlineMs});
+ if(!value.ok||req.signal?.aborted)throw Error("Invalid body");
+ return JSON.parse(value.value);
 }
 // Not wired into the production Worker. Owner review has an independent
 // authenticated, same-origin transport; MCP grants cannot approve proposals.
-export function createOwnerReviewHttp(service){
+export function createOwnerReviewHttp(service,{bodyDeadlineMs=10000}={}){
+ if(!Number.isInteger(bodyDeadlineMs)||bodyDeadlineMs<1||bodyDeadlineMs>10000)throw Error("Invalid review body deadline");
  return async req=>{
   const u=new URL(req.url);
   if(u.origin!==ORIGIN||req.headers.get("origin")!==ORIGIN)return json(403,{ok:false,code:"ACCESS_DENIED"});
@@ -26,9 +25,11 @@ export function createOwnerReviewHttp(service){
   if(req.method!=="POST")return json(405,{ok:false,code:"METHOD_NOT_ALLOWED"});
   if(req.headers.get("sec-fetch-site")==="cross-site")return json(403,{ok:false,code:"ACCESS_DENIED"});
   if((req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase()!=="application/json")return json(415,{ok:false,code:"INVALID_ARGUMENTS"});
+  const encoding=req.headers.get("content-encoding");
+  if(encoding!==null&&encoding.trim().toLowerCase()!=="identity"){try{void req.body?.cancel().catch(()=>{})}catch{}return json(415,{ok:false,code:"INVALID_ARGUMENTS"});}
   const auth=req.headers.get("authorization")||"";
   if(!/^Bearer [^\s]{1,4096}$/.test(auth))return json(401,{ok:false,code:"ACCESS_DENIED"});
-  let args;try{args=await body(req)}catch{return json(400,{ok:false,code:"INVALID_ARGUMENTS"})}
+  let args;try{args=await body(req,bodyDeadlineMs)}catch{return json(400,{ok:false,code:"INVALID_ARGUMENTS"})}
   try{const result=await (u.pathname===REVIEW?service.review(auth.slice(7),args):service.decide(auth.slice(7),args));return json(result.ok?200:codes[result.code]??400,result)}catch{return json(503,{ok:false,code:"SERVICE_UNAVAILABLE"})}
  };
 }

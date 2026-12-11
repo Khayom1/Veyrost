@@ -1,3 +1,4 @@
+import {readBoundedUtf8Body} from "./cloud-repository-admission.mjs";
 import {credentialFindings} from "./credential-preflight.mjs";
 
 // Isolated resource-server candidate. No OAuth issuer, data access, or live
@@ -108,14 +109,13 @@ export async function callMcpTool(name,args,grant,broker,{now=Date.now(),issuer}
 const json=(status,data,extra={})=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow",...extra}});
 const resourceMetadata="https://studio.veyrost.com/.well-known/oauth-protected-resource/mcp";
 const versions=["2025-11-25","2025-06-18","2025-03-26"];
-async function boundedJson(req){
- const length=req.headers.get("content-length");
- if(length!==null&&(!/^\d+$/.test(length)||Number(length)>131072))throw Error("size");
- if(!req.body)throw Error("body");
- const reader=req.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let total=0,raw="";
- try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>131072){await reader.cancel();throw Error("size")}raw+=decoder.decode(value,{stream:true})}return JSON.parse(raw+decoder.decode())}finally{reader.releaseLock()}
+async function boundedJson(req,deadlineMs){
+ const value=await readBoundedUtf8Body(req,{maxBytes:131072,deadlineMs});
+ if(!value.ok||req.signal?.aborted)throw Error("Invalid body");
+ return JSON.parse(value.value);
 }
-export function createStudioMcp({enabled=false,issuer,broker,allowedOrigins=[],clock=Date.now}={}){
+export function createStudioMcp({enabled=false,issuer,broker,allowedOrigins=[],clock=Date.now,bodyDeadlineMs=10000}={}){
+ if(!Number.isInteger(bodyDeadlineMs)||bodyDeadlineMs<1||bodyDeadlineMs>10000)throw Error("Invalid MCP body deadline");
  const configured=enabled===true&&typeof issuer==="string"&&/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[^?#]*)?$/.test(issuer)&&typeof broker?.verifyAccessToken==="function"&&typeof broker?.readProject==="function";
  return async req=>{
   const u=new URL(req.url);
@@ -132,9 +132,11 @@ export function createStudioMcp({enabled=false,issuer,broker,allowedOrigins=[],c
   const accept=req.headers.get("accept");
   if(accept&&!accept.split(",").some(part=>{const [type,...params]=part.trim().toLowerCase().split(";");return ["application/json","application/*","*/*"].includes(type.trim())&&!params.some(p=>/^\s*q\s*=\s*0(?:\.0*)?\s*$/.test(p))}))return json(406,{error:"JSON response not acceptable"});
   if((req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase()!=="application/json")return json(415,{error:"JSON required"});
+  const encoding=req.headers.get("content-encoding");
+  if(encoding!==null&&encoding.trim().toLowerCase()!=="identity"){try{void req.body?.cancel().catch(()=>{})}catch{}return json(415,{error:"Unsupported encoding"});}
   const auth=req.headers.get("authorization")||"";
   const challenge='Bearer resource_metadata="'+resourceMetadata+'"';
-  let rpc;try{rpc=await boundedJson(req)}catch{return json(400,{error:"Invalid or oversized JSON"})}
+  let rpc;try{rpc=await boundedJson(req,bodyDeadlineMs)}catch{return json(400,{error:"Invalid or oversized JSON"})}
   const id=rpc?.id;
   const error=(code,message,status=200)=>json(status,{jsonrpc:"2.0",id:typeof id==="string"||Number.isSafeInteger(id)?id:null,error:{code,message}});
   if(!rpc||typeof rpc!=="object"||Array.isArray(rpc)||rpc.jsonrpc!=="2.0"||typeof rpc.method!=="string"||!rpc.method||Object.hasOwn(rpc,"result")||Object.hasOwn(rpc,"error")||(id!==undefined&&typeof id!=="string"&&!Number.isSafeInteger(id))||(rpc.params!==undefined&&(!rpc.params||typeof rpc.params!=="object"||Array.isArray(rpc.params))))return error(-32600,"Invalid request",400);
