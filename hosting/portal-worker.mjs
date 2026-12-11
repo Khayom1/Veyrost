@@ -14,6 +14,11 @@ function unavailable(request,headers){
  result.set("Referrer-Policy","no-referrer");
  return new Response(request.method==="HEAD"?null:"VEYROST — temporarily unavailable. Please try again later.",{status:503,headers:result});
 }
+// Do not let a failed provider stream delay the fail-closed response.
+function discardBody(response){
+  try{void response?.body?.cancel().catch(()=>{});}catch{/* No provider details. */}
+}
+const isHtml=response=>(response?.headers.get("content-type")||"").split(";",1)[0].trim().toLowerCase()==="text/html";
 const privatePage = /^\/(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i;
 
 export default {
@@ -70,8 +75,8 @@ export default {
     }
     let asset;
     try{asset=await env.ASSETS.fetch(upstream);}catch{return unavailable(request,headers);}
-    if(!asset||!(asset.ok||asset.status===304)|| (protectedPage&&asset.status!==200)){
-      try{await asset?.body?.cancel();}catch{/* Never expose provider failure details. */}
+    if(!asset||!(asset.ok||asset.status===304)|| (protectedPage&&(asset.status!==200||!isHtml(asset)))){
+      discardBody(asset);
       return unavailable(request,headers);
     }
     let body = asset.body;
@@ -80,7 +85,8 @@ export default {
     if (path === "/press-kit.md" && asset.status === 200) {
       result.set("Content-Type", "text/plain; charset=utf-8");
     }
-    if (protectedDocument.test(path) && asset.status === 200 && /text\/html/i.test(result.get("content-type") || "")) {
+    if (protectedPage) {
+      result.set("Content-Type", "text/html; charset=utf-8");
       result.set("Permissions-Policy", sensitivePermissions);
       if (request.method === "GET") {
         let html,policy;
@@ -90,7 +96,7 @@ export default {
         body = html;
       }
     }
-    for (const [name, value] of headers) if (name !== "content-security-policy" || !(protectedDocument.test(path) && request.method === "GET" && asset.status === 200 && /text\/html/i.test(result.get("content-type") || ""))) result.set(name, value);
+    for (const [name, value] of headers) if (name !== "content-security-policy" || !(protectedPage && request.method === "GET")) result.set(name, value);
     result.set("Referrer-Policy", privatePage.test(path) || localBrief || localHelp || localStatus ? "no-referrer" : "strict-origin-when-cross-origin");
     return new Response(request.method === "HEAD" ? null : body, { status: asset.status, headers: result });
   }
