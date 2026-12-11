@@ -81,3 +81,13 @@ test('a ready valid body cannot be admitted after the monotonic deadline even if
  assert.deepEqual(await bounded(readCloudJsonBody(req(body),{deadlineMs:5})),{ok:false,status:408,code:'REQUEST_TIMEOUT'});
  assert.equal(body.locked,false);
 });
+
+test('early rejected streams are cancelled without reading or awaiting provider cleanup',async()=>{
+ const controller=new AbortController();controller.abort();
+ for(const [headers,signal,expected] of [[{'content-length':'bad'},undefined,bad],[{'content-length':'524289'},undefined,large],[{},controller.signal,bad]]){
+  let calls=0,reads=0;
+  const body=new ReadableStream({pull(){reads++;return new Promise(()=>{})},cancel(){calls++;return new Promise(()=>{})}},{highWaterMark:0});
+  assert.deepEqual(await bounded(readCloudJsonBody(req(body,headers,signal))),expected);
+  assert.equal(calls,1);assert.equal(reads,0);assert.equal(body.locked,false);
+ }
+});
