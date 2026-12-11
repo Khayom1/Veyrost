@@ -37,13 +37,14 @@ export function mountShortcuts(doc=document,win=window){
   return SHORTCUT_IDS.flatMap(id=>{const source=links.find(a=>a.dataset.vpApp===id);return source?[{id,href:source.href,title:source.querySelector("strong")?.textContent||id}]:[]})
  }
  function render(){
-  const words=c(),previous=select.value,links=items();
+  const words=c(),previous=select.value,links=items(),focused=doc.activeElement,focusedId=list.contains(focused)?focused.dataset.pinId:null;
   heading.textContent=words.heading;label.textContent=words.label;add.textContent=words.add;remove.textContent=words.remove;clear.textContent=words.clear;
-  empty.textContent=words.empty;empty.hidden=selected.length>0;list.setAttribute("aria-label",words.list);
+  empty.textContent=words.empty;empty.hidden=selected.some(id=>links.some(item=>item.id===id));list.setAttribute("aria-label",words.list);
   select.replaceChildren(...links.map(item=>{const o=doc.createElement("option");o.value=item.id;o.textContent=item.title+(selected.includes(item.id)?" — "+words.added:"");return o}));
   if(links.some(x=>x.id===previous))select.value=previous;
-  list.replaceChildren(...selected.flatMap(id=>{const item=links.find(x=>x.id===id);if(!item)return [];const a=doc.createElement("a");a.href=item.href;a.textContent=item.title;return [a]}));
+  list.replaceChildren(...selected.flatMap(id=>{const item=links.find(x=>x.id===id);if(!item)return [];const a=doc.createElement("a");a.href=item.href;a.textContent=item.title;a.dataset.pinId=id;return [a]}));
   select.disabled=false;add.disabled=selected.includes(select.value)||selected.length>=SHORTCUT_LIMIT;remove.disabled=!selected.includes(select.value);clear.disabled=!selected.length;
+  if(focusedId){const replacement=[...list.querySelectorAll("a")].find(a=>a.dataset.pinId===focusedId);(replacement||select).focus({preventScroll:true})}
  }
  function save(next){selected=next;render();status.textContent=persistShortcuts(storage,selected)?c().saved:c().temporary}
  select.addEventListener("change",render);
