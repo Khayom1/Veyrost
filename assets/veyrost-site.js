@@ -49,9 +49,13 @@ import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
 import { getProjectProfilePath } from "./project-directory.mjs";
 import { normalizeComparisonIds, toggleComparisonId, resolveComparisonProjects, PROJECT_COMPARE_LIMIT } from "./project-compare.mjs?v=20261202-project-compare1";
 import { bindResponsiveLanguageSwitch } from "./responsive-language-switch.mjs?v=20261203-header-visible1";
-let language="en";
-try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
-if(!dictionaries[language])language="en";
+const LANGUAGE_KEY="veyrost-language";
+const supportedLanguage=value=>["en","ru","tj"].includes(value);
+let languageStorage=null;try{languageStorage=window.localStorage}catch{}
+function readLanguage(fallback="en"){
+  try{const value=languageStorage?.getItem(LANGUAGE_KEY);return supportedLanguage(value)?value:"en"}catch{return fallback}
+}
+let language=readLanguage();
 function navigationLabel(open){
   const key=open?"Close navigation":"Open navigation";
   const dictionary=dictionaries[language]||dictionaries.en;
@@ -186,13 +190,24 @@ document.addEventListener("click",event=>{
   const button=event.target?.closest?.("[data-lang]");
   if(!button)return;
   const next=String(button.dataset.lang||"en").toLowerCase();
-  if(!dictionaries[next])return;
+  if(!supportedLanguage(next))return;
   language=next; closeLanguageMenu();
   if(languageMenu?.contains(button))languageTrigger?.focus();
-  try{localStorage.setItem("veyrost-language",language)}catch(_){}
+  try{languageStorage?.setItem(LANGUAGE_KEY,language)}catch(_){}
   applyLanguage();
 },true);
 applyLanguage();
+// Storage events from a different tab update shared-language pages without writing back.
+function refreshStoredLanguage(){
+  if(!languageStorage)return;
+  const next=readLanguage(language);
+  if(next!==language){language=next;applyLanguage()}
+}
+window.addEventListener("storage",event=>{
+  if(!languageStorage||event.storageArea!==languageStorage)return;
+  if(event.key===LANGUAGE_KEY||event.key===null)refreshStoredLanguage();
+});
+window.addEventListener("pageshow",event=>{if(event.persisted)refreshStoredLanguage()});
 // Keep the existing EN/RU/TJ control reachable on phones by placing the same
 // control inside the mobile menu; return it to the header at desktop widths.
 const languageSwitch=$(".header-actions .language-switch");

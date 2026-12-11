@@ -119,6 +119,27 @@ try {
     await page.locator("#mobile-nav a").first().focus();await page.locator("h1").dispatchEvent("click");
     assert.equal(await page.locator("#mobile-nav").evaluate(el=>el.inert),true);assert.equal(await menu.evaluate(el=>el===document.activeElement),true);
     assert.equal(await page.locator("#home-order-cta").textContent(), heading);
+    if(width===1440){
+      // Real same-origin second tab: language, links and focus synchronize without reloading.
+      const peer=await context.newPage();
+      try{
+        await peer.goto(origin+"/");
+        await page.locator("#vp-home-query").focus();
+        await peer.evaluate(()=>localStorage.setItem("veyrost-language","ru"));
+        await page.waitForFunction(()=>document.documentElement.lang==="ru");
+        assert.equal(await page.locator('[data-vp-app="services"]').getAttribute("href"),"/services-ru");
+        assert.equal(await page.locator(":focus").getAttribute("id"),"vp-home-query");
+        await peer.evaluate(()=>localStorage.setItem("veyrost-language","__proto__"));
+        await page.waitForFunction(()=>document.documentElement.lang==="en");
+        assert.equal(await page.locator('[data-vp-app="services"]').getAttribute("href"),"/services");
+        await peer.evaluate(()=>localStorage.setItem("veyrost-language","tj"));
+        await page.waitForFunction(()=>document.documentElement.lang==="tg");
+        assert.equal(await page.locator('[data-vp-app="services"]').getAttribute("href"),"/services-tg");
+        await peer.evaluate(()=>localStorage.setItem("veyrost-language","en"));
+        await page.waitForFunction(()=>document.documentElement.lang==="en");
+        assert.equal(await page.locator("#home-order-cta").textContent(),heading);
+      }finally{await peer.close()}
+    }
     const studioLink = page.locator("a[href=\"https://studio.veyrost.com/\"]").filter({hasText: /Studio/});
     assert.ok(await studioLink.count() >= 1, "Studio entry point is present");
     assert.equal(await page.locator("#home-studio").count(), 1);
@@ -249,7 +270,7 @@ try {
     await dialog.locator(".vp-results a").first().waitFor();
     await dialogSearch.focus();
      const themeBeforeForeignEvent=await dialog.locator("#vp-display-theme").inputValue();
-     await page.evaluate(()=>{sessionStorage.setItem("veyrost-platform:theme","light");window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-platform:theme",storageArea:sessionStorage}));sessionStorage.removeItem("veyrost-platform:theme")});
+     await page.evaluate(()=>{localStorage.setItem("veyrost-platform:theme","dark");sessionStorage.setItem("veyrost-platform:theme","light");window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-platform:theme",storageArea:sessionStorage}));sessionStorage.removeItem("veyrost-platform:theme")});
      assert.equal(await dialog.locator("#vp-display-theme").inputValue(),themeBeforeForeignEvent);
      await page.evaluate(()=>{localStorage.setItem("veyrost-platform:theme","dark");window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-platform:theme"}))});
     assert.equal(await dialogSearch.evaluate(el=>el===document.activeElement),true);assert.equal(await dialogSearch.inputValue(),query);assert.equal(await displayTheme.inputValue(),"dark");
