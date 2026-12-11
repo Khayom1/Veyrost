@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {collectInventory,checkAdvisories} from "../scripts/dependency-advisories.mjs";
+import {collectInventory,checkAdvisories,inventoryFromNpmLock,resolveRegistryGraph} from "../scripts/dependency-advisories.mjs";
 const lock="requests==2.34.2 --hash=sha256:"+"a".repeat(64);
 const sources=[
  ["assets/client.mjs",'import "https://cdn.jsdelivr.net/npm/@example/sdk@1.2.3/+esm"'],
@@ -38,4 +38,26 @@ test("no matches is distinct from unavailable, malformed or paginated evidence",
   const result=await checkAdvisories(i,{fetcher});assert.equal(result.status,"UNVERIFIED");assert.equal(result.checked,0);
   assert.doesNotMatch(JSON.stringify(result),/private fixture|provider failure/);
  }
+});
+
+function graph(root){
+ const entry=(name,version)=>({version,resolved:"https://registry.npmjs.org/"+name+"/-/fixture.tgz",integrity:"sha512-YWJjZA=="});
+ return {lockfileVersion:3,packages:{"":{dependencies:{[root.name]:root.version}},["node_modules/"+root.name]:entry(root.name,root.version),"node_modules/shared-fixture":entry("shared-fixture","1.2.3")}};
+}
+test("registry graph retains exact roots and deduplicates transitives without merging parallel versions",async()=>{
+ const direct=inventory(),expanded=await resolveRegistryGraph(direct,{resolver:async root=>graph(root)});
+ assert.equal(expanded.issues.length,0);
+ assert.equal(expanded.packages.length,7);
+ assert.equal(expanded.packages.find(x=>x.name==="shared-fixture").sources.length,5);
+ assert.deepEqual(expanded.packages.filter(x=>x.name==="three").map(x=>x.version),["0.180.0","0.187.0"]);
+});
+test("registry graph rejects unsupported package links, missing integrity, wrong roots and external registries",async()=>{
+ const root={name:"example",version:"1.0.0"};
+ for(const patch of [{link:true},{integrity:null},{version:"2.0.0"},{resolved:"https://example.invalid/file.tgz"}]){
+  const lock=graph(root);Object.assign(lock.packages["node_modules/example"],patch);
+  assert.throws(()=>inventoryFromNpmLock(lock,root));
+ }
+ const expanded=await resolveRegistryGraph(inventory(),{resolver:async()=>{throw Error("private fixture");}});
+ assert.equal(expanded.issues.length,5);
+ assert.equal((await checkAdvisories(expanded)).status,"INVENTORY_INCOMPLETE");
 });

@@ -1,5 +1,6 @@
 import {execFileSync} from "node:child_process";
-import {readFile} from "node:fs/promises";
+import {readFile,mkdtemp,mkdir,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 
@@ -105,14 +106,71 @@ export async function checkAdvisories(inventory,{fetcher=fetch}={}){
   }catch{return {status:"UNVERIFIED",checked:0,findings:[],issues:[]};}
   finally{clearTimeout(timer);controller.abort();}
 }
-export async function run(root=process.cwd()){
-  const inventory=await readInventory(root);
+
+/** Inspect registry resolution only; never install or execute dependency code. */
+export function inventoryFromNpmLock(lock,root){
+ const entries=lock?.packages;
+ if(lock?.lockfileVersion!==3||!entries||typeof entries!=="object"||Array.isArray(entries)||!entries[""])throw Error("invalid npm lock");
+ if(entries[""].dependencies?.[root.name]!==root.version)throw Error("root dependency mismatch");
+ if(entries["node_modules/"+root.name]?.version!==root.version)throw Error("root version mismatch");
+ const result=[];
+ for(const [path,entry] of Object.entries(entries)){
+  if(path==="")continue;
+  const name=path.split("node_modules/").at(-1);
+  if(!path.startsWith("node_modules/")||!npmPin.test(name+"@"+entry?.version)||entry.link||entry.inBundle)throw Error("unsupported npm lock entry");
+  if(typeof entry.integrity!=="string"||!/^sha512-[A-Za-z0-9+/]+={0,2}$/.test(entry.integrity))throw Error("missing registry integrity");
+  const url=new URL(entry.resolved);
+  if(url.origin!=="https://registry.npmjs.org"||url.username||url.password||url.search||url.hash||!url.pathname.endsWith(".tgz"))throw Error("unexpected package registry");
+  result.push({ecosystem:"npm",name,version:entry.version,sources:["registry resolution of "+root.name+"@"+root.version]});
+ }
+ if(!result.length||result.length>200)throw Error("invalid graph size");
+ return result;
+}
+export async function resolveRegistryGraph(inventory,{resolver=resolveOneNpm}={}){
+ if(inventory.issues.length)return inventory;
+ const merged=new Map();
+ const add=entry=>{
+  const key=entry.ecosystem+":"+entry.name+"@"+entry.version;
+  const previous=merged.get(key);
+  merged.set(key,{...entry,sources:[...new Set([...(previous?.sources||[]),...entry.sources])].sort()});
+ };
+ for(const row of inventory.packages)add(row);
+ const issues=[];
+ for(const root of inventory.packages.filter(p=>p.ecosystem==="npm")){
+  try{for(const item of inventoryFromNpmLock(await resolver(root),root))add(item);}
+  catch{issues.push({path:root.name+"@"+root.version,reason:"registry graph could not be verified"});}
+ }
+ const packages=[...merged.values()].sort((a,b)=>(a.ecosystem+":"+a.name+"@"+a.version).localeCompare(b.ecosystem+":"+b.name+"@"+b.version));
+ if(packages.length>200)issues.push({path:"registry graph",reason:"advisory batch limit exceeded"});
+ return {packages,issues};
+}
+async function resolveOneNpm(root){
+ if(!npmPin.test(root.name+"@"+root.version))throw Error("invalid registry root");
+ const directory=await mkdtemp(resolve(tmpdir(),"veyrost-registry-audit-"));
+ try{
+  await mkdir(resolve(directory,"home"));await mkdir(resolve(directory,"cache"));
+  await writeFile(resolve(directory,"package.json"),JSON.stringify({name:"veyrost-audit-fixture",version:"1.0.0",private:true,dependencies:{[root.name]:root.version}}));
+  const userConfig=resolve(directory,"empty.npmrc");
+  await writeFile(userConfig,"");
+  execFileSync("npm",["install","--package-lock-only","--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org","--lockfile-version=3","--fetch-retries=0","--fetch-timeout=20000"],{
+   cwd:directory,timeout:45000,maxBuffer:1024*1024,stdio:"pipe",
+   env:{PATH:process.env.PATH||"/usr/bin:/bin",HOME:resolve(directory,"home"),CI:"true",npm_config_userconfig:userConfig,npm_config_globalconfig:userConfig,npm_config_cache:resolve(directory,"cache")}
+  });
+  const raw=await readFile(resolve(directory,"package-lock.json"),"utf8");
+  if(Buffer.byteLength(raw)>2*1024*1024)throw Error("registry lock too large");
+  return JSON.parse(raw);
+ }finally{await rm(directory,{recursive:true,force:true});}
+}
+export async function run(root=process.cwd(),{resolveNpm=false}={}){
+  const direct=await readInventory(root);
+  const inventory=resolveNpm?await resolveRegistryGraph(direct):direct;
   const result=await checkAdvisories(inventory);
-  return {scope:"exact public npm CDN and CI install references; hash-locked Python generator dependencies",limitations:"Not a full software bill of materials: JavaScript transitive graph, vendored binaries, other providers, operating system and GitHub Action runtime dependencies are excluded.",inventory,...result};
+  return {scope:resolveNpm?"exact direct versions plus current isolated npm registry resolutions and hash-locked Python dependencies":"exact direct versions and hash-locked Python dependencies",limitations:"Registry resolution is not evidence of the exact CDN bundle or historical deployed graph. Vendored binaries, other providers, operating system and GitHub Action runtime dependencies remain excluded.",inventory,...result};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   try{
-    const result=await run();console.log(JSON.stringify(result,null,2));
+    if(process.argv.slice(2).some(x=>x!=="--resolve-npm"))throw Error("Unknown argument");
+    const result=await run(process.cwd(),{resolveNpm:process.argv.includes("--resolve-npm")});console.log(JSON.stringify(result,null,2));
     if(result.status!=="NO_MATCHING_ADVISORIES")process.exitCode=result.status==="ADVISORIES_FOUND"?1:2;
   }catch{console.error("Dependency advisory inventory could not be verified");process.exitCode=2;}
 }
