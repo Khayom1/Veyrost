@@ -186,3 +186,28 @@ Deno.test("auth serves the official origin and rejects retired origins even in a
     }
   }
 });
+
+Deno.test("auth rejects non-string actions and missing sign-out credentials before provider calls",async()=>{
+  let calls=0;
+  const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>{calls++;return Response.json({});}});
+  for(const input of [{action:["sign_in"],email:"a@b.co",password:"fixture-password"},{action:{},email:"a@b.co",password:"fixture-password"},{action:"sign_out"}]){
+    const r=await h(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify(input)}));
+    assertEquals(r.status,400);
+    assertEquals(await r.json(),{error:input.action==="sign_out"?"access_token_required":"unsupported_auth_action"});
+  }
+  assertEquals(calls,0);
+});
+Deno.test("auth sanitizes provider errors and rejects malformed successful responses",async()=>{
+  for(const [status,expected,error] of [[400,400,"authentication_failed"],[429,429,"rate_limit_exceeded"],[302,502,"auth_upstream_unavailable"],[503,502,"auth_upstream_unavailable"]] as const){
+    const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({message:"private provider fixture"},{status})});
+    const r=await h(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"fixture-password"})}));
+    assertEquals(r.status,expected);assertEquals(await r.json(),{error});
+    assertEquals(r.headers.get("cache-control"),"no-store");
+    if(status===429)assertEquals(r.headers.get("retry-after"),"60");
+  }
+  for(const value of [null,[],42,"fixture"]){
+    const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json(value)});
+    const r=await h(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"fixture-password"})}));
+    assertEquals(r.status,502);assertEquals(await r.json(),{error:"auth_upstream_invalid_response"});
+  }
+});
