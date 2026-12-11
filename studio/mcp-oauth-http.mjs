@@ -1,5 +1,6 @@
 // Candidate HTTP transport; no production route is installed by this module.
 import {readBoundedUtf8Body} from "./cloud-repository-admission.mjs";
+import {admitMcpRequest,validateMcpAdmissionDeadline} from "./mcp-rate-limit.mjs";
 const ORIGIN="https://studio.veyrost.com";
 const ISSUER=ORIGIN+"/mcp-oauth";
 const headers={"Cache-Control":"no-store","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"};
@@ -22,8 +23,9 @@ async function boundedBody(req,deadlineMs){
 function mime(req,type){return (req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase()===type}
 const resultStatus=Object.freeze({invalid_request:400,invalid_grant:400,access_denied:403,temporarily_unavailable:503});
 const oauthError=error=>typeof error==="string"&&Object.hasOwn(resultStatus,error)?error:"temporarily_unavailable";
-export function createOAuthHttp({enabled=false,core,rateLimit,requestIdentity,bodyDeadlineMs=10000}={}){
+export function createOAuthHttp({enabled=false,core,rateLimit,requestIdentity,bodyDeadlineMs=10000,admissionDeadlineMs=10000}={}){
  if(enabled!==true)return async()=>fail(503,"temporarily_unavailable");
+ validateMcpAdmissionDeadline(admissionDeadlineMs);
  if(!Number.isInteger(bodyDeadlineMs)||bodyDeadlineMs<1||bodyDeadlineMs>10000)throw Error("Invalid OAuth body deadline");
  if(!core||core.metadata()?.issuer!==ISSUER||!["metadata","jwks","begin","exchange","inspect","decide","ownerGrants"].every(k=>typeof core[k]==="function")||typeof rateLimit?.consume!=="function"||typeof requestIdentity!=="function")throw Error("OAuth HTTP configuration incomplete");
  return async req=>{
@@ -36,10 +38,9 @@ export function createOAuthHttp({enabled=false,core,rateLimit,requestIdentity,bo
   // Mandatory trusted ingress identity and shared atomic limiter. No fallback
   // to user-supplied IP headers, process-local counters, or allow-on-error.
   try{
-   const identity=await requestIdentity(req);
-   if(typeof identity!=="string"||!identity||identity.length>200||/[\x00-\x1f\x7f]/.test(identity))return fail(503,"temporarily_unavailable");
-   const allowed=await rateLimit.consume({bucket:path,identity});
-   if(allowed!==true)return fail(429,"temporarily_unavailable",{"Retry-After":"60"});
+   const admitted=await admitMcpRequest(req,{rateLimit,requestIdentity,route:path,deadlineMs:admissionDeadlineMs});
+   if(admitted!==200)return fail(admitted,admitted===400?"invalid_request":"temporarily_unavailable",admitted===429?{"Retry-After":"60"}:{});
+   if(req.signal.aborted)return fail(400,"invalid_request");
   }catch{return fail(503,"temporarily_unavailable")}
   try{
    if(path===routes.metadata)return json(200,core.metadata());

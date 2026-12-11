@@ -49,7 +49,37 @@ export function createPostgresRateLimiter({pool,limiterLogin,hmacKey}={}){
  }
  return Object.freeze({consume});
 }
-export function protectMcpHttp(handler,{rateLimit,requestIdentity,routes=["/mcp","/.well-known/oauth-protected-resource/mcp","/api/mcp-review","/api/mcp-review/decision"]}={}){
+// Bound only ingress and quota admission. Never race the dispatched business
+// transaction against a timeout; an in-flight quota debit may still complete.
+export function validateMcpAdmissionDeadline(ms){
+ if(!Number.isInteger(ms)||ms<1||ms>10000)throw Error("Invalid admission deadline");
+}
+export async function admitMcpRequest(req,{rateLimit,requestIdentity,route,deadlineMs=10000}){
+ validateMcpAdmissionDeadline(deadlineMs);
+ const signal=req.signal,expires=performance.now()+deadlineMs;
+ const status=()=>signal.aborted?400:performance.now()>=expires?503:0;
+ let timer,onAbort,stopped=false;
+ const discard=()=>{try{void req.body?.cancel().catch(()=>{})}catch{}};
+ const finish=value=>{if(value!==200)discard();return value};
+ try{
+  if(status())return finish(status());
+  const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(503),deadlineMs)});
+  const abort=new Promise(resolve=>{onAbort=()=>resolve(400);signal.addEventListener("abort",onAbort,{once:true});if(signal.aborted)onAbort()});
+  const work=(async()=>{
+   const identity=await requestIdentity(req);
+   if(stopped||status())return status()||503;
+   if(typeof identity!=="string"||!identity||identity.length>200||!identity.isWellFormed()||/[\x00-\x1f\x7f]/.test(identity))return 503;
+   const allowed=await rateLimit.consume({bucket:route,identity});
+   if(stopped||status())return status()||503;
+   return allowed===true?200:429;
+  })();
+  const result=await Promise.race([work,timeout,abort]);
+  return finish(status()||result);
+ }catch{return finish(status()||503)}
+ finally{stopped=true;clearTimeout(timer);if(onAbort)signal.removeEventListener("abort",onAbort)}
+}
+export function protectMcpHttp(handler,{rateLimit,requestIdentity,routes=["/mcp","/.well-known/oauth-protected-resource/mcp","/api/mcp-review","/api/mcp-review/decision"],admissionDeadlineMs=10000}={}){
+ validateMcpAdmissionDeadline(admissionDeadlineMs);
  if(typeof handler!=="function"||typeof rateLimit?.consume!=="function"||typeof requestIdentity!=="function")throw Error("MCP limiter required");
  const validRoutes=new Set(["/mcp","/.well-known/oauth-protected-resource/mcp","/api/mcp-review","/api/mcp-review/decision"]);
  if(!Array.isArray(routes)||!routes.length||routes.some(r=>!validRoutes.has(r)))throw Error("MCP route scope required");
@@ -59,9 +89,9 @@ export function protectMcpHttp(handler,{rateLimit,requestIdentity,routes=["/mcp"
   try{
    const u=new URL(req.url);
    if(u.origin!=="https://studio.veyrost.com"||!allowed.has(u.pathname))return denied(403,"ACCESS_DENIED");
-   const identity=await requestIdentity(req);
-   if(typeof identity!=="string"||!identity||identity.length>200||/[\x00-\x1f\x7f]/.test(identity))return denied(503,"SERVICE_UNAVAILABLE");
-   if(await rateLimit.consume({bucket:u.pathname,identity})!==true)return denied(429,"RATE_LIMITED");
+   const admitted=await admitMcpRequest(req,{rateLimit,requestIdentity,route:u.pathname,deadlineMs:admissionDeadlineMs});
+   if(admitted!==200)return denied(admitted,admitted===429?"RATE_LIMITED":admitted===400?"INVALID_ARGUMENTS":"SERVICE_UNAVAILABLE");
+   if(req.signal.aborted)return denied(400,"INVALID_ARGUMENTS");
   }catch{return denied(503,"SERVICE_UNAVAILABLE")}
   return handler(req);
  };
