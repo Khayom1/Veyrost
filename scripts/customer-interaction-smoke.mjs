@@ -198,6 +198,18 @@ try {
     await page.locator("#project-search").fill("veyrost-missing-project-sample");
     assert.equal(await projects.count(), 0);
 
+
+    // Local reset must affect exactly display settings, never synthetic session or project fixtures.
+    await open("/privacy#privacy-rights-"+htmlLang);
+    const resetDisplay=page.locator('[data-reset-display="'+htmlLang+'"]');
+    await resetDisplay.waitFor();
+    await page.evaluate(()=>{localStorage.setItem("veyrost-platform:theme","light");localStorage.setItem("veyrost-platform:text","large");localStorage.setItem("privacy-fixture-session","keep");localStorage.setItem("privacy-fixture-project","keep");sessionStorage.setItem("privacy-fixture-tab","keep");});
+    await resetDisplay.click();
+    assert.deepEqual(await page.evaluate(()=>[localStorage.getItem("veyrost-platform:theme"),localStorage.getItem("veyrost-platform:text"),localStorage.getItem("privacy-fixture-session"),localStorage.getItem("privacy-fixture-project"),sessionStorage.getItem("privacy-fixture-tab")]),[null,null,"keep","keep","keep"]);
+    assert.ok((await page.locator('#privacy-controls-'+htmlLang).locator('..').locator('.privacy-status').textContent()).trim());
+    await page.locator('a[href="#privacy-rights-'+htmlLang+'"]').click();
+    assert.equal(new URL(page.url()).hash,"#privacy-rights-"+htmlLang);
+    console.log("PASS localized privacy navigation and isolated display reset:",width,htmlLang);
     await open("/contact");
     assert.equal(await page.locator("#support-email-channel a[href^=mailto]").textContent(), "prafessorittiloot@gmail.com");
     assert.deepEqual(errors, [], "Customer pages must load all first-party resources without runtime errors");
