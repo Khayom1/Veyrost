@@ -3,7 +3,7 @@ import { createWindowLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 import { checkPwnedPassword } from "../_shared/pwned-passwords.ts";
 type Env = { get(name:string):string|undefined };
-type Options = { env:Env; fetchImpl?:typeof fetch; now?:()=>number };
+type Options = { env:Env; fetchImpl?:typeof fetch; now?:()=>number; upstreamTimeoutMs?:number };
 function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff",...headers}});}
 function publicKey(env:Env):string{
   const direct=env.get("SUPABASE_PUBLISHABLE_KEY")||env.get("VEYROST_SUPABASE_PUBLISHABLE_KEY");if(direct)return direct;
@@ -14,8 +14,43 @@ function cors(origin:string|null,env:Env):Record<string,string>{
   const allowed=allowedBrowserOrigin(origin,env.get("VEYROST_ALLOWED_ORIGINS"));
   return {...(allowed?{"access-control-allow-origin":allowed}:{}),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }
+const MAX_AUTH_RESPONSE_BYTES=256*1024;
+function discardResponse(response:Response){
+  try{void response.body?.cancel().catch(()=>{});}catch{/* best effort */}
+}
+async function withAuthUpstream<T>(
+  fetchImpl:typeof fetch,url:string,init:RequestInit,signal:AbortSignal,timeoutMs:number,
+  consume:(response:Response,signal:AbortSignal,remaining:()=>number)=>Promise<T>,
+):Promise<T>{
+  const controller=new AbortController(),expires=performance.now()+timeoutMs;
+  const remaining=()=>Math.max(0,Math.floor(expires-performance.now()));
+  const abort=()=>controller.abort();
+  const timer=setTimeout(abort,timeoutMs);
+  signal.addEventListener("abort",abort,{once:true});
+  let rejectOnAbort:()=>void=()=>{};
+  try{
+    if(signal.aborted)throw Error("request_cancelled");
+    const interrupted=new Promise<never>((_,reject)=>{
+      rejectOnAbort=()=>reject(Error("auth_upstream_timeout"));
+      controller.signal.addEventListener("abort",rejectOnAbort,{once:true});
+    });
+    const work=(async()=>{
+      const response=await fetchImpl(url,{...init,signal:controller.signal,redirect:"manual"});
+      if(controller.signal.aborted||remaining()<1){discardResponse(response);throw Error("auth_upstream_timeout");}
+      const value=await consume(response,controller.signal,remaining);
+      if(controller.signal.aborted||remaining()<1)throw Error("auth_upstream_timeout");
+      return value;
+    })();
+    return await Promise.race([work,interrupted]);
+  }finally{
+    clearTimeout(timer);signal.removeEventListener("abort",abort);
+    controller.signal.removeEventListener("abort",rejectOnAbort);
+    abort();
+  }
+}
 export function createAuthHandler(options:Options){
   const fetchImpl=options.fetchImpl||fetch,now=options.now||Date.now;
+  const upstreamTimeoutMs=Number.isSafeInteger(options.upstreamTimeoutMs)&&(options.upstreamTimeoutMs??0)>0?Math.min(options.upstreamTimeoutMs!,20_000):20_000;
   const limiter=createWindowLimiter({windowMs:60_000,maxEntries:10_000});
   return async(req:Request):Promise<Response>=>{
     const origin=req.headers.get("origin"),ch=cors(origin,options.env);
@@ -54,24 +89,32 @@ export function createAuthHandler(options:Options){
       if(!access)return json({error:"access_token_required"},400,ch);
       if(access){
         try{
-          const upstream=await fetchImpl(base+"/auth/v1/logout"+(scope==="local"?"?scope=local":""),{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access},signal:AbortSignal.timeout(15_000),redirect:"manual"});
-          if(!upstream.ok&&![401,403,404].includes(upstream.status))return json({error:"auth_sign_out_failed"},502,ch);
+          const status=await withAuthUpstream(fetchImpl,base+"/auth/v1/logout"+(scope==="local"?"?scope=local":""),{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access}},req.signal,Math.min(upstreamTimeoutMs,15_000),async response=>{discardResponse(response);return response.status;});
+          if(!(status>=200&&status<300)&&![401,403,404].includes(status))return json({error:"auth_sign_out_failed"},502,ch);
         }catch{return json({error:"auth_upstream_unavailable"},502,ch);}
       }
       return json({ok:true},200,ch);
     }
     try{
-      const upstream=await fetchImpl(base+endpoint,{method:"POST",headers:{"apikey":key,"content-type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(20_000),redirect:"manual"});
-      let data:Record<string,unknown>={};
-      if(upstream.ok){try{const value=await upstream.json();if(!value||typeof value!=="object"||Array.isArray(value))return json({error:"auth_upstream_invalid_response"},502,ch);data=value;}catch{return json({error:"auth_upstream_invalid_response"},502,ch);}}
-      else{try{void upstream.body?.cancel().catch(()=>{});}catch{/* best effort */}}
-      if(!upstream.ok){
+      const result=await withAuthUpstream(fetchImpl,base+endpoint,{method:"POST",headers:{"apikey":key,"content-type":"application/json"},body:JSON.stringify(body)},req.signal,upstreamTimeoutMs,async(response,signal,remaining)=>{
+        if(!response.ok){discardResponse(response);return {status:response.status,data:null};}
+        // Fetch decodes compressed responses; measure decoded bytes, not wire Content-Length.
+        const bodyResult=await readBoundedRequestBody({body:response.body,headers:new Headers(),signal},MAX_AUTH_RESPONSE_BYTES,Math.min(10_000,remaining()));
+        if(!bodyResult.ok)return {status:response.status,data:null};
+        try{
+          const value=JSON.parse(bodyResult.text);
+          return {status:response.status,data:value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:null};
+        }catch{return {status:response.status,data:null};}
+      });
+      if(result.status<200||result.status>=300){
         // Do not relay provider-controlled text or unexpected status codes.
-        const status=upstream.status;
+        const status=result.status;
         if(status===429)return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
         if(status===400||status===401||status===403||status===422)return json({error:"authentication_failed"},status,ch);
         return json({error:"auth_upstream_unavailable"},502,ch);
       }
+      const data=result.data;
+      if(!data)return json({error:"auth_upstream_invalid_response"},502,ch);
       const accessToken = typeof data.access_token === "string" && data.access_token ? data.access_token : "";
       const refreshToken = typeof data.refresh_token === "string" && data.refresh_token ? data.refresh_token : "";
       if ((action !== "sign_up" || accessToken) && (!accessToken || !refreshToken)) {

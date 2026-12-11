@@ -240,3 +240,28 @@ Deno.test("CORS emits a response grant only for an explicitly permitted canonica
  const nonbrowser=await h(new Request("https://edge.test",{method:"OPTIONS"}));
  assertEquals(nonbrowser.status,200);assertEquals(nonbrowser.headers.has("access-control-allow-origin"),false);
 });
+
+Deno.test("auth bounds stalled provider handshakes and response bodies",async()=>{
+ const envFixture=env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"});
+ const send=(h:ReturnType<typeof createAuthHandler>)=>h(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"fixture-password"})}));
+ const stalled=createAuthHandler({env:envFixture,upstreamTimeoutMs:20,fetchImpl:()=>new Promise<Response>(()=>{})});
+ const first=await send(stalled);assertEquals(first.status,502);assertEquals(await first.json(),{error:"auth_upstream_unavailable"});
+ let cancelled=false;
+ const slowBody=createAuthHandler({env:envFixture,upstreamTimeoutMs:50,fetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({cancel(){cancelled=true;return new Promise<void>(()=>{});}}))});
+ const second=await send(slowBody);assertEquals(second.status,502);assertEquals(cancelled,true);
+});
+Deno.test("auth rejects oversized provider responses without relaying provider data",async()=>{
+ let cancelled=false;
+ const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({
+  start(c){c.enqueue(new Uint8Array(256*1024+1));},
+  cancel(){cancelled=true;return new Promise<void>(()=>{});}
+ }))});
+ const r=await h(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"fixture-password"})}));
+ assertEquals(r.status,502);assertEquals(await r.json(),{error:"auth_upstream_invalid_response"});assertEquals(cancelled,true);
+});
+Deno.test("auth cancellation interrupts a pending provider call",async()=>{
+ const abort=new AbortController();let started:()=>void=()=>{};const ready=new Promise<void>(resolve=>{started=resolve;});
+ const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:()=>{started();return new Promise<Response>(()=>{});}});
+ const pending=h(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},signal:abort.signal,body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"fixture-password"})}));
+ await ready;abort.abort();const r=await pending;assertEquals(r.status,502);
+});
