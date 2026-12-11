@@ -8,7 +8,7 @@ export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
  const declared=header===null?null:Number(header);
  if(declared!==null&&(!Number.isSafeInteger(declared)||declared>MAX_BODY))return fail(413,'BODY_TOO_LARGE');
  if(!req.body||req.signal?.aborted)return fail(400);
- let reader,timer,onAbort,finished=false;
+ let reader,timer,onAbort,finished=false,stopped=false;
  const signal=req.signal;
  try{
   reader=req.body.getReader();
@@ -17,9 +17,13 @@ export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
    if(signal){onAbort=()=>resolve(fail(400));signal.addEventListener('abort',onAbort,{once:true});if(signal.aborted)onAbort()}
   });
   const consume=async()=>{
-   const decoder=new TextDecoder('utf-8',{fatal:true});let length=0,body='';
+   const decoder=new TextDecoder('utf-8',{fatal:true});let length=0,body='',chunks=0;
    for(;;){
+    if(stopped)return fail(400);
+    // Yield to deadline/abort tasks even when every read is immediately ready.
+    if(++chunks%256===0){await new Promise(resolve=>setTimeout(resolve,0));if(stopped)return fail(400)}
     const {done,value}=await reader.read();
+    if(stopped)return fail(400);
     if(done){finished=true;break}
     if(!(value instanceof Uint8Array))return fail(400);
     length+=value.byteLength;
@@ -33,6 +37,7 @@ export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
   return await Promise.race([consume(),timeout,aborted]);
  }catch{return fail(400)}
  finally{
+  stopped=true;
   clearTimeout(timer);
   if(onAbort)signal.removeEventListener('abort',onAbort);
   if(reader){
