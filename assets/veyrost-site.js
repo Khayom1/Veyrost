@@ -13,16 +13,20 @@ const toast = (message) => {
 const menu=$("#menu-toggle");
 const mobile=$("#mobile-nav");
 const headerActions=$(".header-actions");
+if(mobile)mobile.inert=!mobile.classList.contains("open");
 const closeMobileMenu=({restoreFocus=false}={})=>{
   const wasOpen=Boolean(mobile?.classList.contains("open"));
+  if(wasOpen&&(restoreFocus||mobile?.contains(document.activeElement)))menu?.focus();
+  if(mobile)mobile.inert=true;
   mobile?.classList.remove("open");
   mobile?.setAttribute("aria-hidden","true");
   menu?.setAttribute("aria-expanded","false");
   menu?.setAttribute("aria-label",navigationLabel(false));
-  if(restoreFocus&&wasOpen)menu?.focus();
+
 };
 menu?.addEventListener("click",()=>{
   const open=!mobile?.classList.contains("open");
+  if(mobile)mobile.inert=!open;
   mobile?.classList.toggle("open",open);
   mobile?.setAttribute("aria-hidden",String(!open));
   menu.setAttribute("aria-expanded",String(open));
@@ -194,7 +198,8 @@ const languageSwitch=$(".header-actions .language-switch");
 if(languageSwitch&&headerActions&&mobile){
   bindResponsiveLanguageSwitch({switcher:languageSwitch,headerActions,mobileNav:mobile,windowRef:window});
 }
-const languageObserver=new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length))translateDocument()});
+// Local search and pins own their localized text; avoid a full-document walk on each keystroke.
+const languageObserver=new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length&&!record.target.closest?.(".vp-home-search,#vp-dialog,#vp-shortcuts")))translateDocument()});
 languageObserver.observe(document.body,{childList:true,subtree:true});
 
 // Project directory search/filter and a local, public-only comparison workspace.
