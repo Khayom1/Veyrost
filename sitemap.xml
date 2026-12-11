@@ -201,4 +201,25 @@
     <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/brief-tg"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/brief"/>
   </url>
+  <url>
+    <loc>https://veyrost.com/status</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/status"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/status-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/status-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/status"/>
+  </url>
+  <url>
+    <loc>https://veyrost.com/status-ru</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/status"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/status-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/status-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/status"/>
+  </url>
+  <url>
+    <loc>https://veyrost.com/status-tg</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://veyrost.com/status"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://veyrost.com/status-ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://veyrost.com/status-tg"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://veyrost.com/status"/>
+  </url>
 </urlset>

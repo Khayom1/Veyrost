@@ -1,0 +1,57 @@
+// Pinned shortcuts are selected explicitly. Never record visits, searches, or arbitrary URLs.
+export const SHORTCUT_KEY="veyrost-platform:shortcuts";
+export const SHORTCUT_IDS=Object.freeze(["studio","services","orders","projects","account","help","research","privacy","settings"]);
+export const SHORTCUT_LIMIT=5;
+export function normalizeShortcuts(value){
+ if(!Array.isArray(value))return [];
+ return [...new Set(value.filter(id=>typeof id==="string"&&SHORTCUT_IDS.includes(id)))].slice(0,SHORTCUT_LIMIT);
+}
+export function readShortcuts(storage){
+ try{return normalizeShortcuts(JSON.parse(storage.getItem(SHORTCUT_KEY)||"[]"))}catch{return []}
+}
+export function updateShortcuts(current,id,action){
+ const list=normalizeShortcuts(current);
+ if(!SHORTCUT_IDS.includes(id))return list;
+ if(action==="remove")return list.filter(x=>x!==id);
+ if(action==="add"&&!list.includes(id)&&list.length<SHORTCUT_LIMIT)return [...list,id];
+ return list;
+}
+export function persistShortcuts(storage,current){
+ try{const list=normalizeShortcuts(current);if(list.length)storage.setItem(SHORTCUT_KEY,JSON.stringify(list));else storage.removeItem(SHORTCUT_KEY);return true}catch{return false}
+}
+const copy={
+ en:{heading:"Pinned shortcuts",label:"Choose a shortcut",add:"Pin",remove:"Remove",clear:"Clear all",empty:"No shortcuts pinned. Choose up to five. No visit history is saved.",saved:"Shortcuts saved on this browser.",temporary:"Shortcuts changed for this page only; storage unavailable.",full:"Five shortcuts is the limit.",list:"Your pinned shortcuts",added:"Pinned",removed:"Not pinned"},
+ ru:{heading:"Закреплённые ссылки",label:"Выберите ссылку",add:"Закрепить",remove:"Убрать",clear:"Очистить",empty:"Нет закреплённых ссылок. Выберите до пяти. История посещений не сохраняется.",saved:"Ссылки сохранены в этом браузере.",temporary:"Ссылки изменены только на этой странице: хранилище недоступно.",full:"Можно закрепить не более пяти ссылок.",list:"Ваши закреплённые ссылки",added:"Закреплено",removed:"Не закреплено"},
+ tg:{heading:"Пайвандҳои интихобшуда",label:"Пайвандро интихоб кунед",add:"Илова",remove:"Хориҷ",clear:"Пок кардани ҳама",empty:"Пайванд интихоб нашудааст. То панҷ пайванд интихоб кунед. Таърихи боздид сабт намешавад.",saved:"Пайвандҳо дар ҳамин браузер сабт шуданд.",temporary:"Пайвандҳо танҳо дар ҳамин саҳифа тағйир ёфтанд; захира дастнорас аст.",full:"То панҷ пайванд интихоб кардан мумкин аст.",list:"Пайвандҳои интихобкардаи шумо",added:"Интихоб шудааст",removed:"Интихоб нашудааст"}
+};
+export function mountShortcuts(doc=document,win=window){
+ const panel=doc.querySelector("#vp-shortcuts"),nav=doc.querySelector(".vp-apps");if(!panel||!nav)return null;
+ const heading=panel.querySelector("h3"),label=panel.querySelector("label"),select=panel.querySelector("select"),add=panel.querySelector("[data-pin-add]"),remove=panel.querySelector("[data-pin-remove]"),clear=panel.querySelector("[data-pin-clear]"),list=panel.querySelector("[data-pin-list]"),empty=panel.querySelector("[data-pin-empty]"),status=panel.querySelector("[data-pin-status]");
+ if([heading,label,select,add,remove,clear,list,empty,status].some(x=>!x))return null;
+ let storage=null;try{storage=win.localStorage}catch{}
+ let selected=readShortcuts(storage);
+ const lang=()=>doc.documentElement.lang==="tj"?"tg":doc.documentElement.lang;
+ const c=()=>copy[lang()]||copy.en;
+ function items(){
+  const links=[...nav.querySelectorAll("a[data-vp-app]")];
+  return SHORTCUT_IDS.flatMap(id=>{const source=links.find(a=>a.dataset.vpApp===id);return source?[{id,href:source.href,title:source.querySelector("strong")?.textContent||id}]:[]})
+ }
+ function render(){
+  const words=c(),previous=select.value,links=items();
+  heading.textContent=words.heading;label.textContent=words.label;add.textContent=words.add;remove.textContent=words.remove;clear.textContent=words.clear;
+  empty.textContent=words.empty;empty.hidden=selected.length>0;list.setAttribute("aria-label",words.list);
+  select.replaceChildren(...links.map(item=>{const o=doc.createElement("option");o.value=item.id;o.textContent=item.title+(selected.includes(item.id)?" — "+words.added:"");return o}));
+  if(links.some(x=>x.id===previous))select.value=previous;
+  list.replaceChildren(...selected.flatMap(id=>{const item=links.find(x=>x.id===id);if(!item)return [];const a=doc.createElement("a");a.href=item.href;a.textContent=item.title;return [a]}));
+  select.disabled=false;add.disabled=selected.includes(select.value)||selected.length>=SHORTCUT_LIMIT;remove.disabled=!selected.includes(select.value);clear.disabled=!selected.length;
+ }
+ function save(next){selected=next;render();status.textContent=persistShortcuts(storage,selected)?c().saved:c().temporary}
+ select.addEventListener("change",render);
+ add.addEventListener("click",()=>{if(selected.length>=SHORTCUT_LIMIT){status.textContent=c().full;return}save(updateShortcuts(selected,select.value,"add"));select.focus()});
+ remove.addEventListener("click",()=>{save(updateShortcuts(selected,select.value,"remove"));select.focus()});
+ clear.addEventListener("click",()=>{save([]);select.focus()});
+ win.addEventListener("veyrost:languagechange",()=>{status.textContent="";render()});
+ win.addEventListener("storage",e=>{if(e.key===null||e.key===SHORTCUT_KEY){selected=readShortcuts(storage);render()}});
+ win.addEventListener("pageshow",e=>{if(e.persisted){selected=readShortcuts(storage);render()}});
+ render();return {render};
+}
