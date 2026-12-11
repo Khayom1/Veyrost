@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readProtectedHtml, PROTECTED_HTML_MAX_BYTES } from '../hosting/portal-protected-body.mjs';
+import { readProtectedHtml, PROTECTED_HTML_MAX_BYTES } from '../hosting/portal-worker.mjs';
 const encoder = new TextEncoder();
 const stream = chunks => new Response(new ReadableStream({ start(c) { for (const chunk of chunks) c.enqueue(chunk); c.close(); } }));
 test('protected HTML preserves split UTF-8 and accepts the exact byte limit', async () => {
