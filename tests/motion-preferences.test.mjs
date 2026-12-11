@@ -235,3 +235,11 @@ test("full-motion override keeps decorative sequence timing when the OS requests
   await waitForMotion(340, environment);
   assert.equal(scheduledDelay, 340);
 });
+
+test("portal motion selector reuses the existing key, validates modes and reports denied persistence",async()=>{
+ const {MOTION_MODES,REDUCED_MOTION_STORAGE_KEY,readMotionPreference,writeMotionPreference,applyMotionMode}=await import("../assets/motion-preferences.mjs");
+ const map=new Map([["session-fixture","keep"]]);const storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};const classList=makeClassList(["unrelated"]);const environment={document:{documentElement:{classList}}};
+ assert.deepEqual(MOTION_MODES,["system","reduce","full"]);assert.equal(readMotionPreference(storage),"system");
+ for(const [mode,saved] of [["reduce","true"],["full","false"],["system",undefined]]){assert.equal(writeMotionPreference(storage,mode),true);assert.equal(map.get(REDUCED_MOTION_STORAGE_KEY),saved);assert.equal(readMotionPreference(storage),mode);applyMotionMode(mode,environment);assert.equal(classList.contains("reduced-motion"),mode==="reduce");assert.equal(classList.contains("veyrost-motion-full"),mode==="full");}
+ assert.equal(map.get("session-fixture"),"keep");assert.equal(classList.contains("unrelated"),true);assert.equal(writeMotionPreference(storage,"__proto__"),false);assert.equal(writeMotionPreference(null,"reduce"),false);assert.equal(readMotionPreference({getItem(){throw Error("denied")}}),"system");assert.equal(writeMotionPreference({setItem(){throw Error("denied")}},"reduce"),false);
+});
