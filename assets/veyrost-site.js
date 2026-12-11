@@ -16,7 +16,8 @@ const headerActions=$(".header-actions");
 if(mobile)mobile.inert=!mobile.classList.contains("open");
 const closeMobileMenu=({restoreFocus=false}={})=>{
   const wasOpen=Boolean(mobile?.classList.contains("open"));
-  if(wasOpen&&(restoreFocus||mobile?.contains(document.activeElement)))menu?.focus();
+  if(restoreFocus&&wasOpen)menu?.focus();
+  else if(wasOpen&&mobile?.contains(document.activeElement))menu?.focus();
   if(mobile)mobile.inert=true;
   mobile?.classList.remove("open");
   mobile?.setAttribute("aria-hidden","true");
