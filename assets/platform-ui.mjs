@@ -1,8 +1,9 @@
-import {APP_CATEGORIES,appCatalogEntry,appMatchesCategory,searchPresentation,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
-import records from "./platform-index.mjs";
+import {prepareSearchRecords,APP_CATEGORIES,appCatalogEntry,appMatchesCategory,searchPresentation,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
+import rawRecords from "./platform-index.mjs";
 import {mountShortcuts} from "./portal-shortcuts.mjs";
 import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText,displayStatusMessage,isPreferenceStorageEvent,syncDisplayPreference,displayMedia,observeDisplayMedia} from "./portal-display.mjs";
 import {REDUCED_MOTION_STORAGE_KEY,MOTION_MODES,readMotionPreference,writeMotionPreference,applyMotionMode} from "./motion-preferences.mjs";
+const records=prepareSearchRecords(rawRecords);
 const root=document.documentElement,base=new URL("../",import.meta.url);
 const labels={en:["Search","Pages and commands","Close","No results","Theme","Light","Dark","System","Text size","Reset"],ru:["Поиск","Страницы и команды","Закрыть","Нет результатов","Тема","Светлая","Тёмная","Системная","Размер текста","Сброс"],tg:["Ҷустуҷӯ","Саҳифаҳо ва фармонҳо","Пӯшидан","Натиҷа нест","Мавзӯъ","Равшан","Торик","Системавӣ","Андозаи матн","Аз нав"]};
 const locale=()=>{const key=root.lang==="tj"?"tg":root.lang;return Object.hasOwn(labels,key)?key:"en"};

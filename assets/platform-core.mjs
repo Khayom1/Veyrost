@@ -4,6 +4,20 @@ const words = value => fold(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const containsPhrase=(haystack,needle)=>needle.length>0&&haystack.some((_,i)=>needle.every((term,j)=>haystack[i+j]===term));
 // Editorial aliases represent alternate names of the same destination.
 const titleGroups=record=>[...String(record.title??"").split(" · "),...(Array.isArray(record.titleAliases)?record.titleAliases:[])].map(words);
+// Only immutable, explicitly prepared index records are cached. Never cache queries.
+const preparedTokens=new WeakMap();
+function tokenizeRecord(record){
+ const groups=titleGroups(record);
+ return {groups,title:groups.flat(),body:words([record.path,record.keywords].join(" ")),metadata:[words(record.path),words(record.keywords)]};
+}
+const tokensFor=record=>preparedTokens.get(record)||tokenizeRecord(record);
+export function prepareSearchRecords(records){
+ return Object.freeze(records.map(record=>{
+  const copy=Object.freeze({...record,...(Array.isArray(record.titleAliases)?{titleAliases:Object.freeze([...record.titleAliases])}:{})});
+  preparedTokens.set(copy,tokenizeRecord(copy));
+  return copy;
+ }));
+}
 // One edit or adjacent transposition, only for sufficiently long terms.
 function nearWord(term, word) {
   if (term.length < 4 || word.length < 4 || Math.abs(term.length-word.length)>1) return false;
@@ -33,7 +47,7 @@ export function searchDetailed(records, query) {
   // A blank query opens the command list; punctuation alone is not a query.
   if (!terms.length) return norm(input) ? {results:[],mode:"none"} : {results:[...records],mode:"browse"};
   const rank = (queryTerms,fuzzy) => records.map((record,index)=>{
-    const title=titleGroups(record).flat(), body=words([record.path,record.keywords].join(" "));
+    const {title,body,groups}=tokensFor(record);
     let score=0,corrections=0;
     for(const term of queryTerms){
       const points=title.includes(term)?8:title.some(word=>word.includes(term))?5:body.includes(term)?3:body.some(word=>word.includes(term))?1:fuzzy&&title.some(word=>nearWord(term,word))?0.5:fuzzy&&body.some(word=>nearWord(term,word))?0.25:0;
@@ -42,7 +56,7 @@ export function searchDetailed(records, query) {
       score+=points;
     }
     // Tie-break multi-word queries by a contiguous title phrase, without displacing stronger literal matches.
-    if(queryTerms.length>1&&titleGroups(record).some(tokens=>containsPhrase(tokens,queryTerms)))score+=0.125;
+    if(queryTerms.length>1&&groups.some(tokens=>containsPhrase(tokens,queryTerms)))score+=0.125;
     return {record,index,score};
   }).filter(item=>item.score>=0).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.record);
   const exact=rank(terms,false);
@@ -127,8 +141,9 @@ export function advancedSearch(records,query,{category="all",mode="all-words",sc
  const terms=words(input);
  if(!terms.length)return norm(input)?{results:[],mode:"none"}:{results:eligible,mode:"browse"};
  const matches=eligible.map((record,index)=>{
-  const title=titleGroups(record).some(tokens=>containsPhrase(tokens,terms));
-  const metadata=[record.path,record.keywords].some(value=>containsPhrase(words(value),terms));
+  const tokenized=tokensFor(record);
+  const title=tokenized.groups.some(tokens=>containsPhrase(tokens,terms));
+  const metadata=tokenized.metadata.some(tokens=>containsPhrase(tokens,terms));
   return {record,index,score:title?2:metadata?1:0};
  }).filter(r=>r.score).sort((a,b)=>b.score-a.score||a.index-b.index).map(r=>r.record);
  return {results:matches,mode:matches.length?"phrase":"none"};
@@ -138,12 +153,10 @@ export function correctedTitle(records,query,language,options={}){
 }
 function correctionFromMatch(matched,query,language){
  if(matched.mode!=="typo")return null;
- // A correction is offered only when exactly one localized published title is one edit away.
+ // Offer a published title only if a unique title or editorial alias is one edit away.
  const q=words(query);
- const titles=[...new Set(matched.results.map(record=>searchTitle(record,language)).filter(title=>{
-  const t=words(title);
-  return q.length===t.length&&q.length>0&&q.filter((word,i)=>word!==t[i]).length===1&&q.every((word,i)=>word===t[i]||nearWord(word,t[i]));
- }))];
+ const nearTitle=t=>q.length===t.length&&q.length>0&&q.filter((word,i)=>word!==t[i]).length===1&&q.every((word,i)=>word===t[i]||nearWord(word,t[i]));
+ const titles=[...new Set(matched.results.filter(record=>[searchTitle(record,language),...(Array.isArray(record.titleAliases)?record.titleAliases:[])].map(words).some(nearTitle)).map(record=>searchTitle(record,language)))];
  return titles.length===1?titles[0]:null;
 }
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {advancedSearch,correctedTitle,searchDetailed,searchSuggestions,searchPresentation,ACCOUNT_TOOL_PATHS} from "../assets/platform-core.mjs";
+import {prepareSearchRecords,advancedSearch,correctedTitle,searchDetailed,searchSuggestions,searchPresentation,ACCOUNT_TOOL_PATHS} from "../assets/platform-core.mjs";
 import records from "../assets/platform-index.mjs";
 
 test("phrase matching distinguishes contiguous words from independent terms and respects languages",()=>{
@@ -75,4 +75,25 @@ test("one ranked presentation preserves scoped results, localized suggestions an
   const actual=searchPresentation(records,query,language,options),expected=advancedSearch(records,query,options);assert.deepEqual(actual.results,expected.results);assert.equal(actual.mode,expected.mode);assert.equal(actual.correction,correctedTitle(records,query,language,options));
   const eligible=advancedSearch(records,"",options).results;const suggestions=options.mode==="phrase"?[]:searchSuggestions(eligible,query,language,options.category??"all");if(actual.correction&&!suggestions.includes(actual.correction))suggestions.unshift(actual.correction);assert.deepEqual(actual.suggestions,suggestions,JSON.stringify({language,query,options}));
  }
+});
+
+test("prepared search index preserves full ranking and isolates mutable source metadata",()=>{
+ const prepared=prepareSearchRecords(records);
+ assert.ok(Object.isFrozen(prepared));assert.ok(prepared.every(Object.isFrozen));
+ for(const q of ["","?","services","order","ordr","закащ","фармош","новый заказ","хизматрасонӣ","privacy","how do i reset my password","not password","/help","unknown-9876"])for(const mode of ["all-words","phrase"])for(const scope of ["all","public"])for(const category of ["all","services","account"]){
+  const options={mode,scope,category};
+  assert.deepEqual(advancedSearch(prepared,q,options),advancedSearch(records,q,options));
+ }
+ const source=[{path:"/first",title:"Order",titleAliases:["request"],keywords:"service",category:"services"}];
+ const snapshot=prepareSearchRecords(source);
+ source[0].titleAliases[0]="mutated";source[0].title="Different";
+ assert.ok(Object.isFrozen(snapshot[0].titleAliases));
+ assert.equal(searchDetailed(snapshot,"request").results[0]?.path,"/first");
+ assert.equal(searchDetailed(snapshot,"mutated").results.length,0);
+ assert.equal(searchDetailed(source,"mutated").results[0]?.path,"/first");
+});
+test("editorial aliases offer only an unambiguous published localized correction",()=>{
+ for(const [query,lang,title] of [["ordr","en","Orders"],["закащ","ru","Заказы"],["фармош","tg","Фармоишҳо"]])assert.equal(correctedTitle(records,query,lang),title);
+ const fixture=[{path:"/one",title:"One",titleAliases:["test"],category:"services"},{path:"/two",title:"Two",titleAliases:["text"],category:"services"}];
+ assert.equal(correctedTitle(fixture,"tezt","en"),null);
 });
