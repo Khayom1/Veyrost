@@ -9,7 +9,7 @@ import {basename,dirname,isAbsolute,join,relative,resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
-const modules=Object.freeze(['ide-worker.mjs','accessibility-css.mjs','public-github.mjs','marketplace-webhook.mjs','credential-preflight.mjs','supabase-integration.mjs']);
+const modules=Object.freeze(['ide-worker.mjs','accessibility-css.mjs','public-github.mjs','marketplace-webhook.mjs','credential-preflight.mjs','supabase-integration.mjs','integration-http.mjs']);
 const limit=2*1024*1024;
 const sha256=b=>createHash('sha256').update(b).digest('hex');
 const sha=/^[0-9a-f]{40}$/;

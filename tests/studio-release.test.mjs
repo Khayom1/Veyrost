@@ -19,7 +19,7 @@ test('Studio artifact uses exact committed allowlist, ignores untracked edits an
  const f=await fixture(t),out=join(f.home,'out');
  await writeFile(join(f.root,'studio','ide-worker.mjs'),'// working tree edit\n');
  const result=await buildStudioRelease({root:f.root,destination:out,commit:f.commit});
- assert.equal(result.modules.length,6);assert.equal(result.commit,f.commit);
+ assert.equal(result.modules.length,7);assert.equal(result.commit,f.commit);
  assert.deepEqual((await readdir(out)).sort(),[...studioReleaseModules(),'manifest.json'].sort());
  assert.equal(await readFile(join(out,'ide-worker.mjs'),'utf8'),'// fixture ide-worker.mjs\n');
  assert.match(result.artifactSha256,/^[0-9a-f]{64}$/);

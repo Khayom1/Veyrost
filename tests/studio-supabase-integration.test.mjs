@@ -48,3 +48,12 @@ test('OAuth authorization preselects a validated project and preserves scope gat
  assert.equal((await supabaseIntegration(form('project='+a+'&project='+b),env)).status,400);
  assert.equal((await supabaseIntegration(form('project='+a,{origin:'https://example.com'}),env)).status,403);
 });
+
+test('project selection terminates stalled and inconsistent synthetic requests',async()=>{
+ let cancelled=false;
+ const request=new Request(base+'/supabase/auth/start',{method:'POST',duplex:'half',headers:{'content-type':'application/x-www-form-urlencoded'},body:new ReadableStream({cancel(){cancelled=true;return new Promise(()=>{});}})});
+ assert.equal((await readProjectSelection(request,{deadlineMs:20})).status,408);
+ assert.equal(cancelled,true);
+ for(const length of ['bad','1','100'])assert.equal((await readProjectSelection(form('project='+a,{'content-length':length}))).status,400);
+ assert.equal((await readProjectSelection(form('project='+a,{'content-encoding':'gzip'}))).status,415);
+});

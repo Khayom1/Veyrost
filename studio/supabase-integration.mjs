@@ -1,4 +1,5 @@
 // Customer project integration; separate from VEYROST's own Auth and storage.
+import {integrationCookie as cookie,readIntegrationCookie as read,readIntegrationForm} from './integration-http.mjs';
 const ORIGIN="https://studio.veyrost.com",CALLBACK=ORIGIN+"/supabase/callback";
 const STATE="__Host-studio-sb-state",SESSION="__Host-studio-sb-project";
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -8,8 +9,6 @@ const nonce=()=>b64(crypto.getRandomValues(new Uint8Array(32)));
 const refOk=s=>typeof s==="string"&&/^[a-z0-9]{20}$/.test(s);
 const headers={"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"};
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{...headers,"Content-Type":"application/json; charset=utf-8"}});
-const cookie=(name,value,age)=>name+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+age;
-const read=(req,name)=>(req.headers.get("cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(name+"="))?.slice(name.length+1)||"";
 function redirect(path,cookies=[]){const h=new Headers({...headers,Location:path});for(const c of cookies)h.append("Set-Cookie",c);return new Response(null,{status:303,headers:h})}
 export function configured(e){return e.STUDIO_SB_SCOPED_ACCESS==="enabled"&&typeof e.STUDIO_SB_OAUTH_CLIENT_ID==="string"&&/^[a-zA-Z0-9_-]{5,100}$/.test(e.STUDIO_SB_OAUTH_CLIENT_ID)&&typeof e.STUDIO_SB_OAUTH_CLIENT_SECRET==="string"&&e.STUDIO_SB_OAUTH_CLIENT_SECRET.length>=20&&/^[A-Za-z0-9_-]{43}$/.test(e.STUDIO_SB_SESSION_KEY||"")}
 export function allowedGrant(data,blocked,requested=null){
@@ -18,18 +17,10 @@ export function allowedGrant(data,blocked,requested=null){
  const ref=data.project_refs[0];return refOk(ref)&&!blocked.includes(ref)&&(!requested||requested===ref)?ref:null;
 }
 // Read only a bounded URL-encoded form, including requests without Content-Length.
-export async function readProjectSelection(req){
- const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
- if(type!=="application/x-www-form-urlencoded")return {status:415};
- const length=req.headers.get("content-length");
- if(length!==null&&(!/^[0-9]+$/.test(length)||Number(length)>1024))return {status:413};
- let raw="";
- if(req.body){
-  const reader=req.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let total=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>1024){await reader.cancel();return {status:413}}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}
-  catch{try{await reader.cancel()}catch{}return {status:400}}
-  finally{reader.releaseLock()}
- }
+export async function readProjectSelection(req,options){
+ const body=await readIntegrationForm(req,options);
+ if(!body.ok)return {status:body.status};
+ const raw=body.value;
  const form=new URLSearchParams(raw),values=form.getAll("project");
  if([...form.keys()].some(k=>k!=="project")||values.length>1)return {status:400};
  const requested=values[0]||null;
