@@ -77,6 +77,14 @@ function unavailable(request,headers){
 function discardBody(response){
   try{void response?.body?.cancel().catch(()=>{});}catch{/* No provider details. */}
 }
+// Static storage needs only representation negotiation, not browser credentials or navigation context.
+const staticRequestHeaders = ["accept-encoding","range","if-range","if-none-match","if-modified-since","if-match","if-unmodified-since"];
+function staticAssetRequest(url,request){
+ const target=new URL(url);target.search="";target.hash="";
+ const headers=new Headers();
+ for(const name of staticRequestHeaders){const value=request.headers.get(name);if(value!==null)headers.set(name,value);}
+ return new Request(target,{method:request.method,headers,signal:request.signal});
+}
 const isHtml=response=>(response?.headers.get("content-type")||"").split(";",1)[0].trim().toLowerCase()==="text/html"&&!response.headers.has("content-range");
 
  // Bound provider header latency separately from the protected HTML read deadline.
@@ -149,7 +157,7 @@ export default {
       url.pathname = "/404.html"; url.search = "";
       let missing,html=null,validErrorDocument=false;
       try{
-        const errorRequest=new Request(url,request);
+        const errorRequest=staticAssetRequest(url,request);
         for(const name of ["range","if-range","if-none-match","if-modified-since","if-match","if-unmodified-since"])errorRequest.headers.delete(name);
         missing=await fetchPortalAsset(req=>env.ASSETS.fetch(req),errorRequest);
         if(missing?.status===200&&isHtml(missing)){
@@ -168,7 +176,7 @@ export default {
     // Protected HTML is transformed before delivery; never serve a cached or partial
     // representation that would bypass the full document's computed script policy.
     const protectedPage = protectedDocument.test(path);
-    const upstream = new Request(url,request);
+    const upstream = staticAssetRequest(url,request);
     if(protectedPage){
       for(const name of ["range","if-range","if-none-match","if-modified-since","if-match","if-unmodified-since"])upstream.headers.delete(name);
     }
@@ -180,6 +188,8 @@ export default {
     }
     let body = asset.body;
     const result = new Headers(asset.headers);
+    // Asset storage is not a session issuer or a CORS authority for the portal.
+    for (const name of ["set-cookie","set-cookie2","www-authenticate","proxy-authenticate","access-control-allow-origin","access-control-allow-credentials","access-control-allow-headers","access-control-allow-methods","access-control-expose-headers","access-control-max-age"]) result.delete(name);
     // Keep multilingual plain-text public media material readable in browsers.
     if (path === "/press-kit.md" && asset.status === 200) {
       result.set("Content-Type", "text/plain; charset=utf-8");
@@ -191,9 +201,10 @@ export default {
         let html,policy;
         try{html=await readProtectedHtml(asset,request.signal);policy=await documentPolicy(html,path);}catch{return unavailable(request,headers);}
         result.set("Content-Security-Policy",policy);
-        for (const name of ["content-length","content-encoding","etag","last-modified","accept-ranges","content-digest","repr-digest","digest","content-md5"]) result.delete(name);
         body = html;
       }
+      // GET transforms the stored representation; HEAD must not advertise its stale validators.
+      for (const name of ["content-length","content-encoding","etag","last-modified","accept-ranges","content-digest","repr-digest","digest","content-md5"]) result.delete(name);
     }
     for (const [name, value] of headers) if (name !== "content-security-policy" || !(protectedPage && request.method === "GET")) result.set(name, value);
     result.set("Referrer-Policy", privatePage.test(path) || localBrief || localHelp || localStatus || localPrivacy ? "no-referrer" : "strict-origin-when-cross-origin");
