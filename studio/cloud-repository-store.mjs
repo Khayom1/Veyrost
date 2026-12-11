@@ -15,6 +15,9 @@ const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0
 const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview','commit_history','branch_relation','portability_report','verify_repository']);
 export const readCloudAction=action=>reads.has(action);
 const fail=code=>({ok:false,code});
+// Hash the same PostgreSQL JSONB text representation used when commits are written.
+const hashColumn=(prefix='')=>prefix+"content_sha256=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to("+prefix+"workspace::text,'UTF8')),'hex') as hash_valid";
+const verifiedSnapshot=row=>row?.hash_valid===true&&validCloudWorkspace(row.workspace);
 export function validCloudWorkspace(w){
  if(!exact(w,['name','files','active'])||!text(w.name,60)||!Array.isArray(w.files)||w.files.length>30)return false;
  const seen=[];
@@ -128,19 +131,19 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      out={repositoryId:root.repository_id,name:root.name,revision:numberRevision(root.revision),refs,commits,pulls,tags,audit:audit.map(x=>({...x,revision:numberRevision(x.revision)}))};break
     }
     case 'snapshot':{
-     const row=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
+     const row=(await q(`select commit_id,content_sha256,workspace,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3`,[owner,r,a.commitId])).rows[0];
      if(!row||row.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
      if(typeof row.content_sha256!=='string'||!/^[a-f0-9]{64}$/.test(row.content_sha256)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
-     if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(!verifiedSnapshot(row)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:row.commit_id,contentSha256:row.content_sha256,workspace:row.workspace};break
     }
     case 'portability_report':
     case 'tree':
     case 'file':
     case 'search':{
-     const row=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
+     const row=(await q(`select commit_id,content_sha256,workspace,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3`,[owner,r,a.commitId])).rows[0];
      if(!row||row.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
-     if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(!verifiedSnapshot(row)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const data=a.action==='portability_report'?cloudPortabilityReport(row.workspace):a.action==='tree'?{nodes:cloudTree(row.workspace)}:a.action==='search'?cloudSearch(row.workspace,a.query):cloudFile(row.workspace,a.path,a.startLine,a.endLine);
      if(data===null){await q('rollback');begun=false;return fail('NOT_FOUND')}
      out={repositoryId:r,commitId:a.commitId,...data};break
@@ -160,34 +163,34 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const root=(await q('select repository_id,revision from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];
      if(!root||root.repository_id!==r){await q('rollback');begun=false;return fail('NOT_FOUND')}
      if(numberRevision(root.revision)!==a.expectedRevision){await q('rollback');begun=false;return fail('REVISION_CONFLICT')}
-     const {rows}=await q('select commit_id,parent_id,workspace,message from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
+     const {rows}=await q(`select commit_id,parent_id,workspace,message,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33`,[owner,r]);
      const refs=(await q('select name,head from studio_repo_private.refs where owner_id=$1 and repository_id=$2 limit 17',[owner,r])).rows;
      const tags=(await q('select name,commit_id from studio_repo_private.tags where owner_id=$1 and repository_id=$2 limit 65',[owner,r])).rows;
-     if(rows.some(x=>!validCloudWorkspace(x.workspace)||!text(x.message,120))||refs.some(x=>!ref(x.name))||tags.some(x=>!ref(x.name))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(rows.some(x=>!verifiedSnapshot(x)||!text(x.message,120))||refs.some(x=>!ref(x.name))||tags.some(x=>!ref(x.name))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const exported=cloudGitRepositoryExport(rows,refs,tags);
      if(exported===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,revision:a.expectedRevision,...exported};break
     }
     case 'export_git':{
      const {rows}=await q(`with recursive chain as (
-      select commit_id,parent_id,workspace,message,1 as depth from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3
+      select commit_id,parent_id,workspace,message,${hashColumn()},1 as depth from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3
       union all
-      select c.commit_id,c.parent_id,c.workspace,c.message,h.depth+1 from studio_repo_private.commits c join chain h on c.commit_id=h.parent_id where c.owner_id=$1 and c.repository_id=$2 and h.depth<32
-     ) select commit_id,parent_id,workspace,message from chain order by depth`,[owner,r,a.commitId]);
+      select c.commit_id,c.parent_id,c.workspace,c.message,${hashColumn('c.')},h.depth+1 from studio_repo_private.commits c join chain h on c.commit_id=h.parent_id where c.owner_id=$1 and c.repository_id=$2 and h.depth<32
+     ) select commit_id,parent_id,workspace,message,hash_valid from chain order by depth`,[owner,r,a.commitId]);
      if(!rows.length||rows[0].commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
-     if(rows.some(x=>!validCloudWorkspace(x.workspace)||!text(x.message,120))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(rows.some(x=>!verifiedSnapshot(x)||!text(x.message,120))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const exported=cloudGitExport(rows,a.commitId);
      if(exported===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:a.commitId,...exported};break
     }
     case 'file_history':{
      const {rows}=await q(`with recursive chain as (
-      select commit_id,parent_id,workspace,1 as depth from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3
+      select commit_id,parent_id,workspace,${hashColumn()},1 as depth from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3
       union all
-      select c.commit_id,c.parent_id,c.workspace,h.depth+1 from studio_repo_private.commits c join chain h on c.commit_id=h.parent_id where c.owner_id=$1 and c.repository_id=$2 and h.depth<32
-     ) select commit_id,parent_id,(select f->>'source' from jsonb_array_elements(workspace->'files') f where f->>'path'=$4) as source from chain order by depth`,[owner,r,a.commitId,a.path]);
+      select c.commit_id,c.parent_id,c.workspace,${hashColumn('c.')},h.depth+1 from studio_repo_private.commits c join chain h on c.commit_id=h.parent_id where c.owner_id=$1 and c.repository_id=$2 and h.depth<32
+     ) select commit_id,parent_id,(select f->>'source' from jsonb_array_elements(workspace->'files') f where f->>'path'=$4) as source,hash_valid from chain order by depth`,[owner,r,a.commitId,a.path]);
      if(!rows.length||rows[0].commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
-     if(rows.some(x=>!uuid(x.commit_id)||(x.parent_id!==null&&!uuid(x.parent_id))||(x.source!==null&&(typeof x.source!=='string'||!x.source.isWellFormed()||x.source.includes('\0')||x.source.length>65536||bytes(x.source)>65536||credentialFindings([{path:a.path,source:x.source}]).length)))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(rows.some(x=>x.hash_valid!==true||!uuid(x.commit_id)||(x.parent_id!==null&&!uuid(x.parent_id))||(x.source!==null&&(typeof x.source!=='string'||!x.source.isWellFormed()||x.source.includes('\0')||x.source.length>65536||bytes(x.source)>65536||credentialFindings([{path:a.path,source:x.source}]).length)))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const changes=cloudFileHistory(rows,a.commitId);
      if(changes===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:a.commitId,path:a.path,changes};break
@@ -210,9 +213,9 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      out={repositoryId:r,sourceCommit:a.sourceCommit,targetCommit:a.targetCommit,...relation};break
     }
     case 'release_package':{
-     const row=(await q('select t.commit_id,c.workspace from studio_repo_private.tags t join studio_repo_private.commits c on c.owner_id=t.owner_id and c.repository_id=t.repository_id and c.commit_id=t.commit_id where t.owner_id=$1 and t.repository_id=$2 and t.name=$3 and t.commit_id=$4',[owner,r,a.name,a.commitId])).rows[0];
+     const row=(await q(`select t.commit_id,c.workspace,${hashColumn('c.')} from studio_repo_private.tags t join studio_repo_private.commits c on c.owner_id=t.owner_id and c.repository_id=t.repository_id and c.commit_id=t.commit_id where t.owner_id=$1 and t.repository_id=$2 and t.name=$3 and t.commit_id=$4`,[owner,r,a.name,a.commitId])).rows[0];
      if(!row||row.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
-     if(!validCloudWorkspace(row.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(!verifiedSnapshot(row)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const packaged=await cloudReleasePackage(row.workspace);
      if(!packaged){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      out={repositoryId:r,commitId:a.commitId,tag:a.name,...packaged};break
@@ -225,9 +228,9 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const baseCommit=cloudMergeBase(rows,a.sourceCommit,a.targetCommit);
      if(baseCommit===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const pins=[...new Set([baseCommit,a.sourceCommit,a.targetCommit])];
-     const snapshots=(await q('select commit_id,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=any($3::uuid[])',[owner,r,pins])).rows;
+     const snapshots=(await q(`select commit_id,workspace,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=any($3::uuid[])`,[owner,r,pins])).rows;
      const work=new Map(snapshots.map(x=>[x.commit_id,x.workspace]));
-     if(snapshots.length!==pins.length||work.size!==pins.length||pins.some(id=>!validCloudWorkspace(work.get(id)))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(snapshots.length!==pins.length||work.size!==pins.length||snapshots.some(x=>!verifiedSnapshot(x))||pins.some(id=>!work.has(id))){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const base=work.get(baseCommit),source=work.get(a.sourceCommit),target=work.get(a.targetCommit);
      if(a.action==='resolve_preview'){
       const resolved=cloudResolvePreview(base,source,target,a.choices,a.nameChoice);
@@ -238,10 +241,10 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
     }
     case 'compare_file':
     case 'compare':{
-     const {rows}=await q('select commit_id,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id in ($3,$4)',[owner,r,a.baseCommit,a.headCommit]);
+     const {rows}=await q(`select commit_id,workspace,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id in ($3,$4)`,[owner,r,a.baseCommit,a.headCommit]);
      const before=rows.find(x=>x.commit_id===a.baseCommit),after=rows.find(x=>x.commit_id===a.headCommit);
      if(rows.length!==2||!before||!after){await q('rollback');begun=false;return fail('NOT_FOUND')}
-     if(!validCloudWorkspace(before.workspace)||!validCloudWorkspace(after.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(!verifiedSnapshot(before)||!verifiedSnapshot(after)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const data=a.action==='compare_file'?cloudFileDiff(before.workspace,after.workspace,a.path):compareCloudWorkspaces(before.workspace,after.workspace);
      if(data===null){await q('rollback');begun=false;return fail('NOT_FOUND')}
      out={repositoryId:r,baseCommit:a.baseCommit,headCommit:a.headCommit,...data};break
@@ -266,10 +269,10 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const root=(await q('select repository_id,revision from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];
      if(!root||root.repository_id!==r){await q('rollback');begun=false;return fail('NOT_FOUND')}
      if(numberRevision(root.revision)!==a.expectedRevision){await q('rollback');begun=false;return fail('REVISION_CONFLICT')}
-     const {rows}=await q('select commit_id,parent_id,workspace,message from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
+     const {rows}=await q(`select commit_id,parent_id,workspace,message,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33`,[owner,r]);
      const refs=(await q('select name,head from studio_repo_private.refs where owner_id=$1 and repository_id=$2 limit 17',[owner,r])).rows;
      const tags=(await q('select name,commit_id from studio_repo_private.tags where owner_id=$1 and repository_id=$2 limit 65',[owner,r])).rows;
-     if(rows.some(x=>!validCloudWorkspace(x.workspace)||!text(x.message,120))||refs.some(x=>!ref(x.name))||tags.some(x=>!ref(x.name))||cloudGitRepositoryExport(rows,refs,tags)===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(rows.some(x=>!verifiedSnapshot(x)||!text(x.message,120))||refs.some(x=>!ref(x.name))||tags.some(x=>!ref(x.name))||cloudGitRepositoryExport(rows,refs,tags)===null){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const row=(await q('select * from studio_repo_private.fork_repository($1,$2,$3)',[r,a.expectedRevision,a.name])).rows[0];
      out={repositoryId:row.repository_id,head:row.head,revision:numberRevision(row.revision)};break
     }
@@ -289,9 +292,9 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const {rows}=await q('select commit_id,parent_id from studio_repo_private.commits where owner_id=$1 and repository_id=$2 limit 33',[owner,r]);
      if(!rows.some(x=>x.commit_id===a.commitId)||!rows.some(x=>x.commit_id===a.expectedHead)){await q('rollback');begun=false;return fail('NOT_FOUND')}
      if(rows.some(x=>!uuid(x.commit_id)||(x.parent_id!==null&&!uuid(x.parent_id)))||cloudMergeBase(rows,a.commitId,a.expectedHead)!==a.commitId){await q('rollback');begun=false;return fail('CONFLICT')}
-     const snapshots=(await q('select commit_id,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id in ($3,$4)',[owner,r,a.commitId,a.expectedHead])).rows;
+     const snapshots=(await q(`select commit_id,workspace,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id in ($3,$4)`,[owner,r,a.commitId,a.expectedHead])).rows;
      const old=snapshots.find(x=>x.commit_id===a.commitId),current=snapshots.find(x=>x.commit_id===a.expectedHead);
-     if(snapshots.length!==2||!old||!current||!validCloudWorkspace(old.workspace)||!validCloudWorkspace(current.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(snapshots.length!==2||!old||!current||!verifiedSnapshot(old)||!verifiedSnapshot(current)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      const recovered=cloudRecoverFile(current.workspace,old.workspace,a.path);
      if(!recovered.ok){await q('rollback');begun=false;return fail(recovered.code)}
      if(!validCloudWorkspace(recovered.workspace)){await q('rollback');begun=false;return fail('INVALID_ARGUMENTS')}
@@ -301,9 +304,9 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
     }
     case 'fork':
     case 'restore':{
-     const source=(await q('select commit_id,content_sha256,workspace from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3',[owner,r,a.commitId])).rows[0];
+     const source=(await q(`select commit_id,content_sha256,workspace,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3`,[owner,r,a.commitId])).rows[0];
      if(!source||source.commit_id!==a.commitId){await q('rollback');begun=false;return fail('NOT_FOUND')}
-     if(!validCloudWorkspace(source.workspace)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
+     if(!verifiedSnapshot(source)){await q('rollback');begun=false;return fail('SOURCE_UNAVAILABLE')}
      if(a.action==='fork'){
       const row=(await q('select * from studio_repo_private.fork_snapshot($1,$2,$3)',[r,a.commitId,a.name])).rows[0];
       out={repositoryId:row.repository_id,head:row.head,revision:numberRevision(row.revision)};
