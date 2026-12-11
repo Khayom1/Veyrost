@@ -1,4 +1,4 @@
-import {searchPresentation,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
+import {APP_CATEGORIES,appCatalogEntry,appMatchesCategory,searchPresentation,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
 import {mountShortcuts} from "./portal-shortcuts.mjs";
 import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText,displayStatusMessage,isPreferenceStorageEvent,syncDisplayPreference,displayMedia,observeDisplayMedia} from "./portal-display.mjs";
@@ -97,6 +97,19 @@ if(homeQuery&&homeResults&&homeStatus){
   ru:{title:"Возможности VEYROST",description:"Продукты, услуги, руководства и инструменты аккаунта в одном месте.",navigation:"Продукты и услуги VEYROST",apps:{studio:"VEYROST Studio",services:"Услуги",orders:"Заказы",projects:"Проекты",account:"Аккаунт",help:"Центр помощи",research:"Исследования",privacy:"Политика конфиденциальности",settings:"Настройки"}},
   tg:{title:"Имкониятҳои VEYROST",description:"Маҳсулот, хизматрасониҳо, дастурҳо ва воситаҳои ҳисоб дар як ҷо.",navigation:"Маҳсулот ва хизматрасониҳои VEYROST",apps:{studio:"VEYROST Studio",services:"Хизматрасониҳо",orders:"Фармоишҳо",projects:"Лоиҳаҳо",account:"Ҳисоб",help:"Маркази кӯмак",research:"Таҳқиқот",privacy:"Сиёсати махфият",settings:"Танзимот"}}
  };
+ const appFilter=document.querySelector("#vp-app-filter"),appCategory=document.querySelector("#vp-app-category"),appCount=document.querySelector("#vp-app-count");
+ const appFilterCopy={
+ en:{label:"Product category",options:["All products","Build & explore","Account & workspace","Help & information"],count:(n,total)=>n+" of "+total+" links"},
+ ru:{label:"Категория продуктов",options:["Все продукты","Разработка и проекты","Аккаунт и рабочая область","Помощь и информация"],count:(n,total)=>n+" из "+total+" ссылок"},
+ tg:{label:"Гурӯҳи маҳсулот",options:["Ҳамаи маҳсулот","Таҳия ва лоиҳаҳо","Ҳисоб ва муҳити корӣ","Кӯмак ва маълумот"],count:(n,total)=>n+" аз "+total+" пайванд"}
+ };
+ function renderAppCategory(){
+  if(!appCategory||!appCount)return;
+  const links=[...document.querySelectorAll(".vp-apps a[data-vp-app]")];
+  let visible=0;for(const link of links){const show=appMatchesCategory(link.dataset.vpApp,appCategory.value);if(!show&&link.contains(document.activeElement))appCategory.focus({preventScroll:true});link.hidden=!show;if(show)visible++;}
+  appCount.textContent=(appFilterCopy[locale()]||appFilterCopy.en).count(visible,links.length);
+ }
+ if(appFilter&&appCategory&&appCount){appCategory.addEventListener("change",renderAppCategory);}
  function localizeHub(){
   const c=hubCopy[locale()]||hubCopy.en;
   const title=document.querySelector("#vp-hub-title"),description=document.querySelector("#vp-hub-description"),nav=document.querySelector(".vp-apps");
@@ -107,8 +120,16 @@ if(homeQuery&&homeResults&&homeStatus){
   for(const link of document.querySelectorAll(".vp-apps [data-vp-app]")){
    const key=link.dataset.vpApp,label=link.querySelector("strong");
    if(label&&Object.hasOwn(c.apps,key))label.textContent=c.apps[key];
+   const desc=link.querySelector("[data-vp-app-description]"),entry=appCatalogEntry(key,locale());if(desc&&entry)desc.textContent=entry.description;
    // Research has dedicated translated public routes; leave account and Studio routes unchanged.
    if(key==="research")link.href=locale()==="ru"?"/research-ru":locale()==="tg"?"/research-tg":"/research";
+  }
+  if(appFilter&&appCategory&&appCount){
+   const words=appFilterCopy[locale()]||appFilterCopy.en,previous=appCategory.value;
+   appFilter.querySelector("label").textContent=words.label;
+   appCategory.replaceChildren(...APP_CATEGORIES.map((value,i)=>option(value,words.options[i])));
+   appCategory.value=APP_CATEGORIES.includes(previous)?previous:"all";
+   appCategory.disabled=false;appFilter.hidden=false;renderAppCategory();
   }
  }
  const homeControls=searchControls("vp-home",homeQuery,()=>{expanded=false;renderHome()});homeResults.before(homeControls.tools,homeControls.suggestions);
@@ -121,7 +142,7 @@ if(homeQuery&&homeResults&&homeStatus){
   for(const record of matches){const url=searchDestination(record.path,root.lang,base);if(!url)continue;const a=el("a",searchTitle(record,root.lang));a.href=url;homeResults.append(a);}
   const count=homeResults.children.length;homeResults.hidden=count===0;homeStatus.textContent=count?(found.length>count?sc().shown(count,found.length):c.count(count))+hint(match.mode):c.none;
  };
- homeQuery.disabled=false;homeQuery.addEventListener("input",e=>{if(!e.isComposing){expanded=false;renderHome()}});homeQuery.addEventListener("compositionend",()=>{expanded=false;renderHome()});
+ homeQuery.disabled=false;const searchFallback=document.querySelector("#vp-search-fallback");if(searchFallback)searchFallback.hidden=true;homeQuery.addEventListener("input",e=>{if(!e.isComposing){expanded=false;renderHome()}});homeQuery.addEventListener("compositionend",()=>{expanded=false;renderHome()});
  homeQuery.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const first=homeResults.querySelector("a");if(e.key==="Escape"){expanded=false;homeControls.reset();renderHome();}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&first){e.preventDefault();(e.key==="ArrowDown"?first:homeResults.querySelector("a:last-child")).focus();}else if(e.key==="Enter"&&first){e.preventDefault();location.assign(first.href);}});
  homeResults.addEventListener("keydown",e=>{if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const links=[...homeResults.querySelectorAll("a")],i=links.indexOf(e.target);if(i<0)return;if(e.key==="ArrowDown"){e.preventDefault();links[Math.min(i+1,links.length-1)].focus();}else if(e.key==="ArrowUp"){e.preventDefault();(links[i-1]||homeQuery).focus();}else if(e.key==="Home"||e.key==="End"){e.preventDefault();links[e.key==="Home"?0:links.length-1].focus();}else if(e.key==="Escape"){e.preventDefault();homeQuery.focus();expanded=false;homeControls.reset();renderHome();}});
  window.addEventListener("pagehide",()=>{expanded=false;homeControls.reset();homeControls.collapse();renderHome()});window.addEventListener("veyrost:languagechange",()=>{localizeHub();homeControls.localize();renderHome()});localizeHub();renderHome();mountShortcuts();

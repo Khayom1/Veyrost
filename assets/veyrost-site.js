@@ -55,7 +55,9 @@ let languageStorage=null;try{languageStorage=window.localStorage}catch{}
 function readLanguage(fallback="en"){
   try{const value=languageStorage?.getItem(LANGUAGE_KEY);return supportedLanguage(value)?value:"en"}catch{return fallback}
 }
-let language=readLanguage();
+let language="en";
+try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
+if(!supportedLanguage(language))language="en";
 function navigationLabel(open){
   const key=open?"Close navigation":"Open navigation";
   const dictionary=dictionaries[language]||dictionaries.en;
@@ -193,7 +195,7 @@ document.addEventListener("click",event=>{
   if(!supportedLanguage(next))return;
   language=next; closeLanguageMenu();
   if(languageMenu?.contains(button))languageTrigger?.focus();
-  try{languageStorage?.setItem(LANGUAGE_KEY,language)}catch(_){}
+  try{localStorage.setItem("veyrost-language",language)}catch(_){}
   applyLanguage();
 },true);
 applyLanguage();

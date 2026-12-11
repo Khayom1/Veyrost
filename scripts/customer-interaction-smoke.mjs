@@ -151,6 +151,16 @@ try {
     const searchLabels={en:["Services","Search VEYROST","services","No matching results"],ru:["Услуги","Поиск по VEYROST","услгуи","Ничего не найдено"],tg:["Хизматрасониҳо","Ҷустуҷӯ дар VEYROST","хизматрасонхо","Натиҷае ёфт нашуд"]}[htmlLang];
     const [serviceLabel,searchLabel,query,noResults]=searchLabels;
     assert.equal(await page.locator(".vp-apps [data-vp-app]").count(),9);
+    assert.equal(await page.locator(".vp-apps [data-vp-app-description]").count(),9);
+    assert.equal(await page.locator("#vp-search-fallback").isVisible(),false);
+    const appCategory=page.locator("#vp-app-category"),appLinks=page.locator(".vp-apps a:visible");
+    assert.equal(await appCategory.isVisible(),true);
+    assert.equal(await appLinks.count(),9);
+    for(const category of ["build","account","help"]){await appCategory.selectOption(category);assert.equal(await appLinks.count(),3);assert.ok((await page.locator("#vp-app-count").textContent()).includes("3"));}
+    await appCategory.selectOption("build");
+    assert.equal(await page.locator('[data-vp-app="studio"]').isVisible(),true);
+    assert.equal(await page.locator('[data-vp-app="orders"]').isVisible(),false);
+    await appCategory.selectOption("all");assert.equal(await appLinks.count(),9);
     assert.equal(await page.locator('[data-vp-app="services"] strong').textContent(),serviceLabel);
     assert.equal(new URL(await page.locator('[data-vp-app="services"]').getAttribute("href"),origin).pathname,services);
     const research=htmlLang==="en"?"/research":"/research-"+htmlLang;

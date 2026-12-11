@@ -141,20 +141,21 @@
 <div class="vp-home-search" role="search" aria-labelledby="vp-search-label">
 <label id="vp-search-label" for="vp-home-query">Search VEYROST</label>
 <input id="vp-home-query" type="search" maxlength="160" autocomplete="off" spellcheck="false" aria-describedby="vp-search-privacy" aria-controls="vp-home-results" disabled>
-<noscript><p>Search requires JavaScript. The product and service links below are still available.</p></noscript>
+<p id="vp-search-fallback">If search is unavailable, use the product and service links below.</p>
 <p id="vp-search-privacy">Search within VEYROST only. This search processes queries locally.</p>
 <div id="vp-home-results" class="vp-home-results" hidden></div><p id="vp-home-status" class="vp-home-status" role="status" aria-live="polite"></p>
 </div>
+<div id="vp-app-filter" class="vp-app-filter" hidden><label for="vp-app-category">Product category</label><select id="vp-app-category" disabled><option value="all">All products</option></select><p id="vp-app-count" role="status" aria-live="polite" aria-atomic="true"></p></div>
 <nav class="vp-apps" aria-label="VEYROST products and services">
-<a data-vp-app="studio" href="https://studio.veyrost.com/"><span aria-hidden="true">⌘</span><strong>VEYROST Studio</strong></a>
-<a data-vp-app="services" href="/services" data-service-guide><span aria-hidden="true">◇</span><strong>Services</strong></a>
-<a data-vp-app="orders" href="/orders"><span aria-hidden="true">▤</span><strong>Orders</strong></a>
-<a data-vp-app="projects" href="/projects"><span aria-hidden="true">▦</span><strong>Projects</strong></a>
-<a data-vp-app="account" href="/account"><span aria-hidden="true">◎</span><strong>Account</strong></a>
-<a data-vp-app="help" href="/help" data-help-center><span aria-hidden="true">?</span><strong>Help Center</strong></a>
-<a data-vp-app="research" href="/research"><span aria-hidden="true">◈</span><strong>Research</strong></a>
-<a data-vp-app="privacy" href="/privacy"><span aria-hidden="true">◇</span><strong>Privacy Policy</strong></a>
-<a data-vp-app="settings" href="/studio#workspace-settings"><span aria-hidden="true">⚙</span><strong>Settings</strong></a>
+<a data-vp-app="studio" href="https://studio.veyrost.com/"><span aria-hidden="true">⌘</span><div class="vp-app-copy"><strong>VEYROST Studio</strong><small data-vp-app-description>Edit code in your browser.</small></div></a>
+<a data-vp-app="services" href="/services" data-service-guide><span aria-hidden="true">◇</span><div class="vp-app-copy"><strong>Services</strong><small data-vp-app-description>Explore development services and limits.</small></div></a>
+<a data-vp-app="orders" href="/orders"><span aria-hidden="true">▤</span><div class="vp-app-copy"><strong>Orders</strong><small data-vp-app-description>Submit and track requests with an account.</small></div></a>
+<a data-vp-app="projects" href="/projects"><span aria-hidden="true">▦</span><div class="vp-app-copy"><strong>Projects</strong><small data-vp-app-description>Explore published project profiles.</small></div></a>
+<a data-vp-app="account" href="/account"><span aria-hidden="true">◎</span><div class="vp-app-copy"><strong>Account</strong><small data-vp-app-description>Sign in and manage your account.</small></div></a>
+<a data-vp-app="help" href="/help" data-help-center><span aria-hidden="true">?</span><div class="vp-app-copy"><strong>Help Center</strong><small data-vp-app-description>Guides, troubleshooting and feedback drafts.</small></div></a>
+<a data-vp-app="research" href="/research"><span aria-hidden="true">◈</span><div class="vp-app-copy"><strong>Research</strong><small data-vp-app-description>Read published research articles.</small></div></a>
+<a data-vp-app="privacy" href="/privacy"><span aria-hidden="true">◇</span><div class="vp-app-copy"><strong>Privacy Policy</strong><small data-vp-app-description>Understand data handling and privacy choices.</small></div></a>
+<a data-vp-app="settings" href="/studio#workspace-settings"><span aria-hidden="true">⚙</span><div class="vp-app-copy"><strong>Settings</strong><small data-vp-app-description>Open workspace settings.</small></div></a>
 </nav>
 <section id="vp-shortcuts" class="vp-shortcuts" aria-labelledby="vp-shortcuts-heading">
 <h3 id="vp-shortcuts-heading">Pinned shortcuts</h3>

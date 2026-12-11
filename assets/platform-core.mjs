@@ -189,3 +189,70 @@ export function matchLocalIntent(records,input){
  if(matched.length!==1)return [];
  return records.filter(record=>record.path===matched[0].path);
 }
+
+// Fixed editorial catalog: never infer account state or provider availability.
+export const APP_CATEGORIES=Object.freeze(["all","build","account","help"]);
+export const APP_CATALOG=Object.freeze({
+  "studio": {
+    "category": "build",
+    "en": "Edit code in your browser.",
+    "ru": "Редактируйте код в браузере.",
+    "tg": "Кодро дар браузер нависед."
+  },
+  "services": {
+    "category": "build",
+    "en": "Explore development services and limits.",
+    "ru": "Услуги разработки и ограничения.",
+    "tg": "Хизматрасонӣ ва маҳдудиятҳои таҳия."
+  },
+  "orders": {
+    "category": "account",
+    "en": "Submit and track requests with an account.",
+    "ru": "Подача и отслеживание заявок через аккаунт.",
+    "tg": "Ирсол ва пайгирии дархостҳо бо ҳисоб."
+  },
+  "projects": {
+    "category": "build",
+    "en": "Explore published project profiles.",
+    "ru": "Опубликованные профили проектов.",
+    "tg": "Шиносоӣ бо лоиҳаҳои нашршуда."
+  },
+  "account": {
+    "category": "account",
+    "en": "Sign in and manage your account.",
+    "ru": "Вход и управление аккаунтом.",
+    "tg": "Воридшавӣ ва идораи ҳисоб."
+  },
+  "help": {
+    "category": "help",
+    "en": "Guides, troubleshooting and feedback drafts.",
+    "ru": "Руководства, помощь и черновики отзывов.",
+    "tg": "Дастурҳо, ҳалли мушкилот ва пешнависи пешниҳод."
+  },
+  "research": {
+    "category": "help",
+    "en": "Read published research articles.",
+    "ru": "Опубликованные исследовательские статьи.",
+    "tg": "Мақолаҳои таҳқиқотии нашршуда."
+  },
+  "privacy": {
+    "category": "help",
+    "en": "Understand data handling and privacy choices.",
+    "ru": "Обработка данных и настройки приватности.",
+    "tg": "Коркарди маълумот ва интихоби махфият."
+  },
+  "settings": {
+    "category": "account",
+    "en": "Open workspace settings.",
+    "ru": "Настройки рабочей области.",
+    "tg": "Танзимоти муҳити корӣ."
+  }
+});
+export function appCatalogEntry(id,language){
+ if(!Object.hasOwn(APP_CATALOG,id))return null;
+ const entry=APP_CATALOG[id],key=language==="tj"?"tg":language;
+ return {category:entry.category,description:["en","ru","tg"].includes(key)?entry[key]:entry.en};
+}
+export function appMatchesCategory(id,category){
+ return Object.hasOwn(APP_CATALOG,id)&&APP_CATEGORIES.includes(category)&&(category==="all"||APP_CATALOG[id].category===category);
+}

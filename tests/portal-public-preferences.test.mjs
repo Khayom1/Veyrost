@@ -89,3 +89,4 @@ test("partial storage failures, foreign storage events and legacy media preserve
  observeDisplayMedia(null,()=>{});
  assert.equal(displayStatusMessage("__proto__","change",true),displayStatusMessage("en","change",true));
 });
+

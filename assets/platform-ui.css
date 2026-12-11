@@ -21,3 +21,18 @@
 
 /* Public entry is independent of the Studio workspace settings; only reveal when JS mounts. */
 .vp-hub-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}.vp-hub-top>div{min-width:0}.vp-hub-top #vp-display-entry{font:inherit;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;cursor:pointer}.vp-hub-top #vp-display-entry[hidden]{display:none}.vp-hub-top #vp-display-entry:focus-visible{outline:3px solid #79b8ff;outline-offset:2px}html[data-platform-theme=light] .vp-hub-top #vp-display-entry:focus-visible{outline-color:#075985}@media(forced-colors:active){.vp-hub-top #vp-display-entry:focus-visible{outline-color:Highlight}}
+
+/* Catalog: keep native anchors and descriptions usable without scripting. */
+.vp-apps a[hidden],.vp-app-filter[hidden],#vp-search-fallback[hidden]{display:none!important}
+.vp-apps a{align-items:flex-start;min-width:0;height:auto;gap:.65rem;padding:.75rem;}
+.vp-app-copy{display:grid;gap:.3rem;min-width:0;flex:1;line-height:1.45;overflow-wrap:anywhere}
+.vp-app-copy small{font-size:.8125em;color:inherit;opacity:1;font-weight:400;line-height:1.5}
+.vp-app-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem;align-items:center;max-width:760px;margin:0 0 .75rem;}
+.vp-app-filter label,.vp-app-filter p{overflow-wrap:anywhere;margin:0;}
+.vp-app-filter select{width:100%;min-width:0;min-height:44px;box-sizing:border-box;font:inherit;border:1px solid #8290a7;border-radius:8px;padding:.5rem;background:#202c40;color:#f0f4fb;}
+.vp-app-filter p{grid-column:1/-1;font-size:.875em;line-height:1.5;color:var(--muted,#b9c5d8)}
+.vp-app-filter select:focus-visible{outline:3px solid #79b8ff;outline-offset:2px}
+html[data-platform-theme=light] .vp-app-filter select{background:#fff;color:#172033;border-color:#64748b}
+html[data-platform-theme=light] .vp-app-filter select:focus-visible{outline-color:#075985}
+@media(max-width:359px){.vp-app-filter{grid-template-columns:minmax(0,1fr)}}
+@media(forced-colors:active){.vp-app-filter select{border-color:ButtonText}.vp-app-filter select:focus-visible{outline-color:Highlight}}
