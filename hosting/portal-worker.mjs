@@ -16,6 +16,11 @@ export async function readProtectedHtml(response, signal, { deadlineMs = DEADLIN
   try {
     check();
     if (!body) throw new Error('Missing document');
+    // Length describes the transferred representation, not decoded compressed bytes.
+    const length = response.headers.get('content-length');
+    const encoding = (response.headers.get('content-encoding') || 'identity').trim().toLowerCase();
+    const declared = length === null ? null : /^\d+$/.test(length) ? Number(length) : NaN;
+    if (declared !== null && (!Number.isSafeInteger(declared) || (encoding === 'identity' && (declared < 1 || declared > PROTECTED_HTML_MAX_BYTES)))) throw new Error('Invalid document length');
     reader = body.getReader();
     const deadline = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('Document unavailable')), deadlineMs);
@@ -40,6 +45,7 @@ export async function readProtectedHtml(response, signal, { deadlineMs = DEADLIN
         if (size > PROTECTED_HTML_MAX_BYTES) throw new Error('Document exceeds limit');
         html += decoder.decode(value, { stream: true });
       }
+      if (encoding === 'identity' && declared !== null && size !== declared) throw new Error('Incomplete document');
       html += decoder.decode();
       check();
       if (!html.length) throw new Error('Missing document');
@@ -71,7 +77,7 @@ function unavailable(request,headers){
 function discardBody(response){
   try{void response?.body?.cancel().catch(()=>{});}catch{/* No provider details. */}
 }
-const isHtml=response=>(response?.headers.get("content-type")||"").split(";",1)[0].trim().toLowerCase()==="text/html";
+const isHtml=response=>(response?.headers.get("content-type")||"").split(";",1)[0].trim().toLowerCase()==="text/html"&&!response.headers.has("content-range");
 
  // Bound provider header latency separately from the protected HTML read deadline.
  export async function fetchPortalAsset(fetcher,request,{deadlineMs=DEADLINE_MS}={}){
@@ -185,12 +191,13 @@ export default {
         let html,policy;
         try{html=await readProtectedHtml(asset,request.signal);policy=await documentPolicy(html,path);}catch{return unavailable(request,headers);}
         result.set("Content-Security-Policy",policy);
-        for (const name of ["content-length","content-encoding","etag","last-modified"]) result.delete(name);
+        for (const name of ["content-length","content-encoding","etag","last-modified","accept-ranges","content-digest","repr-digest","digest","content-md5"]) result.delete(name);
         body = html;
       }
     }
     for (const [name, value] of headers) if (name !== "content-security-policy" || !(protectedPage && request.method === "GET")) result.set(name, value);
     result.set("Referrer-Policy", privatePage.test(path) || localBrief || localHelp || localStatus || localPrivacy ? "no-referrer" : "strict-origin-when-cross-origin");
+    if (request.method === "HEAD") discardBody(asset);
     return new Response(request.method === "HEAD" ? null : body, { status: asset.status, headers: result });
   }
 };
