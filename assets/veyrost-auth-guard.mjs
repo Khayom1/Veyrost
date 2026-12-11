@@ -1,7 +1,8 @@
 import { accountEntryPath, AUTH_PENDING_NEXT_KEY, getPendingDestination, isConfirmedUser, classifyAssurance, safeNextPath, serializePendingDestination } from "./veyrost-account-flow.mjs";
 
 // Inject browser boundaries for deterministic, offline regression tests.
-export function createPrivatePageGuard({document,location,window,localStorage,loadClient=()=>import("./veyrost-auth-client.mjs")}){
+export function createPrivatePageGuard({document,location,window,localStorage,loadClient=()=>import("./veyrost-auth-client.mjs"),verificationDeadlineMs=12000}){
+if(!Number.isInteger(verificationDeadlineMs)||verificationDeadlineMs<1||verificationDeadlineMs>12000)throw Error("Invalid auth verification deadline");
 let supabase;
 const root = document.documentElement;
 const nextKey = AUTH_PENDING_NEXT_KEY;
@@ -12,7 +13,7 @@ function safeNext(value) {
   return safeNextPath(value, location.origin);
 }
 
-let redirecting=false,unavailable=false,owner=null,generation=0,checking=false,admitted=false;
+let redirecting=false,unavailable=false,owner=null,generation=0,checking=false,admitted=false,initialNavigation=true;
 function goToAccount() {
   if(redirecting)return;redirecting=true;generation++;admitted=false;root.classList.add("veyrost-auth-pending");
   try {
@@ -55,11 +56,12 @@ function verifiedOwner(user){
   return isConfirmedUser(user)&&typeof user.id==="string"&&user.id.trim()!==""?user.id:null;
 }
 // Never hold a Supabase auth callback open while calling another SDK method.
-// Deadline covers each admission attempt, including initial SDK import.
-const deadlineMs=12000;
+// Bound SDK import and each admission attempt separately. Monotonic elapsed
+// time also rejects late results when browser scheduling delays the timer.
 function bounded(work){
- let timer;
- return Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Auth verification deadline")),deadlineMs)})]).finally(()=>clearTimeout(timer));
+ let timer;const expires=performance.now()+verificationDeadlineMs;
+ const check=()=>{if(performance.now()>=expires)throw Error("Auth verification deadline");};
+ return Promise.race([Promise.resolve().then(()=>{check();return work(check);}).then(value=>{check();return value;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Auth verification deadline")),verificationDeadlineMs)})]).finally(()=>clearTimeout(timer));
 }
 function valid(ticket){return !redirecting&&!unavailable&&ticket===generation;}
 function scheduleVerification(){
@@ -79,8 +81,9 @@ function authChanged(event,nextSession){
 async function verify(ticket){
  checking=true;
  try{
-  const result=await bounded(async()=>{
+  const result=await bounded(async check=>{
    const initial=await supabase.auth.getUser();
+   check();
    if(!valid(ticket))return "stale";
    if(initial.error)return temporaryFailure(initial.error)?"unavailable":"account";
    const verified=verifiedOwner(initial.data?.user);
@@ -91,11 +94,13 @@ async function verify(ticket){
    }
    if(!valid(ticket))return "stale";
    const assurance=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+   check();
    if(!valid(ticket))return "stale";
    if(assurance.error)return temporaryFailure(assurance.error)?"unavailable":"account";
    const state=classifyAssurance(assurance.data);
    if(state!=="verified")return state==="challenge"?"account":"unavailable";
    const final=await supabase.auth.getUser();
+   check();
    if(!valid(ticket))return "stale";
    if(final.error)return temporaryFailure(final.error)?"unavailable":"account";
    if(verifiedOwner(final.data?.user)!==owner)return "account";
@@ -104,7 +109,7 @@ async function verify(ticket){
   if(!valid(ticket))return;
   if(result==="account"){goToAccount();return;}
   if(result!=="verified"){showUnavailable();return;}
-  if(consumeVerifiedDestination()){redirecting=true;generation++;return;}
+  if(initialNavigation){initialNavigation=false;if(consumeVerifiedDestination()){redirecting=true;generation++;return;}}
   admitted=true;root.classList.remove("veyrost-auth-pending");
  }catch{if(valid(ticket))showUnavailable();}
  finally{if(ticket===generation)checking=false;}

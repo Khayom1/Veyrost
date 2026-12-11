@@ -3,26 +3,27 @@ import assert from "node:assert/strict";
 import {createPrivatePageGuard} from "../assets/veyrost-auth-guard.mjs";
 const pending="veyrost-auth-pending";
 const confirmed=id=>({id,email_confirmed_at:"2026-12-01"});
-function fixture({owners=["A","A"],assurance={currentLevel:"aal1",nextLevel:"aal1"},duringAssurance,failImport=false}={}){
+function fixture({owners=["A","A"],assurance={currentLevel:"aal1",nextLevel:"aal1"},duringAssurance,failImport=false,verificationDeadlineMs=12000,loadBarrier,path="/dashboard"}={}){
  const classes=new Set(),handlers=new Map(),redirects=[],stored=new Map();
  let reads=0,reloads=0,notify=()=>{},replacement=null,currentAssurance=assurance;
  const document={documentElement:{lang:"en",classList:{add:s=>classes.add(s),remove:s=>classes.delete(s)}},
  body:{replaceChildren:value=>{replacement=value;}},
  createElement:tag=>({tag,style:{},append(){},addEventListener(){}})};
- const location={origin:"https://veyrost.com",pathname:"/dashboard",search:"",hash:"",
+ const location={origin:"https://veyrost.com",pathname:path,search:"",hash:"",
  replace:path=>redirects.push(path),reload:()=>{reloads++;}};
  const window={addEventListener:(event,handler)=>handlers.set(event,handler)};
  const localStorage={getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)};
  const loadClient=async()=>{
   if(failImport)throw Error("offline fixture");
+  if(loadBarrier)await loadBarrier;
   return {supabase:{auth:{
    getUser:async()=>({data:{user:owners[Math.min(reads++,owners.length-1)]?confirmed(owners[Math.min(reads-1,owners.length-1)]):null}}),
    onAuthStateChange:fn=>{notify=fn;},
-   mfa:{getAuthenticatorAssuranceLevel:async()=>{duringAssurance?.(notify);return {data:currentAssurance};}}
+   mfa:{getAuthenticatorAssuranceLevel:async()=>{await duringAssurance?.(notify);return {data:currentAssurance};}}
   }}};
  };
  return {classes,redirects,stored,handlers,get reloads(){return reloads;},get reads(){return reads;},get replacement(){return replacement;},
- run:()=>createPrivatePageGuard({document,location,window,localStorage,loadClient}),
+ run:()=>createPrivatePageGuard({document,location,window,localStorage,loadClient,verificationDeadlineMs}),
  event:(...args)=>notify(...args),setAssurance:value=>{currentAssurance=value;}};
 }
 test("guard opens only after verified owner and assurance agree twice",async()=>{
@@ -85,4 +86,27 @@ test("refresh with an unconfirmed or replaced account redirects before showing c
   const f=fixture();await f.run();f.event("TOKEN_REFRESHED",{user});
   assert.equal(f.classes.has(pending),true);assert.deepEqual(f.redirects,["/account"]);
  }
+});
+
+test("stalled SDK import times out and late completion cannot reveal private content",async()=>{
+ let release;const loadBarrier=new Promise(resolve=>{release=resolve;});
+ const f=fixture({verificationDeadlineMs:15,loadBarrier});await f.run();
+ assert.equal(f.replacement.tag,"main");assert.equal(f.reads,0);release();
+ await new Promise(resolve=>setTimeout(resolve,5));assert.equal(f.reads,0);
+ assert.deepEqual(f.redirects,[]);
+});
+test("stalled assurance times out and late success cannot finish the verification",async()=>{
+ let release;const waiting=new Promise(resolve=>{release=resolve;});
+ const f=fixture({verificationDeadlineMs:15,duringAssurance:()=>waiting});await f.run();
+ assert.equal(f.replacement.tag,"main");assert.equal(f.reads,1);release();
+ await new Promise(resolve=>setTimeout(resolve,5));assert.equal(f.reads,1);
+ assert.deepEqual(f.redirects,[]);
+});
+test("revalidation does not consume a pending destination belonging to a later navigation",async()=>{
+ const f=fixture({path:"/orders"});await f.run();
+ f.stored.set("veyrost-auth-next",JSON.stringify({path:"/dashboard",createdAt:Date.now()}));
+ f.event("TOKEN_REFRESHED",{user:confirmed("A")});
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert.equal(f.classes.has(pending),false);assert.deepEqual(f.redirects,[]);
+ assert.ok(f.stored.has("veyrost-auth-next"));
 });
