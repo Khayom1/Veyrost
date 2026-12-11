@@ -26,57 +26,71 @@ function acceptedMediaType(file, header) {
   return false;
 }
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
-async function boundedBody(response) {
-  if (!response.body) throw Error("missing response body");
-  const reader = response.body.getReader();
-  let length=0;const chunks=[];
-  try {
-    for (;;) {
-      const {done,value}=await reader.read();
-      if(done)break;
+function discard(body){
+  try{void body?.cancel().catch(()=>{});}catch{/* cleanup is best effort */}
+}
+async function boundedBody(response,signal,expires){
+  if(!response.body)throw Error("missing response body");
+  const reader=response.body.getReader();
+  let length=0,done=false;const chunks=[];
+  const active=()=>!signal.aborted&&performance.now()<expires;
+  const cancel=()=>{try{void reader.cancel().catch(()=>{});}catch{/* best effort */}};
+  signal.addEventListener("abort",cancel,{once:true});
+  try{
+    for(;;){
+      if(!active())throw Error("sample deadline");
+      const result=await reader.read();
+      if(!active())throw Error("sample deadline");
+      if(result.done){done=true;break;}
+      const value=result.value;
+      if(!(value instanceof Uint8Array))throw Error("invalid sample bytes");
       length+=value.byteLength;
       if(length>MAX_BYTES)throw Error("response exceeds byte limit");
       chunks.push(Buffer.from(value));
     }
-    return Buffer.concat(chunks);
-  } finally { await reader.cancel().catch(()=>{});reader.releaseLock(); }
+    return Buffer.concat(chunks,length);
+  }finally{
+    signal.removeEventListener("abort",cancel);
+    if(!done)cancel();
+    try{reader.releaseLock();}catch{/* cancellation may already release the reader */}
+  }
 }
-export async function verifyPublicSamples({artifactDir,fetcher=fetch}) {
+async function inspectSample(path,file,expectedSha256,fetcher,timeoutMs){
+  const item={path,expectedSha256,state:"UNVERIFIED"};
+  const controller=new AbortController(),expires=performance.now()+timeoutMs;
+  let timer;
+  const active=()=>!controller.signal.aborted&&performance.now()<expires;
+  const expired=new Promise((_,reject)=>{
+    timer=setTimeout(()=>{controller.abort();reject(Error("sample deadline"));},timeoutMs);
+  });
+  const work=(async()=>{
+    const response=await fetcher(PRIMARY_ORIGIN+path,{
+      redirect:"manual",credentials:"omit",cache:"no-store",
+      headers:{accept:"*/*"},signal:controller.signal
+    });
+    if(!active()){discard(response.body);throw Error("sample deadline");}
+    const result={...item,httpStatus:response.status};
+    const mismatch=state=>{discard(response.body);return {...result,state};};
+    if(response.status!==200)return mismatch("HTTP_MISMATCH");
+    if(response.redirected||(response.url&&response.url!==PRIMARY_ORIGIN+path))return mismatch("ORIGIN_OR_ROUTE_MISMATCH");
+    if(/(?:^|[\s,:])(?:noindex|none)(?:$|[\s,])/i.test(response.headers.get("x-robots-tag")||""))return mismatch("INDEXABILITY_MISMATCH");
+    if(!acceptedMediaType(file,response.headers.get("content-type")))return mismatch("MEDIA_TYPE_MISMATCH");
+    if(response.headers.get("x-content-type-options")?.trim().toLowerCase()!=="nosniff")return mismatch("SECURITY_HEADER_MISMATCH");
+    const bytes=await boundedBody(response,controller.signal,expires);
+    const actualSha256=sha256(bytes);
+    if(!active())throw Error("sample deadline");
+    return {...result,actualSha256,state:actualSha256===expectedSha256?"MATCH":"CONTENT_MISMATCH"};
+  })();
+  try{return await Promise.race([work,expired]);}
+  catch{return item;}
+  finally{clearTimeout(timer);controller.abort();}
+}
+export async function verifyPublicSamples({artifactDir,fetcher=fetch,timeoutMs=12000}) {
+  if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>12000)throw Error("Invalid sample deadline");
   const results=[];
-  for (const [path,file] of sentinelFiles) {
+  for(const [path,file] of sentinelFiles){
     const expected=await readFile(join(artifactDir,file));
-    const item={path,expectedSha256:sha256(expected),state:"UNVERIFIED"};
-    try {
-      const response=await fetcher(PRIMARY_ORIGIN+path,{
-        redirect:"manual",credentials:"omit",cache:"no-store",
-        headers:{accept:"*/*"},signal:AbortSignal.timeout(12000)
-      });
-      item.httpStatus=response.status;
-      if(response.status!==200) {
-        item.state="HTTP_MISMATCH";
-        await response.body?.cancel();
-      } else if(response.redirected || (response.url && response.url!==PRIMARY_ORIGIN+path)) {
-        item.state="ORIGIN_OR_ROUTE_MISMATCH";
-        await response.body?.cancel();
-      } else if(response.headers.get("x-robots-tag")?.toLowerCase().includes("noindex")) {
-        item.state="INDEXABILITY_MISMATCH";
-        await response.body?.cancel();
-      } else if(!acceptedMediaType(file,response.headers.get("content-type"))) {
-        item.state="MEDIA_TYPE_MISMATCH";
-        await response.body?.cancel();
-      } else if(response.headers.get("x-content-type-options")?.trim().toLowerCase()!=="nosniff") {
-        item.state="SECURITY_HEADER_MISMATCH";
-        await response.body?.cancel();
-      } else {
-        const bytes=await boundedBody(response);
-        item.actualSha256=sha256(bytes);
-        item.state=item.actualSha256===item.expectedSha256?"MATCH":"CONTENT_MISMATCH";
-      }
-    } catch {
-      // Do not echo provider errors, response content or possible sensitive request metadata.
-      item.state="UNVERIFIED";
-    }
-    results.push(item);
+    results.push(await inspectSample(path,file,sha256(expected),fetcher,timeoutMs));
   }
   return {scope:"public-sample-only",checked:results.length,matched:results.filter(x=>x.state==="MATCH").length,results,
     status:results.every(x=>x.state==="MATCH")?"SAMPLES_MATCH":"NOT_VERIFIED"};

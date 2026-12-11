@@ -80,3 +80,30 @@ test("matching bytes cannot hide unsafe or unusable HTTP response metadata",asyn
  const states=Object.fromEntries(result.results.map(r=>[r.path,r.state]));
  assert.deepEqual([states["/"],states["/services"],states["/help"],states["/help-tg"],states["/sitemap.xml"],states["/assets/platform-ui.mjs"],states["/assets/help-center.mjs"]],["MEDIA_TYPE_MISMATCH","SECURITY_HEADER_MISMATCH","SECURITY_HEADER_MISMATCH","ORIGIN_OR_ROUTE_MISMATCH","MEDIA_TYPE_MISMATCH","MEDIA_TYPE_MISMATCH","MATCH"]);
 }));
+
+test("provider handshake and body deadlines cannot block the remaining public sample checks",async()=>fixture(async artifactDir=>{
+ let cancelled=false;let signal;
+ const report=await verifyPublicSamples({artifactDir,timeoutMs:30,fetcher:async(url,options)=>{
+  const path=new URL(url).pathname;
+  if(path==="/"){signal=options.signal;return new Promise(()=>{});}
+  if(path==="/services")return sample(path,new ReadableStream({cancel(){cancelled=true;return new Promise(()=>{});}}));
+  return sample(path);
+ }});
+ assert.equal(report.status,"NOT_VERIFIED");
+ assert.equal(report.matched,10);
+ assert.equal(signal.aborted,true);
+ assert.equal(cancelled,true);
+ assert.deepEqual(report.results.slice(0,2).map(x=>x.state),["UNVERIFIED","UNVERIFIED"]);
+}));
+test("rejected response cleanup never blocks verification and none is treated as noindex",async()=>fixture(async artifactDir=>{
+ let cancelled=false;
+ const result=await verifyPublicSamples({artifactDir,timeoutMs:100,fetcher:async url=>{
+  const path=new URL(url).pathname;
+  if(path==="/")return sample(path,new ReadableStream({cancel(){cancelled=true;return new Promise(()=>{});}}),{"content-type":"text/plain"});
+  if(path==="/services")return sample(path,undefined,{"x-robots-tag":"googlebot: none"});
+  return sample(path);
+ }});
+ assert.equal(result.matched,10);
+ assert.equal(cancelled,true);
+ assert.deepEqual(result.results.slice(0,2).map(x=>x.state),["MEDIA_TYPE_MISMATCH","INDEXABILITY_MISMATCH"]);
+}));
