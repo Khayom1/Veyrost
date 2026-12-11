@@ -1,3 +1,4 @@
+import { readProtectedHtml } from "./portal-protected-body.mjs";
 import { routes, storagePaths } from "./portal-routes.mjs";
 import { allowedPortalAsset } from "./portal-assets.mjs";
 import { protectedDocument, documentPolicy, sensitivePermissions, localBriefDocument, localBriefPolicy, localHelpDocument, localHelpPolicy, localStatusDocument, localStatusPolicy, localPrivacyDocument, localPrivacyPolicy } from "./portal-security.mjs";
@@ -91,7 +92,7 @@ export default {
       result.set("Permissions-Policy", sensitivePermissions);
       if (request.method === "GET") {
         let html,policy;
-        try{html=await asset.text();policy=await documentPolicy(html,path);}catch{return unavailable(request,headers);}
+        try{html=await readProtectedHtml(asset,request.signal);policy=await documentPolicy(html,path);}catch{return unavailable(request,headers);}
         result.set("Content-Security-Policy",policy);
         for (const name of ["content-length","content-encoding","etag","last-modified"]) result.delete(name);
         body = html;
