@@ -70,9 +70,18 @@ function render(){
   const count=results.children.length;status.textContent=count?copy().count(count)+hint(match.mode):l()[3];
   if(activePath){const next=[...results.children].find(a=>a.dataset.vpResult===activePath);(next||q).focus({preventScroll:true})}
 }
-let opener;function open(settings=false){if(!supportsModal||dialog.open||document.querySelector("dialog[open]"))return;opener=document.activeElement;displayStatus.textContent="";displayDisclosure.open=settings===true;localize();render();dialog.showModal();button.setAttribute("aria-expanded","true");(settings===true?theme:q).focus()}
+let opener;function open(settings=false){if(!supportsModal||dialog.open||document.querySelector("dialog[open]"))return;opener=document.activeElement;dialogControls.reset();dialogControls.collapse();displayStatus.textContent="";displayDisclosure.open=settings===true;localize();render();dialog.showModal();button.setAttribute("aria-expanded","true");(settings===true?theme:q).focus()}
 window.addEventListener("pagehide",()=>{dialogControls.reset();dialogControls.collapse();results.replaceChildren();status.textContent="";if(dialog.open)dialog.close()});
-button.addEventListener("click",()=>open());if(displayEntry&&supportsModal){displayEntry.hidden=false;displayEntry.addEventListener("click",()=>open(true))}close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>{dialogControls.reset();dialogControls.collapse();displayDisclosure.open=false;results.replaceChildren();status.textContent="";button.setAttribute("aria-expanded","false");if(opener?.isConnected)opener.focus();else button.focus()});q.addEventListener("input",e=>{if(!e.isComposing)render()});q.addEventListener("compositionend",render);q.addEventListener("keydown",e=>{
+button.addEventListener("click",()=>open());if(displayEntry&&supportsModal){displayEntry.hidden=false;displayEntry.addEventListener("click",()=>open(true))}close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>{
+  // A close event can arrive after a new modal has opened or after the user
+  // has already focused another control. Do not reset or steal that focus.
+  if(dialog.open)return;
+  const active=document.activeElement;
+  const needsFocus=!active||active===document.body||active===document.documentElement||dialog.contains(active);
+  dialogControls.reset();dialogControls.collapse();displayDisclosure.open=false;results.replaceChildren();status.textContent="";button.setAttribute("aria-expanded","false");
+  if(needsFocus)(opener?.isConnected?opener:button).focus({preventScroll:true});
+  opener=null;
+});q.addEventListener("input",e=>{if(!e.isComposing)render()});q.addEventListener("compositionend",render);q.addEventListener("keydown",e=>{
   if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
   const links=[...results.querySelectorAll("a")];
   if(!links.length)return;

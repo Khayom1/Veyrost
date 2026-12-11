@@ -305,9 +305,20 @@ try {
     await dialog.waitFor({state:"visible"});
     assert.equal(await dialogSearch.inputValue(),"","Closed dialog must not retain the previous query");
     assert.equal(await displayTheme.isVisible(),false);
-    await dialogSearch.press("Escape");
+    // Close queues a native close event; focus may already belong to the home
+    // input when that event arrives. Exercise the actual browser race directly.
+    await page.evaluate(async()=>{
+      const modal=document.querySelector("#vp-dialog"),home=document.querySelector("#vp-home-query");
+      const closed=new Promise(resolve=>modal.addEventListener("close",resolve,{once:true}));
+      modal.close();
+      home.focus();
+      await closed;
+    });
     await dialog.waitFor({state:"hidden"});
+    assert.equal(await homeSearch.evaluate(el=>el===document.activeElement),true,"Delayed dialog close must not steal the new search focus");
+    assert.equal(await trigger.getAttribute("aria-expanded"),"false");
     await homeSearch.fill(query);
+    assert.equal(await homeResults.locator("a").first().getAttribute("href"),origin+services);
     await homeSearch.press("Enter");
     await page.waitForURL(origin+services);
     await open("/");
