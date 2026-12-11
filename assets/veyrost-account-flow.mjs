@@ -86,7 +86,8 @@ export function getPendingDestination(rawValue, now = Date.now(), origin = "http
 }
 
 export function isConfirmedUser(user) {
-  return Boolean(user && (user.email_confirmed_at || user.confirmed_at));
+  if(!user||typeof user!=="object"||Array.isArray(user)||user.is_anonymous===true)return false;
+  return [user.email_confirmed_at,user.confirmed_at].some(value=>typeof value==="string"&&value.trim().length>0);
 }
 
 export function authErrorKey(error) {
