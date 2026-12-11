@@ -13,7 +13,7 @@ function fixture({times=[now,now,now],row={commit_id:head,content_sha256:'a'.rep
   calls.push(sql);
   if(sql.includes('pg_catalog.pg_roles'))return {rows:[role]};
   if(sql.includes('create_repository(')){if(error)throw Object.assign(Error('private'),{code:error});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
-  if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[row]};
+  if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[{hash_valid:true,...row}]};
   return {rows:[]};
  },release:e=>released.push(e)};
  const store=createCloudRepositoryStore({pool:{connect:async()=>c},login,clock:()=>times[Math.min(i++,times.length-1)],verifyLiveSession:async()=>true});
