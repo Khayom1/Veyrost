@@ -59,7 +59,7 @@ export async function buildPortalRelease({ root, destination, commit }) {
     throw new Error("Use a new output directory outside the repository");
   }
   if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error("Use an exact Git commit SHA");
-  const git = (...args) => execFileSync("git", args, { cwd: src, maxBuffer: MAX_BYTES });
+  const git = (...args) => execFileSync("git", args, { cwd: src, maxBuffer: MAX_BYTES, env:{...process.env,GIT_NO_REPLACE_OBJECTS:"1"} });
   git("cat-file", "-e", commit + "^{commit}");
   const released = new Map();
   let bytes = 0;

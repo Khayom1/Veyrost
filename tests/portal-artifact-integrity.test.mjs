@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,mkdir,writeFile,readFile,symlink,rm} from "node:fs/promises";
+import {mkdtemp,mkdir,writeFile,readFile,symlink,link,rm} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {createHash} from "node:crypto";
@@ -32,4 +32,21 @@ test("local restore detects corruption, restores exact bytes and preserves sourc
  assert.equal(result.corruptionDetected,true);assert.equal(result.restored,true);assert.equal(result.artifactSha256,evidence.artifactSha256);
  assert.equal(result.productionRollback,"NOT_EXECUTED");assert.equal(result.databaseRestore,"NOT_EXECUTED");
  assert.equal(await readFile(join(root,"index.html"),"utf8"),"home");
+});
+
+test("artifact rejects shared hard links even when bytes and manifest agree",async t=>{
+ const root=await fixture(t),evidence=await inspectArtifact(root,paths);
+ const target=join(root,"assets/example.css"),outside=join(root,"outside-fixture");
+ await link(target,outside);
+ await assert.rejects(inspectArtifact(root,paths),/Unexpected artifact file/);
+ // Put the second link outside the artifact inventory.
+ const external=await mkdtemp(join(tmpdir(),"portal-link-fixture-"));
+ t.after(()=>rm(external,{recursive:true,force:true}));
+ await link(target,join(external,"alias"));await rm(outside);
+ await assert.rejects(verifyArtifact(root,evidence,paths),/single-link/);
+});
+test("Portal and Studio artifact builders both disable Git replacement objects",async()=>{
+ const [portal,studio]=await Promise.all([readFile(new URL("../scripts/portal-release.mjs",import.meta.url),"utf8"),readFile(new URL("../scripts/studio-release.mjs",import.meta.url),"utf8")]);
+ assert.match(portal,/GIT_NO_REPLACE_OBJECTS:"1"/);
+ assert.match(studio,/GIT_NO_REPLACE_OBJECTS:'1'/);
 });

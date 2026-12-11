@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {cp,lstat,mkdtemp,readFile,readdir,rm,writeFile} from "node:fs/promises";
+import {cp,lstat,mkdtemp,readFile,readdir,rm,writeFile,open} from "node:fs/promises";
+import {constants} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,relative,resolve,sep} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -8,6 +9,22 @@ import {portalAssets} from "../hosting/portal-assets.mjs";
 
 const MAX_BYTES=24*1024*1024;
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
+// Bind the bytes to the checked regular file and reject shared links.
+async function readArtifactFile(target,max){
+ const before=await lstat(target);
+ if(!before.isFile()||before.nlink!==1)throw Error("Invalid artifact entry: not a regular single-link file");
+ if(before.size>max)throw Error("Artifact exceeds byte limit");
+ const fd=await open(target,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));
+ try{
+  const current=await fd.stat();
+  if(!current.isFile()||current.nlink!==1||current.dev!==before.dev||current.ino!==before.ino||current.size!==before.size)throw Error("Artifact entry changed while opening");
+  const content=Buffer.alloc(current.size+1);let length=0;
+  while(length<content.length){const {bytesRead}=await fd.read(content,length,content.length-length,null);if(!bytesRead)break;length+=bytesRead;}
+  const after=await fd.stat();
+  if(length!==before.size||after.size!==before.size||after.mtimeMs!==current.mtimeMs||after.ctimeMs!==current.ctimeMs||after.nlink!==1)throw Error("Artifact changed while reading");
+  return content.subarray(0,length);
+ }finally{await fd.close();}
+}
 export async function inspectArtifact(root,paths=portalAssets){
  const absolute=resolve(root),rootStat=await lstat(absolute);
  if(!rootStat.isDirectory()||rootStat.isSymbolicLink())throw Error("Artifact root must be a real directory");
@@ -30,11 +47,8 @@ export async function inspectArtifact(root,paths=portalAssets){
  const manifest=[];let bytes=0;
  for(const path of paths){
   if(!actual.has(path))throw Error("Missing artifact file: "+path);
-  const target=join(absolute,path),stat=await lstat(target);
-  if(!stat.isFile()||stat.isSymbolicLink())throw Error("Invalid artifact entry: "+path);
-  if(stat.size>MAX_BYTES||bytes+stat.size>MAX_BYTES)throw Error("Artifact exceeds byte limit");
-  const content=await readFile(target);bytes+=content.length;
-  if(content.length!==stat.size||bytes>MAX_BYTES)throw Error("Artifact size changed while reading");
+  const target=join(absolute,path);
+  const content=await readArtifactFile(target,MAX_BYTES-bytes);bytes+=content.length;
   manifest.push({path,bytes:content.length,sha256:hash(content)});
  }
  return {files:manifest.length,bytes,artifactSha256:hash(JSON.stringify(manifest))};
