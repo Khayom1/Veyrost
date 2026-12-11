@@ -6,9 +6,8 @@ const routes=ROUTES[group];
 if(routes){
  const current=normalize(root.dataset.pageLocale||root.lang);
  let saved="";try{saved=localStorage.getItem("veyrost-language")||"";}catch{}
- const selected=saved?normalize(saved):current;
- if(!saved){try{localStorage.setItem("veyrost-language",selected);}catch{}}
- if(saved&&selected!==current)location.replace(routes[selected]);
+ // The requested locale is a stable public document, not a preference redirect.
+ if(!saved){try{localStorage.setItem("veyrost-language",current);}catch{}}
  document.addEventListener("click",event=>{
   const link=event.target?.closest?.(".language-menu a[hreflang]");
   if(!link)return;

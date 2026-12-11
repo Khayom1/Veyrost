@@ -18,6 +18,7 @@ on:
       - 'assets/veyrost-backend.js'
       - 'tests/veyrost-backend-client.test.cjs'
       - 'generate.py'
+      - 'requirements-generator.lock'
       - 'tests/matter-engine.test.cjs'
       - 'tests/matter-lab-integration.test.cjs'
       - 'tests/protected-control.test.cjs'
@@ -46,9 +47,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - name: Check JavaScript syntax
@@ -69,7 +70,7 @@ jobs:
       - name: Run Matter and protected-control regression tests
         run: node --test tests/matter-engine.test.cjs tests/matter-lab-integration.test.cjs tests/protected-control.test.cjs tests/protected-control-source.test.cjs tests/spatial-depth-physics.test.mjs tests/spatial-math.test.cjs tests/spatial-route.test.cjs tests/spatial-world-source.test.cjs
       - name: Set up Deno
-        uses: denoland/setup-deno@v2.0.5
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.x
       - name: Verify Supabase production release contract
@@ -77,12 +78,18 @@ jobs:
       - name: Type-check deployed Supabase Edge Function entrypoints
         run: deno check supabase/functions/veyrost-auth/index.ts supabase/functions/veyrost-proxy/index.ts
       - name: Test Supabase Edge Functions
-        run: deno test supabase/functions/_shared/request-body_test.ts supabase/functions/_shared/rate-limit_test.ts supabase/functions/veyrost-proxy/index_test.ts supabase/functions/veyrost-auth/index_test.ts
+        run: deno test supabase/functions/_shared/request-body_test.ts supabase/functions/_shared/rate-limit_test.ts supabase/functions/_shared/pwned-passwords_test.ts supabase/functions/veyrost-proxy/index_test.ts supabase/functions/veyrost-auth/index_test.ts
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
-      - name: Install generator test dependency
-        run: python -m pip install requests
+      - name: Install verified generator dependencies into an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/veyrost-generator-venv"
+          source "$RUNNER_TEMP/veyrost-generator-venv/bin/activate"
+          python -m pip install --disable-pip-version-check --no-cache-dir --require-hashes --only-binary=:all: -r requirements-generator.lock
+          python -m pip check
       - name: Run generator safety tests
-        run: python -m unittest discover -s tests -p "test_*.py"
+        run: |
+          source "$RUNNER_TEMP/veyrost-generator-venv/bin/activate"
+          python -m unittest discover -s tests -p "test_*.py"

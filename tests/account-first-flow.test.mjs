@@ -26,8 +26,9 @@ test("indexable pages render for guests and private application routes require a
 test("all localized article routes share one persistent language preference",()=>{
  const source=read("assets/article-language.mjs");
  assert.match(source,/ARTICLE_LANGUAGE_STORAGE_KEY="veyrost-language"/);
- assert.match(source,/group&&saved&&selected!==current/);
- assert.match(source,/windowRef\.location\.replace\(target\)/);
+ assert.match(source,/selected=current/);
+ assert.doesNotMatch(source,/location\.replace/,"an explicit language URL must not be redirected by stored preference");
+ assert.match(source,/if\(!saved\)persist\(current\)/,"only initialize a missing preference");
  assert.match(source,/link\.addEventListener\?\.\("click",\(\)=>persist\(locale\)\)/);
  assert.doesNotMatch(source,/persist\(current\);\s*const links/,"a route must not overwrite an existing user language preference");
 });

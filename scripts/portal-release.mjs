@@ -8,6 +8,7 @@ import { routes } from "../hosting/portal-routes.mjs";
 import { portalAssets } from "../hosting/portal-assets.mjs";
 import { auditSeo } from "./seo-integrity.mjs";
 import { auditSite } from "./site-integrity.mjs";
+import { auditArtifactBudget } from "./portal-resource-budget.mjs";
 
 export const PRIMARY_ORIGIN = "https://veyrost.com";
 const LEGACY_ORIGIN = "https://veyrost.is-a.dev";
@@ -58,7 +59,7 @@ export async function buildPortalRelease({ root, destination, commit }) {
     throw new Error("Use a new output directory outside the repository");
   }
   if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error("Use an exact Git commit SHA");
-  const git = (...args) => execFileSync("git", args, { cwd: src, maxBuffer: MAX_BYTES });
+  const git = (...args) => execFileSync("git", args, { cwd: src, maxBuffer: MAX_BYTES, env:{...process.env,GIT_NO_REPLACE_OBJECTS:"1"} });
   git("cat-file", "-e", commit + "^{commit}");
   const released = new Map();
   let bytes = 0;
@@ -70,6 +71,8 @@ export async function buildPortalRelease({ root, destination, commit }) {
     if (bytes > MAX_BYTES) throw new Error("Static portal release exceeds the byte limit");
     released.set(path, data);
   }
+  const budgetFindings=auditArtifactBudget({bytes,files:released.size});
+  if(budgetFindings.length)throw new Error("Portal resource budget exceeded: "+JSON.stringify(budgetFindings));
   await mkdir(out);
   for (const [path, data] of released) {
     const target = join(out, path);

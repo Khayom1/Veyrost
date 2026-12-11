@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../studio/ide-worker.mjs';
+const js=await(await worker.fetch(new Request('https://studio.veyrost.com/studio.js'),{})).text();
+const scan=new Function(js.slice(js.indexOf('function collectFileDiagnostics('),js.indexOf('function invalidateFileDiagnostics('))+';return collectFileDiagnostics')();
+const codes=(p,s)=>scan(p,s).findings.map(x=>x.code);
+test('strict JSON validation redacts parser content',()=>{assert.deepEqual(codes('package.json','{"ok":true}\n'),[]);const out=scan('package.json','{"private-fixture": }');assert.ok(out.findings.some(x=>x.code==='diagnosticsJSON'));assert.equal(JSON.stringify(out).includes('private-fixture'),false)});
+test('conflict markers, NUL, trailing whitespace, mixed line endings and missing final newline',()=>{const out=scan('a.js','<<<<<<< source\r\nx \n=======\nhello\0\n>>>>>>> target');assert.ok(out.findings.some(x=>x.code==='diagnosticsConflict'&&x.line===1));for(const code of ['diagnosticsTrailing','diagnosticsMixed','diagnosticsNul','diagnosticsFinal'])assert.ok(out.findings.some(x=>x.code===code))});
+test('Markdown hard line breaks are not flagged and empty files are valid',()=>{assert.deepEqual(codes('README.md','hello  \n'),[]);assert.deepEqual(codes('empty.txt',''),[])});
+test('bounded scan reports limitation instead of false clean',()=>{assert.equal(scan('a.js','x '.repeat(600000)).limited,true);const out=scan('a.js','a \n'.repeat(200));assert.equal(out.findings.length,100);assert.equal(out.limited,true);assert.equal(scan('a.js','\n'.repeat(20001)).limited,true)});
+test('diagnostics render text only and invalidate stale workspace context',()=>{const ui=js.slice(js.indexOf('function renderFileDiagnostics('),js.indexOf('function invalidateFileOutline('));for(const s of ['button.textContent','epoch!==authEpoch','generation!==deviceGeneration','version!==editVersion','current()!==f','jumpToEditorLine(item.line)'])assert.ok(ui.includes(s),s);assert.ok(!ui.includes('innerHTML'));assert.ok(!ui.includes('fetch('))});

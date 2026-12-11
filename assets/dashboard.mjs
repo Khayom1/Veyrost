@@ -1,5 +1,6 @@
 import {supabase} from "./veyrost-auth-client.mjs";
 import {fetchCustomerDashboard,readSeen,markSeen,countUnread} from "./dashboard-core.mjs";
+import {orderHref} from "./order-navigation.mjs";
 const $=id=>document.getElementById(id);
 const view=Object.fromEntries(["heading","orders-title","events-title","refresh","read","private-content","orders","events","unread","status","dashboard-home","dashboard-account","dashboard-orders","dashboard-limit","dashboard-read-note","dashboard-open-orders"].map(id=>[id,$(id)]));
 const copy={
@@ -24,7 +25,11 @@ function clearPrivate(){
 }
 function list(id,items,empty){
   view[id].replaceChildren();
-  for(const text of items.length?items:[empty]){const li=document.createElement("li");li.textContent=text;view[id].append(li);}
+  for(const item of items.length?items:[{text:empty}]){
+    const li=document.createElement("li");li.textContent=item.text;
+    if(item.id){const a=document.createElement("a");a.href=orderHref(item.id);a.textContent=t.open;li.append(document.createTextNode(" · "),a);}
+    view[id].append(li);
+  }
 }
 function unread(){
   let seen=new Set();try{seen=readSeen(localStorage,visibleOwner)}catch{}
@@ -40,8 +45,8 @@ async function load(){
     if(result.kind!=="ready"){view.status.textContent=t.auth;return;}
     visibleOwner=result.owner;events=result.events;
     const titles=new Map(result.orders.map(order=>[order.id,order.project_title]));
-    list("orders",result.orders.map(order=>[order.project_title,statusLabel(order.status)].filter(Boolean).join(" · ")),t.emptyOrders);
-    list("events",events.map(event=>[dateLabel(event.created_at),titles.get(event.order_id),typeLabel(event.event_type),event.status_to?statusLabel(event.status_to):""].filter(Boolean).join(" · ")),t.emptyEvents);
+    list("orders",result.orders.map(order=>({id:order.id,text:[order.project_title,statusLabel(order.status)].filter(Boolean).join(" · ")})),t.emptyOrders);
+    list("events",events.map(event=>({id:event.order_id,text:[dateLabel(event.created_at),titles.get(event.order_id),typeLabel(event.event_type),event.status_to?statusLabel(event.status_to):""].filter(Boolean).join(" · ")})),t.emptyEvents);
     unread();view.read.disabled=events.length===0;view.status.textContent=t.ready;
     view["private-content"].hidden=false;
   }catch{if(current())view.status.textContent=t.error;}
@@ -53,6 +58,7 @@ view.read.addEventListener("click",()=>{
   let saved=false;try{saved=markSeen(localStorage,visibleOwner,events)}catch{}
   if(saved){unread();view.status.textContent=t.saved;}else view.status.textContent=t.saveError;
 });
+window.addEventListener("storage",event=>{if(visibleOwner&&!view["private-content"].hidden&&event.key==="veyrost-dashboard-seen:v2:"+visibleOwner)unread();});
 supabase.auth.onAuthStateChange((event,session)=>{
   const next=session?.user?.id||null;
   if(observedOwner===next&&event!=="SIGNED_OUT"&&event!=="USER_UPDATED"&&event!=="MFA_CHALLENGE_VERIFIED")return;

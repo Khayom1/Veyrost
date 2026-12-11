@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync,readdirSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const site = read("../.github/workflows/site-validation.yml");
@@ -75,7 +75,7 @@ test("Supabase production deployment is manual, main-only, protected and least-p
   assert.ok(supabase.includes("environment:\n      name: production"));
   assert.ok(supabase.includes("secrets.SUPABASE_ACCESS_TOKEN"));
   assert.ok(!supabase.includes("secrets.GITHUB_TOKEN"));
-  assert.ok(supabase.includes("supabase/setup-cli@v3.2.0"));
+  assert.ok(supabase.includes("supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0"));
   assert.ok(supabase.includes("version: 3.5.0"));
   assert.ok(supabase.includes("persist-credentials: false"));
   assert.ok(supabase.includes('supabase functions deploy veyrost-auth --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes'));
@@ -102,13 +102,13 @@ test("deployment documentation separates provider secrets from the GitHub deploy
 
 test("all repository workflows use Node 24-compatible official action releases", () => {
   for (const [name, workflow] of Object.entries({ site, aura, matter, threeD, deployment, supabase })) {
-    assert.match(workflow, /actions\/checkout@v7/, name + " must use checkout v7");
-    assert.match(workflow, /actions\/setup-node@v7/, name + " must use setup-node v7");
+    assert.match(workflow, /actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7/, name + " must use checkout v7");
+    assert.match(workflow, /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7/, name + " must use setup-node v7");
     assert.doesNotMatch(workflow, /actions\/checkout@v4|actions\/setup-node@v4|actions\/setup-python@v5|denoland\/setup-deno@v2(?:\s|$)/, name + " contains a deprecated action major");
   }
-  assert.match(matter, /actions\/setup-python@v7/);
-  assert.match(threeD, /actions\/setup-python@v7/);
-  assert.match(matter, /denoland\/setup-deno@v2\.0\.5/);
+  assert.match(matter, /actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7/);
+  assert.match(threeD, /actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7/);
+  assert.match(matter, /denoland\/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2\.0\.5/);
 });
 
 test("all repository workflows use read-only permissions, bounded jobs and explicit concurrency", () => {
@@ -145,4 +145,26 @@ test("shared AI-agent coordination retains its registry and chronological handof
   }
   assert.ok((coordination.match(/^### /gm) || []).length >= 10, "chronological agent handoff history is missing");
   assert.notEqual(coordination.trim(), "PLACEHOLDER_FULL_CONTENT_TOO_LARGE_FOR_THIS_CALL_SEE_LOCAL");
+});
+
+test("every external GitHub Action is pinned to a full immutable commit",()=>{
+ for(const name of readdirSync(new URL("../.github/workflows/",import.meta.url)).filter(name=>/\.ya?ml$/.test(name)).map(name=>name.replace(/\.ya?ml$/,""))){
+  const workflow=read("../.github/workflows/"+name+".yml");
+  const uses=[...workflow.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)];
+  assert.ok(uses.length,name);
+  for(const [,action] of uses)assert.match(action,/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+@[a-f0-9]{40}$/,name+" "+action);
+ }
+});
+
+test("candidate PRs verify the packaged Worker closure without publishing artifacts or deploying",()=>{
+ const packageStart=site.indexOf("      - name: Package verified release evidence without deployment credentials");
+ const uploadStart=site.indexOf("      - name: Retain release evidence in private GitHub Actions");
+ assert.ok(packageStart>=0&&uploadStart>packageStart);
+ const packaging=site.slice(packageStart,uploadStart),upload=site.slice(uploadStart);
+ assert.doesNotMatch(packaging,/^\s+if:/m);
+ assert.match(packaging,/git show "\$GITHUB_SHA:\$path"/);
+ assert.match(packaging,/node "\$RELEASE_DIR\/worker\/portal-worker\.mjs"/);
+ assert.match(packaging,/sha256sum --check veyrost-release\.tar\.gz\.sha256/);
+ assert.match(upload,/github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request' && github\.event\.repository\.private == true/);
+ assert.doesNotMatch(packaging,/\bwrangler\b|secrets\./);
 });

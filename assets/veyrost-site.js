@@ -13,16 +13,21 @@ const toast = (message) => {
 const menu=$("#menu-toggle");
 const mobile=$("#mobile-nav");
 const headerActions=$(".header-actions");
+if(mobile)mobile.inert=!mobile.classList.contains("open");
 const closeMobileMenu=({restoreFocus=false}={})=>{
   const wasOpen=Boolean(mobile?.classList.contains("open"));
+  if(restoreFocus&&wasOpen)menu?.focus();
+  else if(wasOpen&&mobile?.contains(document.activeElement))menu?.focus();
+  if(mobile)mobile.inert=true;
   mobile?.classList.remove("open");
   mobile?.setAttribute("aria-hidden","true");
   menu?.setAttribute("aria-expanded","false");
   menu?.setAttribute("aria-label",navigationLabel(false));
-  if(restoreFocus&&wasOpen)menu?.focus();
+
 };
 menu?.addEventListener("click",()=>{
   const open=!mobile?.classList.contains("open");
+  if(mobile)mobile.inert=!open;
   mobile?.classList.toggle("open",open);
   mobile?.setAttribute("aria-hidden",String(!open));
   menu.setAttribute("aria-expanded",String(open));
@@ -41,11 +46,21 @@ import { applyMotionPreference } from "./motion-preferences.mjs?v=20261202-mobil
 
 applyMotionPreference(window);
 import { filterProjects, getSafeRepositoryUrl } from "./project-directory.mjs";
+import { getProjectProfilePath } from "./project-directory.mjs";
 import { normalizeComparisonIds, toggleComparisonId, resolveComparisonProjects, PROJECT_COMPARE_LIMIT } from "./project-compare.mjs?v=20261202-project-compare1";
 import { bindResponsiveLanguageSwitch } from "./responsive-language-switch.mjs?v=20261203-header-visible1";
+const LANGUAGE_KEY="veyrost-language";
+const supportedLanguage=value=>["en","ru","tj"].includes(value);
+let languageStorage=null;try{languageStorage=window.localStorage}catch{}
+function readLanguage(fallback="en"){
+  try{const value=languageStorage?.getItem(LANGUAGE_KEY);return supportedLanguage(value)?value:"en"}catch{return fallback}
+}
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
-if(!dictionaries[language])language="en";
+if(!supportedLanguage(language))language="en";
+// Fixed-language Research documents own their localized content and canonical URL.
+const fixedLocale=document.querySelector(".research-language-switch")?(document.documentElement.lang==="tg"?"tj":document.documentElement.lang):null;
+if(supportedLanguage(fixedLocale))language=fixedLocale;
 function navigationLabel(open){
   const key=open?"Close navigation":"Open navigation";
   const dictionary=dictionaries[language]||dictionaries.en;
@@ -180,20 +195,32 @@ document.addEventListener("click",event=>{
   const button=event.target?.closest?.("[data-lang]");
   if(!button)return;
   const next=String(button.dataset.lang||"en").toLowerCase();
-  if(!dictionaries[next])return;
+  if(!supportedLanguage(next)||supportedLanguage(fixedLocale))return;
   language=next; closeLanguageMenu();
   if(languageMenu?.contains(button))languageTrigger?.focus();
   try{localStorage.setItem("veyrost-language",language)}catch(_){}
   applyLanguage();
 },true);
 applyLanguage();
+// Storage events from a different tab update shared-language pages without writing back.
+function refreshStoredLanguage(){
+  if(!languageStorage||supportedLanguage(fixedLocale))return;
+  const next=readLanguage(language);
+  if(next!==language){language=next;applyLanguage()}
+}
+window.addEventListener("storage",event=>{
+  if(!languageStorage||event.storageArea!==languageStorage)return;
+  if(event.key===LANGUAGE_KEY||event.key===null)refreshStoredLanguage();
+});
+window.addEventListener("pageshow",event=>{if(event.persisted)refreshStoredLanguage()});
 // Keep the existing EN/RU/TJ control reachable on phones by placing the same
 // control inside the mobile menu; return it to the header at desktop widths.
 const languageSwitch=$(".header-actions .language-switch");
 if(languageSwitch&&headerActions&&mobile){
   bindResponsiveLanguageSwitch({switcher:languageSwitch,headerActions,mobileNav:mobile,windowRef:window});
 }
-const languageObserver=new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length))translateDocument()});
+// Local search and pins own their localized text; avoid a full-document walk on each keystroke.
+const languageObserver=new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length&&!record.target.closest?.(".vp-home-search,#vp-dialog,#vp-shortcuts,.vp-app-filter,.vp-apps")))translateDocument()});
 languageObserver.observe(document.body,{childList:true,subtree:true});
 
 // Project directory search/filter and a local, public-only comparison workspace.
@@ -240,7 +267,7 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
    const compareControl=repositoryUrl&&p.visibility!=="private"?`<button class="project-compare-toggle" type="button" data-project-compare="${escapeHTML(p.id)}" aria-pressed="${selected}">${escapeHTML(copy(selected?"removeCompare":"addCompare"))}</button>`:"";
    return `<article class="card project-card" data-veyrost-layout-item data-layout-id="project-${escapeHTML(p.id)}">
     <div class="card-foot"><span class="tag purple">${escapeHTML(p.group)}</span><span class="tag">${escapeHTML(p.status)}</span></div>
-    <h3>${escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
+    <h3>${getProjectProfilePath(p.id)?`<a href="${escapeHTML(getProjectProfilePath(p.id))}" data-project-profile="${escapeHTML(p.id)}">${escapeHTML(p.name)}</a>`:escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
     <div class="project-meta"><span class="tag">${escapeHTML(p.type)}</span>${p.updated?'<span class="tag">'+escapeHTML(p.updated)+'</span>':''}</div>
     ${compareControl?`<div class="project-card-actions">${compareControl}</div>`:""}
     <div class="card-foot"><span class="project-repo">PUBLIC REPOSITORY</span>${sourceLink}</div></article>`;
