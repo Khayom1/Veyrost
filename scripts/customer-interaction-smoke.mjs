@@ -245,6 +245,10 @@ try {
     await pin.selectOption("services");await page.locator("[data-pin-add]").click();await pin.selectOption("services");await page.locator("[data-pin-remove]").click();
     assert.equal(await pinList.locator("a").count(),0);
     await pin.selectOption("help");await page.locator("[data-pin-add]").click();
+    await pin.selectOption("studio");await page.locator("[data-pin-add]").click();
+    await page.locator("[data-pin-earlier]").click();assert.deepEqual(await pinList.locator("a").evaluateAll(links=>links.map(a=>a.dataset.pinId)),["studio","help"]);
+    assert.equal(await page.locator("[data-pin-earlier]").isDisabled(),true);
+    await page.locator("[data-pin-later]").click();assert.deepEqual(await pinList.locator("a").evaluateAll(links=>links.map(a=>a.dataset.pinId)),["help","studio"]);
     await page.locator("[data-pin-clear]").click();
     assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-platform:shortcuts")),null);
     console.log("PASS explicit localized pinned shortcuts, persistence and removal:",width,htmlLang);
@@ -345,6 +349,7 @@ try {
     await page.evaluate(()=>{location.hash="data-export"});
     await page.locator("#data-export").waitFor({state:"visible"});
     assert.equal(await helpSearch.inputValue(),"");
+    await helpSearch.fill("veyrost-pagehide-fixture");await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));assert.equal(await helpSearch.inputValue(),"");assert.equal(await page.locator("[data-guide]:visible").count(),14);
     assert.equal(await page.locator("#data-export a[href='/account']").count(),1);
     assert.equal(await page.locator("#data-deletion a[href='/contact']").count(),1);
     assert.equal(await page.locator("#studio-workspace a[href='https://studio.veyrost.com/']").count(),1);
@@ -398,6 +403,12 @@ try {
     assert.deepEqual(statusRequests.map(r=>r.path).sort(),["/",services,help,help.replace("/help","/brief"),"/projects"].sort());
     assert.deepEqual(await page.evaluate(()=>[JSON.stringify(localStorage),JSON.stringify(sessionStorage)]),statusStorage);
     assert.ok((await page.locator("#status-summary").textContent()).includes("5"));
+    assert.equal(await page.locator("#cancel-public").isDisabled(),true);
+    if(width===1440){
+      await page.route("**/*",async route=>{if(route.request().method()==="HEAD"){await new Promise(resolve=>setTimeout(resolve,300));try{await route.abort()}catch{}}else await route.fallback()});
+      await checkButton.click();await page.locator("#cancel-public").click();assert.equal(await page.locator("#public-checks").getAttribute("aria-busy"),"false");assert.equal(await page.locator("[data-state=unverified]").count(),5);assert.equal(await checkButton.isEnabled(),true);
+      await page.unroute("**/*");
+    }
     page.off("request",observeStatus);
     console.log("PASS opt-in public status reachability, fixed routes, no storage:",width,htmlLang);
     const briefPath = help.replace("/help", "/brief");

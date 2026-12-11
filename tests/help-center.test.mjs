@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {matchesHelp,mountHelp,rankHelp,searchHelp} from '../assets/help-center.mjs';
+import {prepareHelpSearch,matchesHelp,mountHelp,rankHelp,searchHelp} from '../assets/help-center.mjs';
 import {routes} from '../hosting/portal-routes.mjs';
 import {portalAssets} from '../hosting/portal-assets.mjs';
 
@@ -132,4 +132,19 @@ test('new account and Studio questions are discoverable in all three languages',
     const cards=[...html.matchAll(/<article id="([^"]+)"[^>]*data-keywords="([^"]*)"[^>]*>([\s\S]*?)<\/article>/g)].map(m=>({id:m[1],dataset:{keywords:m[2]},textContent:m[3].replace(/<[^>]+>/g,' '),querySelector:()=>({textContent:m[3].match(/<h3>(.*?)<\/h3>/s)[1]})}));
     for(const [q,id] of queries)assert.ok(rankHelp(cards,q).slice(0,3).some(c=>c.id===id),suffix+': '+q);
   }
+});
+
+test("prepared guide index preserves results and does not retain query state",()=>{
+ const cards=[{id:"recovery",textContent:"Reset password",dataset:{keywords:"password otp"}},{id:"order",textContent:"New order",dataset:{keywords:"order"}}];
+ const search=prepareHelpSearch(cards);for(const q of ["","passwrod","order","reset","unknown","?!","x".repeat(101)])assert.deepEqual(search(q),searchHelp(cards,q));
+ assert.deepEqual(search("").cards,cards);
+});
+test("help query is cleared on pagehide without changing location or stealing focus",()=>{
+ const element=()=>({value:"",dataset:{count:"Found",empty:"None"},events:{},addEventListener(k,fn){this.events[k]=fn},focus(){throw Error("unexpected focus")}});
+ const search=element(),clear=element(),status=element(),ui=element(),win=element();
+ const card={id:"recovery",textContent:"password",dataset:{keywords:"password"}};
+ const map={"#help-search":search,"#help-clear":clear,"#help-search-ui":ui,"#help-results":status};
+ mountHelp({defaultView:win,querySelector:s=>map[s],querySelectorAll:s=>s==="[data-guide]"?[card]:[]});
+ search.value="private fixture";search.events.input();assert.equal(card.hidden,true);
+ win.events.pagehide();assert.equal(search.value,"");assert.equal(card.hidden,false);assert.equal(status.textContent,"");
 });

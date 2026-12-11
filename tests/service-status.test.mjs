@@ -49,3 +49,11 @@ test("three status documents match the exact check allowlist, locale, SEO and di
   const help=await readFile(new URL("../help"+suffix+".html",import.meta.url),"utf8");assert.ok(help.includes('href="'+route+'"'));
  }
 });
+
+test("public status checks terminate even if a transport ignores abort, and pre-aborted checks make no requests",async()=>{
+ const controller=new AbortController();let calls=0;
+ const never=()=>{calls++;return new Promise(()=>{})};
+ const result=await checkPublicRoutes("en",never,{timeoutMs:5});assert.equal(calls,5);assert.ok(result.every(r=>r.state==="unverified"));
+ const pending=checkPublicRoutes("en",never,{signal:controller.signal});controller.abort();assert.ok((await pending).every(r=>r.state==="unverified"));assert.equal(calls,10);
+ assert.ok((await checkPublicRoutes("en",never,{signal:controller.signal})).every(r=>r.state==="unverified"));assert.equal(calls,10);
+});

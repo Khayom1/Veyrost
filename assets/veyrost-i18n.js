@@ -980,4 +980,6 @@ Object.assign(tj, {
   "Understand data handling and privacy choices.": "Коркарди маълумот ва интихоби махфият.",
   "Open workspace settings.": "Танзимоти муҳити корӣ."
 });
+Object.assign(ru, {"Move earlier":"Переместить выше","Move later":"Переместить ниже"});
+Object.assign(tj, {"Move earlier":"Ба аввал наздиктар","Move later":"Ба охир наздиктар"});
 export const dictionaries = { en, ru, tj };

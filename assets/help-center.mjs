@@ -49,6 +49,26 @@ const ALIASES = {
     "open source opensource free public request community noncommercial",
     "открытый исходный код опенсорс бесплатно публичная заявка сообщество",
     "кушода ройгон дархости оммавӣ манбаи кушода опенсорс ҷомеа"
+  ],
+  "data-export": [
+    "export account data download personal information copy json portability download my information",
+    "выгрузка экспорт скачать данные аккаунта копия персональные сведения переносимость",
+    "содирот боргирӣ маълумоти ҳисоб нусха маълумоти шахсӣ зеркашӣ"
+  ],
+  "data-deletion": [
+    "delete account close account erase account remove account request deletion erasure",
+    "удалить аккаунт закрыть аккаунт запрос удаление учётная запись стереть",
+    "ҳазфи ҳисоб нест кардани ҳисоб бастани ҳисоб дархост ҳазф"
+  ],
+  "account-security": [
+    "mfa 2fa authenticator two factor security sessions devices revoke sign out",
+    "двухфакторная аутентификация аутентификатор безопасность сессия сеанс устройства завершить",
+    "тасдиқи дуомила амният ҳисоб сессия дастгоҳ қатъи сессия"
+  ],
+  "studio-workspace": [
+    "studio code editor workspace repository import export zip json IDE source files",
+    "студия редактор кода рабочая среда репозиторий импорт экспорт исходники",
+    "студия муҳити корӣ муҳаррир код файлҳои манбаъ воридот содирот"
   ]
 };
 export function words(value){return String(value??'').normalize('NFKC').toLowerCase().replace(/[ёқғҳҷӯӣ]/g,c=>({'ё':'е','қ':'к','ғ':'г','ҳ':'х','ҷ':'ч','ӯ':'у','ӣ':'и'})[c]).replace(/[\u0300-\u036f]/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);}
@@ -76,16 +96,20 @@ export function matchesHelp(text,query){
   const tokens=words(text);
   return state.tokens.every(q=>tokens.some(t=>t===q||(q.length>=3&&t.includes(q))));
 }
-export function searchHelp(guides,query){
+function indexHelp(guides){
+ return guides.map((card,index)=>{
+  const title=card.querySelector?.("h3")?.textContent??"";
+  const keywords=card.dataset?.keywords??"";
+  const alias=(Object.hasOwn(ALIASES,card.id)?ALIASES[card.id]:[]).join(" ");
+  return {card,index,fields:[words(title),words(keywords+" "+alias),words(card.textContent)]};
+ });
+}
+export function prepareHelpSearch(guides){const cards=[...guides],entries=indexHelp(cards);return query=>searchHelp(cards,query,entries)}
+export function searchHelp(guides,query,prepared){
   const {input,tokens,valid}=queryState(query);
   if(!valid)return {cards:[],corrected:false};
   if(!tokens.length)return {cards:input.trim()?[]:[...guides],corrected:false};
-  const entries=guides.map((card,index)=>{
-    const title=card.querySelector?.('h3')?.textContent??'';
-    const keywords=card.dataset?.keywords??'';
-    const alias=(Object.hasOwn(ALIASES,card.id)?ALIASES[card.id]:[]).join(' ');
-    return {card,index,fields:[words(title),words(keywords+' '+alias),words(card.textContent)]};
-  });
+  const entries=prepared||indexHelp(guides);
   const rank=fuzzy=>entries.map(({card,index,fields})=>{
     let score=0, corrections=0;
     for(const q of tokens){
@@ -113,12 +137,14 @@ export function mountHelp(root=document){
   const search=root.querySelector('#help-search');if(!search)return;
   const guides=[...root.querySelectorAll('[data-guide]')],links=[...root.querySelectorAll('#help-topics a')];
   const status=root.querySelector('#help-results'),clear=root.querySelector('#help-clear'),empty=root.querySelector('#help-empty');
+  if(!status||!clear||!root.querySelector("#help-search-ui"))return;
+  const localSearch=prepareHelpSearch(guides);
+  const byId=new Map(links.map(link=>[link.hash.slice(1),link]));
   let visibleLinks=[];
   const render=()=>{
-    const query=search.value??'',result=searchHelp(guides,query),ranked=result.cards,active=new Set(ranked.map(card=>card.id));
+    const query=search.value??'',result=localSearch(query),ranked=result.cards,active=new Set(ranked.map(card=>card.id));
     for(const card of guides)card.hidden=!active.has(card.id);
     for(const link of links)link.hidden=!active.has(link.hash.slice(1));
-    const byId=new Map(links.map(link=>[link.hash.slice(1),link]));
     visibleLinks=ranked.map(card=>byId.get(card.id)).filter(Boolean);
     // Keep visual order and native Tab order identical; restore original order on clear.
     for(const card of ranked)card.parentElement?.append(card);
@@ -155,6 +181,7 @@ export function mountHelp(root=document){
     if(card?.hidden){search.value='';render();card.scrollIntoView?.({block:'start'});}
   };
   root.defaultView?.addEventListener('hashchange',revealFragment);
+  root.defaultView?.addEventListener('pagehide',()=>{search.value='';render();});
   render();
   // Controls are present in the first layout but enabled only after initialization.
   search.disabled=false;

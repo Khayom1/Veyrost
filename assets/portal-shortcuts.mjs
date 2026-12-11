@@ -15,6 +15,8 @@ export function updateShortcuts(current,id,action){
  if(!SHORTCUT_IDS.includes(id))return list;
  if(action==="remove")return list.filter(x=>x!==id);
  if(action==="add"&&!list.includes(id)&&list.length<SHORTCUT_LIMIT)return [...list,id];
+ const index=list.indexOf(id),next=action==="earlier"?index-1:action==="later"?index+1:index;
+ if(index>=0&&next>=0&&next<list.length&&next!==index){[list[index],list[next]]=[list[next],list[index]];}
  return list;
 }
 export function persistShortcuts(storage,current){
@@ -27,12 +29,14 @@ const copy={
 };
 export function mountShortcuts(doc=document,win=window){
  const panel=doc.querySelector("#vp-shortcuts"),nav=doc.querySelector(".vp-apps");if(!panel||!nav)return null;
+ const earlier=panel.querySelector("[data-pin-earlier]"),later=panel.querySelector("[data-pin-later]");
  const heading=panel.querySelector("h3"),label=panel.querySelector("label"),select=panel.querySelector("select"),add=panel.querySelector("[data-pin-add]"),remove=panel.querySelector("[data-pin-remove]"),clear=panel.querySelector("[data-pin-clear]"),list=panel.querySelector("[data-pin-list]"),empty=panel.querySelector("[data-pin-empty]"),status=panel.querySelector("[data-pin-status]");
- if([heading,label,select,add,remove,clear,list,empty,status].some(x=>!x))return null;
+ if([heading,label,select,add,remove,clear,list,empty,status,earlier,later].some(x=>!x))return null;
  let storage=null;try{storage=win.localStorage}catch{}
  let selected=readShortcuts(storage);
  const lang=()=>doc.documentElement.lang==="tj"?"tg":doc.documentElement.lang;
  const c=()=>Object.hasOwn(copy,lang())?copy[lang()]:copy.en;
+ const moveCopy={en:["Move earlier","Move later"],ru:["Переместить выше","Переместить ниже"],tg:["Ба аввал наздиктар","Ба охир наздиктар"]};
  function items(){
   const links=[...nav.querySelectorAll("a[data-vp-app]")];
   return SHORTCUT_IDS.flatMap(id=>{const source=links.find(a=>a.dataset.vpApp===id);return source?[{id,href:source.href,title:source.querySelector("strong")?.textContent||id}]:[]})
@@ -40,11 +44,13 @@ export function mountShortcuts(doc=document,win=window){
  function render(){
   const words=c(),previous=select.value,links=items(),focused=doc.activeElement,focusedId=list.contains(focused)?focused.dataset.pinId:null;
   heading.textContent=words.heading;label.textContent=words.label;add.textContent=words.add;remove.textContent=words.remove;clear.textContent=words.clear;
+  [earlier.textContent,later.textContent]=moveCopy[lang()]||moveCopy.en;
   empty.textContent=words.empty;empty.hidden=selected.some(id=>links.some(item=>item.id===id));list.setAttribute("aria-label",words.list);
   select.replaceChildren(...links.map(item=>{const o=doc.createElement("option");o.value=item.id;o.textContent=item.title+(selected.includes(item.id)?" — "+words.added:"");return o}));
   if(links.some(x=>x.id===previous))select.value=previous;
   list.replaceChildren(...selected.flatMap(id=>{const item=links.find(x=>x.id===id);if(!item)return [];const a=doc.createElement("a");a.href=item.href;a.textContent=item.title;a.dataset.pinId=id;return [a]}));
   select.disabled=false;add.disabled=selected.includes(select.value)||selected.length>=SHORTCUT_LIMIT;remove.disabled=!selected.includes(select.value);clear.disabled=!selected.length;
+  const index=selected.indexOf(select.value);earlier.disabled=index<=0;later.disabled=index<0||index>=selected.length-1;
   if(focusedId){const replacement=[...list.querySelectorAll("a")].find(a=>a.dataset.pinId===focusedId);(replacement||select).focus({preventScroll:true})}
  }
  function save(next){selected=next;render();status.textContent=persistShortcuts(storage,selected)?c().saved:c().temporary}
@@ -52,6 +58,7 @@ export function mountShortcuts(doc=document,win=window){
  add.addEventListener("click",()=>{if(selected.length>=SHORTCUT_LIMIT){status.textContent=c().full;return}save(updateShortcuts(selected,select.value,"add"));select.focus()});
  remove.addEventListener("click",()=>{save(updateShortcuts(selected,select.value,"remove"));select.focus()});
  clear.addEventListener("click",()=>{save([]);select.focus()});
+ for(const [button,action] of [[earlier,"earlier"],[later,"later"]])button.addEventListener("click",()=>{if(button.disabled)return;save(updateShortcuts(selected,select.value,action));select.focus()});
  win.addEventListener("veyrost:languagechange",()=>{status.textContent="";render()});
  win.addEventListener("storage",e=>{if(isPreferenceStorageEvent(e,storage)&&(e.key===null||e.key===SHORTCUT_KEY)){selected=readShortcuts(storage);render()}});
  win.addEventListener("pageshow",e=>{if(e.persisted){selected=readShortcuts(storage);render()}});

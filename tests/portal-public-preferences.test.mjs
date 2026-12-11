@@ -100,3 +100,9 @@ test("partial storage failures, foreign storage events and legacy media preserve
  assert.deepEqual(createFeedbackDraft({...base,details:"A"+" ".repeat(1000)}).fields,["details"]);
  assert.equal(createFeedbackDraft({...base,details:"Line one\r\nLine two\tvalue"}).ok,true);
  });
+
+test("pinned shortcuts can be reordered without adding destinations or crossing boundaries",()=>{
+ const original=["studio","services","help"];assert.deepEqual(updateShortcuts(original,"help","earlier"),["studio","help","services"]);assert.deepEqual(updateShortcuts(original,"studio","later"),["services","studio","help"]);
+ for(const [id,action] of [["studio","earlier"],["help","later"],["privacy","earlier"],["__proto__","later"],["studio","unknown"]])assert.deepEqual(updateShortcuts(original,id,action),original);
+ assert.deepEqual(original,["studio","services","help"]);
+});
