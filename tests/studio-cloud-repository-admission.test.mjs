@@ -70,3 +70,14 @@ test('scheduled abort interrupts a continuously ready stream',async()=>{
  try{assert.deepEqual(await bounded(readCloudJsonBody(req(body,{},controller.signal))),bad);assert.equal(cancels,1);assert.equal(body.locked,false)}
  finally{clearTimeout(timer)}
 });
+
+test('a ready valid body cannot be admitted after the monotonic deadline even if the timer has not run',async()=>{
+ const body=new ReadableStream({pull(c){
+  // Synthetic bounded CPU stall in the local test only; no network or real user data.
+  const until=performance.now()+25;
+  while(performance.now()<until){}
+  c.enqueue(encoder.encode('{}'));c.close();
+ }});
+ assert.deepEqual(await bounded(readCloudJsonBody(req(body),{deadlineMs:5})),{ok:false,status:408,code:'REQUEST_TIMEOUT'});
+ assert.equal(body.locked,false);
+});
