@@ -163,7 +163,8 @@ try {
     await homeSearch.press("Escape");
     console.log("PASS scoped portal search, title completion and clear:",width,htmlLang);
     // Advanced search: all published matches are reachable, account tools can be excluded.
-    const mode=page.locator("#vp-home-mode"),scope=page.locator("#vp-home-scope");
+    const mode=page.locator("#vp-home-mode"),scope=page.locator("#vp-home-scope"),advanced=page.locator(".vp-home-search .vp-advanced-search");
+    assert.equal(await mode.isVisible(),false);await advanced.locator("summary").focus();await page.keyboard.press("Enter");assert.equal(await mode.isVisible(),true);
     await scope.selectOption("public");
     assert.equal(await homeResults.locator("a").count(),12);
     const more=page.locator(".vp-more-results");
@@ -191,7 +192,7 @@ try {
     assert.equal(await homeSearch.inputValue(),serviceLabel);
     await homeSearch.fill("veyrost-pagehide-fixture");
     await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
-    assert.equal(await homeSearch.inputValue(),"");assert.equal(await scope.inputValue(),"all");assert.equal(await mode.inputValue(),"all-words");
+    assert.equal(await homeSearch.inputValue(),"");assert.equal(await scope.inputValue(),"all");assert.equal(await mode.inputValue(),"all-words");assert.equal(await mode.isVisible(),false);
     console.log("PASS exact phrase, public scope, accessible result expansion, typo correction and pagehide query cleanup:",width,htmlLang);
 
     // Pinned shortcuts are explicitly chosen, persist only fixed IDs, and can be removed.
@@ -204,7 +205,9 @@ try {
     await open("/");
     await pin.waitFor();await page.waitForFunction(()=>!document.querySelector("#vp-pin-choice")?.disabled);
     assert.equal(await pinList.locator("a").count(),1);
-    await pin.selectOption("services");await page.locator("[data-pin-remove]").click();
+    await pinList.locator("a").first().focus();await page.evaluate(()=>window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-platform:shortcuts"})));assert.equal(await pinList.locator("a").first().evaluate(el=>el===document.activeElement),true);
+    await page.evaluate(()=>{localStorage.removeItem("veyrost-platform:shortcuts");window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-platform:shortcuts"}))});assert.equal(await pin.evaluate(el=>el===document.activeElement),true);
+    await pin.selectOption("services");await page.locator("[data-pin-add]").click();await pin.selectOption("services");await page.locator("[data-pin-remove]").click();
     assert.equal(await pinList.locator("a").count(),0);
     await pin.selectOption("help");await page.locator("[data-pin-add]").click();
     await page.locator("[data-pin-clear]").click();
