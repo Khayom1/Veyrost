@@ -93,3 +93,25 @@ test("provider failure returns 503 without waiting for stalled stream cancellati
   assert.match(await response.text(),/temporarily unavailable/);
  }finally{clearTimeout(timer)}
 });
+
+test("protected routes reject oversized, empty and malformed UTF-8 documents with stable 503",async()=>{
+ for(const path of ["/account","/orders","/dashboard","/moderator"]){
+  for(const body of [new Uint8Array(512*1024+1),new Uint8Array([0xc3,0x28]),"",null]){
+   const r=await worker.fetch(request(path),provider(()=>new Response(body,{headers:{"content-type":"text/html"}})));
+   assert.equal(r.status,503,path);
+   assert.equal(r.headers.get("cache-control"),"no-store");
+   assert.match(r.headers.get("content-security-policy"),/default-src 'none'/);
+   assert.match(await r.text(),/temporarily unavailable/);
+  }
+ }
+});
+test("aborted protected request cancels an otherwise pending provider body",async()=>{
+ const controller=new AbortController();let cancels=0;
+ const body=new ReadableStream({cancel(){cancels++;return new Promise(()=>{})}});
+ const pending=worker.fetch(new Request(origin+"/account",{signal:controller.signal}),provider(()=>new Response(body,{headers:{"content-type":"text/html"}})));
+ controller.abort();
+ const r=await pending;
+ assert.equal(r.status,503);
+ assert.equal(cancels,1);
+ assert.equal(body.locked,false);
+});
