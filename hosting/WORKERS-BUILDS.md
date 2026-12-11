@@ -9,7 +9,7 @@ Cloudflare connects only to `Khayom1/Veyrost` on `main`. Builds for other branch
 | Build | `sh scripts/cloudflare-checked-version.sh build` |
 | Upload | `sh scripts/cloudflare-checked-version.sh upload` |
 
-The build checks the exact checked-out Git commit, constructs the allowlisted static artifact outside the checkout, and packages only the Worker entry point and required modules. The upload uses `wrangler versions upload`. It does not activate a deployment or route any normal traffic to the resulting version.
+The build checks the exact checked-out Git commit, constructs the allowlisted static artifact outside the checkout, and packages only the Worker entry point and required modules. Before build completion and again before upload or dry-run, the verifier independently reconstructs the static artifact from the exact Git commit and checks all asset bytes, Worker modules, source marker, configuration and package inventory. Modified files, unexpected files, symlinks, shared file links and preview-enabled configuration are rejected. The upload uses `wrangler versions upload`. It does not activate a deployment or route any normal traffic to the resulting version.
 
 Treat the build as failed unless the release checks pass and a non-active version tagged with the exact Git SHA appears in Cloudflare. Do not substitute `wrangler deploy`, enable public preview URLs, or serve the repository directory as static assets.
 
