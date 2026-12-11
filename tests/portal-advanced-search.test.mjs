@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {advancedSearch,correctedTitle,searchDetailed,ACCOUNT_TOOL_PATHS} from "../assets/platform-core.mjs";
+import {advancedSearch,correctedTitle,searchDetailed,searchSuggestions,searchPresentation,ACCOUNT_TOOL_PATHS} from "../assets/platform-core.mjs";
 import records from "../assets/platform-index.mjs";
 
 test("phrase matching distinguishes contiguous words from independent terms and respects languages",()=>{
@@ -68,4 +68,11 @@ test("public search scope excludes all local account-tool aliases, including mod
  assert.ok(result.some(x=>x.path==="https://studio.veyrost.com/"));
  assert.ok(result.some(x=>x.path==="/privacy"));
  assert.deepEqual(advancedSearch(fixture,"/moderator.html",{scope:"public"}).results,[]);
+});
+
+test("one ranked presentation preserves scoped results, localized suggestions and correction",()=>{
+ for(const language of ["en","ru","tg","tj"])for(const query of ["","?!","serv","servcies","услу","услгуи","хизмат","хизматрасонхо","/help-tg","https://example.invalid/","x".repeat(161)])for(const options of [{},{category:"services"},{scope:"public"},{mode:"phrase"},{category:"invalid"}]){
+  const actual=searchPresentation(records,query,language,options),expected=advancedSearch(records,query,options);assert.deepEqual(actual.results,expected.results);assert.equal(actual.mode,expected.mode);assert.equal(actual.correction,correctedTitle(records,query,language,options));
+  const eligible=advancedSearch(records,"",options).results;const suggestions=options.mode==="phrase"?[]:searchSuggestions(eligible,query,language,options.category??"all");if(actual.correction&&!suggestions.includes(actual.correction))suggestions.unshift(actual.correction);assert.deepEqual(actual.suggestions,suggestions,JSON.stringify({language,query,options}));
+ }
 });
