@@ -9,7 +9,9 @@ const base = "https://veyrost.com";
 const files = new Set(publishedPaths());
 const env = { ASSETS: { fetch(request) {
   const url = new URL(request.url);
-  return new Response(url.pathname + url.search, { status: files.has(url.pathname.slice(1)) ? 200 : 404 });
+  // Model the actual static provider: HTML assets declare their media type.
+  const headers = url.pathname.endsWith(".html") ? { "Content-Type": "text/html; charset=utf-8" } : {};
+  return new Response(url.pathname + url.search, { status: files.has(url.pathname.slice(1)) ? 200 : 404, headers });
 } } };
 const get = (url, method = "GET") => worker.fetch(new Request(url, { method }), env);
 
