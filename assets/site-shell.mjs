@@ -1,4 +1,6 @@
+import { getDushanbeDate } from "./order-date.mjs";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const deadlineInput=$("#deadline");if(deadlineInput)deadlineInput.min=getDushanbeDate();
 const menu=$("#menu-toggle"),nav=$("#mobile-nav");
 const trigger=$("#language-menu-toggle"),languageMenu=$("#language-menu");
 const labels={en:["Open navigation","Close navigation"],ru:["Открыть навигацию","Закрыть навигацию"],tg:["Кушодани меню","Пӯшидани меню"],tj:["Кушодани меню","Пӯшидани меню"]};
