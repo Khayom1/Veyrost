@@ -14,7 +14,7 @@ function fixture({liveTime=now,operationTime=liveTime,live=true,throwOn=null,err
   if(sql==='rollback'&&rollbackError)throw Error('rollback failed');
   if(sql.includes('pg_catalog.pg_roles'))return {rows:[role]};
   if(sql.includes('create_repository(')){t=operationTime;if(throwOn==='write')throw Object.assign(Error('private detail'),{code:errorCode});return {rows:[{repository_id:repositoryId,head,revision:'1'}]}}
-  if(sql.includes('select commit_id,content_sha256,workspace')){t=operationTime;return {rows:[{commit_id:rowPin,content_sha256:hash,workspace}]}}
+  if(sql.includes('select commit_id,content_sha256,workspace')){t=operationTime;return {rows:[{commit_id:rowPin,content_sha256:hash,workspace,hash_valid:true}]}}
   if(sql.includes('select repository_id,name,revision,created_at')&&sql.includes('repository_id=$2'))return {rows:[{repository_id:rootPin,name:'Fixture',revision:'1'}]};
   return {rows:[]};
  },release:e=>released.push(e)};
