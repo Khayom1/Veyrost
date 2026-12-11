@@ -1,0 +1,118 @@
+import {execFileSync} from "node:child_process";
+import {readFile} from "node:fs/promises";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+
+const endpoint="https://api.osv.dev/v1/querybatch";
+const npmName=String.raw`(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+`;
+const version=String.raw`\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.-]+)?`;
+const npmPin=new RegExp("^("+npmName+")@("+version+")$");
+const pythonPin=/^([A-Za-z0-9_.-]+)==(\d+(?:\.\d+){1,3})\s+--hash=sha256:[a-f0-9]{64}$/;
+const cdn=/https:\/\/(?:cdn\.jsdelivr\.net\/npm\/|unpkg\.com\/|esm\.sh\/)([^\s"'\\<>?#)]+)/g;
+
+export function collectInventory(sources,lock){
+  const found=new Map(),issues=[];
+  const add=(ecosystem,name,version,path)=>{
+    const key=ecosystem+":"+name+"@"+version;
+    if(!found.has(key))found.set(key,{ecosystem,name,version,sources:new Set()});
+    found.get(key).sources.add(path);
+  };
+  for(const [path,source] of sources){
+    if(typeof source!=="string")throw Error("invalid source");
+    if(path.startsWith(".github/workflows/")){
+      for(const line of source.split("\n")){
+        if(!/\bnpm\s+install\s/.test(line))continue;
+        const args=line.slice(line.search(/\bnpm\s+install\s/)).trim().split(/\s+/).slice(2);
+        for(const token of args){
+          if(token.startsWith("--"))continue;
+          const match=token.match(npmPin);
+          if(!match){issues.push({path,reason:"non-exact npm install argument"});continue;}
+          add("npm",match[1],match[2],path);
+        }
+      }
+      continue;
+    }
+    for(const match of source.matchAll(cdn)){
+      const parts=match[1].split("/");
+      const head=parts[0]?.startsWith("@")?parts.slice(0,2).join("/"):parts[0];
+      const pinned=head.match(npmPin);
+      if(!pinned){issues.push({path,reason:"unversioned or unsupported CDN package reference"});continue;}
+      add("npm",pinned[1],pinned[2],path);
+    }
+  }
+  for(const line of lock.split("\n")){
+    const value=line.trim();if(!value||value.startsWith("#"))continue;
+    const match=value.match(pythonPin);
+    if(!match){issues.push({path:"requirements-generator.lock",reason:"invalid exact Python wheel pin"});continue;}
+    add("PyPI",match[1].toLowerCase().replace(/[-_.]+/g,"-"),match[2],"requirements-generator.lock");
+  }
+  const packages=[...found.values()].map(row=>({...row,sources:[...row.sources].sort()})).sort((a,b)=>(a.ecosystem+":"+a.name+"@"+a.version).localeCompare(b.ecosystem+":"+b.name+"@"+b.version));
+  if(!packages.some(x=>x.ecosystem==="npm")||!packages.some(x=>x.ecosystem==="PyPI"))issues.push({path:"inventory",reason:"one or more expected ecosystems absent"});
+  return {packages,issues};
+}
+function inScope(path){
+  if(/^\.github\/workflows\/[^/]+\.ya?ml$/.test(path))return true;
+  if(/^(?:tests|scripts|docs|\.github)\//.test(path)||/(?:_test|\.test)\.[a-z]+$/.test(path))return false;
+  return /\.(?:html|mjs|cjs|js|ts|css)$/.test(path);
+}
+export async function readInventory(root){
+  const tracked=execFileSync("git",["ls-files","-z"],{cwd:root,maxBuffer:4*1024*1024}).toString("utf8").split("\0").filter(Boolean);
+  const paths=tracked.filter(inScope);
+  const sources=[];
+  for(const path of paths){
+    const source=await readFile(resolve(root,path),"utf8");
+    if(Buffer.byteLength(source)>4*1024*1024)throw Error("source exceeds inventory limit");
+    sources.push([path,source]);
+  }
+  return collectInventory(sources,await readFile(resolve(root,"requirements-generator.lock"),"utf8"));
+}
+async function boundedJson(response){
+  if(!response.ok||!response.body){try{void response.body?.cancel().catch(()=>{});}catch{}throw Error("advisory request failed");}
+  const reader=response.body.getReader();let size=0,finished=false;const chunks=[];
+  try{
+    for(;;){
+      const {done,value}=await reader.read();if(done){finished=true;break;}
+      size+=value.byteLength;if(size>1024*1024)throw Error("advisory response exceeds limit");
+      chunks.push(Buffer.from(value));
+    }
+    return JSON.parse(Buffer.concat(chunks,size).toString("utf8"));
+  }finally{
+    if(!finished)try{void reader.cancel().catch(()=>{});}catch{}
+    try{reader.releaseLock();}catch{}
+  }
+}
+export async function checkAdvisories(inventory,{fetcher=fetch}={}){
+  if(inventory.issues.length||!inventory.packages.length||inventory.packages.length>200)return {status:"INVENTORY_INCOMPLETE",checked:0,findings:[],issues:inventory.issues};
+  const queries=inventory.packages.map(({ecosystem,name,version})=>({package:{ecosystem,name},version}));
+  const controller=new AbortController();let timer;
+  try{
+    const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("advisory deadline"));},20_000);});
+    const work=(async()=>{
+      const response=await fetcher(endpoint,{method:"POST",redirect:"error",credentials:"omit",cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify({queries}),signal:controller.signal});
+      return boundedJson(response);
+    })();
+    const data=await Promise.race([work,expired]);
+    if(!Array.isArray(data?.results)||data.results.length!==queries.length)throw Error("invalid advisory result count");
+    const findings=[];
+    for(const [i,result] of data.results.entries()){
+      if(!result||typeof result!=="object"||Array.isArray(result)||result.next_page_token)throw Error("incomplete advisory result");
+      const vulns=result.vulns??[];
+      if(!Array.isArray(vulns)||vulns.some(v=>typeof v?.id!=="string"||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(v.id)))throw Error("invalid advisory record");
+      const ids=[...new Set(vulns.map(v=>v.id))].sort();
+      if(ids.length)findings.push({...queries[i].package,version:queries[i].version,ids});
+    }
+    return {status:findings.length?"ADVISORIES_FOUND":"NO_MATCHING_ADVISORIES",checked:queries.length,findings,issues:[]};
+  }catch{return {status:"UNVERIFIED",checked:0,findings:[],issues:[]};}
+  finally{clearTimeout(timer);controller.abort();}
+}
+export async function run(root=process.cwd()){
+  const inventory=await readInventory(root);
+  const result=await checkAdvisories(inventory);
+  return {scope:"exact public npm CDN and CI install references; hash-locked Python generator dependencies",limitations:"Not a full software bill of materials: JavaScript transitive graph, vendored binaries, other providers, operating system and GitHub Action runtime dependencies are excluded.",inventory,...result};
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+  try{
+    const result=await run();console.log(JSON.stringify(result,null,2));
+    if(result.status!=="NO_MATCHING_ADVISORIES")process.exitCode=result.status==="ADVISORIES_FOUND"?1:2;
+  }catch{console.error("Dependency advisory inventory could not be verified");process.exitCode=2;}
+}
