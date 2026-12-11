@@ -226,3 +226,17 @@ Deno.test("signup screening failure prevents provider account creation; existing
   assertEquals((await send("sign_in")).status,200);assertEquals(accounts,1);assertEquals(ranges,1);
  }
 });
+
+Deno.test("CORS emits a response grant only for an explicitly permitted canonical browser origin",async()=>{
+ const h=createAuthHandler({env:env({VEYROST_ALLOWED_ORIGINS:"https://veyrost.com, http://127.0.0.1:19998, https://example.invalid/path"}),fetchImpl:async()=>{throw Error("unexpected external call");}});
+ for(const origin of ["https://veyrost.com","http://127.0.0.1:19998"]){
+  const r=await h(new Request("https://edge.test",{method:"OPTIONS",headers:{origin}}));
+  assertEquals(r.status,200);assertEquals(r.headers.get("access-control-allow-origin"),origin);
+ }
+ for(const origin of ["null","https://example.invalid/path","https://unlisted.invalid",""]){
+  const r=await h(new Request("https://edge.test",{method:"OPTIONS",headers:{origin}}));
+  assertEquals(r.status,403);assertEquals(r.headers.has("access-control-allow-origin"),false);
+ }
+ const nonbrowser=await h(new Request("https://edge.test",{method:"OPTIONS"}));
+ assertEquals(nonbrowser.status,200);assertEquals(nonbrowser.headers.has("access-control-allow-origin"),false);
+});

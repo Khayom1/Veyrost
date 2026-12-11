@@ -180,3 +180,31 @@ Deno.test("proxy serves the official origin and rejects retired origins even in 
     }
   }
 });
+
+Deno.test("CORS emits a response grant only for an explicitly permitted canonical browser origin",async()=>{
+ const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:"https://veyrost.com, http://127.0.0.1:19998, https://example.invalid/path"}),fetchImpl:async()=>{throw Error("unexpected external call");}});
+ for(const origin of ["https://veyrost.com","http://127.0.0.1:19998"]){
+  const r=await h(new Request("https://edge.test",{method:"OPTIONS",headers:{origin}}));
+  assertEquals(r.status,200);assertEquals(r.headers.get("access-control-allow-origin"),origin);
+ }
+ for(const origin of ["null","https://example.invalid/path","https://unlisted.invalid",""]){
+  const r=await h(new Request("https://edge.test",{method:"OPTIONS",headers:{origin}}));
+  assertEquals(r.status,403);assertEquals(r.headers.has("access-control-allow-origin"),false);
+ }
+ const nonbrowser=await h(new Request("https://edge.test",{method:"OPTIONS"}));
+ assertEquals(nonbrowser.status,200);assertEquals(nonbrowser.headers.has("access-control-allow-origin"),false);
+});
+
+Deno.test("proxy requires a current non-anonymous authenticated claim shape",async()=>{
+ const h=createProxyHandler({env:env(),now:()=>1000000,fetchImpl:async()=>{throw Error("unexpected external call");}});
+ for(const claims of [{role:"authenticated",sub:"fixture"},{role:"authenticated",sub:"fixture",exp:"2000"},{role:"authenticated",sub:"fixture",exp:1000},{role:"authenticated",sub:"fixture",exp:2000,is_anonymous:true}]){
+  const synthetic="h."+btoa(JSON.stringify(claims)).replace(/=/g,"")+".s";
+  assertEquals((await h(req({action:"health"},synthetic))).status,401);
+ }
+ assertEquals((await h(req({action:"health"},token("authenticated","fixture",2000)))).status,200);
+});
+Deno.test("proxy handles malformed request headers with a stable no-store response",async()=>{
+ const h=createProxyHandler({env:env(),fetchImpl:async()=>{throw Error("unexpected external call");}});
+ const r=await h(req({target:"https://api.github.com/repos/example/example",method:"GET",headers:{accept:"invalid\nheader"}}));
+ assertEquals(r.status,400);assertEquals(await r.json(),{error:"invalid_headers"});assertEquals(r.headers.get("x-content-type-options"),"nosniff");
+});

@@ -4,7 +4,7 @@ import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 import { checkPwnedPassword } from "../_shared/pwned-passwords.ts";
 type Env = { get(name:string):string|undefined };
 type Options = { env:Env; fetchImpl?:typeof fetch; now?:()=>number };
-function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});}
+function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff",...headers}});}
 function publicKey(env:Env):string{
   const direct=env.get("SUPABASE_PUBLISHABLE_KEY")||env.get("VEYROST_SUPABASE_PUBLISHABLE_KEY");if(direct)return direct;
   const raw=env.get("SUPABASE_PUBLISHABLE_KEYS");if(raw){try{const x=JSON.parse(raw);if(typeof x.default==="string")return x.default;}catch{}}
@@ -12,14 +12,14 @@ function publicKey(env:Env):string{
 }
 function cors(origin:string|null,env:Env):Record<string,string>{
   const allowed=allowedBrowserOrigin(origin,env.get("VEYROST_ALLOWED_ORIGINS"));
-  return {"access-control-allow-origin":!origin?"*":(allowed??"null"),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
+  return {...(allowed?{"access-control-allow-origin":allowed}:{}),"access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }
 export function createAuthHandler(options:Options){
   const fetchImpl=options.fetchImpl||fetch,now=options.now||Date.now;
   const limiter=createWindowLimiter({windowMs:60_000,maxEntries:10_000});
   return async(req:Request):Promise<Response>=>{
     const origin=req.headers.get("origin"),ch=cors(origin,options.env);
-    if(ch["access-control-allow-origin"]==="null")return json({error:"origin_not_allowed"},403,ch);
+    if(origin!==null&&!ch["access-control-allow-origin"])return json({error:"origin_not_allowed"},403,ch);
     if(req.method==="OPTIONS")return new Response("ok",{status:200,headers:ch});
     if(req.method!=="POST")return json({error:"method_not_allowed"},405,ch);
     const forwarded=req.headers.get("x-forwarded-for")||"";

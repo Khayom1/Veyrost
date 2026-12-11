@@ -3,7 +3,7 @@ import { createWindowLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 export type Env = { get(name: string): string | undefined };
 type HandlerOptions = { env: Env; fetchImpl?: typeof fetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number };
-const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", "cache-control":"no-store" };
+const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", "cache-control":"no-store","x-content-type-options":"nosniff" };
 const MAX_BODY_BYTES = 1_000_000;
 const WINDOW_MS = 60_000;
 function json(data: unknown, status: number, headers: HeadersInit = {}) {
@@ -40,7 +40,7 @@ function validHttps(value:string):URL|null {
   catch { return null; }
 }
 function cors(allowedOrigin:string|null):Record<string,string> {
-  return {"access-control-allow-origin":allowedOrigin??"null","access-control-allow-headers":"authorization, apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
+  return {...(allowedOrigin?{"access-control-allow-origin":allowedOrigin}:{}),"access-control-allow-headers":"authorization, apikey, content-type","access-control-allow-methods":"POST, OPTIONS","access-control-max-age":"600","vary":"Origin"};
 }
 function githubRoute(path:string,method:string):boolean {
   if(method!=="GET"||path.length>1800||path.includes("\\")||/%2e|%2f|%5c/i.test(path)||path.split("/").some(x=>x==="."||x===".."))return false;
@@ -70,7 +70,7 @@ export function createProxyHandler(options:HandlerOptions) {
     const origin=req.headers.get("origin");
     const allowedOrigin=allowedBrowserOrigin(origin,options.env.get("VEYROST_ALLOWED_ORIGINS"));
     const ch=cors(allowedOrigin);
-    if(origin&&!allowedOrigin)return json({error:"origin_not_allowed"},403,ch);
+    if(origin!==null&&!allowedOrigin)return json({error:"origin_not_allowed"},403,ch);
     if(req.method==="OPTIONS")return new Response("ok",{status:200,headers:ch});
     if(req.method!=="POST")return json({error:"method_not_allowed"},405,ch);
     const auth=req.headers.get("authorization")||"",match=auth.match(/^Bearer\s+([A-Za-z0-9._~-]+)$/);
@@ -78,7 +78,7 @@ export function createProxyHandler(options:HandlerOptions) {
     // The Supabase gateway must enforce JWT signature validation (verify_jwt=true).
     const claims=decodeClaims(match[1]);
     if(!claims||claims.role!=="authenticated"||typeof claims.sub!=="string"||!claims.sub||
-       (typeof claims.exp==="number"&&claims.exp*1000<=now()))return json({error:"authenticated_user_required"},401,ch);
+       claims.is_anonymous===true||typeof claims.exp!=="number"||!Number.isSafeInteger(claims.exp)||claims.exp<=now()/1000)return json({error:"authenticated_user_required"},401,ch);
     const expectedPublishableKey=projectPublishableKey(options.env);
     if(!expectedPublishableKey)return json({error:"supabase_publishable_key_unavailable"},503,ch);
     if(req.headers.get("apikey")!==expectedPublishableKey)return json({error:"invalid_publishable_key"},401,ch);
@@ -94,7 +94,8 @@ export function createProxyHandler(options:HandlerOptions) {
     if(!target)return json({error:"target_not_allowed"},400,ch);
     const method=typeof input.method==="string"?input.method.toUpperCase():"GET";
     if(!["GET","POST","PUT","DELETE"].includes(method))return json({error:"method_not_allowed"},405,ch);
-    const headers=allowedHeaders(input.headers);
+    let headers:Headers;
+    try{headers=allowedHeaders(input.headers);}catch{return json({error:"invalid_headers"},400,ch);}
     let body:string|undefined;
     if(method!=="GET"&&method!=="DELETE"&&typeof input.body==="string"){
       if(new TextEncoder().encode(input.body).byteLength>MAX_BODY_BYTES)return json({error:"upstream_body_too_large"},413,ch);
@@ -130,7 +131,7 @@ export function createProxyHandler(options:HandlerOptions) {
     const clearTimer=()=>{if(timer!==undefined){clearTimeout(timer);timer=undefined;}};
     try{
       const upstream=await fetchImpl(target.toString(),{method,headers,body,signal:controller.signal,redirect:"manual"});
-      const rh=new Headers(ch);rh.set("cache-control","no-store");
+      const rh=new Headers(ch);rh.set("cache-control","no-store");rh.set("x-content-type-options","nosniff");
       const ct=upstream.headers.get("content-type");if(ct)rh.set("content-type",ct);
       const retry=upstream.headers.get("retry-after");if(retry)rh.set("retry-after",retry);
       if(!upstream.body){clearTimer();return new Response(null,{status:upstream.status,headers:rh});}
