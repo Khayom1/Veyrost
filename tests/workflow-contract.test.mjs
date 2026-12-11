@@ -155,3 +155,16 @@ test("every external GitHub Action is pinned to a full immutable commit",()=>{
   for(const [,action] of uses)assert.match(action,/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+@[a-f0-9]{40}$/,name+" "+action);
  }
 });
+
+test("candidate PRs verify the packaged Worker closure without publishing artifacts or deploying",()=>{
+ const packageStart=site.indexOf("      - name: Package verified release evidence without deployment credentials");
+ const uploadStart=site.indexOf("      - name: Retain release evidence in private GitHub Actions");
+ assert.ok(packageStart>=0&&uploadStart>packageStart);
+ const packaging=site.slice(packageStart,uploadStart),upload=site.slice(uploadStart);
+ assert.doesNotMatch(packaging,/^\s+if:/m);
+ assert.match(packaging,/git show "\$GITHUB_SHA:\$path"/);
+ assert.match(packaging,/node "\$RELEASE_DIR\/worker\/portal-worker\.mjs"/);
+ assert.match(packaging,/sha256sum --check veyrost-release\.tar\.gz\.sha256/);
+ assert.match(upload,/github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request' && github\.event\.repository\.private == true/);
+ assert.doesNotMatch(packaging,/\bwrangler\b|secrets\./);
+});
