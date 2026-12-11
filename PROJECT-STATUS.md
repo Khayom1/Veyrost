@@ -623,3 +623,8 @@ Runtime and OAuth issuer now reject inherited, replication, and membership in ei
 
 ## Studio integrated transaction and MCP candidate — 2026-12-11 UTC
 - Source parents #155 959293cdcc03e7f2fbd85017a2dfc3429e9c696c and #154 cc6acf9bd44ef276b844edf8928ee5514e3a10f3, each 5/5 CI PASS before integration. Combined store preserves integrity and uncertain BEGIN/COMMIT connection disposal, monotonic clock, MFA and expiry checks and idle timeout; retains both regression suites, HTTP dispatch and MCP three-role isolation. Combined CI pending; no local full checkout (DNS unavailable), no production deployment or parity promotion. Independent review, authenticated staging and owner approval remain gates.
+
+
+### Studio stream fairness candidate — 2026-12-11 UTC
+- Integrated #155 head 81f10ddad50e10fcca11a9bb77226ab15a4e36fe: five workflow successes, no reviews; reconciliation was prior work. Main ea1f51600b92a4ac382c33927500ce9f379a99a6.
+- Draft #159: source 87419855c76446b62fda773a46d2950f0575f46c, tests bbe69d2b269aa87528a70f4d3088c5ad707d72e9. Ready stream reads yield periodically to deadline/abort tasks and stop after cancellation; two regression cases authored. Tests not yet executed in this run; exact-head CI pending. No parity promotion, production or main change. Independent review and staging gates remain. Scope released for review.
