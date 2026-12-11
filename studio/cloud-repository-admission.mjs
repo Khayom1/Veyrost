@@ -9,7 +9,8 @@ export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
  if(declared!==null&&(!Number.isSafeInteger(declared)||declared>MAX_BODY))return fail(413,'BODY_TOO_LARGE');
  if(!req.body||req.signal?.aborted)return fail(400);
  let reader,timer,onAbort,finished=false,stopped=false;
- const signal=req.signal;
+ const signal=req.signal,expiresAt=performance.now()+deadlineMs;
+ const admissionFailure=()=>stopped||signal?.aborted?fail(400):performance.now()>=expiresAt?fail(408,'REQUEST_TIMEOUT'):null;
  try{
   reader=req.body.getReader();
   const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(fail(408,'REQUEST_TIMEOUT')),deadlineMs)});
@@ -19,11 +20,11 @@ export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
   const consume=async()=>{
    const decoder=new TextDecoder('utf-8',{fatal:true});let length=0,body='',chunks=0;
    for(;;){
-    if(stopped)return fail(400);
+    const before=admissionFailure();if(before)return before;
     // Yield to deadline/abort tasks even when every read is immediately ready.
-    if(++chunks%256===0){await new Promise(resolve=>setTimeout(resolve,0));if(stopped)return fail(400)}
+    if(++chunks%256===0){await new Promise(resolve=>setTimeout(resolve,0));const afterYield=admissionFailure();if(afterYield)return afterYield}
     const {done,value}=await reader.read();
-    if(stopped)return fail(400);
+    const afterRead=admissionFailure();if(afterRead)return afterRead;
     if(done){finished=true;break}
     if(!(value instanceof Uint8Array))return fail(400);
     length+=value.byteLength;
@@ -32,7 +33,9 @@ export async function readCloudJsonBody(req,{deadlineMs=DEFAULT_DEADLINE}={}){
     body+=decoder.decode(value,{stream:true});
    }
    if(declared!==null&&length!==declared)return fail(400);
-   return {ok:true,value:JSON.parse(body+decoder.decode())};
+   const beforeParse=admissionFailure();if(beforeParse)return beforeParse;
+   const value=JSON.parse(body+decoder.decode());
+   return admissionFailure()||{ok:true,value};
   };
   return await Promise.race([consume(),timeout,aborted]);
  }catch{return fail(400)}
