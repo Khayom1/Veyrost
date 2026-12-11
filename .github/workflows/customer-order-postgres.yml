@@ -1,0 +1,41 @@
+name: Customer order isolated PostgreSQL checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/verification/**'
+      - 'tests/fixtures/customer-order-acl-*.sql'
+      - '.github/workflows/customer-order-postgres.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify customer permissions in disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          bindir="$(pg_config --bindir)"
+          root="$(mktemp -d)"
+          mkdir "$root/socket"
+          cleanup() {
+            "$bindir/pg_ctl" -D "$root/data" -m immediate stop >/dev/null 2>&1 || true
+            rm -rf -- "$root"
+          }
+          trap cleanup EXIT
+          "$bindir/initdb" -D "$root/data" -U postgres --auth-local=trust --auth-host=reject --no-locale
+          "$bindir/pg_ctl" -D "$root/data" -l "$root/log" -o "-h '' -k $root/socket -p 55432" -w start
+          psql_args=(-X -v ON_ERROR_STOP=1 -h "$root/socket" -p 55432 -U postgres -d postgres)
+          "$bindir/psql" "${psql_args[@]}" -f tests/fixtures/customer-order-acl-fixture.sql -f supabase/migrations/20261206041129_customer_portal_server_only_updates.sql -f supabase/verification/default-object-acl-candidate.sql -f tests/fixtures/customer-order-acl-smoke.sql
+          for check in supabase/verification/customer_order_privileges.sql supabase/verification/public_default_object_privileges.sql; do
+            findings="$("$bindir/psql" "${psql_args[@]}" -At -f "$check")"
+            if [[ -n "$findings" ]]; then printf '%s\n' "$findings"; exit 1; fi
+          done
+          echo "PASS isolated customer ACL, A/B row isolation and future-object defaults"
