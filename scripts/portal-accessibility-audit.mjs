@@ -96,9 +96,13 @@ try{
   await page.waitForFunction(()=>!document.querySelector("#vp-home-query")?.disabled);
   await page.locator("#vp-home-query").fill("serv");
   await inspect(page,"/",width,"search");
+  await page.locator(".vp-home-search .vp-advanced-search summary").click();
+  await inspect(page,"/",width,"advanced-search");
   await page.locator(".vp-trigger").click();
   await page.locator("#vp-dialog").waitFor({state:"visible"});
   await inspect(page,"/",width,"dialog");
+  await page.locator("#vp-dialog .vp-advanced-search summary").click();
+  await inspect(page,"/",width,"advanced-dialog");
   await page.locator("#vp-dialog select").filter({has:page.locator("option[value=light]")}).selectOption("light");
   await inspect(page,"/",width,"dialog-light");
   await page.keyboard.press("Escape");
@@ -113,7 +117,7 @@ try{
   }
   await context.close();
  }
- assert.equal(scans,paths.length*2+8+18);
+ assert.equal(scans,paths.length*2+12+18);
  const summary={scope:"public sitemap routes; isolated Chromium, external requests blocked; default mobile/desktop, search states and nine public light/large-text pages",axeVersion:axe.version,scans,ruleViolations:findings.length,manualReviewNodes:manual,conformance:"NOT_CERTIFIED"};
  console.log("A11Y_SUMMARY",JSON.stringify(summary));
  assert.equal(lab.length,paths.length*2);
