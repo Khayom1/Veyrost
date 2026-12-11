@@ -128,6 +128,43 @@ try {
     const destination = await page.evaluate(() => localStorage.getItem("veyrost-auth-next"));
     assert.match(destination ?? "", /\/orders#order-form/);
 
+
+    // Exercise self-service Help on the real release artifact, not a simulated DOM.
+    await open(help);
+    const helpSearch=page.locator("#help-search"), helpStatus=page.locator("#help-results");
+    await helpSearch.waitFor();
+    const helpNetworkBlocked=await page.evaluate(async()=>{try{await fetch("/assets/help-center.css");return false;}catch{return true;}});
+    assert.equal(helpNetworkBlocked,true,"Help CSP must block programmatic network access even on the local release server");
+    assert.equal(await page.locator("[data-guide]:visible").count(),14);
+    const helpQuery={en:"passwrod",ru:"парлоь",tg:"парло"}[htmlLang];
+    await helpSearch.fill(helpQuery);
+    await page.locator("#recovery").waitFor({state:"visible"});
+    assert.ok((await helpStatus.textContent()).trim());
+    await helpSearch.press("ArrowDown");
+    assert.ok((await page.locator(":focus").getAttribute("href")).startsWith("#"));
+    await page.keyboard.press("Escape");
+    assert.equal(await helpSearch.evaluate(el=>el===document.activeElement),true);
+    assert.equal(await page.locator("[data-guide]:visible").count(),14);
+    const helpMarker="veyrost-help-local-unknown-39z";
+    const helpLeaks=[];
+    const observeHelp=request=>{if(request.url().includes(helpMarker)||(request.postData()||"").includes(helpMarker))helpLeaks.push(request.url())};
+    page.on("request",observeHelp);
+    await helpSearch.fill(helpMarker);
+    assert.equal(await page.locator("[data-guide]:visible").count(),0);
+    assert.equal(await page.locator("#help-empty").isVisible(),true);
+    assert.equal(await page.evaluate(value=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(v=>String(v).includes(value)),helpMarker),false);
+    await page.locator("#help-reset").click();
+    assert.equal(await page.locator("[data-guide]:visible").count(),14);
+    assert.deepEqual(helpLeaks,[]);
+    page.off("request",observeHelp);
+    await helpSearch.fill("zzzxqxy123");
+    await page.evaluate(()=>{location.hash="data-export"});
+    await page.locator("#data-export").waitFor({state:"visible"});
+    assert.equal(await helpSearch.inputValue(),"");
+    assert.equal(await page.locator("#data-export a[href='/account']").count(),1);
+    assert.equal(await page.locator("#data-deletion a[href='/contact']").count(),1);
+    assert.equal(await page.locator("#studio-workspace a[href='https://studio.veyrost.com/']").count(),1);
+    console.log("PASS expanded multilingual Help, fuzzy retrieval, keyboard, fragment and local query privacy:",width,htmlLang);
     const briefPath = help.replace("/help", "/brief");
     await open(services);
     const serviceBriefLink = page.locator("#service-brief-link");
