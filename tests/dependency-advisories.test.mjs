@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {collectInventory,checkAdvisories,inventoryFromNpmLock,resolveRegistryGraph} from "../scripts/dependency-advisories.mjs";
+import {collectInventory,checkAdvisories,inventoryFromNpmLock,resolveRegistryGraph,resolveOneNpm} from "../scripts/dependency-advisories.mjs";
 const lock="requests==2.34.2 --hash=sha256:"+"a".repeat(64);
 const sources=[
  ["assets/client.mjs",'import "https://cdn.jsdelivr.net/npm/@example/sdk@1.2.3/+esm"'],
@@ -60,4 +60,10 @@ test("registry graph rejects unsupported package links, missing integrity, wrong
  const expanded=await resolveRegistryGraph(inventory(),{resolver:async()=>{throw Error("private fixture");}});
  assert.equal(expanded.issues.length,5);
  assert.equal((await checkAdvisories(expanded)).status,"INVENTORY_INCOMPLETE");
+});
+
+test("isolated npm configuration resolves an empty fixture without network or lifecycle scripts",async()=>{
+ const lock=await resolveOneNpm(null,{offline:true});
+ assert.equal(lock.lockfileVersion,3);
+ assert.deepEqual(Object.keys(lock.packages),[""]);
 });

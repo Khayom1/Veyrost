@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync,readdirSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const site = read("../.github/workflows/site-validation.yml");
@@ -148,7 +148,7 @@ test("shared AI-agent coordination retains its registry and chronological handof
 });
 
 test("every external GitHub Action is pinned to a full immutable commit",()=>{
- for(const name of ["aura-engine-tests","customer-order-postgres","deployment-smoke","matter-engine-tests","new-domain-smoke","site-validation","studio-cloud-repository-postgres","studio-mcp-postgres","supabase-edge-functions","veyrost-3d"]){
+ for(const name of readdirSync(new URL("../.github/workflows/",import.meta.url)).filter(name=>/\.ya?ml$/.test(name)).map(name=>name.replace(/\.ya?ml$/,""))){
   const workflow=read("../.github/workflows/"+name+".yml");
   const uses=[...workflow.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)];
   assert.ok(uses.length,name);

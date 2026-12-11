@@ -144,17 +144,18 @@ export async function resolveRegistryGraph(inventory,{resolver=resolveOneNpm}={}
  if(packages.length>200)issues.push({path:"registry graph",reason:"advisory batch limit exceeded"});
  return {packages,issues};
 }
-async function resolveOneNpm(root){
- if(!npmPin.test(root.name+"@"+root.version))throw Error("invalid registry root");
+export async function resolveOneNpm(root,{offline=false}={}){
+ if(root!==null&&!npmPin.test(root.name+"@"+root.version))throw Error("invalid registry root");
+ if(root===null&&!offline)throw Error("empty fixture must be offline");
  const directory=await mkdtemp(resolve(tmpdir(),"veyrost-registry-audit-"));
  try{
   await mkdir(resolve(directory,"home"));await mkdir(resolve(directory,"cache"));
-  await writeFile(resolve(directory,"package.json"),JSON.stringify({name:"veyrost-audit-fixture",version:"1.0.0",private:true,dependencies:{[root.name]:root.version}}));
-  const userConfig=resolve(directory,"empty.npmrc");
-  await writeFile(userConfig,"");
-  execFileSync("npm",["install","--package-lock-only","--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org","--lockfile-version=3","--fetch-retries=0","--fetch-timeout=20000"],{
+  await writeFile(resolve(directory,"package.json"),JSON.stringify({name:"veyrost-audit-fixture",version:"1.0.0",private:true,dependencies:root===null?{}:{[root.name]:root.version}}));
+  const userConfig=resolve(directory,"user.npmrc"),globalConfig=resolve(directory,"global.npmrc");
+  await writeFile(userConfig,"");await writeFile(globalConfig,"");
+  execFileSync("npm",["install","--package-lock-only","--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org","--lockfile-version=3","--fetch-retries=0","--fetch-timeout=20000",...(offline?["--offline"]:[])],{
    cwd:directory,timeout:45000,maxBuffer:1024*1024,stdio:"pipe",
-   env:{PATH:process.env.PATH||"/usr/bin:/bin",HOME:resolve(directory,"home"),CI:"true",npm_config_userconfig:userConfig,npm_config_globalconfig:userConfig,npm_config_cache:resolve(directory,"cache")}
+   env:{PATH:process.env.PATH||"/usr/bin:/bin",HOME:resolve(directory,"home"),CI:"true",npm_config_userconfig:userConfig,npm_config_globalconfig:globalConfig,npm_config_cache:resolve(directory,"cache")}
   });
   const raw=await readFile(resolve(directory,"package-lock.json"),"utf8");
   if(Buffer.byteLength(raw)>2*1024*1024)throw Error("registry lock too large");
