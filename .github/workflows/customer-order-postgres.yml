@@ -35,7 +35,7 @@ jobs:
           "$bindir/initdb" -D "$root/data" -U postgres --auth-local=trust --auth-host=reject --no-locale
           "$bindir/pg_ctl" -D "$root/data" -l "$root/log" -o "-h '' -k $root/socket -p 55432" -w start
           psql_args=(-X -v ON_ERROR_STOP=1 -h "$root/socket" -p 55432 -U postgres -d postgres)
-          "$bindir/psql" "${psql_args[@]}" -f tests/fixtures/customer-order-acl-fixture.sql -f supabase/migrations/20261206041129_customer_portal_server_only_updates.sql -f supabase/verification/default-object-acl-candidate.sql -f tests/fixtures/customer-order-acl-smoke.sql
+          "$bindir/psql" "${psql_args[@]}" -f tests/fixtures/customer-order-acl-fixture.sql -f supabase/migrations/20261205085223_harden_customer_order_table_privileges.sql -f supabase/migrations/20261205134703_revoke_public_sequence_function_defaults.sql -f supabase/migrations/20261206041129_customer_portal_server_only_updates.sql -f tests/fixtures/customer-order-acl-smoke.sql
           for check in supabase/verification/customer_order_privileges.sql supabase/verification/public_default_object_privileges.sql; do
             findings="$("$bindir/psql" "${psql_args[@]}" -At -f "$check")"
             if [[ -n "$findings" ]]; then printf '%s\n' "$findings"; exit 1; fi
