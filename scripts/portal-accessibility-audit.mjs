@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import axe from "axe-core";
 import worker from "../hosting/portal-worker.mjs";
 import { storagePaths } from "../hosting/portal-routes.mjs";
-import { summarizeLabSample } from "./portal-lab-metrics.mjs";
+import { summarizeLabSample, summarizeSearchFrameSamples } from "./portal-lab-metrics.mjs";
 import { auditLabResourceBudget, RESOURCE_BUDGET } from "./portal-resource-budget.mjs";
 
 const root=await realpath(process.argv[2]);
@@ -38,7 +38,7 @@ const server=createServer(async(req,res)=>{
 });
 server.listen(0,"127.0.0.1");await once(server,"listening");
 const origin="http://127.0.0.1:"+server.address().port;
-let browser;const findings=[],lab=[];let scans=0,manual=0;
+let browser;const findings=[],lab=[],searchFrames=[];let scans=0,manual=0;
 const tags=["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22a","wcag22aa"];
 async function inspect(page,path,width,state){
  // Playwright evaluates the pinned local audit library; the deployed artifact is not modified.
@@ -94,7 +94,14 @@ try{
   }
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>!document.querySelector("#vp-home-query")?.disabled);
-  await page.locator("#vp-home-query").fill("serv");
+  // Trusted keyboard events, with a capture listener and next animation frame.
+  // No query strings or event values are recorded; samples are isolated lab timing only.
+  await page.evaluate(()=>{const field=document.querySelector("#vp-home-query");const times=[];Object.defineProperty(window,"__searchFrameTimes",{value:times});field.addEventListener("input",()=>{const start=performance.now();requestAnimationFrame(()=>times.push(performance.now()-start))},{capture:true});});
+  const homeQuery=page.locator("#vp-home-query");await homeQuery.focus();
+  for(const key of ["s","e","r","v"]){await page.keyboard.press(key);await page.waitForFunction(count=>window.__searchFrameTimes.length>=count,["s","e","r","v"].indexOf(key)+1);}
+  assert.equal(await homeQuery.inputValue(),"serv");assert.ok(await page.locator("#vp-home-results a").count());
+  const timing=summarizeSearchFrameSamples(await page.evaluate(()=>window.__searchFrameTimes));assert.equal(timing.samples,4);
+  searchFrames.push({width,...timing});console.log("PORTAL_SEARCH_FRAME_LAB",JSON.stringify({width,...timing,scope:"synthetic input event to next animation frame; not paint, Lighthouse or INP"}));
   await inspect(page,"/",width,"search");
   await page.locator(".vp-home-search .vp-advanced-search summary").click();
   await inspect(page,"/",width,"advanced-search");
@@ -120,7 +127,7 @@ try{
  assert.equal(scans,paths.length*2+12+18);
  const summary={scope:"public sitemap routes; isolated Chromium, external requests blocked; default mobile/desktop, search states and nine public light/large-text pages",axeVersion:axe.version,scans,ruleViolations:findings.length,manualReviewNodes:manual,conformance:"NOT_CERTIFIED"};
  console.log("A11Y_SUMMARY",JSON.stringify(summary));
- assert.equal(lab.length,paths.length*2);
+ assert.equal(lab.length,paths.length*2);assert.equal(searchFrames.length,2);
  console.log("PORTAL_LAB_SUMMARY",JSON.stringify({scope:"local Chromium, unthrottled, external requests blocked; 500 ms passive observation after load; not Lighthouse, not field CWV",samples:lab.length,lcpObserved:lab.filter(x=>x.lcpMs!==null).length,clsObserved:lab.filter(x=>x.cls!==null).length,lcpAbove2500:lab.filter(x=>x.lcpMs!==null&&x.lcpMs>2500).length,clsAbovePointOne:lab.filter(x=>x.cls!==null&&x.cls>0.1).length,inp:"NOT_MEASURED",fieldCWV:"NOT_MEASURED"}));
  const budgetFindings=auditLabResourceBudget(lab);
  console.log("PORTAL_RESOURCE_BUDGET",JSON.stringify({samples:lab.length,limits:RESOURCE_BUDGET,findings:budgetFindings,scope:"isolated browser resources only; not provider quotas or billing"}));
