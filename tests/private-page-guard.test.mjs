@@ -5,7 +5,7 @@ const pending="veyrost-auth-pending";
 const confirmed=id=>({id,email_confirmed_at:"2026-12-01"});
 function fixture({owners=["A","A"],assurance={currentLevel:"aal1",nextLevel:"aal1"},duringAssurance,failImport=false}={}){
  const classes=new Set(),handlers=new Map(),redirects=[],stored=new Map();
- let reads=0,reloads=0,notify=()=>{},replacement=null;
+ let reads=0,reloads=0,notify=()=>{},replacement=null,currentAssurance=assurance;
  const document={documentElement:{lang:"en",classList:{add:s=>classes.add(s),remove:s=>classes.delete(s)}},
  body:{replaceChildren:value=>{replacement=value;}},
  createElement:tag=>({tag,style:{},append(){},addEventListener(){}})};
@@ -18,17 +18,18 @@ function fixture({owners=["A","A"],assurance={currentLevel:"aal1",nextLevel:"aal
   return {supabase:{auth:{
    getUser:async()=>({data:{user:owners[Math.min(reads++,owners.length-1)]?confirmed(owners[Math.min(reads-1,owners.length-1)]):null}}),
    onAuthStateChange:fn=>{notify=fn;},
-   mfa:{getAuthenticatorAssuranceLevel:async()=>{duringAssurance?.(notify);return {data:assurance};}}
+   mfa:{getAuthenticatorAssuranceLevel:async()=>{duringAssurance?.(notify);return {data:currentAssurance};}}
   }}};
  };
  return {classes,redirects,stored,handlers,get reloads(){return reloads;},get reads(){return reads;},get replacement(){return replacement;},
  run:()=>createPrivatePageGuard({document,location,window,localStorage,loadClient}),
- event:(...args)=>notify(...args)};
+ event:(...args)=>notify(...args),setAssurance:value=>{currentAssurance=value;}};
 }
 test("guard opens only after verified owner and assurance agree twice",async()=>{
  const f=fixture();await f.run();
  assert.equal(f.reads,2);assert.equal(f.classes.has(pending),false);assert.deepEqual(f.redirects,[]);
- f.event("TOKEN_REFRESHED",{user:confirmed("A")});assert.equal(f.classes.has(pending),false);
+ f.event("TOKEN_REFRESHED",{user:confirmed("A")});assert.equal(f.classes.has(pending),true);
+ await new Promise(resolve=>setTimeout(resolve,20));assert.equal(f.classes.has(pending),false);assert.equal(f.reads,4);
 });
 test("guard keeps the view closed on owner change or sign-out during admission",async()=>{
  for(const options of [{owners:["A","B"]},{duringAssurance:notify=>notify("SIGNED_OUT",null)},{duringAssurance:notify=>notify("TOKEN_REFRESHED",null)}]){
@@ -53,4 +54,35 @@ test("cached private views are hidden before caching and reloaded on restoration
  f.handlers.get("pagehide")({persisted:false});assert.equal(f.classes.has(pending),false);
  f.handlers.get("pagehide")({persisted:true});assert.equal(f.classes.has(pending),true);
  f.handlers.get("pageshow")({persisted:true});assert.equal(f.reloads,1);assert.equal(f.classes.has(pending),true);
+});
+
+test("same-account security change rechecks assurance before displaying private content",async()=>{
+ const f=fixture();await f.run();
+ f.setAssurance({currentLevel:"aal1",nextLevel:"aal2"});
+ f.event("USER_UPDATED",{user:confirmed("A")});
+ assert.equal(f.classes.has(pending),true);
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert.deepEqual(f.redirects,["/account"]);assert.equal(f.classes.has(pending),true);
+});
+test("password recovery and sign-out cannot reopen private content",async()=>{
+ for(const event of ["PASSWORD_RECOVERY","SIGNED_OUT"]){
+  const f=fixture();await f.run();
+  f.event("MFA_CHALLENGE_VERIFIED",{user:confirmed("A")});
+  f.event(event,event==="SIGNED_OUT"?null:{user:confirmed("A")});
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(f.classes.has(pending),true);assert.deepEqual(f.redirects,["/account"]);
+ }
+});
+test("same-owner MFA event during initial admission invalidates stale verification",async()=>{
+ let changed=false;
+ const f=fixture({duringAssurance:notify=>{if(!changed){changed=true;notify("MFA_CHALLENGE_VERIFIED",{user:confirmed("A")});}}});
+ await f.run();assert.equal(f.classes.has(pending),true);
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert.equal(f.classes.has(pending),false);assert.equal(f.reads,3);
+});
+test("refresh with an unconfirmed or replaced account redirects before showing content",async()=>{
+ for(const user of [{id:"A"},{id:"B",email_confirmed_at:"2026-12-01"}]){
+  const f=fixture();await f.run();f.event("TOKEN_REFRESHED",{user});
+  assert.equal(f.classes.has(pending),true);assert.deepEqual(f.redirects,["/account"]);
+ }
 });
