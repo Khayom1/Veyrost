@@ -48,6 +48,7 @@ export const portalAssets = Object.freeze([
   "assets/account-export.mjs",
   "assets/veyrost-account.css",
   "assets/veyrost-auth-client.mjs",
+  "assets/veyrost-password-screen.mjs",
   "assets/veyrost-auth-guard.mjs",
   "assets/veyrost-backend.js",
   "assets/veyrost-brand.css",

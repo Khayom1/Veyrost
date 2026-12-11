@@ -90,7 +90,7 @@ export default {
       result.set("Permissions-Policy", sensitivePermissions);
       if (request.method === "GET") {
         let html,policy;
-        try{html=await asset.text();policy=await documentPolicy(html);}catch{return unavailable(request,headers);}
+        try{html=await asset.text();policy=await documentPolicy(html,path);}catch{return unavailable(request,headers);}
         result.set("Content-Security-Policy",policy);
         for (const name of ["content-length","content-encoding","etag","last-modified"]) result.delete(name);
         body = html;
