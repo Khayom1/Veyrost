@@ -114,6 +114,10 @@ try {
     await page.keyboard.press("Escape");
     assert.equal(await menu.getAttribute("aria-expanded"), "false");
     assert.equal(await page.locator(":focus").getAttribute("id"), "menu-toggle");
+    assert.equal(await page.locator("#mobile-nav").evaluate(el=>el.inert),true);
+    await menu.click();assert.equal(await page.locator("#mobile-nav").evaluate(el=>el.inert),false);
+    await page.locator("#mobile-nav a").first().focus();await page.locator("h1").dispatchEvent("click");
+    assert.equal(await page.locator("#mobile-nav").evaluate(el=>el.inert),true);assert.equal(await menu.evaluate(el=>el===document.activeElement),true);
     assert.equal(await page.locator("#home-order-cta").textContent(), heading);
     const studioLink = page.locator("a[href=\"https://studio.veyrost.com/\"]").filter({hasText: /Studio/});
     assert.ok(await studioLink.count() >= 1, "Studio entry point is present");
@@ -308,10 +312,14 @@ try {
     const draftLeaks=[];
     const observeDraft=request=>{if(request.url().includes(draftMarker)||(request.postData()||"").includes(draftMarker))draftLeaks.push(request.url())};
     page.on("request",observeDraft);
+    await page.locator("[data-feedback-prepare]").click();
+    assert.equal(await page.locator("[data-feedback-title]").getAttribute("aria-invalid"),"true");assert.equal(await page.locator("[data-feedback-details]").getAttribute("aria-invalid"),"true");
+    assert.equal(await page.locator("[data-feedback-title]").evaluate(el=>el===document.activeElement),true);assert.match(await page.locator("[data-feedback-title]").getAttribute("aria-describedby"),/feedback-validation-state/);
     await page.locator('[data-feedback-topic]').selectOption("accessibility");
     await page.locator('[data-feedback-title]').fill(draftMarker);
     await page.locator('[data-feedback-details]').fill("Synthetic expected and actual behavior");
     await page.locator('[data-feedback-prepare]').click();
+    assert.equal(await page.locator("[data-feedback-title]").getAttribute("aria-invalid"),null);assert.equal(await page.locator("[data-feedback-details]").getAttribute("aria-invalid"),null);
     assert.match(await page.locator('[data-feedback-output]').inputValue(),new RegExp(draftMarker));
     assert.equal(await page.locator('[data-feedback-copy]').isEnabled(),true);
     assert.equal(await page.evaluate(v=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(x=>String(x).includes(v)),draftMarker),false);
