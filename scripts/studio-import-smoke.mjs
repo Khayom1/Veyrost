@@ -4,6 +4,7 @@ import {mkdtemp, mkdir, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import worker from '../studio/ide-worker.mjs';
+import {runCloudLibrarySmoke} from './studio-cloud-library-smoke.mjs';
 
 const origin='https://studio.veyrost.com';
 const js=await (await worker.fetch(new Request(origin+'/studio.js'),{})).text();
@@ -105,12 +106,40 @@ try{
   const selectFile=async name=>page.locator('#file-list .file-button').filter({hasText:name}).click();
   await selectFile('README.md');
   await page.locator('#file-options summary').click();await page.locator('#duplicate-file').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),1);await page.locator('#history-undo').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),0);await page.locator('#file-options summary').click();
+  // The local outline navigates text without changing the file; stale rows are cleared.
+  await selectFile('README.md');const outlineSource='# Intro\n\n## Салом\n~~~\n# hidden\n~~~';
+  await page.locator('#source').fill(outlineSource);await page.locator('#file-outline summary').click();
+  const outlineItems=page.locator('#outline-list button');await outlineItems.first().waitFor();
+  assert.equal(await outlineItems.count(),2);await outlineItems.filter({hasText:'Салом'}).click();
+  assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),outlineSource.indexOf('## Салом'));
+  assert.equal(await page.locator('#source').inputValue(),outlineSource);
+  await page.locator('#source').fill('# New heading');assert.equal(await outlineItems.count(),0);
+  assert.match(await page.locator('#outline-status').textContent(),/File changed/);
+  await page.locator('#outline-refresh').click();assert.equal(await outlineItems.count(),1);
+  await selectFile('src/a.txt');assert.match(await page.locator('#outline-status').textContent(),/not supported/);
+  await page.locator('#file-outline summary').click();
   await selectFile('README.md');await page.locator('#source').fill('first\nsecond\nthird');await page.locator('.editor-options summary').click();await page.locator('#goto-line').fill('2');await page.locator('#goto-line-apply').click();assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),6);
   await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),false);
   await page.locator('#tab-indent').check();await page.locator('#source').focus();await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),true);await page.locator('#tab-indent').uncheck();await page.locator('#font-size').selectOption('17');await page.locator('.editor-options summary').click();await page.locator('#source').fill('needle needle');
   await selectFile('src/a.txt');await page.locator('#source').fill('needle');
   await page.locator('#toggle-search').click();
   await page.locator('#find').fill('needle');await page.locator('#replacement').fill('updated');
+  // Exercise current-file navigation, selection replacement and undo independently of project replacement.
+  await selectFile('README.md');
+  await page.locator('#source').evaluate(el=>el.setSelectionRange(0,0));
+  await page.locator('#find-next').click();
+  assert.deepEqual(await page.locator('#source').evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,6]);
+  await page.locator('#find-next').click();
+  assert.deepEqual(await page.locator('#source').evaluate(el=>[el.selectionStart,el.selectionEnd]),[7,13]);
+  await page.locator('#find-previous').click();
+  assert.deepEqual(await page.locator('#source').evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,6]);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#replace-selected').click();
+  assert.equal(await page.locator('#source').inputValue(),'updated needle');
+  await page.locator('#history-undo').click();
+  assert.equal(await page.locator('#source').inputValue(),'needle needle');
+  await selectFile('src/a.txt');
+  assert.equal(await page.locator('#source').inputValue(),'needle');
   page.once('dialog',dialog=>dialog.dismiss());
   await page.locator('#replace-project').click();assert.equal(await page.locator('#source').inputValue(),'needle');
   page.once('dialog',dialog=>dialog.accept());
@@ -231,15 +260,85 @@ try{
   await page.locator('.workspace-tabs [data-jump=editor]').click();page.once('dialog',d=>d.accept());await page.locator('#editor-device-save').click();await waitText(page,'device-status','Project saved');
   await page.locator('[data-repo-view=branches]').click();await page.locator('#native-init').waitFor();await page.waitForFunction(()=>!document.getElementById('native-init').disabled);page.once('dialog',d=>d.accept());await page.locator('#native-init').click();await page.locator('#native-branches').waitFor();await waitText(page,'native-branch-label','main');
   await page.locator('#native-branch-name').fill('feature');await page.locator('#native-create-branch').click();await page.locator('#native-branch-list .repo-entry').filter({hasText:'feature'}).getByRole('button',{name:'Switch',exact:true}).click();await waitText(page,'native-branch-label','feature');
-  await page.locator('[data-repo-view=edit]').click();await page.locator('#source').fill('<h1>Native branch</h1>');await page.locator('[data-repo-view=branches]').click();await page.locator('#native-commit-message').fill('Feature change');await page.locator('#native-commit').click();await waitText(page,'native-commit-list','Feature change');
+  await page.locator('[data-repo-view=edit]').click();await page.locator('#source').fill('<h1>Native branch</h1>');await page.locator('[data-repo-view=branches]').click();await page.locator('#native-commit-message').fill('Feature change');await page.locator('#native-commit').click();await waitText(page,'native-commit-list','Feature change');await page.locator('#native-commit-list .repo-entry').filter({hasText:'Feature change'}).getByRole('button',{name:'View commit',exact:true}).click();await page.locator('#native-commit-files').getByRole('button',{name:'Compare',exact:true}).click();assert.match(await page.locator('#native-commit-diff').textContent(),/Native branch/);assert.match(await page.locator('#native-commit-diff').textContent(),/Changed/);
   await page.locator('[data-repo-view=pulls]').click();await page.locator('#native-pulls').waitFor();await page.locator('#native-source').selectOption('feature');await page.locator('#native-target').selectOption('main');await page.locator('#native-pull-title').fill('Feature proposal');await page.locator('#native-create-pull').click();await waitText(page,'native-pull-list','Feature proposal');
-  await page.locator('#native-pull-list').getByRole('button',{name:'Compare',exact:true}).click();assert.match(await page.locator('#native-pull-diff').textContent(),/index.html/);
+  await page.locator('#native-pull-list').getByRole('button',{name:'Compare',exact:true}).click();await page.locator('#native-pull-files').getByRole('button',{name:'Compare',exact:true}).waitFor();assert.match(await page.locator('#native-pull-files').textContent(),/index.html/);assert.match(await page.locator('#native-pull-readiness').textContent(),/fast-forward/);await page.locator('#native-pull-plan summary').click();assert.match(await page.locator('#native-plan-summary').textContent(),/Pinned revisions only; no merge performed/);assert.match(await page.locator('#native-plan-summary').textContent(),/Source-only change: 1/);assert.match(await page.locator('#native-plan-summary').textContent(),/File conflict: 0/);assert.match(await page.locator('#native-plan-list').textContent(),/index.html/);await page.locator('#native-pull-files').getByRole('button',{name:'Compare',exact:true}).click();await page.locator('#native-pull-diff').waitFor();assert.match(await page.locator('#native-pull-diff').textContent(),/Native branch/);assert.match(await page.locator('#native-pull-diff').textContent(),/Changed/);
+  // An intervening commit must invalidate the old review. Refresh preserves it as a closed record.
+  await page.locator('[data-repo-view=edit]').click();await page.locator('#source').fill('<h1>Native branch revision 2</h1>');
+  await page.locator('[data-repo-view=branches]').click();await page.locator('#native-commit-message').fill('Feature revision 2');await page.locator('#native-commit').click();await waitText(page,'native-commit-list','Feature revision 2');
+  await page.locator('[data-repo-view=pulls]').click();const refreshReview=page.locator('#native-pull-list').getByRole('button',{name:'Refresh review',exact:true});await refreshReview.waitFor();
+  assert.equal(await page.locator('#native-pull-list').getByRole('button',{name:'Merge',exact:true}).isDisabled(),true);
+  page.once('dialog',d=>d.accept());await refreshReview.click();await waitText(page,'native-pull-list','Closed');
+  assert.equal(await page.locator('#native-pull-list .repo-entry').filter({hasText:'Feature proposal'}).count(),2);
+  await page.locator('#native-pull-filter').selectOption('open');
+  assert.equal(await page.locator('#native-pull-list .repo-entry').filter({hasText:'Feature proposal'}).count(),1);
+  await page.locator('#native-pull-list').getByRole('button',{name:'Compare',exact:true}).click();await page.locator('#native-pull-files').getByRole('button',{name:'Compare',exact:true}).click();assert.match(await page.locator('#native-pull-diff').textContent(),/Native branch revision 2/);
+  await page.locator('#native-pull-filter').selectOption('all');
   await page.locator('[data-repo-view=branches]').click();await page.locator('#native-branch-list .repo-entry').filter({hasText:'main'}).getByRole('button',{name:'Switch',exact:true}).click();await waitText(page,'native-branch-label','main');
   await page.locator('[data-repo-view=edit]').click();assert.equal(await page.locator('#source').inputValue(),'<h1>Changed</h1>');
   await page.locator('[data-repo-view=pulls]').click();await page.locator('#native-pull-list').getByRole('button',{name:'Merge',exact:true}).waitFor();page.once('dialog',d=>d.accept());await page.locator('#native-pull-list').getByRole('button',{name:'Merge',exact:true}).click();await waitText(page,'native-pull-list','Merged');
-  await page.locator('[data-repo-view=edit]').click();assert.equal(await page.locator('#source').inputValue(),'<h1>Native branch</h1>');
-  await page.locator('[data-repo-view=issues]').click();await page.locator('#native-issue-title').fill('Document setup');await page.locator('#native-create-issue').click();await waitText(page,'native-issue-list','Document setup');await page.locator('#native-issue-list').getByRole('button',{name:'Close',exact:true}).click();await waitText(page,'native-issue-list','Closed');await page.locator('#native-issue-list').getByRole('button',{name:'Reopen',exact:true}).click();await waitText(page,'native-issue-list','Open');
-  const nativeDownload=page.waitForEvent('download');page.once('dialog',d=>d.accept());await page.locator('#native-export').click();const nativeFile=await nativeDownload;const nativeBackup=JSON.parse(await readFile(await nativeFile.path(),'utf8'));assert.equal(nativeBackup.repository.branches.length,2);assert.equal(nativeBackup.repository.pulls[0].state,'merged');
+  await page.locator('[data-repo-view=edit]').click();assert.equal(await page.locator('#source').inputValue(),'<h1>Native branch revision 2</h1>');
+  // Recover the initial snapshot by appending a commit, not rewriting history.
+  await page.locator('[data-repo-view=branches]').click();
+  const initialSnapshot=page.locator('#native-commit-list .repo-entry').filter({hasText:'Initial version'}).getByRole('button',{name:'Restore snapshot',exact:true});
+  await initialSnapshot.waitFor();page.once('dialog',d=>d.accept());await initialSnapshot.click();await waitText(page,'native-commit-list','Restore snapshot #1');
+  assert.match(await page.locator('#native-commit-list').textContent(),/Feature revision 2/);
+  await page.locator('[data-repo-view=edit]').click();assert.equal(await page.locator('#source').inputValue(),'<h1>Changed</h1>');
+  // Recover an individual historical file into the editor, then undo without changing stored commits.
+  await page.locator('[data-repo-view=branches]').click();
+  await page.locator('#native-commit-list .repo-entry').filter({hasText:'Feature revision 2'}).getByRole('button',{name:'View commit',exact:true}).click();
+  const recoverFile=page.locator('#native-commit-files').getByRole('button',{name:'Restore file to editor',exact:true});
+  await recoverFile.waitFor();page.once('dialog',d=>d.dismiss());await recoverFile.click();assert.equal(await page.locator('#native-commit-detail').isVisible(),true);
+  page.once('dialog',d=>d.accept());await recoverFile.click();await page.locator('#source').waitFor();
+  assert.equal(await page.locator('#source').inputValue(),'<h1>Native branch revision 2</h1>');
+  await page.locator('#history-undo').click();assert.equal(await page.locator('#source').inputValue(),'<h1>Changed</h1>');
+  // Pin a historical commit and verify the ZIP contains its exact files, not the active working copy.
+  await page.locator('[data-repo-view=branches]').click();await page.locator('#native-tags summary').click();
+  await page.locator('#native-tag-name').fill('v1.0.0');await page.locator('#native-tag-commit').selectOption('1');
+  page.once('dialog',d=>d.accept());await page.locator('#native-tag-create').click();
+  await waitText(page,'native-tag-list','v1.0.0');
+  assert.match(await page.locator('#native-tag-list').textContent(),/#1/);
+  const taggedDownload=page.waitForEvent('download');page.once('dialog',d=>d.accept());
+  await page.locator('#native-tag-list').getByRole('button',{name:'Download tagged ZIP',exact:true}).click();
+  const taggedFile=await taggedDownload;assert.equal(taggedFile.suggestedFilename(),'v1.0.0.zip');
+  assert.deepEqual(await readFile(await taggedFile.path()),await archive([{path:'index.html',source:'<h1>Changed</h1>'}]));
+  await page.locator('#native-git-export summary').click();
+  const gitDownload=page.waitForEvent('download');page.once('dialog',d=>d.accept());await page.locator('#native-git-download').click();
+  const gitFile=await gitDownload;assert.equal(gitFile.suggestedFilename(),'veyrost-repository.fi');
+  const gitStream=await readFile(await gitFile.path(),'utf8');assert.ok(gitStream.startsWith('feature done\n'));assert.match(gitStream,/reset refs\/heads\/main/);assert.match(gitStream,/reset refs\/heads\/feature/);assert.match(gitStream,/reset refs\/tags\/v1\.0\.0/);assert.ok(gitStream.endsWith('done\n'));
+
+  await page.locator('[data-repo-view=issues]').click();await page.locator('#native-issue-title').fill('Document setup');await page.locator('#native-create-issue').click();await waitText(page,'native-issue-list','Document setup');await page.locator('#native-issue-list').getByRole('button',{name:'Close',exact:true}).click();await waitText(page,'native-issue-list','Closed');await page.locator('#native-issue-filter').selectOption('open');assert.match(await page.locator('#native-issue-list').textContent(),/No entries/);await page.locator('#native-issue-filter').selectOption('closed');await page.locator('#native-issue-search').fill('document');assert.match(await page.locator('#native-issue-list').textContent(),/Document setup/);await page.locator('#native-issue-filter').selectOption('all');await page.locator('#native-issue-search').fill('');await page.locator('#native-issue-list').getByRole('button',{name:'Reopen',exact:true}).click();await waitText(page,'native-issue-list','Open');
+  const nativeDownload=page.waitForEvent('download');page.once('dialog',d=>d.accept());await page.locator('#native-export').click();const nativeFile=await nativeDownload;const nativeBackup=JSON.parse(await readFile(await nativeFile.path(),'utf8'));assert.equal(nativeBackup.repository.branches.length,2);assert.equal(nativeBackup.repository.pulls[0].state,'closed');assert.equal(nativeBackup.repository.pulls[1].state,'merged');assert.equal(nativeBackup.repository.commits.length,4);assert.equal(nativeBackup.repository.commits.at(-1).message,'Restore snapshot #1');assert.equal(nativeBackup.format,'veyrost-native-repository-v2');assert.equal(nativeBackup.repository.tags[0].name,'v1.0.0');assert.equal(nativeBackup.repository.tags[0].commit,1);
+
+  // Local fork starts from committed HEAD and stores a separate independent record.
+  const originalHead=nativeBackup.repository.commits.find(c=>c.id===nativeBackup.repository.branches.find(b=>b.name===nativeBackup.repository.current).head);
+  assert.ok(originalHead);
+  page.once('dialog',d=>d.dismiss());await page.locator('#native-fork').click();
+  page.once('dialog',d=>d.accept());await page.locator('#native-fork').click();await waitText(page,'native-status','Local fork created');
+  await page.locator('.workspace-tabs [data-jump=projects]').click();
+  const forkRow=page.locator('#device-list .project-row').filter({hasText:'Local fork'});await forkRow.waitFor();assert.equal(await forkRow.count(),1);
+  page.on('dialog',function acceptFork(d){d.accept()});
+  await forkRow.getByRole('button',{name:'Open',exact:true}).click();await page.locator('#source').waitFor();
+  assert.equal(await page.locator('#source').inputValue(),originalHead.workspace.files.find(f=>f.path===originalHead.workspace.active).source);
+  await page.locator('[data-repo-view=branches]').click();await page.locator('#native-branches').waitFor();await waitText(page,'native-branch-label',nativeBackup.repository.current);
+  const forkDownload=page.waitForEvent('download');await page.locator('#native-export').click();const forkFile=await forkDownload;
+  const forkBackup=JSON.parse(await readFile(await forkFile.path(),'utf8'));
+  assert.deepEqual(forkBackup.repository.commits,nativeBackup.repository.commits);
+  assert.deepEqual(forkBackup.repository.branches,nativeBackup.repository.branches);
+  assert.deepEqual(forkBackup.repository.tags,nativeBackup.repository.tags);
+  assert.deepEqual(forkBackup.repository.pulls,[]);assert.deepEqual(forkBackup.repository.issues,[]);
+  await page.locator('[data-repo-view=edit]').click();await page.locator('#source').fill('fork-only change');
+  await page.locator('#editor-device-save').click();await waitText(page,'device-status','Project saved');
+  await page.locator('[data-repo-view=branches]').click();await page.locator('#native-commit-message').fill('Fork-only commit');await page.locator('#native-commit').click();await waitText(page,'native-commit-list','Fork-only commit');
+  const persisted=await page.evaluate(()=>new Promise((resolve,reject)=>{
+   const req=indexedDB.open('veyrost-studio-device-v1',1);req.onerror=()=>reject(req.error);
+   req.onsuccess=()=>{const db=req.result,tx=db.transaction('projects','readonly'),get=tx.objectStore('projects').getAll();get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);tx.oncomplete=()=>db.close()};
+  }));
+  const copies=persisted.filter(r=>r.localFork===true);assert.equal(copies.length,1);
+  assert.equal(copies[0].repository.commits.at(-1).message,'Fork-only commit');
+  const originals=persisted.filter(r=>r.localFork!==true&&r.repository);
+  assert.equal(originals.length,1);assert.deepEqual(originals[0].repository,nativeBackup.repository);
+  page.removeAllListeners('dialog');
   await page.locator('.workspace-tabs [data-jump=projects]').click();await page.locator('#backup-options summary').click();page.once('dialog',d=>d.accept());await page.locator('#native-restore').setInputFiles({name:'repository.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(nativeBackup))});await waitText(page,'device-status','Repository restored');assert.equal(await page.locator('#device-list .project-row').filter({hasText:'repo'}).count()>=2,true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);assert.deepEqual(errors,[]);console.log('PASS Studio local repository branch, commit, pull request, merge, issue and backup lifecycle',viewport);
   await context.close();
@@ -274,4 +373,10 @@ try{
  assert.match(await page.locator('#notice').textContent(),/Account verified/);assert.equal(await page.evaluate(()=>window.__studioMockWrites),0);
  await page.locator('#save-cloud').click();await waitText(page,'save-state','Cloud saved');assert.equal(await page.evaluate(()=>window.__studioMockWrites),1);
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Studio mocked MFA: explicit post-verification cloud save');
+ await runCloudLibrarySmoke(browser,worker,origin);
+ const {runStudioLocalToolsSmoke}=await import('./studio-local-tools-smoke.mjs');await runStudioLocalToolsSmoke(browser,worker,origin);
+ const {runStudioDiagnosticsSmoke}=await import('./studio-diagnostics-smoke.mjs');await runStudioDiagnosticsSmoke(browser,worker,origin);
+ const {runStudioDependencySmoke}=await import('./studio-dependency-smoke.mjs');await runStudioDependencySmoke(browser,worker,origin);
+ const {runStudioMergeSmoke}=await import('./studio-divergent-merge-smoke.mjs');await runStudioMergeSmoke(browser,worker,origin);
+ await import('./studio-responsive-accessibility-smoke.mjs');
 }finally{await browser.close();await rm(temp,{recursive:true,force:true})}

@@ -26,6 +26,7 @@
 <meta property="og:image:height" content="256">
 <meta property="og:image:alt" content="VEYROST emblem">
 <meta name="twitter:image:alt" content="VEYROST emblem">
+<script type="module" src="/assets/portal-display.mjs"></script>
 </head>
 <body>
 <a class="vr-skip-link" href="#main-content">Skip to main content</a>
@@ -40,13 +41,13 @@
     <a href="/help">Project help</a>
   </section>
   <noscript><p>Enable JavaScript to use the builder, or use the ready-made templates. <a href="/help#templates">Project help</a> · <a href="/orders#order-form">Open the order form</a></p></noscript>
-  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" hidden novalidate>
+  <form id="brief-form" class="brief-grid" aria-describedby="brief-required-note" novalidate>
     <section class="brief-card" aria-labelledby="brief-fields-heading">
       <h2 id="brief-fields-heading">Your project</h2>
       <p id="brief-required-note">Fields marked * are required. All other fields are optional.</p>
       <p id="brief-validation-summary" role="alert" hidden></p>
       <label for="brief-service">Type of service <span aria-hidden="true">*</span></label>
-      <select id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="For example, a site where customers can view services and send an enquiry.">Website</option>
+      <select disabled data-brief-pending id="brief-service" required aria-describedby="brief-service-hint"><option value="website" data-hint="For example, a site where customers can view services and send an enquiry.">Website</option>
 <option value="web_app" data-hint="For example, a browser tool for staff to review and update requests.">Web app</option>
 <option value="mobile_app" data-hint="For example, an Android app people can use on their phones.">Mobile app</option>
 <option value="telegram_bot" data-hint="For example, a bot that answers questions and records requests.">Telegram bot</option>
@@ -54,31 +55,31 @@
 <option value="design" data-hint="For example, improving a confusing screen or designing a clearer navigation flow.">UI / UX design</option>
 <option value="audit" data-hint="For example, reviewing why a key page is slow or hard to use.">Technical audit</option>
 <option value="other" data-hint="Describe the work you want to make easier.">Not sure yet</option></select>
-      <small id="brief-service-hint"></small>
+      <small id="brief-service-hint">For example, a site where customers can view services and send an enquiry.</small>
       <label for="brief-title">Project title <span aria-hidden="true">*</span></label>
-      <input id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
+      <input disabled data-brief-pending id="brief-title" type="text" required minlength="3" maxlength="140" autocomplete="off">
       <label for="brief-scope">Scope</label>
-      <select id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Describe one result you need ready to use.">Small project</option>
+      <select disabled data-brief-pending id="brief-scope" aria-describedby="brief-scope-hint"><option data-hint="Describe one result you need ready to use.">Small project</option>
 <option data-hint="Describe the one workflow the first version should prove.">First working version (MVP)</option></select>
-      <small id="brief-scope-hint"></small>
+      <small id="brief-scope-hint">Describe one result you need ready to use.</small>
       <label for="brief-problem">What problem are you trying to solve? <span aria-hidden="true">*</span></label>
-<textarea id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
+<textarea disabled data-brief-pending id="brief-problem" rows="3" maxlength="400" data-brief-field minlength="10" required></textarea>
 <label for="brief-audience">Who will use the result? <span aria-hidden="true">*</span></label>
-<textarea id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
+<textarea disabled data-brief-pending id="brief-audience" rows="3" maxlength="200" data-brief-field minlength="3" required></textarea>
 <label for="brief-result">What should the finished result do? <span aria-hidden="true">*</span></label>
-<textarea id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
+<textarea disabled data-brief-pending id="brief-result" rows="3" maxlength="600" data-brief-field minlength="10" required></textarea>
 <label for="brief-check">How will you know it works? (optional)</label>
-<textarea id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
+<textarea disabled data-brief-pending id="brief-check" rows="3" maxlength="400" data-brief-field></textarea>
 <label for="brief-constraints">Budget, timing or other constraints (optional)</label>
-<textarea id="brief-constraints" rows="3" maxlength="500" data-brief-field></textarea>
+<textarea disabled data-brief-pending id="brief-constraints" rows="3" maxlength="500" data-brief-field></textarea>
     </section>
     <section class="brief-card" aria-labelledby="brief-preview-heading">
       <h2 id="brief-preview-heading">Brief preview</h2>
-      <textarea id="brief-preview" rows="10" readonly aria-label="Project brief text"></textarea>
+      <textarea disabled data-brief-pending id="brief-preview" rows="10" readonly aria-label="Project brief text"></textarea>
       <div class="brief-actions">
-        <button type="button" id="brief-copy">Copy brief</button>
-        <button type="button" id="brief-download">Download a text copy</button>
-        <button type="submit" class="primary">Take brief to the order form</button>
+        <button disabled data-brief-pending type="button" id="brief-copy">Copy brief</button>
+        <button disabled data-brief-pending type="button" id="brief-download">Download a text copy</button>
+        <button disabled data-brief-pending type="submit" class="primary">Take brief to the order form</button>
       </div>
       <p>After continuing, you can import the brief in this tab within one hour. You choose whether to import it after signing in.</p>
       <p class="brief-local-note">Copy or download a text backup before leaving this page. Draft fields are not saved automatically. The file is created on your device, not uploaded.</p>
@@ -86,6 +87,7 @@
       <a id="brief-manual-order" href="/orders#order-form" hidden>Open the order form to paste it yourself</a>
     </section>
   </form>
+<section data-public-display aria-label="Display preferences"><label>Theme<select data-display-theme disabled><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label><label>Text size<select data-display-size disabled><option value="normal">Standard</option><option value="large">Large</option></select></label><label>Motion<select data-display-motion disabled><option value="system">System preference</option><option value="reduce">Reduce motion</option><option value="full">Full motion</option></select></label><button type="button" data-display-reset disabled>Reset theme and text</button><p data-display-state role="status" aria-live="polite" aria-atomic="true"></p></section>
 </main>
 </body>
 </html>

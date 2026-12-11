@@ -75,7 +75,7 @@ export function inspectSupabaseRelease({ rootDir = ROOT, projectRef = process.en
   record("protected production environment", /environment:\s*\n\s+name:\s*production/m.test(workflow));
   record("least-privilege workflow token", /permissions:\s*\n\s+contents:\s*read/m.test(workflow) && !/write-all|contents:\s*write/.test(workflow));
   record("deployment concurrency", workflow.includes("cancel-in-progress: false") && workflow.includes("supabase-production"));
-  record("Supabase CLI action pin", workflow.includes("supabase/setup-cli@v3.2.0") && workflow.includes("version: " + SUPABASE_CLI_VERSION));
+  record("Supabase CLI action pin", workflow.includes("supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0") && workflow.includes("version: " + SUPABASE_CLI_VERSION));
   record("environment-scoped access token", workflow.includes("secrets.SUPABASE_ACCESS_TOKEN") && !workflow.includes("secrets.GITHUB_TOKEN"));
   record("auth deploy preserves public auth gateway", workflow.includes("supabase functions deploy veyrost-auth --remote=\"$SUPABASE_PROJECT_REF\" --no-verify-jwt --yes"));
   record("proxy deploy preserves JWT verification", workflow.includes("supabase functions deploy veyrost-proxy --remote=\"$SUPABASE_PROJECT_REF\" --yes") && proxyJwt === true);

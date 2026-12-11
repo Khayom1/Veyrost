@@ -9,7 +9,9 @@ const base = "https://veyrost.com";
 const files = new Set(publishedPaths());
 const env = { ASSETS: { fetch(request) {
   const url = new URL(request.url);
-  return new Response(url.pathname + url.search, { status: files.has(url.pathname.slice(1)) ? 200 : 404 });
+  // Model the actual static provider: HTML assets declare their media type.
+  const headers = url.pathname.endsWith(".html") ? { "Content-Type": "text/html; charset=utf-8" } : {};
+  return new Response(url.pathname + url.search, { status: files.has(url.pathname.slice(1)) ? 200 : 404, headers });
 } } };
 const get = (url, method = "GET") => worker.fetch(new Request(url, { method }), env);
 
@@ -146,4 +148,47 @@ test("404 document assets use root-relative paths at every missing URL", async (
   const html = await readFile(new URL("../404.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /\b(?:href|src)=["']assets\//i);
   assert.match(html, /href="\/assets\/veyrost-emblem\.png"/);
+});
+
+test("public Help is indexable and cannot send search data through network APIs or form submission",async()=>{
+ for(const path of ["/help","/help-ru","/help-tg"]){
+  for(const method of ["GET","HEAD"]){
+   const response=await get(base+path,method);assert.equal(response.status,200);
+   const csp=response.headers.get("content-security-policy");
+   for(const directive of ["default-src 'none'","script-src 'self'","connect-src 'none'","form-action 'none'","frame-src 'none'","worker-src 'none'"])assert.ok(csp.includes(directive),path+" "+directive);
+   assert.equal(response.headers.get("referrer-policy"),"no-referrer");assert.match(response.headers.get("permissions-policy"),/camera=\(\)/);assert.equal(response.headers.get("x-robots-tag"),null);
+   if(method==="HEAD")assert.equal(await response.text(),"");
+  }
+  const alias=await get(base+path+".html");assert.equal(alias.status,308);assert.equal(alias.headers.get("location"),base+path);
+ }
+ const preview=await get("https://preview.workers.dev/help");assert.match(preview.headers.get("x-robots-tag"),/noindex/);
+ const home=await get(base+"/");assert.doesNotMatch(home.headers.get("content-security-policy"),/connect-src 'none'/);
+});
+
+test("status routes are public, indexable and constrained to same-origin read checks",async()=>{
+ for(const path of ["/status","/status-ru","/status-tg"]){
+  for(const method of ["GET","HEAD"]){
+   const response=await get(base+path,method);assert.equal(response.status,200);
+   const directives=response.headers.get("content-security-policy").split("; ");
+   for(const directive of ["default-src 'none'","script-src 'self'","script-src-attr 'none'","connect-src 'self'","form-action 'none'","frame-src 'none'","worker-src 'none'"])assert.ok(directives.includes(directive),path+" "+directive);
+   assert.equal(response.headers.get("referrer-policy"),"no-referrer");assert.match(response.headers.get("permissions-policy"),/camera=\(\)/);assert.equal(response.headers.get("x-robots-tag"),null);
+   if(method==="HEAD")assert.equal(await response.text(),"");
+  }
+  const alias=await get(base+path+".html");assert.equal(alias.status,308);assert.equal(alias.headers.get("location"),base+path);
+ }
+ assert.match((await get("https://preview.workers.dev/status")).headers.get("x-robots-tag"),/noindex/);
+});
+
+test("privacy controls use an indexable local-only document policy",async()=>{
+ for(const method of ["GET","HEAD"]){
+  const response=await get(base+"/privacy",method);
+  assert.equal(response.status,200);
+  const csp=response.headers.get("content-security-policy");
+  for(const directive of ["default-src 'none'","script-src 'self'","style-src 'self'","connect-src 'none'","form-action 'none'","frame-src 'none'","worker-src 'none'"])assert.ok(csp.includes(directive),directive);
+  assert.equal(response.headers.get("referrer-policy"),"no-referrer");
+  assert.equal(response.headers.get("x-robots-tag"),null);
+  assert.match(response.headers.get("permissions-policy"),/camera=\(\)/);
+  if(method==="HEAD")assert.equal(await response.text(),"");
+ }
+ const alias=await get(base+"/privacy.html");assert.equal(alias.status,308);assert.equal(alias.headers.get("location"),base+"/privacy");
 });

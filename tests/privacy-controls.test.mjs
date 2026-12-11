@@ -1,0 +1,21 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";import {DISPLAY_KEYS,resetDisplayPreferences,clearPinnedShortcuts,resetMotionPreference} from "../assets/privacy-controls.mjs";import {allowedPortalAsset} from "../hosting/portal-assets.mjs";
+test("display reset only removes two explicit preference keys, never session or project records",()=>{const data=new Map([...DISPLAY_KEYS.map(k=>[k,"x"]),["auth-session","keep"],["studio-project","keep"],["veyrost-language","tg"]]);const removed=[];assert.equal(resetDisplayPreferences({removeItem(k){removed.push(k);data.delete(k);}}),true);assert.deepEqual(removed,[...DISPLAY_KEYS]);assert.equal(data.size,3);assert.equal(data.get("auth-session"),"keep");});
+test("storage denial is reported as failure without clearing storage",()=>{let attempts=0;assert.equal(resetDisplayPreferences({removeItem(){attempts++;throw Error("denied");}}),false);assert.equal(attempts,2);});
+test("public privacy controls provide three languages, explicit account and Studio policy links and permitted module",()=>{const s=readFileSync("privacy.html","utf8");for(const lang of ["en","tg","ru"])assert.ok(s.includes('data-reset-display="'+lang+'" disabled'));assert.equal((s.match(/href="https:\/\/studio\.veyrost\.com\/studio-policy"/g)||[]).length,3);assert.ok(allowedPortalAsset("/assets/privacy-controls.mjs"));assert.ok(s.includes('src="/assets/privacy-controls.mjs"'));});
+
+test("privacy rights and retention are directly reachable in each language",()=>{const html=readFileSync("privacy.html","utf8");for(const lang of ["en","tg","ru"]){for(const key of ["controls","account","orders","providers","storage","vrc","rights","retention"]){const id="privacy-"+key+"-"+lang;assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);assert.ok(html.includes('href="#'+id+'"'),id);}}assert.equal((html.match(/aria-atomic="true"/g)||[]).length,3);});
+test("partial storage failure is accurately reported and unrelated data is preserved",()=>{const store=new Map([...DISPLAY_KEYS.map(k=>[k,"value"]),["synthetic-session","keep"],["synthetic-project","keep"]]);const attempted=[];assert.equal(resetDisplayPreferences({removeItem(k){attempted.push(k);if(k===DISPLAY_KEYS[0])throw Error("denied");store.delete(k);}}),false);assert.deepEqual(attempted,[...DISPLAY_KEYS]);assert.equal(store.get(DISPLAY_KEYS[0]),"value");assert.equal(store.has(DISPLAY_KEYS[1]),false);assert.equal(store.get("synthetic-session"),"keep");assert.equal(store.get("synthetic-project"),"keep");});
+
+test("privacy shortcut reset removes only the selected shortcut key and offers three language controls",()=>{const map=new Map([["veyrost-platform:shortcuts",'["help"]'],["veyrost-platform:theme","light"],["session-fixture","keep"]]);assert.equal(clearPinnedShortcuts({removeItem(key){map.delete(key)}}),true);assert.deepEqual([...map.entries()],[["veyrost-platform:theme","light"],["session-fixture","keep"]]);assert.equal(clearPinnedShortcuts({removeItem(){throw Error("denied")}}),false);const html=readFileSync("privacy.html","utf8");for(const lang of ["en","ru","tg"])assert.ok(html.includes('data-clear-shortcuts="'+lang+'" disabled'));});
+
+test("motion reset only removes its own key in every privacy locale",()=>{const map=new Map([["veyrost-setting:reduced-motion","true"],["veyrost-platform:theme","light"],["veyrost-platform:shortcuts",'["help"]'],["synthetic-session","keep"]]);assert.equal(resetMotionPreference({removeItem:k=>map.delete(k)}),true);assert.equal(map.size,3);assert.equal(map.get("veyrost-platform:theme"),"light");assert.equal(map.get("synthetic-session"),"keep");assert.equal(resetMotionPreference(null),false);const html=readFileSync("privacy.html","utf8");for(const lang of ["en","ru","tg"])assert.ok(html.includes('data-reset-motion="'+lang+'" disabled'));});
+
+test("privacy policy externalizes its styling and keeps local-only controls compatible with CSP",()=>{
+ const html=readFileSync("privacy.html","utf8");
+ assert.doesNotMatch(html,/<style\b|\sstyle\s*=|\son[a-z]+\s*=/i);
+ assert.ok(html.includes('href="/assets/privacy-page.css"'));
+ assert.ok(allowedPortalAsset("/assets/privacy-page.css"));
+ const css=readFileSync("assets/privacy-page.css","utf8");
+ assert.match(css,/\.privacy-actions/);
+ assert.doesNotMatch(css,/@import|url\s*\(/i);
+});

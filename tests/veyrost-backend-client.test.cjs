@@ -193,8 +193,12 @@ test("sign-out waits for an in-flight refresh and revokes the rotated access tok
   const pending=h.api.fetch("https://api.github.com/repos/octocat/Hello-World",{method:"GET"});
   await Promise.resolve();
   const signingOut=h.api.signOut();
+  assert.equal(h.api.isAuthenticated(),false);
+  assert.equal(h.api.accessToken(),"");
+  const blocked=assert.rejects(pending,/ворид шавед/);
   release();
-  await Promise.all([pending,signingOut]);
+  await Promise.all([blocked,signingOut]);
+  assert.equal(h.calls.some(x=>x.url.endsWith("/veyrost-proxy")),false);
   const signOutCall=h.calls.find(x=>x.url.endsWith("/veyrost-auth") && JSON.parse(x.init.body).action==="sign_out");
   assert.ok(signOutCall);
   assert.equal(JSON.parse(signOutCall.init.body).access_token,"refreshed.jwt");
@@ -274,4 +278,34 @@ test("a late sign-out response cannot clear a newer sign-in session", async () =
   await signingOut;
   assert.equal(h.api.accessToken(),"user-2.jwt");
   assert.equal(h.api.isAuthenticated(),true);
+});
+
+test("logout immediately blocks new requests and shares a single remote revocation",async()=>{
+ const h=createClientHarness(1);
+ await h.api.signIn("user@example.com","password123");
+ h.setNow(3000);
+ let release;
+ h.setRefreshGate(new Promise(resolve=>{release=resolve;}));
+ const pending=h.api.fetch("https://api.github.com/repos/example/example").catch(error=>error);
+ await Promise.resolve();
+ const first=h.api.signOut(),second=h.api.signOut();
+ assert.equal(first,second);
+ assert.equal(h.api.isAuthenticated(),false);
+ assert.equal(h.api.accessToken(),"");
+ await assert.rejects(()=>h.api.fetch("https://api.github.com/repos/example/example"),/ворид шавед/);
+ release();
+ assert.equal((await pending).code,"not_configured");
+ await Promise.all([first,second]);
+ assert.equal(h.calls.filter(x=>x.url.endsWith("/veyrost-proxy")).length,0);
+ assert.equal(h.calls.filter(x=>x.url.endsWith("/veyrost-auth")&&JSON.parse(x.init.body).action==="sign_out").length,1);
+});
+test("missing or invalid expiry never grants a default hour of access",async()=>{
+ for(const expiresIn of [null,0,-1,"3600"]){
+  const h=createClientHarness(expiresIn);
+  await h.api.signIn("user@example.com","password123");
+  assert.equal(h.api.accessToken(),"");
+  await h.api.fetch("https://api.github.com/repos/example/example");
+  assert.equal(h.refreshCount,1);
+  assert.equal(h.api.accessToken(),"refreshed.jwt");
+ }
 });

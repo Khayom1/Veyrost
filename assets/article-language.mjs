@@ -9,11 +9,11 @@ export function normalizeArticleLocale(value){const v=String(value||"").trim().t
 function safeStorage(){try{return globalThis.localStorage||null;}catch{return null;}}
 export function bindArticleLanguage({documentRef=typeof document==="undefined"?null:document,storage=safeStorage(),windowRef=typeof window==="undefined"?null:window}={}){
 if(!documentRef)return{locale:"en",persist:()=>"en",redirected:false};
-const current=normalizeArticleLocale(documentRef.documentElement?.lang),path=windowRef?.location?.pathname||"",group=ARTICLE_LANGUAGE_GROUPS.find(g=>Object.values(g).includes(path));
+const current=normalizeArticleLocale(documentRef.documentElement?.lang);
 const read=()=>{try{return storage?.getItem?.(ARTICLE_LANGUAGE_STORAGE_KEY)||"";}catch{return"";}};
 const persist=value=>{const locale=normalizeArticleLocale(value);try{storage?.setItem?.(ARTICLE_LANGUAGE_STORAGE_KEY,locale);}catch{}return locale;};
-const saved=read(),selected=saved?normalizeArticleLocale(saved):current;if(!saved)persist(current);
-if(group&&saved&&selected!==current){const target=group[selected];if(target&&windowRef?.location?.replace){windowRef.location.replace(target);return{locale:selected,persist,redirected:true};}}
+// Native language links remain authoritative. Do not replace a shared article URL.
+const saved=read(),selected=current;if(!saved)persist(current);
 for(const link of Array.from(documentRef.querySelectorAll?.("[data-article-locale]")||[])){const locale=normalizeArticleLocale(link?.dataset?.articleLocale);if(!SUPPORTED.has(locale))continue;if(locale===selected)link.setAttribute?.("aria-current","page");else link.removeAttribute?.("aria-current");link.addEventListener?.("click",()=>persist(locale));}
 return{locale:selected,persist,redirected:false};}
 if(typeof document!=="undefined")bindArticleLanguage({documentRef:document});
