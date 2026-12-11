@@ -1,4 +1,5 @@
 // Candidate HTTP transport; no production route is installed by this module.
+import {readBoundedUtf8Body} from "./cloud-repository-admission.mjs";
 const ORIGIN="https://studio.veyrost.com";
 const ISSUER=ORIGIN+"/mcp-oauth";
 const headers={"Cache-Control":"no-store","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"};
@@ -11,16 +12,19 @@ function formParams(params){
  if(Object.keys(result).length>16)throw Error("Too many parameters");
  return result;
 }
-async function boundedBody(req,limit){
- const length=req.headers.get("content-length");if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))throw Error("Body size");
- if(!req.body)throw Error("Missing body");
- const reader=req.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let size=0,raw="";
- try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw Error("Body size")}raw+=decoder.decode(value,{stream:true})}return raw+decoder.decode()}finally{reader.releaseLock()}
+async function boundedBody(req,deadlineMs){
+ const encoding=req.headers.get("content-encoding");
+ if(encoding!==null&&encoding.trim().toLowerCase()!=="identity")throw Error("Invalid encoding");
+ const body=await readBoundedUtf8Body(req,{maxBytes:4096,deadlineMs});
+ if(!body.ok||req.signal?.aborted)throw Error("Invalid body");
+ return body.value;
 }
 function mime(req,type){return (req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase()===type}
 const resultStatus=Object.freeze({invalid_request:400,invalid_grant:400,access_denied:403,temporarily_unavailable:503});
-export function createOAuthHttp({enabled=false,core,rateLimit,requestIdentity}={}){
+const oauthError=error=>typeof error==="string"&&Object.hasOwn(resultStatus,error)?error:"temporarily_unavailable";
+export function createOAuthHttp({enabled=false,core,rateLimit,requestIdentity,bodyDeadlineMs=10000}={}){
  if(enabled!==true)return async()=>fail(503,"temporarily_unavailable");
+ if(!Number.isInteger(bodyDeadlineMs)||bodyDeadlineMs<1||bodyDeadlineMs>10000)throw Error("Invalid OAuth body deadline");
  if(!core||core.metadata()?.issuer!==ISSUER||!["metadata","jwks","begin","exchange","inspect","decide","ownerGrants"].every(k=>typeof core[k]==="function")||typeof rateLimit?.consume!=="function"||typeof requestIdentity!=="function")throw Error("OAuth HTTP configuration incomplete");
  return async req=>{
   const url=new URL(req.url),path=url.pathname;
@@ -33,7 +37,7 @@ export function createOAuthHttp({enabled=false,core,rateLimit,requestIdentity}={
   // to user-supplied IP headers, process-local counters, or allow-on-error.
   try{
    const identity=await requestIdentity(req);
-   if(typeof identity!=="string"||!identity||identity.length>200)return fail(503,"temporarily_unavailable");
+   if(typeof identity!=="string"||!identity||identity.length>200||/[\x00-\x1f\x7f]/.test(identity))return fail(503,"temporarily_unavailable");
    const allowed=await rateLimit.consume({bucket:path,identity});
    if(allowed!==true)return fail(429,"temporarily_unavailable",{"Retry-After":"60"});
   }catch{return fail(503,"temporarily_unavailable")}
@@ -43,27 +47,27 @@ export function createOAuthHttp({enabled=false,core,rateLimit,requestIdentity}={
    if(path===routes.authorize){
     if(url.search.length>4096)return fail(400,"invalid_request");
     const r=await core.begin(formParams(url.searchParams));
-    if(!r.ok)return fail(resultStatus[r.error]??400,r.error);
+    if(!r.ok)return fail(resultStatus[oauthError(r.error)],oauthError(r.error));
     // The consent page must be installed and reviewed separately.
     return new Response(null,{status:303,headers:{...headers,Location:ORIGIN+"/mcp-consent#request="+encodeURIComponent(r.requestId)}});
    }
    if(path===routes.token){
     if(!mime(req,"application/x-www-form-urlencoded")||req.headers.has("authorization"))return fail(400,"invalid_request");
-    const raw=await boundedBody(req,4096),r=await core.exchange(formParams(new URLSearchParams(raw)));
-    if(!r.ok)return fail(resultStatus[r.error]??400,r.error);
+    const raw=await boundedBody(req,bodyDeadlineMs),r=await core.exchange(formParams(new URLSearchParams(raw)));
+    if(!r.ok)return fail(resultStatus[oauthError(r.error)],oauthError(r.error));
     const {ok,...token}=r;return json(200,token);
    }
    if(!mime(req,"application/json"))return fail(415,"invalid_request");
    const auth=req.headers.get("authorization")||"";
    if(!/^Bearer [^\s]{1,4096}$/.test(auth))return fail(401,"access_denied");
-   const args=JSON.parse(await boundedBody(req,4096));
+   const args=JSON.parse(await boundedBody(req,bodyDeadlineMs));
    let r;
    if(path===routes.inspect){
     if(!args||typeof args!=="object"||Array.isArray(args)||Object.keys(args).length!==1||typeof args.requestId!=="string")return fail(400,"invalid_request");
     r=await core.inspect(auth.slice(7),args.requestId);
    }else if(path===routes.decide)r=await core.decide(auth.slice(7),args);
    else r=await core.ownerGrants(auth.slice(7),args);
-   return json(r.ok?200:resultStatus[r.error]??400,r);
+   return r.ok?json(200,r):fail(resultStatus[oauthError(r.error)],oauthError(r.error));
   }catch{return fail(400,"invalid_request")}
  };
 }
