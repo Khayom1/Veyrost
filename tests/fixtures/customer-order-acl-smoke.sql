@@ -1,14 +1,15 @@
 -- Tests the actual current server-only migration on synthetic A/B records.
 set role authenticated;
 do $$
-declare owner uuid; visible uuid;
+declare owner uuid; visible uuid; expected_staff integer;
 begin
  for owner in select unnest(array['00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002']::uuid[]) loop
   perform set_config('fixture.uid',owner::text,false);
   if (select count(id) from public.orders)<>1 then raise exception 'customer order isolation failed'; end if;
   if exists(select id from public.orders where customer_id<>owner) then raise exception 'unexpected order owner'; end if;
   if exists(select user_id from public.order_staff where user_id<>owner) then raise exception 'staff row isolation failed'; end if;
-  if (select count(user_id) from public.order_staff)<>case when owner='00000000-0000-0000-0000-000000000001'::uuid then 1 else 0 end then raise exception 'staff visibility contract failed'; end if;
+  expected_staff := case when owner='00000000-0000-0000-0000-000000000001'::uuid then 1 else 0 end;
+  if (select count(user_id) from public.order_staff)<>expected_staff then raise exception 'staff visibility contract failed'; end if;
   select id into visible from public.orders;
   if (select count(order_id) from public.order_events)<>1 or exists(select order_id from public.order_events where order_id<>visible) then raise exception 'event isolation failed'; end if;
  end loop;
