@@ -530,6 +530,39 @@ try {
     console.log("PASS landing, navigation, brief handoff, order intake, project filtering and contact:", width, htmlLang);
     await context.close();
   }
+  // Regression: localized native selects must not expand their grid tracks at tablet widths or larger text.
+  const displayContext=await browser.newContext({viewport:{width:600,height:850},reducedMotion:"reduce"});
+  try {
+    await displayContext.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const displayPage=await displayContext.newPage();
+    for(const family of ["help","brief","status"]) {
+      for(const suffix of ["","-ru","-tg"]) {
+        const path="/"+family+suffix;
+        assert.equal((await displayPage.goto(origin+path)).status(),200);
+        const panel=displayPage.locator("[data-public-display]");
+        const size=panel.locator("[data-display-size]");
+        for(const width of [320,600,760]) {
+          await displayPage.setViewportSize({width,height:850});
+          for(const mode of ["normal","large"]) {
+            await size.selectOption(mode);
+            assert.equal(await displayPage.locator("html").getAttribute("data-platform-text"),mode);
+            const layout=await panel.evaluate(el=>{
+              const outer=el.getBoundingClientRect();
+              const invalid=[...el.querySelectorAll("select,button")].filter(control=>{
+                const r=control.getBoundingClientRect(),parent=control.parentElement.getBoundingClientRect();
+                return r.width<=0||r.height<44||r.left<outer.left-1||r.right>outer.right+1||r.left<parent.left-1||r.right>parent.right+1;
+              }).map(control=>control.outerHTML.slice(0,100));
+              return {invalid,overflow:document.documentElement.scrollWidth>innerWidth+1,count:el.querySelectorAll("select,button").length};
+            });
+            assert.equal(layout.count,4,path+" display controls");
+            assert.deepEqual(layout.invalid,[],path+" "+width+" "+mode+" control containment");
+            assert.equal(layout.overflow,false,path+" "+width+" "+mode+" document overflow");
+          }
+        }
+      }
+    }
+    console.log("PASS localized display-control grid containment: 54 route/viewport/text-size combinations");
+  }finally{await displayContext.close()}
   // Explicit locale links must remain stable despite a conflicting browser preference.
   const localeContext=await browser.newContext({viewport:{width:390,height:850},reducedMotion:"reduce"});
   try{
