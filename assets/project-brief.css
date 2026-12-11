@@ -25,3 +25,5 @@
 .brief-actions button { max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
 .brief-card :is(input,select,textarea,button):focus-visible { scroll-margin-block: 1rem; }
 @media (forced-colors: active) { .brief-card [aria-invalid="true"] { outline: 2px solid Mark; } }
+
+html[data-platform-theme=light] .brief-card select{background:#fff;color:var(--ink)}html[data-platform-theme=light] .brief-actions .primary{background:#075985;color:#fff}html[data-platform-theme=light] .brief-actions .primary:hover{background:#164e63}html[data-platform-theme=light] :is(.brief-field-error,#brief-validation-summary){color:#991b1b}html[data-platform-theme=light] .brief-card [aria-invalid=true]{border-color:#991b1b;outline-color:#991b1b}

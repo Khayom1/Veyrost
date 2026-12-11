@@ -82,6 +82,11 @@ jobs:
           node scripts/isolated-release-smoke.mjs "$dir/site"
           printf 'dir=%s\n' "$dir" >> "$GITHUB_OUTPUT"
 
+      - name: Verify artifact identity and rehearse isolated static restore
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: node scripts/portal-artifact-integrity.mjs "$RELEASE_DIR/site" "$RELEASE_DIR/release.json"
+
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
@@ -94,7 +99,7 @@ jobs:
 
       - name: Install Chromium for responsive browser testing
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1 axe-core@4.14.1
           npx playwright install --with-deps chromium
 
       - name: Verify Studio project import across desktop and mobile
@@ -109,8 +114,16 @@ jobs:
           RELEASE_DIR: ${{ steps.portal.outputs.dir }}
         run: node scripts/customer-interaction-smoke.mjs "$RELEASE_DIR/site"
 
+      - name: Verify design system theme and component contracts
+        run: node scripts/portal-design-system-smoke.mjs
+
       - name: Audit every public page across mobile, tablet and desktop viewports
         run: node scripts/responsive-smoke.mjs
+
+      - name: Enforce automated public accessibility findings (not WCAG certification)
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: node scripts/portal-accessibility-audit.mjs "$RELEASE_DIR/site" --strict
 
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
