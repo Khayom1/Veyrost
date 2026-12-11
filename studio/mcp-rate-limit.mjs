@@ -27,10 +27,12 @@ export function createPostgresRateLimiter({pool,limiterLogin,hmacKey}={}){
   const q=(sql,args=[])=>c.query(sql,args);
   try{
    await q("begin");began=true;await q("set local role studio_mcp_limiter");
-   await q("set local statement_timeout='3s'");await q("set local lock_timeout='1s'");
-   const role=(await q("select current_user as role,session_user as login,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb from pg_catalog.pg_roles r where r.rolname=session_user")).rows[0];
-   if(!role||role.role!=="studio_mcp_limiter"||role.login!==limiterLogin||role.rolsuper!==false||role.rolbypassrls!==false||role.rolcreaterole!==false||role.rolcreatedb!==false)throw Error("Unsafe limiter role");
-   const window=Number((await q("select floor(extract(epoch from clock_timestamp())/60)::bigint as window")).rows[0]?.window);
+   await q("set local statement_timeout='3s'");await q("set local lock_timeout='1s'");await q("set local idle_in_transaction_session_timeout='10s'");
+   const role=(await q("select current_user as role,session_user as login,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,r.rolreplication,r.rolinherit,pg_has_role(session_user,'studio_mcp_runtime','MEMBER') as runtime_member,pg_has_role(session_user,'studio_mcp_issuer','MEMBER') as issuer_member from pg_catalog.pg_roles r where r.rolname=session_user")).rows[0];
+   if(!role||role.role!=="studio_mcp_limiter"||role.login!==limiterLogin||['rolsuper','rolbypassrls','rolcreaterole','rolcreatedb','rolreplication','rolinherit','runtime_member','issuer_member'].some(k=>role[k]!==false))throw Error("Unsafe limiter role");
+   const rawWindow=(await q("select floor(extract(epoch from clock_timestamp())/60)::bigint as window")).rows[0]?.window;
+   if(!(typeof rawWindow==='number'||typeof rawWindow==='string'&&/^(0|[1-9][0-9]*)$/.test(rawWindow)))throw Error("Invalid database clock");
+   const window=Number(rawWindow);
    if(!Number.isSafeInteger(window)||window<0)throw Error("Invalid database clock");
    // Global row first, then identity. Capped increments avoid integer growth.
    const bump=async(h,limit)=>{

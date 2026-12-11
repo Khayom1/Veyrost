@@ -84,15 +84,16 @@ export function compareCloudWorkspaces(base,head){
 function numberRevision(value){const n=Number(value);if(!rev(n))throw Error('Invalid revision');return n}
 const storageErrors=Object.freeze({'42501':'ACCESS_DENIED','40001':'REVISION_CONFLICT','23505':'CONFLICT','22023':'INVALID_ARGUMENTS','23514':'INVALID_ARGUMENTS','22P02':'INVALID_ARGUMENTS','54000':'CAPACITY'});
 function safeError(e){const code=e?.code;return typeof code==='string'&&Object.hasOwn(storageErrors,code)?storageErrors[code]:'SERVICE_UNAVAILABLE'}
-function authorizationError(identity,now,write){
- if(!cloudIdentity(identity,now))return 'ACCESS_DENIED';
+function authorizationError(identity,now,write,previous=now){
+ if(!Number.isSafeInteger(now)||now<previous||!cloudIdentity(identity,now))return 'ACCESS_DENIED';
  if(write&&now-identity.mfaAt>300000)return 'FRESH_MFA_REQUIRED';
  return null;
 }
 export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=Date.now}={}){
  if(typeof pool?.connect!=='function'||typeof login!=='string'||!/^studio_repo_runtime_[a-z0-9_]{1,32}$/.test(login)||typeof verifyLiveSession!=='function'||typeof clock!=='function')throw Error('Restricted repository store configuration required');
  async function execute(session,a){
-  const now=clock(),identity=cloudIdentity(session,now);
+  let now;try{now=clock()}catch{return fail('SERVICE_UNAVAILABLE')}
+  const identity=cloudIdentity(session,now);
   if(!identity)return fail('ACCESS_DENIED');if(!validCloudAction(a))return fail('INVALID_ARGUMENTS');
   const write=!readCloudAction(a.action),initialError=authorizationError(identity,now,write);
   if(initialError)return fail(initialError);
@@ -100,14 +101,14 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
   try{
    c=await pool.connect();const q=(s,p=[])=>c.query(s,p);
    try{await q('begin isolation level repeatable read');begun=true}catch(e){broken=true;throw e}
-   await q('set local role studio_repo_runtime');await q("set local statement_timeout='5s'");await q("set local lock_timeout='2s'");
+   await q('set local role studio_repo_runtime');await q("set local statement_timeout='5s'");await q("set local lock_timeout='2s'");await q("set local idle_in_transaction_session_timeout='10s'");
    const role=(await q("select current_user as active_role,session_user as login,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,r.rolreplication,r.rolinherit,pg_has_role(session_user,'studio_repo_owner','MEMBER') as owner_member from pg_catalog.pg_roles r where r.rolname=session_user")).rows[0];
    if(!role||role.active_role!=='studio_repo_runtime'||role.login!==login||['rolsuper','rolbypassrls','rolcreaterole','rolcreatedb','rolreplication','rolinherit','owner_member'].some(k=>role[k]!==false))throw Error('Unsafe database role');
    await q("select set_config('studio_repo.owner_id',$1,true)",[identity.ownerId]);
    // Trusted adapter must verify the live session and ownership within this transaction.
    // This is mandatory, not an optional or cached client claim.
-   const live=await verifyLiveSession(c,identity);
-   const liveError=live!==true?'ACCESS_DENIED':authorizationError(identity,clock(),write);
+   const live=await verifyLiveSession(c,identity),admittedAt=clock();
+   const liveError=live!==true?'ACCESS_DENIED':authorizationError(identity,admittedAt,write,now);
    if(liveError){await q('rollback');begun=false;return fail(liveError)}
    const owner=identity.ownerId,r=a.repositoryId;
    let out;
@@ -320,7 +321,7 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
    }
    // Recheck before committing mutations or releasing private read results. A
    // request that crossed its authorization window must not return success.
-   const finalError=authorizationError(identity,clock(),write);
+   const finalError=authorizationError(identity,clock(),write,admittedAt);
    if(finalError){await q('rollback');begun=false;return fail(finalError)}
    try{await q('commit');begun=false}catch(e){broken=true;throw e}
    return {ok:true,...out};

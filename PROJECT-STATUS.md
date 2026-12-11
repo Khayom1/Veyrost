@@ -1,5 +1,11 @@
 # VEYROST Project Status
 
+
+## Candidate: session lifetime and transaction boundary (2026-12-10 UTC)
+Cloud repository store rejects invalid/non-integer clocks and token times, rechecks session expiry, monotonic clock and write MFA freshness after live-session admission and before commit, rolls back expired work and validates exact snapshot commit pin and digest shape before disclosure. SQL errors map through own properties only. Cloud HTTP rechecks expiry/MFA before dispatch. Both cloud store and MCP limiter set a 10s idle-in-transaction timeout; limiter rejects inherited/replication/cross-role logins and malformed database minute windows before counter mutations. No live schema, grants, route or provider changes. Tests: exact-source synthetic V8 cloud suite 0/7 baseline -> 7/7 corrected; MCP control flow 1/3 -> 3/3 using synthetic HMAC adapter, not real cryptography/DB. New real Node HTTP and MCP tests committed; CI and actual provider acceptance pending. Time checks are conservative pre-commit guards, not a claim of revocation atomicity at database commit.
+- Base #151 exact-head d4bed2e274d580f6895fe5af553638dada91c1c3: 5/5 CI PASS; new head pending. No parity promotion, merge or deployment.
+
+
 ## Studio cycle 015 — six repository criteria, scoped candidate improvements (2026-12-10 UTC)
 
 Owner target for subsequent repository-focused cycles: 5–6 of S-001–S-017 completed to full acceptance per cycle, 17/17 as ultimate goal. If any criterion is blocked by infrastructure, continue independent safe work; record blockers and keep scoped acceptance separate from production/full GitHub parity. This cycle advances six criteria but does not claim six fully closed criteria or 100%.
@@ -609,3 +615,11 @@ New read-only `verify_repository` action accepts exactly repositoryId and expect
 - Transaction source/tests `c9ac7166533ab91f92f9bca378e70bfea4b8a338`: expiry checks after live verification and before commit, invalid clock denial, rollback and pooled-client disposal on uncertain BEGIN/COMMIT, exact private read pins and hash shape, safe error mapping. V8 focused old/new 1/11 -> 11/11. Existing and new selected callbacks 41/41 PASS; 16 omitted because they require Node/HTTP/crypto/subprocess facilities. This is synthetic execution, not full local Node or database evidence.
 - Integrity report source/tests `7a56ec23fcdc18ddfea1c8c0599ed8e882a960a2`: bounded, owner-scoped revision-pinned read-only health report, PostgreSQL JSONB hash comparison, graph, refs, protected main, tags, review pins. Focused V8 13/13 PASS. Disposable SQL fixture and workflow triggers `4b118fe7e81448eba6648db605fa08631cfa23ee`; not yet executed. No claim of backup restoration, continuously verified revocation or resolution of ambiguous commit outcomes.
 - No production data, schema, route, credential, provider, billing, main merge or deployment changes. Candidate remains disabled; no parity promotion. Preserve overlapping #145/#148/#151; reconcile before merging. Full exact-head CI, independent security review, managed-provider and real-device acceptance, rollback/owner release gates remain.
+
+
+### Candidate: complete MCP three-role separation
+Runtime and OAuth issuer now reject inherited, replication, and membership in either of the other service roles before executing a transaction callback; existing role names and permissions unchanged. Together with the limiter guard this enforces candidate three-role separation at each adapter boundary. Disposable PostgreSQL fixture asserts NOLOGIN/NOINHERIT/NOBYPASSRLS and absent cross-memberships for the three service roles. New synthetic exact-source V8 role regression groups: baseline 0/2, fixed 2/2 (8 adverse cases and one valid transaction per group); no actual PostgreSQL or full Node run in this turn. CI pending. No production binding or SQL migration.
+
+
+## Studio integrated transaction and MCP candidate — 2026-12-11 UTC
+- Source parents #155 959293cdcc03e7f2fbd85017a2dfc3429e9c696c and #154 cc6acf9bd44ef276b844edf8928ee5514e3a10f3, each 5/5 CI PASS before integration. Combined store preserves integrity and uncertain BEGIN/COMMIT connection disposal, monotonic clock, MFA and expiry checks and idle timeout; retains both regression suites, HTTP dispatch and MCP three-role isolation. Combined CI pending; no local full checkout (DNS unavailable), no production deployment or parity promotion. Independent review, authenticated staging and owner approval remain gates.
