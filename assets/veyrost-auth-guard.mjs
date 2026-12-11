@@ -48,34 +48,48 @@ function temporaryFailure(error){
   const status=Number(error?.status);
   return error?.name==="AuthRetryableFetchError"||status===0||status>=500||status===429;
 }
+function verifiedOwner(user){
+  return isConfirmedUser(user)&&typeof user.id==="string"&&user.id.trim()!==""?user.id:null;
+}
 async function protectPage() {
   root.classList.add("veyrost-auth-pending");
   try {
     ({supabase}=await import("./veyrost-auth-client.mjs"));
     const { data, error } = await supabase.auth.getUser();
     if (error && temporaryFailure(error)) { showUnavailable(); return; }
-    if (error || !isConfirmedUser(data?.user)) {
-      goToAccount();
-      return;
-    }
+    const owner=verifiedOwner(data?.user);
+    if (error || !owner) { goToAccount(); return; }
+    // Subscribe before asynchronous assurance checks; a sign-out or account
+    // change during admission must not reopen the private view.
+    supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "SIGNED_OUT" || verifiedOwner(nextSession?.user)!==owner) {
+        root.classList.add("veyrost-auth-pending");
+        goToAccount();
+      }
+    });
     const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(redirecting)return;
     if (assurance.error && temporaryFailure(assurance.error)) { showUnavailable(); return; }
     if (assurance.error) { goToAccount(); return; }
     const state=classifyAssurance(assurance.data);
     if(state==="unavailable"){showUnavailable();return;}
     if(state==="challenge"){goToAccount();return;}
+    // Reconfirm the authoritative owner after asynchronous MFA verification.
+    const final=await supabase.auth.getUser();
+    if(redirecting)return;
+    if(final.error&&temporaryFailure(final.error)){showUnavailable();return;}
+    if(final.error||verifiedOwner(final.data?.user)!==owner){goToAccount();return;}
     if (consumeVerifiedDestination()) return;
     root.classList.remove("veyrost-auth-pending");
-    const owner=data.user.id||data.user.email;
-    supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === "SIGNED_OUT" || (nextSession?.user && (!isConfirmedUser(nextSession.user)||(nextSession.user.id||nextSession.user.email)!==owner))) {
-        root.classList.add("veyrost-auth-pending");
-        goToAccount();
-      }
-    });
   } catch {
-    showUnavailable();
+    if(!redirecting)showUnavailable();
   }
 }
-
-if (!/^\/account(?:\.html)?\/?$/i.test(location.pathname)) protectPage();
+if (!/^\/account(?:\.html)?\/?$/i.test(location.pathname)) {
+  // A back/forward cache restore can otherwise display a previously verified
+  // private page after logout in another tab. Hide before caching and reload
+  // on restore to rerun all account and page-specific data initialization.
+  window.addEventListener("pagehide",event=>{if(event.persisted)root.classList.add("veyrost-auth-pending");});
+  window.addEventListener("pageshow",event=>{if(event.persisted){root.classList.add("veyrost-auth-pending");location.reload();}});
+  protectPage();
+}
