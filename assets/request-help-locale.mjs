@@ -10,10 +10,8 @@ export function bindRequestHelpLocale({documentRef=globalThis.document,windowRef
  let store=storage;if(store===undefined){try{store=windowRef?.localStorage;}catch{store=null;}}
  const root=documentRef.documentElement;
  const routeLocale=normalizeRequestHelpLocale(root.dataset?.requestHelpLocale||root.lang);
- const saved=normalizeRequestHelpLocale(readPreference(store));
- const selected=readPreference(store)?saved:routeLocale;
- if(!readPreference(store))writePreference(store,selected);
- if(readPreference(store)&&routeLocale!==selected&&windowRef?.location?.replace)windowRef.location.replace(PAGE_BY_LOCALE[selected]);
+ // A native locale URL must remain reachable independently of the stored preference.
+ if(!readPreference(store))writePreference(store,routeLocale);
  const links=[...documentRef.querySelectorAll("[data-request-help-link]")],languageLinks=[...documentRef.querySelectorAll("[data-request-help-language]")];
  const locale=()=>normalizeRequestHelpLocale(readPreference(store)||root.dataset?.language||root.dataset?.requestHelpLocale||root.lang);
  const sync=()=>{const key=locale();for(const link of links){const label=requestHelpCtaForLocale(key);link.setAttribute("href",requestHelpPageForLocale(key));link.textContent=label;link.setAttribute("aria-label",label.replace(/\s*↗$/,""));}};

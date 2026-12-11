@@ -530,6 +530,19 @@ try {
     console.log("PASS landing, navigation, brief handoff, order intake, project filtering and contact:", width, htmlLang);
     await context.close();
   }
+  // Explicit locale links must remain stable despite a conflicting browser preference.
+  const localeContext=await browser.newContext({viewport:{width:390,height:850},reducedMotion:"reduce"});
+  try{
+    await localeContext.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    await localeContext.addInitScript(()=>{try{localStorage.setItem("veyrost-language",document.location.pathname.endsWith("-ru")?"tj":"ru")}catch{}});
+    const p=await localeContext.newPage();
+    const variants=[["/research","en"],["/research-ru","ru"],["/research-tg","tg"],["/person","en"],["/person-ru","ru"],["/person-tg","tg"],["/request-help","en"],["/request-help-ru","ru"],["/request-help-tg","tg"],["/posts/chain-of-contradiction-prompt-technique-en","en"],["/posts/cepochka-protivorechiy-prompt-tehnika-ru","ru"],["/posts/chain-of-contradiction-prompt-technique-tg","tg"]];
+    for(const [path,lang] of variants){const response=await p.goto(origin+path);assert.equal(response.status(),200);assert.equal(new URL(p.url()).pathname,path);assert.equal(await p.locator("html").getAttribute("lang"),lang);assert.equal(await p.locator('link[rel="canonical"]').getAttribute("href"),"https://veyrost.com"+path);}
+    await p.goto(origin+"/research-tg");
+    await p.evaluate(()=>{localStorage.setItem("veyrost-language","ru");window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-language",storageArea:localStorage}));});
+    assert.equal(await p.locator("html").getAttribute("lang"),"tg");assert.equal(new URL(p.url()).pathname,"/research-tg");
+    console.log("PASS explicit locale URL authority across 12 localized public documents and cross-tab event");
+  }finally{await localeContext.close()}
   // Progressive enhancement is verified against the built artifact with scripting disabled.
   const fallbackContext=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:720}});
   try{

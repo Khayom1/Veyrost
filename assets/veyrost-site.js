@@ -58,6 +58,9 @@ function readLanguage(fallback="en"){
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
 if(!supportedLanguage(language))language="en";
+// Fixed-language Research documents own their localized content and canonical URL.
+const fixedLocale=document.querySelector(".research-language-switch")?(document.documentElement.lang==="tg"?"tj":document.documentElement.lang):null;
+if(supportedLanguage(fixedLocale))language=fixedLocale;
 function navigationLabel(open){
   const key=open?"Close navigation":"Open navigation";
   const dictionary=dictionaries[language]||dictionaries.en;
@@ -192,7 +195,7 @@ document.addEventListener("click",event=>{
   const button=event.target?.closest?.("[data-lang]");
   if(!button)return;
   const next=String(button.dataset.lang||"en").toLowerCase();
-  if(!supportedLanguage(next))return;
+  if(!supportedLanguage(next)||supportedLanguage(fixedLocale))return;
   language=next; closeLanguageMenu();
   if(languageMenu?.contains(button))languageTrigger?.focus();
   try{localStorage.setItem("veyrost-language",language)}catch(_){}
@@ -201,7 +204,7 @@ document.addEventListener("click",event=>{
 applyLanguage();
 // Storage events from a different tab update shared-language pages without writing back.
 function refreshStoredLanguage(){
-  if(!languageStorage)return;
+  if(!languageStorage||supportedLanguage(fixedLocale))return;
   const next=readLanguage(language);
   if(next!==language){language=next;applyLanguage()}
 }
