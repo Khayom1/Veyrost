@@ -141,19 +141,22 @@ export default {
     url.pathname = storagePaths.get(path) ?? path;
     if (url.pathname === "/404.html" || !allowedPortalAsset(url.pathname)) {
       url.pathname = "/404.html"; url.search = "";
-      let missing,html=null;
+      let missing,html=null,validErrorDocument=false;
       try{
         const errorRequest=new Request(url,request);
         for(const name of ["range","if-range","if-none-match","if-modified-since","if-match","if-unmodified-since"])errorRequest.headers.delete(name);
         missing=await fetchPortalAsset(req=>env.ASSETS.fetch(req),errorRequest);
-        if(request.method==="GET"&&missing?.status===200&&isHtml(missing))html=await readProtectedHtml(missing,request.signal);
-        else discardBody(missing);
+        if(missing?.status===200&&isHtml(missing)){
+          if(request.method==="GET")html=await readProtectedHtml(missing,request.signal);
+          else discardBody(missing);
+          validErrorDocument=true;
+        }else discardBody(missing);
       }catch{/* Preserve genuine unknown-route 404 without exposing provider data. */}
       const result = new Headers(headers);
-      result.set("Content-Type", html===null?"text/plain; charset=utf-8":"text/html; charset=utf-8");
+      result.set("Content-Type", validErrorDocument?"text/html; charset=utf-8":"text/plain; charset=utf-8");
       result.set("Cache-Control", "no-store");
       result.set("X-Robots-Tag", "noindex, nofollow");
-      if(html===null)result.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'self'; base-uri 'none'");
+      if(!validErrorDocument)result.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'self'; base-uri 'none'");
       return new Response(request.method==="HEAD"?null:html??"VEYROST — page not found.",{status:404,headers:result});
     }
     // Protected HTML is transformed before delivery; never serve a cached or partial
