@@ -1933,3 +1933,11 @@ New agents should append their completed or blocked run handoffs here, preservin
 - Existing Supabase public.orders, order_events, order_staff and seven veyrost_ops tables and policies inspected. No DDL, credentials, provider or SMTP configuration changed. Do not expose veyrost_ops directly to clients; proper role-bound APIs still required.
 - Developer tools are HTML/CSS only sandboxed preview, fixed read-only GitHub GET endpoints and device capability checks. Search currently indexes route titles and article slugs, not all text. Theme and localization partial. Dashboard uses authenticated customer-owned orders and events; no new server-backed notifications/chat/storage/finance or agent command interface claimed.
 - Earlier b252135 validation failed due to new routes missing shared account gate and canonical icons; fixed in e5fe090. Final exact-code SHA 562c38d workflows 47485189347 and 47485189189 pending at inspection. Auth email delivery cannot be verified until functional external SMTP/provider credentials and actual login are available; do not disable CAPTCHA or email verification to bypass it. No paid resources created. Scope released; implementation partial.
+
+
+### ChatGPT — Studio public GitHub file policy (2026-12-10 UTC)
+
+- Status: in progress on `fix/studio-github-file-policy-20261210`; base `86c07a3efa253e1de728200f9d548d0d96653522`.
+- Scope: `studio/public-github.mjs`, `tests/studio-public-github.test.mjs` only; align direct reads with authorized regular text-file listing and test denial paths. No production changes, no credential changes, no overlap with native repository review PR #102.
+
+- Implementation commit: `251f24d9a80818203377d600107b6c51304623dc`. Direct reads now verify eligible tree entries and read the checked blob SHA; regression tests exercise authorized reads, denied modes/paths/repos, invalid blob metadata and malformed text. CI and live OAuth verification pending. Main observed before handoff: `86c07a3efa253e1de728200f9d548d0d96653522`.
