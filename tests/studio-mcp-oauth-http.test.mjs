@@ -59,13 +59,10 @@ test('OAuth oversized and stalled streams fail without waiting for cancellation'
 test('OAuth aborted streams and late valid bodies never reach the core',async()=>{
  const x=fixture({bodyDeadlineMs:5}),ctl=new AbortController();ctl.abort();
  assert.equal((await within(x.http(tokenRequest('code=fixture',{},ctl.signal)))).status,400);
- const y=fixture({bodyDeadlineMs:20});let c;
- const body=new ReadableStream({start(controller){c=controller}});
- const pending=y.http(tokenRequest(body));
- // Allow the async ingress admission and reader to start before the bounded stall.
- await new Promise(resolve=>setTimeout(resolve,5));const until=performance.now()+35;while(performance.now()<until){}
- c.enqueue(enc.encode('code=fixture'));c.close();
- assert.equal((await within(pending)).status,400);assert.equal(body.locked,false);assert.equal(x.calls.length+y.calls.length,0);
+ const y=fixture({bodyDeadlineMs:5});
+ // Zero high-water mark prevents prefetch; the synthetic stall starts only on read.
+ const body=new ReadableStream({pull(c){const until=performance.now()+25;while(performance.now()<until){}c.enqueue(enc.encode('code=fixture'));c.close()}},{highWaterMark:0});
+ assert.equal((await within(y.http(tokenRequest(body)))).status,400);assert.equal(body.locked,false);assert.equal(x.calls.length+y.calls.length,0);
 });
 test('OAuth rejects malformed ingress identity and maps unknown core errors to a stable safe response',async()=>{
  const x=fixture({identity:'bad\u0000identity'});
