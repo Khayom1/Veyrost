@@ -347,8 +347,8 @@ test('HTTP body admission returns stable size and encoding errors without invoki
 });
 
 test('unverified stored snapshot digest is rejected before disclosure or copying',async()=>{
- for(const hashValid of [false,null,'true',undefined]){
-  const f=fixture({hashValid:hashValid===undefined?null:hashValid});
+ for(const hashValid of [false,null,'true']){
+  const f=fixture({hashValid});
   for(const action of [{action:'snapshot',repositoryId,commitId:head},{action:'tree',repositoryId,commitId:head},{action:'file',repositoryId,commitId:head,path:'a.txt',startLine:1,endLine:1},{action:'search',repositoryId,commitId:head,query:'hello'},{action:'portability_report',repositoryId,commitId:head},{action:'fork',repositoryId,commitId:head,name:'Forked'}]){
    const out=await f.store.execute(identity,action);
    assert.deepEqual(out,{ok:false,code:'SOURCE_UNAVAILABLE'});
@@ -356,5 +356,32 @@ test('unverified stored snapshot digest is rejected before disclosure or copying
   }
   assert.equal(f.calls.some(x=>x.sql.includes('fork_snapshot(')),false);
   assert.ok(f.calls.some(x=>x.sql.includes('pg_catalog.sha256')&&x.sql.includes('as hash_valid')));
+ }
+});
+
+test('corrupt ancestor or target blocks history, comparison, recovery and backup before mutation',async()=>{
+ const third='66666666-6666-4666-8666-666666666666';
+ const graphRows=[{commit_id:head,parent_id:null,message:'Initial',workspace,hash_valid:false},{commit_id:second,parent_id:head,message:'Second',workspace:after}];
+ const ancestryRows=[{commit_id:head,parent_id:null},{commit_id:second,parent_id:head},{commit_id:third,parent_id:head}];
+ const comparisonRows=[{commit_id:head,workspace,hash_valid:false},{commit_id:second,workspace:after},{commit_id:third,workspace:before}];
+ const options={graphRows,graphRefs:[{name:'main',head:second}],graphTags:[{name:'v1',commit_id:head}],ancestryRows};
+ const cases=[
+  [fixture({...options,comparisonRows:comparisonRows.slice(0,2)}),compare],
+  [fixture({...options,comparisonRows:comparisonRows.slice(0,2)}),diffAction],
+  [fixture({...options,comparisonRows}),{action:'three_way',repositoryId,sourceCommit:second,targetCommit:third}],
+  [fixture({...options,comparisonRows}),{action:'resolve_preview',repositoryId,sourceCommit:second,targetCommit:third,choices:[],nameChoice:null}],
+  [fixture({...options,comparisonRows:comparisonRows.slice(0,2)}),{action:'restore_file',repositoryId,expectedRevision:2,name:'feature',expectedHead:second,commitId:head,path:'a.txt',message:'Recover file'}],
+  [fixture({...options,hashValid:false}),restoreAction],
+  [fixture({...options,comparisonRows:[comparisonRows[0]]}),{action:'release_package',repositoryId,name:'v1',commitId:head}],
+  [fixture({...options,historyRows:[{commit_id:second,parent_id:head,source:'changed'},{commit_id:head,parent_id:null,source:'hello',hash_valid:undefined}]}),historyAction],
+  [fixture({...options,exportRows:[...graphRows].reverse()}),{action:'export_git',repositoryId,commitId:second}],
+  [fixture(options),{action:'export_repository',repositoryId,expectedRevision:2}],
+  [fixture(options),{action:'fork_repository',repositoryId,expectedRevision:2,name:'Independent copy'}]
+ ];
+ for(const [f,action] of cases){
+  assert.equal(validCloudAction(action),true,action.action);
+  assert.deepEqual(await f.store.execute(identity,action),{ok:false,code:'SOURCE_UNAVAILABLE'},action.action);
+  assert.equal(f.calls.at(-1).sql,'rollback',action.action);
+  assert.equal(f.calls.some(x=>/append_commit\(|fork_repository\(|restore_snapshot\(/.test(x.sql)),false,action.action);
  }
 });
