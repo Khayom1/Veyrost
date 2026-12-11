@@ -72,6 +72,35 @@ function discardBody(response){
   try{void response?.body?.cancel().catch(()=>{});}catch{/* No provider details. */}
 }
 const isHtml=response=>(response?.headers.get("content-type")||"").split(";",1)[0].trim().toLowerCase()==="text/html";
+
+ // Bound provider header latency separately from the protected HTML read deadline.
+ export async function fetchPortalAsset(fetcher,request,{deadlineMs=DEADLINE_MS}={}){
+  if(!Number.isInteger(deadlineMs)||deadlineMs<1||deadlineMs>DEADLINE_MS)throw Error('Invalid asset deadline');
+  const signal=request.signal,controller=new AbortController(),expiresAt=performance.now()+deadlineMs;
+  let timer,onAbort,stopped=false,accepted=false,response;
+  const unavailable=()=>Error('Asset unavailable');
+  const expired=()=>stopped||signal.aborted||performance.now()>=expiresAt;
+  try{
+   if(expired())throw unavailable();
+   const forwarded=new Request(request,{signal:AbortSignal.any([signal,controller.signal])});
+   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(unavailable()),deadlineMs)});
+   const aborted=new Promise((_,reject)=>{
+    onAbort=()=>reject(unavailable());signal.addEventListener('abort',onAbort,{once:true});if(signal.aborted)onAbort();
+   });
+   const work=(async()=>{
+    const asset=await fetcher(forwarded);
+    if(expired()){discardBody(asset);throw unavailable()}
+    response=asset;return asset;
+   })();
+   const asset=await Promise.race([work,deadline,aborted]);
+   if(expired())throw unavailable();
+   accepted=true;return asset;
+  }finally{
+   clearTimeout(timer);if(onAbort)signal.removeEventListener('abort',onAbort);
+   if(!accepted){stopped=true;controller.abort();discardBody(response)}
+  }
+ }
+
 const privatePage = /^\/(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i;
 
 export default {
@@ -112,13 +141,20 @@ export default {
     url.pathname = storagePaths.get(path) ?? path;
     if (url.pathname === "/404.html" || !allowedPortalAsset(url.pathname)) {
       url.pathname = "/404.html"; url.search = "";
-      let missing;
-      try{missing=await env.ASSETS.fetch(new Request(url,request));}catch{/* Preserve genuine unknown-route 404. */}
+      let missing,html=null;
+      try{
+        const errorRequest=new Request(url,request);
+        for(const name of ["range","if-range","if-none-match","if-modified-since","if-match","if-unmodified-since"])errorRequest.headers.delete(name);
+        missing=await fetchPortalAsset(req=>env.ASSETS.fetch(req),errorRequest);
+        if(request.method==="GET"&&missing?.status===200&&isHtml(missing))html=await readProtectedHtml(missing,request.signal);
+        else discardBody(missing);
+      }catch{/* Preserve genuine unknown-route 404 without exposing provider data. */}
       const result = new Headers(headers);
-      result.set("Content-Type", "text/html; charset=utf-8");
+      result.set("Content-Type", html===null?"text/plain; charset=utf-8":"text/html; charset=utf-8");
       result.set("Cache-Control", "no-store");
       result.set("X-Robots-Tag", "noindex, nofollow");
-      return new Response(request.method === "HEAD" ? null : missing?.ok ? missing.body : "VEYROST — page not found.", {status:404,headers:result});
+      if(html===null)result.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'self'; base-uri 'none'");
+      return new Response(request.method==="HEAD"?null:html??"VEYROST — page not found.",{status:404,headers:result});
     }
     // Protected HTML is transformed before delivery; never serve a cached or partial
     // representation that would bypass the full document's computed script policy.
@@ -128,7 +164,7 @@ export default {
       for(const name of ["range","if-range","if-none-match","if-modified-since","if-match","if-unmodified-since"])upstream.headers.delete(name);
     }
     let asset;
-    try{asset=await env.ASSETS.fetch(upstream);}catch{return unavailable(request,headers);}
+    try{asset=await fetchPortalAsset(req=>env.ASSETS.fetch(req),upstream);}catch{return unavailable(request,headers);}
     if(!asset||!(asset.ok||asset.status===304)|| (protectedPage&&(asset.status!==200||!isHtml(asset)))){
       discardBody(asset);
       return unavailable(request,headers);
