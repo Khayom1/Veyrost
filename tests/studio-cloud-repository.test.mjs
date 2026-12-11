@@ -6,7 +6,7 @@ const now=1800000000000,ownerId='11111111-1111-4111-8111-111111111111',sessionId
 const identity={ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+600000,mfaAt:now-1000};
 const workspace={name:'Fixture',files:[{path:'a.txt',source:'hello'}],active:'a.txt'};
 const login='studio_repo_runtime_fixture',role={active_role:'studio_repo_runtime',login,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,rolinherit:false,owner_member:false};
-function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[],exportRows=[],graphRows=[],graphRefs=[],graphTags=[],graphRevision=2,ancestryRows=[],commitMetadata=[]}={}){
+function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[],historyRows=[],exportRows=[],graphRows=[],graphRefs=[],graphTags=[],graphRevision=2,ancestryRows=[],commitMetadata=[],hashValid=true}={}){
  const calls=[],releases=[];let checked=0;
  const client={query:async(sql,args=[])=>{
   calls.push({sql,args});
@@ -21,14 +21,14 @@ function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[
   if(sql.includes('select repository_id,revision from'))return {rows:graphRevision===null?[]:[{repository_id:repositoryId,revision:String(graphRevision)}]};
   if(sql.includes('select commit_id,parent_id,content_sha256,message,created_at from studio_repo_private.commits'))return {rows:commitMetadata};
   if(sql.includes('select commit_id,parent_id from studio_repo_private.commits'))return {rows:ancestryRows};
-  if(sql.includes('select commit_id,parent_id,workspace,message from studio_repo_private.commits'))return {rows:graphRows};
+  if(sql.includes('select commit_id,parent_id,workspace,message,'))return {rows:graphRows.map(row=>({hash_valid:hashValid,...row}))};
   if(sql.includes('select name,head from studio_repo_private.refs'))return {rows:graphRefs};
   if(sql.includes('select name,commit_id from studio_repo_private.tags'))return {rows:graphTags};
-  if(sql.includes('select commit_id,parent_id,workspace,message from chain'))return {rows:exportRows};
-  if(sql.includes('with recursive chain'))return {rows:historyRows};
-  if(sql.includes('select t.commit_id,c.workspace'))return {rows:comparisonRows};
-  if(sql.includes('select commit_id,workspace'))return {rows:comparisonRows};
-  if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[{commit_id:head,content_sha256:'a'.repeat(64),workspace:source}]};
+  if(sql.includes('select commit_id,parent_id,workspace,message,hash_valid from chain'))return {rows:exportRows.map(row=>({hash_valid:hashValid,...row}))};
+  if(sql.includes('with recursive chain'))return {rows:historyRows.map(row=>({hash_valid:hashValid,...row}))};
+  if(sql.includes('select t.commit_id,c.workspace'))return {rows:comparisonRows.map(row=>({hash_valid:hashValid,...row}))};
+  if(sql.includes('select commit_id,workspace'))return {rows:comparisonRows.map(row=>({hash_valid:hashValid,...row}))};
+  if(sql.includes('select commit_id,content_sha256,workspace'))return {rows:[{commit_id:head,content_sha256:'a'.repeat(64),workspace:source,hash_valid:hashValid}]};
   if(sql.includes('select repository_id,name,revision'))return {rows:[]};
   return {rows:[]}
  },release:e=>releases.push(e)};
@@ -344,4 +344,17 @@ test('HTTP body admission returns stable size and encoding errors without invoki
  const mismatch=runtime();const short=await mismatch.http(req({action:'list'},{'content-length':'2'}));assert.equal(short.status,400);assert.equal(mismatch.calls.includes('store'),false);
  const compressed=runtime();const encoded=await compressed.http(req({action:'list'},{'content-encoding':'gzip'}));assert.equal(encoded.status,415);assert.deepEqual(compressed.calls,[]);
  const plain=runtime();assert.equal((await plain.http(req({action:'list'},{'content-encoding':'identity'}))).status,200);assert.equal(plain.calls.includes('store'),true);
+});
+
+test('unverified stored snapshot digest is rejected before disclosure or copying',async()=>{
+ for(const hashValid of [false,null,'true',undefined]){
+  const f=fixture({hashValid:hashValid===undefined?null:hashValid});
+  for(const action of [{action:'snapshot',repositoryId,commitId:head},{action:'tree',repositoryId,commitId:head},{action:'file',repositoryId,commitId:head,path:'a.txt',startLine:1,endLine:1},{action:'search',repositoryId,commitId:head,query:'hello'},{action:'portability_report',repositoryId,commitId:head},{action:'fork',repositoryId,commitId:head,name:'Forked'}]){
+   const out=await f.store.execute(identity,action);
+   assert.deepEqual(out,{ok:false,code:'SOURCE_UNAVAILABLE'});
+   assert.equal(f.calls.at(-1).sql,'rollback');
+  }
+  assert.equal(f.calls.some(x=>x.sql.includes('fork_snapshot(')),false);
+  assert.ok(f.calls.some(x=>x.sql.includes('pg_catalog.sha256')&&x.sql.includes('as hash_valid')));
+ }
 });
