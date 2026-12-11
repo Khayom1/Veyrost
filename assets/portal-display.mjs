@@ -27,18 +27,22 @@ const message={
  ru:{saved:"Сохранено в этом браузере.",temporary:"Применено только на этой странице: хранилище недоступно.",reset:"Настройки отображения сброшены. Другие данные не изменены.",failed:"Не удалось сохранить сброс настроек."},
  tg:{saved:"Дар ҳамин браузер сабт шуд.",temporary:"Танҳо дар ҳамин саҳифа татбиқ шуд; захираи браузер дастнорас аст.",reset:"Танзимоти намоиш барқарор шуд. Маълумоти дигар тағйир наёфт.",failed:"Сабти барқароркунии танзимот муяссар нашуд."}
 };
+export function displayStatusMessage(language,action,ok){
+ const copy=message[language==="tj"?"tg":language]||message.en;
+ return action==="reset"?(ok?copy.reset:copy.failed):(ok?copy.saved:copy.temporary);
+}
 export function mountPublicDisplay(doc=document,win=window){
  const panel=doc.querySelector("[data-public-display]");if(!panel)return null;
  let storage=null;try{storage=win.localStorage}catch{}
  const root=doc.documentElement,theme=panel.querySelector("[data-display-theme]"),size=panel.querySelector("[data-display-size]"),reset=panel.querySelector("[data-display-reset]"),status=panel.querySelector("[data-display-state]");
  if(!theme||!size||!reset||!status)return null;
- const mq=win.matchMedia("(prefers-color-scheme: light)"),copy=message[root.lang==="tj"?"tg":root.lang]||message.en;
+ const mq=win.matchMedia("(prefers-color-scheme: light)");
  let preferences=readDisplay(storage);
  const apply=()=>{applyDisplay(root,preferences,mq.matches);theme.value=preferences.theme;size.value=preferences.text};
- const change=(field,value)=>{preferences={...preferences,[field]:field==="theme"?normalizeTheme(value):normalizeText(value)};apply();status.textContent=writeDisplay(storage,field,value)?copy.saved:copy.temporary};
+ const change=(field,value)=>{preferences={...preferences,[field]:field==="theme"?normalizeTheme(value):normalizeText(value)};apply();status.textContent=displayStatusMessage(root.lang,"change",writeDisplay(storage,field,value))};
  theme.addEventListener("change",()=>change("theme",theme.value));
  size.addEventListener("change",()=>change("text",size.value));
- reset.addEventListener("click",()=>{const ok=resetDisplay(storage);preferences={theme:"dark",text:"normal"};apply();status.textContent=ok?copy.reset:copy.failed});
+ reset.addEventListener("click",()=>{const ok=resetDisplay(storage);preferences={theme:"dark",text:"normal"};apply();status.textContent=displayStatusMessage(root.lang,"reset",ok)});
  mq.addEventListener("change",apply);
  win.addEventListener("storage",e=>{if(e.key===null||DISPLAY_KEYS.includes(e.key)){preferences=readDisplay(storage);apply()}});
  win.addEventListener("pageshow",e=>{if(e.persisted){preferences=readDisplay(storage);apply()}});
