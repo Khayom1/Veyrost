@@ -140,9 +140,8 @@ jobs:
         run: node scripts/project-status.mjs
 
 
-      - name: Package main release evidence without deployment credentials
+      - name: Package verified release evidence without deployment credentials
         id: evidence
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           RELEASE_DIR: ${{ steps.portal.outputs.dir }}
         run: |
