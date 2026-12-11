@@ -12,7 +12,7 @@ function discard(body: ReadableStream<Uint8Array> | null) {
 
 /** Bound bytes, wall time and pending stream work. Never wait for cancellation. */
 export async function readBoundedRequestBody(
-  request: Request,
+  request: Pick<Request, "body" | "headers" | "signal">,
   maxBytes: number,
   deadlineMs = DEFAULT_DEADLINE_MS,
 ): Promise<BoundedBodyResult> {

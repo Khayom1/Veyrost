@@ -1,6 +1,7 @@
 import { readBoundedRequestBody } from "../_shared/request-body.ts";
 import { createWindowLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
+import { checkPwnedPassword } from "../_shared/pwned-passwords.ts";
 type Env = { get(name:string):string|undefined };
 type Options = { env:Env; fetchImpl?:typeof fetch; now?:()=>number };
 function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});}
@@ -38,7 +39,12 @@ export function createAuthHandler(options:Options){
     if(!base||!key)return json({error:"auth_service_not_configured"},503,ch);
     if(req.headers.get("apikey")!==key)return json({error:"invalid_publishable_key"},401,ch);
     let endpoint="",body:Record<string,unknown>={};
-    if(action==="sign_up"){endpoint="/auth/v1/signup";body={email,password};}
+    if(action==="sign_up"){
+      const verdict=await checkPwnedPassword(password,{fetchImpl});
+      if(verdict==="compromised")return json({error:"password_compromised"},400,ch);
+      if(verdict!=="clear")return json({error:"password_check_unavailable"},503,ch);
+      endpoint="/auth/v1/signup";body={email,password};
+    }
     if(action==="sign_in"){endpoint="/auth/v1/token?grant_type=password";body={email,password};}
     if(action==="refresh"){const refresh=typeof input.refresh_token==="string"?input.refresh_token:"";if(!refresh)return json({error:"refresh_token_required"},400,ch);endpoint="/auth/v1/token?grant_type=refresh_token";body={refresh_token:refresh};}
     if(action==="sign_out"){
