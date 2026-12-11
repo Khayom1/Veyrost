@@ -2171,3 +2171,9 @@ Owner rule: target six fully accepted original missing/partial criteria per exec
 
 ## Studio integrated transaction and MCP candidate — 2026-12-11 UTC
 - Source parents #155 959293cdcc03e7f2fbd85017a2dfc3429e9c696c and #154 cc6acf9bd44ef276b844edf8928ee5514e3a10f3, each 5/5 CI PASS before integration. Combined store preserves integrity and uncertain BEGIN/COMMIT connection disposal, monotonic clock, MFA and expiry checks and idle timeout; retains both regression suites, HTTP dispatch and MCP three-role isolation. Combined CI pending; no local full checkout (DNS unavailable), no production deployment or parity promotion. Independent review, authenticated staging and owner approval remain gates.
+
+
+### Studio autonomous engineering — 2026-12-11 stream fairness
+- Status: in progress; isolated successor to #155 at 81f10ddad50e10fcca11a9bb77226ab15a4e36fe.
+- Ownership: cloud-repository-admission.mjs and its focused regression tests only; no portal, SEO, provider or production changes.
+- Goal: ensure continuously ready request chunks cannot starve the deadline or abort processing.
