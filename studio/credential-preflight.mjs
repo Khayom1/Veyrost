@@ -1,12 +1,21 @@
 // Conservative preflight, not a complete secret scanner. Never return credential values.
 const extraCredentialPattern=/GOCSPX-[A-Za-z0-9_-]{25,}|xkeysib-[a-f0-9]{64}-[A-Za-z0-9_-]{12,}|sbp_[a-f0-9]{40}/i;
 const tokenPattern=/(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sb_secret_[A-Za-z0-9_-]{20,}|sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36,})/;
-function containsCredential(value){
- if(tokenPattern.test(value)||extraCredentialPattern.test(value))return true;
- for(const match of value.matchAll(/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}/g)){
-  try{const payload=JSON.parse(atob(match[0].split('.')[1].replaceAll('-','+').replaceAll('_','/')));if(payload?.role==='service_role')return true}catch{}
+function containsServiceRoleJwt(value){
+ let header,payload;
+ for(const part of value.matchAll(/[A-Za-z0-9_-]+/g)){
+  if(header&&payload&&header.index+header[0].length+1===payload.index&&payload.index+payload[0].length+1===part.index&&value[payload.index-1]==='.'&&value[part.index-1]==='.'&&payload[0].startsWith('eyJ')&&payload[0].length>=13&&part[0].length>=20){
+   const start=header[0].indexOf('eyJ');
+   if(start!==-1&&header[0].length-start>=13){
+    try{const p=JSON.parse(atob(payload[0].replaceAll('-','+').replaceAll('_','/')));if(p?.role==='service_role')return true}catch{}
+   }
+  }
+  header=payload;payload=part;
  }
  return false;
+}
+function containsCredential(value){
+ return tokenPattern.test(value)||extraCredentialPattern.test(value)||containsServiceRoleJwt(value);
 }
 export function credentialFindings(files){
  if(!Array.isArray(files)||files.length>512)return ["INVALID_WORKSPACE"];

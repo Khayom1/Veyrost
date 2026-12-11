@@ -14,13 +14,23 @@ const rules=[
  ['SUPABASE_ACCESS_TOKEN',/\bsbp_[a-f0-9]{40}\b/i],
  ['PRIVATE_KEY',/-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/]
 ];
-const jwt=/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}/g;
+function containsServiceRoleJwt(value){
+ let header,payload;
+ for(const part of value.matchAll(/[A-Za-z0-9_-]+/g)){
+  if(header&&payload&&header.index+header[0].length+1===payload.index&&payload.index+payload[0].length+1===part.index&&value[payload.index-1]==='.'&&value[part.index-1]==='.'&&payload[0].startsWith('eyJ')&&payload[0].length>=13&&part[0].length>=20){
+   const start=header[0].indexOf('eyJ');
+   if(start!==-1&&header[0].length-start>=13){
+    try{const p=JSON.parse(Buffer.from(payload[0],'base64url').toString('utf8'));if(p?.role==='service_role')return true}catch{}
+   }
+  }
+  header=payload;payload=part;
+ }
+ return false;
+}
 export function credentialLabels(value){
  const labels=new Set();
  for(const [label,re] of rules)if(re.test(value))labels.add(label);
- for(const m of value.matchAll(jwt)){
-  try{const p=JSON.parse(Buffer.from(m[0].split('.')[1],'base64url').toString('utf8'));if(p?.role==='service_role')labels.add('SERVICE_ROLE_JWT')}catch{}
- }
+ if(containsServiceRoleJwt(value))labels.add('SERVICE_ROLE_JWT');
  return [...labels];
 }
 export function scanCredentialBytes(bytes){
