@@ -28,3 +28,5 @@ https://supabase.com/docs/guides/integrations/partner-catalog
 https://supabase.com/docs/guides/integrations/build-a-supabase-oauth-integration
 https://supabase.com/docs/guides/integrations/partner-integration-guide
 https://supabase.com/docs/guides/integrations/build-a-supabase-oauth-integration/update-for-scoped-access
+
+The optional selected-project reference is validated in a bounded URL-encoded POST form and forwarded to the provider as `project_ref` for consent preselection. Preselection is not authorization: the callback still requires exactly one granted project and the expected read-only scope. Duplicate or unexpected fields are rejected. The integration remains disabled until the existing owner and provider gates pass.
