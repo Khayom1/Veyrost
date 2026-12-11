@@ -60,3 +60,28 @@ export const routes = new Map(pageFiles.map(file => {
   return [path, route];
 }));
 export const storagePaths = new Map(Array.from(routes, ([file, path]) => [path, file]));
+
+// The route inventory defines publication and indexing intent, not authorization.
+// RLS and the existing auth guard remain the enforcement boundary for user data.
+export const privateRoutes = Object.freeze(["/account","/orders","/dashboard","/moderator","/studio"]);
+export const demoRoutes = Object.freeze(["/add-cars/","/add-cars/demo"]);
+export const indexableRoutes = Object.freeze([...storagePaths.keys()].filter(path => !privateRoutes.includes(path) && !demoRoutes.includes(path)));
+export const localeGroups = Object.freeze([
+  { en: "/brief.html", ru: "/brief-ru.html", tg: "/brief-tg.html" },
+  { en: "/help.html", ru: "/help-ru.html", tg: "/help-tg.html" },
+  { en: "/services.html", ru: "/services-ru.html", tg: "/services-tg.html" },
+  { en: "/request-help.html", ru: "/request-help-ru.html", tg: "/request-help-tg.html" },
+  { en: "/person.html", ru: "/person-ru.html", tg: "/person-tg.html" },
+  { en: "/research.html", ru: "/research-ru.html", tg: "/research-tg.html" },
+  { en: "/posts/counterfactual-adversarial-self-critique-prompt-en.html", ru: "/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html", tg: "/posts/counterfactual-adversarial-self-critique-prompt-tg.html" },
+  { en: "/posts/three-phase-verification-prompt-en.html", ru: "/posts/trehfaznaya-verifikaciya-prompt-ru.html", tg: "/posts/three-phase-verification-prompt-tg.html" },
+  { en: "/posts/chain-of-contradiction-prompt-technique-en.html", ru: "/posts/cepochka-protivorechiy-prompt-tehnika-ru.html", tg: "/posts/chain-of-contradiction-prompt-technique-tg.html" },
+  { en: "/posts/devils-advocate-prompt-ai-self-critique-en.html", ru: "/posts/prompt-advokat-dyavola-samokritika-ii-ru.html", tg: "/posts/devils-advocate-prompt-ai-self-critique-tg.html" }
+].map(group => Object.freeze(group)));
+export function routeClassification(path) {
+  const canonical = routes.get(path) ?? path;
+  if (privateRoutes.includes(canonical)) return "private";
+  if (demoRoutes.includes(canonical)) return "demo";
+  if (indexableRoutes.includes(canonical)) return "public";
+  return null;
+}
