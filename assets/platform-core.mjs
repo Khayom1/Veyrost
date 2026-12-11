@@ -93,10 +93,13 @@ export function searchCategoryDetailed(records,query,category="all"){
 export function searchInCategory(records,query,category="all"){return searchCategoryDetailed(records,query,category).results;}
 // Suggestions complete a published localized page title; never echo arbitrary input or store it.
 export function searchSuggestions(records,query,language,category="all"){
+ return suggestionsFromResults(searchInCategory(records,query,category),query,language);
+}
+function suggestionsFromResults(results,query,language){
  const input=String(query??"");const q=words(input);
  if(input.length>160||fold(input).length<2||!q.length||q.some(w=>w.length>80))return [];
  const suggestions=[];const seen=new Set();
- for(const record of searchInCategory(records,input,category)){
+ for(const record of results){
   const title=searchTitle(record,language),tokens=words(title);
   if(fold(title)===fold(input)||seen.has(title))continue;
   const prefix=tokens.some((word,i)=>q.every((term,j)=>j===q.length-1?tokens[i+j]?.startsWith(term):tokens[i+j]===term));
@@ -130,7 +133,9 @@ export function advancedSearch(records,query,{category="all",mode="all-words",sc
  return {results:matches,mode:matches.length?"phrase":"none"};
 }
 export function correctedTitle(records,query,language,options={}){
- const matched=advancedSearch(records,query,options);
+ return correctionFromMatch(advancedSearch(records,query,options),query,language);
+}
+function correctionFromMatch(matched,query,language){
  if(matched.mode!=="typo")return null;
  // A correction is offered only when exactly one localized published title is one edit away.
  const q=words(query);
@@ -139,6 +144,15 @@ export function correctedTitle(records,query,language,options={}){
   return q.length===t.length&&q.length>0&&q.filter((word,i)=>word!==t[i]).length===1&&q.every((word,i)=>word===t[i]||nearWord(word,t[i]));
  }))];
  return titles.length===1?titles[0]:null;
+}
+
+// A single ranked result feeds the visible list, completions and correction. No cache of query text.
+export function searchPresentation(records,query,language,options={}){
+ const match=advancedSearch(records,query,options);
+ const correction=correctionFromMatch(match,query,language);
+ const suggestions=options.mode==="phrase"?[]:suggestionsFromResults(match.results,query,language);
+ if(correction&&!suggestions.includes(correction))suggestions.unshift(correction);
+ return {...match,correction,suggestions};
 }
 
 // Recognize an exact published portal route. Never fetch pasted URLs, follow query strings,
