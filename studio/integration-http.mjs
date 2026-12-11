@@ -64,3 +64,53 @@ export async function readIntegrationForm(req,{deadlineMs=10000}={}){
   if(reader){if(!done)try{void reader.cancel().catch(()=>{});}catch{}try{reader.releaseLock();}catch{}}
  }
 }
+
+// No provider response may keep an integration request alive indefinitely.
+async function providerRequest(url,init,{fetcher=fetch,deadlineMs=12000,maxBytes=524288,parse=true}={}){
+ if(!Number.isSafeInteger(deadlineMs)||deadlineMs<1||deadlineMs>12000||
+    !Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>4194304)throw Error("invalid provider limits");
+ const target=new URL(url);
+ if(target.protocol!=="https:"||target.username||target.password||
+    !["https://api.github.com","https://github.com","https://api.supabase.com"].includes(target.origin))throw Error("invalid provider origin");
+ const controller=new AbortController(),expires=performance.now()+deadlineMs;
+ const active=()=>!controller.signal.aborted&&performance.now()<expires;
+ let timer;
+ const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("provider deadline"));},deadlineMs);});
+ const work=(async()=>{
+  const response=await fetcher(target.href,{...init,redirect:"error",signal:controller.signal});
+  if(!active()){discard(response.body);throw Error("provider deadline");}
+  if(response.redirected||(response.url&&response.url!==target.href)){discard(response.body);throw Error("provider route");}
+  const result={ok:response.ok,status:response.status,data:null};
+  if(!response.ok||!parse){discard(response.body);return result;}
+  if(!response.body)throw Error("provider body");
+  const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+  let length=0,raw="",done=false,chunks=0;
+  const cancel=()=>{try{void reader.cancel().catch(()=>{});}catch{}};
+  controller.signal.addEventListener("abort",cancel,{once:true});
+  try{
+   for(;;){
+    if(!active())throw Error("provider deadline");
+    if(++chunks%256===0)await new Promise(resolve=>setTimeout(resolve,0));
+    if(!active())throw Error("provider deadline");
+    const next=await reader.read();
+    if(!active())throw Error("provider deadline");
+    if(next.done){done=true;break;}
+    if(!(next.value instanceof Uint8Array))throw Error("provider body");
+    length+=next.value.byteLength;
+    if(length>maxBytes)throw Error("provider response limit");
+    raw+=decoder.decode(next.value,{stream:true});
+   }
+   const data=JSON.parse(raw+decoder.decode());
+   if(!active()||!data||typeof data!=="object"||Array.isArray(data))throw Error("provider response");
+   return {...result,data};
+  }finally{
+   controller.signal.removeEventListener("abort",cancel);
+   if(!done)cancel();
+   try{reader.releaseLock();}catch{}
+  }
+ })();
+ try{return await Promise.race([work,expired]);}
+ finally{clearTimeout(timer);controller.abort();}
+}
+export function fetchIntegrationJson(url,init,options){return providerRequest(url,init,options);}
+export function fetchIntegrationStatus(url,init,options){return providerRequest(url,init,{...options,parse:false});}
