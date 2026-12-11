@@ -21,7 +21,7 @@ function fixture({unsafe=false,live=true,error,source=workspace,comparisonRows=[
   if(sql.includes('select repository_id,revision from'))return {rows:graphRevision===null?[]:[{repository_id:repositoryId,revision:String(graphRevision)}]};
   if(sql.includes('select commit_id,parent_id,content_sha256,message,created_at from studio_repo_private.commits'))return {rows:commitMetadata};
   if(sql.includes('select commit_id,parent_id from studio_repo_private.commits'))return {rows:ancestryRows};
-  if(sql.includes('select commit_id,parent_id,workspace,message,'))return {rows:graphRows.map(row=>({hash_valid:hashValid,...row}))};
+  if(!sql.includes('with recursive chain')&&sql.includes('select commit_id,parent_id,workspace,message,'))return {rows:graphRows.map(row=>({hash_valid:hashValid,...row}))};
   if(sql.includes('select name,head from studio_repo_private.refs'))return {rows:graphRefs};
   if(sql.includes('select name,commit_id from studio_repo_private.tags'))return {rows:graphTags};
   if(sql.includes('select commit_id,parent_id,workspace,message,hash_valid from chain'))return {rows:exportRows.map(row=>({hash_valid:hashValid,...row}))};
