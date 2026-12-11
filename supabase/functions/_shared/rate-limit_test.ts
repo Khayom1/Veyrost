@@ -48,3 +48,17 @@ Deno.test("window limiter rejects empty identity keys", () => {
   if (limiter.consume(" ", 1, 1) !== "capacity") throw new Error("empty key was accepted");
   if (limiter.size() !== 0) throw new Error("empty key consumed state");
 });
+
+Deno.test("exhausted quota does not block another legitimate identity", () => {
+  const limiter = createWindowLimiter();
+  if (limiter.consume("test-a", 0, 1) !== "allowed") throw new Error("first request rejected");
+  if (limiter.consume("test-a", 0, 1) !== "limited") throw new Error("quota not enforced");
+  if (limiter.consume("test-b", 0, 1) !== "allowed") throw new Error("independent user blocked");
+});
+
+Deno.test("whitespace-normalized identities share the same quota", () => {
+  const limiter = createWindowLimiter();
+  if (limiter.consume(" test-a ", 0, 1) !== "allowed") throw new Error("first request rejected");
+  if (limiter.consume("test-a", 0, 1) !== "limited") throw new Error("normalized quota not enforced");
+  if (limiter.size() !== 1) throw new Error("duplicate bucket created");
+});
