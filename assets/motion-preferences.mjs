@@ -1,15 +1,16 @@
 export const REDUCED_MOTION_STORAGE_KEY = "veyrost-setting:reduced-motion";
 
-export function applyMotionPreference(environment = globalThis) {
-  let saved = null;
-  try {
-    saved = environment.localStorage?.getItem(REDUCED_MOTION_STORAGE_KEY) ?? null;
-  } catch {
-    // Private browsing or storage restrictions must not stop the interface.
-  }
-
-  const reduced = saved === "true";
-  const fullMotion = saved === "false";
+export const MOTION_MODES = Object.freeze(["system","reduce","full"]);
+export function readMotionPreference(storage) {
+  try {const saved=storage?.getItem(REDUCED_MOTION_STORAGE_KEY);return saved==="true"?"reduce":saved==="false"?"full":"system";} catch {return "system";}
+}
+export function writeMotionPreference(storage,mode) {
+  if(!MOTION_MODES.includes(mode)||!storage)return false;
+  try {if(mode==="system")storage.removeItem(REDUCED_MOTION_STORAGE_KEY);else storage.setItem(REDUCED_MOTION_STORAGE_KEY,mode==="reduce"?"true":"false");return true;}catch{return false;}
+}
+export function applyMotionMode(mode,environment=globalThis){
+  const reduced = mode === "reduce";
+  const fullMotion = mode === "full";
   try {
     const root = environment.document?.documentElement?.classList;
     root?.toggle("reduced-motion", reduced);
@@ -19,6 +20,11 @@ export function applyMotionPreference(environment = globalThis) {
   }
 
   return reduced;
+}
+
+export function applyMotionPreference(environment=globalThis){
+  let storage=null;try{storage=environment.localStorage}catch{}
+  return applyMotionMode(readMotionPreference(storage),environment);
 }
 
 export function isReducedMotion(environment = globalThis) {
