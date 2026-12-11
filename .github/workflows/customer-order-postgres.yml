@@ -44,6 +44,5 @@ jobs:
           "$bindir/psql" "${psql_args[@]}" -f tests/fixtures/vrc-isolated-fixture.sql -f supabase/migrations/20261206160000_vrc_internal_request_credits.sql -f supabase/migrations/20261206161000_vrc_mailbox_abuse_guard.sql -f tests/fixtures/vrc-isolated-smoke.sql
           results="$("$bindir/psql" "${psql_args[@]}" -At -f tests/vrc-db-security.sql)"
           printf '%s\n' "$results"
-          if [[ "$(printf '%s\n' "$results" | grep -cE '^[a-z_]+\|t
-)" -ne 14 || "$(printf '%s\n' "$results" | wc -l)" -ne 14 ]]; then exit 1; fi
+          if [[ "$(printf '%s\n' "$results" | grep -cE '^[a-z_]+[|]t$')" -ne 14 || "$(printf '%s\n' "$results" | wc -l)" -ne 14 ]]; then exit 1; fi
           echo "PASS all 14 VRC catalog checks and isolated ledger behavior"
