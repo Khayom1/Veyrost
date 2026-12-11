@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { search, searchDestination, searchTitle, safePath } from "../assets/platform-core.mjs";
+import { search, searchDestination, searchTitle, searchDescription, safePath } from "../assets/platform-core.mjs";
 import records from "../assets/platform-index.mjs";
 import { storagePaths } from "../hosting/portal-routes.mjs";
 import { readFileSync } from "node:fs";
@@ -135,3 +135,5 @@ test("search engine bounds input and rejects malformed routes and base URLs",()=
   assert.equal(searchDestination("index.html","en",new URL("https://veyrost.com/assets/")),"https://veyrost.com/");
   assert.equal(searchDestination("orders.html","en",new URL("https://veyrost.com/")),"https://veyrost.com/orders");
 });
+
+test("every published search destination has a bounded localized editorial description",()=>{for(const row of records){const values=["en","ru","tg"].map(lang=>searchDescription(row,lang));assert.ok(values.every(v=>v.length>=10&&v.length<=180),row.path);assert.equal(new Set(values).size,3,row.path);assert.equal(searchDescription(row,"tj"),values[2]);assert.equal(searchDescription(row,"__proto__"),values[0]);assert.doesNotMatch(values.join(" "),/[<>]/);}assert.equal(searchDescription({description:"bad"},"en"),"");assert.equal(searchDescription(null,"en"),"");});

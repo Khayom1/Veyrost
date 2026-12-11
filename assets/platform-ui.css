@@ -44,3 +44,8 @@ html[data-platform-theme=light] .vp-app-filter select:focus-visible{outline-colo
 .vp-display-disclosure .vp-display-settings{margin:.25rem 0 .75rem}
 html[data-platform-theme=light] .vp-display-disclosure{border-color:#64748b}
 @media(forced-colors:active){.vp-display-disclosure{border-color:ButtonText}.vp-display-disclosure summary:focus-visible{outline-color:Highlight}}
+
+/* Search results expose editorial summaries, not raw keywords or query text. */
+.vp-home-results .vp-result-link,.vp-results .vp-result-link{display:grid;align-content:start;align-items:start;gap:.25rem;min-width:0;line-height:1.45;overflow-wrap:anywhere}
+.vp-result-link strong{font-size:1em;line-height:1.4;font-weight:650;min-width:0}
+.vp-result-description{font-size:.875em;line-height:1.5;color:inherit;min-width:0;font-weight:400}

@@ -1,5 +1,7 @@
 // Reset explicit display preferences or pinned shortcuts separately. Never enumerate unrelated storage.
 import {persistShortcuts} from "./portal-shortcuts.mjs";
+import {writeMotionPreference} from "./motion-preferences.mjs";
+export const resetMotionPreference=storage=>writeMotionPreference(storage,"system");
 export const clearPinnedShortcuts=storage=>persistShortcuts(storage,[]);
 export const DISPLAY_KEYS=Object.freeze(["veyrost-platform:theme","veyrost-platform:text"]);
 export function resetDisplayPreferences(storage){let ok=true;for(const key of DISPLAY_KEYS){try{storage.removeItem(key);}catch{ok=false;}}return ok;}
@@ -8,3 +10,6 @@ if(typeof document!=="undefined"){for(const button of document.querySelectorAll(
 
 const shortcutMessages={en:{ok:"Pinned shortcuts cleared. Other data was not changed.",error:"Could not clear pinned shortcuts."},ru:{ok:"Закреплённые ссылки удалены. Другие данные не изменены.",error:"Не удалось очистить закреплённые ссылки."},tg:{ok:"Пайвандҳои интихобшуда пок шуданд. Маълумоти дигар тағйир наёфт.",error:"Пок кардани пайвандҳои интихобшуда муяссар нашуд."}};
 if(typeof document!=="undefined")for(const button of document.querySelectorAll("[data-clear-shortcuts]")){const status=button.closest(".privacy-controls")?.querySelector(".privacy-status"),copy=shortcutMessages[button.dataset.clearShortcuts];if(!status||!copy)continue;button.disabled=false;button.addEventListener("click",()=>{let ok=false;try{ok=clearPinnedShortcuts(window.localStorage)}catch{}status.textContent=ok?copy.ok:copy.error})}
+
+const motionMessages={en:{ok:"Motion preference reset to system. Other data was not changed.",error:"Could not reset motion preference."},ru:{ok:"Анимация возвращена к системной настройке. Другие данные не изменены.",error:"Не удалось сбросить настройку анимации."},tg:{ok:"Ҳаракат ба танзими система барқарор шуд. Маълумоти дигар тағйир наёфт.",error:"Барқарор кардани танзими ҳаракат муяссар нашуд."}};
+if(typeof document!=="undefined")for(const button of document.querySelectorAll("[data-reset-motion]")){const status=button.closest(".privacy-controls")?.querySelector(".privacy-status"),copy=motionMessages[button.dataset.resetMotion];if(!status||!copy)continue;button.disabled=false;button.addEventListener("click",()=>{let ok=false;try{ok=resetMotionPreference(window.localStorage)}catch{}status.textContent=ok?copy.ok:copy.error})}

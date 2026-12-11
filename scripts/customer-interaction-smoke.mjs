@@ -171,6 +171,8 @@ try {
     await homeSearch.fill(query);
     await homeResults.locator("a").first().waitFor();
     assert.equal(await homeResults.locator("a").first().getAttribute("href"),origin+services);
+    assert.ok((await homeResults.locator("a").first().locator(".vp-result-description").textContent()).length>10);
+    assert.equal(await homeResults.locator("a").first().locator("strong").textContent(),serviceLabel);
     assert.ok((await homeStatus.textContent()).trim());
     await homeSearch.press("ArrowDown");
     assert.equal(await page.locator(":focus").getAttribute("href"),origin+services);
@@ -292,6 +294,7 @@ try {
     await dialog.locator(".vp-display-settings button").click();assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-platform:text")),null);assert.notEqual(await displayStatus.textContent(),savedDisplay);assert.equal(await dialogSearch.inputValue(),query);
     await dialogSearch.focus();
     assert.equal(await dialog.locator(".vp-results a").first().getAttribute("href"),origin+services);
+    assert.ok((await dialog.locator(".vp-results a").first().locator(".vp-result-description").textContent()).length>10);
     await dialogSearch.press("ArrowDown");
     assert.equal(await page.locator(":focus").getAttribute("href"),origin+services);
     await page.keyboard.press("Escape");
@@ -512,6 +515,9 @@ try {
     await page.evaluate(()=>localStorage.setItem("veyrost-platform:shortcuts",'["help"]'));
     await page.locator('[data-clear-shortcuts="'+htmlLang+'"]').click();
     assert.deepEqual(await page.evaluate(()=>[localStorage.getItem("veyrost-platform:shortcuts"),localStorage.getItem("veyrost-platform:theme"),localStorage.getItem("privacy-fixture-session")]),[null,"light","keep"]);
+    await page.evaluate(()=>localStorage.setItem("veyrost-setting:reduced-motion","true"));
+    await page.locator('[data-reset-motion="'+htmlLang+'"]').click();assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-setting:reduced-motion")),null);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-platform:theme")),"light");
     await resetDisplay.click();
     assert.deepEqual(await page.evaluate(()=>[localStorage.getItem("veyrost-platform:theme"),localStorage.getItem("veyrost-platform:text"),localStorage.getItem("privacy-fixture-session"),localStorage.getItem("privacy-fixture-project"),sessionStorage.getItem("privacy-fixture-tab")]),[null,null,"keep","keep","keep"]);
     assert.ok((await page.locator('#privacy-controls-'+htmlLang).locator('..').locator('.privacy-status').textContent()).trim());

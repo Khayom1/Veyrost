@@ -1,4 +1,4 @@
-import {prepareSearchRecords,APP_CATEGORIES,appCatalogEntry,appMatchesCategory,searchPresentation,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
+import {prepareSearchRecords,APP_CATEGORIES,appCatalogEntry,appMatchesCategory,searchPresentation,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,searchDescription,themeValue} from "./platform-core.mjs";
 import rawRecords from "./platform-index.mjs";
 import {mountShortcuts} from "./portal-shortcuts.mjs";
 import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText,displayStatusMessage,isPreferenceStorageEvent,syncDisplayPreference,displayMedia,observeDisplayMedia} from "./portal-display.mjs";
@@ -36,6 +36,7 @@ const button=el("button","⌕");button.type="button";button.className="vp-trigge
 const dialog=el("dialog");dialog.id="vp-dialog";dialog.className="vp-dialog";dialog.setAttribute("aria-labelledby","vp-title");
 const title=el("h2");title.id="vp-title";const close=el("button"),q=el("input"),theme=el("select"),size=el("select"),reset=el("button"),results=el("div"),status=el("p"),notice=el("p");close.type=reset.type="button";q.type="search";q.autocomplete="off";q.maxLength=160;q.spellcheck=false;q.setAttribute("aria-controls","vp-results");q.setAttribute("aria-describedby","vp-dialog-notice");notice.id="vp-dialog-notice";notice.className="vp-search-notice";results.id="vp-results";results.className="vp-results";status.className="vp-result-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");const displayPanel=el("fieldset"),displayHeading=el("legend"),themeLabel=el("label"),sizeLabel=el("label"),motionLabel=el("label"),motion=el("select"),displayStatus=el("p");displayPanel.className="vp-display-settings";theme.id="vp-display-theme";size.id="vp-display-size";themeLabel.htmlFor=theme.id;sizeLabel.htmlFor=size.id;motion.id="vp-display-motion";motionLabel.htmlFor=motion.id;displayStatus.id="vp-display-status";displayStatus.setAttribute("role","status");displayStatus.setAttribute("aria-live","polite");displayPanel.append(displayHeading,themeLabel,theme,sizeLabel,size,motionLabel,motion,reset,displayStatus);const displayDisclosure=el("details"),displaySummary=el("summary");displayDisclosure.className="vp-display-disclosure";displayDisclosure.append(displaySummary,displayPanel);dialog.append(title,close,q,notice,status,results,displayDisclosure);document.body.append(dialog);const supportsModal=typeof dialog.showModal==="function";button.hidden=!supportsModal;if(!supportsModal)dialog.hidden=true;
 function option(v,t){const o=el("option",t);o.value=v;return o}
+function resultLink(record,path){const a=el("a"),title=el("strong",searchTitle(record,root.lang));a.href=path;a.dataset.vpResult=record.path;a.className="vp-result-link";a.append(title);const description=searchDescription(record,root.lang);if(description){const detail=el("small",description);detail.className="vp-result-description";a.append(detail)}return a}
 // Native select and buttons: keyboard and touch accessible without ARIA combobox emulation.
 function searchControls(prefix,input,onRender){
  const tools=el("div"),label=el("label"),filter=el("select"),clear=el("button"),suggestions=el("div"),heading=el("p"),buttons=el("div"),advanced=el("details"),advancedSummary=el("summary"),advancedFields=el("div");
@@ -64,7 +65,7 @@ function render(){
   for(const record of match.results){
     const path=searchDestination(record.path,root.lang,base);
     if(!path)continue;
-    const a=el("a",searchTitle(record,root.lang));a.href=path;a.dataset.vpResult=record.path;results.append(a);
+    results.append(resultLink(record,path));
   }
   const count=results.children.length;status.textContent=count?copy().count(count)+hint(match.mode):l()[3];
   if(activePath){const next=[...results.children].find(a=>a.dataset.vpResult===activePath);(next||q).focus({preventScroll:true})}
@@ -142,7 +143,7 @@ if(homeQuery&&homeResults&&homeStatus){
   const label=document.querySelector("#vp-search-label"),privacy=document.querySelector("#vp-search-privacy");if(label)label.textContent=c.label;if(privacy)privacy.textContent=c.privacy;
   const opts=homeControls.options(),activePath=homeResults.contains(document.activeElement)?document.activeElement.dataset.vpResult:null;homeResults.replaceChildren();homeResults.hidden=true;more.hidden=true;homeStatus.textContent="";if(!value&&opts.category==="all"&&opts.scope==="all"){homeControls.renderSuggestions({correction:null,suggestions:[]});return;}
   const match=searchPresentation(records,value,root.lang,opts),found=match.results,matches=expanded?found:found.slice(0,12);homeControls.renderSuggestions(match);more.textContent=ac().more;more.hidden=matches.length>=found.length;
-  for(const record of matches){const url=searchDestination(record.path,root.lang,base);if(!url)continue;const a=el("a",searchTitle(record,root.lang));a.href=url;a.dataset.vpResult=record.path;homeResults.append(a);}
+  for(const record of matches){const url=searchDestination(record.path,root.lang,base);if(!url)continue;homeResults.append(resultLink(record,url));}
   const count=homeResults.children.length;homeResults.hidden=count===0;homeStatus.textContent=count?(found.length>count?sc().shown(count,found.length):c.count(count))+hint(match.mode):c.none;
   if(activePath){const next=[...homeResults.children].find(a=>a.dataset.vpResult===activePath);(next||homeQuery).focus({preventScroll:true})}
  };

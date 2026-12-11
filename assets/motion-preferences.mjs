@@ -63,7 +63,7 @@ export function waitForMotion(ms, environment = globalThis) {
     const cleanup = () => {
       if (timerId !== undefined) environment.clearTimeout?.(timerId);
       environment.removeEventListener?.("veyrost:motionpreferencechange", onPreferenceChange);
-      mediaQuery?.removeEventListener?.("change", onPreferenceChange);
+      if(typeof mediaQuery?.removeEventListener==="function")mediaQuery.removeEventListener("change",onPreferenceChange);else mediaQuery?.removeListener?.(onPreferenceChange);
     };
 
     const finish = () => {
@@ -79,7 +79,7 @@ export function waitForMotion(ms, environment = globalThis) {
 
     try {
       mediaQuery = environment.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
-      mediaQuery?.addEventListener?.("change", onPreferenceChange);
+      if(typeof mediaQuery?.addEventListener==="function")mediaQuery.addEventListener("change",onPreferenceChange);else mediaQuery?.addListener?.(onPreferenceChange);
     } catch {
       mediaQuery = null;
     }

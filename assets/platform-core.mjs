@@ -99,6 +99,11 @@ export function searchTitle(record,language){
  return pieces.length===3?pieces[i]:String(record.title??"");
 }
 
+export function searchDescription(record,language){
+ const parts=typeof record?.description==="string"?record.description.split(" · "):[];
+ if(parts.length!==3||parts.some(part=>!part.trim()))return "";
+ return parts[language==="ru"?1:["tg","tj"].includes(language)?2:0];
+}
 // Categories are explicit editorial metadata, not inferred from queries or browsing history.
 export const SEARCH_CATEGORIES=Object.freeze(["all","services","projects","account","company","research"]);
 export function searchCategoryDetailed(records,query,category="all"){
