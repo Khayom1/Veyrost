@@ -6,6 +6,8 @@
   let session = null;
   let sessionEpoch = 0;
   let refreshInFlight = null;
+  let signOutFlight = null;
+  const closing = epoch => signOutFlight?.epoch === epoch;
   // Supabase publishable keys are intentionally public; provider credentials stay server-side.
   let publishableKey = "sb_publishable_ALKlho-Snz1qsAADSyiB_Q_bTUQFGsL";
 
@@ -42,7 +44,7 @@
       session = {
         accessToken: data.access_token,
         refreshToken: data.refresh_token || "",
-        expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000
+        expiresAt: Date.now() + (Number.isSafeInteger(data.expires_in) && data.expires_in > 0 ? Math.min(data.expires_in, 86_400) : 0) * 1000
       };
     }
     return data;
@@ -60,8 +62,17 @@
     refreshInFlight = null;
     return authRequest({ action: "sign_up", email, password }, epoch);
   }
-  async function signOut() {
+  function signOut() {
     const epoch = sessionEpoch;
+    if (closing(epoch)) return signOutFlight.promise;
+    const entry = { epoch, promise: null };
+    signOutFlight = entry;
+    entry.promise = revokeSession(epoch).finally(() => {
+      if (signOutFlight === entry) signOutFlight = null;
+    });
+    return entry.promise;
+  }
+  async function revokeSession(epoch) {
     const originalSession = session;
     const pending = refreshInFlight && refreshInFlight.epoch === epoch
       ? refreshInFlight.promise
@@ -88,17 +99,17 @@
     }
   }
   function isAuthenticated() {
-    return !!(session && session.accessToken && (session.expiresAt > Date.now() || session.refreshToken));
+    return !closing(sessionEpoch) && !!(session && session.accessToken && (session.expiresAt > Date.now() || session.refreshToken));
   }
   function accessToken() {
-    return session && session.accessToken ? session.accessToken : "";
+    return !closing(sessionEpoch) && session && session.accessToken && session.expiresAt > Date.now() ? session.accessToken : "";
   }
   function authError() {
     return Object.assign(new Error("Аввал бо ҳисоби Supabase ворид шавед."), { code: "not_configured", retryable: false });
   }
   async function ensureSession() {
     const epoch = sessionEpoch;
-    if (!session || !session.accessToken) throw authError();
+    if (closing(epoch) || !session || !session.accessToken) throw authError();
     if (session.expiresAt > Date.now() + 60_000) return session.accessToken;
     if (!session.refreshToken) {
       if (sessionEpoch === epoch) {
@@ -129,6 +140,8 @@
       throw error;
     }
 
+    // Keep the rotated credentials only for the pending remote revocation.
+    if (closing(epoch)) throw authError();
     if (
       sessionEpoch !== epoch ||
       !session ||
@@ -149,8 +162,9 @@
   }
 
   async function proxyRequest(payload, signal) {
+    const epoch = sessionEpoch;
     const token = await ensureSession();
-    if (!publishableKey) throw authError();
+    if (epoch !== sessionEpoch || closing(epoch) || !publishableKey) throw authError();
     return fetch(PROXY_URL, {
       method: "POST",
       headers: {
