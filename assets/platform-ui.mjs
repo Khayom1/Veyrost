@@ -1,11 +1,11 @@
 import {searchPresentation,SEARCH_MODES,SEARCH_SCOPES,SEARCH_CATEGORIES,searchDestination,searchTitle,themeValue} from "./platform-core.mjs";
 import records from "./platform-index.mjs";
 import {mountShortcuts} from "./portal-shortcuts.mjs";
-import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText,displayStatusMessage} from "./portal-display.mjs";
+import {DISPLAY_KEYS,readDisplay,writeDisplay,resetDisplay,applyDisplay,normalizeText,displayStatusMessage,isPreferenceStorageEvent,syncDisplayPreference,displayMedia,observeDisplayMedia} from "./portal-display.mjs";
 import {REDUCED_MOTION_STORAGE_KEY,MOTION_MODES,readMotionPreference,writeMotionPreference,applyMotionMode} from "./motion-preferences.mjs";
 const root=document.documentElement,base=new URL("../",import.meta.url);
 const labels={en:["Search","Pages and commands","Close","No results","Theme","Light","Dark","System","Text size","Reset"],ru:["Поиск","Страницы и команды","Закрыть","Нет результатов","Тема","Светлая","Тёмная","Системная","Размер текста","Сброс"],tg:["Ҷустуҷӯ","Саҳифаҳо ва фармонҳо","Пӯшидан","Натиҷа нест","Мавзӯъ","Равшан","Торик","Системавӣ","Андозаи матн","Аз нав"]};
-const locale=()=>root.lang==="tj"?"tg":root.lang;
+const locale=()=>{const key=root.lang==="tj"?"tg":root.lang;return Object.hasOwn(labels,key)?key:"en"};
 const l=()=>labels[locale()]||labels.en;
 const searchCopy={en:{notice:"Search within VEYROST. Queries are processed locally by this search.",count:n=>n===1?"1 result":n+" results"},ru:{notice:"Поиск по VEYROST. Этот поиск обрабатывает запросы локально.",count:n=>"Результатов: "+n},tg:{notice:"Ҷустуҷӯ дар VEYROST. Ин ҷустуҷӯ дархостҳоро маҳаллӣ коркард мекунад.",count:n=>"Натиҷаҳо: "+n}};
 const copy=()=>searchCopy[locale()]||searchCopy.en;
@@ -21,14 +21,14 @@ const advancedCopy={en:{mode:"Match",modes:["All words","Exact phrase"],scope:"S
 const ac=()=>advancedCopy[locale()]||advancedCopy.en;
 
 let displayStore=null;try{displayStore=window.localStorage}catch{}
-const mq=matchMedia("(prefers-color-scheme: light)");let display=readDisplay(displayStore),motionMode=readMotionPreference(displayStore);
+const mq=displayMedia(window);let display=readDisplay(displayStore),motionMode=readMotionPreference(displayStore);
 function applyMotion(){applyMotionMode(motionMode,window);window.dispatchEvent(new Event("veyrost:motionpreferencechange"))}
 applyMotion();
-function apply(){applyDisplay(root,display,mq.matches)}
-apply();mq.addEventListener("change",apply);
-function refreshDisplay(){display=readDisplay(displayStore);apply();if(dialog.open){syncDisplayControls();displayStatus.textContent=""}}
+function apply(){applyDisplay(root,display,mq?.matches===true)}
+apply();observeDisplayMedia(mq,apply);
+function refreshDisplay(key=null){display=syncDisplayPreference(displayStore,display,key);apply();if(dialog.open){syncDisplayControls();displayStatus.textContent=""}}
 function refreshMotion(){motionMode=readMotionPreference(displayStore);applyMotion();if(dialog.open){motion.value=motionMode;displayStatus.textContent=""}}
-window.addEventListener("storage",e=>{if(e.key===null||DISPLAY_KEYS.includes(e.key))refreshDisplay();if(e.key===null||e.key===REDUCED_MOTION_STORAGE_KEY)refreshMotion()});
+window.addEventListener("storage",e=>{if(!isPreferenceStorageEvent(e,displayStore))return;if(e.key===null||DISPLAY_KEYS.includes(e.key))refreshDisplay(e.key);if(e.key===null||e.key===REDUCED_MOTION_STORAGE_KEY)refreshMotion()});
 window.addEventListener("pageshow",e=>{if(e.persisted){refreshDisplay();refreshMotion()}});
 const el=(tag,t)=>{const e=document.createElement(tag);if(t)e.textContent=t;return e};
 const button=el("button","⌕");button.type="button";button.className="vp-trigger";button.setAttribute("aria-keyshortcuts","Control+K Meta+K");button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","vp-dialog");button.setAttribute("aria-expanded","false");document.body.append(button);

@@ -247,7 +247,11 @@ try {
     await displaySize.selectOption("large");assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-platform:text")),"large");
     await dialogSearch.fill(query);
     await dialog.locator(".vp-results a").first().waitFor();
-    await dialogSearch.focus();await page.evaluate(()=>{localStorage.setItem("veyrost-platform:theme","dark");window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-platform:theme"}))});
+    await dialogSearch.focus();
+     const themeBeforeForeignEvent=await dialog.locator("#vp-display-theme").inputValue();
+     await page.evaluate(()=>{sessionStorage.setItem("veyrost-platform:theme","light");window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-platform:theme",storageArea:sessionStorage}));sessionStorage.removeItem("veyrost-platform:theme")});
+     assert.equal(await dialog.locator("#vp-display-theme").inputValue(),themeBeforeForeignEvent);
+     await page.evaluate(()=>{localStorage.setItem("veyrost-platform:theme","dark");window.dispatchEvent(new StorageEvent("storage",{key:"veyrost-platform:theme"}))});
     assert.equal(await dialogSearch.evaluate(el=>el===document.activeElement),true);assert.equal(await dialogSearch.inputValue(),query);assert.equal(await displayTheme.inputValue(),"dark");
     await dialog.locator(".vp-display-settings button").click();assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-platform:text")),null);assert.notEqual(await displayStatus.textContent(),savedDisplay);assert.equal(await dialogSearch.inputValue(),query);
     await dialogSearch.focus();

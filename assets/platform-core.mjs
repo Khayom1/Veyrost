@@ -2,7 +2,8 @@ export const norm = value => String(value ?? "").normalize("NFKC").toLowerCase()
 const fold = value => norm(value).replace(/[ёқғҳҷӯӣ]/g,c=>({"ё":"е","қ":"к","ғ":"г","ҳ":"х","ҷ":"ч","ӯ":"у","ӣ":"и"})[c]);
 const words = value => fold(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const containsPhrase=(haystack,needle)=>needle.length>0&&haystack.some((_,i)=>needle.every((term,j)=>haystack[i+j]===term));
-const titleGroups=record=>String(record.title??"").split(" · ").map(words);
+// Editorial aliases represent alternate names of the same destination.
+const titleGroups=record=>[...String(record.title??"").split(" · "),...(Array.isArray(record.titleAliases)?record.titleAliases:[])].map(words);
 // One edit or adjacent transposition, only for sufficiently long terms.
 function nearWord(term, word) {
   if (term.length < 4 || word.length < 4 || Math.abs(term.length-word.length)>1) return false;
@@ -32,7 +33,7 @@ export function searchDetailed(records, query) {
   // A blank query opens the command list; punctuation alone is not a query.
   if (!terms.length) return norm(input) ? {results:[],mode:"none"} : {results:[...records],mode:"browse"};
   const rank = (queryTerms,fuzzy) => records.map((record,index)=>{
-    const title=words(record.title), body=words([record.path,record.keywords].join(" "));
+    const title=titleGroups(record).flat(), body=words([record.path,record.keywords].join(" "));
     let score=0,corrections=0;
     for(const term of queryTerms){
       const points=title.includes(term)?8:title.some(word=>word.includes(term))?5:body.includes(term)?3:body.some(word=>word.includes(term))?1:fuzzy&&title.some(word=>nearWord(term,word))?0.5:fuzzy&&body.some(word=>nearWord(term,word))?0.25:0;

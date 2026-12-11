@@ -174,3 +174,9 @@ test("72 multilingual navigation intents maintain top-one relevance and canonica
   assert.equal(topOne,total);
   assert.equal(topThree,total);
 });
+
+test("singular and misspelled order intent ranks Orders first; new request ranks Brief first",()=>{
+  for(const [query,expected] of [["order","orders.html"],["ordr","orders.html"],["заказ","orders.html"],["закащ","orders.html"],["фармоиш","orders.html"],["фармош","orders.html"],["new order","/brief"],["новый заказ","/brief"],["фармоиши нав","/brief"]]){
+    assert.equal(search(records,query)[0]?.path,expected,query);
+  }
+});

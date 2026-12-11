@@ -1,4 +1,5 @@
 // Pinned shortcuts are selected explicitly. Never record visits, searches, or arbitrary URLs.
+import {isPreferenceStorageEvent} from "./portal-display.mjs";
 export const SHORTCUT_KEY="veyrost-platform:shortcuts";
 export const SHORTCUT_IDS=Object.freeze(["studio","services","orders","projects","account","help","research","privacy","settings"]);
 export const SHORTCUT_LIMIT=5;
@@ -31,7 +32,7 @@ export function mountShortcuts(doc=document,win=window){
  let storage=null;try{storage=win.localStorage}catch{}
  let selected=readShortcuts(storage);
  const lang=()=>doc.documentElement.lang==="tj"?"tg":doc.documentElement.lang;
- const c=()=>copy[lang()]||copy.en;
+ const c=()=>Object.hasOwn(copy,lang())?copy[lang()]:copy.en;
  function items(){
   const links=[...nav.querySelectorAll("a[data-vp-app]")];
   return SHORTCUT_IDS.flatMap(id=>{const source=links.find(a=>a.dataset.vpApp===id);return source?[{id,href:source.href,title:source.querySelector("strong")?.textContent||id}]:[]})
@@ -52,7 +53,7 @@ export function mountShortcuts(doc=document,win=window){
  remove.addEventListener("click",()=>{save(updateShortcuts(selected,select.value,"remove"));select.focus()});
  clear.addEventListener("click",()=>{save([]);select.focus()});
  win.addEventListener("veyrost:languagechange",()=>{status.textContent="";render()});
- win.addEventListener("storage",e=>{if(e.key===null||e.key===SHORTCUT_KEY){selected=readShortcuts(storage);render()}});
+ win.addEventListener("storage",e=>{if(isPreferenceStorageEvent(e,storage)&&(e.key===null||e.key===SHORTCUT_KEY)){selected=readShortcuts(storage);render()}});
  win.addEventListener("pageshow",e=>{if(e.persisted){selected=readShortcuts(storage);render()}});
  render();return {render};
 }

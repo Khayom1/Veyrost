@@ -5,8 +5,27 @@ export const normalizeTheme=value=>["dark","light","system"].includes(value)?val
 export const normalizeText=value=>value==="large"?"large":"normal";
 export function readDisplay(storage){
  let theme="dark",text="normal";
- try{theme=normalizeTheme(storage.getItem(DISPLAY_KEYS[0]));text=normalizeText(storage.getItem(DISPLAY_KEYS[1]));}catch{}
+ try{theme=normalizeTheme(storage.getItem(DISPLAY_KEYS[0]))}catch{}
+ try{text=normalizeText(storage.getItem(DISPLAY_KEYS[1]))}catch{}
  return {theme,text};
+}
+// Ignore notifications from unrelated storage areas (e.g. sessionStorage).
+export function isPreferenceStorageEvent(event,storage){
+ return Boolean(storage)&&(!event.storageArea||event.storageArea===storage);
+}
+// Re-read only the changed preference; preserve independent temporary values.
+export function syncDisplayPreference(storage,current,key){
+ if(key===null)return readDisplay(storage);
+ if(!DISPLAY_KEYS.includes(key))return current;
+ const field=key===DISPLAY_KEYS[0]?"theme":"text";
+ try{return {...current,[field]:field==="theme"?normalizeTheme(storage.getItem(key)):normalizeText(storage.getItem(key))}}catch{return current}
+}
+export function displayMedia(win){
+ try{return win.matchMedia?.("(prefers-color-scheme: light)")||null}catch{return null}
+}
+export function observeDisplayMedia(media,listener){
+ if(typeof media?.addEventListener==="function")media.addEventListener("change",listener);
+ else if(typeof media?.addListener==="function")media.addListener(listener);
 }
 export function writeDisplay(storage,field,value){
  const index=field==="theme"?0:field==="text"?1:-1;
@@ -28,7 +47,8 @@ const message={
  tg:{saved:"Дар ҳамин браузер сабт шуд.",temporary:"Танҳо дар ҳамин саҳифа татбиқ шуд; захираи браузер дастнорас аст.",reset:"Танзимоти намоиш барқарор шуд. Маълумоти дигар тағйир наёфт.",failed:"Сабти барқароркунии танзимот муяссар нашуд."}
 };
 export function displayStatusMessage(language,action,ok){
- const copy=message[language==="tj"?"tg":language]||message.en;
+ const key=language==="tj"?"tg":language;
+ const copy=Object.hasOwn(message,key)?message[key]:message.en;
  return action==="reset"?(ok?copy.reset:copy.failed):(ok?copy.saved:copy.temporary);
 }
 export function mountPublicDisplay(doc=document,win=window){
@@ -36,15 +56,15 @@ export function mountPublicDisplay(doc=document,win=window){
  let storage=null;try{storage=win.localStorage}catch{}
  const root=doc.documentElement,theme=panel.querySelector("[data-display-theme]"),size=panel.querySelector("[data-display-size]"),reset=panel.querySelector("[data-display-reset]"),status=panel.querySelector("[data-display-state]");
  if(!theme||!size||!reset||!status)return null;
- const mq=win.matchMedia("(prefers-color-scheme: light)");
+ const mq=displayMedia(win);
  let preferences=readDisplay(storage);
- const apply=()=>{applyDisplay(root,preferences,mq.matches);theme.value=preferences.theme;size.value=preferences.text};
+ const apply=()=>{applyDisplay(root,preferences,mq?.matches===true);theme.value=preferences.theme;size.value=preferences.text};
  const change=(field,value)=>{preferences={...preferences,[field]:field==="theme"?normalizeTheme(value):normalizeText(value)};apply();status.textContent=displayStatusMessage(root.lang,"change",writeDisplay(storage,field,value))};
  theme.addEventListener("change",()=>change("theme",theme.value));
  size.addEventListener("change",()=>change("text",size.value));
  reset.addEventListener("click",()=>{const ok=resetDisplay(storage);preferences={theme:"dark",text:"normal"};apply();status.textContent=displayStatusMessage(root.lang,"reset",ok)});
- mq.addEventListener("change",apply);
- win.addEventListener("storage",e=>{if(e.key===null||DISPLAY_KEYS.includes(e.key)){preferences=readDisplay(storage);apply()}});
+ observeDisplayMedia(mq,apply);
+ win.addEventListener("storage",e=>{if(isPreferenceStorageEvent(e,storage)&&(e.key===null||DISPLAY_KEYS.includes(e.key))){preferences=syncDisplayPreference(storage,preferences,e.key);apply()}});
  win.addEventListener("pageshow",e=>{if(e.persisted){preferences=readDisplay(storage);apply()}});
  apply();theme.disabled=size.disabled=reset.disabled=false;return {apply};
 }

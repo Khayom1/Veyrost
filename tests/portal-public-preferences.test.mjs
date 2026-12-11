@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DISPLAY_KEYS,normalizeTheme,normalizeText,readDisplay,writeDisplay,resetDisplay,applyDisplay,displayStatusMessage} from "../assets/portal-display.mjs";
+import {DISPLAY_KEYS,normalizeTheme,normalizeText,readDisplay,writeDisplay,resetDisplay,applyDisplay,displayStatusMessage,isPreferenceStorageEvent,syncDisplayPreference,displayMedia,observeDisplayMedia} from "../assets/portal-display.mjs";
 import {SHORTCUT_KEY,SHORTCUT_IDS,SHORTCUT_LIMIT,normalizeShortcuts,readShortcuts,updateShortcuts,persistShortcuts} from "../assets/portal-shortcuts.mjs";
 import {FEEDBACK_TOPICS,FEEDBACK_MAX,createFeedbackDraft} from "../assets/portal-feedback.mjs";
 import {allowedPortalAsset} from "../hosting/portal-assets.mjs";
@@ -69,4 +69,23 @@ test("feedback validation identifies the exact invalid fields and handles unknow
  assert.deepEqual(createFeedbackDraft({topic:"invalid",title:"a\nb",details:"x".repeat(1001)}).fields,["topic","title","details"]);
  assert.deepEqual(createFeedbackDraft({topic:"bug",title:"ok",details:" "}).fields,["details"]);
  assert.equal(createFeedbackDraft({topic:"bug",title:"ok",details:"valid"},"__proto__").ok,true);
+});
+
+test("partial storage failures, foreign storage events and legacy media preserve independent display settings",()=>{
+ const s=storage([[DISPLAY_KEYS[0],"light"],[DISPLAY_KEYS[1],"large"]]);
+ const current={theme:"dark",text:"normal"};
+ const partial={getItem(key){if(key===DISPLAY_KEYS[0])throw Error("blocked");return "large"}};
+ assert.deepEqual(readDisplay(partial),{theme:"dark",text:"large"});
+ assert.deepEqual(syncDisplayPreference(s,current,DISPLAY_KEYS[0]),{theme:"light",text:"normal"});
+ assert.deepEqual(syncDisplayPreference(s,current,DISPLAY_KEYS[1]),{theme:"dark",text:"large"});
+ assert.deepEqual(syncDisplayPreference(partial,current,DISPLAY_KEYS[0]),current);
+ assert.deepEqual(syncDisplayPreference(s,current,null),{theme:"light",text:"large"});
+ assert.equal(syncDisplayPreference(s,current,"unrelated"),current);
+ assert.equal(isPreferenceStorageEvent({storageArea:{}},s),false);
+ assert.equal(isPreferenceStorageEvent({storageArea:s},s),true);
+ assert.equal(isPreferenceStorageEvent({},null),false);
+ assert.equal(displayMedia({matchMedia(){throw Error("unavailable")}}),null);
+ let observed=0;observeDisplayMedia({addListener(){observed++}},()=>{});assert.equal(observed,1);
+ observeDisplayMedia(null,()=>{});
+ assert.equal(displayStatusMessage("__proto__","change",true),displayStatusMessage("en","change",true));
 });

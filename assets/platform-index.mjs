@@ -62,7 +62,7 @@ export default [
   {
     "path": "/brief",
     "title": "Project brief · Описание проекта · Тавсифи лоиҳа",
-    "keywords": "order application brief project description draft заявка описание проекта черновик фармоиш дархост тавсифи лоиҳа бриф new request submit brief create order request quote новая заявка оформить заказ техническое задание сохтани фармоиш дархости нав пешниҳоди фармоиш супориши техникӣ",
+    "keywords": "order application brief project description draft заявка описание проекта черновик фармоиш дархост тавсифи лоиҳа бриф new request submit brief create order request quote новая заявка новый заказ оформить заказ техническое задание сохтани фармоиш дархости нав пешниҳоди фармоиш супориши техникӣ",
     "category": "services"
   },
   {
@@ -104,6 +104,7 @@ export default [
   {
     "path": "orders.html",
     "title": "Orders · Заказы · Фармоишҳо",
+    "titleAliases": ["order", "заказ", "фармоиш"],
     "keywords": "customer portal order tracking status VRC заказ статус заявки фармоиш пайгирӣ ҳолат my orders track order order history order status мои заказы история заказов статус заказа фармоишҳои ман таърихи фармоиш ҳолати фармоиш",
     "category": "account"
   },
