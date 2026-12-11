@@ -5,6 +5,14 @@ create schema auth;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('fixture.uid',true),'')::uuid $$;
 grant usage on schema auth,public to anon,authenticated;
 grant execute on function auth.uid() to anon,authenticated;
+create table public.order_staff (
+ user_id uuid primary key, role text not null, is_active boolean not null
+);
+alter table public.order_staff enable row level security;
+create policy "order_staff_read_self" on public.order_staff for select to authenticated using(user_id=(select auth.uid()));
+grant all on public.order_staff to anon,authenticated;
+insert into public.order_staff values ('00000000-0000-0000-0000-000000000001','fixture',true);
+alter default privileges for role postgres in schema public grant all on tables to anon,authenticated;
 create table public.orders (
  id uuid primary key,customer_id uuid not null,idempotency_key text,project_title text,description text,service_type text,status text,budget_min numeric,budget_max numeric,budget_currency text,deadline date,created_at timestamptz,
  customer_name text,preferred_contact text,contact_value text,privacy_consent_at timestamptz,customer_email text,assigned_agent text
