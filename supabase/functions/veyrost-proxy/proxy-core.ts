@@ -2,10 +2,11 @@ import { readBoundedRequestBody } from "../_shared/request-body.ts";
 import { createWindowLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 export type Env = { get(name: string): string | undefined };
-type HandlerOptions = { env: Env; fetchImpl?: typeof fetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number };
+type HandlerOptions = { env: Env; fetchImpl?: typeof fetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number; maxResponseBytes?: number };
 const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", "cache-control":"no-store","x-content-type-options":"nosniff" };
 const MAX_BODY_BYTES = 1_000_000;
 const WINDOW_MS = 60_000;
+const MAX_RESPONSE_BYTES=16*1024*1024;
 function json(data: unknown, status: number, headers: HeadersInit = {}) {
   return new Response(JSON.stringify(data), {status,headers:{...JSON_HEADERS,...headers}});
 }
@@ -64,6 +65,7 @@ function allowedHeaders(value:unknown):Headers {
 export function createProxyHandler(options:HandlerOptions) {
   const fetchImpl=options.fetchImpl||fetch, now=options.now||Date.now;
   const upstreamTimeoutMs=Number.isSafeInteger(options.upstreamTimeoutMs)&&((options.upstreamTimeoutMs??0)>0)?options.upstreamTimeoutMs!:60_000;
+  const maxResponseBytes=Number.isSafeInteger(options.maxResponseBytes)&&(options.maxResponseBytes??0)>0?Math.min(options.maxResponseBytes!,MAX_RESPONSE_BYTES):MAX_RESPONSE_BYTES;
   const limit=Number.isSafeInteger(options.maxRequestsPerMinute)&&((options.maxRequestsPerMinute??0)>0)?options.maxRequestsPerMinute!:90;
   const limiter=createWindowLimiter({windowMs:WINDOW_MS,maxEntries:10_000});
   return async(req:Request):Promise<Response>=>{
@@ -126,37 +128,69 @@ export function createProxyHandler(options:HandlerOptions) {
       const nested=target.pathname.replace(/^\/+/,"");
       if(!nested.startsWith("https://")||!validHttps(nested))return json({error:"jina_target_not_allowed"},400,ch);
     } else return json({error:"upstream_host_not_allowed"},403,ch);
-    const controller=new AbortController();
-    let timer:ReturnType<typeof setTimeout>|undefined=setTimeout(()=>controller.abort(),upstreamTimeoutMs);
-    const clearTimer=()=>{if(timer!==undefined){clearTimeout(timer);timer=undefined;}};
+    const controller=new AbortController(),expires=performance.now()+upstreamTimeoutMs;
+    const abort=()=>controller.abort();
+    const expired=()=>controller.signal.aborted||performance.now()>=expires;
+    const timer=setTimeout(abort,upstreamTimeoutMs);
+    req.signal.addEventListener("abort",abort,{once:true});
+    const cleanup=()=>{clearTimeout(timer);req.signal.removeEventListener("abort",abort);};
+    const discard=(body:ReadableStream<Uint8Array>|null)=>{try{void body?.cancel().catch(()=>{});}catch{/* best effort */}};
     try{
-      const upstream=await fetchImpl(target.toString(),{method,headers,body,signal:controller.signal,redirect:"manual"});
+      if(req.signal.aborted){abort();cleanup();return json({error:"upstream_timeout"},504,ch);}
+      let rejectOnAbort:()=>void=()=>{};
+      const interrupted=new Promise<Response>((_,reject)=>{
+        rejectOnAbort=()=>reject(Error("upstream_timeout"));
+        controller.signal.addEventListener("abort",rejectOnAbort,{once:true});
+      });
+      const fetching=Promise.resolve().then(()=>fetchImpl(target.toString(),{method,headers,body,signal:controller.signal,redirect:"manual"}));
+      void fetching.then(response=>{if(expired())discard(response.body);},()=>{});
+      let upstream:Response;
+      try{upstream=await Promise.race([fetching,interrupted]);}
+      finally{controller.signal.removeEventListener("abort",rejectOnAbort);}
+      if(expired()){discard(upstream.body);abort();cleanup();return json({error:"upstream_timeout"},504,ch);}
+      if(!upstream.ok){
+        discard(upstream.body);cleanup();
+        if(upstream.status===429)return json({error:"upstream_rate_limited"},429,{...ch,"retry-after":"60"});
+        const status=[400,403,404,422].includes(upstream.status)?upstream.status:502;
+        return json({error:"upstream_request_failed"},status,ch);
+      }
       const rh=new Headers(ch);rh.set("cache-control","no-store");rh.set("x-content-type-options","nosniff");
       const ct=upstream.headers.get("content-type");if(ct)rh.set("content-type",ct);
-      const retry=upstream.headers.get("retry-after");if(retry)rh.set("retry-after",retry);
-      if(!upstream.body){clearTimer();return new Response(null,{status:upstream.status,headers:rh});}
+      if(!upstream.body){cleanup();return new Response(null,{status:upstream.status,headers:rh});}
       const reader=upstream.body.getReader();
-      let cancelled=false;
-      const releaseReader=()=>{try{reader.releaseLock();}catch{}};
+      let stopped=false,received=0;
+      let output:ReadableStreamDefaultController<Uint8Array>;
+      const finish=(reason?:string,clientCancelled=false)=>{
+        if(stopped)return;
+        stopped=true;cleanup();controller.signal.removeEventListener("abort",onAbort);
+        if(reason||clientCancelled){
+          abort();
+          try{void reader.cancel().catch(()=>{});}catch{/* best effort */}
+        }
+        try{reader.releaseLock();}catch{/* already released */}
+        if(clientCancelled)return;
+        if(reason)output.error(Error(reason));else output.close();
+      };
+      const onAbort=()=>finish("upstream_timeout");
       const streamedBody=new ReadableStream<Uint8Array>({
+        start(streamController){output=streamController;controller.signal.addEventListener("abort",onAbort,{once:true});if(expired())onAbort();},
         async pull(streamController){
-          if(cancelled)return;
+          if(stopped)return;
+          if(expired()){onAbort();return;}
           try{
             const {done,value}=await reader.read();
-            if(cancelled)return;
-            if(done){clearTimer();releaseReader();streamController.close();return;}
+            if(stopped)return;
+            if(expired()){onAbort();return;}
+            if(done){finish();return;}
+            if(!(value instanceof Uint8Array)){finish("upstream_invalid_response");return;}
+            received+=value.byteLength;
+            if(received>maxResponseBytes){finish("upstream_response_too_large");return;}
             streamController.enqueue(value);
-          }catch(error){
-            clearTimer();releaseReader();
-            if(!cancelled)streamController.error(error);
-          }
+          }catch{if(!stopped)finish("upstream_unavailable");}
         },
-        async cancel(reason){
-          cancelled=true;clearTimer();controller.abort();
-          try{await reader.cancel(reason);}finally{releaseReader();}
-        }
+        cancel(){finish(undefined,true);}
       });
       return new Response(streamedBody,{status:upstream.status,headers:rh});
-    }catch(error){clearTimer();return controller.signal.aborted?json({error:"upstream_timeout"},504,ch):json({error:"upstream_unavailable"},502,ch);}
+    }catch{const timedOut=expired();cleanup();abort();return timedOut?json({error:"upstream_timeout"},504,ch):json({error:"upstream_unavailable"},502,ch);}
   };
 }

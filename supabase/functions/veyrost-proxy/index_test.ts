@@ -208,3 +208,38 @@ Deno.test("proxy handles malformed request headers with a stable no-store respon
  const r=await h(req({target:"https://api.github.com/repos/example/example",method:"GET",headers:{accept:"invalid\nheader"}}));
  assertEquals(r.status,400);assertEquals(await r.json(),{error:"invalid_headers"});assertEquals(r.headers.get("x-content-type-options"),"nosniff");
 });
+
+Deno.test("proxy bounds a stalled provider handshake independently of transport cancellation",async()=>{
+ const h=createProxyHandler({env:env(),upstreamTimeoutMs:20,fetchImpl:()=>new Promise<Response>(()=>{})});
+ const r=await h(req({target:"https://api.github.com/repos/example/example"}));
+ assertEquals(r.status,504);assertEquals(await r.json(),{error:"upstream_timeout"});
+});
+Deno.test("proxy terminates oversized streams and does not await provider cleanup",async()=>{
+ let cancelled=false;
+ const h=createProxyHandler({env:env(),maxResponseBytes:8,fetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({
+  start(c){c.enqueue(new Uint8Array(9));},
+  cancel(){cancelled=true;return new Promise<void>(()=>{});}
+ }))});
+ const r=await h(req({target:"https://api.github.com/repos/example/example"}));
+ let rejected=false;try{await r.arrayBuffer();}catch{rejected=true;}
+ assertEquals(rejected,true);assertEquals(cancelled,true);
+});
+Deno.test("proxy suppresses provider error bodies and preserves successful streaming",async()=>{
+ for(const status of [302,400,429,503]){
+  const h=createProxyHandler({env:env(),fetchImpl:async()=>new Response("synthetic provider detail",{status})});
+  const r=await h(req({target:"https://api.github.com/repos/example/example"}));
+  assertEquals(r.status,status===400||status===429?status:502);
+  assertEquals(await r.json(),{error:status===429?"upstream_rate_limited":"upstream_request_failed"});
+ }
+ const h=createProxyHandler({env:env(),maxResponseBytes:8,fetchImpl:async()=>new Response("12345678")});
+ const r=await h(req({target:"https://api.github.com/repos/example/example"}));
+ assertEquals(await r.text(),"12345678");
+});
+Deno.test("proxy aborts pending upstream reads on incoming request cancellation",async()=>{
+ let cancelled=false;
+ const abort=new AbortController();
+ const h=createProxyHandler({env:env(),fetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({cancel(){cancelled=true;}}))});
+ const r=await h(new Request("https://edge.test",{method:"POST",headers:{authorization:"Bearer "+token(),apikey:"public-key"},signal:abort.signal,body:JSON.stringify({target:"https://api.github.com/repos/example/example"})}));
+ const pending=r.body!.getReader().read().then(()=>false,()=>true);abort.abort();
+ assertEquals(await pending,true);assertEquals(cancelled,true);
+});
