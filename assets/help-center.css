@@ -88,3 +88,5 @@ html[data-platform-theme=light] .languages a[aria-current],html[data-platform-th
 
 /* Feedback validation remains visible without relying on color alone: error text is linked to invalid fields. */
 .feedback-draft :is(input,select,textarea)[aria-invalid=true]{outline:2px solid currentColor;outline-offset:2px;border-style:dashed}.feedback-draft [data-feedback-state]{overflow-wrap:anywhere}@media(forced-colors:active){.feedback-draft :is(input,select,textarea)[aria-invalid=true]{outline-color:Highlight}}
+
+.feedback-draft [data-feedback-fallback][hidden]{display:none!important}

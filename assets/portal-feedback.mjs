@@ -11,7 +11,10 @@ const strings=lang=>{const key=lang==="tj"?"tg":lang;return Object.hasOwn(copy,k
 function clean(value){return typeof value==="string"?value.replace(/\r\n?/g,"\n").trim():""}
 export function createFeedbackDraft(input,language="en"){
  const c=strings(language),index=FEEDBACK_TOPICS.indexOf(input?.topic),title=clean(input?.title),details=clean(input?.details);
- const invalid=[...(index<0?["topic"]:[]),...(title.length>FEEDBACK_MAX.title||/[\n\r]/.test(title)?["title"]:[]),...(details.length>FEEDBACK_MAX.details?["details"]:[])];
+ const rawTitle=typeof input?.title==="string"?input.title:"",rawDetails=typeof input?.details==="string"?input.details:"";
+ // Reject control characters instead of silently copying them into a support channel.
+ const unsafeTitle=/[\x00-\x1f\x7f]/.test(rawTitle),unsafeDetails=/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(rawDetails);
+ const invalid=[...(index<0?["topic"]:[]),...(rawTitle.length>FEEDBACK_MAX.title||unsafeTitle?["title"]:[]),...(rawDetails.length>FEEDBACK_MAX.details||unsafeDetails?["details"]:[])];
  if(invalid.length)return {ok:false,message:c.invalid,fields:invalid};
  const missing=[...(!title?["title"]:[]),...(!details?["details"]:[])];
  if(missing.length)return {ok:false,message:c.empty,fields:missing};
@@ -29,6 +32,7 @@ export function mountFeedback(doc=document,win=window){
  const invalidate=()=>{version++;output.value="";copyButton.disabled=true;status.textContent="";clearErrors()};
  function reset(announce){topic.selectedIndex=0;title.value=details.value="";invalidate();if(announce)status.textContent=c.cleared;}
  for(const el of [topic,title,details,prepare,clear])el.disabled=false;
+ const fallback=root.querySelector("[data-feedback-fallback]");if(fallback)fallback.hidden=true;
  topic.addEventListener("change",invalidate);title.addEventListener("input",invalidate);details.addEventListener("input",invalidate);
  prepare.addEventListener("click",()=>{invalidate();const draft=createFeedbackDraft({topic:topic.value,title:title.value,details:details.value},language);if(!draft.ok){status.textContent=draft.message;for(const name of draft.fields){const field=fields[name];field.setAttribute("aria-invalid","true");field.setAttribute("aria-describedby",[originalDescriptions.get(field),status.id].filter(Boolean).join(" "))}fields[draft.fields[0]].focus();return}output.value=draft.text;copyButton.disabled=false;status.textContent=c.ready;output.focus()});
  copyButton.addEventListener("click",async()=>{const snapshot=output.value,id=version;if(!snapshot)return;try{if(!win.navigator.clipboard?.writeText)throw Error("clipboard unavailable");await win.navigator.clipboard.writeText(snapshot);if(id===version)status.textContent=c.copied;}catch{if(id===version){output.focus();output.select();status.textContent=c.manual}}});

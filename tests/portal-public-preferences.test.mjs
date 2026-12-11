@@ -90,3 +90,13 @@ test("partial storage failures, foreign storage events and legacy media preserve
  assert.equal(displayStatusMessage("__proto__","change",true),displayStatusMessage("en","change",true));
 });
 
+
+ test("feedback rejects control characters and over-limit raw input while preserving ordinary multiline details",()=>{
+ const base={topic:"bug",title:"A valid summary",details:"Line one\nLine two"};
+ assert.equal(createFeedbackDraft(base).ok,true);
+ assert.deepEqual(createFeedbackDraft({...base,title:"A\u0000B"}).fields,["title"]);
+ assert.deepEqual(createFeedbackDraft({...base,details:"A\u0007B"}).fields,["details"]);
+ assert.deepEqual(createFeedbackDraft({...base,title:"A"+" ".repeat(100)}).fields,["title"]);
+ assert.deepEqual(createFeedbackDraft({...base,details:"A"+" ".repeat(1000)}).fields,["details"]);
+ assert.equal(createFeedbackDraft({...base,details:"Line one\r\nLine two\tvalue"}).ok,true);
+ });

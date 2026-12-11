@@ -953,4 +953,31 @@ Object.assign(ru, {"Search within VEYROST only. This search processes queries lo
 Object.assign(tj, {"Search within VEYROST only. This search processes queries locally.":"Ҷустуҷӯ танҳо дар VEYROST. Ин ҷустуҷӯ дархостҳоро маҳаллӣ коркард мекунад.","Search requires JavaScript. The product and service links below are still available.":"Барои ҷустуҷӯ JavaScript зарур аст. Пайвандҳои маҳсулот ва хизматрасониҳо дар поён дастрасанд."});
 Object.assign(ru, {"Display settings":"Настройки отображения"});
 Object.assign(tj, {"Display settings":"Танзимоти намоиш"});
+// Catalog static fallback uses the same localized descriptions as the interactive catalog.
+Object.assign(ru, {
+  "Product category": "Категория продуктов",
+  "All products": "Все продукты",
+  "Edit code in your browser.": "Редактируйте код в браузере.",
+  "Explore development services and limits.": "Услуги разработки и ограничения.",
+  "Submit and track requests with an account.": "Подача и отслеживание заявок через аккаунт.",
+  "Explore published project profiles.": "Опубликованные профили проектов.",
+  "Sign in and manage your account.": "Вход и управление аккаунтом.",
+  "Guides, troubleshooting and feedback drafts.": "Руководства, помощь и черновики отзывов.",
+  "Read published research articles.": "Опубликованные исследовательские статьи.",
+  "Understand data handling and privacy choices.": "Обработка данных и настройки приватности.",
+  "Open workspace settings.": "Настройки рабочей области."
+});
+Object.assign(tj, {
+  "Product category": "Гурӯҳи маҳсулот",
+  "All products": "Ҳамаи маҳсулот",
+  "Edit code in your browser.": "Кодро дар браузер нависед.",
+  "Explore development services and limits.": "Хизматрасонӣ ва маҳдудиятҳои таҳия.",
+  "Submit and track requests with an account.": "Ирсол ва пайгирии дархостҳо бо ҳисоб.",
+  "Explore published project profiles.": "Шиносоӣ бо лоиҳаҳои нашршуда.",
+  "Sign in and manage your account.": "Воридшавӣ ва идораи ҳисоб.",
+  "Guides, troubleshooting and feedback drafts.": "Дастурҳо, ҳалли мушкилот ва пешнависи пешниҳод.",
+  "Read published research articles.": "Мақолаҳои таҳқиқотии нашршуда.",
+  "Understand data handling and privacy choices.": "Коркарди маълумот ва интихоби махфият.",
+  "Open workspace settings.": "Танзимоти муҳити корӣ."
+});
 export const dictionaries = { en, ru, tj };

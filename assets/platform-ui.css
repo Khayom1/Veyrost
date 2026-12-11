@@ -36,3 +36,11 @@ html[data-platform-theme=light] .vp-app-filter select{background:#fff;color:#172
 html[data-platform-theme=light] .vp-app-filter select:focus-visible{outline-color:#075985}
 @media(max-width:359px){.vp-app-filter{grid-template-columns:minmax(0,1fr)}}
 @media(forced-colors:active){.vp-app-filter select{border-color:ButtonText}.vp-app-filter select:focus-visible{outline-color:Highlight}}
+
+/* Search remains the primary dialog surface; settings are opt-in. */
+.vp-trigger[hidden],.vp-dialog[hidden]{display:none!important}
+.vp-display-disclosure{margin-top:.75rem;border:1px solid #8290a7;border-radius:8px;padding:0 .75rem;min-width:0;overflow-wrap:anywhere}
+.vp-display-disclosure summary{min-height:44px;box-sizing:border-box;padding:.65rem 0;cursor:pointer;font-weight:600;line-height:1.5}
+.vp-display-disclosure .vp-display-settings{margin:.25rem 0 .75rem}
+html[data-platform-theme=light] .vp-display-disclosure{border-color:#64748b}
+@media(forced-colors:active){.vp-display-disclosure{border-color:ButtonText}.vp-display-disclosure summary:focus-visible{outline-color:Highlight}}

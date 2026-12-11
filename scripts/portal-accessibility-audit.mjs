@@ -110,7 +110,8 @@ try{
   await inspect(page,"/",width,"dialog");
   await page.locator("#vp-dialog .vp-advanced-search summary").click();
   await inspect(page,"/",width,"advanced-dialog");
-  await page.locator("#vp-dialog select").filter({has:page.locator("option[value=light]")}).selectOption("light");
+  await page.locator("#vp-dialog .vp-display-disclosure summary").click();
+  await page.locator("#vp-display-theme").selectOption("light");
   await inspect(page,"/",width,"dialog-light");
   await page.keyboard.press("Escape");
   await inspect(page,"/",width,"home-light");

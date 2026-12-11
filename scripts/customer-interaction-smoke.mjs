@@ -273,6 +273,7 @@ try {
     assert.equal(await trigger.getAttribute("aria-controls"),"vp-dialog");
     assert.equal(await dialogSearch.evaluate(el=>el===document.activeElement),true);
     const displayTheme=dialog.locator("#vp-display-theme"),displaySize=dialog.locator("#vp-display-size"),displayStatus=dialog.locator("#vp-display-status");
+    assert.equal(await displayTheme.isVisible(),false);await dialog.locator(".vp-display-disclosure summary").click();
     assert.equal(await dialog.locator('label[for="vp-display-theme"]').isVisible(),true);assert.equal(await dialog.locator('label[for="vp-display-size"]').isVisible(),true);
     await displayTheme.selectOption("light");assert.equal(await page.evaluate(()=>document.documentElement.dataset.platformTheme),"light");const savedDisplay=await displayStatus.textContent();assert.ok(savedDisplay?.trim());
     await displaySize.selectOption("large");assert.equal(await page.evaluate(()=>localStorage.getItem("veyrost-platform:text")),"large");
@@ -296,6 +297,7 @@ try {
     await trigger.click();
     await dialog.waitFor({state:"visible"});
     assert.equal(await dialogSearch.inputValue(),"","Closed dialog must not retain the previous query");
+    assert.equal(await displayTheme.isVisible(),false);
     await dialogSearch.press("Escape");
     await dialog.waitFor({state:"hidden"});
     await homeSearch.fill(query);
@@ -506,6 +508,22 @@ try {
     console.log("PASS landing, navigation, brief handoff, order intake, project filtering and contact:", width, htmlLang);
     await context.close();
   }
+  // Progressive enhancement is verified against the built artifact with scripting disabled.
+  const fallbackContext=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:720}});
+  try{
+    await fallbackContext.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const fallback=await fallbackContext.newPage();
+    const response=await fallback.goto(origin+"/");
+    assert.equal(response.status(),200);
+    assert.equal(await fallback.locator("#vp-home-query").isDisabled(),true);
+    assert.equal(await fallback.locator("#vp-search-fallback").isVisible(),true);
+    assert.equal(await fallback.locator("#vp-app-filter").isVisible(),false);
+    assert.equal(await fallback.locator(".vp-apps a:visible").count(),9);
+    assert.equal(await fallback.locator('[data-vp-app="studio"]').getAttribute("href"),"https://studio.veyrost.com/");
+    await fallback.locator('[data-vp-app="services"]').click();await fallback.waitForURL(origin+"/services");
+    assert.equal(await fallback.locator("h1").count(),1);
+    console.log("PASS no-JavaScript public catalog and service navigation");
+  }finally{await fallbackContext.close()}
 } finally {
   await browser?.close();
   server.close();

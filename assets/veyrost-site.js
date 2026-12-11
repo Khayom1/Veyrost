@@ -217,7 +217,7 @@ if(languageSwitch&&headerActions&&mobile){
   bindResponsiveLanguageSwitch({switcher:languageSwitch,headerActions,mobileNav:mobile,windowRef:window});
 }
 // Local search and pins own their localized text; avoid a full-document walk on each keystroke.
-const languageObserver=new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length&&!record.target.closest?.(".vp-home-search,#vp-dialog,#vp-shortcuts")))translateDocument()});
+const languageObserver=new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length&&!record.target.closest?.(".vp-home-search,#vp-dialog,#vp-shortcuts,.vp-app-filter,.vp-apps")))translateDocument()});
 languageObserver.observe(document.body,{childList:true,subtree:true});
 
 // Project directory search/filter and a local, public-only comparison workspace.
