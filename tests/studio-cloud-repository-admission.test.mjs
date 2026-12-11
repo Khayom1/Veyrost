@@ -56,3 +56,17 @@ test('already locked stream returns stable validation failure',async()=>{
  const body=stream([encoder.encode('{}')]);const request=req(body);const reader=request.body.getReader();
  try{assert.deepEqual(await readCloudJsonBody(request),bad)}finally{reader.releaseLock()}
 });
+
+test('continuously ready empty chunks cannot starve the deadline',async()=>{
+ let reads=0,cancels=0;
+ const body=new ReadableStream({pull(c){if(++reads>100000){c.close();return}c.enqueue(new Uint8Array(0))},cancel(){cancels++}});
+ assert.deepEqual(await bounded(readCloudJsonBody(req(body),{deadlineMs:5})),{ok:false,status:408,code:'REQUEST_TIMEOUT'});
+ assert.equal(cancels,1);assert.equal(body.locked,false);
+});
+test('scheduled abort interrupts a continuously ready stream',async()=>{
+ const controller=new AbortController();let reads=0,cancels=0;
+ const body=new ReadableStream({pull(c){if(++reads>100000){c.close();return}c.enqueue(new Uint8Array(0))},cancel(){cancels++}});
+ const timer=setTimeout(()=>controller.abort(),0);
+ try{assert.deepEqual(await bounded(readCloudJsonBody(req(body,{},controller.signal))),bad);assert.equal(cancels,1);assert.equal(body.locked,false)}
+ finally{clearTimeout(timer)}
+});
