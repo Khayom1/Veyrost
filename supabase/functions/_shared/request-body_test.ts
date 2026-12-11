@@ -57,3 +57,46 @@ Deno.test("bounded body reader accepts an empty body", async () => {
   const result = await readBoundedRequestBody(new Request("https://edge.test", { method: "POST" }), 8);
   if (!result.ok || result.text !== "") throw new Error("empty body result is incorrect");
 });
+
+Deno.test("body admission rejects malformed and inconsistent lengths", async () => {
+  for (const declared of ["1", "3", "2.0", "2, 2"]) {
+    const request = new Request("https://edge.test", {
+      method: "POST", headers: { "content-length": declared }, body: "{}",
+    });
+    const result = await readBoundedRequestBody(request, 8);
+    if (result.ok || result.reason !== "invalid_body") throw new Error("invalid length accepted");
+  }
+  const result = await readBoundedRequestBody(new Request("https://edge.test", {
+    method: "POST", headers: { "content-length": "2" }, body: "{}",
+  }), 8);
+  if (!result.ok || result.text !== "{}") throw new Error("valid length rejected");
+});
+
+Deno.test("body admission stops waiting at its deadline even when cleanup is pending", async () => {
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    cancel() { cancelled = true; return new Promise<void>(() => {}); },
+  });
+  const result = await readBoundedRequestBody(new Request("https://edge.test", { method: "POST", body }), 8, 15);
+  if (result.ok || result.reason !== "invalid_body" || !cancelled || body.locked) {
+    throw new Error("deadline did not cleanly terminate admission");
+  }
+});
+
+Deno.test("body admission rejects a cancelled request and preserves valid split UTF-8", async () => {
+  const abort = new AbortController();
+  abort.abort();
+  const rejected = await readBoundedRequestBody(new Request("https://edge.test", {
+    method: "POST", body: "{}", signal: abort.signal,
+  }), 8);
+  if (rejected.ok) throw new Error("cancelled request accepted");
+  const bytes = new TextEncoder().encode("тоҷикӣ");
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    },
+  });
+  const result = await readBoundedRequestBody(new Request("https://edge.test", { method: "POST", body }), 32);
+  if (!result.ok || result.text !== "тоҷикӣ") throw new Error("split UTF-8 was corrupted");
+});
