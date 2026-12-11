@@ -1,0 +1,67 @@
+// Read-only scan of reachable Git objects in the local checkout. Output is aggregate only.
+import {execFileSync} from "node:child_process";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+import {scanCredentialBytes} from "./credential-audit.mjs";
+
+const MAX_OBJECTS=120000,MAX_OBJECT_BYTES=32*1024*1024,MAX_TOTAL_BYTES=1024*1024*1024;
+const ID=/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
+function git(root,args,options={}){
+ return execFileSync("git",args,{cwd:root,env:{...process.env,GIT_NO_REPLACE_OBJECTS:"1",GIT_NO_LAZY_FETCH:"1"},stdio:["pipe","pipe","ignore"],timeout:60000,maxBuffer:8*1024*1024,...options});
+}
+export function auditHistory(root=process.cwd(),{maxObjects=MAX_OBJECTS,maxBytes=MAX_TOTAL_BYTES}={}){
+ if(!Number.isSafeInteger(maxObjects)||maxObjects<1||maxObjects>MAX_OBJECTS||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>MAX_TOTAL_BYTES)throw Error("Invalid audit budget");
+ const result={scope:"reachable objects from locally fetched refs; excludes unreachable and unfetched objects",checked:0,bytes:0,findings:0,labels:{},issues:0,status:"UNVERIFIED"};
+ const issue=()=>{result.issues++};
+ try{
+  if(git(root,["rev-parse","--is-shallow-repository"]).toString("ascii").trim()!=="false")issue();
+  const refs=git(root,["for-each-ref","--format=%(refname)"]);
+  for(const label of scanCredentialBytes(refs)){result.labels[label]=(result.labels[label]??0)+1;result.findings++;}
+  const raw=git(root,["rev-list","--objects","--all","--no-object-names"],{maxBuffer:MAX_OBJECTS*65+1024}).toString("ascii").trim();
+  const ids=[...new Set(raw?raw.split("\n"):[])];
+  if(!ids.length||ids.length>maxObjects||ids.some(id=>!ID.test(id))){issue();return result;}
+  const meta=git(root,["cat-file","--batch-check=%(objectname) %(objecttype) %(objectsize)"],{input:ids.join("\n")+"\n",maxBuffer:MAX_OBJECTS*100+1024}).toString("ascii").trim().split("\n");
+  if(meta.length!==ids.length){issue();return result;}
+  let batch=[],batchBytes=0;
+  const flush=()=>{
+   if(!batch.length)return;
+   try{
+    const data=git(root,["cat-file","--batch"],{input:batch.map(x=>x.id).join("\n")+"\n",maxBuffer:batchBytes+batch.length*110+1024});
+    let offset=0;
+    for(const item of batch){
+     const nl=data.indexOf(10,offset);
+     if(nl<0)throw Error("Invalid object header");
+     const header=data.subarray(offset,nl).toString("ascii");
+     if(header!==item.id+" "+item.type+" "+item.size)throw Error("Object metadata mismatch");
+     const start=nl+1,end=start+item.size;
+     if(end>=data.length||data[end]!==10)throw Error("Incomplete object");
+     const labels=scanCredentialBytes(data.subarray(start,end));
+     for(const label of labels)result.labels[label]=(result.labels[label]??0)+1;
+     if(labels.length)result.findings++;
+     result.checked++;result.bytes+=item.size;offset=end+1;
+    }
+    if(offset!==data.length)throw Error("Unexpected object data");
+   }catch{issue();}
+   batch=[];batchBytes=0;
+  };
+  let admitted=0;
+  for(let i=0;i<meta.length;i++){
+   const m=/^([a-f0-9]{40}(?:[a-f0-9]{24})?) (blob|tree|commit|tag) (\d+)$/.exec(meta[i]);
+   if(!m||m[1]!==ids[i]){issue();continue;}
+   const size=Number(m[3]);
+   if(!Number.isSafeInteger(size)||size>MAX_OBJECT_BYTES||admitted+size>maxBytes){issue();continue;}
+   if(batch.length>=128||batchBytes+size>16*1024*1024)flush();
+   batch.push({id:m[1],type:m[2],size});batchBytes+=size;admitted+=size;
+  }
+  flush();
+ }catch{issue();}
+ result.status=result.findings?"FINDINGS":result.issues||!result.checked?"UNVERIFIED":"PASS";
+ return result;
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+ try{
+  const result=auditHistory();
+  console.log(JSON.stringify(result));
+  if(result.status!=="PASS")process.exitCode=result.status==="FINDINGS"?1:2;
+ }catch{console.error("Historical credential audit unavailable");process.exitCode=2;}
+}
