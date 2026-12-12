@@ -155,3 +155,17 @@ export async function accountSecuritySnapshot(client,expectedOwner){
  if(final?.error||!isConfirmedUser(final?.data?.user)||final.data.user.id!==expectedOwner)throw Error("Security status unavailable");
  return {emailVerified:true,mfaEnabled:result.data.nextLevel==="aal2",mfaVerified:result.data.currentLevel==="aal2",sessionVerified:true};
 }
+
+/** Revalidate the same visible account before dispatching a sensitive browser action.
+ * Provider authorization remains authoritative; this is a stale-UI defense.
+ */
+export async function verifyAccountAction(client,{expectedOwner,current,checkAssurance}){
+ const active=()=>typeof expectedOwner==="string"&&expectedOwner.length>0&&typeof current==="function"&&current();
+ if(!active())return false;
+ const matches=result=>!result?.error&&isConfirmedUser(result?.data?.user)&&result.data.user.id===expectedOwner;
+ const before=await client.auth.getUser();
+ if(!active()||!matches(before))return false;
+ if(typeof checkAssurance!=="function"||!await checkAssurance()||!active())return false;
+ const after=await client.auth.getUser();
+ return active()&&matches(after);
+}
