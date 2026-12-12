@@ -1,6 +1,6 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is a digital technology and software development brand in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed; existing customers retain access to their order history. The intended domain structure is documented below; existing customer access is maintained during the transition.
+**[VEYROST](https://veyrost.com/) is a digital technology and software development company in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed; existing customers retain access to their order history. The intended domain structure is documented below; existing customer access is maintained during the transition.
 
 ## Company architecture
 
@@ -8,7 +8,7 @@
 - **[account.veyrost.com](https://account.veyrost.com/)** — the intended central registration, sign-in and account management service. Its production readiness must be verified independently; an isolated implementation is not a production release.
 - **Project subdomains** — independent company products, including the browser workspace currently named Studio. Each product has its own scope, release status and security requirements.
 
-Historical agent assignments, mission labels and dated progress percentages are not authoritative company status. Use current source, CI, deployed behavior and explicit owner decisions.
+See [current company status and release gates](PROJECT-STATUS.md) and [repository instructions](AGENTS.md).
 
 ## VEYROST Studio — browser-based coding workspace
 
