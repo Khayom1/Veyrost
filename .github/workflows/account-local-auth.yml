@@ -1,0 +1,69 @@
+name: Account isolated Auth integration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'hosting/account-*'
+      - 'scripts/account-*'
+      - '.github/workflows/account-local-auth.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install pinned Supabase CLI
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d)"
+          curl -fsSL --retry 3 https://github.com/supabase/cli/releases/download/v3.6.0/supabase_3.6.0_linux_amd64.tar.gz -o "$dir/cli.tar.gz"
+          printf '%s  %s\n' cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327 "$dir/cli.tar.gz" | sha256sum --check
+          tar -xzf "$dir/cli.tar.gz" -C "$dir" supabase
+          chmod 755 "$dir/supabase"
+          printf '%s\n' "$dir" >> "$GITHUB_PATH"
+      - name: Initialize disposable local-only Auth stack
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d "$RUNNER_TEMP/veyrost-local-auth.XXXXXXXX")"
+          printf 'ACCOUNT_LOCAL_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
+          cd "$dir"
+          supabase init
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("supabase/config.toml")
+          config = p.read_text()
+          match = re.search(r"(?ms)^\[auth\.email\]\s*\n(.*?)(?=^\[|\Z)", config)
+          assert match, "expected local email configuration"
+          section = match.group(0)
+          section, n = re.subn(r"(?m)^enable_confirmations\s*=\s*(?:true|false)\s*$", "enable_confirmations = true", section)
+          assert n == 1
+          section, n = re.subn(r"(?m)^otp_length\s*=\s*\d+\s*$", "otp_length = 8", section)
+          assert n == 1
+          config = config[:match.start()] + section + config[match.end():]
+          p.write_text(config)
+          PY
+          # No hosted project is linked; do not print local service configuration.
+          supabase start > "$dir/start.log" 2>&1
+          supabase status -o json > "$dir/status.json" 2>/dev/null
+      - name: Check local Auth contract
+        run: node scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json"
+      - name: Stop disposable stack
+        if: always()
+        run: |
+          if [[ -n "${ACCOUNT_LOCAL_DIR:-}" && -d "$ACCOUNT_LOCAL_DIR" ]]; then
+            cd "$ACCOUNT_LOCAL_DIR"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            cd "$RUNNER_TEMP"
+            rm -rf -- "$ACCOUNT_LOCAL_DIR"
+          fi
