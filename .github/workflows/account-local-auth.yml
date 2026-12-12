@@ -88,6 +88,19 @@ jobs:
           # No hosted project is linked; do not print local service configuration.
           supabase start > "$dir/start.log" 2>&1
           supabase status -o json > "$dir/status.json" 2>/dev/null
+      - name: Check restrictive product authorization boundary in disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          # Never use a hosted database URL; use only the CLI's loopback fixture.
+          node --input-type=module <<'JS'
+          import {readFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
+          const config=JSON.parse(readFileSync(process.env.ACCOUNT_LOCAL_DIR+"/status.json","utf8"));
+          const url=new URL(config.DB_URL);
+          if(!["localhost","127.0.0.1"].includes(url.hostname)||url.port!=="54322"||url.protocol!=="postgresql:")throw Error("Refusing non-local database");
+          execFileSync("psql",[url.href,"-X","-v","ON_ERROR_STOP=1","-f","scripts/account-sso-boundary-smoke.sql"],{stdio:"ignore"});
+          console.log("PASS local product authorization boundary: direct owner access, scoped client denial for read/write/delete");
+          JS
       - name: Require local OAuth, signed OIDC, MFA and rollback
         run: |
           set -euo pipefail

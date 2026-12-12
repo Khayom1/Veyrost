@@ -77,3 +77,7 @@ Disable both outer gates, stop new grants, revoke test grants and sessions at Au
 ## Outstanding release gates
 
 Require independent review of Auth configuration, provider callback and linked-identity tests with isolated test tenants, live CAPTCHA and email delivery checks, actual Worker storage concurrency and alarms, credential redaction, MFA recovery policy, production migration and rollback approval. A local rehearsal cannot authorize production.
+
+### Product authorization regression
+
+The disposable CI workflow now runs `scripts/account-sso-boundary-smoke.sql` in a rolled-back transaction. It tests the restrictive direct-session policy against an ordinary owner policy, preserving direct owner access while denying scoped-client reads and writes. This is a fixture, not a migration or proof that existing product APIs are protected. Before enabling production OAuth Server, separately review every exposed table, RPC, storage and Edge Function authorization path; keep SSO disabled until those actual boundaries are tested.
