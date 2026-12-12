@@ -9,7 +9,7 @@
   "durable_objects": {"bindings":[{"name":"ACCOUNT_SESSIONS","class_name":"AccountPilotSession"}]},
   "migrations":[{"tag":"account-pilot-v1","new_sqlite_classes":["AccountPilotSession"]}],
   "assets": {
-    "directory": "../../veyrost-portal-release",
+    "directory": "../../veyrost-account-pilot-release",
     "binding": "ASSETS",
     "run_worker_first": true,
     "html_handling": "none",

@@ -1,15 +1,15 @@
-import {handleAccountSession,AccountPilotSession} from "./account-server-session.mjs";
+import {handleAccountSession,AccountPilotSession,isPilotConfigured} from "./account-server-session.mjs";
 export {AccountPilotSession};
-import {documentPolicy,sensitivePermissions} from "./portal-security.mjs";
+import {sensitivePermissions} from "./portal-security.mjs";
 const origin="https://accounts.veyrost.com";
-const assets=new Set(["/assets/veyrost-account.css","/assets/veyrost-corporate.css","/assets/veyrost-brand.css","/assets/veyrost-emblem.png","/assets/veyrost-emblem.svg","/assets/veyrost-logo.png","/assets/veyrost-account-flow.mjs","/assets/veyrost-auth-client.mjs"]);
+const assets=new Set(["/assets/account-pilot.mjs","/assets/account-pilot.css","/assets/veyrost-emblem.svg"]);
 const publicLinks=new Map([["/index.html","/"],["/orders.html","/orders"],["/orders","/orders"],["/privacy.html","/privacy"],["/privacy","/privacy"],["/terms","/terms"],["/terms.html","/terms"]]);
 const headers=()=>new Headers({"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer","Permissions-Policy":sensitivePermissions,"Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
 export default {async fetch(request,env){
  const url=new URL(request.url),h=headers();
  const reply=(status,body=null)=>new Response(request.method==="HEAD"?null:body,{status,headers:h});
- // The transitional browser-storage candidate is disabled outside isolated testing.
- if(url.origin!==origin||env.ACCOUNT_ISOLATED_TEST!=="true")return reply(404);
+ // Do not expose the existing production browser SDK or login page on the candidate origin.
+ if(url.origin!==origin||env.ACCOUNT_ISOLATED_TEST!=="true"||!isPilotConfigured(env)||!/^[a-zA-Z0-9_-]{10,100}$/.test(env.ACCOUNT_TEST_TURNSTILE_SITE_KEY||""))return reply(404);
  if(url.pathname.startsWith("/api/session"))return handleAccountSession(request,env);
  if(!["GET","HEAD"].includes(request.method)){h.set("Allow","GET, HEAD");return reply(405);}
  const path=url.pathname;
@@ -23,8 +23,9 @@ export default {async fetch(request,env){
  h.set("Content-Type",asset.headers.get("Content-Type")||"application/octet-stream");
  if(account&&request.method==="GET"){
    const html=await asset.text();
-   const page=html.replace('rel="canonical" href="https://veyrost.com/account"','rel="canonical" href="'+origin+'/account"').replace('class="brand" href="/"','class="brand" href="https://veyrost.com/"');
-   h.set("Content-Security-Policy",(await documentPolicy(page)).replace("frame-ancestors 'self'","frame-ancestors 'none'"));
+   if(!html.includes('data-sitekey="ACCOUNT_TEST_SITEKEY"'))return reply(503);
+   const page=html.replace('data-sitekey="ACCOUNT_TEST_SITEKEY"','data-sitekey="'+env.ACCOUNT_TEST_TURNSTILE_SITE_KEY+'"');
+   h.set("Content-Security-Policy","default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
    return reply(200,page);
  }
  return reply(200,asset.body);

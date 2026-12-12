@@ -19,7 +19,7 @@ async function bodyJson(request){
  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
-function validConfig(env){return env.ACCOUNT_SERVER_PILOT==="true"&&projectPattern.test(env.ACCOUNT_TEST_AUTH_ORIGIN||"")&&env.ACCOUNT_TEST_AUTH_ORIGIN!==forbiddenProduction&&typeof env.ACCOUNT_TEST_PUBLISHABLE_KEY==="string"&&env.ACCOUNT_TEST_PUBLISHABLE_KEY.startsWith("sb_publishable_")&&!!env.ACCOUNT_SESSIONS;}
+export function isPilotConfigured(env){return env.ACCOUNT_SERVER_PILOT==="true"&&projectPattern.test(env.ACCOUNT_TEST_AUTH_ORIGIN||"")&&env.ACCOUNT_TEST_AUTH_ORIGIN!==forbiddenProduction&&typeof env.ACCOUNT_TEST_PUBLISHABLE_KEY==="string"&&env.ACCOUNT_TEST_PUBLISHABLE_KEY.startsWith("sb_publishable_")&&!!env.ACCOUNT_SESSIONS;}
 async function authRequest(env,path,{method="GET",token,body}={}){
  const headers=new Headers({apikey:env.ACCOUNT_TEST_PUBLISHABLE_KEY,Accept:"application/json"});
  if(token)headers.set("Authorization","Bearer "+token);
@@ -65,7 +65,7 @@ async function load(env,handle){
 async function remove(env,handle){if(handle){const result=await getObject(env,handle).fetch("https://internal/delete",{method:"POST"});if(!result.ok)throw Error("storage unavailable");}}
 export async function handleAccountSession(request,env){
  const url=new URL(request.url);
- if(url.origin!==origin||!validConfig(env))return json(404,{error:"not_found"});
+ if(url.origin!==origin||!isPilotConfigured(env))return json(404,{error:"not_found"});
  const path=url.pathname;
  if(!["/api/session/login","/api/session","/api/session/logout"].includes(path))return json(404,{error:"not_found"});
  const expected=path==="/api/session"?"GET":"POST";
