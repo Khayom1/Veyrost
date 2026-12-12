@@ -32,7 +32,7 @@ try{
  // Mock ONLY the external client and CAPTCHA; test actual account form handlers without sending email.
  const good=await browser.newContext({viewport:{width:390,height:844}});
  await good.route("**/account.html",async route=>{const response=await route.fetch();const body=await response.text();await route.fulfill({response,body,headers:{...response.headers(),"content-security-policy":await documentPolicy(body,"/account")}});});
- await good.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:`export const SUPABASE_URL="https://ausqyjwouxfkbnzbyogf.supabase.co";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={id:"synthetic-registration-account",email:"test@example.invalid",email_confirmed_at:"2026-12-06"};export const supabase={auth:{getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},verifyOtp:async(input)=>{window.__verification=input;return {data:{session:{user},user}}},resetPasswordForEmail:async(email,options)=>{window.__recovery={email,options};return {}},getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({}),signUp:async(input)=>{window.__signup=input;return {data:{session:null},error:null}}}};`}));
+ await good.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:`export const SUPABASE_URL="https://ausqyjwouxfkbnzbyogf.supabase.co";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={id:"synthetic-registration-account",email:"test@example.invalid",email_confirmed_at:"2026-12-06"};export const supabase={auth:{getUser:async()=>({data:{user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},verifyOtp:async(input)=>{window.__verification=input;return {data:{session:{user},user}}},resetPasswordForEmail:async(email,options)=>{window.__recovery={email,options};return {}},getSession:async()=>({data:{session:null}}),onAuthStateChange:callback=>{window.__authEvent=callback;return {};},updateUser:async()=>new Promise(resolve=>{window.__finishReset=()=>resolve({data:{user}});}),signOut:async input=>{sessionStorage.setItem("fixture-recovery-signout",input.scope);return {};},signUp:async(input)=>{window.__signup=input;return {data:{session:null},error:null}}}};`}));
  await good.route("https://ausqyjwouxfkbnzbyogf.supabase.co/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:'{"external":{"google":false}}'}));
  await good.route("https://challenges.cloudflare.com/turnstile/**",route=>route.fulfill({contentType:"application/javascript",body:'window.turnstile={render:(_id,options)=>{options.callback("mock-test-token");return 1},reset:()=>{}};'}));
  let rangeRequests=0;
@@ -72,6 +72,31 @@ try{
  assert.deepEqual(await recovery.evaluate(()=>window.__verification),{email:"test@example.invalid",token:"01234567",type:"recovery"});
  assert.equal(await recovery.locator("#email-code-value").inputValue(),"");
  assert.equal(new URL(recovery.url()).search,"");
+ // The provider can finish a reset after a different tab has signed out.
+ await recovery.locator("#new-password").fill("test-reset-password-2026");
+ await recovery.locator("#reset-form .account-submit").click();
+ await recovery.waitForFunction(()=>typeof window.__finishReset==="function");
+ await recovery.evaluate(()=>window.__authEvent("SIGNED_OUT",null));
+ await recovery.locator("#auth-panel").waitFor({state:"visible"});
+ await recovery.evaluate(()=>window.__finishReset());
+ await recovery.waitForFunction(()=>!document.querySelector("#reset-form .account-submit").disabled);
+ assert.equal(await recovery.evaluate(()=>sessionStorage.getItem("fixture-recovery-signout")),null);
+ assert.equal(await recovery.locator("#security-panel").isHidden(),true);
+ console.log("PASS late password reset response does not start global sign-out in a superseded session (synthetic)");
+ const activeReset=await good.newPage();await activeReset.goto(base+"/account.html");
+ await activeReset.locator("#email").fill("test@example.invalid");
+ await activeReset.locator("#forgot-password:enabled").waitFor();
+ await activeReset.waitForFunction(()=>!!window.turnstile);
+ await activeReset.locator("#forgot-password").click();
+ await activeReset.locator("#email-code-value").fill("01234567");
+ await activeReset.locator("#email-code-submit").click();
+ await activeReset.locator("#reset-form").waitFor({state:"visible"});
+ await activeReset.locator("#new-password").fill("test-reset-password-2026");
+ await activeReset.locator("#reset-form .account-submit").click();
+ await activeReset.waitForFunction(()=>typeof window.__finishReset==="function");
+ await activeReset.evaluate(()=>window.__finishReset());
+ await activeReset.waitForFunction(()=>sessionStorage.getItem("fixture-recovery-signout")==="global");
+ console.log("PASS successful reset still revokes sessions for the active account (synthetic)");
  const signed=await browser.newContext({viewport:{width:360,height:800}});
  await signed.route("**/account.html",async route=>{const response=await route.fetch();const body=await response.text();await route.fulfill({response,body,headers:{...response.headers(),"content-security-policy":await documentPolicy(body,"/account")}});});
  await signed.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:'export const SUPABASE_URL="https://ausqyjwouxfkbnzbyogf.supabase.co";export const SUPABASE_PUBLISHABLE_KEY="mock";const user={id:"synthetic-account-A",email:"long-account-address@example.invalid",email_confirmed_at:"2026-12-06",user_metadata:{full_name:"Test User"}};const records={orders:[{id:"order-A",customer_id:user.id,project_title:"Synthetic order"}],order_events:[{order_id:"order-A",event_type:"created",created_at:"2026-12-06"}],order_customer_replies:[{order_id:"order-A",client_key:"reply-A",body:"Synthetic reply",created_at:"2026-12-06"}],order_questionnaires:[],order_project_releases:[]};function query(table){let rows=[...records[table]];return {select(){return this},eq(k,v){rows=rows.filter(r=>r[k]===v);return this},in(k,v){rows=rows.filter(r=>v.includes(r[k]));return this},order(){return this},range(a,b){return Promise.resolve({data:rows.slice(a,b+1),count:rows.length})}}}export const supabase={from:query,rpc:async name=>({data:{balance:130,monthly:100,bonus:30,next_refill:"2027-01-01",profile_reward:true,completed_reward:false,history:[{type:"welcome",monthly_delta:100,bonus_delta:20,date:"2026-12-06"}]}}),auth:{getSession:async()=>({data:{session:{user:window.__cachedUserOverride??user}}}),getUser:async()=>({data:{user:window.__verifiedUserOverride??user}}),mfa:{getAuthenticatorAssuranceLevel:async()=>window.__deferMfa?new Promise(resolve=>{window.__finishMfa=()=>resolve({data:{currentLevel:"aal1",nextLevel:"aal2"}})}):({data:{currentLevel:"aal1",nextLevel:"aal1"}}),listFactors:async()=>{window.__listedFactors=true;return {data:{totp:[{id:"synthetic-factor-a",status:"verified"}]}}}},onAuthStateChange:()=>({}),updateUser:async input=>{window.__profile=input;return {data:{user}}},signOut:async input=>{window.__signout=input;if(window.__failSignout)return {error:{message:"Failed to fetch"}};if(window.__throwSignout)throw Error("offline");return {}}}};'}));

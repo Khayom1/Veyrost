@@ -415,8 +415,12 @@ $("email-code-form").addEventListener("submit",async e=>{
   captchaBusy=false;button.disabled=false;button.removeAttribute("aria-busy");
  }
 });
-async function sendPasswordConfirmation() {
+async function sendPasswordConfirmation(current,expectedOwner) {
+  if(!current())return;
+  const verified=must(await supabase.auth.getUser())?.user;
+  if(!current()||!isConfirmedUser(verified)||verified.id!==expectedOwner)return;
   must(await supabase.auth.reauthenticate());
+  if(!current())return;
   $("reauth-wrap").hidden = false;
   $("reauth-resend").hidden = false;
   $("reauth-code").required = true;
@@ -424,35 +428,42 @@ async function sendPasswordConfirmation() {
   $("security-message").textContent = text("reauthCode");
   $("reauth-code").focus();
 }
-action("reauth-resend", sendPasswordConfirmation, "security-message");
+action("reauth-resend", async()=>{
+  const epoch=accountEpoch,current=()=>epoch===accountEpoch&&recoveryMode&&!$("reauth-wrap").hidden;
+  if(!current()||!await checkMfa(current)||!current())return;
+  const user=must(await supabase.auth.getUser())?.user;
+  if(!current()||!isConfirmedUser(user)||!user.id)return;
+  await sendPasswordConfirmation(current,user.id);
+},"security-message");
 action("reset-form", async () => {
   const password = $("new-password").value;
   if (!strongPassword(password)) {
     $("security-message").textContent = text("passwordRule");
     return;
   }
-  if (!recoveryMode || !(await checkMfa())) return;
-  const epoch=accountEpoch;
+  const epoch=accountEpoch,current=()=>epoch===accountEpoch&&recoveryMode;
+  if (!current() || !(await checkMfa(current)) || !current()) return;
   const before=must(await supabase.auth.getUser())?.user;
-  if(!before?.id||!isConfirmedUser(before))return;
+  if(!current()||!before?.id||!isConfirmedUser(before))return;
   const passwordCheck=await screenNewPassword(password);
-  if(epoch!==accountEpoch||!recoveryMode)return;
+  if(!current())return;
   if(passwordCheck){$("security-message").textContent=text(passwordCheck);return;}
-  if(!(await checkMfa()))return;
+  if(!(await checkMfa(current))||!current())return;
   const after=must(await supabase.auth.getUser())?.user;
-  if(epoch!==accountEpoch||!recoveryMode||after?.id!==before.id||!isConfirmedUser(after))return;
+  if(!current()||after?.id!==before.id||!isConfirmedUser(after))return;
   const nonce = $("reauth-code").value.trim();
   const result = await supabase.auth.updateUser(nonce ? { password, nonce } : { password });
+  if(!current())return;
   if (!nonce && (result.error?.code === "reauthentication_needed" ||
       /password update requires reauthentication/i.test(result.error?.message || ""))) {
-    await sendPasswordConfirmation();
+    await sendPasswordConfirmation(current,before.id);
     return;
   }
   must(result);
   $("new-password").value = "";
   $("reauth-code").value = "";
   must(await supabase.auth.signOut({scope:"global"}));
-  location.replace(accountEntryPath(location.origin));
+  if(current())location.replace(accountEntryPath(location.origin));
 }, "security-message");
 action("security-exit",async()=>{must(await supabase.auth.signOut({scope:"local"}));location.replace(accountEntryPath(location.origin));},"security-message");
 action("mfa-form",async()=>{if(!factorId)throw Error("No factor");must(await supabase.auth.mfa.challengeAndVerify({factorId,code:$("mfa-code").value}));$("mfa-code").value="";$("mfa-secret").textContent="";if(enrolling){enrolling=false;location.replace(accountEntryPath(location.origin));}else if(recoveryMode){securityView("reset","newPassword");}else await continueTo(requestedNext());},"security-message");
@@ -489,7 +500,7 @@ action("revoke-sessions",async()=>{
 action("export-account",async()=>{
  const epoch=accountEpoch,identity=visibleAccount;
  const current=()=>epoch===accountEpoch&&identity!==null&&identity===visibleAccount&&!$("account-ready").hidden;
- if(!current()||!(await checkMfa())||!current())return;
+ if(!await verifyAccountAction(supabase,{expectedOwner:identity,current,checkAssurance:checkMfa})||!current())return;
  const serialized=await collectAccountExport(supabase,{current,expectedOwner:identity});
  if(!current())return;
  const url=URL.createObjectURL(new Blob([serialized],{type:"application/json"}));
@@ -509,7 +520,7 @@ action("security-checkup",async()=>{
  const epoch=accountEpoch,identity=visibleAccount;
  const current=()=>epoch===accountEpoch&&visibleAccount===identity&&identity!==null&&!$("account-ready").hidden;
  if(!current())return;
- try{const result=await accountSecuritySnapshot(supabase,identity);if(current())checkupState=result;}catch{if(current())checkupState="error";}
+ try{const result=await accountSecuritySnapshot(supabase,identity,{current});if(current())checkupState=result;}catch{if(current())checkupState="error";}
  if(current())renderCheckup();
 });
 async function initializeAuth(){
