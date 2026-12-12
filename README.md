@@ -1,6 +1,14 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is a digital technology and software development brand in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed; existing customers retain access to their order history. This repository contains the corporate website, client portal and browser-based coding workspace.
+**[VEYROST](https://veyrost.com/) is a digital technology and software development brand in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed; existing customers retain access to their order history. The intended domain structure is documented below; existing customer access is maintained during the transition.
+
+## Company architecture
+
+- **[veyrost.com](https://veyrost.com/)** — the corporate website: company information, official announcements and product discovery.
+- **[account.veyrost.com](https://account.veyrost.com/)** — the intended central registration, sign-in and account management service. Its production readiness must be verified independently; an isolated implementation is not a production release.
+- **Project subdomains** — independent company products, including the browser workspace currently named Studio. Each product has its own scope, release status and security requirements.
+
+Historical agent assignments, mission labels and dated progress percentages are not authoritative company status. Use current source, CI, deployed behavior and explicit owner decisions.
 
 ## VEYROST Studio — browser-based coding workspace
 
@@ -65,7 +73,7 @@ The ecosystem begins with software, AI security and developer tooling. Its direc
 | [VEYROST Studio](https://studio.veyrost.com/about) | Developer workspace | Browser-based source editing, templates, local diagnostics and export. |
 | [SkillGuard](https://github.com/Khayom1/SkillGuard) | AI security | Local-first static security scanning for AI agent skills and their bundled files. |
 | [VEYROST-DEVKIT](https://github.com/Khayom1/VEYROST-DEVKIT) | Developer tooling | Local-first repository health, quality and selected security checks with explainable reports. |
-| [VEYROST](https://veyrost.com/) | Ecosystem | The central identity, product directory and long-term engineering direction. |
+| [VEYROST](https://veyrost.com/) | Corporate website | Company information and product discovery; not a product workspace. |
 
 ### SkillGuard — AI security
 
@@ -102,11 +110,11 @@ VEYROST-DEVKIT helps developers understand the condition of a repository before 
 
 ## Current stage
 
-VEYROST is an independent, early-stage technology initiative. SkillGuard and VEYROST-DEVKIT are separate public repositories with their own code, documentation, licenses and release histories. This repository connects them at the ecosystem and discovery level; it does not merge their source code or imply shared runtime dependencies.
+VEYROST focuses on developing its own digital products. SkillGuard and VEYROST-DEVKIT are separate public repositories with their own code, documentation, licenses and release histories. This repository connects them at the ecosystem and discovery level; it does not merge their source code or imply shared runtime dependencies.
 
 ## Engineering prototypes
 
-The 3D simulation and spatial interface remain in the repository for development. The public site focuses on services, the project portfolio and the customer portal.
+The 3D simulation and spatial interface remain in the repository for development. These are development prototypes, not company-wide readiness criteria or released product commitments.
 
 ## CI and release verification
 
