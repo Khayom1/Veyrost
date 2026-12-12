@@ -88,3 +88,25 @@ export function validateReleaseDecision({orderId,version,decision,feedback,publi
  if(decision==="changes_requested"&&text.length<10)return null;
  return {p_order:orderId,p_version:version,p_decision:decision,p_feedback:text||null,p_public:decision==="approved"&&publicConsent===true};
 }
+
+/** Recover an ambiguous order submission only from the exact owned idempotency record.
+ * A failed or unavailable reconciliation leaves the original key available for retry.
+ */
+export async function submitCustomerOrder({owner,payload,current,insert,lookup}){
+ if(typeof owner!=="string"||!owner||typeof payload?.idempotency_key!=="string"||!payload.idempotency_key||typeof current!=="function"||!current())throw Error("order_unavailable");
+ let failure;
+ try{
+  const result=await insert();
+  if(result&&!result.error)return current();
+  failure=result?.error||Error("order_unavailable");
+ }catch(error){failure=error;}
+ if(!current())return false;
+ const prior=await lookup();
+ if(!current())return false;
+ const row=prior?.data;
+ if(prior?.error||typeof row?.id!=="string"||!row.id||row.customer_id!==owner||row.idempotency_key!==payload.idempotency_key)throw failure;
+ for(const field of ["project_title","description","service_type","budget_min","budget_max","budget_currency","deadline"]){
+  if(row[field]!==payload[field])throw failure;
+ }
+ return true;
+}
