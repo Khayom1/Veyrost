@@ -66,7 +66,7 @@ Use the included Wrangler example with `workers_dev=false`, `preview_urls=false`
 | ACCOUNT_TEST_CLIENT_ID, ACCOUNT_TEST_CLIENT_CALLBACK | Exact public client UUID and registered HTTPS callback, e.g. `https://client.example.invalid/cb` in the test. |
 | ACCOUNT_TEST_CLIENT_EMAIL | Defaults to `false`. Set `true` only for the pinned client if approved to request email. |
 
-Use a recent sign-in (five minutes) for consent, device revocation and factor changes. Removing a verified factor requires a fresh authenticator code. Session lifetime is ten minutes with an eight-hour absolute limit when rotation is enabled. Redact request queries, headers, secrets and bodies. Verify alarms, storage consistency and actual token revocation in a dedicated test environment.
+Use a recent sign-in (five minutes) for consent, device revocation and factor changes. A targeted device disconnect serializes upstream revocation with refresh rotation; if the upstream call fails, the device entry remains available for retry rather than reporting success. Previously issued access JWTs can remain valid until expiry; product APIs still need separately reviewed authorization and revocation policies. Removing a verified factor requires a fresh authenticator code. Session lifetime is ten minutes with an eight-hour absolute limit when rotation is enabled. Redact request queries, headers, secrets and bodies. Verify alarms, storage consistency and actual token revocation in a dedicated test environment.
 
 ## Identity continuity and rollback
 

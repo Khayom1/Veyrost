@@ -216,6 +216,20 @@ export class AccountPilotSession{
     return json(401,{error:"reauthentication_required"});
    }
   }
+  if(path==="/revoke-device"&&request.method==="POST"){
+   const {owner}=await request.json();
+   const session=await storage.get("session");
+   if(!session)return json(200,{ok:true});
+   if(typeof owner!=="string"||session.userId!==owner)return json(403,{error:"owner_mismatch"});
+   if(!this.env||!isPilotConfigured(this.env))return json(503,{error:"unavailable"});
+   // Run through the same serialized queue as token rotation. Retain the
+   // server record on an upstream failure so that revocation can be retried.
+   try{
+    if(!await revoke(this.env,session.accessToken))return json(503,{error:"unavailable"});
+   }catch{return json(503,{error:"unavailable"});}
+   await storage.deleteAll();
+   return json(200,{ok:true});
+  }
   if(path==="/delete"&&request.method==="POST"){await storage.deleteAll();return json(200,{ok:true});}
   return json(404,{error:"not_found"});
  }
@@ -353,9 +367,11 @@ async function closeDevices(env,userId,except,target){
  for(const {handle} of selected){
   const session=await load(env,handle);
   if(session&&session.userId!==userId)throw Error("owner mismatch");
-  await remove(env,handle);
+  if(target){
+   const revoked=await getObject(env,handle).fetch("https://internal/revoke-device",{method:"POST",body:JSON.stringify({owner:userId})});
+   if(!revoked.ok)throw Error("upstream revocation failed");
+  }else await remove(env,handle);
   await directory(env,userId,{drop:handle});
-  if(target&&session&&!await revoke(env,session.accessToken))throw Error("upstream revocation failed");
  }
  return true;
 }

@@ -339,3 +339,37 @@ test("rotating or presenting an old session cannot authorize sensitive changes",
   assert.equal((await response.json()).error,"reauthentication_required");
  }
 });
+
+test("device revocation retains retry state on upstream failure and serializes with session rotation",async t=>{
+ const {env}=fixture();env.ACCOUNT_TEST_REFRESH="true";
+ let issued=0,fail=true;const revoked=[];
+ const user={id:"fixture-retry-owner",email:login.email,email_confirmed_at:"today",factors:[]};
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  const u=new URL(url);
+  if(u.pathname==="/auth/v1/token"){
+   if(u.searchParams.get("grant_type")==="refresh_token")return Response.json({access_token:"rotated-device-token",refresh_token:"rotated-refresh-fixture",expires_in:3600});
+   issued++;return Response.json({access_token:"initial-token-"+issued,refresh_token:"initial-refresh-"+issued,expires_in:issued===2?40:3600});
+  }
+  if(u.pathname==="/auth/v1/user")return Response.json(user);
+  if(u.pathname==="/auth/v1/logout"){
+   revoked.push(init.headers.get("Authorization"));
+   return new Response(null,{status:fail?503:204});
+  }
+  throw Error("unexpected fixture route");
+ });
+ const send=(action,cookie,body={})=>handleAccountSession(request("/api/session/"+action,"POST",cookie,body),env);
+ const a=cookieOf(await send("login","",login)),b=cookieOf(await send("login","",login));
+ const {devices}=await (await send("devices",a)).json();
+ const target=devices.find(d=>!d.current);
+ const input={id:target.id,confirm:true};
+ assert.equal((await send("disconnect",a,input)).status,503);
+ assert.equal((await send("devices",a)).status,200);
+ assert.ok((await (await send("devices",a)).json()).devices.some(d=>d.id===target.id));
+ assert.equal((await send("refresh",b)).status,200);
+ fail=false;
+ assert.equal((await send("disconnect",a,input)).status,200);
+ assert.deepEqual(revoked,["Bearer initial-token-2","Bearer rotated-device-token"]);
+ assert.equal((await send("devices",b)).status,401);
+ assert.equal((await send("refresh",b)).status,401);
+ assert.equal((await (await send("devices",a)).json()).devices.length,1);
+});
