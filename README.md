@@ -28,7 +28,7 @@ New custom development orders are paused. Existing customers can [track their or
   <a href="https://github.com/Khayom1/Veyrost"><img src="https://img.shields.io/badge/Platform-VEYROST-171923?style=for-the-badge&logo=github" alt="VEYROST"></a>
   <a href="https://github.com/Khayom1/SkillGuard"><img src="https://img.shields.io/badge/AI%20Security-SkillGuard-8b7cf6?style=for-the-badge" alt="SkillGuard"></a>
   <a href="https://github.com/Khayom1/VEYROST-DEVKIT"><img src="https://img.shields.io/badge/Engineering-DEVKIT-46b9d4?style=for-the-badge" alt="VEYROST DEVKIT"></a>
-  <a href="https://veyrost.com/request-help"><img src="https://img.shields.io/badge/Request-Open--Source%20Help-10b981?style=for-the-badge" alt="Request open-source help"></a>
+  <a href="https://veyrost.com/request-help"><img src="https://img.shields.io/badge/Community-Contributions-10b981?style=for-the-badge" alt="Community contributions"></a>
 </p>
 
 <p align="center">
@@ -37,17 +37,14 @@ New custom development orders are paused. Existing customers can [track their or
 
 ---
 
-## Request open-source help
+## Community contributions
 
-**VEYROST builds practical open-source tools, websites, automation and software for real problems. Open-source requests are reviewed separately from other project briefs.**
+VEYROST focuses on its own digital products. New custom development orders are paused. Contributions to existing public projects are welcome through bug reports, suggestions, documentation and code review, subject to each project's license and contribution process.
 
-Have a concrete need? Submit a public request. Selected work is published as open source so everyone benefits.
+- [Community contribution guidance](https://veyrost.com/request-help)
+- [Public project directory](https://veyrost.com/projects)
 
-- **[Request form (English)](https://veyrost.com/request-help)**
-- **[GitHub Help Request template](https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md)**
-- Russian / Tajik versions available on the site.
-
-Requests are reviewed case-by-case according to fit, safety, feasibility and available capacity. Acceptance is not guaranteed.
+Contributions do not guarantee acceptance or delivery. Do not publish private information or credentials.
 
 ---
 
@@ -128,7 +125,7 @@ The 3D simulation and spatial interface remain in the repository for development
 - **Central repository:** https://github.com/Khayom1/Veyrost
 - **SkillGuard:** https://github.com/Khayom1/SkillGuard
 - **VEYROST-DEVKIT:** https://github.com/Khayom1/VEYROST-DEVKIT
-- **Request open-source help:** https://veyrost.com/request-help
+- **Community contributions:** https://veyrost.com/request-help
 - **Official service information:** https://veyrost.com/services · [Русский](https://veyrost.com/services-ru) · [Тоҷикӣ](https://veyrost.com/services-tg)
 - **Official founder information:** [English](https://veyrost.com/person) · [Русский](https://veyrost.com/person-ru) · [Тоҷикӣ](https://veyrost.com/person-tg)
 - **Founder:** https://github.com/Khayom1

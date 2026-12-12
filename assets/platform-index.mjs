@@ -56,8 +56,8 @@ export default [
   },
   {
     "path": "/request-help",
-    "title": "Open-source help · Помощь · Кӯмак",
-    "keywords": "request support open source request поддержка запрос дархост кӯмак"
+    "title": "Community contributions · Вклад сообщества · Саҳмгузории ҷомеа",
+    "keywords": "community contribution open source bug report pull request сообщество вклад ошибка ҷомеа саҳмгузорӣ хато"
   },
   {
     "path": "/person",

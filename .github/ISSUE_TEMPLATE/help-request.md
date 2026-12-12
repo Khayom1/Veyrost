@@ -1,22 +1,19 @@
 ---
-name: Help Request
-about: Request free open-source help from VEYROST (programming, website, automation, tool)
-title: "[Help] "
+name: Project contribution
+about: Suggest an improvement to an existing public VEYROST project (new custom development orders are paused)
+title: "[Contribution] "
 labels: help-request
 assignees: ''
 ---
 
-## Problem to solve
-<!-- What real problem do you need solved? Who will use the result? -->
+## Existing project
+<!-- Name the existing project or component. -->
 
-## Desired outcome
-<!-- Describe the tool, website, script or feature you need. -->
-
-## Preferred technology (optional)
-<!-- Any language, framework or constraint? -->
+## Proposed improvement
+<!-- Describe the current behavior and proposed change. For bugs, include reproducible steps. -->
 
 ## Additional context
-<!-- Links, examples, or other details. -->
+<!-- Include non-sensitive examples only. Do not share credentials or private information. -->
 
 ---
-Results of accepted requests will be published as open source so the community benefits.
+New custom development requests are not accepted. Contributions are reviewed against the project's scope and licensing terms; acceptance and delivery dates are not guaranteed.
