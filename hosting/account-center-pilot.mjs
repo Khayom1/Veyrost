@@ -10,6 +10,9 @@ Object.assign(copy.tg,{mfa:"Рамзи барномаи тасдиқкунанд
 Object.assign(copy.en,{signup:"Create account",recover:"Request password reset",confirm:"Confirm email",reset:"Enter recovery code",emailOtp:"Eight-digit email code",accepted:"If the address is eligible, an email code will arrive.",confirmed:"Email confirmed. Sign in normally.",passwordChanged:"Password changed. Sign in again.",passwordChangedPartial:"Password changed. Other sessions could not be confirmed revoked.",invalid_code:"The code is invalid or expired.",password_policy:"Use a new password of at least 12 characters and at most 72 UTF-8 bytes.",recovery_mfa_retry:"Request a new recovery code and enter your authenticator code as well."});
 Object.assign(copy.ru,{signup:"Создать аккаунт",recover:"Запросить сброс пароля",confirm:"Подтвердить почту",reset:"Ввести код восстановления",emailOtp:"Восьмизначный код из письма",accepted:"Если адрес подходит, придёт код.",confirmed:"Почта подтверждена. Войдите в аккаунт.",passwordChanged:"Пароль изменён. Войдите снова.",passwordChangedPartial:"Пароль изменён. Завершение других сессий не подтверждено.",invalid_code:"Код неверен или истёк.",password_policy:"Новый пароль: не менее 12 символов и не более 72 байт UTF-8.",recovery_mfa_retry:"Запросите новый код восстановления и укажите код аутентификатора."});
 Object.assign(copy.tg,{signup:"Сохтани ҳисоб",recover:"Дархости барқароркунии парол",confirm:"Тасдиқи почта",reset:"Ворид кардани рамзи барқароркунӣ",emailOtp:"Рамзи ҳаштрақамаи почта",accepted:"Агар суроға мувофиқ бошад, рамз ба почта меояд.",confirmed:"Почта тасдиқ шуд. Ба ҳисоб ворид шавед.",passwordChanged:"Парол иваз шуд. Аз нав ворид шавед.",passwordChangedPartial:"Парол иваз шуд. Қатъи сессияҳои дигар тасдиқ нашуд.",invalid_code:"Рамз нодуруст ё муҳлаташ гузаштааст.",password_policy:"Пароли нав: ҳадди ақал 12 аломат ва ҳадди аксар 72 байти UTF-8.",recovery_mfa_retry:"Рамзи нави барқароркунӣ дархост кунед ва рамзи тасдиқкунандаро низ ворид намоед."});
+Object.assign(copy.en,{title:"Your account",notice:"Test environment. Use test credentials only.",haveCode:"Already have an email code?",profile:"Profile",fullName:"Full name",save:"Save changes",saved:"Changes saved.",security:"Security",changePassword:"Change password",current:"Current password",next:"New password",optionalCode:"Authenticator code, if enabled",permissions:"Connected products",empty:"No connected products.",revoke:"Revoke access",profileHint:"Enter a name",scopeIdentity:"Account ID",scopeEmail:"Email address",revoked:"Access revoked.",grantPrompt:"Allow this product to access your account?"});
+Object.assign(copy.ru,{title:"Ваш аккаунт",notice:"Тестовая среда. Используйте только тестовые данные.",haveCode:"Уже получили код по почте?",profile:"Профиль",fullName:"Имя и фамилия",save:"Сохранить",saved:"Изменения сохранены.",security:"Безопасность",changePassword:"Изменить пароль",current:"Текущий пароль",next:"Новый пароль",optionalCode:"Код аутентификатора, если включён",permissions:"Подключённые продукты",empty:"Нет подключённых продуктов.",revoke:"Отозвать доступ",profileHint:"Укажите имя",scopeIdentity:"Идентификатор аккаунта",scopeEmail:"Электронная почта",revoked:"Доступ отозван.",grantPrompt:"Разрешить продукту доступ к аккаунту?"});
+Object.assign(copy.tg,{title:"Ҳисоби шумо",notice:"Муҳити озмоишӣ. Танҳо маълумоти санҷиширо истифода баред.",haveCode:"Рамзро аз почта гирифтед?",profile:"Профил",fullName:"Ному насаб",save:"Сабт кардан",saved:"Тағйирот сабт шуд.",security:"Амният",changePassword:"Иваз кардани парол",current:"Пароли ҷорӣ",next:"Пароли нав",optionalCode:"Рамзи тасдиқкунанда, агар фаъол бошад",permissions:"Маҳсулоти пайвастшуда",empty:"Маҳсулоти пайвастшуда нест.",revoke:"Қатъи дастрасӣ",profileHint:"Номро ворид кунед",scopeIdentity:"Рақами ҳисоб",scopeEmail:"Почтаи электронӣ",revoked:"Дастрасӣ қатъ шуд.",grantPrompt:"Ба ин маҳсулот дастрасӣ медиҳед?"});
 let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
 const emailEnabled=document.body.dataset.emailOps==="true";
 const accountEndpoints=Object.freeze({login:"/api/session/login",signup:"/api/session/signup",recover:"/api/session/recover",confirm:"/api/session/confirm",reset:"/api/session/reset"});
@@ -54,7 +57,9 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 window.addEventListener("pageshow",()=>{checkExpiry();void maybeRenew();});
 function setMode(next){
  if(!["login","signup","recover","confirm","reset"].includes(next)||(!emailEnabled&&next!=="login"))return;
- mode=next;$("factor").hidden=true;$("factor").replaceChildren();const form=$("login"),password=form.elements.password,otp=form.elements.otp,mfa=form.elements.mfaCode;
+ mode=next;$("codes").open=false;
+ for(const button of document.querySelectorAll("[data-mode]"))button.setAttribute("aria-pressed",String(button.dataset.mode===next));
+ $("factor").hidden=true;$("factor").replaceChildren();const form=$("login"),password=form.elements.password,otp=form.elements.otp,mfa=form.elements.mfaCode;
  password.value="";otp.value="";mfa.value="";
  password.required=["login","signup","reset"].includes(next);$("password-field").hidden=!password.required;
  password.autocomplete=next==="login"?"current-password":"new-password";
@@ -64,17 +69,24 @@ function setMode(next){
  $("submit").dataset.i=next==="login"?"signIn":next;$("submit").textContent=copy[lang][$("submit").dataset.i];
  status();reset();
 }
-for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy)setMode(button.dataset.mode);});
+for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy){setMode(button.dataset.mode);$("login").elements.email.focus();}});
 
 function status(key=""){message=key;$("status").textContent=copy[lang][key]||copy[lang].unavailable;if(!key)$("status").textContent="";}
 function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);}
 $("language").addEventListener("change",language);
-function ready(){ $("submit").disabled=busy||!captcha; }
+function ready(){
+ $("submit").disabled=busy||!captcha;
+ $("change-submit").disabled=busy||!changeCaptcha;
+ for(const el of document.querySelectorAll("[data-provider]"))el.disabled=busy||!captcha;
+ $("login").setAttribute("aria-busy",String(busy));
+ $("signed").setAttribute("aria-busy",String(busy));
+}
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
-function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
+function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,size:"flexible",callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}step=false;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
-function showLogin(){ clearExpiry();clearSecurity();$("providers").hidden=!oauthEnabled;$("step").hidden=!step;$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
+function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}$("codes").hidden=true;$("credentials").hidden=!emailEnabled;$("permissions").hidden=flags.sso!=="true";
+ step=false;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
+function showLogin(){ clearExpiry();clearSecurity();$("codes").hidden=!emailEnabled;$("providers").hidden=!oauthEnabled;$("step").hidden=!step;$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
 async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();clearSecurity();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;$("providers").hidden=true;$("step").hidden=true;$("other-confirmation").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
 $("retry").addEventListener("click",load);
 $("login").addEventListener("submit",async e=>{
@@ -126,6 +138,9 @@ const authorizationId=flags.sso==="true"&&query.get("authorization_id");
 let step=oauthEnabled&&query.get("mfa")==="1",pendingId,subject,securityGeneration=0,activeSubject=null;
 function clearSecurity(){
  securityGeneration++;activeSubject=null;
+ for(const id of ["credentials","profile","permissions","codes"])$(id).open=false;
+ $("edit-profile").reset();$("change-password").reset();$("grants").replaceChildren();$("codes").hidden=true;
+ clearChangeCaptcha();
  $("list").replaceChildren();$("secret").textContent="";$("setup").hidden=true;
  $("setup").reset();$("step").reset();$("consent").hidden=true;$("details").textContent="";
  pendingId=subject=null;
@@ -141,12 +156,12 @@ async function perform(action,body,success){
   if(r.status===401)expireView();
   else if(r.data.error==="reauthentication_required"){clearSecurity();status(r.data.error);}
   else if(r.status!==200)status(r.data.error);
-  else if(r.data.signedOut)showLogin();
+  else if(r.data.signedOut){showLogin();if(r.data.passwordChanged)status(r.data.sessionsRevoked?"passwordChanged":"passwordChangedPartial");}
   else success(r.data);
  }catch{status("unavailable");}finally{busy=false;ready();}
 }
 for(const button of document.querySelectorAll("[data-provider]"))button.onclick=()=>{
- if(oauthEnabled)void perform("oauth/start",{provider:button.dataset.provider,authorizationId},data=>location.assign(data.url));
+ if(oauthEnabled&&captcha)void perform("oauth/start",{provider:button.dataset.provider,authorizationId,captchaToken:captcha},data=>location.assign(data.url)).finally(reset);
 };
 $("step").onsubmit=e=>{
  e.preventDefault();if(busy||$("step").hidden)return;const mfaCode=$("step").elements.code.value;
@@ -194,9 +209,63 @@ async function inspect(id){
   const r=await call("/api/session/consent",{authorizationId,action:"inspect"});
   if($("signed").hidden||generation!==securityGeneration||activeSubject!==id)return;
   if(r.status!==200)throw Error();
-  subject=id;$("details").textContent=[r.data.client,r.data.redirect,...r.data.scopes].join(" · ");
+  subject=id;$("details").textContent=[copy[lang].grantPrompt,new URL(r.data.redirect).hostname,scopeLabels(r.data.scopes)].join(" · ");
   $("consent").hidden=false;
  }catch{if(generation===securityGeneration&&activeSubject===id&&!$("signed").hidden)status("unavailable");}
 }
 for(const action of ["approve","deny"])$(action).onclick=()=>perform("consent",{authorizationId,subject,action},data=>location.assign(data.url));
+
+let changeWidget=null,changeCaptcha="";
+function clearChangeCaptcha(){
+ if(changeWidget!==null)try{window.turnstile.remove(changeWidget);}catch{}
+ changeWidget=null;changeCaptcha="";$("change-submit").disabled=true;
+}
+$("credentials").ontoggle=()=>{
+ const form=$("change-password");
+ if(!$("credentials").open){form.reset();clearChangeCaptcha();return;}
+ if(!window.turnstile?.render){status("unavailable");return;}
+ changeWidget=window.turnstile.render("#change-captcha",{sitekey:$("captcha").dataset.sitekey,size:"flexible",
+  callback:value=>{changeCaptcha=value;ready();},
+  "expired-callback":()=>{changeCaptcha="";ready();},
+  "error-callback":()=>{changeCaptcha="";ready();status("captcha");}});
+};
+$("change-password").onsubmit=async e=>{
+ e.preventDefault();if(busy||!changeCaptcha)return;
+ const form=e.currentTarget;
+ const payload={currentPassword:form.elements.currentPassword.value,password:form.elements.newPassword.value,mfaCode:form.elements.proofCode.value,captchaToken:changeCaptcha};
+ form.reset();changeCaptcha="";
+ await perform("password",payload,showLogin);
+ if(changeWidget!==null)window.turnstile.reset(changeWidget);
+};
+$("profile").ontoggle=()=>{
+ if(!$("profile").open)return;
+ const field=$("edit-profile").elements.fullName;
+ field.disabled=true;
+ void perform("profile",{},data=>{field.value=data.name;field.disabled=false;});
+};
+$("edit-profile").onsubmit=e=>{
+ e.preventDefault();
+ const field=e.currentTarget.elements.fullName;
+ if(!field.disabled)void perform("profile",{name:field.value},data=>{field.value=data.name;status("saved");});
+};
+function scopeLabels(scopes){
+ return scopes.map(scope=>scope==="openid"?copy[lang].scopeIdentity:scope==="email"?copy[lang].scopeEmail:scope).join(", ");
+}
+$("permissions").ontoggle=()=>{
+ if(!$("permissions").open)return;
+ const list=$("grants");list.textContent=copy[lang].loading;
+ void perform("grants",{},data=>{
+  list.replaceChildren();
+  if(!data.grants.length)list.textContent=copy[lang].empty;
+  for(const grant of data.grants){
+   const label=document.createElement("p"),button=document.createElement("button");
+   label.textContent=grant.product+" · "+scopeLabels(grant.scopes);
+   button.textContent=copy[lang].revoke;
+   button.onclick=()=>{
+    if(confirm(copy[lang].revoke+" · "+grant.product+"?"))void perform("revoke-grant",{id:grant.id,confirm:true},()=>{list.textContent=copy[lang].empty;status("revoked");});
+   };
+   list.append(label,button);
+  }
+ });
+};
 language();void load();

@@ -219,6 +219,17 @@ try{
   const replay=await exchange();
   assert.equal(replay.status,400,"Replayed code must produce a protocol rejection");
   assert.equal((await replay.json()).error,"invalid_grant");
+  const manageGrant=(action,body)=>handleAccountSession(sessionRequest("/api/session/"+action,"POST",sessionCookie,body),env);
+  const listed=await manageGrant("grants",{});
+  assert.equal(listed.status,200,"List authorized products");
+  const grants=(await listed.json()).grants;
+  assert.equal(grants.length,1,"Expected pinned grant");
+  assert.equal(grants[0].id,client.client_id);
+  assert.ok(grants[0].scopes.includes("openid"));
+  assert.equal((await manageGrant("revoke-grant",{id:randomUUID(),confirm:true})).status,400);
+  assert.equal((await manageGrant("revoke-grant",{id:client.client_id,confirm:true})).status,200);
+  assert.equal((await (await manageGrant("grants",{})).json()).grants.length,0);
+  console.log("PASS local client grant list, cross-client rejection and revocation");
   console.log("PASS local OAuth server consent, product email opt-in, S256 PKCE and code replay rejection");
   console.log("PASS signed OIDC ES256, JWKS, issuer, audience, subject, nonce and expiry");
  }
@@ -287,6 +298,22 @@ try{
  assert.equal((await post("devices",elevatedCookie,{})).status,401);
  console.log("PASS local TOTP enrollment, activation, required second factor, elevated login and removal");
  {
+  const initial=await post("login","",credentials);
+  assert.equal(initial.status,200);
+  const current=initial.headers.get("set-cookie").split(";")[0];
+  const profile=await post("profile",current,{name:"Synthetic Member",role:"admin"});
+  assert.equal(profile.status,200,"Profile update");
+  assert.equal((await (await post("profile",current,{})).json()).name,"Synthetic Member");
+  const change={password:"Changed-"+randomUUID(),captchaToken:"local-fixture-only",currentPassword:sample.password};
+  assert.equal((await post("password",current,change)).status,403);
+  change.currentPassword=credentials.password;
+  const updated=await post("password",current,change);
+  assert.equal(updated.status,200,"Reauthenticated password update");
+  assert.equal((await updated.json()).passwordChanged,true);
+  assert.equal((await post("devices",current,{})).status,401);
+  assert.equal((await post("login","",credentials)).status,401);
+  credentials.password=change.password;
+  console.log("PASS isolated profile and password update, old password and cookie invalidated");
   const last=await post("login","",credentials);
   assert.equal(last.status,200);
   const stale=last.headers.get("set-cookie").split(";")[0];

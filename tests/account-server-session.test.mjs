@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
+import {boundedSession,handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
 const origin="https://accounts.veyrost.com";
 function fixture(){
  const objects=new Map();const env={ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_AUTH_ORIGIN:"https://abcdefghijklmnopqrst.supabase.co",ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",ACCOUNT_SESSIONS:{idFromName:n=>n,get:n=>{if(!objects.has(n)){const values=new Map();const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};objects.set(n,new AccountPilotSession({storage},env));}return {fetch:(url,init)=>objects.get(n).fetch(new Request(url,init))};}}};
@@ -398,4 +398,45 @@ test("opt-in breach screening sends only a padded digest prefix and fails closed
  assert.equal(authCalls,0);
  malformed=true;assert.equal((await send("signup")).status,503);assert.equal(authCalls,0);
  malformed=false;count=0;assert.equal((await send("signup")).status,202);assert.equal(authCalls,1);
+});
+test("edge login budget is serialized and cannot be reset by a caller's forwarded chain",async t=>{
+ const {env}=fixture();
+ let calls=0;
+ t.mock.method(globalThis,"fetch",async()=>{calls++;return Response.json({},{status:400});});
+ const attempt=i=>{
+  const req=request("/api/session/login","POST","",login);
+  req.headers.set("CF-Connecting-IP","192.0.2.10");
+  req.headers.set("X-Forwarded-For","192.0.2."+i);
+  return boundedSession(req,env);
+ };
+ const results=await Promise.all(Array.from({length:14},(_,i)=>attempt(i)));
+ assert.equal(calls,12);
+ assert.equal(results.filter(r=>r.status===429&&r.headers.get("retry-after")==="60").length,2);
+});
+test("edge requires an isolated Turnstile verdict before provider authorization",async t=>{
+ const {env}=fixture();
+ Object.assign(env,{ACCOUNT_TEST_TURNSTILE_SECRET:"test-only",ACCOUNT_TEST_OAUTH:"true"});
+ const send=async()=>{
+  const req=request("/api/session/oauth/start","POST","",{provider:"google",captchaToken:"test"});
+  req.headers.set("CF-Connecting-IP","192.0.2.11");
+  return boundedSession(req,env);
+ };
+ let verdict={success:true,hostname:"other.invalid"};
+ t.mock.method(globalThis,"fetch",async url=>{
+  assert.equal(url,"https://challenges.cloudflare.com/turnstile/v0/siteverify");
+  return Response.json(verdict);
+ });
+ assert.equal((await send()).status,403);
+ verdict={success:false,hostname:new URL(origin).hostname};
+ assert.equal((await send()).status,403);
+ verdict.success=true;
+ assert.equal((await send()).status,200);
+});
+test("edge password writes fail closed if breach screening is off",async()=>{
+ const {env}=fixture();
+ for(const op of ["signup","reset","password"]){
+  const req=request("/api/session/"+op,"POST","",login);
+  req.headers.set("CF-Connecting-IP","192.0.2.12");
+  assert.equal((await boundedSession(req,env)).status,503);
+ }
 });

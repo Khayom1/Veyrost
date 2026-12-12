@@ -174,6 +174,16 @@ export class AccountPilotSession{
  fetch(request){return this.serial(()=>this.dispatch(request));}
  async dispatch(request){
   const path=new URL(request.url).pathname,storage=this.ctx.storage;
+  if(path==="/budget"&&request.method==="POST"){
+   const {limit}=await request.json(),now=Date.now();
+   const previous=await storage.get("session");
+   const hits=(previous?.hits||[]).filter(at=>at>now-60000);
+   if(hits.length>=limit)return json(429,{error:"rate_limited"});
+   hits.push(now);
+   await storage.put("session",{hits,expiresAt:now+60000});
+   await storage.setAlarm(now+60000);
+   return json(200,{});
+  }
   if(path==="/take"&&request.method==="POST"){
    const data=await storage.get("session");
    const {state}=await request.json();
@@ -289,7 +299,7 @@ export async function handleAccountSession(request,env){
  if(path.startsWith("/api/session/oauth/")){
   try{return await oauth(request,env,url);}catch{return json(503,{error:"unavailable"});}
  }
- const management=["devices","disconnect","enroll","activate","remove","consent"].find(name=>path==="/api/session/"+name);
+ const management=["profile","password","grants","revoke-grant","devices","disconnect","enroll","activate","remove","consent"].find(name=>path==="/api/session/"+name);
  if(!["/api/session/login","/api/session","/api/session/logout","/api/session/logout-others","/api/session/refresh"].includes(path)&&!management&&!emailOps.has(path))return json(404,{error:"not_found"});
  const expected=path==="/api/session"?"GET":"POST";
  if(request.method!==expected)return json(405,{error:"method_not_allowed"});
@@ -510,6 +520,10 @@ async function manage(env,session,user,handle,action,input){
  const token=session.accessToken;
  const invalid=()=>json(400,{error:"invalid_request"});
  const factors=(user.factors||[]).filter(f=>f.factor_type==="totp"&&uuid.test(f.id));
+ if(action==="profile"&&input.name===undefined){
+  const name=user.user_metadata?.full_name;
+  return json(200,{name:typeof name==="string"?name.slice(0,120):"",email:user.email});
+ }
  if(action==="devices"){
   const devices=[];
   for(const {handle:key,id,device,createdAt} of await directory(env,user.id)){
@@ -520,6 +534,33 @@ async function manage(env,session,user,handle,action,input){
  }
  // Rotation does not count as a new login for sensitive actions.
  if(!recentLogin(session))return json(403,{error:"reauthentication_required"});
+ if(action==="profile"){
+  const name=typeof input.name==="string"?input.name.trim().normalize("NFC"):"";
+  if(name.length<2||name.length>120||/[\p{Cc}\p{Cf}]/u.test(name))return invalid();
+  // Never accept permissions, email, IDs or arbitrary user metadata here.
+  const changed=await authRequest(env,"/user",{method:"PUT",token,body:{data:{full_name:name}}});
+  if(!changed.ok)return invalid();
+  const result=await changed.json();
+  if(result.id!==user.id||result.user_metadata?.full_name!==name)throw Error("profile not verified");
+  return json(200,{name,email:user.email});
+ }
+ if(action==="password")return changePassword(env,user,input);
+ if(action==="grants"||action==="revoke-grant"){
+  if(env.ACCOUNT_TEST_SSO!=="true"||!uuid.test(env.ACCOUNT_TEST_CLIENT_ID))return json(404,{error:"not_found"});
+  const client=env.ACCOUNT_TEST_CLIENT_ID;
+  if(action==="revoke-grant"){
+   if(input.confirm!==true||input.id!==client)return invalid();
+   const removed=await authRequest(env,"/user/oauth/grants?client_id="+client,{method:"DELETE",token});
+   if(!removed.ok)throw Error("grant revocation failed");
+   return json(200,{revoked:true});
+  }
+  const response=await authRequest(env,"/user/oauth/grants",{token});
+  if(!response.ok)throw Error("grants unavailable");
+  const grants=await response.json();
+  if(!Array.isArray(grants))throw Error("invalid grants");
+  const product=new URL(env.ACCOUNT_TEST_CLIENT_CALLBACK).hostname;
+  return json(200,{grants:grants.filter(g=>g.client?.id===client).map(g=>({id:client,product,scopes:g.scopes}))});
+ }
  if(action==="disconnect"){
   if(typeof input.id!=="string"||!uuid.test(input.id)||input.confirm!==true)return invalid();
   return await closeDevices(env,user.id,handle,input.id)?json(200,{disconnected:true}):invalid();
@@ -594,4 +635,75 @@ async function consent(env,user,token,input){
  if(!params.get("state")||!params.get(input.action==="approve"?"code":"error")||params.has(input.action==="approve"?"error":"code"))return denied();
  for(const key of params.keys())if(!["code","state","error","error_description","error_uri","iss"].includes(key)||params.getAll(key).length!==1)return denied();
  return json(200,{url:location.href});
+}
+
+// The edge provides CF-Connecting-IP. Do not use proxy chains from a caller.
+// Only rotating, one-minute counters live in the isolated Durable Object namespace.
+export async function boundedSession(request,env){
+ const path=new URL(request.url).pathname;
+ if(request.method!=="POST"&&!path.endsWith("/oauth/callback"))return handleAccountSession(request,env);
+ const ip=request.headers.get("CF-Connecting-IP");
+ if(!ip||!/^[a-f0-9:.]{2,45}$/i.test(ip))return json(503,{error:"unavailable"});
+ const sensitive=/\/(login|signup|recover|confirm|reset|password|activate|enroll|remove|oauth\/(?:verify|start|callback))$/.test(path);
+ try{
+  const key=new TextEncoder().encode((sensitive?"auth":"manage")+":"+ip.toLowerCase());
+  const digest=await crypto.subtle.digest("SHA-256",key);
+  const name="budget:"+btoa(String.fromCharCode(...new Uint8Array(digest)));
+  const result=await getObject(env,name).fetch("https://internal/budget",{method:"POST",body:JSON.stringify({limit:sensitive?12:60})});
+  if(result.status===429){
+   const denied=json(429,{error:"rate_limited"});
+   denied.headers.set("Retry-After","60");
+   return denied;
+  }
+  if(!result.ok)throw Error("budget unavailable");
+  if(path==="/api/session/oauth/start"){
+   if(request.headers.get("Origin")!==origin)return json(403,{error:"origin_required"});
+   if(!env.ACCOUNT_TEST_TURNSTILE_SECRET||env.ACCOUNT_TEST_OAUTH!=="true")return json(404,{error:"not_found"});
+   let input;
+   try{input=await bodyJson(request.clone());}catch{return json(400,{error:"invalid_request"});}
+   if(!captchaInput(input))return json(400,{error:"captcha"});
+   const check=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{
+    method:"POST",body:new URLSearchParams({secret:env.ACCOUNT_TEST_TURNSTILE_SECRET,response:input.captchaToken,remoteip:ip}),
+    signal:AbortSignal.timeout(5000),redirect:"error"});
+   if(!check.ok)throw Error("verification unavailable");
+   const verdict=await check.json();
+   if(verdict.success!==true||verdict.hostname!==new URL(origin).hostname)return json(403,{error:"captcha"});
+  }
+  if(/\/(signup|reset|password)$/.test(path)&&env.ACCOUNT_TEST_BREACH_SCREEN!=="true")return json(503,{error:"unavailable"});
+  return await handleAccountSession(request,env);
+ }catch{return json(503,{error:"unavailable"});}
+}
+
+async function changePassword(env,user,input){
+ if(env.ACCOUNT_TEST_EMAIL_OPS!=="true")return json(404,{error:"not_found"});
+ const current=input.currentPassword;
+ if(!captchaInput(input)||!optionalMfa(input)||typeof current!=="string"||!current||!safePassword(current)||new TextEncoder().encode(current).length>72)return json(400,{error:"invalid_request"});
+ if(current===input.password||!newPassword({email:user.email,password:input.password}))return json(400,{error:"password_policy"});
+ const signed=await authRequest(env,"/token?grant_type=password",{method:"POST",body:{email:user.email,password:current,gotrue_meta_security:{captcha_token:input.captchaToken}}});
+ if(!signed.ok)return json(signed.status===429?429:403,{error:signed.status===429?"rate_limited":"invalid_credentials"});
+ let token=(await signed.json()).access_token;
+ if(!token||typeof token!=="string")throw Error("grant unavailable");
+ try{
+  const check=await authRequest(env,"/user",{token});
+  if(!check.ok)throw Error("verification failed");
+  const fresh=await check.json();
+  if(!identity(fresh)||fresh.id!==user.id||fresh.email!==user.email||!validFactors(fresh)||needsMfa(fresh)!==needsMfa(user))throw Error("identity changed");
+  if(needsMfa(fresh)){
+   const proof=await verifyExistingTotp(env,token,fresh,input.mfaCode,input.factorId);
+   if(proof.error)return json(proof.status,{error:proof.error});
+   token=proof.issued.access_token;
+   const verified=await authRequest(env,"/user",{token});
+   if(!verified.ok)throw Error("invalid assurance");
+   const elevated=await verified.json();
+   if(!identity(elevated)||elevated.id!==user.id||!validFactors(elevated)||!needsMfa(elevated)||!hasAal2(token,elevated))throw Error("invalid assurance");
+  }
+  const verdict=await screenNewPassword(env,input.password);
+  if(verdict!=="clear")return json(verdict==="compromised"?400:503,{error:verdict==="compromised"?"password_policy":"unavailable"});
+  const update=await authRequest(env,"/user",{method:"PUT",token,body:{password:input.password}});
+  if(!update.ok)return json(update.status>=500?503:400,{error:update.status>=500?"unavailable":"password_policy"});
+  let local=false,global=false;
+  try{await closeDevices(env,user.id);local=true;}catch{}
+  try{global=(await authRequest(env,"/logout?scope=global",{method:"POST",token})).ok;}catch{}
+  return clearCookie(json(200,{signedOut:true,passwordChanged:true,sessionsRevoked:local&&global}));
+ }finally{try{await revoke(env,token);}catch{}}
 }

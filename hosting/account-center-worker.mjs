@@ -1,4 +1,4 @@
-import {handleAccountSession,AccountPilotSession,isPilotConfigured} from "./account-server-session.mjs";
+import {boundedSession,AccountPilotSession,isPilotConfigured} from "./account-server-session.mjs";
 export {AccountPilotSession};
 import {sensitivePermissions} from "./portal-security.mjs";
 const origin="https://accounts.veyrost.com";
@@ -10,7 +10,7 @@ export default {async fetch(request,env){
  const reply=(status,body=null)=>new Response(request.method==="HEAD"?null:body,{status,headers:h});
  // Do not expose the existing production browser SDK or login page on the candidate origin.
  if(url.origin!==origin||env.ACCOUNT_ISOLATED_TEST!=="true"||!isPilotConfigured(env)||!/^[a-zA-Z0-9_-]{10,100}$/.test(env.ACCOUNT_TEST_TURNSTILE_SITE_KEY||""))return reply(404);
- if(url.pathname.startsWith("/api/session"))return handleAccountSession(request,env);
+ if(url.pathname.startsWith("/api/session"))return boundedSession(request,env);
  if(!["GET","HEAD"].includes(request.method)){h.set("Allow","GET, HEAD");return reply(405);}
  const path=url.pathname;
  if(path==="/"){h.set("Location",origin+"/account");return reply(302);}
@@ -24,9 +24,9 @@ export default {async fetch(request,env){
  if(account&&request.method==="GET"){
    const html=await asset.text();
    if(!html.includes('data-sitekey="ACCOUNT_TEST_SITEKEY"'))return reply(503);
-   const page=html.replace('data-oauth="false"','data-oauth="'+String(env.ACCOUNT_TEST_OAUTH==="true")+'"')
+   const page=html.replace('data-oauth="false"','data-oauth="'+String(env.ACCOUNT_TEST_OAUTH==="true"&&!!env.ACCOUNT_TEST_TURNSTILE_SECRET)+'"')
      .replace('data-totp="false"','data-totp="'+String(env.ACCOUNT_TEST_MFA==="true")+'"')
-     .replace('data-sso="false"','data-sso="'+String(env.ACCOUNT_TEST_SSO==="true")+'"').replace('data-sitekey="ACCOUNT_TEST_SITEKEY"','data-sitekey="'+env.ACCOUNT_TEST_TURNSTILE_SITE_KEY+'"').replace('data-email-ops="false"','data-email-ops="'+String(env.ACCOUNT_TEST_EMAIL_OPS==="true")+'"');
+     .replace('data-sso="false"','data-sso="'+String(env.ACCOUNT_TEST_SSO==="true")+'"').replace('data-sitekey="ACCOUNT_TEST_SITEKEY"','data-sitekey="'+env.ACCOUNT_TEST_TURNSTILE_SITE_KEY+'"').replace('data-email-ops="false"','data-email-ops="'+String(env.ACCOUNT_TEST_EMAIL_OPS==="true"&&env.ACCOUNT_TEST_BREACH_SCREEN==="true")+'"');
    h.set("Content-Security-Policy","default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
    return reply(200,page);
  }
