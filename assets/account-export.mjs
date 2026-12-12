@@ -1,5 +1,5 @@
 // Read-only, bounded export of the documented account subset. Server RLS remains authoritative.
-import {isConfirmedUser} from "./veyrost-account-flow.mjs";
+import {isConfirmedUser,createAccountReadDeadline} from "./veyrost-account-flow.mjs";
 export const EXPORT_PAGE=100;
 export const EXPORT_MAX_ROWS=2000;
 export const EXPORT_MAX_BYTES=8*1024*1024;
@@ -29,13 +29,15 @@ function project(row,columns){
  }
  return output;
 }
-export async function collectAccountExport(client,{current=()=>true,expectedOwner=null,now=()=>new Date(),pageSize=EXPORT_PAGE,maxRows=EXPORT_MAX_ROWS,maxBytes=EXPORT_MAX_BYTES}={}){
+export async function collectAccountExport(client,{current=()=>true,expectedOwner=null,now=()=>new Date(),pageSize=EXPORT_PAGE,maxRows=EXPORT_MAX_ROWS,maxBytes=EXPORT_MAX_BYTES,timeoutMs=30000}={}){
  if(!Number.isInteger(pageSize)||pageSize<1||pageSize>EXPORT_PAGE||!Number.isInteger(maxRows)||maxRows<1||maxRows>EXPORT_MAX_ROWS||!Number.isInteger(maxBytes)||maxBytes<1||maxBytes>EXPORT_MAX_BYTES)fail();
- const initial=dataOf(await client.auth.getUser()).user;
+ const budget=createAccountReadDeadline({timeoutMs,current,errorMessage:"Account export unavailable or exceeds supported limits"});
+ try{
+ const initial=dataOf(await budget.run(()=>client.auth.getUser())).user;
  if(!current()||!isConfirmedUser(initial)||typeof initial.id!=="string"||!initial.id)fail();
  const owner=initial.id;if(expectedOwner!==null&&owner!==expectedOwner)fail();
  let rows=0,bytes=0;
- const ensure=()=>{if(!current())fail()};
+ const ensure=budget.ensure;
  const encoder=new TextEncoder();
  async function collect(key,filter,validate){
   const spec=datasets[key],result=[],seen=new Set();let expected=null;
@@ -45,7 +47,7 @@ export async function collectAccountExport(client,{current=()=>true,expectedOwne
    let query=filter(client.from(spec.table||key).select([...new Set([spec.order,...spec.columns.split(",")])].join(","),{count:"exact"})).order(spec.order,{ascending:true});
    for(const field of spec.tie??[])query=query.order(field,{ascending:true});
    query=query.range(from,from+pageSize-1);
-   const response=await query,batch=dataOf(response);ensure();
+   const response=await budget.run(signal=>typeof query.abortSignal==="function"?query.abortSignal(signal):query),batch=dataOf(response);ensure();
    if(!Number.isSafeInteger(response.count)||response.count<0||response.count>maxRows)fail();
    if(expected===null)expected=response.count;else if(expected!==response.count)fail();
    if(!Array.isArray(batch)||batch.length>pageSize)fail();
@@ -71,9 +73,11 @@ export async function collectAccountExport(client,{current=()=>true,expectedOwne
   const chunk=orderIds.slice(i,i+EXPORT_PAGE),allowed=new Set(chunk);
   payload[key].push(...await collect(key,q=>q.in("order_id",chunk),r=>allowed.has(r?.order_id)));
  }
- const final=dataOf(await client.auth.getUser()).user;ensure();
+ const final=dataOf(await budget.run(()=>client.auth.getUser())).user;ensure();
  if(!isConfirmedUser(final)||final.id!==owner)fail();
  const serialized=JSON.stringify(payload,null,2);
  if(encoder.encode(serialized).length>maxBytes)fail();
+ ensure();
  return serialized;
+ }finally{budget.close();}
 }
