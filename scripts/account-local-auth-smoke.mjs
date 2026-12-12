@@ -94,6 +94,7 @@ const env={
  ACCOUNT_TEST_AUTH_ORIGIN:fixtureOrigin,
  ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_local_fixture",
  ACCOUNT_TEST_REFRESH:"true",
+ ACCOUNT_TEST_EMAIL_OPS:"true",
  ACCOUNT_SESSIONS:{
   idFromName:name=>name,
   get:name=>{
@@ -141,4 +142,36 @@ try{
  assert.equal((await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env)).status,401);
  assert.ok(upstream>=4);
  console.log("PASS actual account Worker session lifecycle against disposable Supabase Auth: identity, opaque cookie, server-only storage and logout");
+ // Recover only the unique synthetic identity created above. Read the test mail
+ // using actualFetch, which is restricted to the already validated local mail origin.
+ const startRecovery=await handleAccountSession(sessionRequest("/api/session/recover","POST","",{email:sample.email,captchaToken:"local-fixture-only"}),env);
+ assert.equal(startRecovery.status,202);
+ assert.equal(startRecovery.headers.has("set-cookie"),false);
+ const deadline=Date.now()+20000;
+ let code;
+ while(Date.now()<deadline){
+  const url=new URL("/view/latest.html",mail);
+  url.searchParams.set("query","to:"+sample.email+" subject:Isolated recovery fixture");
+  const message=await actualFetch(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(message.ok){
+   const html=await message.text();
+   code=html.match(/VEYROST_FIXTURE_RECOVERY_CODE:\s*([0-9]{8})(?![0-9])/)?.[1];
+   if(code)break;
+  }
+  await new Promise(resolve=>setTimeout(resolve,400));
+ }
+ assert.ok(code,"Isolated recovery OTP arrived");
+ const replacement="Fixture-"+randomUUID();
+ const recovered=await handleAccountSession(sessionRequest("/api/session/reset","POST","",{email:sample.email,password:replacement,otp:code,captchaToken:"local-fixture-only"}),env);
+ assert.equal(recovered.status,200,"Recovery through actual Worker and Auth succeeds");
+ assert.equal((await recovered.json()).passwordChanged,true);
+ assert.equal(recovered.headers.has("set-cookie"),false);
+ const old=await handleAccountSession(sessionRequest("/api/session/login","POST","",{...sample,captchaToken:"local-fixture-only"}),env);
+ assert.equal(old.status,401,"Old password is rejected");
+ const next=await handleAccountSession(sessionRequest("/api/session/login","POST","",{email:sample.email,password:replacement,captchaToken:"local-fixture-only"}),env);
+ assert.equal(next.status,200,"New password is accepted");
+ assert.equal((await next.json()).user.id,identity.id,"Recovery preserves identity");
+ const nextCookie=next.headers.get("set-cookie").split(";")[0];
+ assert.equal((await handleAccountSession(sessionRequest("/api/session/logout","POST",nextCookie,{}),env)).status,200);
+ console.log("PASS actual Worker recovery: isolated OTP, password replacement, old-password rejection, preserved identity and logout");
 }finally{globalThis.fetch=actualFetch;}

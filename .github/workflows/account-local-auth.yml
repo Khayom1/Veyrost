@@ -57,6 +57,12 @@ jobs:
           section, n = re.subn(r"(?m)^otp_length\s*=\s*\d+\s*$", "otp_length = 8", section)
           assert n == 1
           config = config[:match.start()] + section + config[match.end():]
+          # This template is for the disposable local SMTP catcher only.
+          template = pathlib.Path("supabase/templates/fixture-recovery.html")
+          template.parent.mkdir(parents=True, exist_ok=True)
+          template.write_text('<html><body><p>VEYROST_FIXTURE_RECOVERY_CODE: {{ .Token }}</p></body></html>')
+          assert not re.search(r"(?m)^\[auth\.email\.template\.recovery\]", config)
+          config += '\n[auth.email.template.recovery]\nsubject = "Isolated recovery fixture"\ncontent_path = "./supabase/templates/fixture-recovery.html"\n'
           p.write_text(config)
           PY
           # No hosted project is linked; do not print local service configuration.

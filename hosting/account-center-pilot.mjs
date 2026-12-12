@@ -12,6 +12,7 @@ Object.assign(copy.ru,{signup:"Создать аккаунт",recover:"Запр�
 Object.assign(copy.tg,{signup:"Сохтани ҳисоб",recover:"Дархости барқароркунии парол",confirm:"Тасдиқи почта",reset:"Ворид кардани рамзи барқароркунӣ",emailOtp:"Рамзи ҳаштрақамаи почта",accepted:"Агар суроға мувофиқ бошад, рамз ба почта меояд.",confirmed:"Почта тасдиқ шуд. Ба ҳисоб ворид шавед.",passwordChanged:"Парол иваз шуд. Аз нав ворид шавед.",passwordChangedPartial:"Парол иваз шуд. Қатъи сессияҳои дигар тасдиқ нашуд.",invalid_code:"Рамз нодуруст ё муҳлаташ гузаштааст.",password_policy:"Пароли нав: ҳадди ақал 12 аломат ва ҳадди аксар 72 байти UTF-8.",recovery_mfa_retry:"Рамзи нави барқароркунӣ дархост кунед ва рамзи тасдиқкунандаро низ ворид намоед."});
 let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
 const emailEnabled=document.body.dataset.emailOps==="true";
+const accountEndpoints=Object.freeze({login:"/api/session/login",signup:"/api/session/signup",recover:"/api/session/recover",confirm:"/api/session/confirm",reset:"/api/session/reset"});
 Object.assign(copy.en,{sessionExpired:"Your test session expired. Sign in again."});
 Object.assign(copy.ru,{sessionExpired:"Тестовая сессия истекла. Войдите снова."});
 Object.assign(copy.tg,{sessionExpired:"Муҳлати сессияи озмоишӣ гузашт. Аз нав ворид шавед."});
@@ -81,7 +82,7 @@ $("login").addEventListener("submit",async e=>{
  const form=e.currentTarget,selected=mode,email=form.elements.email.value,password=form.elements.password.value,mfaCode=form.elements.mfaCode.value,otp=form.elements.otp.value;
  form.elements.password.value="";form.elements.mfaCode.value="";form.elements.otp.value="";
  try{
-  const r=await call("/api/session/"+selected,{email,password,captchaToken:captcha,mfaCode,otp});
+  const r=await call(accountEndpoints[selected],{email,password,captchaToken:captcha,mfaCode,otp});
   if(selected==="login"&&r.status===200&&r.data.authenticated)showUser(r.data);
   else if(r.status===202&&r.data.accepted){setMode(selected==="signup"?"confirm":"reset");status("accepted");}
   else if(r.status===200&&r.data.confirmed){setMode("login");status("confirmed");}
