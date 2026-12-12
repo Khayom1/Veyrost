@@ -45,7 +45,7 @@ function fixture() {
     "    environment:",
     "      name: production",
     "    steps:",
-    "      - uses: supabase/setup-cli@v3.2.0",
+    "      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0",
     "        with:",
     "          version: 3.5.0",
     "      - env:",

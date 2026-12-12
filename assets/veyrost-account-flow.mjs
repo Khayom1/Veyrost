@@ -36,20 +36,33 @@ export function safeNextPath(value, origin = "https://veyrost.com") {
   const fallback = accountHomePath(origin);
   if (typeof value !== "string") return fallback;
   const candidate = value.trim();
+  if(candidate.length>2048)return fallback;
   if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\") || /[\u0000-\u001f\u007f]/u.test(candidate)) return fallback;
   try {
     const base = new URL(origin);
     const target = new URL(candidate, base);
     const decoded = decodeURIComponent(target.pathname);
+    if (/[\u0000-\u001f\u007f]/u.test(decoded)||/%[0-9a-f]{2}/i.test(decoded)) return fallback;
     if (target.origin !== base.origin || decoded.startsWith("//") || decoded.includes("\\") || /^\/account(?:\.html)?\/?$/i.test(decoded)) return fallback;
     let path = target.pathname;
     if (fallback === "/") {
       if (path === "/index" + ".html") path = "/";
       else if (/^\/(?:3d|add-cars)\/index\.html$/i.test(path)) path = path.slice(0, -10);
       else if (/^\/(?:project-[a-z0-9-]+)\.html$/i.test(path)) path = path.replace(/^\/project-/, "/projects/").slice(0,-5);
-      else if (/^\/(?:orders|dashboard|moderator|developer-tools|studio|services(?:-ru|-tg)?|projects|contact|privacy|terms|company|research(?:-ru|-tg)?|person(?:-ru|-tg)?|portfolio|press|reports|engineering-status|spatial|aura-lab|matter-lab|request-help(?:-ru|-tg)?|add-cars\/demo|posts\/[a-z0-9-]+)\.html$/i.test(path)) path = path.slice(0,-5);
+      else if (/^\/(?:orders|dashboard|moderator|developer-tools|studio|services(?:-ru|-tg)?|help(?:-ru|-tg)?|brief(?:-ru|-tg)?|status(?:-ru|-tg)?|projects|contact|privacy|terms|company|research(?:-ru|-tg)?|person(?:-ru|-tg)?|portfolio|press|reports|engineering-status|spatial|aura-lab|matter-lab|request-help(?:-ru|-tg)?|add-cars\/demo|posts\/[a-z0-9-]+)\.html$/i.test(path)) path = path.slice(0,-5);
     }
-    return path + target.search + target.hash;
+    // Never carry authentication tokens or arbitrary callback parameters into a destination.
+    const permitted=new URLSearchParams();
+    if(/^\/brief(?:-ru|-tg)?(?:\.html)?$/i.test(path)){
+      const values=target.searchParams.getAll("service");
+      if(values.length===1&&["website","web_app","mobile_app","telegram_bot","automation_ai","design","audit","other"].includes(values[0]))permitted.set("service",values[0]);
+    }
+    // Preserve existing ordinary local route parameters, but remove sensitive authentication fields.
+    else for(const [key,value] of target.searchParams){if(!/^(?:access_token|refresh_token|provider_token|provider_refresh_token|token|token_hash|code|otp|password|secret|session|error_description|next|redirect_to)$/i.test(key))permitted.append(key,value);}
+    const hash=target.hash;
+    const safeHash=/^#[a-zA-Z][a-zA-Z0-9_-]{0,100}$/.test(hash)?hash:"";
+    const query=permitted.toString();
+    return path+(query?"?"+query:"")+safeHash;
   } catch {
     return fallback;
   }
@@ -63,6 +76,7 @@ export function getPendingDestination(rawValue, now = Date.now(), origin = "http
   try {
     const saved = JSON.parse(rawValue || "null");
     if (!saved || typeof saved.path !== "string" || !Number.isFinite(saved.createdAt)) return null;
+    if(!Number.isFinite(now))return null;
     const age = now - saved.createdAt;
     if (age < 0 || age > AUTH_PENDING_TTL_MS) return null;
     return safeNextPath(saved.path, origin);
@@ -72,7 +86,8 @@ export function getPendingDestination(rawValue, now = Date.now(), origin = "http
 }
 
 export function isConfirmedUser(user) {
-  return Boolean(user && (user.email_confirmed_at || user.confirmed_at));
+  if(!user||typeof user!=="object"||Array.isArray(user)||user.is_anonymous===true)return false;
+  return [user.email_confirmed_at,user.confirmed_at].some(value=>typeof value==="string"&&value.trim().length>0);
 }
 
 export function authErrorKey(error) {
@@ -118,4 +133,75 @@ export function buildEmailCodeVerification(purpose, address, value) {
   if (!isValidEmail(email) || !/^[0-9]{8}$/u.test(token)) return null;
   if (purpose !== "signup" && purpose !== "recovery") return null;
   return { email, token, type: purpose };
+}
+
+// Treat absent, invalid or inconsistent assurance levels as unavailable, never verified.
+export function classifyAssurance(data){
+ const current=data?.currentLevel,next=data?.nextLevel;
+ if(!["aal1","aal2"].includes(current)||!["aal1","aal2"].includes(next))return "unavailable";
+ if(current==="aal2"&&next==="aal1")return "unavailable";
+ return next==="aal2"&&current!=="aal2"?"challenge":"verified";
+}
+
+// One monotonic deadline for a complete read-only account operation.
+export function createAccountReadDeadline({timeoutMs=30000,current=()=>true,errorMessage="Account request unavailable"}={}){
+ const fail=()=>{throw Error(errorMessage);};
+ if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000||typeof current!=="function")fail();
+ const controller=new AbortController(),expires=performance.now()+timeoutMs;
+ const ensure=()=>{if(controller.signal.aborted||performance.now()>=expires||!current())fail();};
+ async function run(work){
+  ensure();
+  let timer,onAbort;
+  try{
+   const deadline=new Promise((_,reject)=>{
+    onAbort=()=>reject(Error(errorMessage));
+    controller.signal.addEventListener("abort",onAbort,{once:true});
+    if(controller.signal.aborted)onAbort();
+    timer=setTimeout(()=>controller.abort(),Math.max(0,Math.ceil(expires-performance.now())));
+   });
+   const result=await Promise.race([Promise.resolve().then(()=>{ensure();return work(controller.signal);}),deadline]);
+   ensure();
+   return result;
+  }finally{clearTimeout(timer);if(onAbort)controller.signal.removeEventListener("abort",onAbort);}
+ }
+ return Object.freeze({run,ensure,close:()=>controller.abort()});
+}
+
+// Read-only Security Checkup result; never infer device/session count from local state.
+export async function accountSecuritySnapshot(client,expectedOwner,{timeoutMs=12000,current=()=>true}={}){
+ const budget=createAccountReadDeadline({timeoutMs,current,errorMessage:"Security status unavailable"});
+ try{
+  const initial=await budget.run(()=>client.auth.getUser());
+  const user=initial?.data?.user;
+  if(initial?.error||!isConfirmedUser(user)||typeof user.id!=="string"||user.id!==expectedOwner)throw Error("Security status unavailable");
+  const result=await budget.run(()=>client.auth.mfa.getAuthenticatorAssuranceLevel());
+  const assurance=classifyAssurance(result?.data);
+  if(result?.error||assurance==="unavailable")throw Error("Security status unavailable");
+  const final=await budget.run(()=>client.auth.getUser());
+  if(final?.error||!isConfirmedUser(final?.data?.user)||final.data.user.id!==expectedOwner)throw Error("Security status unavailable");
+  return {emailVerified:true,mfaEnabled:result.data.nextLevel==="aal2",mfaVerified:result.data.currentLevel==="aal2",sessionVerified:true};
+ }finally{budget.close();}
+}
+
+/** Revalidate the same visible account before dispatching a sensitive browser action.
+ * Provider authorization remains authoritative; this is a stale-UI defense.
+ */
+export async function verifyAccountSession(client,{expectedOwner,current,checkAssurance,timeoutMs=12000}){
+ const active=()=>typeof expectedOwner==="string"&&expectedOwner.length>0&&typeof current==="function"&&current();
+ if(!active()||typeof checkAssurance!=="function")return null;
+ const budget=createAccountReadDeadline({timeoutMs,current:active,errorMessage:"Account verification unavailable"});
+ const stillActive=()=>{try{budget.ensure();return true;}catch{return false;}};
+ const matches=result=>!result?.error&&isConfirmedUser(result?.data?.user)&&result.data.user.id===expectedOwner;
+ try{
+  const before=await budget.run(()=>client.auth.getUser());
+  if(!matches(before))return null;
+  if(!await budget.run(()=>checkAssurance(stillActive)))return null;
+  const after=await budget.run(()=>client.auth.getUser());
+  return stillActive()&&matches(after)?after.data.user:null;
+ }catch{return null;}
+ finally{budget.close();}
+}
+
+export async function verifyAccountAction(client,options){
+ return Boolean(await verifyAccountSession(client,options));
 }

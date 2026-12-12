@@ -102,3 +102,5 @@ test("all 12 published article pages expose correct reciprocal locale routes and
     }
   }
 });
+
+test("explicit article language is stable despite an unrelated saved preference",()=>{for(const [lang,saved] of [["tg","ru"],["ru","en"],["en","tj"]]){const fake=fakeDocument(lang),writes=[];const windowRef={location:{pathname:ARTICLE_LANGUAGE_GROUPS[0][lang==="tg"?"tj":lang],replace(){throw Error("must not redirect")}}};const control=bindArticleLanguage({documentRef:fake.documentRef,storage:{getItem:()=>saved,setItem:(_k,v)=>writes.push(v)},windowRef});assert.equal(control.locale,lang==="tg"?"tj":lang);assert.equal(control.redirected,false);assert.deepEqual(writes,[]);assert.equal(fake.links.filter(l=>l.getAttribute("aria-current")==="page").length,1);}});

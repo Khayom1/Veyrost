@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../studio/ide-worker.mjs';
+const js=await(await worker.fetch(new Request('https://studio.veyrost.com/studio.js'),{})).text();
+const engine=js.slice(js.indexOf('function nativeHead('),js.indexOf('function nativeCheck('));
+const review=js.slice(js.indexOf('function nativeMergeReadiness('),js.indexOf('function nativeDiffText('));
+const {nativeMergeReadiness,nativeFilterRows}=new Function(engine+review+';return {nativeMergeReadiness,nativeFilterRows}')();
+const repo={commits:[{id:1,parent:null},{id:2,parent:1},{id:3,parent:1}],branches:[{name:'main',head:1},{name:'feature',head:2}]};
+const pull={state:'open',source:'feature',target:'main',sourceHead:2,targetHead:1};
+test('merge readiness detects pinned heads and divergence without changing the repository',()=>{assert.equal(nativeMergeReadiness(repo,pull),'nativeMergeReady');const changed=structuredClone(repo);changed.branches[0].head=3;assert.equal(nativeMergeReadiness(changed,pull),'nativeMergeStale');assert.equal(nativeMergeReadiness(changed,{...pull,targetHead:3}),'nativeMergeDiverged');assert.equal(nativeMergeReadiness(repo,{...pull,state:'closed'}),'nativeClosed');assert.equal(repo.branches[0].head,1)});
+test('issue filters are case insensitive and preserve source data',()=>{const rows=[{id:1,state:'open',title:'Fix README'},{id:2,state:'closed',title:'Fix CSS'}];assert.deepEqual(nativeFilterRows(rows,'open','readme'),[rows[0]]);assert.deepEqual(nativeFilterRows(rows,'all','2'),[rows[1]]);assert.equal(nativeFilterRows(rows,'closed','README').length,0);assert.equal(rows.length,2)});

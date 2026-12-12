@@ -5,7 +5,8 @@ const api = "https://ausqyjwouxfkbnzbyogf.supabase.co";
 const socket = "wss://ausqyjwouxfkbnzbyogf.supabase.co";
 const captcha = "https://challenges.cloudflare.com";
 const cdn = "https://cdn.jsdelivr.net";
-export async function documentPolicy(html) {
+export async function documentPolicy(html,path="") {
+  const range=/^\/account(?:\.html)?\/?$/i.test(path)?" https://api.pwnedpasswords.com":"";
   const hashes = new Set();
   // The input is a deployment-owned static HTML asset, never customer-generated markup.
   for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
@@ -19,7 +20,7 @@ export async function documentPolicy(html) {
     "default-src 'none'",
     "script-src 'self' " + cdn + " " + captcha + " " + [...hashes].join(" "),
     "script-src-attr 'none'",
-    "connect-src 'self' " + api + " " + socket + " " + captcha + " " + cdn,
+    "connect-src 'self' " + api + " " + socket + " " + captcha + " " + cdn + range,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + captcha,
@@ -48,3 +49,15 @@ export const localBriefPolicy = [
   "worker-src 'none'",
   "frame-src 'none'"
 ].join("; ");
+
+// Help is a public static guide. Local search and template copy need no API or form submission.
+export const localHelpDocument = /^\/help(?:-ru|-tg)?(?:\.html)?\/?$/i;
+export const localHelpPolicy = localBriefPolicy;
+
+// The status page makes only opt-in same-origin HEAD requests; no third-party APIs.
+export const localStatusDocument = /^\/status(?:-ru|-tg)?(?:\.html)?\/?$/i;
+export const localStatusPolicy = localBriefPolicy.replace("connect-src 'none'","connect-src 'self'");
+
+// Privacy controls are local browser preferences; no provider requests or form submissions.
+export const localPrivacyDocument = /^\/privacy(?:\.html)?\/?$/i;
+export const localPrivacyPolicy = localBriefPolicy;

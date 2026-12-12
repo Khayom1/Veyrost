@@ -4,6 +4,8 @@ blog.log
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
 *.secret
 *.token
 

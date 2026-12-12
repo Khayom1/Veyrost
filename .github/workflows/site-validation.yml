@@ -23,12 +23,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
 
@@ -69,6 +69,15 @@ jobs:
       - name: Verify Supabase release contract
         run: node scripts/supabase-release-check.mjs
 
+      - name: Install pinned Deno for isolated Edge Function tests
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.8
+          cache: false
+
+      - name: Run actual Edge Function unit and integration tests without network access
+        run: deno test --no-config --no-remote --deny-net --deny-env --deny-run --deny-write supabase/functions/
+
       - name: Audit tracked source for high-confidence credentials
         run: node scripts/credential-audit.mjs
 
@@ -82,6 +91,34 @@ jobs:
           node scripts/isolated-release-smoke.mjs "$dir/site"
           printf 'dir=%s\n' "$dir" >> "$GITHUB_OUTPUT"
 
+      - name: Verify artifact identity and rehearse isolated static restore
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: node scripts/portal-artifact-integrity.mjs "$RELEASE_DIR/site" "$RELEASE_DIR/release.json"
+
+      - name: Verify exact inactive Cloudflare upload package without provider credentials
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$(mktemp -d "$RUNNER_TEMP/veyrost-upload.XXXXXXXX")"
+          trap 'rm -rf "$dir"' EXIT
+          cp -R "$RELEASE_DIR/site" "$dir/site"
+          for module in portal-worker.mjs portal-assets.mjs portal-routes.mjs portal-security.mjs; do
+            GIT_NO_REPLACE_OBJECTS=1 git show "$GITHUB_SHA:hosting/$module" > "$dir/$module"
+          done
+          node scripts/cloudflare-upload-verify.mjs config > "$dir/wrangler.json"
+          printf '%s\n' "$GITHUB_SHA" > "$dir/source.sha"
+          node scripts/cloudflare-upload-verify.mjs verify "$dir" "$GITHUB_SHA"
+
+      - name: Build and verify isolated Studio Worker artifact
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" == "$(git rev-parse HEAD)" ]]
+          dir="$(mktemp -d "$RUNNER_TEMP/veyrost-studio-release.XXXXXXXX")"
+          node scripts/studio-release.mjs "$dir/studio" "$GITHUB_SHA"
+
       - name: Validate sitemap XML
         run: python -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
 
@@ -94,12 +131,16 @@ jobs:
 
       - name: Install Chromium for responsive browser testing
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1 axe-core@4.14.1
           npx playwright install --with-deps chromium
 
       - name: Verify Studio project import across desktop and mobile
         if: hashFiles('scripts/studio-import-smoke.mjs') != ''
         run: node scripts/studio-import-smoke.mjs
+
+      - name: Verify MCP owner consent and review across desktop and mobile
+        if: hashFiles('scripts/studio-mcp-owner-smoke.mjs') != ''
+        run: node scripts/studio-mcp-owner-smoke.mjs
 
       - name: Verify account interactions with SDK failure and mocked signup
         run: node scripts/account-interaction-smoke.mjs
@@ -109,16 +150,23 @@ jobs:
           RELEASE_DIR: ${{ steps.portal.outputs.dir }}
         run: node scripts/customer-interaction-smoke.mjs "$RELEASE_DIR/site"
 
+      - name: Verify design system theme and component contracts
+        run: node scripts/portal-design-system-smoke.mjs
+
       - name: Audit every public page across mobile, tablet and desktop viewports
         run: node scripts/responsive-smoke.mjs
+
+      - name: Enforce automated public accessibility findings (not WCAG certification)
+        env:
+          RELEASE_DIR: ${{ steps.portal.outputs.dir }}
+        run: node scripts/portal-accessibility-audit.mjs "$RELEASE_DIR/site" --strict
 
       - name: Calculate source-evidence progress
         run: node scripts/project-status.mjs
 
 
-      - name: Package main release evidence without deployment credentials
+      - name: Package verified release evidence without deployment credentials
         id: evidence
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           RELEASE_DIR: ${{ steps.portal.outputs.dir }}
         run: |

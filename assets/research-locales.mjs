@@ -4,10 +4,9 @@ const root=document.documentElement;
 const routeLocale=normalize(root.lang);
 let preference="";
 try{preference=localStorage.getItem("veyrost-language")||"";}catch{}
-const selected=preference?normalize(preference):routeLocale;
-document.documentElement.lang=selected==="tj"?"tg":selected;
-if(!preference){try{localStorage.setItem("veyrost-language",selected);}catch{}}
-if(preference&&selected!==routeLocale){location.replace(ROUTES[selected]);}
+// The explicit language route is authoritative, even when a different preference exists.
+document.documentElement.lang=routeLocale==="tj"?"tg":routeLocale;
+if(!preference){try{localStorage.setItem("veyrost-language",routeLocale);}catch{}}
 document.addEventListener("click",event=>{
  const link=event.target?.closest?.(".research-language-switch a[hreflang]");
  if(!link)return;

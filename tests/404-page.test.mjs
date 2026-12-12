@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { bindNotFoundPage, normalizeNotFoundLocale } from "../assets/veyrost-404.mjs";
+import {storagePaths} from "../hosting/portal-routes.mjs";
+import {allowedPortalAsset} from "../hosting/portal-assets.mjs";
 
 function fakeElement(dataset = {}) {
   const attributes = new Map();
@@ -35,9 +37,9 @@ function fakeDocument() {
     ariaTj: "Саҳифаи асосии VEYROST"
   })];
   const hrefs = [fakeElement({
-    hrefEn: "/research.html",
-    hrefRu: "/research-ru.html",
-    hrefTj: "/research-tg.html"
+    hrefEn: "/research",
+    hrefRu: "/research-ru",
+    hrefTj: "/research-tg"
   })];
   const buttons = ["en", "ru", "tj"].map(lang => fakeElement({ lang }));
   const group = fakeElement();
@@ -89,7 +91,7 @@ test("saved locale initializes localized copy, document language, route and acce
   assert.equal(fake.documentRef.title, "Саҳифа ёфт нашуд · VEYROST");
   assert.equal(fake.text[0].textContent, "ХАТО / 404");
   assert.equal(fake.aria[0].getAttribute("aria-label"), "Саҳифаи асосии VEYROST");
-  assert.equal(fake.hrefs[0].getAttribute("href"), "/research-tg.html");
+  assert.equal(fake.hrefs[0].getAttribute("href"), "/research-tg");
   assert.equal(fake.group.getAttribute("aria-label"), "Забони интерфейс");
   assert.equal(fake.description.content, "Саҳифаи VEYROST ёфт нашуд.");
   assert.equal(fake.buttons[2].getAttribute("aria-pressed"), "true");
@@ -111,7 +113,7 @@ test("language buttons update copy, localized route mapping and saved preference
   assert.equal(fake.documentRef.documentElement.lang, "ru");
   assert.equal(fake.documentRef.title, "Страница не найдена · VEYROST");
   assert.equal(fake.text[0].textContent, "ОШИБКА / 404");
-  assert.equal(fake.hrefs[0].getAttribute("href"), "/research-ru.html");
+  assert.equal(fake.hrefs[0].getAttribute("href"), "/research-ru");
   assert.equal(fake.buttons[1].getAttribute("aria-pressed"), "true");
   assert.equal(fake.buttons[0].classList.contains("active"), false);
   assert.equal(values.get("veyrost-language"), "ru");
@@ -159,10 +161,25 @@ test("404 page is localized, root-safe, noindex and excluded from the sitemap", 
   assert.match(html, /data-en="THIS ROUTE DOESN'T EXIST\."/);
   assert.match(html, /data-ru="ЭТОЙ СТРАНИЦЫ НЕТ\."/);
   assert.match(html, /data-tj="ИН САҲИФА ВУҶУД НАДОРАД\."/);
-  assert.match(html, /data-href-ru="\/research-ru\.html"/);
-  assert.match(html, /data-href-tj="\/request-help-tg\.html"/);
-  for (const path of ["/", "/projects.html", "/contact.html", "/request-help.html", "/help"]) {
+  assert.match(html, /data-href-ru="\/research-ru"/);
+  assert.match(html, /data-href-tj="\/request-help-tg"/);
+  for (const path of ["/", "/projects", "/contact", "/request-help", "/help"]) {
     assert.ok(html.includes('href="' + path + '"'), "missing destination " + path);
   }
   assert.doesNotMatch(sitemap, /404\.html|__veyrost_404_probe__/);
+});
+
+test("every not-found document destination remains valid from a nested missing route",async()=>{
+ const html=await readFile(new URL("../404.html",import.meta.url),"utf8");
+ const base=new URL("https://veyrost.com/unknown/deep/path");
+ const references=[...html.matchAll(/\b(?:href|src|data-href-(?:en|ru|tj))="([^"]+)"/g)];
+ assert.ok(references.length>20);
+ for(const [,value] of references){
+  if(value.startsWith("#"))continue;
+  assert.match(value,/^\/(?!\/)/,"root-relative reference");
+  const target=new URL(value,base);
+  assert.equal(target.origin,base.origin);
+  assert.doesNotMatch(target.pathname,/\.html$/i);
+  assert.ok(storagePaths.has(target.pathname)||allowedPortalAsset(target.pathname),target.pathname);
+ }
 });

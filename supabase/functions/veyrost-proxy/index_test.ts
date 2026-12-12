@@ -180,3 +180,121 @@ Deno.test("proxy serves the official origin and rejects retired origins even in 
     }
   }
 });
+
+Deno.test("CORS emits a response grant only for an explicitly permitted canonical browser origin",async()=>{
+ const h=createProxyHandler({env:env({VEYROST_ALLOWED_ORIGINS:"https://veyrost.com, http://127.0.0.1:19998, https://example.invalid/path"}),fetchImpl:async()=>{throw Error("unexpected external call");}});
+ for(const origin of ["https://veyrost.com","http://127.0.0.1:19998"]){
+  const r=await h(new Request("https://edge.test",{method:"OPTIONS",headers:{origin}}));
+  assertEquals(r.status,200);assertEquals(r.headers.get("access-control-allow-origin"),origin);
+ }
+ for(const origin of ["null","https://example.invalid/path","https://unlisted.invalid",""]){
+  const r=await h(new Request("https://edge.test",{method:"OPTIONS",headers:{origin}}));
+  assertEquals(r.status,403);assertEquals(r.headers.has("access-control-allow-origin"),false);
+ }
+ const nonbrowser=await h(new Request("https://edge.test",{method:"OPTIONS"}));
+ assertEquals(nonbrowser.status,200);assertEquals(nonbrowser.headers.has("access-control-allow-origin"),false);
+});
+
+Deno.test("proxy requires a current non-anonymous authenticated claim shape",async()=>{
+ const h=createProxyHandler({env:env(),now:()=>1000000,fetchImpl:async()=>{throw Error("unexpected external call");}});
+ for(const claims of [{role:"authenticated",sub:"fixture"},{role:"authenticated",sub:"fixture",exp:"2000"},{role:"authenticated",sub:"fixture",exp:1000},{role:"authenticated",sub:"fixture",exp:2000,is_anonymous:true}]){
+  const synthetic="h."+btoa(JSON.stringify(claims)).replace(/=/g,"")+".s";
+  assertEquals((await h(req({action:"health"},synthetic))).status,401);
+ }
+ assertEquals((await h(req({action:"health"},token("authenticated","fixture",2000)))).status,200);
+});
+Deno.test("proxy handles malformed request headers with a stable no-store response",async()=>{
+ const h=createProxyHandler({env:env(),fetchImpl:async()=>{throw Error("unexpected external call");}});
+ const r=await h(req({target:"https://api.github.com/repos/example/example",method:"GET",headers:{accept:"invalid\nheader"}}));
+ assertEquals(r.status,400);assertEquals(await r.json(),{error:"invalid_headers"});assertEquals(r.headers.get("x-content-type-options"),"nosniff");
+});
+
+Deno.test("proxy bounds a stalled provider handshake independently of transport cancellation",async()=>{
+ const h=createProxyHandler({env:env(),upstreamTimeoutMs:20,fetchImpl:()=>new Promise<Response>(()=>{})});
+ const r=await h(req({target:"https://api.github.com/repos/example/example"}));
+ assertEquals(r.status,504);assertEquals(await r.json(),{error:"upstream_timeout"});
+});
+Deno.test("proxy terminates oversized streams and does not await provider cleanup",async()=>{
+ let cancelled=false;
+ const h=createProxyHandler({env:env(),maxResponseBytes:8,fetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({
+  start(c){c.enqueue(new Uint8Array(9));},
+  cancel(){cancelled=true;return new Promise<void>(()=>{});}
+ }))});
+ const r=await h(req({target:"https://api.github.com/repos/example/example"}));
+ let rejected=false;try{await r.arrayBuffer();}catch{rejected=true;}
+ assertEquals(rejected,true);assertEquals(cancelled,true);
+});
+Deno.test("proxy suppresses provider error bodies and preserves successful streaming",async()=>{
+ for(const status of [302,400,429,503]){
+  const h=createProxyHandler({env:env(),fetchImpl:async()=>new Response("synthetic provider detail",{status})});
+  const r=await h(req({target:"https://api.github.com/repos/example/example"}));
+  assertEquals(r.status,status===400||status===429?status:502);
+  assertEquals(await r.json(),{error:status===429?"upstream_rate_limited":"upstream_request_failed"});
+ }
+ const h=createProxyHandler({env:env(),maxResponseBytes:8,fetchImpl:async()=>new Response("12345678")});
+ const r=await h(req({target:"https://api.github.com/repos/example/example"}));
+ assertEquals(await r.text(),"12345678");
+});
+Deno.test("proxy aborts pending upstream reads on incoming request cancellation",async()=>{
+ let cancelled=false;
+ const abort=new AbortController();
+ const h=createProxyHandler({env:env(),fetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({cancel(){cancelled=true;}}))});
+ const r=await h(new Request("https://edge.test",{method:"POST",headers:{authorization:"Bearer "+token(),apikey:"public-key"},signal:abort.signal,body:JSON.stringify({target:"https://api.github.com/repos/example/example"})}));
+ const pending=r.body!.getReader().read().then(()=>false,()=>true);abort.abort();
+ assertEquals(await pending,true);assertEquals(cancelled,true);
+});
+
+Deno.test("proxy isolates upstream document media from executable browser contexts",async()=>{
+ for(const type of ["text/html","image/svg+xml","application/javascript","application/xhtml+xml"]){
+  const h=createProxyHandler({env:env(),fetchImpl:async()=>new Response("synthetic data",{headers:{"content-type":type,"set-cookie":"fixture=1","content-security-policy":"default-src *"}})});
+  const result=await h(req({target:"https://s.jina.ai/example"}));
+  assertEquals(result.status,200);
+  assertEquals(result.headers.get("content-type"),"application/octet-stream");
+  assertEquals(result.headers.get("content-disposition"),"attachment");
+  assertEquals(result.headers.get("content-security-policy"),"default-src 'none'; sandbox; frame-ancestors 'none'");
+  assertEquals(result.headers.has("set-cookie"),false);
+  assertEquals(await result.text(),"synthetic data");
+ }
+});
+Deno.test("proxy rechecks session expiry after body admission and before provider dispatch",async()=>{
+ let clock=1000,calls=0;
+ const handler=createProxyHandler({env:env(),now:()=>clock,fetchImpl:async()=>{calls++;return Response.json({});}});
+ const payload=new TextEncoder().encode(JSON.stringify({target:"https://s.jina.ai/example"}));
+ const body=new ReadableStream<Uint8Array>({pull(controller){clock=3000;controller.enqueue(payload);controller.close();}},{highWaterMark:0});
+ const request=new Request("https://edge.test",{method:"POST",headers:{apikey:"public-key",authorization:"Bearer "+token("authenticated","fixture",3)},body});
+ const result=await handler(request);
+ assertEquals(result.status,401);assertEquals(calls,0);
+});
+Deno.test("proxy terminates a response when the session expires during streaming",async()=>{
+ let clock=1000,cancelled=false;
+ const handler=createProxyHandler({env:env(),now:()=>clock,fetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({pull(controller){clock=3000;controller.enqueue(new Uint8Array([65]));},cancel(){cancelled=true;}},{highWaterMark:0}),{headers:{"content-type":"text/plain"}})});
+ const result=await handler(req({target:"https://s.jina.ai/example"},token("authenticated","fixture",3)));
+ assertEquals(result.status,200);
+ let rejected=false;try{await result.text();}catch{rejected=true;}
+ assertEquals(rejected,true);assertEquals(cancelled,true);
+});
+
+Deno.test("proxy concurrent admission remains occupied until streamed responses finish or cancel",async()=>{
+ let calls=0,cancelled=0;
+ const handler=createProxyHandler({env:env(),upstreamTimeoutMs:5000,fetchImpl:async()=>{
+  calls++;
+  return new Response(new ReadableStream<Uint8Array>({cancel(){cancelled++;}}),{headers:{"content-type":"text/plain"}});
+ }});
+ const payload={target:"https://s.jina.ai/example"};
+ const open:Response[]=[];
+ try{
+  for(let i=0;i<4;i++){const r=await handler(req(payload));assertEquals(r.status,200);open.push(r);}
+  const denied=await handler(req(payload));assertEquals(denied.status,429);assertEquals(await denied.json(),{error:"concurrent_request_limit"});assertEquals(calls,4);
+  const other=await handler(req(payload,token("authenticated","other-user")));assertEquals(other.status,200);open.push(other);
+  await open[0].body!.cancel();
+  const next=await handler(req(payload));assertEquals(next.status,200);open.push(next);assertEquals(calls,6);
+ }finally{for(const response of open)await response.body?.cancel().catch(()=>{});}
+ assertEquals(cancelled,6);
+});
+Deno.test("proxy releases admission on provider failures and malformed requests",async()=>{
+ let calls=0;
+ const handler=createProxyHandler({env:env(),fetchImpl:async()=>{calls++;return new Response(null,{status:503});}});
+ for(let i=0;i<8;i++)assertEquals((await handler(req({target:"https://s.jina.ai/example"}))).status,502);
+ for(let i=0;i<8;i++)assertEquals((await handler(req({target:"invalid"}))).status,400);
+ assertEquals(calls,8);
+});
