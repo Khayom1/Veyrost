@@ -3,26 +3,52 @@ const rangeOrigin = "https://api.pwnedpasswords.com/range/";
 const maxBytes = 512 * 1024;
 const unavailable = "passwordCheckUnavailable";
 
-async function boundedRange(response, signal) {
-  if (response?.status !== 200 || !/^text\/plain(?:\s*;|$)/i.test(response.headers.get("content-type") || "") || !response.body) return null;
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let bytes = 0, result = "", finished = false;
-  try {
-    while (!signal.aborted) {
-      const {value, done} = await reader.read();
-      if (done) {
-        finished = true;
-        return result + decoder.decode();
-      }
-      bytes += value.byteLength;
-      if (bytes > maxBytes) return null;
-      result += decoder.decode(value, {stream:true});
-    }
+function discard(body) {
+  try { void body?.cancel().catch(() => {}); } catch { /* best effort */ }
+}
+
+async function boundedRange(response, signal, expires) {
+  const expired=()=>signal.aborted||performance.now()>=expires;
+  if (expired() || response?.status !== 200 || !/^text\/plain(?:\s*;|$)/i.test(response.headers.get("content-type") || "") || !response.body) {
+    discard(response?.body);
     return null;
-  } finally {
-    if (!finished) void reader.cancel().catch(() => {});
-    reader.releaseLock();
+  }
+  let reader, onAbort, finished=false, stopped=false;
+  try {
+    reader=response.body.getReader();
+    const active=reader;
+    const interrupted=new Promise(resolve=>{
+      onAbort=()=>resolve(null);
+      signal.addEventListener("abort",onAbort,{once:true});
+      if(signal.aborted)onAbort();
+    });
+    const consume=async()=>{
+      const decoder=new TextDecoder("utf-8",{fatal:true});
+      let bytes=0,result="",chunks=0;
+      while(!stopped&&!expired()){
+        if(++chunks%256===0){
+          await new Promise(resolve=>setTimeout(resolve,0));
+          if(stopped||expired())return null;
+        }
+        const {value,done}=await active.read();
+        if(stopped||expired())return null;
+        if(done){finished=true;return result+decoder.decode();}
+        if(!(value instanceof Uint8Array))return null;
+        bytes+=value.byteLength;
+        if(bytes>maxBytes)return null;
+        result+=decoder.decode(value,{stream:true});
+      }
+      return null;
+    };
+    return await Promise.race([consume(),interrupted]);
+  } catch { return null; }
+  finally {
+    stopped=true;
+    if(onAbort)signal.removeEventListener("abort",onAbort);
+    if(reader){
+      if(!finished){try{void reader.cancel().catch(()=>{});}catch{/* best effort */}}
+      try{reader.releaseLock();}catch{/* already released */}
+    }else discard(response.body);
   }
 }
 
@@ -56,7 +82,7 @@ export async function screenNewPassword(password, { request = globalThis.fetch, 
         method:"GET", headers:{"Add-Padding":"true"}, cache:"no-store", credentials:"omit",
         redirect:"error", referrerPolicy:"no-referrer", signal:deadline.signal
       });
-      const body=await boundedRange(response, deadline.signal);
+      const body=await boundedRange(response, deadline.signal, expires);
       return deadline.signal.aborted || performance.now()>=expires ? unavailable : interpretRange(body, hash.slice(5));
     };
     const stopped = new Promise(resolve => {
