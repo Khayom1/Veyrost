@@ -82,7 +82,7 @@ function ready(){
  $("signed").setAttribute("aria-busy",String(busy));
 }
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
-function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,size:"flexible",callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
+function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,size:$("login").clientWidth<300?"compact":"flexible",callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
 function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}$("codes").hidden=true;$("credentials").hidden=!emailEnabled;$("permissions").hidden=flags.sso!=="true";
  step=false;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
@@ -224,7 +224,7 @@ $("credentials").ontoggle=()=>{
  const form=$("change-password");
  if(!$("credentials").open){form.reset();clearChangeCaptcha();return;}
  if(!window.turnstile?.render){status("unavailable");return;}
- changeWidget=window.turnstile.render("#change-captcha",{sitekey:$("captcha").dataset.sitekey,size:"flexible",
+ changeWidget=window.turnstile.render("#change-captcha",{sitekey:$("captcha").dataset.sitekey,size:$("change-password").clientWidth<300?"compact":"flexible",
   callback:value=>{changeCaptcha=value;ready();},
   "expired-callback":()=>{changeCaptcha="";ready();},
   "error-callback":()=>{changeCaptcha="";ready();status("captcha");}});

@@ -119,6 +119,8 @@ jobs:
 
       - name: Verify isolated account server interactions with synthetic identities
         run: node scripts/account-pilot-browser-smoke.mjs
+      - name: Verify corporate accessibility through the local portal Worker
+        run: node scripts/account-corporate-a11y.mjs
 
       - name: Verify the customer journey from the actual release artifact
         env:

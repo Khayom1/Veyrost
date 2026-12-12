@@ -1,5 +1,6 @@
 // Execute the Cloudflare entrypoint and SQLite Durable Objects in workerd.
 // Every upstream request is intercepted. No remote bindings, routes or credentials.
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {resolve} from "node:path";
@@ -18,10 +19,19 @@ async function checkRuntime(version){
  bindings:{
   ACCOUNT_ISOLATED_TEST:"true",ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_REFRESH:"true",
   ACCOUNT_TEST_AUTH_ORIGIN:auth,ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",
-  ACCOUNT_TEST_TURNSTILE_SITE_KEY:"fixture_sitekey"
+  ACCOUNT_TEST_TURNSTILE_SITE_KEY:"fixture_sitekey",ACCOUNT_TEST_OAUTH:"true",
+  ACCOUNT_TEST_TURNSTILE_SECRET:"fixture",ACCOUNT_TEST_BREACH_SCREEN:"true",ACCOUNT_TEST_EMAIL_OPS:"true"
  },
  outboundService:async request=>{
   const u=new URL(request.url);
+  if(u.origin==="https://challenges.cloudflare.com"&&u.pathname==="/turnstile/v0/siteverify"){
+   return Response.json({success:true,hostname:"accounts.veyrost.com"});
+  }
+  if(u.origin==="https://api.pwnedpasswords.com"){
+   const hash=createHash("sha1").update("Synthetic-Only-003").digest("hex").toUpperCase();
+   assert.equal(u.pathname,"/range/"+hash.slice(0,5));
+   return new Response(hash.slice(5)+":1",{headers:{"content-type":"text/plain"}});
+  }
   assert.equal(u.origin,auth);
   if(u.pathname==="/auth/v1/token"){
    if(u.searchParams.get("grant_type")==="refresh_token"){
@@ -67,7 +77,15 @@ try{
  assert.equal((await post("logout",first)).status,200);
  assert.equal((await post("devices",first)).status,401);
  assert.equal((await post("login","",{email:"redirect@example.invalid",password:"dummy-fixture",captchaToken:"dummy"})).status,503);
- const rejected=await Promise.all(Array.from({length:11},()=>post("login")));
+ const breach=await post("signup","",{email:"user@example.invalid",password:"Synthetic-Only-003",captchaToken:"fixture"});
+ assert.equal(breach.status,400);
+ assert.equal((await breach.json()).error,"password_policy");
+ for(const provider of ["google","github"]){
+  const start=await post("oauth/start","",{provider,captchaToken:"fixture"});
+  assert.equal(start.status,200);
+  assert.equal(new URL((await start.json()).url).searchParams.get("provider"),provider);
+ }
+ const rejected=await Promise.all(Array.from({length:8},()=>post("login")));
  assert.equal(rejected.filter(r=>r.status===429).length,2);
  assert.equal(attempts,2);
  console.log("PASS workerd and SQLite Durable Objects: rotation concurrency, device revocation, logout and throttling");
