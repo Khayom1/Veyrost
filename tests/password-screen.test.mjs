@@ -59,3 +59,30 @@ test("only the account CSP may contact the password range service",async()=>{
   assert.match(await documentPolicy("", "/account"),/connect-src[^;]+https:\/\/api\.pwnedpasswords\.com/);
   for(const path of ["/orders","/moderator","/dashboard","/accounting"]) assert.doesNotMatch(await documentPolicy("",path),/api\.pwnedpasswords/);
 });
+
+test("password screening cancels invalid and late provider bodies without waiting for cleanup",async()=>{
+ for(const status of [429,200]){
+  let cancelled=false;
+  const response=new Response(new ReadableStream({cancel(){cancelled=true;return new Promise(()=>{});}}),{status,headers:{"content-type":"application/json"}});
+  assert.equal(await screenNewPassword(password,{request:async()=>response}),"passwordCheckUnavailable");
+  assert.equal(cancelled,true);
+ }
+ let resolveLate,started=false,cancelled=false;
+ const pending=screenNewPassword(password,{timeoutMs:100,request:()=>{started=true;return new Promise(resolve=>{resolveLate=resolve;});}});
+ assert.equal(await pending,"passwordCheckUnavailable");
+ assert.equal(started,true);
+ resolveLate(plain(new ReadableStream({cancel(){cancelled=true;}})));
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(cancelled,true);
+});
+test("password screening cancels a stalled reader and rejects non-byte chunks",async()=>{
+ let cancelled=false;
+ const stalled=plain(new ReadableStream({pull(){return new Promise(()=>{});},cancel(){cancelled=true;return new Promise(()=>{});}}));
+ assert.equal(await screenNewPassword(password,{timeoutMs:100,request:async()=>stalled}),"passwordCheckUnavailable");
+ assert.equal(cancelled,true);
+ assert.equal(stalled.body.locked,false);
+ let invalidCancelled=false;
+ const invalid=plain(new ReadableStream({start(c){c.enqueue("not a byte chunk");},cancel(){invalidCancelled=true;}}));
+ assert.equal(await screenNewPassword(password,{request:async()=>invalid}),"passwordCheckUnavailable");
+ assert.equal(invalidCancelled,true);
+});
