@@ -8,13 +8,26 @@ const datasets=Object.freeze({
  events:{table:"order_events",columns:"order_id,event_type,status_to,message,created_at",order:"created_at",tie:["order_id","event_type","status_to","message"],unique:false},
  replies:{table:"order_customer_replies",columns:"order_id,body,created_at",order:"client_key"},
  questionnaires:{table:"order_questionnaires",columns:"order_id,questions,created_at,answered_at",order:"order_id"},
- releases:{table:"order_project_releases",columns:"order_id,version,stage,preview_path,live_path,external_url,feedback,public_consent,published_at",order:"order_id"}
+ releases:{table:"order_project_releases",columns:"order_id,version,stage,feedback,public_consent,published_at",order:"order_id"}
 });
 function fail(){throw Error("Account export unavailable or exceeds supported limits");}
 function dataOf(result){if(!result||result.error||!result.data)fail();return result.data;}
 function project(row,columns){
  if(!row||typeof row!=="object"||Array.isArray(row))fail();
- return Object.fromEntries(columns.split(",").filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]));
+ const output={};
+ for(const key of columns.split(",")){
+  if(!Object.hasOwn(row,key))continue;
+  const value=row[key];
+  if(key==="questions"){
+   if(!Array.isArray(value)||!value.every(item=>typeof item==="string"))fail();
+   output[key]=value.slice();
+  }else{
+   // Do not serialize arbitrary nested provider objects, metadata or non-finite values.
+   if(value!==null&&typeof value!=="string"&&typeof value!=="boolean"&&!(typeof value==="number"&&Number.isFinite(value)))fail();
+   output[key]=value;
+  }
+ }
+ return output;
 }
 export async function collectAccountExport(client,{current=()=>true,expectedOwner=null,now=()=>new Date(),pageSize=EXPORT_PAGE,maxRows=EXPORT_MAX_ROWS,maxBytes=EXPORT_MAX_BYTES}={}){
  if(!Number.isInteger(pageSize)||pageSize<1||pageSize>EXPORT_PAGE||!Number.isInteger(maxRows)||maxRows<1||maxRows>EXPORT_MAX_ROWS||!Number.isInteger(maxBytes)||maxBytes<1||maxBytes>EXPORT_MAX_BYTES)fail();
@@ -51,7 +64,7 @@ export async function collectAccountExport(client,{current=()=>true,expectedOwne
  }
  const orders=await collect("orders",q=>q.eq("customer_id",owner),o=>o?.customer_id===owner&&typeof o.id==="string"&&o.id.length>0);
  const ids=new Set(orders.map(o=>o.id));if(ids.size!==orders.length)fail();
- const payload={schema_version:1,exported_at:now().toISOString(),scope:"Account profile and selected order records only; not a full data archive; not a transactional snapshot",profile:{id:owner,email:initial.email,full_name:typeof initial.user_metadata?.full_name==="string"?initial.user_metadata.full_name.slice(0,120):null,created_at:initial.created_at},orders,events:[],replies:[],questionnaires:[],releases:[]};
+ const payload={schema_version:1,exported_at:now().toISOString(),scope:"Account profile and selected order records only; not a full data archive; not a transactional snapshot; excludes internal deployment paths and URLs",profile:{id:owner,email:typeof initial.email==="string"?initial.email:null,full_name:typeof initial.user_metadata?.full_name==="string"?initial.user_metadata.full_name.slice(0,120):null,created_at:typeof initial.created_at==="string"?initial.created_at:null},orders,events:[],replies:[],questionnaires:[],releases:[]};
  // Bound the number of IDs in each database request.
  const orderIds=[...ids];
  for(const key of ["events","replies","questionnaires","releases"])for(let i=0;i<orderIds.length;i+=EXPORT_PAGE){
