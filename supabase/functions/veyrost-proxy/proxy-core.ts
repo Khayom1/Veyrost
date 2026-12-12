@@ -1,5 +1,5 @@
 import { readBoundedRequestBody } from "../_shared/request-body.ts";
-import { createWindowLimiter } from "../_shared/rate-limit.ts";
+import { createWindowLimiter, createConcurrencyLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 export type Env = { get(name: string): string | undefined };
 type HandlerOptions = { env: Env; fetchImpl?: typeof fetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number; maxResponseBytes?: number };
@@ -75,6 +75,7 @@ export function createProxyHandler(options:HandlerOptions) {
   const maxResponseBytes=Number.isSafeInteger(options.maxResponseBytes)&&(options.maxResponseBytes??0)>0?Math.min(options.maxResponseBytes!,MAX_RESPONSE_BYTES):MAX_RESPONSE_BYTES;
   const limit=Number.isSafeInteger(options.maxRequestsPerMinute)&&((options.maxRequestsPerMinute??0)>0)?options.maxRequestsPerMinute!:90;
   const limiter=createWindowLimiter({windowMs:WINDOW_MS,maxEntries:10_000});
+  const concurrent=createConcurrencyLimiter();
   return async(req:Request):Promise<Response>=>{
     const origin=req.headers.get("origin");
     const allowedOrigin=allowedBrowserOrigin(origin,options.env.get("VEYROST_ALLOWED_ORIGINS"));
@@ -94,6 +95,13 @@ export function createProxyHandler(options:HandlerOptions) {
     const rate=limiter.consume(claims.sub,now(),limit);
     if(rate==="limited")return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
     if(rate==="capacity")return json({error:"rate_limit_capacity_reached"},503,{...ch,"retry-after":"60"});
+    const lease=concurrent.acquire(claims.sub);
+    if(lease.decision!=="allowed"){
+      try{void req.body?.cancel().catch(()=>{});}catch{/* best effort */}
+      return json({error:lease.decision==="limited"?"concurrent_request_limit":"concurrent_capacity_reached"},lease.decision==="limited"?429:503,{...ch,"retry-after":"2"});
+    }
+    let streamOwnsLease=false;
+    try{
     const requestBody=await readBoundedRequestBody(req,MAX_BODY_BYTES);
     if(!requestBody.ok)return json({error:requestBody.reason==="too_large"?"request_too_large":"invalid_body"},requestBody.reason==="too_large"?413:400,ch);
     let input:Record<string,unknown>;try{input=JSON.parse(requestBody.text);}catch{return json({error:"invalid_json"},400,ch);}
@@ -145,7 +153,7 @@ export function createProxyHandler(options:HandlerOptions) {
     const expired=()=>{const observed=now();return controller.signal.aborted||performance.now()>=expires||!Number.isFinite(observed)||observed>=sessionExpiresAt;};
     const timer=setTimeout(abort,requestBudget);
     req.signal.addEventListener("abort",abort,{once:true});
-    const cleanup=()=>{clearTimeout(timer);req.signal.removeEventListener("abort",abort);};
+    const cleanup=()=>{clearTimeout(timer);req.signal.removeEventListener("abort",abort);lease.release();};
     const discard=(body:ReadableStream<Uint8Array>|null)=>{try{void body?.cancel().catch(()=>{});}catch{/* best effort */}};
     try{
       if(req.signal.aborted){abort();cleanup();return json({error:"upstream_timeout"},504,ch);}
@@ -204,7 +212,10 @@ export function createProxyHandler(options:HandlerOptions) {
         },
         cancel(){finish(undefined,true);}
       });
-      return new Response(streamedBody,{status:upstream.status,headers:rh});
+      const result=new Response(streamedBody,{status:upstream.status,headers:rh});
+      streamOwnsLease=true;
+      return result;
     }catch{const timedOut=expired();cleanup();abort();return timedOut?json({error:"upstream_timeout"},504,ch):json({error:"upstream_unavailable"},502,ch);}
+    }finally{if(!streamOwnsLease)lease.release();}
   };
 }
