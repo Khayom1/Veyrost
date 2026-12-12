@@ -67,7 +67,7 @@ async function emailLifecycle(request,env,path){
   const v=await authRequest(env,"/user",{token});
   if(!v.ok)throw Error("verification failed");
   let user=await v.json();
-  if(!identity(user)||user.email.toLowerCase()!==email||!Array.isArray(user.factors))throw Error("identity mismatch");
+  if(!identity(user)||user.email.toLowerCase()!==email||!validFactors(user))throw Error("identity mismatch");
   if(!recovery){
    // Confirmation never logs in. The user must authenticate normally, including MFA.
    return json(200,{confirmed:true});
@@ -80,7 +80,7 @@ async function emailLifecycle(request,env,path){
    const confirmed=await authRequest(env,"/user",{token});
    if(!confirmed.ok)throw Error("MFA verification failed");
    user=await confirmed.json();
-   if(!identity(user)||user.id!==previousId||user.email.toLowerCase()!==email||!hasAal2(token,user))throw Error("MFA assurance not verified");
+   if(!identity(user)||!validFactors(user)||user.id!==previousId||user.email.toLowerCase()!==email||!hasAal2(token,user))throw Error("MFA assurance not verified");
   }
   const updated=await authRequest(env,"/user",{method:"PUT",token,body:{password:input.password}});
   if(!updated.ok)return json(updated.status===429?429:updated.status>=500?503:400,{error:updated.status===429?"rate_limited":updated.status>=500?"unavailable":"password_policy"});
@@ -91,7 +91,11 @@ async function emailLifecycle(request,env,path){
  }finally{try{await revoke(env,token);}catch{}}
 }
 function identity(user){if(!user||typeof user.id!=="string"||!user.id||!user.email_confirmed_at||typeof user.email!=="string")return null;return {id:user.id,email:user.email};}
-function needsMfa(user){return !Array.isArray(user?.factors)||user.factors.some(f=>f.status==="verified");}
+// Auth's first-party /user response omits an empty factors array (Go JSON omitempty).
+// The pilot only exchanges first-party password/OTP grants; never accept scoped
+// third-party OAuth tokens as input to this session implementation.
+function validFactors(user){return !!user&&(user.factors===undefined||(Array.isArray(user.factors)&&user.factors.every(f=>f&&typeof f==="object"&&["verified","unverified"].includes(f.status))));}
+function needsMfa(user){return !validFactors(user)||(user.factors??[]).some(f=>f.status==="verified");}
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 // Only inspect claims after /user validates the same Auth-issued access token.
 // This is not an independent JWT signature verifier.
@@ -160,7 +164,7 @@ export class AccountPilotSession{
     const verified=await authRequest(env,"/user",{token:session.accessToken});
     if(!verified.ok)throw Error("identity verification failed");
     const user=await verified.json();
-    if(!identity(user)||user.id!==previous.userId||!Array.isArray(user.factors)||((previous.requireAal2||needsMfa(user))&&!hasAal2(session.accessToken,user)))throw Error("identity or assurance changed");
+    if(!identity(user)||user.id!==previous.userId||!validFactors(user)||((previous.requireAal2||needsMfa(user))&&!hasAal2(session.accessToken,user)))throw Error("identity or assurance changed");
     if(session.expiresAt<=Date.now())throw Error("expired");
     if(session!==previous)await storage.transaction(async txn=>{await txn.put("session",session);await txn.setAlarm(session.expiresAt);});
     return json(200,{authenticated:true,user:identity(user),expiresIn:Math.max(0,Math.floor((session.expiresAt-Date.now())/1000)),refreshable:canRenew(env,session)});
@@ -226,7 +230,7 @@ export async function handleAccountSession(request,env){
     const verified=await authRequest(env,"/user",{token});
     if(!verified.ok)throw Error("verification failed");
     let user=await verified.json();
-    if(!identity(user)||!Array.isArray(user.factors)){await revoke(env,token);return json(403,{error:"additional_verification_required"});}
+    if(!identity(user)||!validFactors(user)){await revoke(env,token);return json(403,{error:"additional_verification_required"});}
     if(needsMfa(user)){
      const initialId=user.id;
      const second=await verifyExistingTotp(env,token,user,input.mfaCode);
@@ -235,7 +239,7 @@ export async function handleAccountSession(request,env){
      const confirmed=await authRequest(env,"/user",{token});
      if(!confirmed.ok)throw Error("MFA verification failed");
      user=await confirmed.json();
-     if(!identity(user)||user.id!==initialId||!hasAal2(token,user))throw Error("MFA assurance not verified");
+     if(!identity(user)||!validFactors(user)||user.id!==initialId||!hasAal2(token,user))throw Error("MFA assurance not verified");
     }
     const age=Math.min(SESSION_TTL,Math.floor(issued.expires_in)-10);
     if(age<1)throw Error("expired");
@@ -259,7 +263,7 @@ export async function handleAccountSession(request,env){
   if(verified.status===401||verified.status===403){await remove(env,handle);return clearCookie(json(401,{authenticated:false}));}
   if(!verified.ok)return json(503,{error:"unavailable"});
   const user=await verified.json();
-  if(!identity(user)||!Array.isArray(user.factors)||(needsMfa(user)&&!hasAal2(session.accessToken,user))){await revoke(env,session.accessToken);await remove(env,handle);return clearCookie(json(403,{error:"additional_verification_required"}));}
+  if(!identity(user)||!validFactors(user)||((session.requireAal2||needsMfa(user))&&!hasAal2(session.accessToken,user))){await revoke(env,session.accessToken);await remove(env,handle);return clearCookie(json(403,{error:"additional_verification_required"}));}
   if(path==="/api/session/logout-others"){
    // Require an explicit user action. The upstream token fixes the account;
    // there is no client-supplied user ID, device ID or arbitrary logout scope.

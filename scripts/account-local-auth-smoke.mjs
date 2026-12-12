@@ -66,6 +66,7 @@ const identity=await profile.json();
 assert.equal(identity.email,sample.email,"Confirmed synthetic identity matches");
 assert.ok(identity.email_confirmed_at,"Email is confirmed");
 assert.equal(identity.id,created.result?.user?.id||created.result?.id,"Confirmation preserves account ID");
+assert.ok(identity.factors===undefined||(Array.isArray(identity.factors)&&identity.factors.length===0),"Fresh disposable account has no MFA factors");
 // Exercise two real sessions belonging only to the disposable synthetic identity.
 const second=await request("/token?grant_type=password","POST",sample);
 assert.equal(second.status,200,"Second synthetic session created");

@@ -124,3 +124,23 @@ test("bounded server renewal serializes rotation, keeps tokens private and close
  for(const response of both){assert.equal(response.status,200);const data=await response.json();assert.equal(data.user.id,user.id);assert.equal(data.refreshable,true);assert.doesNotMatch(JSON.stringify(data),/fixture-access|fixture-renew/);assert.match(response.headers.get("set-cookie"),/HttpOnly/);}
  rejected=true;const invalid=await refresh();assert.equal(invalid.status,401);assert.match(invalid.headers.get("set-cookie"),/Max-Age=0/);assert.equal((await refresh()).status,401);
 });
+
+test("native Auth omits empty factors but invalid factor responses fail closed",async t=>{
+ const {env}=fixture();
+ const basic={id:"fixture-native",email:login.email,email_confirmed_at:"2026-12-12"};
+ let user=basic;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  const u=new URL(url);
+  if(u.pathname==="/auth/v1/token")return Response.json({access_token:"fixture-native-access",expires_in:3600});
+  if(u.pathname==="/auth/v1/user")return Response.json(user);
+  if(u.pathname==="/auth/v1/logout")return new Response(null,{status:204});
+  throw Error("unexpected upstream");
+ });
+ const sign=()=>handleAccountSession(request("/api/session/login","POST","",login),env);
+ const accepted=await sign();assert.equal(accepted.status,200);
+ const cookie=accepted.headers.get("set-cookie").split(";")[0];
+ assert.equal((await handleAccountSession(request("/api/session","GET",cookie),env)).status,200);
+ for(const factors of [null,{},[null],[{status:"unknown"}],[{status:"verified"}]]){
+  user={...basic,factors};const denied=await sign();assert.equal(denied.status,403);assert.equal(denied.headers.has("set-cookie"),false);
+ }
+});
