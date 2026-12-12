@@ -273,3 +273,28 @@ Deno.test("proxy terminates a response when the session expires during streaming
  let rejected=false;try{await result.text();}catch{rejected=true;}
  assertEquals(rejected,true);assertEquals(cancelled,true);
 });
+
+Deno.test("proxy concurrent admission remains occupied until streamed responses finish or cancel",async()=>{
+ let calls=0,cancelled=0;
+ const handler=createProxyHandler({env:env(),upstreamTimeoutMs:5000,fetchImpl:async()=>{
+  calls++;
+  return new Response(new ReadableStream<Uint8Array>({cancel(){cancelled++;}}),{headers:{"content-type":"text/plain"}});
+ }});
+ const payload={target:"https://s.jina.ai/example"};
+ const open:Response[]=[];
+ try{
+  for(let i=0;i<4;i++){const r=await handler(req(payload));assertEquals(r.status,200);open.push(r);}
+  const denied=await handler(req(payload));assertEquals(denied.status,429);assertEquals(await denied.json(),{error:"concurrent_request_limit"});assertEquals(calls,4);
+  const other=await handler(req(payload,token("authenticated","other-user")));assertEquals(other.status,200);open.push(other);
+  await open[0].body!.cancel();
+  const next=await handler(req(payload));assertEquals(next.status,200);open.push(next);assertEquals(calls,6);
+ }finally{for(const response of open)await response.body?.cancel().catch(()=>{});}
+ assertEquals(cancelled,6);
+});
+Deno.test("proxy releases admission on provider failures and malformed requests",async()=>{
+ let calls=0;
+ const handler=createProxyHandler({env:env(),fetchImpl:async()=>{calls++;return new Response(null,{status:503});}});
+ for(let i=0;i<8;i++)assertEquals((await handler(req({target:"https://s.jina.ai/example"}))).status,502);
+ for(let i=0;i<8;i++)assertEquals((await handler(req({target:"invalid"}))).status,400);
+ assertEquals(calls,8);
+});
