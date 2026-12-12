@@ -182,6 +182,8 @@ try{
   const authorizationId=new URL(grant.headers.get("location")).searchParams.get("authorization_id");
   assert.ok(authorizationId,"Broker generated consent request");
   const consent=action=>handleAccountSession(sessionRequest("/api/session/consent","POST",sessionCookie,{action,authorizationId,subject:identity.id}),env);
+  assert.equal((await consent("inspect")).status,403,"No product email access by default");
+  env.ACCOUNT_TEST_CLIENT_EMAIL="true";
   const inspect=await consent("inspect");
   assert.equal(inspect.status,200,"OIDC inspect");
   assert.deepEqual((await inspect.json()).scopes.sort(),["email","openid"]);
@@ -208,7 +210,8 @@ try{
   const replay=await exchange();
   assert.equal(replay.status,400,"Replayed code must produce a protocol rejection");
   assert.equal((await replay.json()).error,"invalid_grant");
-  console.log("PASS local OAuth server consent, PKCE, OIDC subject, nonce and code replay rejection");
+  console.log("PASS local OAuth server consent, product email opt-in, S256 PKCE and code replay rejection");
+  console.log("PASS signed OIDC ES256, JWKS, issuer, audience, subject, nonce and expiry");
  }
  const out=await handleAccountSession(sessionRequest("/api/session/logout","POST",sessionCookie,{}),env);
  assert.equal(out.status,200);
@@ -269,7 +272,9 @@ try{
  assert.equal(elevated.status,200,"TOTP sign-in");
  assert.equal((await elevated.json()).user.id,identity.id);
  const elevatedCookie=elevated.headers.get("set-cookie").split(";")[0];
- assert.equal((await post("remove",elevatedCookie,{id,confirm:true})).status,200);
+ assert.equal((await post("remove",elevatedCookie,{id,confirm:true})).status,400,"Removing verified TOTP requires fresh proof");
+ await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
+ assert.equal((await post("remove",elevatedCookie,{id,confirm:true,mfaCode:totp()})).status,200);
  assert.equal((await post("devices",elevatedCookie,{})).status,401);
  console.log("PASS local TOTP enrollment, activation, required second factor, elevated login and removal");
  {

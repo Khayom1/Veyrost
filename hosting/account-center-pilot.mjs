@@ -107,7 +107,8 @@ $("confirm-other").addEventListener("click",async()=>{
  busy=true;$("confirm-other").disabled=true;$("cancel-other").disabled=true;
  try{
   const result=await call("/api/session/logout-others",{confirm:true});
-  if(result.status===401||result.status===403){showLogin();status("sessionExpired");}
+  if(result.data.error==="reauthentication_required")status(result.data.error);
+  else if(result.status===401||result.status===403){showLogin();status("sessionExpired");}
   else if(result.status===200&&result.data.otherSessionsRevoked){$("other-confirmation").hidden=true;status("othersRevoked");}
   else status(result.data.error||"unavailable");
  }catch{status("unavailable");}finally{busy=false;$("confirm-other").disabled=false;$("cancel-other").disabled=false;ready();}
@@ -127,12 +128,14 @@ function clearSecurity(){
 }
 async function perform(action,body,success){
  if(busy)return;
+ checkExpiry();
  busy=true;ready();status();
  const signed=!$("signed").hidden;
  try{
   const r=await call("/api/session/"+action,body);
   checkExpiry();if(signed&&$("signed").hidden)return;
   if(r.status===401)expireView();
+  else if(r.data.error==="reauthentication_required"){clearSecurity();status(r.data.error);}
   else if(r.status!==200)status(r.data.error);
   else if(r.data.signedOut)showLogin();
   else success(r.data);
@@ -156,19 +159,30 @@ $("setup").onsubmit=e=>{
 };
 $("devices").onclick=()=>perform("devices",{},data=>{
  const list=$("list");list.replaceChildren();
- function row(label,id,action){
+ function row(label,id,action,proof=false){
   const p=document.createElement("p");p.textContent=label+" ";
   if(action){
+   let code;
+   if(proof){
+    code=document.createElement("input");code.type="password";code.inputMode="numeric";
+    code.maxLength=6;code.autocomplete="one-time-code";code.placeholder=copy[lang].mfa;
+    code.setAttribute("aria-label",copy[lang].mfa+" · "+label);p.append(code);
+   }
    const button=document.createElement("button");button.textContent=copy[lang].remove;
    button.onclick=()=>{
-    if(confirm(copy[lang].remove+" · "+label+"?"))void perform(action,{id,confirm:true},()=>p.remove());
+    const mfaCode=code?.value;
+    if(code){
+     if(!/^\d{6}$/.test(mfaCode)){code.focus();status("mfa");return;}
+     code.value="";
+    }
+    if(confirm(copy[lang].remove+" · "+label+"?"))void perform(action,{id,confirm:true,mfaCode},()=>p.remove());
    };
    p.append(button);
   }
   list.append(p);
  }
  for(const d of data.devices)row(d.device+" · "+new Date(d.createdAt).toLocaleString(lang)+(d.current?" ✓":""),d.id,!d.current&&"disconnect");
- if(totp)for(const f of data.factors)row("TOTP · "+f.id.slice(0,8)+" · "+copy[lang][f.status],f.id,"remove");
+ if(totp)for(const f of data.factors)row("TOTP · "+f.id.slice(0,8)+" · "+copy[lang][f.status],f.id,"remove",f.status==="verified");
 });
 async function inspect(id){
  try{

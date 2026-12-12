@@ -95,13 +95,13 @@ jobs:
       - name: Verify evidence for this exact head
         run: |
           set -euo pipefail
-          for check in 'local OAuth server' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery'; do
+          for check in 'local OAuth server' 'signed OIDC' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery'; do
             grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
           done
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           grep '^PASS ' "$RUNNER_TEMP/account-integration.log" >> "$GITHUB_STEP_SUMMARY"
           cd "$RUNNER_TEMP/account-release"
-          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=gnu -cf - ACCOUNT-RELEASE.md candidate rollback | gzip -n > ../account-release.tar.gz
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' --format=gnu -cf - ACCOUNT-RELEASE.md candidate rollback | gzip -n > ../account-release.tar.gz
           cd ..
           sha256sum account-release.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Stop disposable stack

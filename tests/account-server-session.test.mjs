@@ -79,7 +79,7 @@ test("expired pilot session is removed instead of returning identity",async t=>{
 test("other-session sign-out is scoped to the verified current identity and requires confirmation",async t=>{
  const {env}=fixture(),handle="b".repeat(64);
  const obj=env.ACCOUNT_SESSIONS.get(env.ACCOUNT_SESSIONS.idFromName(handle));
- await obj.fetch("https://internal/create",{method:"POST",body:JSON.stringify({userId:"fixture-owner",accessToken:"fixture-current-session",expiresAt:Date.now()+120000})});
+ await obj.fetch("https://internal/create",{method:"POST",body:JSON.stringify({createdAt:Date.now(),userId:"fixture-owner",accessToken:"fixture-current-session",expiresAt:Date.now()+120000})});
  const user={id:"fixture-owner",email:"owner@example.invalid",email_confirmed_at:"2026-12-12",factors:[]};
  let count=0;
  t.mock.method(globalThis,"fetch",async(url,init)=>{
@@ -149,7 +149,7 @@ const cookieOf=r=>r.headers.get("set-cookie").split(";")[0];
 for(const provider of ["google","github"])test(provider+" browser-bound S256, stable subject and single-use callback",async t=>{
  const {env}=fixture();env.ACCOUNT_TEST_OAUTH="true";
  const send=(path,method,cookie,body)=>handleAccountSession(request("/api/session/oauth/"+path,method,cookie,body),env);
- const user={id:"existing",email:login.email,email_confirmed_at:"today",app_metadata:{provider:"email",providers:["email",provider]},identities:[{provider,user_id:"existing"}]};
+ const user={id:"existing",email:login.email,email_confirmed_at:"today",app_metadata:{provider:"email",providers:["email",provider]},identities:[{provider,user_id:"existing",identity_data:{email:login.email,email_verified:true}}]};
  const start=await send("start","POST","",{provider});
  const cookie=cookieOf(start),url=new URL((await start.json()).url);
  assert.equal(url.origin,env.ACCOUNT_TEST_AUTH_ORIGIN);
@@ -173,6 +173,7 @@ for(const provider of ["google","github"])test(provider+" browser-bound S256, st
  assert.equal((await send(path+"&code=duplicate","GET",cookie)).status,400);
  const other=cookieOf(await send("start","POST","",{provider}));
  assert.equal((await send(path,"GET",other)).status,400);
+ assert.equal((await send(path.replace(/state=[a-f0-9]+/,"state="+"0".repeat(64)),"GET",cookie)).status,400);
  const results=await Promise.all([send(path,"GET",cookie),send(path,"GET",cookie)]);
  assert.deepEqual(results.map(r=>r.status).sort(),[303,400]);assert.equal(exchanged,1);
  const success=results.find(r=>r.status===303);
@@ -203,7 +204,7 @@ test("device identifiers are scoped per subject and revocable before expiry",asy
 test("new password validation precedes Auth including reset",async t=>{
  const {env}=fixture();env.ACCOUNT_TEST_EMAIL_OPS="true";
  const fetch=t.mock.method(globalThis,"fetch",()=>{throw Error()});
- for(const password of ["short"," ".repeat(12),"🔐".repeat(11),"я".repeat(37),"a".repeat(12)+"\0","a".repeat(12)+"\ud800"]){
+ for(const password of ["short","Password123!","a".repeat(12),login.email," ".repeat(12),"🔐".repeat(11),"я".repeat(37),"a".repeat(12)+"\0","a".repeat(12)+"\ud800"]){
   for(const op of ["signup","reset"])assert.equal((await handleAccountSession(request("/api/session/"+op,"POST","",{...login,otp:"12345678",password}),env)).status,400);
  }
  assert.equal(fetch.mock.callCount(),0);
@@ -225,6 +226,15 @@ test("OIDC requires a registered client, verified subject, limited scopes and ex
  const decide=(subject=user.id)=>handleAccountSession(request("/api/session/consent","POST",cookie,{authorizationId,action:"approve",subject}),env);
  assert.equal((await decide()).status,404);
  Object.assign(env,{ACCOUNT_TEST_SSO:"true",ACCOUNT_TEST_CLIENT_ID:client,ACCOUNT_TEST_CLIENT_CALLBACK:redirect});
+ assert.equal((await decide()).status,403);
+ details.scope="openid";
+ assert.equal((await decide()).status,200);
+ env.ACCOUNT_TEST_CLIENT_EMAIL="true";
+ for(const excess of ["openid profile","openid email email","openid offline_access","email","openid repo"]){
+  details.scope=excess;
+  assert.equal((await decide()).status,403);
+ }
+ details.scope="openid email";
  assert.equal((await decide("other")).status,403);
  assert.equal((await decide()).status,200);
  for(const [key,bad] of Object.entries({scope:"openid phone",client:{id:crypto.randomUUID()},redirect_uri:redirect+"/more",user:{id:"other"}})){
@@ -235,7 +245,7 @@ test("OIDC requires a registered client, verified subject, limited scopes and ex
 });
 test("OAuth with a verified factor never issues a session before successful MFA",async t=>{
  const {env}=fixture();env.ACCOUNT_TEST_OAUTH="true";
- const user={id:"existing",email:login.email,email_confirmed_at:"today",app_metadata:{providers:["google"]},identities:[{provider:"google",user_id:"existing"}],factors:[{id:crypto.randomUUID(),status:"verified",factor_type:"totp"}]};
+ const user={id:"existing",email:login.email,email_confirmed_at:"today",app_metadata:{providers:["google"]},identities:[{provider:"google",user_id:"existing",identity_data:{email:login.email,email_verified:true}}],factors:[{id:crypto.randomUUID(),status:"verified",factor_type:"totp"}]};
  const send=(route,method,cookie,body)=>handleAccountSession(request("/api/session/oauth/"+route,method,cookie,body),env);
  t.mock.method(globalThis,"fetch",async url=>{
   if(url.includes("/token?"))return Response.json({access_token:"private",expires_in:600});
@@ -255,4 +265,77 @@ test("OAuth with a verified factor never issues a session before successful MFA"
  const denied=await verify();
  assert.equal(denied.status,403);assert.ok(!denied.headers.has("set-cookie"));
  assert.equal((await verify()).status,400);
+});
+test("only the enrolling session can activate its pending authenticator",async t=>{
+ const {env}=fixture();env.ACCOUNT_TEST_MFA="true";
+ const id=crypto.randomUUID(),user={id:"owner",email:login.email,email_confirmed_at:"today",factors:[]};
+ const send=(action,cookie,body)=>handleAccountSession(request("/api/session/"+action,"POST",cookie,body),env);
+ let challenges=0;
+ t.mock.method(globalThis,"fetch",async url=>{
+  if(url.includes("/token?"))return Response.json({access_token:"fixture",expires_in:600});
+  if(url.endsWith("/user"))return Response.json(user);
+  if(url.endsWith("/factors")){
+   user.factors.push({id,status:"unverified",factor_type:"totp"});
+   return Response.json({id,totp:{secret:"A".repeat(32)}});
+  }
+  if(url.endsWith("/challenge"))challenges++;
+  return Response.json({},{status:400});
+ });
+ const a=cookieOf(await send("login","",login)),b=cookieOf(await send("login","",login));
+ assert.equal((await send("enroll",a,{})).status,200);
+ assert.equal((await send("activate",b,{id,mfaCode:"123456",confirm:true})).status,400);
+ assert.equal(challenges,0);
+});
+test("disconnect cannot report complete revocation when Auth is unavailable",async t=>{
+ const {env}=fixture();
+ const send=(action,cookie,body={})=>handleAccountSession(request("/api/session/"+action,"POST",cookie,body),env);
+ t.mock.method(globalThis,"fetch",async url=>{
+  if(url.includes("/token?"))return Response.json({access_token:"fixture",expires_in:600});
+  if(url.endsWith("/user"))return Response.json({id:"owner",email:login.email,email_confirmed_at:"today"});
+  return new Response(null,{status:503});
+ });
+ const a=cookieOf(await send("login","",login)),b=cookieOf(await send("login","",login));
+ const {devices}=await (await send("devices",a)).json();
+ const id=devices.find(d=>!d.current).id;
+ assert.equal((await send("disconnect",a,{id,confirm:true})).status,503);
+ assert.equal((await send("devices",b)).status,401);
+});
+
+test("OAuth refuses a linked identity without a matching verified address",async t=>{
+ const {env}=fixture();env.ACCOUNT_TEST_OAUTH="true";
+ const send=(route,method,cookie,body)=>handleAccountSession(request("/api/session/oauth/"+route,method,cookie,body),env);
+ const linked={provider:"github",user_id:"owner"};
+ const user={id:"owner",email:login.email,email_confirmed_at:"today",app_metadata:{providers:["github"]},identities:[linked]};
+ let revoked=0;
+ t.mock.method(globalThis,"fetch",async url=>{
+  if(url.includes("/token?"))return Response.json({access_token:"private",expires_in:600});
+  if(url.endsWith("/user"))return Response.json(user);
+  if(url.endsWith("/logout?scope=local"))revoked++;
+  return new Response(null,{status:204});
+ });
+ for(linked.identity_data of [{email:login.email,email_verified:false},{email:"other@example.invalid",email_verified:true},{}]){
+  const start=await send("start","POST","",{provider:"github"});
+  const target=new URL((await start.json()).url);
+  const callback=new URL(target.searchParams.get("redirect_to"));
+  const result=await send("callback"+callback.search+"&code=test-code","GET",cookieOf(start));
+  assert.equal(result.status,400);
+  assert.equal(result.headers.has("set-cookie"),false);
+ }
+ assert.equal(revoked,3);
+});
+
+test("rotating or presenting an old session cannot authorize sensitive changes",async t=>{
+ const {env}=fixture(),handle="d".repeat(64),cookie=SESSION_COOKIE+"="+handle;
+ const user={id:"owner",email:login.email,email_confirmed_at:"today"};
+ const obj=env.ACCOUNT_SESSIONS.get(handle);
+ await obj.fetch("https://internal/create",{method:"POST",body:JSON.stringify({userId:user.id,accessToken:"fixture",createdAt:Date.now()-301000,expiresAt:Date.now()+590000})});
+ t.mock.method(globalThis,"fetch",async url=>{
+  assert.ok(url.endsWith("/user"));
+  return Response.json(user);
+ });
+ for(const action of ["disconnect","logout-others","enroll","activate","remove","consent"]){
+  const response=await handleAccountSession(request("/api/session/"+action,"POST",cookie,{confirm:true}),env);
+  assert.equal(response.status,403);
+  assert.equal((await response.json()).error,"reauthentication_required");
+ }
 });

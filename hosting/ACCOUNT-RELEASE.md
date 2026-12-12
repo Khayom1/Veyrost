@@ -14,14 +14,59 @@ node scripts/account-candidate-bundle.mjs ../account-build "$(git rev-parse HEAD
 
 Each version contains a private Worker source directory, five public files and a SHA-256 manifest. Serve only the public directory through the Worker. Keep both outer switches off by default. Use a fresh test namespace per release to prevent old cookies or pending grants crossing a rollback. Exclude callback query strings, cookies, bodies, secrets and authorization headers from logs and traces.
 
-## Isolated rehearsal
+## Required checks and independent reproduction
 
-Use disposable Auth with confirmed email, eight-digit OTP templates, TOTP, refresh rotation, rate limits and an isolated Turnstile configuration. Use unique synthetic recipients. Keep signup and recovery off until email and CAPTCHA validation work. Configure password checks at Auth as well as the Worker. Direct public Auth endpoints are outside the Worker policy. Validate equivalent provider password and MFA policies before release.
+Run the PR workflow **Account isolated Auth integration** on the exact head SHA. Its job is `local-auth`. The workflow has no path filter. A repository administrator can require that status check and the existing site validation check in the main branch ruleset. Merge enforcement is a repository setting outside this bundle.
 
-- Set ACCOUNT_TEST_AUTH_ORIGIN and ACCOUNT_TEST_PUBLISHABLE_KEY for the test project and ACCOUNT_TEST_TURNSTILE_SITE_KEY for the candidate. Enable ACCOUNT_SERVER_PILOT and ACCOUNT_ISOLATED_TEST only inside the isolated test. ACCOUNT_TEST_EMAIL_OPS, ACCOUNT_TEST_REFRESH and ACCOUNT_TEST_MFA are independent opt-ins.
-- For ACCOUNT_TEST_OAUTH register Google and GitHub only with the test Auth broker. Provider secrets remain at Auth. Allow the broker callback on each provider, and the exact Account callback path /api/session/oauth/callback on the account origin with its state query at Auth. Require S256. Verify the redirect preserves state and carries a single code. Reject unexpected linking and unverified emails. The Worker never merges by email.
-- For ACCOUNT_TEST_SSO enable Supabase OAuth Server with ES256 and consent path /account. Disable dynamic registration. Pin ACCOUNT_TEST_CLIENT_ID and ACCOUNT_TEST_CLIENT_CALLBACK to one test public client and an exact HTTPS URL without query or fragment. Require code flow with S256, random state and nonce. Client must validate issuer, signature via pinned issuer JWKS, audience, nonce, expiry and state. Limit registration and grants at Auth, including pre-consented grants. Revoke grants at Auth when disabling the client.
-- The disposable Auth workflow exercises email, recovery and TOTP. For the OIDC extension supply FIXTURE_CLIENT_ID in the local status JSON for a public test registration with redirect https://client.example.invalid/cb and local issuer http://127.0.0.1:54321/auth/v1. Run `node scripts/account-local-auth-smoke.mjs /path/to/status.json ../account-build` with that file and the trusted local bundle to exercise rollback. Keep it private and delete the disposable stack after testing.
+The workflow checks out full history, pins Supabase CLI 3.6.0 by SHA-256, generates a disposable ES256 key and configures the local stack. It registers a single public client at the loopback admin API with the local CLI service role. Credentials are confined to the temporary stack. Never supply a hosted status file, project or key. Google and GitHub use simulated exchanges. Local OAuth Server, token exchange, JWKS signature verification, password recovery and TOTP use actual Supabase Auth. Worker storage is an in-memory test double.
+
+To reproduce, use the workflow's initialization steps on an isolated machine with Node 22 and Docker. Build the bundle as above. Run `node scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json" ../account-build`. Both arguments are mandatory. Absence of client registration, a failed protocol assertion, a different rollback module or missing PASS evidence fails the job. Check the job log for OAuth, signed OIDC, TOTP, recovery and rollback. The job summary records the commit and compressed archive SHA-256. To recreate the archive from inside the build directory, use GNU tar and gzip.
+
+```sh
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' --format=gnu -cf - ACCOUNT-RELEASE.md candidate rollback | gzip -n > ../account-release.tar.gz
+sha256sum ../account-release.tar.gz
+```
+
+## Configuration for an isolated tenant
+
+Use a dedicated test project. Replace `<ref>` with its 20-character lowercase project reference. The Worker accepts the canonical origin `https://accounts.veyrost.com` only. Use intercepted browser traffic or an isolated test harness. Do not bind a live route, change DNS or send any traffic to the production site. All enabled values below refer to isolated tests only.
+
+### Google Cloud
+
+- Create a Web application OAuth client in a test project, consent screen in Testing, restricted to dedicated synthetic test identities. Set the authorized redirect URI to `https://<ref>.supabase.co/auth/v1/callback`. The server flow needs no browser JavaScript origin.
+- Request only `openid email profile`. Save the web client ID and client secret in the Supabase Google provider. Keep nonce verification enabled. No provider secret goes into the Worker or static assets.
+
+### GitHub
+
+- Register a dedicated OAuth App with homepage `https://accounts.veyrost.com/account` and authorization callback URL `https://<ref>.supabase.co/auth/v1/callback`. Store the OAuth App client ID and secret in the Supabase GitHub provider.
+- Request only `user:email`. No repository, organization, workflow or write permissions. Review actual granted scopes with a clean test authorization. Both providers must return a verified address matching the confirmed Auth user and a linked identity belonging to the same user ID.
+
+### Supabase Auth
+
+- Set Site URL to `https://accounts.veyrost.com`. Allow only `https://accounts.veyrost.com/account` and `https://accounts.veyrost.com/api/session/oauth/callback` for this candidate. Confirm the broker preserves the callback query `?state=<64 lowercase hex characters>` and adds exactly one code. Some Auth versions match the full URL. If required, register a narrowly scoped query pattern for that path and state only. No wildcard hosts or arbitrary return paths. Verify the Worker rejects missing, duplicate, mismatched and reused parameters. Provider-to-broker state is managed by Supabase. Worker-to-broker PKCE uses S256.
+- Enable email confirmation, eight-digit OTP templates with `{{ .Token }}` for signup and recovery, TOTP enrollment and verification, refresh token rotation, rate limits and Turnstile with the test widget secret. Disable anonymous users, manual linking and unverified emails. Keep the original identity store. Never reconcile accounts by matching email alone.
+- Require at least 12 characters at Auth and enforce the 72-byte UTF-8 ceiling, rejected password patterns and email comparisons on every password creation or reset path. The Worker does not control direct Auth API calls. Confirm equivalent enforcement upstream or keep release blocked. Existing passwords are checked by Auth on login. Never log credentials.
+- Enable OAuth Server with authorization path `/account`, dynamic registration off and ES256 signing. Register only a public client with token endpoint authentication `none`, response type `code`, grant `authorization_code`, S256 and one exact HTTPS redirect without query or fragment. The CI-only redirect is `https://client.example.invalid/cb`. Do not use it as a product URL.
+- Issuer is `https://<ref>.supabase.co/auth/v1`. Relative endpoints are `/oauth/authorize`, `/oauth/token`, `/.well-known/openid-configuration` and `/.well-known/jwks.json`. Clients must validate state, nonce, issuer, audience, signature and expiry. Default scope is `openid`. Email requires explicit opt-in and consent. Profile, phone, offline access and product permissions are excluded.
+- Consent is not a product authorization policy. Restrict approved clients and scopes at Auth too, including existing grants. Revoke previous grants before narrowing access. Deny product-issued tokens with a client_id at database, storage and API boundaries unless separately authorized by a reviewed policy. Do not use ID tokens as resource API bearer tokens or infer product roles from email. No product policies are changed by this package.
+
+### Cloudflare Workers
+
+Use the included Wrangler example with `workers_dev=false`, `preview_urls=false`, no routes, the SQLite Durable Object `AccountPilotSession` bound as `ACCOUNT_SESSIONS`, and `ASSETS` pointing only to the matching public folder with Worker-first routing. Never expose the source directory. Separate candidate and rollback storage. Use an isolated Turnstile widget restricted to the account hostname. Its secret belongs at Supabase.
+
+| Variable | Required value or behavior |
+| --- | --- |
+| ACCOUNT_TEST_AUTH_ORIGIN | `https://<ref>.supabase.co` without a trailing slash. Production is explicitly denied. |
+| ACCOUNT_TEST_PUBLISHABLE_KEY | Test project `sb_publishable_` key. Never use an admin or service role key. |
+| ACCOUNT_TEST_TURNSTILE_SITE_KEY | Public key of the matching test widget. |
+| ACCOUNT_ISOLATED_TEST, ACCOUNT_SERVER_PILOT | Both default to `false`. Both must equal the string `true` for isolated Worker requests. |
+| ACCOUNT_TEST_EMAIL_OPS, ACCOUNT_TEST_REFRESH, ACCOUNT_TEST_MFA | Separate opt-ins for email operations, rotation and factor management. Existing MFA remains mandatory even with management disabled. |
+| ACCOUNT_TEST_OAUTH | Enable only after both provider configurations and callbacks have been verified. |
+| ACCOUNT_TEST_SSO | Enable only for a registered, approved test client. |
+| ACCOUNT_TEST_CLIENT_ID, ACCOUNT_TEST_CLIENT_CALLBACK | Exact public client UUID and registered HTTPS callback, e.g. `https://client.example.invalid/cb` in the test. |
+| ACCOUNT_TEST_CLIENT_EMAIL | Defaults to `false`. Set `true` only for the pinned client if approved to request email. |
+
+Use a recent sign-in (five minutes) for consent, device revocation and factor changes. Removing a verified factor requires a fresh authenticator code. Session lifetime is ten minutes with an eight-hour absolute limit when rotation is enabled. Redact request queries, headers, secrets and bodies. Verify alarms, storage consistency and actual token revocation in a dedicated test environment.
 
 ## Identity continuity and rollback
 

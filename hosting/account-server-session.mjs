@@ -33,7 +33,13 @@ const emailOps=new Set(["/api/session/signup","/api/session/confirm","/api/sessi
 function emailInput(input){return typeof input?.email==="string"&&input.email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)?input.email.toLowerCase():null;}
 function captchaInput(input){return typeof input?.captchaToken==="string"&&input.captchaToken.length>0&&input.captchaToken.length<=4096;}
 function safePassword(value){return !/[\u0000\uD800-\uDFFF]/u.test(value);}
-function newPassword(input){return typeof input?.password==="string"&&safePassword(input.password)&&Array.from(input.password).length>=12&&!/^\s+$/.test(input.password)&&new TextEncoder().encode(input.password).length<=72;}
+function newPassword({password,email}){
+ if(typeof password!=="string"||!safePassword(password)||Array.from(password).length<12||new TextEncoder().encode(password).length>72)return false;
+ // Compare only. Never normalize or truncate the credential sent to Auth.
+ const comparable=password.normalize("NFKC").trim().toLowerCase();
+ if(!comparable||comparable===email.toLowerCase()||comparable===email.split("@")[0].toLowerCase())return false;
+ return !/^(?:(.{1,4})\1{2,}|(?:password|qwerty|letmein|veyrost)[\d\W]*|123456789012(?:34567890)?)$/u.test(comparable);
+}
 function otpInput(input){return typeof input?.otp==="string"&&/^[0-9]{8}$/.test(input.otp);}
 function optionalMfa(input){return input.mfaCode===undefined||input.mfaCode===""||(typeof input.mfaCode==="string"&&/^[0-9]{6}$/.test(input.mfaCode));}
 async function emailLifecycle(request,env,path){
@@ -92,7 +98,7 @@ async function emailLifecycle(request,env,path){
   return json(200,{passwordChanged:true,sessionsRevoked});
  }finally{try{await revoke(env,token);}catch{}}
 }
-function identity(user){if(!user||typeof user.id!=="string"||!user.id||!user.email_confirmed_at||typeof user.email!=="string")return null;return {id:user.id,email:user.email};}
+function identity(user){if(!user||typeof user.id!=="string"||!user.id||!user.email_confirmed_at||!emailInput(user))return null;return {id:user.id,email:user.email};}
 // Auth's first-party /user response omits an empty factors array (Go JSON omitempty).
 // Only first-party Auth grants can create a session. Never accept scoped
 // third-party OAuth tokens as input to this session implementation.
@@ -138,8 +144,18 @@ export class AccountPilotSession{
   const path=new URL(request.url).pathname,storage=this.ctx.storage;
   if(path==="/take"&&request.method==="POST"){
    const data=await storage.get("session");
+   const {state}=await request.json();
+   if(!data||state!==data.state)return json(404,{});
    await storage.deleteAll();
    return data?.expiresAt>Date.now()?json(200,data):json(404,{});
+  }
+  if(path==="/bind-factor"&&request.method==="POST"){
+   const session=await storage.get("session");
+   if(!session||session.expiresAt<=Date.now())return json(401,{});
+   const {id}=await request.json();
+   if(!uuid.test(id))return json(400,{});
+   await storage.put("session",{...session,pendingFactor:id});
+   return json(200,{});
   }
   if(path==="/directory"&&request.method==="POST"){
    const {add,drop}=await request.json();
@@ -182,7 +198,7 @@ export class AccountPilotSession{
      const upstream=await authRequest(env,"/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:previous.refreshToken}});
      if(!upstream.ok)throw Error("renewal rejected");
      const issued=await upstream.json();
-     if(typeof issued.access_token!=="string"||!issued.access_token||typeof issued.refresh_token!=="string"||!issued.refresh_token||!Number.isFinite(issued.expires_in))throw Error("invalid renewal");
+     if(issued.refresh_token===previous.refreshToken||typeof issued.access_token!=="string"||!issued.access_token||typeof issued.refresh_token!=="string"||!issued.refresh_token||!Number.isFinite(issued.expires_in))throw Error("invalid renewal");
      const age=Math.min(SESSION_TTL,Math.floor(issued.expires_in)-10,Math.floor((previous.absoluteExpiresAt-Date.now())/1000));
      if(age<1)throw Error("expired");
      session={...previous,accessToken:issued.access_token,refreshToken:issued.refresh_token,expiresAt:Date.now()+age*1000};
@@ -281,10 +297,10 @@ export async function handleAccountSession(request,env){
    await remove(env,handle);await directory(env,session.userId,{drop:handle});return clearCookie(json(200,{authenticated:false}));
   }
   const verified=await authRequest(env,"/user",{token:session.accessToken});
-  if(verified.status===401||verified.status===403){await remove(env,handle);return clearCookie(json(401,{authenticated:false}));}
+  if(verified.status===401||verified.status===403){await remove(env,handle);await directory(env,session.userId,{drop:handle});return clearCookie(json(401,{authenticated:false}));}
   if(!verified.ok)return json(503,{error:"unavailable"});
   const user=await verified.json();
-  if(!identity(user)||user.id!==session.userId||!validFactors(user)||((session.requireAal2||needsMfa(user))&&!hasAal2(session.accessToken,user))){await revoke(env,session.accessToken);await remove(env,handle);return clearCookie(json(403,{error:"additional_verification_required"}));}
+  if(!identity(user)||user.id!==session.userId||!validFactors(user)||((session.requireAal2||needsMfa(user))&&!hasAal2(session.accessToken,user))){await remove(env,handle);await directory(env,session.userId,{drop:handle});await revoke(env,session.accessToken);return clearCookie(json(403,{error:"additional_verification_required"}));}
   if(management){
    let input;try{input=await bodyJson(request);}catch{return json(400,{error:"invalid_request"});}
    if(!input||session.expiresAt<=Date.now())return json(400,{error:"invalid_request"});
@@ -296,6 +312,7 @@ export async function handleAccountSession(request,env){
    let input;try{input=await bodyJson(request);}catch{return json(400,{error:"invalid_request"});}
    if(input?.confirm!==true)return json(400,{error:"confirmation_required"});
    if(session.expiresAt<=Date.now())return clearCookie(json(401,{authenticated:false}));
+   if(!recentLogin(session))return json(403,{error:"reauthentication_required"});
    const result=await authRequest(env,"/logout?scope=others",{method:"POST",token:session.accessToken});
    if(!result.ok)return json(result.status===429?429:503,{error:result.status===429?"rate_limited":"unavailable"});
    await closeDevices(env,user.id,handle);
@@ -338,7 +355,7 @@ async function closeDevices(env,userId,except,target){
   if(session&&session.userId!==userId)throw Error("owner mismatch");
   await remove(env,handle);
   await directory(env,userId,{drop:handle});
-  if(target&&session)await revoke(env,session.accessToken);
+  if(target&&session&&!await revoke(env,session.accessToken))throw Error("upstream revocation failed");
  }
  return true;
 }
@@ -384,7 +401,7 @@ async function oauth(request,env,url){
  const params=url.searchParams,code=params.get("code");
  if(callback&&(params.size!==2||!tokenPattern.test(params.get("state")||"")||!code||!/^[\w.-]{8,512}$/.test(code)))return invalid();
  if(!callback&&(typeof input?.mfaCode!=="string"||!/^\d{6}$/.test(input.mfaCode)))return invalid();
- const taken=await getObject(env,"flow:"+handle).fetch("https://internal/take",{method:"POST"});
+ const taken=await getObject(env,"flow:"+handle).fetch("https://internal/take",{method:"POST",body:JSON.stringify(callback?{state:params.get("state")}:{})});
  if(!taken.ok)return invalid();
  const flow=await taken.json();
  let issued=flow.pending;
@@ -401,7 +418,7 @@ async function oauth(request,env,url){
   const checked=await authRequest(env,"/user",{token});
   if(!checked.ok)return invalid();
   let user=await checked.json();
-  if(!identity(user)||!validFactors(user)||!Array.isArray(user.identities)||!Array.isArray(user.app_metadata?.providers)||!user.app_metadata.providers.includes(flow.provider)||!user.identities?.some(i=>i.provider===flow.provider&&i.user_id===user.id))return invalid();
+  if(!identity(user)||!validFactors(user)||!Array.isArray(user.identities)||!Array.isArray(user.app_metadata?.providers)||!user.app_metadata.providers.includes(flow.provider)||!user.identities.some(i=>i.provider===flow.provider&&i.user_id===user.id&&i.identity_data?.email_verified===true&&typeof i.identity_data.email==="string"&&i.identity_data.email.toLowerCase()===user.email.toLowerCase()))return invalid();
   const resume=flow.authorizationId?"authorization_id="+flow.authorizationId:"";
   if(callback&&needsMfa(user)){
    const response=await saveFlow(env,redirectAccount("?mfa=1"+(resume?"&"+resume:"")),{pending:{access_token:token},provider:flow.provider,userId:user.id});
@@ -432,6 +449,10 @@ function redirectAccount(search){
  return response;
 }
 
+function recentLogin(session){
+ const elapsed=Date.now()-session.createdAt;
+ return Number.isFinite(session.createdAt)&&elapsed>=0&&elapsed<=300000;
+}
 async function manage(env,session,user,handle,action,input){
  const token=session.accessToken;
  const invalid=()=>json(400,{error:"invalid_request"});
@@ -444,25 +465,27 @@ async function manage(env,session,user,handle,action,input){
   }
   return json(200,{devices,factors:factors.map(({id,status})=>({id,status}))});
  }
+ // Rotation does not count as a new login for sensitive actions.
+ if(!recentLogin(session))return json(403,{error:"reauthentication_required"});
  if(action==="disconnect"){
   if(typeof input.id!=="string"||!uuid.test(input.id)||input.confirm!==true)return invalid();
   return await closeDevices(env,user.id,handle,input.id)?json(200,{disconnected:true}):invalid();
  }
  if(action==="consent")return consent(env,user,token,input);
  if(env.ACCOUNT_TEST_MFA!=="true")return json(404,{error:"not_found"});
- // Require a recent full sign-in, even after refresh rotation.
- if(!Number.isFinite(session.createdAt)||Date.now()-session.createdAt>300000)return json(403,{error:"reauthentication_required"});
  if(action==="enroll"){
   const response=await authRequest(env,"/factors",{method:"POST",token,body:{factor_type:"totp",issuer:"VEYROST Account",friendly_name:"Authenticator "+crypto.randomUUID().slice(0,8)}});
   if(!response.ok)return json(response.status===429?429:400,{error:response.status===429?"rate_limited":"invalid_request"});
   const factor=await response.json();
   if(!uuid.test(factor.id)||!(/^[A-Z2-7]{16,128}$/.test(factor.totp?.secret||"")))throw Error("invalid enrollment");
+  const bound=await getObject(env,handle).fetch("https://internal/bind-factor",{method:"POST",body:JSON.stringify({id:factor.id})});
+  if(!bound.ok)throw Error("session expired");
   return json(200,{id:factor.id,secret:factor.totp.secret});
  }
  const factor=factors.find(f=>f.id===input.id);
  if(!factor||input.confirm!==true)return invalid();
  if(action==="activate"){
-  if(factor.status!=="unverified"||!optionalMfa(input)||!input.mfaCode)return invalid();
+  if(session.pendingFactor!==factor.id||factor.status!=="unverified"||!optionalMfa(input)||!input.mfaCode)return invalid();
   const result=await verifyTotp(env,token,factor,input.mfaCode);
   if(result.error)return json(result.status,{error:result.error});
   const elevated=result.issued.access_token;
@@ -473,11 +496,21 @@ async function manage(env,session,user,handle,action,input){
   await closeDevices(env,user.id);
   await revoke(env,elevated);
  }else{
-  if(factor.status==="verified"&&!hasAal2(token,user))return invalid();
-  const result=await authRequest(env,"/factors/"+factor.id,{method:"DELETE",token});
+  let removalToken=token;
+  if(factor.status==="verified"){
+   if(!hasAal2(token,user)||!optionalMfa(input)||!input.mfaCode)return invalid();
+   const proof=await verifyExistingTotp(env,token,user,input.mfaCode,input.proofFactorId||factor.id);
+   if(proof.error)return json(proof.status,{error:proof.error});
+   removalToken=proof.issued.access_token;
+   const check=await authRequest(env,"/user",{token:removalToken});
+   if(!check.ok)throw Error("verification failed");
+   const current=await check.json();
+   if(!identity(current)||current.id!==user.id||!validFactors(current)||!hasAal2(removalToken,current)||!current.factors?.some(f=>f.id===factor.id&&f.status==="verified"))return invalid();
+  }
+  const result=await authRequest(env,"/factors/"+factor.id,{method:"DELETE",token:removalToken});
   if(!result.ok)return invalid();
   await closeDevices(env,user.id);
-  await revoke(env,token);
+  await revoke(env,removalToken);
  }
  return clearCookie(json(200,{signedOut:true}));
 }
@@ -495,7 +528,8 @@ async function consent(env,user,token,input){
  const details=await r.json();
  if(details.authorization_id!==input.authorizationId||details.client?.id!==client||details.user?.id!==user.id||details.redirect_uri!==redirect||typeof details.scope!=="string")return denied();
  const scopes=details.scope.split(" ");
- if(!scopes.includes("openid")||!scopes.every(s=>["openid","email","profile"].includes(s)))return denied();
+ const permitted=env.ACCOUNT_TEST_CLIENT_EMAIL==="true"?["openid","email"]:["openid"];
+ if(!scopes.includes("openid")||new Set(scopes).size!==scopes.length||!scopes.every(s=>permitted.includes(s)))return denied();
  if(input.action==="inspect")return json(200,{client,redirect,scopes});
  if(input.subject!==user.id)return denied();
  const result=await authRequest(env,path+"/consent",{token,method:"POST",body:{action:input.action}});
@@ -503,6 +537,7 @@ async function consent(env,user,token,input){
  const location=new URL((await result.json()).redirect_url);
  if(location.origin+location.pathname!==redirect||location.username||location.password||location.hash)return denied();
  const params=location.searchParams;
+ if(params.has("iss")&&params.get("iss")!==env.ACCOUNT_TEST_AUTH_ORIGIN+"/auth/v1")return denied();
  if(!params.get("state")||!params.get(input.action==="approve"?"code":"error")||params.has(input.action==="approve"?"error":"code"))return denied();
  for(const key of params.keys())if(!["code","state","error","error_description","error_uri","iss"].includes(key)||params.getAll(key).length!==1)return denied();
  return json(200,{url:location.href});
