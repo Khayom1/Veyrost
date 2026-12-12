@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
+const origin="https://accounts.veyrost.com";
+function fixture(){
+ const objects=new Map();const env={ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_AUTH_ORIGIN:"https://abcdefghijklmnopqrst.supabase.co",ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",ACCOUNT_SESSIONS:{idFromName:n=>n,get:n=>{if(!objects.has(n)){const values=new Map();const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};objects.set(n,new AccountPilotSession({storage}));}return {fetch:(url,init)=>objects.get(n).fetch(new Request(url,init))};}}};
+ return {env,objects};
+}
+function request(path,method="GET",cookie="",body,from=origin){return new Request(origin+path,{method,headers:{Origin:from,Cookie:cookie,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});}
+const login={email:"a@example.invalid",password:"fixture-password",captchaToken:"fixture-captcha"};
+test("server pilot fails closed on production and rejects cross-origin login",async()=>{const {env}=fixture();for(const e of [{...env,ACCOUNT_SERVER_PILOT:"false"},{...env,ACCOUNT_TEST_AUTH_ORIGIN:"https://ausqyjwouxfkbnzbyogf.supabase.co"}])assert.equal((await handleAccountSession(request("/api/session/login","POST","",login),e)).status,404);assert.equal((await handleAccountSession(request("/api/session/login","POST","",login,"https://studio.veyrost.com"),env)).status,403);assert.equal((await handleAccountSession(request("/api/session/login","POST","",{...login,captchaToken:""}),env)).status,400);});
+test("server-only session never returns tokens and local logout removes access",async t=>{
+ const {env}=fixture();let user={id:"test-id",email:"a@example.invalid",email_confirmed_at:"2026-12-12",factors:[]};let revoked=0;let unavailable=false;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{assert.ok(url.startsWith(env.ACCOUNT_TEST_AUTH_ORIGIN+"/auth/v1/"));if(url.includes("/token?")){const body=JSON.parse(init.body);assert.equal(body.gotrue_meta_security.captcha_token,"fixture-captcha");return Response.json({access_token:"private-access-fixture",refresh_token:"private-refresh-fixture",expires_in:3600});}assert.equal(init.headers.get("Authorization"),"Bearer private-access-fixture");if(url.endsWith("/user"))return Response.json(user);if(url.endsWith("/logout?scope=local")){revoked++;return new Response(null,{status:unavailable?503:204});}throw Error("unexpected call");});
+ const result=await handleAccountSession(request("/api/session/login","POST","",login),env);
+ assert.equal(result.status,200);const cookie=result.headers.get("set-cookie");assert.match(cookie,/^__Host-veyrost-account=[a-f0-9]{64}; Path=\/; Max-Age=600; Secure; HttpOnly; SameSite=Lax$/);assert.doesNotMatch(cookie,/Domain=/i);const handle=cookie.split(";")[0];const body=await result.text();assert.doesNotMatch(body,/private-access|private-refresh/);assert.match(body,/authenticated/);
+ assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,200);
+ assert.equal((await handleAccountSession(request("/api/session/login","POST",handle,login),env)).status,409);
+ assert.equal((await handleAccountSession(request("/api/session","GET",handle+"; "+handle),env)).status,401);
+ unavailable=true;assert.equal((await handleAccountSession(request("/api/session/logout","POST",handle),env)).status,503);assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,200);
+ unavailable=false;const logout=await handleAccountSession(request("/api/session/logout","POST",handle),env);assert.equal(logout.status,200);assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,401);assert.equal(revoked,2);
+ user={...user,factors:[{status:"verified"}]};const mfa=await handleAccountSession(request("/api/session/login","POST","",login),env);assert.equal(mfa.status,403);assert.equal(mfa.headers.has("set-cookie"),false);assert.equal(revoked,3);
+});

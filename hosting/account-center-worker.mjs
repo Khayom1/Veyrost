@@ -1,3 +1,5 @@
+import {handleAccountSession,AccountPilotSession} from "./account-server-session.mjs";
+export {AccountPilotSession};
 import {documentPolicy,sensitivePermissions} from "./portal-security.mjs";
 const origin="https://accounts.veyrost.com";
 const assets=new Set(["/assets/veyrost-account.css","/assets/veyrost-corporate.css","/assets/veyrost-brand.css","/assets/veyrost-emblem.png","/assets/veyrost-emblem.svg","/assets/veyrost-logo.png","/assets/veyrost-account-flow.mjs","/assets/veyrost-auth-client.mjs"]);
@@ -8,6 +10,7 @@ export default {async fetch(request,env){
  const reply=(status,body=null)=>new Response(request.method==="HEAD"?null:body,{status,headers:h});
  // The transitional browser-storage candidate is disabled outside isolated testing.
  if(url.origin!==origin||env.ACCOUNT_ISOLATED_TEST!=="true")return reply(404);
+ if(url.pathname.startsWith("/api/session"))return handleAccountSession(request,env);
  if(!["GET","HEAD"].includes(request.method)){h.set("Allow","GET, HEAD");return reply(405);}
  const path=url.pathname;
  if(path==="/"){h.set("Location",origin+"/account");return reply(302);}

@@ -5,7 +5,9 @@
   "compatibility_date": "2026-12-06",
   "workers_dev": false,
   "preview_urls": false,
-  "vars": {"ACCOUNT_ISOLATED_TEST": "false"},
+  "vars": {"ACCOUNT_ISOLATED_TEST": "false", "ACCOUNT_SERVER_PILOT": "false"},
+  "durable_objects": {"bindings":[{"name":"ACCOUNT_SESSIONS","class_name":"AccountPilotSession"}]},
+  "migrations":[{"tag":"account-pilot-v1","new_sqlite_classes":["AccountPilotSession"]}],
   "assets": {
     "directory": "../../veyrost-portal-release",
     "binding": "ASSETS",
