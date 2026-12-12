@@ -69,6 +69,7 @@
 let supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY;
 let authReady=false;
 import { accountHomePath, accountEntryPath, AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled } from "./assets/veyrost-account-flow.mjs?v=20261206-clean-routes4";
+import { screenNewPassword } from "./assets/veyrost-password-screen.mjs";
 const $ = id => document.getElementById(id);
 
 const vrcLabels={
@@ -133,6 +134,12 @@ const emailCodeLabels={
  tj:{requestEmailCode:"Фиристодани коди нав",emailCodeHelp:"Паёми охирини VEYROST-ро кушоед ва коди дохили онро ворид кунед. Агар паём нарасад, Спамро санҷед.",openEmailCode:"Ворид кардани коди почта",closeEmailCode:"Пинҳон кардани варақаи код",emailCodePurpose:"Код барои чӣ фиристода шуд?",confirmSignup:"Тасдиқи почтаи электронӣ",recoverPassword:"Барқарор кардани рамз",emailCode:"Коди 8-рақама аз почта",verifyEmailCode:"Кодро тасдиқ кунед",invalidEmailCode:"Код нодуруст аст, муҳлаташ гузаштааст ё аллакай истифода шудааст. Коди нав дархост кунед.",invalidCodeFormat:"Коди 8-рақамаро аз паёми почта ворид кунед."}
 };
 for(const [locale,labels] of Object.entries(emailCodeLabels))Object.assign(routes[locale],labels);
+const passwordScreenLabels={
+ en:{passwordCompromised:"This password appeared in a known data breach. Choose a different password.",passwordCheckUnavailable:"We couldn't check this password right now. Please try again shortly."},
+ ru:{passwordCompromised:"Этот пароль найден в известной утечке данных. Выберите другой пароль.",passwordCheckUnavailable:"Сейчас не удалось проверить пароль. Попробуйте ещё раз чуть позже."},
+ tj:{passwordCompromised:"Ин парол дар ихроҷи маълумот пайдо шудааст. Пароли дигар интихоб кунед.",passwordCheckUnavailable:"Ҳоло санҷидани парол имкон надорад. Каме баъд боз кӯшиш кунед."}
+};
+for(const [locale,labels] of Object.entries(passwordScreenLabels))Object.assign(routes[locale],labels);
 let lang="en", registerMode=false, lastEmail="", passwordVisible=false;
 try{const saved=localStorage.getItem(languageKey);if(saved&&routes[saved])lang=saved;}catch{}
 const dashboardLabels={en:{activeLabel:"Account active",profileHeading:"Profile",mfaDetail:"Add a second verification step",revokeDetail:"End other sessions",exportDetail:"Save a copy of your account data",exitDetail:"End this session"},ru:{activeLabel:"Аккаунт активен",profileHeading:"Профиль",mfaDetail:"Дополнительный уровень защиты",revokeDetail:"Завершить другие сеансы",exportDetail:"Скачать копию своих данных",exitDetail:"Завершить текущий сеанс"},tj:{activeLabel:"Ҳисоб фаъол аст",profileHeading:"Профил",mfaDetail:"Қадами иловагии муҳофизат",revokeDetail:"Анҷоми сеансҳои дигар",exportDetail:"Нусхаи маълумоти худро гиред",exitDetail:"Анҷоми сеанси ҷорӣ"}};for(const k of Object.keys(routes))Object.assign(routes[k],dashboardLabels[k]);
@@ -248,6 +255,8 @@ button.disabled=true;
 button.setAttribute("aria-busy","true");
 try{
  if(submittingRegistration){
+  const passwordCheck = await screenNewPassword(password);
+  if(passwordCheck){setNotice(passwordCheck,"error");return;}
   savePendingNext(destination);
   const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},captchaToken:captcha,emailRedirectTo:oauthRedirectUrl()}});
   if(error)throw error;
@@ -403,6 +412,11 @@ action("reset-form", async () => {
   }
   if (!recoveryMode || !(await checkMfa())) return;
   must(await supabase.auth.getUser());
+  const passwordCheck = await screenNewPassword(password);
+  if (passwordCheck) {
+    $("security-message").textContent = text(passwordCheck);
+    return;
+  }
   const nonce = $("reauth-code").value.trim();
   const result = await supabase.auth.updateUser(nonce ? { password, nonce } : { password });
   if (!nonce && (result.error?.code === "reauthentication_needed" ||

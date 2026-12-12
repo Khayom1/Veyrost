@@ -13,7 +13,7 @@ Deno.test("rejects an overlong email instead of silently truncating it before up
   assertEquals(receivedEmail,"");
 });
 
-Deno.test("sign-up reports email confirmation without inventing a session",async()=>{const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({user:{id:"u1"}})});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"password123"})}));const data=await r.json();assertEquals(r.status,200);assertEquals(data.needs_email_confirmation,true);assertEquals(data.access_token,null);assertEquals(data.refresh_token,null);});
+Deno.test("sign-up reports email confirmation without inventing a session",async()=>{const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async(url)=>String(url).startsWith("https://api.pwnedpasswords.com/range/")?new Response("A".repeat(35)+":0"):Response.json({user:{id:"u1"}})});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"password123"})}));const data=await r.json();assertEquals(r.status,200);assertEquals(data.needs_email_confirmation,true);assertEquals(data.access_token,null);assertEquals(data.refresh_token,null);});
 Deno.test("sign-in and refresh reject successful upstream responses without a complete session",async()=>{
   for(const action of ["sign_in","refresh"]){
     const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({user:{id:"u1"}})});
@@ -184,5 +184,31 @@ Deno.test("auth serves the official origin and rejects retired origins even in a
       const denied = await handler(new Request("https://edge.test", { method: "OPTIONS", headers: { origin } }));
       assertEquals(denied.status, 403, origin);
     }
+  }
+});
+
+Deno.test("signup fails closed before upstream auth when password screening rejects or is unavailable", async () => {
+  // Synthetic secret used only inside this mocked fixture; no network calls are made.
+  const password = "fixture-∂-password";
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password))),
+    (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+  for (const [count, status, error] of [["41", 422, "password_compromised"], ["invalid", 503, "password_check_unavailable"]] as const) {
+    let calls = 0;
+    const h = createAuthHandler({
+      env: env({ SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon" }),
+      fetchImpl: async (url, init) => {
+        calls++;
+        assertEquals(String(url), "https://api.pwnedpasswords.com/range/" + hash.slice(0, 5));
+        assertEquals(new Headers(init?.headers).get("Add-Padding"), "true");
+        assertEquals(new Headers(init?.headers).get("apikey"), null);
+        assertEquals(init?.body, undefined);
+        return new Response(hash.slice(5) + ":" + count);
+      },
+    });
+    const response = await h(new Request("https://edge.test", { method: "POST", headers: { apikey: "anon" },
+      body: JSON.stringify({ action: "sign_up", email: "fixture@example.org", password }) }));
+    assertEquals(response.status, status);
+    assertEquals(await response.json(), { error });
+    assertEquals(calls, 1);
   }
 });

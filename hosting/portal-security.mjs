@@ -5,7 +5,8 @@ const api = "https://ausqyjwouxfkbnzbyogf.supabase.co";
 const socket = "wss://ausqyjwouxfkbnzbyogf.supabase.co";
 const captcha = "https://challenges.cloudflare.com";
 const cdn = "https://cdn.jsdelivr.net";
-export async function documentPolicy(html) {
+export async function documentPolicy(html, requestPath = "") {
+  const breachedPasswordApi = /^\/account(?:\.html)?\/?$/i.test(requestPath) ? " https://api.pwnedpasswords.com" : "";
   const hashes = new Set();
   // The input is a deployment-owned static HTML asset, never customer-generated markup.
   for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
@@ -19,7 +20,7 @@ export async function documentPolicy(html) {
     "default-src 'none'",
     "script-src 'self' " + cdn + " " + captcha + " " + [...hashes].join(" "),
     "script-src-attr 'none'",
-    "connect-src 'self' " + api + " " + socket + " " + captcha + " " + cdn,
+    "connect-src 'self' " + api + " " + socket + " " + captcha + " " + cdn + breachedPasswordApi,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + captcha,

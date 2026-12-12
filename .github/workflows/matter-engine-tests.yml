@@ -77,7 +77,7 @@ jobs:
       - name: Type-check deployed Supabase Edge Function entrypoints
         run: deno check supabase/functions/veyrost-auth/index.ts supabase/functions/veyrost-proxy/index.ts
       - name: Test Supabase Edge Functions
-        run: deno test supabase/functions/_shared/request-body_test.ts supabase/functions/_shared/rate-limit_test.ts supabase/functions/veyrost-proxy/index_test.ts supabase/functions/veyrost-auth/index_test.ts
+        run: deno test supabase/functions/_shared/pwned-passwords_test.ts supabase/functions/_shared/request-body_test.ts supabase/functions/_shared/rate-limit_test.ts supabase/functions/veyrost-proxy/index_test.ts supabase/functions/veyrost-auth/index_test.ts
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
