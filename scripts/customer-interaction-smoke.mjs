@@ -219,6 +219,9 @@ try {
     const suffix = help.slice("/help".length);
     const productTitle = {en:"Products", ru:"Продукты", tj:"Маҳсулот"}[locale];
     await open("/");
+    const identity=await page.locator('meta[name="description"]').getAttribute("content");
+    assert.ok(identity.includes({en:"digital products",ru:"цифровые продукты",tj:"маҳсулоти рақамӣ"}[locale]));
+    assert.equal(await page.locator('meta[property="og:description"]').getAttribute("content"),identity);
     await page.locator(".intro-copy a[href='/products']").click();
     await page.waitForURL(origin + "/products");
     assert.equal(await page.locator("h1").textContent(), productTitle);
@@ -233,6 +236,7 @@ try {
     assert.equal(await page.locator("main nav a").nth(1).getAttribute("href"),"/person"+suffix);
     assert.equal(await page.locator('[data-profile-language][lang="tg"]').getAttribute("href"),"/person-tg");
     await open("/company#news");
+    assert.equal(await page.locator(".co-hero-copy p").textContent(),identity);
     assert.equal(await page.locator("#news article").first().getAttribute("id"), "studio-accessibility");
     assert.equal(await page.locator("#mobile-nav a[data-label='research']").getAttribute("href"), "/research"+suffix);
     await open("/projects");

@@ -181,7 +181,7 @@ body[data-vr-ui] .overline {margin:0 0 16px;color:var(--vu-accent);font:650 .78r
 .brand-intro .intro-copy {position:relative;z-index:1;min-width:0}
 .brand-intro h1 {font-size:clamp(3.1rem,5.55vw,5.2rem);font-weight:650;letter-spacing:-.055em;line-height:1.04;margin:0;text-wrap:balance}
 .brand-intro .intro-copy>p:not(.overline),.spotlight p:not(.overline) {font-size:clamp(1rem,1.35vw,1.18rem);line-height:1.65;max-width:50ch;color:var(--vu-muted);margin:22px 0 28px}
-.brand-intro .horizon {width:116%;margin-inline:-8%;aspect-ratio:720/500;background:center/contain no-repeat url("/assets/horizon.svg");display:grid;justify-items:center;mask-image:linear-gradient(to right,transparent,black 16% 84%,transparent)}
+.brand-intro .horizon {width:116%;margin-inline:-3% -13%;aspect-ratio:720/500;background:center/contain no-repeat url("/assets/horizon.svg");display:grid;justify-items:center;mask-image:linear-gradient(to right,transparent,black 16% 84%,transparent)}
 .horizon img {width:22.22%;height:auto;margin-top:17.22%;filter:drop-shadow(0 0 18px #578bffaa)}
 body:is(.home-page,.products-page) .hero-actions .button {padding:13px 21px;min-height:48px;border-radius:100px;font-size:.94rem}
 body:is(.home-page,.products-page) .hero-actions .primary {background:#94e4ff}
@@ -230,12 +230,13 @@ html[data-platform-theme=light] .home-page .vp-home-search input::placeholder {c
 @media(max-width:980px) {
   .site-header:has(.home-quick-links) .header-actions {margin-left:auto}
   .brand-intro .container {grid-template-columns:55% 45%}
+  .brand-intro h1 {font-size:5.8vw}
   .home-page .vp-apps {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:760px) {
   .brand-intro .container,.pathways,.updates,.order-start,.spotlight {grid-template-columns:100%}
   .brand-intro .container {padding-bottom:0}
-  .brand-intro h1 {font-size:clamp(2.55rem,10vw,4rem)}
+  .brand-intro h1 {font-size:clamp(2.1rem,10.5vw,4rem)}
   .brand-intro .horizon {width:min(108%,440px);margin:0;justify-self:center}
   .intro-copy .hero-actions .button {flex:auto}
   .pathways {gap:12px}
