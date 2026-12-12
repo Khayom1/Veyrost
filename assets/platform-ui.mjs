@@ -27,6 +27,14 @@ function render(){
   }
   if(!results.querySelector("a"))results.append(el("p",l()[3]));
 }
+// Search fields may consume Escape to clear their text before the dialog sees it.
+dialog.addEventListener("keydown",event=>{
+  if(event.key==="Escape" && !event.isComposing && event.target===q){
+    event.preventDefault();
+    event.stopPropagation();
+    dialog.close();
+  }
+});
 let opener;function open(){if(dialog.open)return;opener=document.activeElement;localize();render();dialog.showModal();q.focus()}
 button.addEventListener("click",open);close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>opener?.focus());q.addEventListener("input",render);q.addEventListener("keydown",e=>{
   if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
