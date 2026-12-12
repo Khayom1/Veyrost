@@ -142,3 +142,21 @@ test("verified account session returns the server profile instead of stale brows
  assert.equal(await verifyAccountSession(exportClient({users:[user,{...user,id:"B"}]}).client,opts),null);
  assert.equal(await verifyAccountSession(exportClient().client,{...opts,expectedOwner:null}),null);
 });
+
+test("account export stops on a stalled query and does not dispatch further requests after timeout",async()=>{
+ let calls=0,signal,resolveLate;
+ const client={auth:{getUser:async()=>({data:{user}})},from(){calls++;return {select(){return this},eq(){return this},order(){return this},range(){return this},abortSignal(s){signal=s;return new Promise(resolve=>{resolveLate=resolve;});}}}};
+ await assert.rejects(collectAccountExport(client,{timeoutMs:60}),/export unavailable/);
+ assert.equal(signal?.aborted,true);assert.equal(calls,1);
+ resolveLate({data:[],count:0});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(calls,1);
+});
+test("security checkup rejects a stalled identity response before assurance or further reads",async()=>{
+ let reads=0,assurance=0,resolveLate;
+ const client={auth:{getUser(){reads++;return new Promise(resolve=>{resolveLate=resolve;});},mfa:{getAuthenticatorAssuranceLevel(){assurance++;return {data:{currentLevel:"aal2",nextLevel:"aal2"}};}}}};
+ await assert.rejects(accountSecuritySnapshot(client,user.id,{timeoutMs:60}),/Security status unavailable/);
+ resolveLate({data:{user}});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(reads,1);assert.equal(assurance,0);
+});
