@@ -1,6 +1,6 @@
 # VEYROST
 
-> Independent software development studio and browser-based coding workspace in Tajikistan. Accepted development work is currently free of charge within the agreed scope and available capacity. Paid services are planned but not available yet.
+> Independent technology brand from Tajikistan. VEYROST develops software products and provides development services. VEYROST Studio is its independent browser-based coding workspace. Accepted development work is currently free of charge within the agreed scope and available capacity. Paid services are planned but not available yet.
 
 VEYROST reviews requests for websites, Android apps, Telegram bots, scripts and automation. Small accepted tasks may be delivered as working results; larger projects may be limited to an agreed MVP. Acceptance is not automatic. A new request uses 20 VRC from free account credits when enough credits are available. VRC are internal request credits, not money. Third-party expenses such as domains and hosting are not automatically included. Do not submit passwords, private keys, verification codes or sensitive customer data.
 
@@ -11,6 +11,8 @@ Users can request development help or independently create and edit source files
 ## Official public pages
 
 - [Home](https://veyrost.com/)
+- [Products](https://veyrost.com/products)
+- [Open VEYROST Studio](https://studio.veyrost.com/)
 - [VEYROST Studio public overview](https://studio.veyrost.com/about)
 - [Studio public sitemap](https://studio.veyrost.com/sitemap.xml)
 - [Services (English)](https://veyrost.com/services)

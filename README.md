@@ -1,6 +1,6 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, small apps, Telegram bots, scripts and workflow automation. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository contains the studio’s website, client portal and browser-based coding workspace.
+**[VEYROST](https://veyrost.com/) is an independent technology brand in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, small apps, Telegram bots, scripts and workflow automation. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository contains the studio’s website, client portal and browser-based coding workspace.
 
 ## VEYROST Studio — browser-based coding workspace
 
@@ -61,12 +61,14 @@ The ecosystem begins with software, AI security and developer tooling. Its direc
 
 ## The ecosystem
 
+[Products](https://veyrost.com/products) · [Projects](https://veyrost.com/projects) · [Services](https://veyrost.com/services)
+
 | Product | Domain | Purpose |
 | --- | --- | --- |
 | [VEYROST Studio](https://studio.veyrost.com/about) | Developer workspace | Browser-based source editing, templates, local diagnostics and export. |
 | [SkillGuard](https://github.com/Khayom1/SkillGuard) | AI security | Local-first static security scanning for AI agent skills and their bundled files. |
 | [VEYROST-DEVKIT](https://github.com/Khayom1/VEYROST-DEVKIT) | Developer tooling | Local-first repository health, quality and selected security checks with explainable reports. |
-| [VEYROST Core](https://veyrost.com/) | Ecosystem | The central identity, product directory and long-term engineering direction. |
+| [VEYROST](https://veyrost.com/) | Ecosystem | The central identity, product directory and long-term engineering direction. |
 
 ### SkillGuard — AI security
 

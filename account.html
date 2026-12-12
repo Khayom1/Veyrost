@@ -56,7 +56,7 @@
 </div>
 </section>
 </main>
-<footer class="account-footer"><a href="/help">Help</a> · <a lang="tg" href="/help-tg">Кӯмак</a> · <a lang="ru" href="/help-ru">Помощь</a> · © 2026 VEYROST · <span data-i="footer">One account for the entire platform</span> · <a href="privacy.html" data-i="privacyLink">Privacy Policy</a></footer>
+<footer class="account-footer"><a href="/products" data-i="productsLink">Products</a> · <a href="/help" data-i="helpLink">Help Center</a> · <a href="/contact" data-i="contactLink">Contact</a> · © 2026 VEYROST · <span data-i="footer">One account for the entire platform</span> · <a href="privacy.html" data-i="privacyLink">Privacy Policy</a></footer>
 <script>
 (function(){
   const form=document.getElementById("auth-form"),status=document.getElementById("auth-connection"),retry=document.getElementById("auth-retry");
@@ -133,6 +133,9 @@ const emailCodeLabels={
  tj:{requestEmailCode:"Фиристодани коди нав",emailCodeHelp:"Паёми охирини VEYROST-ро кушоед ва коди дохили онро ворид кунед. Агар паём нарасад, Спамро санҷед.",openEmailCode:"Ворид кардани коди почта",closeEmailCode:"Пинҳон кардани варақаи код",emailCodePurpose:"Код барои чӣ фиристода шуд?",confirmSignup:"Тасдиқи почтаи электронӣ",recoverPassword:"Барқарор кардани рамз",emailCode:"Коди 8-рақама аз почта",verifyEmailCode:"Кодро тасдиқ кунед",invalidEmailCode:"Код нодуруст аст, муҳлаташ гузаштааст ё аллакай истифода шудааст. Коди нав дархост кунед.",invalidCodeFormat:"Коди 8-рақамаро аз паёми почта ворид кунед."}
 };
 for(const [locale,labels] of Object.entries(emailCodeLabels))Object.assign(routes[locale],labels);
+Object.assign(routes.en,{productsLink:"Products",helpLink:"Help Center",contactLink:"Contact",verifyLabel:"Security verification",manageLabel:"Account management"});
+Object.assign(routes.ru,{productsLink:"Продукты",helpLink:"Справочный центр",contactLink:"Контакты",verifyLabel:"Проверка безопасности",manageLabel:"Управление аккаунтом"});
+Object.assign(routes.tj,{productsLink:"Маҳсулот",helpLink:"Маркази кӯмак",contactLink:"Тамос",verifyLabel:"Санҷиши амният",manageLabel:"Идоракунии ҳисоб"});
 let lang="en", registerMode=false, lastEmail="", passwordVisible=false;
 try{const saved=localStorage.getItem(languageKey);if(saved&&routes[saved])lang=saved;}catch{}
 const dashboardLabels={en:{activeLabel:"Account active",profileHeading:"Profile",mfaDetail:"Add a second verification step",revokeDetail:"End other sessions",exportDetail:"Save a copy of your account data",exitDetail:"End this session"},ru:{activeLabel:"Аккаунт активен",profileHeading:"Профиль",mfaDetail:"Дополнительный уровень защиты",revokeDetail:"Завершить другие сеансы",exportDetail:"Скачать копию своих данных",exitDetail:"Завершить текущий сеанс"},tj:{activeLabel:"Ҳисоб фаъол аст",profileHeading:"Профил",mfaDetail:"Қадами иловагии муҳофизат",revokeDetail:"Анҷоми сеансҳои дигар",exportDetail:"Нусхаи маълумоти худро гиред",exitDetail:"Анҷоми сеанси ҷорӣ"}};for(const k of Object.keys(routes))Object.assign(routes[k],dashboardLabels[k]);
@@ -150,6 +153,10 @@ $("language-current").textContent=lang.toUpperCase();
 $("language-menu-toggle").setAttribute("aria-label",lang.toUpperCase()+" · "+({en:"Choose language",ru:"Выбрать язык",tj:"Интихоби забон"}[lang]));
 $("full-name").placeholder=text("fullNamePlaceholder");$("password").placeholder=registerMode?({en:"At least 12 characters",ru:"Не менее 12 символов",tj:"Ҳадди ақал 12 аломат"}[lang]):text("passwordPlaceholder");$("password-toggle-label").textContent=text(passwordVisible?"hidePassword":"showPassword");$("password-toggle").setAttribute("aria-label",text(passwordVisible?"hidePassword":"showPassword"));
 document.querySelectorAll("[data-i]").forEach(n=>{const value=text(n.dataset.i);if(n.dataset.i==="hero")n.innerHTML=value;else n.textContent=value;});
+document.title=text("accountHeading");
+document.querySelector('[data-i="helpLink"]').href={en:"/help",ru:"/help-ru",tj:"/help-tg"}[lang];
+document.querySelector(".account-management").setAttribute("aria-label",text("manageLabel"));
+$("auth-turnstile").setAttribute("aria-label",text("verifyLabel"));
 $("auth-submit").textContent=registerMode?text("register"):text("login");
 $("tab-login").setAttribute("aria-pressed",String(!registerMode));
 $("tab-register").setAttribute("aria-pressed",String(registerMode));

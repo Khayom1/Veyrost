@@ -9,7 +9,11 @@ const mq=matchMedia("(prefers-color-scheme: light)");let preference=themeValue(r
 function apply(){root.dataset.platformTheme=preference==="system"?(mq.matches?"light":"dark"):preference;root.dataset.platformText=read("text","normal")==="large"?"large":"normal";}
 apply();mq.addEventListener("change",apply);
 const el=(tag,t)=>{const e=document.createElement(tag);if(t)e.textContent=t;return e};
-const button=el("button","⌕");button.type="button";button.className="vp-trigger";button.setAttribute("aria-keyshortcuts","Control+K Meta+K");document.body.append(button);
+const button=el("button","⌕");button.type="button";button.className="vp-trigger";button.setAttribute("aria-keyshortcuts","Control+K Meta+K");const actions=document.querySelector(".home-quick-links + .header-actions");
+if(actions){
+  button.textContent="";
+  actions.prepend(button);
+}else document.body.append(button);
 const dialog=el("dialog");dialog.className="vp-dialog";dialog.setAttribute("aria-labelledby","vp-title");
 const title=el("h2");title.id="vp-title";const close=el("button"),q=el("input"),theme=el("select"),size=el("select"),reset=el("button"),results=el("div");close.type=reset.type="button";q.type="search";q.autocomplete="off";results.className="vp-results";results.setAttribute("aria-live","polite");dialog.append(title,close,q,theme,size,reset,results);document.body.append(dialog);
 function option(v,t){const o=el("option",t);o.value=v;return o}

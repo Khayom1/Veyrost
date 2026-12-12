@@ -1,8 +1,13 @@
 export default [
   {
-    "path": "index.html",
+    "path": "/",
     "title": "Overview · Обзор · Шарҳи умумӣ",
     "keywords": "home company"
+  },
+  {
+    "path": "/products",
+    "title": "Products · Продукты · Маҳсулот",
+    "keywords": "software developer tools программы инструменты барномаҳо абзорҳо"
   },
   {
     "path": "https://studio.veyrost.com/",
@@ -15,14 +20,14 @@ export default [
     "keywords": "website web app Android Telegram bot script automation design UX UI technical audit сайт приложение бот скрипт автоматизация дизайн аудит сомона барнома бот скрипт тарроҳӣ аудит"
   },
   {
-    "path": "projects.html",
+    "path": "/projects",
     "title": "Projects · Проекты · Лоиҳаҳо",
     "keywords": "portfolio repository GitHub"
   },
   {
-    "path": "company.html",
+    "path": "/company",
     "title": "Company · Компания · Ширкат",
-    "keywords": "engineering"
+    "keywords": "news updates founder engineering новости объявления основатель хабарҳо эълонҳо муассис"
   },
   {
     "path": "/brief",
@@ -35,134 +40,116 @@ export default [
     "keywords": "services project examples orders templates FAQ password recovery справка помощь пароль восстановление кӯмак савол рамз барқарор"
   },
   {
-    "path": "contact.html",
+    "path": "/contact",
     "title": "Contact · Контакты · Тамос",
-    "keywords": "email support"
+    "keywords": "email support Telegram почта поддержка тамос дастгирӣ"
   },
   {
-    "path": "studio.html",
-    "title": "Display settings · Настройки интерфейса · Танзимоти намоиш",
+    "path": "/studio",
+    "title": "Display preferences · Настройки отображения · Танзимоти намоиш",
     "keywords": "settings layout theme display preferences тема оформление танзимот намоиш"
   },
   {
-    "path": "research.html",
+    "path": "/research",
     "title": "Research · Исследования · Таҳқиқот",
-    "keywords": "articles science"
+    "keywords": "articles science research science articles таҳқиқот мақолаҳо илм исследования статьи наука"
   },
   {
-    "path": "research-ru.html",
-    "title": "Исследования",
-    "keywords": "статьи"
-  },
-  {
-    "path": "research-tg.html",
-    "title": "Таҳқиқот",
-    "keywords": "мақолаҳо"
-  },
-  {
-    "path": "request-help.html",
+    "path": "/request-help",
     "title": "Open-source help · Помощь · Кӯмак",
-    "keywords": "request support"
+    "keywords": "request support open source request поддержка запрос дархост кӯмак"
   },
   {
-    "path": "request-help-ru.html",
-    "title": "Запросить помощь",
-    "keywords": "поддержка"
-  },
-  {
-    "path": "request-help-tg.html",
-    "title": "Дархости кӯмак",
-    "keywords": "лоиҳа"
-  },
-  {
-    "path": "person.html",
+    "path": "/person",
     "title": "Founder · Основатель · Муассис",
-    "keywords": "profile"
+    "keywords": "profile founder profile основатель профиль муассис профил"
   },
   {
-    "path": "person-ru.html",
-    "title": "Основатель",
-    "keywords": "профиль"
-  },
-  {
-    "path": "person-tg.html",
-    "title": "Муассис",
-    "keywords": "профил"
-  },
-  {
-    "path": "orders.html",
+    "path": "/orders",
     "title": "Orders · Заказы · Фармоишҳо",
     "keywords": "customer portal order tracking status VRC заказ статус заявки фармоиш пайгирӣ ҳолат"
   },
   {
-    "path": "account.html",
+    "path": "/account",
     "title": "Account · Аккаунт · Ҳисоб",
     "keywords": "login sign in register account password recovery вход регистрация пароль воридшавӣ сабти ном ҳисоб рамз"
   },
   {
-    "path": "posts/cepochka-protivorechiy-prompt-tehnika-ru.html",
-    "title": "cepochka protivorechiy prompt tehnika ru",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/cepochka-protivorechiy-prompt-tehnika-ru",
+    "title": "Цепочка противоречий: проверка сложных решений",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "ru"
   },
   {
-    "path": "posts/chain-of-contradiction-prompt-technique-en.html",
-    "title": "chain of contradiction prompt technique en",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/chain-of-contradiction-prompt-technique-en",
+    "title": "Chain of Contradiction: Stress-Testing Decisions",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "en"
   },
   {
-    "path": "posts/chain-of-contradiction-prompt-technique-tg.html",
-    "title": "chain of contradiction prompt technique tg",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/chain-of-contradiction-prompt-technique-tg",
+    "title": "Занҷири зиддият: санҷиши қарорҳои ЗС",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "tg"
   },
   {
-    "path": "posts/counterfactual-adversarial-self-critique-prompt-en.html",
-    "title": "counterfactual adversarial self critique prompt en",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/counterfactual-adversarial-self-critique-prompt-en",
+    "title": "Counterfactual Adversarial Self-Critique",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "en"
   },
   {
-    "path": "posts/counterfactual-adversarial-self-critique-prompt-tg.html",
-    "title": "counterfactual adversarial self critique prompt tg",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/counterfactual-adversarial-self-critique-prompt-tg",
+    "title": "Худтанқиди рақобатии контрфактуалӣ",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "tg"
   },
   {
-    "path": "posts/devils-advocate-prompt-ai-self-critique-en.html",
-    "title": "devils advocate prompt ai self critique en",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/devils-advocate-prompt-ai-self-critique-en",
+    "title": "The Devil's Advocate Prompt",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "en"
   },
   {
-    "path": "posts/devils-advocate-prompt-ai-self-critique-tg.html",
-    "title": "devils advocate prompt ai self critique tg",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/devils-advocate-prompt-ai-self-critique-tg",
+    "title": "Техникаи адвокати шайтон",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "tg"
   },
   {
-    "path": "posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru.html",
-    "title": "kontrfakticheskaya sostyazatelnaya samokritika pro ru",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/kontrfakticheskaya-sostyazatelnaya-samokritika-pro-ru",
+    "title": "Контрфактическая состязательная самокритика",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "ru"
   },
   {
-    "path": "posts/prompt-advokat-dyavola-samokritika-ii-ru.html",
-    "title": "prompt advokat dyavola samokritika ii ru",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/prompt-advokat-dyavola-samokritika-ii-ru",
+    "title": "Адвокат дьявола: самокритика ИИ",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "ru"
   },
   {
-    "path": "posts/three-phase-verification-prompt-en.html",
-    "title": "three phase verification prompt en",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/three-phase-verification-prompt-en",
+    "title": "Three-Phase Verification Prompt",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "en"
   },
   {
-    "path": "posts/three-phase-verification-prompt-tg.html",
-    "title": "three phase verification prompt tg",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/three-phase-verification-prompt-tg",
+    "title": "Санҷиши семарҳилавӣ",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "tg"
   },
   {
-    "path": "posts/trehfaznaya-verifikaciya-prompt-ru.html",
-    "title": "trehfaznaya verifikaciya prompt ru",
-    "keywords": "Research · Таҳқиқот · Исследования"
+    "path": "/posts/trehfaznaya-verifikaciya-prompt-ru",
+    "title": "Трёхфазная верификация",
+    "keywords": "Research · Таҳқиқот · Исследования",
+    "locale": "ru"
   },
   {
-    "path": "dashboard.html",
+    "path": "/dashboard",
     "title": "Dashboard · Панель · Панели шахсӣ",
-    "keywords": "orders activity notifications"
+    "keywords": "orders activity notifications customer dashboard notifications кабинет уведомления кабинети муштарӣ огоҳиномаҳо"
   },
   {
     "path": "/portfolio",
@@ -188,5 +175,30 @@ export default [
     "path": "/reports",
     "title": "Delivered projects · Выполненные проекты · Лоиҳаҳои анҷомёфта",
     "keywords": "delivery reports completed results отчёт результаты ҳисобот натиҷа"
+  },
+  {
+    "path": "/projects/shahrvand",
+    "title": "SHAHRVAND",
+    "keywords": "project проект лоиҳа"
+  },
+  {
+    "path": "/projects/bozorcha",
+    "title": "Bozorcha",
+    "keywords": "project проект лоиҳа"
+  },
+  {
+    "path": "/projects/skillguard",
+    "title": "SkillGuard",
+    "keywords": "project проект лоиҳа"
+  },
+  {
+    "path": "/projects/veyrost-devkit",
+    "title": "VEYROST-DEVKIT",
+    "keywords": "project проект лоиҳа"
+  },
+  {
+    "path": "/projects/aura",
+    "title": "AURA",
+    "keywords": "project проект лоиҳа"
   }
 ];

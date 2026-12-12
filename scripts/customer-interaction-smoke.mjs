@@ -189,17 +189,51 @@ try {
     assert.equal(await page.evaluate(key => sessionStorage.getItem(key), BRIEF_STORAGE_KEY), null);
     assert.equal(await page.locator("#brief-import").isVisible(), false);
 
+    const suffix = help.slice("/help".length);
+    const productTitle = {en:"Products", ru:"Продукты", tj:"Маҳсулот"}[locale];
+    await open("/");
+    await page.locator(".intro-copy a[href='/products']").click();
+    await page.waitForURL(origin + "/products");
+    assert.equal(await page.locator("h1").textContent(), productTitle);
+    assert.equal(await page.locator(".spotlight a.primary").getAttribute("href"), "https://studio.veyrost.com/");
+    assert.equal(await page.locator("#mobile-nav a[aria-current]").getAttribute("href"), "/products");
+    await page.locator(".vp-trigger").click();
+    await page.locator(".vp-dialog input").fill(productTitle);
+    assert.equal(await page.locator(".vp-results a").first().getAttribute("href"), origin + "/products");
+    await page.keyboard.press("Escape");
+    await page.locator(".vp-dialog").waitFor({state:"hidden"});
+    await open("/company#news");
+    assert.equal(await page.locator("#news article").first().getAttribute("id"), "studio-accessibility");
+    assert.equal(await page.locator("#mobile-nav a[data-label='research']").getAttribute("href"), "/research"+suffix);
     await open("/projects");
     const projects = page.locator("#project-grid .project-card");
     assert.equal(await projects.count(), 22);
     await page.locator("#project-search").fill("skillguard");
     assert.equal(await projects.count(), 1);
     assert.match(await projects.first().textContent(), /SkillGuard/);
+    const description = await projects.first().locator(".description").textContent();
+    if(locale!=="en") assert.match(description, /[а-я]/i);
+    await projects.first().locator("h3 a").click();
+    await page.waitForURL(origin+"/projects/skillguard");
+    assert.equal(await page.locator("html").getAttribute("lang"),htmlLang);
+    if(locale!=="en") assert.match(await page.locator("h1").textContent(), /[а-я]/i);
+    await open("/projects");
     await page.locator("#project-search").fill("veyrost-missing-project-sample");
     assert.equal(await projects.count(), 0);
 
     await open("/contact");
     assert.equal(await page.locator("#support-email-channel a[href^=mailto]").textContent(), "prafessorittiloot@gmail.com");
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value:{
+      writeText: async text => { window.copiedEmail = text; }
+    }}));
+    await page.locator("#copy-email").click();
+    assert.equal(await page.evaluate(()=>window.copiedEmail), "prafessorittiloot@gmail.com");
+    await page.locator("main [data-help-center]").first().click();
+    await page.waitForURL(origin+help);
+    await page.locator("#help-search").fill("Telegram");
+    assert.ok(await page.locator("[data-guide]:visible").count() > 0);
+    await page.locator("#help-search").fill("missingqzzxyz");
+    assert.ok(await page.locator("#help-empty").isVisible());
     assert.deepEqual(errors, [], "Customer pages must load all first-party resources without runtime errors");
     console.log("PASS landing, navigation, brief handoff, order intake, project filtering and contact:", width, htmlLang);
     await context.close();

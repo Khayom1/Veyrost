@@ -132,6 +132,7 @@ test("sitemap contains only canonical-host URLs and all core pages", async () =>
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   const required = [
     "https://veyrost.com/",
+    "https://veyrost.com/products",
     "https://veyrost.com/projects",
     "https://veyrost.com/services",
     "https://veyrost.com/company",

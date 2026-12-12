@@ -15,7 +15,7 @@ test("search ranks title matches and handles punctuation and Tajik spelling",()=
   assert.equal(search(records,"qzzxyznotfound").length,0);
 });
 test("localized search routes stay on the portal and preserve the selected locale",()=>{
-  for(const path of ["/services","/brief","/help"]){
+  for(const path of ["/services","/brief","/help","/research","/person","/request-help"]){
     for(const [lang,suffix] of [["en",""],["ru","-ru"],["tg","-tg"],["tj","-tg"]]){
       assert.equal(localizeSearchPath(path,lang),path+suffix);
       assert.ok(storagePaths.has(path+suffix));
@@ -43,4 +43,25 @@ test("help answers reflect the catalog, privacy and anonymous brief workflow in 
     assert.ok(order.includes('href="/brief'+suffix+'"'));
     assert.ok(order.includes('href="/orders#order-form"'));
   }
+});
+
+test("corporate directory and search use distinct canonical destinations",()=>{
+  const paths = records.map(record=>record.path);
+  assert.equal(new Set(paths).size,paths.length);
+  for(const path of paths){
+    if(path==="https://studio.veyrost.com/")continue;
+    assert.ok(storagePaths.has(path),path);
+    assert.doesNotMatch(path,/^\/(services|person|brief|help|research|request-help)-(ru|tg)$/);
+  }
+  const html=read("products.html");
+  const page=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
+  assert.equal(page.url,"https://veyrost.com/products");
+  assert.equal(page["@type"],"CollectionPage");
+  for(const item of page.mainEntity.itemListElement){
+    const url=item.url.replace("https://veyrost.com/","/");
+    assert.ok(paths.includes(url),url);
+    assert.ok(html.includes('href="'+url+'"'),url);
+    assert.ok(html.includes(">"+item.name+"<"));
+  }
+  for(const term of ["products","продукты","маҳсулот"]) assert.equal(search(records,term)[0].path,"/products");
 });

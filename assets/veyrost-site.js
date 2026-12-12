@@ -12,9 +12,11 @@ const toast = (message) => {
 // Shared animated navigation: one vertical dropdown across all breakpoints.
 const menu=$("#menu-toggle");
 const mobile=$("#mobile-nav");
+if(mobile)mobile.inert=true;
 const headerActions=$(".header-actions");
 const closeMobileMenu=({restoreFocus=false}={})=>{
   const wasOpen=Boolean(mobile?.classList.contains("open"));
+  if(mobile)mobile.inert=true;
   mobile?.classList.remove("open");
   mobile?.setAttribute("aria-hidden","true");
   menu?.setAttribute("aria-expanded","false");
@@ -23,6 +25,8 @@ const closeMobileMenu=({restoreFocus=false}={})=>{
 };
 menu?.addEventListener("click",()=>{
   const open=!mobile?.classList.contains("open");
+  closeLanguageMenu();
+  if(mobile)mobile.inert=!open;
   mobile?.classList.toggle("open",open);
   mobile?.setAttribute("aria-hidden",String(!open));
   menu.setAttribute("aria-expanded",String(open));
@@ -45,7 +49,8 @@ import { normalizeComparisonIds, toggleComparisonId, resolveComparisonProjects, 
 import { bindResponsiveLanguageSwitch } from "./responsive-language-switch.mjs?v=20261203-header-visible1";
 let language="en";
 try{language=localStorage.getItem("veyrost-language")||"en"}catch(_){}
-if(!dictionaries[language])language="en";
+if(language==="tg")language="tj";
+if(!Object.hasOwn(dictionaries,language))language="en";
 function navigationLabel(open){
   const key=open?"Close navigation":"Open navigation";
   const dictionary=dictionaries[language]||dictionaries.en;
@@ -82,13 +87,13 @@ Object.assign(translations.tj,{
 
 const originalText=new WeakMap();
 const originalAttrs=new WeakMap();
-function translateDocument(){
+function translateText(root){
   const dict=dictionaries[language]||dictionaries.en;
-  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   let node;
   while((node=walker.nextNode())){
     const parent=node.parentElement;
-    if(!parent||/^(SCRIPT|STYLE|NOSCRIPT|CODE|PRE|TEXTAREA|INPUT)$/.test(parent.tagName))continue;
+    if(!parent||parent.translate===false||/^(SCRIPT|STYLE|NOSCRIPT|CODE|PRE|TEXTAREA|INPUT)$/.test(parent.tagName))continue;
     if(!originalText.has(node))originalText.set(node,node.nodeValue);
     const source=originalText.get(node);
     const trimmed=source.trim();
@@ -100,6 +105,10 @@ function translateDocument(){
       node.nodeValue=leading+translated+trailing;
     }else node.nodeValue=source;
   }
+}
+function translateDocument(){
+  const dict=dictionaries[language]||dictionaries.en;
+  translateText(document.body);
   $$("[placeholder],[title],[aria-label],[data-label]").forEach(el=>{
     if(!originalAttrs.has(el))originalAttrs.set(el,{});
     const saved=originalAttrs.get(el);
@@ -156,12 +165,14 @@ function syncLanguageControls(){
 function applyLanguage(){
   translateDocument();
   syncLanguageControls();
-  document.querySelectorAll("[data-help-center]").forEach(link=>{link.href={en:"/help",ru:"/help-ru",tj:"/help-tg"}[language]||"/help";});
-  $$("[data-brief-link]").forEach(link=>{link.href={en:"/brief",ru:"/brief-ru",tj:"/brief-tg"}[language];});
-  $$("[data-service-guide]").forEach(link=>{
-    link.href={en:"/services",ru:"/services-ru",tj:"/services-tg"}[language];
-  });
   menu?.setAttribute("aria-label",navigationLabel(Boolean(mobile?.classList.contains("open"))));
+  // Preserve the destination fragment when changing editions.
+  const suffix=language==="tj"?"-tg":language==="ru"?"-ru":"";
+  for(const link of $$("a[href]")){
+    if(link.origin!==location.origin || link.getAttribute("href").startsWith("#") || link.lang || link.hreflang || link.closest(".language-menu"))continue;
+    const match=link.pathname.match(/^\/(research|request-help|person|brief|services|help)(?:-ru|-tg)?(?:\.html)?$/);
+    if(match)link.href="/"+match[1]+suffix+link.search+link.hash;
+  }
   const toastNode=$("#site-toast");
   if(toastNode?.classList.contains("show")&&toastNode.dataset.sourceMessage)toastNode.textContent=(dictionaries[language]||{})[toastNode.dataset.sourceMessage]||toastNode.dataset.sourceMessage;
   window.dispatchEvent(new Event("veyrost:languagechange"));
@@ -170,6 +181,7 @@ const languageTrigger=$("#language-menu-toggle"), languageMenu=$("#language-menu
 function closeLanguageMenu(){if(languageMenu)languageMenu.hidden=true;languageTrigger?.setAttribute("aria-expanded","false");}
 languageTrigger?.addEventListener("click",event=>{
   event.preventDefault();event.stopPropagation();
+  closeMobileMenu();
   const opening=languageMenu?.hidden===true;
   if(languageMenu)languageMenu.hidden=!opening;
   languageTrigger.setAttribute("aria-expanded",String(opening));
@@ -180,7 +192,7 @@ document.addEventListener("click",event=>{
   const button=event.target?.closest?.("[data-lang]");
   if(!button)return;
   const next=String(button.dataset.lang||"en").toLowerCase();
-  if(!dictionaries[next])return;
+  if(!Object.hasOwn(dictionaries,next))return;
   language=next; closeLanguageMenu();
   if(languageMenu?.contains(button))languageTrigger?.focus();
   try{localStorage.setItem("veyrost-language",language)}catch(_){}
@@ -216,6 +228,10 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
   if(compareClear){compareClear.disabled=selectedIds.length===0;compareClear.textContent=copy("clearCompare");}
   renderStaticCompareLabels();
  };
+ const profiles=new Map([
+   ["skillguard","/projects/skillguard"],["devkit","/projects/veyrost-devkit"],
+   ["shahrvand","/projects/shahrvand"],["bozorcha","/projects/bozorcha"],["aura","/projects/aura"]
+ ]);
  const renderCompareDialog=()=>{
   if(!compareContent)return;
   compareContent.innerHTML=resolveComparisonProjects(selectedIds,all).map(project=>{
@@ -229,6 +245,7 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
    ${repositoryUrl?`<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(copy("compareRepository"))}</a>`:""}
    <button class="project-compare-remove" type="button" data-compare-remove="${escapeHTML(project.id)}">${escapeHTML(copy("removeCompare"))}</button></article>`;
   }).join("");
+  translateText(compareContent);
  };
  const render=()=>{
   const query=(input?.value||"").trim().toLowerCase(),group=filter?.value||"All",localeDictionary=dictionaries[language]||{};
@@ -236,15 +253,18 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
   projectGrid.innerHTML=list.length?list.map(p=>{
    const repositoryUrl=getSafeRepositoryUrl(p.url);
    const sourceLink=repositoryUrl?`<a class="arrow-link" href="${escapeHTML(repositoryUrl)}" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>`:'<span class="tag">SOURCE LINK UNAVAILABLE</span>';
+   const profile=profiles.get(p.id);
+   const name=escapeHTML(p.name);
    const selected=selectedIds.includes(p.id);
    const compareControl=repositoryUrl&&p.visibility!=="private"?`<button class="project-compare-toggle" type="button" data-project-compare="${escapeHTML(p.id)}" aria-pressed="${selected}">${escapeHTML(copy(selected?"removeCompare":"addCompare"))}</button>`:"";
    return `<article class="card project-card" data-veyrost-layout-item data-layout-id="project-${escapeHTML(p.id)}">
     <div class="card-foot"><span class="tag purple">${escapeHTML(p.group)}</span><span class="tag">${escapeHTML(p.status)}</span></div>
-    <h3>${escapeHTML(p.name)}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
+    <h3>${profile?`<a href="${profile}">${name}</a>`:name}</h3><div class="project-repo">${escapeHTML(p.repo)} · ${escapeHTML(p.language)}</div><p class="description">${escapeHTML(p.description)}</p>
     <div class="project-meta"><span class="tag">${escapeHTML(p.type)}</span>${p.updated?'<span class="tag">'+escapeHTML(p.updated)+'</span>':''}</div>
     ${compareControl?`<div class="project-card-actions">${compareControl}</div>`:""}
     <div class="card-foot"><span class="project-repo">PUBLIC REPOSITORY</span>${sourceLink}</div></article>`;
   }).join(""):'<div class="empty-state">No projects match this search. Try another term or category.</div>';
+  translateText(projectGrid);
   const locale=dictionaries[language]||{};
   if(count)count.textContent=`${list.length} ${locale["PUBLIC PROJECTS"]||"PUBLIC PROJECTS"}`;
   renderCompareBar();if(compareDialog?.open)renderCompareDialog();
@@ -256,10 +276,13 @@ if(projectGrid&&Array.isArray(window.VEYROST_PROJECTS)){
   if(result.action==="limit"){toast(copy("compareLimit"));return;}
   if(result.action==="invalid"){toast(copy("compareInvalid"));return;}
   selectedIds=result.ids;persistSelection();render();
+  $$("[data-project-compare]",projectGrid).find(item=>item.dataset.projectCompare===button.dataset.projectCompare)?.focus({preventScroll:true});
  });
  compareContent?.addEventListener("click",event=>{
   const button=event.target?.closest?.("[data-compare-remove]");if(!button)return;
   selectedIds=toggleComparisonId(selectedIds,button.dataset.compareRemove,all).ids;persistSelection();render();
+  if(selectedIds.length<2)compareDialog.close();
+  else $("[data-compare-remove]",compareContent)?.focus();
  });
  compareOpen?.addEventListener("click",()=>{
   if(selectedIds.length<2)return;renderCompareDialog();

@@ -8,7 +8,7 @@ const dictionaries = new Function(source.replace(
   "export const dictionaries = { en, ru, tj };",
   "return { en, ru, tj };"
 ))();
-const pages = ["index.html","projects.html","company.html","contact.html","research.html","studio.html","engineering-status.html"];
+const pages = ["index.html","products.html","projects.html","company.html","contact.html","research.html","studio.html","engineering-status.html"];
 test("shared localization module exports all three dictionaries and the new homepage copy", () => {
   assert.ok(source.trim().length > 0, "shared localization module must not be empty");
   assert.ok(source.includes("export const dictionaries = { en, ru, tj };"), "shared localization module must expose its named dictionary export");
