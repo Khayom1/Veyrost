@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {randomUUID} from "node:crypto";
+import {handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
 const config=JSON.parse(await readFile(process.argv[2],"utf8"));
 const base=new URL(config.API_URL);
 assert.ok(["127.0.0.1","localhost"].includes(base.hostname)&&base.protocol==="http:"&&base.port==="54321","Refusing non-local Auth service");
@@ -80,3 +81,63 @@ const signedOut=await fetch(new URL("/auth/v1/logout?scope=local",base),{method:
 assert.ok(signedOut.ok,"Local session logout succeeds");
 console.log("PASS disposable Auth confirmed-account lifecycle: isolated mail, confirmation, preserved identity, sign-in, verified user and logout; no real mailbox or external provider");
 
+
+// Verify the actual account Worker session implementation against the same
+// disposable Auth instance. Only the test harness translates the fixture URL;
+// deployed Workers retain the existing production-denial and environment gates.
+const fixtureOrigin="https://abcdefghijklmnopqrst.supabase.co";
+const accountOrigin="https://accounts.veyrost.com";
+const objects=new Map();
+const env={
+ ACCOUNT_SERVER_PILOT:"true",
+ ACCOUNT_TEST_AUTH_ORIGIN:fixtureOrigin,
+ ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_local_fixture",
+ ACCOUNT_TEST_REFRESH:"true",
+ ACCOUNT_SESSIONS:{
+  idFromName:name=>name,
+  get:name=>{
+   if(!objects.has(name)){
+    const values=new Map();
+    const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};
+    objects.set(name,new AccountPilotSession({storage},env));
+   }
+   return {fetch:(url,init)=>objects.get(name).fetch(new Request(url,init))};
+  }
+ }
+};
+const actualFetch=globalThis.fetch;
+let upstream=0;
+globalThis.fetch=async(url,init)=>{
+ const target=new URL(url);
+ assert.equal(target.origin,fixtureOrigin,"Worker may reach only the synthetic Auth endpoint");
+ assert.ok(target.pathname.startsWith("/auth/v1/"),"Only local Auth routes are permitted");
+ const local=new URL(target.pathname+target.search,base);
+ assert.equal(local.origin,base.origin);
+ const headers=new Headers(init?.headers);headers.set("apikey",key);
+ upstream++;
+ return actualFetch(local,{...init,headers,redirect:"error"});
+};
+const sessionRequest=(path,method="GET",cookie="",body)=>new Request(accountOrigin+path,{method,headers:{Origin:accountOrigin,Cookie:cookie,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+try{
+ const absent=await handleAccountSession(sessionRequest("/api/session"),env);
+ assert.equal(absent.status,401);
+ const signedIn=await handleAccountSession(sessionRequest("/api/session/login","POST","",{...sample,captchaToken:"local-fixture-only"}),env);
+ assert.equal(signedIn.status,200,"Worker signs in a confirmed disposable Auth identity");
+ const issued=await signedIn.json();
+ assert.equal(issued.user.id,identity.id);assert.equal(issued.user.email,sample.email);
+ assert.equal(issued.refreshable,true);
+ assert.deepEqual(Object.keys(issued).sort(),["authenticated","expiresIn","refreshable","user"]);
+ const cookie=signedIn.headers.get("set-cookie");
+ assert.match(cookie,/^__Host-veyrost-account=[a-f0-9]{64};/);
+ assert.match(cookie,/; Secure; HttpOnly; SameSite=Lax$/);
+ const sessionCookie=cookie.split(";")[0];
+ const read=await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env);
+ assert.equal(read.status,200);
+ assert.equal((await read.json()).user.id,identity.id);
+ const out=await handleAccountSession(sessionRequest("/api/session/logout","POST",sessionCookie,{}),env);
+ assert.equal(out.status,200);
+ assert.match(out.headers.get("set-cookie"),/Max-Age=0/);
+ assert.equal((await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env)).status,401);
+ assert.ok(upstream>=4);
+ console.log("PASS actual account Worker session lifecycle against disposable Supabase Auth: identity, opaque cookie, server-only storage and logout");
+}finally{globalThis.fetch=actualFetch;}
