@@ -24,7 +24,7 @@ AURA is a browser-local hand-input layer for the VEYROST spatial interface.
 
 ## Requirements and limitations
 
-- HTTPS (GitHub Pages satisfies this) or localhost.
+- HTTPS or localhost.
 - A modern browser with camera permission, WebAssembly and WebGL/GPU support where available.
 - This is an input prototype, not the final full-site AURA layer. It still needs physical-device tuning, calibration controls, long-session performance checks and integration across the website.
 - Hand pose thresholds are heuristic and may need tuning across camera angles, lighting and hand sizes.

@@ -1,10 +1,10 @@
-# Google sign-in setup for VEYROST
+# Google sign-in for the existing corporate account page
 
 The VEYROST account page now includes one Google button for both sign-in and registration. Supabase Auth creates the user on the first successful Google authorization and reuses the same account on later sign-ins. Supabase can automatically link a verified Google identity to an existing account with the same email address.
 
 The browser uses the shared Supabase PKCE client and returns to `/account.html` on `https://veyrost.com`. The user's saved destination is restored after the callback. The app requests basic Google sign-in only.
 
-**Activation requirement:** the frontend integration is committed, but Google OAuth cannot complete until a Google OAuth Web Client ID and Client Secret are created and configured in the Supabase project. Never put the client secret in this repository or in browser code.
+Verify provider status and redirect settings in the correct tenant. Keep the corporate flow available during migration. Do not apply these settings to the independent Account pilot or replace production settings for a test.
 
 ## 1. Google Cloud
 
@@ -29,7 +29,6 @@ Open the [VEYROST Supabase project](https://supabase.com/dashboard/project/ausqy
 6. Authorize these exact **Redirect URLs**:
    - `https://veyrost.com/account.html`
    - `https://veyrost.com/account.html?recovery=1`
-   - `https://veyrost.com/orders.html`
 
 The account page handles Google OAuth and email confirmations. Password-reset emails include `?recovery=1`. Add exact URLs for additional production callback routes before using them.
 
@@ -39,7 +38,7 @@ The account page handles Google OAuth and email confirmations. Password-reset em
 - **Email registration:** the user enters full name, email, password and password confirmation once, then confirms the email.
 - **Email sign-in:** only email and password are shown. Full name and password confirmation are hidden and are not required.
 - **Persistent session:** Supabase stores the session in the shared browser storage and refreshes it automatically. A user who is already signed in on the same origin should not be asked to fill the form again. The new origin cannot read sessions stored by the old one; sign in again with the same account to see the same orders.
-- **Orders:** the same Supabase user ID owns the customer's orders. Google and email sign-in must resolve to the same verified email identity to avoid duplicate accounts.
+- **Orders:** preserve the original verified Auth UUID. Never merge accounts or transfer ownership based only on an email match.
 
 ## Security
 
