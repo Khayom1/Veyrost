@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
 const origin="https://accounts.veyrost.com";
 function fixture(){
- const objects=new Map();const env={ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_AUTH_ORIGIN:"https://abcdefghijklmnopqrst.supabase.co",ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",ACCOUNT_SESSIONS:{idFromName:n=>n,get:n=>{if(!objects.has(n)){const values=new Map();const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};objects.set(n,new AccountPilotSession({storage}));}return {fetch:(url,init)=>objects.get(n).fetch(new Request(url,init))};}}};
+ const objects=new Map();const env={ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_AUTH_ORIGIN:"https://abcdefghijklmnopqrst.supabase.co",ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",ACCOUNT_SESSIONS:{idFromName:n=>n,get:n=>{if(!objects.has(n)){const values=new Map();const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};objects.set(n,new AccountPilotSession({storage},env));}return {fetch:(url,init)=>objects.get(n).fetch(new Request(url,init))};}}};
  return {env,objects};
 }
 function request(path,method="GET",cookie="",body,from=origin){return new Request(origin+path,{method,headers:{Origin:from,Cookie:cookie,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});}
@@ -97,4 +97,30 @@ test("other-session sign-out is scoped to the verified current identity and requ
  assert.equal(result.status,200);assert.deepEqual(await result.json(),{otherSessionsRevoked:true});assert.equal(count,1);
  assert.equal(result.headers.has("Set-Cookie"),false);
  assert.equal((await handleAccountSession(request("/api/session","GET",cookie),env)).status,200);
+});
+
+test("bounded server renewal serializes rotation, keeps tokens private and closes on rejection",async t=>{
+ const {env}=fixture();env.ACCOUNT_TEST_REFRESH="true";
+ const handle="c".repeat(64),cookie=SESSION_COOKIE+"="+handle;
+ const obj=env.ACCOUNT_SESSIONS.get(env.ACCOUNT_SESSIONS.idFromName(handle));
+ const now=Date.now();
+ await obj.fetch("https://internal/create",{method:"POST",body:JSON.stringify({accessToken:"fixture-access-before",refreshToken:"fixture-renew-before",userId:"fixture-owner",requireAal2:false,expiresAt:now+30000,absoluteExpiresAt:now+3600000})});
+ let rotations=0,rejected=false;
+ const user={id:"fixture-owner",email:"owner@example.invalid",email_confirmed_at:"2026-12-12",factors:[]};
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  const u=new URL(url);
+  if(u.pathname==="/auth/v1/token"){
+   assert.equal(u.searchParams.get("grant_type"),"refresh_token");
+   assert.equal(JSON.parse(init.body).refresh_token,"fixture-renew-before");
+   rotations++;return Response.json({access_token:"fixture-access-after",refresh_token:"fixture-renew-after",expires_in:3600});
+  }
+  if(u.pathname==="/auth/v1/user")return rejected?Response.json({},{status:401}):Response.json(user);
+  if(u.pathname==="/auth/v1/logout")return new Response(null,{status:204});
+  throw Error("unexpected synthetic request");
+ });
+ const refresh=()=>handleAccountSession(request("/api/session/refresh","POST",cookie,{}),env);
+ const both=await Promise.all([refresh(),refresh()]);
+ assert.equal(rotations,1);
+ for(const response of both){assert.equal(response.status,200);const data=await response.json();assert.equal(data.user.id,user.id);assert.equal(data.refreshable,true);assert.doesNotMatch(JSON.stringify(data),/fixture-access|fixture-renew/);assert.match(response.headers.get("set-cookie"),/HttpOnly/);}
+ rejected=true;const invalid=await refresh();assert.equal(invalid.status,401);assert.match(invalid.headers.get("set-cookie"),/Max-Age=0/);assert.equal((await refresh()).status,401);
 });

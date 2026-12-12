@@ -18,20 +18,39 @@ Object.assign(copy.tg,{sessionExpired:"Муҳлати сессияи озмои�
 Object.assign(copy.en,{otherSessions:"Sign out other sessions",otherWarning:"This revokes other sessions. Existing access tokens may work until they expire.",confirmOther:"Confirm",cancelOther:"Cancel",othersRevoked:"Other sessions were revoked. Existing access tokens may work until expiry."});
 Object.assign(copy.ru,{otherSessions:"Завершить другие сессии",otherWarning:"Другие сессии будут отозваны. Выданные токены доступа могут действовать до истечения срока.",confirmOther:"Подтвердить",cancelOther:"Отмена",othersRevoked:"Другие сессии отозваны. Выданные токены могут действовать до истечения срока."});
 Object.assign(copy.tg,{otherSessions:"Қатъи сессияҳои дигар",otherWarning:"Сессияҳои дигар қатъ мешаванд. Токенҳои дастрасии қаблан додашуда метавонанд то анҷоми муҳлат амал кунанд.",confirmOther:"Тасдиқ",cancelOther:"Бекор кардан",othersRevoked:"Сессияҳои дигар қатъ шуданд. Токенҳои қаблӣ метавонанд то анҷоми муҳлат амал кунанд."});
-let expiryTimer=null,sessionDeadline=0;
-function clearExpiry(){if(expiryTimer!==null)clearTimeout(expiryTimer);expiryTimer=null;sessionDeadline=0;}
+Object.assign(copy.en,{renewableExpiry:"This isolated session may renew while this page is visible, for at most eight hours."});
+Object.assign(copy.ru,{renewableExpiry:"Тестовая сессия может продлеваться, пока страница открыта, не более восьми часов."});
+Object.assign(copy.tg,{renewableExpiry:"Сессияи озмоишӣ дар саҳифаи фаъол то ҳашт соат тамдид шуда метавонад."});
+let expiryTimer=null,renewTimer=null,sessionDeadline=0,refreshable=false;
+function clearExpiry(){if(expiryTimer!==null)clearTimeout(expiryTimer);if(renewTimer!==null)clearTimeout(renewTimer);expiryTimer=null;renewTimer=null;sessionDeadline=0;refreshable=false;}
 function expireView(){clearExpiry();showLogin();status("sessionExpired");}
 function checkExpiry(){if(sessionDeadline&&Date.now()>=sessionDeadline)expireView();}
-function scheduleExpiry(seconds){
+function scheduleExpiry(seconds,allowRenew=false){
  clearExpiry();
  const lifetime=Number(seconds);
  if(!Number.isFinite(lifetime)||lifetime<=0){expireView();return false;}
  sessionDeadline=Date.now()+Math.min(600,lifetime)*1000;
  expiryTimer=setTimeout(checkExpiry,Math.max(0,sessionDeadline-Date.now()));
+ refreshable=allowRenew===true&&lifetime>10;
+ if(refreshable)renewTimer=setTimeout(maybeRenew,Math.max(1000,(lifetime-60)*1000));
+ $("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];
  return true;
 }
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkExpiry();});
-window.addEventListener("pageshow",checkExpiry);
+async function maybeRenew(){
+ checkExpiry();
+ if(!refreshable||!sessionDeadline||$("signed").hidden||document.visibilityState!=="visible")return;
+ const remaining=sessionDeadline-Date.now();
+ if(remaining>90000)return;
+ if(busy){renewTimer=setTimeout(maybeRenew,2000);return;}
+ busy=true;
+ try{
+  const result=await call("/api/session/refresh",{});
+  if(result.status===200&&result.data.authenticated)showUser(result.data);
+  else expireView();
+ }catch{expireView();}finally{busy=false;ready();}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){checkExpiry();void maybeRenew();}});
+window.addEventListener("pageshow",()=>{checkExpiry();void maybeRenew();});
 function setMode(next){
  if(!["login","signup","recover","confirm","reset"].includes(next)||(!emailEnabled&&next!=="login"))return;
  mode=next;const form=$("login"),password=form.elements.password,otp=form.elements.otp,mfa=form.elements.mfaCode;
@@ -47,13 +66,13 @@ function setMode(next){
 for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy)setMode(button.dataset.mode);});
 
 function status(key=""){message=key;$("status").textContent=copy[lang][key]||copy[lang].unavailable;if(!key)$("status").textContent="";}
-function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];status(message);}
+function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);}
 $("language").addEventListener("change",language);
 function ready(){ $("submit").disabled=busy||!captcha; }
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
 function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){if(!scheduleExpiry(data.expiresIn))return;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;status();}
+function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;status();}
 function showLogin(){ clearExpiry();$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
 async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
 $("retry").addEventListener("click",load);

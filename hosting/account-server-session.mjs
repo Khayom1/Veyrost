@@ -1,7 +1,10 @@
 // Isolated server-only password-session pilot. Supabase owns authentication.
-// Isolated password login, existing TOTP, and opt-in email lifecycle. No OAuth or refresh yet.
+// Isolated password login, TOTP, email lifecycle and opt-in bounded session renewal. No OAuth yet.
 export const SESSION_COOKIE="__Host-veyrost-account";
 export const SESSION_TTL=600;
+const ABSOLUTE_TTL=8*60*60;
+const RENEW_WINDOW=90;
+function canRenew(env,session){return env?.ACCOUNT_TEST_REFRESH==='true'&&typeof session?.refreshToken==='string'&&session.refreshToken.length>0&&Number.isFinite(session.absoluteExpiresAt)&&session.absoluteExpiresAt>session.expiresAt+RENEW_WINDOW*1000;}
 const origin="https://accounts.veyrost.com";
 const tokenPattern=/^[a-f0-9]{64}$/;
 const projectPattern=/^https:\/\/[a-z0-9]{20}\.supabase\.co$/;
@@ -118,8 +121,10 @@ function getObject(env,handle){return env.ACCOUNT_SESSIONS.get(env.ACCOUNT_SESSI
 // Internal Durable Object interface: not mapped to a public URL. The outer Worker never
 // returns its raw storage responses or accepts a caller-specified handle for creation.
 export class AccountPilotSession{
- constructor(ctx){this.ctx=ctx;}
- async fetch(request){
+ constructor(ctx,env){this.ctx=ctx;this.env=env;this.tail=Promise.resolve();}
+ serial(action){const job=this.tail.then(action);this.tail=job.catch(()=>{});return job;}
+ fetch(request){return this.serial(()=>this.dispatch(request));}
+ async dispatch(request){
   const path=new URL(request.url).pathname,storage=this.ctx.storage;
   if(path==="/create"&&request.method==="POST"){
    const data=await request.json();
@@ -133,10 +138,42 @@ export class AccountPilotSession{
    if(!data||data.expiresAt<=Date.now()){await storage.deleteAll();return json(404,{error:"expired"});}
    return json(200,data);
   }
+  if(path==="/renew"&&request.method==="POST"){
+   const env=this.env;
+   if(!env||!isPilotConfigured(env)||env.ACCOUNT_TEST_REFRESH!=="true")return json(404,{error:"not_found"});
+   const previous=await storage.get("session");
+   if(!previous||previous.expiresAt<=Date.now()){await storage.deleteAll();return json(401,{error:"expired"});}
+   if(!canRenew(env,previous))return json(409,{error:"reauthentication_required"});
+   let session=previous;
+   try{
+    // Serialize rotation and deduplicate early/concurrent renewal. Never return
+    // upstream tokens to the browser. An ambiguous failure closes this pilot session.
+    if(previous.expiresAt-Date.now()<=RENEW_WINDOW*1000){
+     const upstream=await authRequest(env,"/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:previous.refreshToken}});
+     if(!upstream.ok)throw Error("renewal rejected");
+     const issued=await upstream.json();
+     if(typeof issued.access_token!=="string"||!issued.access_token||typeof issued.refresh_token!=="string"||!issued.refresh_token||!Number.isFinite(issued.expires_in))throw Error("invalid renewal");
+     const age=Math.min(SESSION_TTL,Math.floor(issued.expires_in)-10,Math.floor((previous.absoluteExpiresAt-Date.now())/1000));
+     if(age<1)throw Error("expired");
+     session={...previous,accessToken:issued.access_token,refreshToken:issued.refresh_token,expiresAt:Date.now()+age*1000};
+    }
+    const verified=await authRequest(env,"/user",{token:session.accessToken});
+    if(!verified.ok)throw Error("identity verification failed");
+    const user=await verified.json();
+    if(!identity(user)||user.id!==previous.userId||!Array.isArray(user.factors)||((previous.requireAal2||needsMfa(user))&&!hasAal2(session.accessToken,user)))throw Error("identity or assurance changed");
+    if(session.expiresAt<=Date.now())throw Error("expired");
+    if(session!==previous)await storage.transaction(async txn=>{await txn.put("session",session);await txn.setAlarm(session.expiresAt);});
+    return json(200,{authenticated:true,user:identity(user),expiresIn:Math.max(0,Math.floor((session.expiresAt-Date.now())/1000)),refreshable:canRenew(env,session)});
+   }catch{
+    await storage.deleteAll();
+    try{await revoke(env,session.accessToken);}catch{}
+    return json(401,{error:"reauthentication_required"});
+   }
+  }
   if(path==="/delete"&&request.method==="POST"){await storage.deleteAll();return json(200,{ok:true});}
   return json(404,{error:"not_found"});
  }
- async alarm(){await this.ctx.storage.deleteAll();}
+ alarm(){return this.serial(async()=>{const session=await this.ctx.storage.get('session');if(session&&session.expiresAt>Date.now()){await this.ctx.storage.setAlarm(session.expiresAt);return;}await this.ctx.storage.deleteAll();});}
 }
 async function load(env,handle){
  if(!handle)return null;
@@ -152,13 +189,25 @@ export async function handleAccountSession(request,env){
  const url=new URL(request.url);
  if(url.origin!==origin||!isPilotConfigured(env))return json(404,{error:"not_found"});
  const path=url.pathname;
- if(!["/api/session/login","/api/session","/api/session/logout","/api/session/logout-others"].includes(path)&&!emailOps.has(path))return json(404,{error:"not_found"});
+ if(!["/api/session/login","/api/session","/api/session/logout","/api/session/logout-others","/api/session/refresh"].includes(path)&&!emailOps.has(path))return json(404,{error:"not_found"});
  const expected=path==="/api/session"?"GET":"POST";
  if(request.method!==expected)return json(405,{error:"method_not_allowed"});
  if(expected==="POST"&&request.headers.get("Origin")!==origin)return json(403,{error:"origin_required"});
  if(url.search)return json(400,{error:"unexpected_query"});
  const handle=readCookie(request);
  try{
+  if(path==="/api/session/refresh"){
+   if(env.ACCOUNT_TEST_REFRESH!=="true")return json(404,{error:"not_found"});
+   if(!handle)return clearCookie(json(401,{authenticated:false}));
+   const renewal=await getObject(env,handle).fetch("https://internal/renew",{method:"POST"});
+   if(renewal.status===401)return clearCookie(json(401,{authenticated:false,error:"reauthentication_required"}));
+   if(renewal.status===409)return json(409,{error:"reauthentication_required"});
+   if(!renewal.ok)return json(503,{error:"unavailable"});
+   const data=await renewal.json();
+   if(!Number.isFinite(data.expiresIn)||data.expiresIn<=0||data.expiresIn>SESSION_TTL||!data.authenticated)return clearCookie(json(401,{authenticated:false}));
+   const response=json(200,{authenticated:true,user:{id:data.user.id,email:data.user.email},expiresIn:data.expiresIn,refreshable:data.refreshable===true});
+   response.headers.set("Set-Cookie",sessionCookie(handle,data.expiresIn));return response;
+  }
   if(emailOps.has(path)){
    if(await load(env,handle))return json(409,{error:"already_signed_in"});
    return await emailLifecycle(request,env,path);
@@ -191,9 +240,12 @@ export async function handleAccountSession(request,env){
     const age=Math.min(SESSION_TTL,Math.floor(issued.expires_in)-10);
     if(age<1)throw Error("expired");
     const next=newHandle();
-    const stored=await getObject(env,next).fetch("https://internal/create",{method:"POST",body:JSON.stringify({accessToken:token,expiresAt:Date.now()+age*1000})});
+    const now=Date.now();
+    const session={accessToken:token,expiresAt:now+age*1000,userId:user.id,requireAal2:needsMfa(user)};
+    if(env.ACCOUNT_TEST_REFRESH==="true"&&typeof issued.refresh_token==="string"&&issued.refresh_token){session.refreshToken=issued.refresh_token;session.absoluteExpiresAt=now+ABSOLUTE_TTL*1000;}
+    const stored=await getObject(env,next).fetch("https://internal/create",{method:"POST",body:JSON.stringify(session)});
     if(stored.status!==201)throw Error("storage unavailable");
-    const response=json(200,{authenticated:true,user:identity(user),expiresIn:age});
+    const response=json(200,{authenticated:true,user:identity(user),expiresIn:age,...(canRenew(env,session)?{refreshable:true}:{})});
     response.headers.set("Set-Cookie",sessionCookie(next,age));return response;
    }catch{try{await revoke(env,token);}catch{}return json(503,{error:"unavailable"});}
   }
@@ -218,6 +270,6 @@ export async function handleAccountSession(request,env){
    if(!result.ok)return json(result.status===429?429:503,{error:result.status===429?"rate_limited":"unavailable"});
    return json(200,{otherSessionsRevoked:true});
   }
-  return json(200,{authenticated:true,user:identity(user),expiresIn:Math.max(0,Math.floor((session.expiresAt-Date.now())/1000))});
+  return json(200,{authenticated:true,user:identity(user),expiresIn:Math.max(0,Math.floor((session.expiresAt-Date.now())/1000)),...(canRenew(env,session)?{refreshable:true}:{})});
  }catch{return json(503,{error:"unavailable"});}
 }
