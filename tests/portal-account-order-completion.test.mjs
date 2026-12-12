@@ -160,3 +160,25 @@ test("security checkup rejects a stalled identity response before assurance or f
  await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(reads,1);assert.equal(assurance,0);
 });
+
+test("ambiguous order submission confirms only the exact owned request and handles network throws",async()=>{
+ const {submitCustomerOrder}=await import("../assets/order-submission-safety.mjs");
+ const payload={idempotency_key:"fixture-key",project_title:"Fixture",description:"Synthetic request",service_type:"website",budget_min:10,budget_max:20,budget_currency:"TJS",deadline:null};
+ const row={...payload,id:"order-a",customer_id:user.id};
+ for(const insert of [async()=>{throw Error("offline")},async()=>({error:Error("ambiguous")})]){
+  assert.equal(await submitCustomerOrder({owner:user.id,payload,current:()=>true,insert,lookup:async()=>({data:row})}),true);
+  for(const data of [{...row,customer_id:"B"},{...row,idempotency_key:"other"},{...row,budget_max:21},null])await assert.rejects(submitCustomerOrder({owner:user.id,payload,current:()=>true,insert,lookup:async()=>({data})}));
+ }
+ let active=true,lookups=0;
+ assert.equal(await submitCustomerOrder({owner:user.id,payload,current:()=>active,insert:async()=>{active=false;throw Error("offline")},lookup:async()=>{lookups++;return {data:row}}}),false);
+ assert.equal(lookups,0);
+});
+test("closing an account read deadline immediately rejects an outstanding read",async()=>{
+ const {createAccountReadDeadline}=await import("../assets/veyrost-account-flow.mjs");
+ const budget=createAccountReadDeadline({timeoutMs:30000});
+ let started;const ready=new Promise(resolve=>{started=resolve});
+ const pending=budget.run(signal=>{started(signal);return new Promise(()=>{});});
+ const signal=await ready;budget.close();
+ await assert.rejects(pending,/Account request unavailable/);
+ assert.equal(signal.aborted,true);
+});
