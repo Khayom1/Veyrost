@@ -26,7 +26,7 @@ export function productClient({issuer,clientId,redirect,allowEmail=false,local=f
   const tx=await take();
   if(!tx||tx.issuer!==issuer||tx.clientId!==clientId||tx.redirect!==redirect||!Number.isFinite(tx.expiresAt)||tx.expiresAt<=Date.now()||
     tx.state!==params.get("state")||!tx.nonce||!tx.verifier)throw Error("invalid transaction");
-  const request=(path,init={})=>transport(issuer+path,{...init,redirect:"error",credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
+  const request=(path,init={})=>transport(issuer+path,{...init,redirect:"manual",credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
   const exchanged=await request("/oauth/token",{method:"POST",body:new URLSearchParams({grant_type:"authorization_code",code:params.get("code"),client_id:clientId,redirect_uri:redirect,code_verifier:tx.verifier})});
   if(!exchanged.ok)throw Error("grant rejected");
   const {id_token:jwt}=await exchanged.json();

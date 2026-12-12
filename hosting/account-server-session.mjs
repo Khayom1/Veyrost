@@ -22,11 +22,20 @@ async function bodyJson(request){
  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
 export function isPilotConfigured(env){return env.ACCOUNT_SERVER_PILOT==="true"&&projectPattern.test(env.ACCOUNT_TEST_AUTH_ORIGIN||"")&&env.ACCOUNT_TEST_AUTH_ORIGIN!==forbiddenProduction&&typeof env.ACCOUNT_TEST_PUBLISHABLE_KEY==="string"&&env.ACCOUNT_TEST_PUBLISHABLE_KEY.startsWith("sb_publishable_")&&!!env.ACCOUNT_SESSIONS;}
+// Workers supports manual redirect handling only. Do not resend a request
+// or forward credentials to a redirect target on any runtime.
+async function fixedFetch(url,options){
+ let redirect="error";
+ try{new Request(url,{redirect});}catch{redirect="manual";}
+ const response=await fetch(url,{...options,redirect});
+ if(response.status>=300&&response.status<400)throw Error("redirect rejected");
+ return response;
+}
 async function authRequest(env,path,{method="GET",token,body}={}){
  const headers=new Headers({apikey:env.ACCOUNT_TEST_PUBLISHABLE_KEY,Accept:"application/json"});
  if(token)headers.set("Authorization","Bearer "+token);
  if(body!==undefined)headers.set("Content-Type","application/json");
- return fetch(env.ACCOUNT_TEST_AUTH_ORIGIN+"/auth/v1"+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(8000)});
+ return fixedFetch(env.ACCOUNT_TEST_AUTH_ORIGIN+"/auth/v1"+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
 }
 async function revoke(env,token){const r=await authRequest(env,"/logout?scope=local",{method:"POST",token});return r.ok||r.status===401||r.status===403;}
 const emailOps=new Set(["/api/session/signup","/api/session/confirm","/api/session/recover","/api/session/reset"]);
@@ -51,7 +60,7 @@ async function screenNewPassword(env,password){
    const digest=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(password));
    const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("").toUpperCase();
    if(controller.signal.aborted)return "unavailable";
-   const response=await fetch("https://api.pwnedpasswords.com/range/"+hash.slice(0,5),{method:"GET",headers:{"Add-Padding":"true",Accept:"text/plain"},redirect:"error",credentials:"omit",cache:"no-store",signal:controller.signal});
+   const response=await fixedFetch("https://api.pwnedpasswords.com/range/"+hash.slice(0,5),{method:"GET",headers:{"Add-Padding":"true",Accept:"text/plain"},credentials:"omit",cache:"no-store",signal:controller.signal});
    if(response.status!==200||!/^text\/plain(?:\s*;|$)/i.test(response.headers.get("content-type")||"")||!response.body)return "unavailable";
    const reader=response.body.getReader();
    let size=0;const chunks=[];
@@ -685,9 +694,9 @@ export async function boundedSession(request,env){
    let input;
    try{input=await bodyJson(request.clone());}catch{return json(400,{error:"invalid_request"});}
    if(!captchaInput(input))return json(400,{error:"captcha"});
-   const check=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{
+   const check=await fixedFetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{
     method:"POST",body:new URLSearchParams({secret:env.ACCOUNT_TEST_TURNSTILE_SECRET,response:input.captchaToken,remoteip:ip}),
-    signal:AbortSignal.timeout(5000),redirect:"error"});
+    signal:AbortSignal.timeout(5000)});
    if(!check.ok)throw Error("verification unavailable");
    const verdict=await check.json();
    if(verdict.success!==true||verdict.hostname!==new URL(origin).hostname)return json(403,{error:"captcha"});

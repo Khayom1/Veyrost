@@ -29,6 +29,11 @@ jobs:
           for provider in google github; do
             grep -F "✔ $provider browser-bound S256" "$RUNNER_TEMP/account-unit.log"
           done
+      - name: Run bundled Workers in isolated workerd with SQLite Durable Objects
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/runtime" --no-audit --no-fund miniflare@4.20251217.0
+          NODE_PATH="$RUNNER_TEMP/runtime/node_modules" node scripts/account-worker-runtime.mjs "$RUNNER_TEMP/account-release"
       - name: Install pinned Supabase CLI
         run: |
           set -euo pipefail
@@ -116,7 +121,7 @@ jobs:
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           grep '^PASS ' "$RUNNER_TEMP/account-integration.log" >> "$GITHUB_STEP_SUMMARY"
           cd "$RUNNER_TEMP/account-release"
-          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' --format=gnu -cf - ACCOUNT-RELEASE.md candidate rollback | gzip -n > ../account-release.tar.gz
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' --format=gnu -cf - ACCOUNT-RELEASE.md candidate foundation rollback rollback-workerd | gzip -n > ../account-release.tar.gz
           cd ..
           sha256sum account-release.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Stop disposable stack
