@@ -1,6 +1,6 @@
 # Supabase production release checklist
 
-Use this checklist for the two Edge Functions only. The canonical public website is served by Cloudflare Workers at https://veyrost.com. Legacy GitHub Pages remains transitional until the real-account Auth cutover passes. Neither website deployment proves that Supabase functions were deployed.
+Use this checklist for the two Edge Functions. The corporate website is served at https://veyrost.com. Keep the repository public. See [current release gates](../PROJECT-STATUS.md).
 
 ## Customer order portal
 
@@ -66,15 +66,10 @@ Rollback is a forward-only source change on `main`, followed by the same guarded
 5. Commit the reviewed rollback to `main`, run all CI checks, and dispatch the production workflow with `DEPLOY`.
 6. Repeat the post-deployment checks. Keep the legacy token removed once the secure proxy is confirmed deployed.
 
-A workflow failure or a successful GitHub Pages deployment is not evidence that Supabase production functions have been updated.
+Verify the deployed source and version of both functions independently of the corporate website.
 
-## Production evidence and remaining release gates
+## Evidence to retain privately
 
-Recorded 2026-12-07 from the linked production project and GitHub public smoke checks, not from a real customer session:
-
-- Both Edge Functions are active: `veyrost-auth` (gateway JWT verification disabled by design) and `veyrost-proxy` (gateway JWT verification enabled).
-- Production public smoke passed; it does not substitute for authenticated browser and email delivery tests.
-- Migration history differs from some tracked filenames. Reconcile all differences in an isolated database before any blanket migration push.
-- Keep production credentials, customer data and database exports out of GitHub and CI artifacts. Obtain an encrypted, access-controlled backup and prove restoration in a separate environment before a destructive change or public commercial launch.
-- Real-account gate remains open: email registration, OTP/resend, recovery, Google OAuth, customer order lifecycle and two-account ownership isolation. Use dedicated test identities; record pass/fail only, never codes or session tokens.
-- Do not retire the legacy callback or change GitHub visibility until the real-account gate and deployment rollback evidence are confirmed.
+- Compare deployed module hashes with the reviewed commit. Verify current origin configuration and denial of retired origins before and after deployment.
+- Reconcile migration names, versions and schemas in isolation. Require an encrypted backup with an isolated restore test.
+- Exercise verification, recovery, OAuth and two-account ownership checks with dedicated identities. Keep all credentials, customer data and database exports out of Git and CI artifacts.

@@ -9,7 +9,7 @@ The project reference is `ausqyjwouxfkbnzbyogf`, matching `supabase/config.toml`
 
 ## Customer order portal
 
-The official customer portal is at https://veyrost.com/orders. Both Edge Functions reject browser origins from the retired sites, including when a stale configuration lists them. The database protects order data with Row Level Security. Submitting an order creates a private queue entry.
+The official customer portal is at https://veyrost.com/orders. The reviewed source rejects retired browser origins. Verify the deployed modules and runtime policy separately. Preserve owner-only order history under RLS. New submissions remain paused.
 
 Email/password registration supports Gmail addresses. Google OAuth requires a Google OAuth Client ID and Client Secret in Supabase Authentication → Providers → Google; follow GOOGLE-AUTH.md. No Gmail mailbox or Drive access is requested.
 
