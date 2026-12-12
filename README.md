@@ -1,10 +1,10 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is a digital technology and software development brand in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository contains the corporate website, client portal and browser-based coding workspace.
+**[VEYROST](https://veyrost.com/) is a digital technology and software development brand in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed; existing customers retain access to their order history. This repository contains the corporate website, client portal and browser-based coding workspace.
 
 ## VEYROST Studio — browser-based coding workspace
 
-[VEYROST Studio](https://studio.veyrost.com/about) complements development requests with an independent browser-based workspace. Users can create and edit source files from a phone, tablet or computer, choose web, Python or Node.js source templates, search code, run local diagnostics, import supported public GitHub files and export ZIP or JSON. Templates do not execute Python or Node.js. Private cloud storage requires a verified account and MFA and has resource limits. Code execution, hosting, automatic publishing and AI integration are not currently available; personal GitHub authorization is not yet generally available.
+[VEYROST Studio](https://studio.veyrost.com/about) is an independent browser-based workspace. Users can create and edit source files from a phone, tablet or computer, choose web, Python or Node.js source templates, search code, run local diagnostics, import supported public GitHub files and export ZIP or JSON. Templates do not execute Python or Node.js. Private cloud storage requires a verified account and MFA and has resource limits. Code execution, hosting, automatic publishing and AI integration are not currently available; personal GitHub authorization is not yet generally available.
 
 - [Public Studio overview](https://studio.veyrost.com/about)
 - [Open the workspace](https://studio.veyrost.com/)
@@ -13,9 +13,9 @@
 
 [Company & newsroom](https://veyrost.com/company) — dated announcements, documented product status, roadmap and official contact links. Update the dated news and roadmap sections in `company.html`, including the RU/TJ translations, and verify the production URL after publishing. Do not publish customer data, unverified metrics or promised release dates.
 
-## Customer orders and project requests
+## Existing customer orders
 
-**[Place an order / start a project](https://veyrost.com/orders)** — submit a project brief, create an account, track review status and receive updates. Scope and delivery terms are agreed after review; submission is not automatic acceptance. The [official service FAQ](https://veyrost.com/services#ordering-faq) explains what you can order and why submitting a brief is not the same as posting a command to an AI assistant.
+New custom development orders are paused. Existing customers can [track their orders](https://veyrost.com/orders) and access support through their account.
 
 
 <p align="center">

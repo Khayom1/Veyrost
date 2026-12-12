@@ -129,7 +129,7 @@ try {
     await page.keyboard.press("Escape");
     assert.equal(await menu.getAttribute("aria-expanded"), "false");
     assert.equal(await page.locator(":focus").getAttribute("id"), "menu-toggle");
-    assert.equal(await page.locator("#home-order-cta").textContent(), heading);
+    assert.equal(await page.locator("#home-order-cta").count(), 0);
     const studioLink = page.locator("a[href=\"https://studio.veyrost.com/\"]").filter({hasText: /Studio/});
     assert.ok(await studioLink.count() >= 1, "Studio entry point is present");
     assert.equal(await page.locator("#home-studio").count(), 1);
@@ -137,11 +137,8 @@ try {
     assert.equal(await page.locator("#aura-toggle, #layout-toggle, #menu-repair-notice").count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
-    assert.match(await page.locator("#home-order-cost").textContent(), /20 VRC/);
-    await page.locator("#home-order-cta").click();
-    await page.waitForURL(url => /^\/account(?:\.html)?$/.test(url.pathname));
-    const destination = await page.evaluate(() => localStorage.getItem("veyrost-auth-next"));
-    assert.match(destination ?? "", /\/orders#order-form/);
+    assert.equal(await page.locator("#home-order-cost").isVisible(), true);
+    assert.equal(await page.locator('a[href$="#order-form"]').count(),0);
 
     const briefPath = help.replace("/help", "/brief");
     await open(services);
@@ -186,34 +183,11 @@ try {
 
     signedIn = true;
     await open("/orders#order-form");
-    const importButton = page.locator("#brief-import-button");
-    await importButton.waitFor();
-    const titleField = page.locator("#project-title");
-    const detailsField = page.locator("#details");
-    assert.equal(await titleField.inputValue(), "");
-    await titleField.fill("Keep this existing input");
-    await importButton.click();
-    assert.equal(await titleField.inputValue(), "Keep this existing input");
-    assert.equal(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).title, BRIEF_STORAGE_KEY), saved.title);
-    await titleField.fill("");
-    await importButton.click();
-    assert.equal(await titleField.inputValue(), saved.title);
-    assert.equal(await detailsField.inputValue(), saved.details);
-    assert.equal(await page.locator("#service").inputValue(), saved.service);
-    assert.equal(await page.locator("#consent").isChecked(), false);
-    assert.equal(await page.evaluate(key => sessionStorage.getItem(key), BRIEF_STORAGE_KEY), null);
-    assert.equal(await page.locator("#brief-import").isVisible(), false);
-
-    await page.locator("#contact-value").fill("fixture@example.invalid");
-    await page.locator("#consent").check();
-    await page.locator("#submit").click();
-    await page.waitForURL(origin+"/orders#my-orders");
-    await page.locator("#orders .ordercard").first().waitFor();
-    const submitted = await page.evaluate(()=>window.submittedOrder);
-    assert.equal(submitted.project_title,saved.title);
-    assert.equal(submitted.service_type,saved.service);
-    assert.ok(submitted.privacy_consent_at && submitted.idempotency_key);
-    assert.match(await page.locator("#orders").textContent(),/Workshop booking bot/);
+    assert.equal(await page.locator("#order-pause-heading").isVisible(),true);
+    assert.equal(await page.locator("#order").isVisible(),false);
+    assert.equal(await page.locator("#submit").isDisabled(),true);
+    await page.locator("#order").evaluate(form=>form.dispatchEvent(new Event("submit",{cancelable:true,bubbles:true})));
+    assert.equal(await page.evaluate(()=>window.submittedOrder),undefined);
     await open("/reports");
     await page.waitForFunction(lang=>document.documentElement.lang===lang,htmlLang);
     const suffix = help.slice("/help".length);
@@ -269,7 +243,7 @@ try {
     await page.locator("#help-search").fill("missingqzzxyz");
     assert.ok(await page.locator("#help-empty").isVisible());
     assert.deepEqual(errors, [], "Customer pages must load all first-party resources without runtime errors");
-    console.log("PASS navigation, brief handoff, mock submission and tracking, projects, contact and support:", width, htmlLang);
+    console.log("PASS navigation, brief handoff, paused intake, projects, contact and support:", width, htmlLang);
     await context.close();
   }
 } finally {

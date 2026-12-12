@@ -1,12 +1,12 @@
 # VEYROST
 
-> VEYROST is a digital technology and software development brand from Tajikistan. We build digital products, applications, web platforms, developer tools and automation software. VEYROST currently develops software only. We do not manufacture physical products or hardware. VEYROST Studio is its independent browser-based coding workspace. Accepted development work is currently free of charge within the agreed scope and available capacity. Paid services are planned but not available yet.
+> VEYROST is a digital technology and software development brand from Tajikistan. We build digital products, applications, web platforms, developer tools and automation software. VEYROST currently develops software only. We do not manufacture physical products or hardware. VEYROST Studio is its independent browser-based coding workspace. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed.
 
-VEYROST reviews requests for websites, Android apps, Telegram bots, scripts and automation. Small accepted tasks may be delivered as working results; larger projects may be limited to an agreed MVP. Acceptance is not automatic. A new request uses 20 VRC from free account credits when enough credits are available. VRC are internal request credits, not money. Third-party expenses such as domains and hosting are not automatically included. Do not submit passwords, private keys, verification codes or sensitive customer data.
+New custom development requests are not accepted. Existing customers can access their previous orders and support through their accounts. Do not submit passwords, private keys, verification codes or sensitive customer data.
 
 ## VEYROST Studio
 
-Users can request development help or independently create and edit source files in VEYROST Studio from a phone, tablet or computer. Available features include source templates, code search, local diagnostics, supported public GitHub file import and ZIP/JSON export. Private cloud storage requires a verified account and MFA and has resource limits. Templates do not execute Python or Node.js; code execution, hosting, automatic publishing and AI integration are not currently available. Personal GitHub authorization is not yet generally available. Device-local repositories also support commits, branches, local pull requests with fast-forward merging, and issue tracking; these actions do not publish to GitHub.
+Users can independently create and edit source files in VEYROST Studio from a phone, tablet or computer. Available features include source templates, code search, local diagnostics, supported public GitHub file import and ZIP/JSON export. Private cloud storage requires a verified account and MFA and has resource limits. Templates do not execute Python or Node.js; code execution, hosting, automatic publishing and AI integration are not currently available. Personal GitHub authorization is not yet generally available. Device-local repositories also support commits, branches, local pull requests with fast-forward merging, and issue tracking; these actions do not publish to GitHub.
 
 ## Official public pages
 
@@ -19,7 +19,7 @@ Users can request development help or independently create and edit source files
 - [Services (Тоҷикӣ)](https://veyrost.com/services-tg)
 - [Services (Русский)](https://veyrost.com/services-ru)
 - [Prepare a project brief](https://veyrost.com/brief)
-- [Customer orders and request tracking](https://veyrost.com/orders) (account access may be required; not a public source of customer data)
+- [Existing customer order tracking](https://veyrost.com/orders) (account access may be required; not a public source of customer data)
 - [Privacy policy](https://veyrost.com/privacy)
 - [Projects](https://veyrost.com/projects)
 - [Company](https://veyrost.com/company)
