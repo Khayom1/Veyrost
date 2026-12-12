@@ -92,6 +92,19 @@ jobs:
         run: node --test tests/*.test.cjs tests/*.test.mjs
 
 
+      - name: Verify paused order intake on disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f veyrost-order-pause-test >/dev/null 2>&1 || true' EXIT
+          docker run -d --network none --name veyrost-order-pause-test -e POSTGRES_HOST_AUTH_METHOD=trust --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo,readonly" postgres:17
+          ready=0
+          for _ in {1..30}; do
+            if docker exec veyrost-order-pause-test pg_isready -h /var/run/postgresql -U postgres && docker exec veyrost-order-pause-test test -f /var/lib/postgresql/data/postmaster.pid && docker exec veyrost-order-pause-test sh -c 'test "$(head -n 1 /var/lib/postgresql/data/postmaster.pid)" = 1'; then ready=1; break; fi
+            sleep 1
+          done
+          [[ "$ready" == 1 ]]
+          docker exec veyrost-order-pause-test psql -X -v ON_ERROR_STOP=1 -U postgres -f /repo/tests/order-intake-pause.sql
+
       - name: Install Chromium for responsive browser testing
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1

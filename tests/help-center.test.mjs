@@ -37,7 +37,8 @@ test('all three public help pages expose ten static answers and three copyable t
     assert.equal((html.match(/<textarea readonly/g)||[]).length,3);
     const faq=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
     assert.equal(faq.mainEntity.length,10);
-    assert.ok(html.includes('href="/orders#order-form"'));
+    assert.ok(html.includes('href="/orders#my-orders"'));
+    assert.ok(!html.includes('href="/orders#order-form"'));
     assert.ok(html.includes('href="/account"'));
     assert.doesNotMatch(html,/type="submit"|<form\b|mailto:/);
   }

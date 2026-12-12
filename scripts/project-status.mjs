@@ -9,7 +9,7 @@ const checks = [
   ["WEB-03","Website foundation","Responsive mobile layout","assets/veyrost-corporate.css",/@media\(max-width:760px\)/],
   ["WEB-04","Website foundation","EN/RU/TJ language selectors","index.html",/data-lang="en"[\s\S]*data-lang="ru"[\s\S]*data-lang="tj"/],
   ["WEB-05","Website foundation","Multi-page navigation includes projects, Studio and company","index.html",/href="projects\.html"[\s\S]*href="https:\/\/studio\.veyrost\.com\/"[\s\S]*href="company\.html"/],
-  ["WEB-06","Website foundation","The homepage links to order intake and selected work","index.html",/id="home-order-cta"[\s\S]*id="home-work"/],
+  ["WEB-06","Website foundation","The homepage presents products, selected work and paused service intake","index.html",/href="\/products"[\s\S]*id="home-work"[\s\S]*Custom software development and new orders are postponed/],
   ["WEB-07","Website foundation","Project directory has category filters and an inventory grid","projects.html",/project-filter[\s\S]*id="project-grid"/],
   ["WEB-08","Website foundation","Dedicated contact and collaboration page","contact.html",/mailto:prafessorittiloot@gmail\.com/],
   ["WEB-09","Website foundation","Project inventory advertises the public portfolio only","projects.html",/22 PUBLIC PROJECTS/],
@@ -44,7 +44,7 @@ const checks = [
 
   // Customer-facing navigation.
   ["INT-01","Public navigation","Homepage links to the service guide","index.html",/data-service-guide/],
-  ["INT-02","Public navigation","Local help links follow the selected language","assets/veyrost-site.js",/help-ru[\s\S]*help-tg/],
+  ["INT-02","Public navigation","Local help links follow the selected language","assets/veyrost-site.js",/language==="tj"\?"-tg":language==="ru"\?"-ru"[\s\S]*services\|help[\s\S]*link\.href=.*suffix/],
   ["INT-03","Public navigation","Homepage offers a keyboard skip link","index.html",/href="#main-content"/],
   ["INT-04","Public navigation","Project directory can filter public projects","assets/veyrost-site.js",/filterProjects\(/],
   ["INT-05","Public navigation","Guest order page links back to the form after sign-in","orders.html",/next=%2Forders\.html%23order-form/],

@@ -9,7 +9,11 @@ const mq=matchMedia("(prefers-color-scheme: light)");let preference=themeValue(r
 function apply(){root.dataset.platformTheme=preference==="system"?(mq.matches?"light":"dark"):preference;root.dataset.platformText=read("text","normal")==="large"?"large":"normal";}
 apply();mq.addEventListener("change",apply);
 const el=(tag,t)=>{const e=document.createElement(tag);if(t)e.textContent=t;return e};
-const button=el("button","⌕");button.type="button";button.className="vp-trigger";button.setAttribute("aria-keyshortcuts","Control+K Meta+K");document.body.append(button);
+const button=el("button","⌕");button.type="button";button.className="vp-trigger";button.setAttribute("aria-keyshortcuts","Control+K Meta+K");const actions=document.querySelector(".home-quick-links + .header-actions");
+if(actions){
+  button.textContent="";
+  actions.prepend(button);
+}else document.body.append(button);
 const dialog=el("dialog");dialog.className="vp-dialog";dialog.setAttribute("aria-labelledby","vp-title");
 const title=el("h2");title.id="vp-title";const close=el("button"),q=el("input"),theme=el("select"),size=el("select"),reset=el("button"),results=el("div");close.type=reset.type="button";q.type="search";q.autocomplete="off";results.className="vp-results";results.setAttribute("aria-live","polite");dialog.append(title,close,q,theme,size,reset,results);document.body.append(dialog);
 function option(v,t){const o=el("option",t);o.value=v;return o}
@@ -23,6 +27,14 @@ function render(){
   }
   if(!results.querySelector("a"))results.append(el("p",l()[3]));
 }
+// Search fields may consume Escape to clear their text before the dialog sees it.
+dialog.addEventListener("keydown",event=>{
+  if(event.key==="Escape" && !event.isComposing && event.target===q){
+    event.preventDefault();
+    event.stopPropagation();
+    dialog.close();
+  }
+});
 let opener;function open(){if(dialog.open)return;opener=document.activeElement;localize();render();dialog.showModal();q.focus()}
 button.addEventListener("click",open);close.addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>opener?.focus());q.addEventListener("input",render);q.addEventListener("keydown",e=>{
   if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;

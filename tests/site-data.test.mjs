@@ -132,6 +132,7 @@ test("sitemap contains only canonical-host URLs and all core pages", async () =>
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   const required = [
     "https://veyrost.com/",
+    "https://veyrost.com/products",
     "https://veyrost.com/projects",
     "https://veyrost.com/services",
     "https://veyrost.com/company",
@@ -242,7 +243,7 @@ test("workspace category summaries match the currently accessible repository inv
   const workspace = await read("studio.html");
   assert.ok(workspace.includes("SkillGuard, Scancam, AURA, Miss Minutes and Android assistant projects."));
   assert.ok(workspace.includes("9 REPOSITORIES"));
-  assert.ok(workspace.includes("WAYLINE RADIO, VEYROST Core, developer profile and SHAHRVAND."));
+  assert.ok(workspace.includes("WAYLINE RADIO, VEYROST, developer profile and SHAHRVAND."));
   assert.ok(workspace.includes("4 REPOSITORIES"));
   assert.ok(workspace.includes("Chashma, MiniCPM and the is-a.dev registry contribution."));
   assert.ok(workspace.includes("3 REPOSITORIES"));

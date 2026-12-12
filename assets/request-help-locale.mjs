@@ -1,5 +1,5 @@
 const PAGE_BY_LOCALE=Object.freeze({en:"request-help.html",ru:"request-help-ru.html",tj:"request-help-tg.html"});
-const CTA_COPY=Object.freeze({en:"REQUEST OPEN-SOURCE HELP ↗",ru:"ЗАПРОСИТЬ ПОМОЩЬ С ОТКРЫТЫМ КОДОМ ↗",tj:"ДАРХОСТИ КӮМАКИ КУШОДА ↗"});
+const CTA_COPY=Object.freeze({en:"COMMUNITY CONTRIBUTIONS ↗",ru:"ВКЛАД СООБЩЕСТВА ↗",tj:"САҲМГУЗОРИИ ҶОМЕА ↗"});
 export function normalizeRequestHelpLocale(value){const locale=String(value??"").trim().toLowerCase();if(locale==="tg")return"tj";return Object.hasOwn(PAGE_BY_LOCALE,locale)?locale:"en";}
 export function requestHelpPageForLocale(locale){return PAGE_BY_LOCALE[normalizeRequestHelpLocale(locale)];}
 export function requestHelpCtaForLocale(locale){return CTA_COPY[normalizeRequestHelpLocale(locale)];}

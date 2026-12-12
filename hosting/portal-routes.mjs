@@ -39,6 +39,7 @@ export const pageFiles = [
   "project-shahrvand.html",
   "project-skillguard.html",
   "project-veyrost-devkit.html",
+  "products.html",
   "projects.html",
   "reports.html",
   "request-help-ru.html",

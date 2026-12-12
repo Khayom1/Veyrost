@@ -1,5 +1,7 @@
 export const portalUiPages = Object.freeze({
   "/index.html": "corporate",
+  "/products.html": "corporate",
+  "/company.html": "corporate",
   "/projects.html": "corporate",
   "/contact.html": "corporate",
   "/research.html": "corporate",

@@ -76,7 +76,7 @@ async function fixture(t) {
 test("published sitemap pages have exact self-canonicals and reciprocal locale annotations", async () => {
   const result = await auditSeo({ root: process.cwd(), cleanRoutes: true });
   assert.deepEqual(result.findings, []);
-  assert.equal(result.pageCount, 44);
+  assert.equal(result.pageCount, 45);
   const published = await readFile(join(process.cwd(), "sitemap.xml"), "utf8");
   assert.match(published, /<loc>https:\/\/veyrost\.com\/privacy<\/loc>/);
   assert.match(published, /<loc>https:\/\/veyrost\.com\/terms<\/loc>/);

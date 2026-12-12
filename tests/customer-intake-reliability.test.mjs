@@ -34,20 +34,30 @@ test("partial text backups preserve localized title, service and literal user te
   assert.equal(formatPortableBrief({title:"",service:"Сомона",details:"Матн",fields:["Матн"]},labels),"Хизмат: Сомона\n\nМатн");
 });
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-test("three brief locales expose keyboard skip, local backup and manual order fallback",()=>{
+test("three brief locales expose keyboard skip, local backup and no order handoff",()=>{
   for(const suffix of ["","-ru","-tg"]){
     const h=read("brief"+suffix+".html");
     assert.match(h,/class="vr-skip-link" href="#main-content"/);
     assert.match(h,/id="main-content" class="page brief-page" tabindex="-1"/);
     assert.match(h,/type="button" id="brief-download"/);
     assert.match(h,/data-empty="[^"]+" data-download="[^"]+"/);
-    assert.match(h,/<noscript>[\s\S]*?href="\/orders#order-form"[\s\S]*?<\/noscript>/);
+    assert.match(h,/<noscript>[\s\S]*?href="\/help(?:-ru|-tg)?#[^"]+"[\s\S]*?<\/noscript>/);
+    assert.doesNotMatch(h,/href="\/orders#order-form"/);
+    assert.match(h,/data-ready="[^"]+"/);
   }
   const page=read("assets/project-brief-page.mjs");
   assert.match(page,/new Blob\(\[text\], \{type: "text\/plain;charset=utf-8"\}\)/);
   assert.match(page,/link\.download = "veyrost-project-brief\.txt"/);
   assert.match(page,/URL\.revokeObjectURL\(url\)/);
   assert.match(page,/const draft = getBrief\(\);/);
+  assert.doesNotMatch(page,/saveProjectBrief|sessionStorage|localStorage/);
+  const submit=page.match(/form\.addEventListener\("submit", event => \{([\s\S]*?)\n\}\);/)?.[1];
+  assert.ok(submit);
+  assert.match(submit,/event\.preventDefault\(\)/);
+  assert.match(submit,/notice\.dataset\.ready/);
+  assert.doesNotMatch(submit,/location\b|fetch\b|\.submit\(|\.requestSubmit\(/);
+  // Locale changes are still legitimate navigation; the draft itself stays local.
+  assert.match(page,/location\.assign\(url\.href\)/);
 });
 test("order import and discard retain authorization guard and explicit customer action",()=>{
   const h=read("orders.html");

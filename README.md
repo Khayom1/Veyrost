@@ -1,10 +1,10 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is an independent software studio in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, small apps, Telegram bots, scripts and workflow automation. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository contains the studio’s website, client portal and browser-based coding workspace.
+**[VEYROST](https://veyrost.com/) is a digital technology and software development brand in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed; existing customers retain access to their order history. This repository contains the corporate website, client portal and browser-based coding workspace.
 
 ## VEYROST Studio — browser-based coding workspace
 
-[VEYROST Studio](https://studio.veyrost.com/about) complements development requests with an independent browser-based workspace. Users can create and edit source files from a phone, tablet or computer, choose web, Python or Node.js source templates, search code, run local diagnostics, import supported public GitHub files and export ZIP or JSON. Templates do not execute Python or Node.js. Private cloud storage requires a verified account and MFA and has resource limits. Code execution, hosting, automatic publishing and AI integration are not currently available; personal GitHub authorization is not yet generally available.
+[VEYROST Studio](https://studio.veyrost.com/about) is an independent browser-based workspace. Users can create and edit source files from a phone, tablet or computer, choose web, Python or Node.js source templates, search code, run local diagnostics, import supported public GitHub files and export ZIP or JSON. Templates do not execute Python or Node.js. Private cloud storage requires a verified account and MFA and has resource limits. Code execution, hosting, automatic publishing and AI integration are not currently available; personal GitHub authorization is not yet generally available.
 
 - [Public Studio overview](https://studio.veyrost.com/about)
 - [Open the workspace](https://studio.veyrost.com/)
@@ -13,9 +13,9 @@
 
 [Company & newsroom](https://veyrost.com/company) — dated announcements, documented product status, roadmap and official contact links. Update the dated news and roadmap sections in `company.html`, including the RU/TJ translations, and verify the production URL after publishing. Do not publish customer data, unverified metrics or promised release dates.
 
-## Customer orders and project requests
+## Existing customer orders
 
-**[Place an order / start a project](https://veyrost.com/orders)** — submit a project brief, create an account, track review status and receive updates. Scope and delivery terms are agreed after review; submission is not automatic acceptance. The [official service FAQ](https://veyrost.com/services#ordering-faq) explains what you can order and why submitting a brief is not the same as posting a command to an AI assistant.
+New custom development orders are paused. Existing customers can [track their orders](https://veyrost.com/orders) and access support through their account.
 
 
 <p align="center">
@@ -28,7 +28,7 @@
   <a href="https://github.com/Khayom1/Veyrost"><img src="https://img.shields.io/badge/Platform-VEYROST-171923?style=for-the-badge&logo=github" alt="VEYROST"></a>
   <a href="https://github.com/Khayom1/SkillGuard"><img src="https://img.shields.io/badge/AI%20Security-SkillGuard-8b7cf6?style=for-the-badge" alt="SkillGuard"></a>
   <a href="https://github.com/Khayom1/VEYROST-DEVKIT"><img src="https://img.shields.io/badge/Engineering-DEVKIT-46b9d4?style=for-the-badge" alt="VEYROST DEVKIT"></a>
-  <a href="https://veyrost.com/request-help"><img src="https://img.shields.io/badge/Request-Open--Source%20Help-10b981?style=for-the-badge" alt="Request open-source help"></a>
+  <a href="https://veyrost.com/request-help"><img src="https://img.shields.io/badge/Community-Contributions-10b981?style=for-the-badge" alt="Community contributions"></a>
 </p>
 
 <p align="center">
@@ -37,23 +37,20 @@
 
 ---
 
-## Request open-source help
+## Community contributions
 
-**VEYROST builds practical open-source tools, websites, automation and software for real problems. Open-source requests are reviewed separately from other project briefs.**
+VEYROST focuses on its own digital products. New custom development orders are paused. Contributions to existing public projects are welcome through bug reports, suggestions, documentation and code review, subject to each project's license and contribution process.
 
-Have a concrete need? Submit a public request. Selected work is published as open source so everyone benefits.
+- [Community contribution guidance](https://veyrost.com/request-help)
+- [Public project directory](https://veyrost.com/projects)
 
-- **[Request form (English)](https://veyrost.com/request-help)**
-- **[GitHub Help Request template](https://github.com/Khayom1/Veyrost/issues/new?template=help-request.md)**
-- Russian / Tajik versions available on the site.
-
-Requests are reviewed case-by-case according to fit, safety, feasibility and available capacity. Acceptance is not guaranteed.
+Contributions do not guarantee acceptance or delivery. Do not publish private information or credentials.
 
 ---
 
 ## The vision
 
-**VEYROST is an independent technology initiative founded by Khayom Abdurahmonov in Tajikistan.**
+**VEYROST is a digital technology and software development brand founded by Khayom Abdurahmonov in Tajikistan.**
 
 It is being developed as an ecosystem, not a single application. The goal is to turn research, experimentation and engineering into useful software and systems—with clear documentation, honest product status and an emphasis on practical value.
 
@@ -61,12 +58,14 @@ The ecosystem begins with software, AI security and developer tooling. Its direc
 
 ## The ecosystem
 
+[Products](https://veyrost.com/products) · [Projects](https://veyrost.com/projects) · [Services](https://veyrost.com/services)
+
 | Product | Domain | Purpose |
 | --- | --- | --- |
 | [VEYROST Studio](https://studio.veyrost.com/about) | Developer workspace | Browser-based source editing, templates, local diagnostics and export. |
 | [SkillGuard](https://github.com/Khayom1/SkillGuard) | AI security | Local-first static security scanning for AI agent skills and their bundled files. |
 | [VEYROST-DEVKIT](https://github.com/Khayom1/VEYROST-DEVKIT) | Developer tooling | Local-first repository health, quality and selected security checks with explainable reports. |
-| [VEYROST Core](https://veyrost.com/) | Ecosystem | The central identity, product directory and long-term engineering direction. |
+| [VEYROST](https://veyrost.com/) | Ecosystem | The central identity, product directory and long-term engineering direction. |
 
 ### SkillGuard — AI security
 
@@ -126,7 +125,7 @@ The 3D simulation and spatial interface remain in the repository for development
 - **Central repository:** https://github.com/Khayom1/Veyrost
 - **SkillGuard:** https://github.com/Khayom1/SkillGuard
 - **VEYROST-DEVKIT:** https://github.com/Khayom1/VEYROST-DEVKIT
-- **Request open-source help:** https://veyrost.com/request-help
+- **Community contributions:** https://veyrost.com/request-help
 - **Official service information:** https://veyrost.com/services · [Русский](https://veyrost.com/services-ru) · [Тоҷикӣ](https://veyrost.com/services-tg)
 - **Official founder information:** [English](https://veyrost.com/person) · [Русский](https://veyrost.com/person-ru) · [Тоҷикӣ](https://veyrost.com/person-tg)
 - **Founder:** https://github.com/Khayom1

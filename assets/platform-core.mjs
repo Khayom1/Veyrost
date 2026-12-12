@@ -16,11 +16,11 @@ export function search(records, query) {
   }).filter(item=>item.score>=0).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.record);
 }
 export const safePath = path => typeof path==="string" && (path==="/" || /^\/?(?:[a-z0-9_-]+\/)*[a-z0-9_-]+(?:\.html)?$/i.test(path));
-const localized = Object.freeze({"/services":{ru:"/services-ru",tg:"/services-tg"},"/help":{ru:"/help-ru",tg:"/help-tg"},"/brief":{ru:"/brief-ru",tg:"/brief-tg"}});
+const localized = new Set(["/services", "/help", "/brief", "/research", "/request-help", "/person"]);
 export function localizeSearchPath(path, language){
   if(!safePath(path))return null;
   const locale=language==="tj"?"tg":language;
-  return Object.hasOwn(localized,path) && Object.hasOwn(localized[path],locale)?localized[path][locale]:path;
+  return localized.has(path) && ["ru","tg"].includes(locale) ? path+"-"+locale : path;
 }
 export const themeValue = value => ["light","dark","system"].includes(value)?value:"dark";
 

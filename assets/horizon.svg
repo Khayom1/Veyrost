@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 500" fill="none">
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#57caff" stop-opacity=".32"/>
+      <stop offset=".55" stop-color="#5056e5" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#4253da" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="light" x2="1" y2=".24">
+      <stop stop-color="#62edfc"/><stop offset=".5" stop-color="#79b4ff"/><stop offset="1" stop-color="#bf85ff"/>
+    </linearGradient>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="#539af8" stop-opacity=".6"/><stop offset="1" stop-color="#5533c7" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rock" x2="0" y2="1">
+      <stop stop-color="#191e57"/><stop offset="1" stop-color="#0d1731" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="stars" width="108" height="93" patternUnits="userSpaceOnUse">
+      <circle cx="35" cy="24" r="1.3" fill="#aac9ff"/><circle cx="88" cy="63" r=".8" fill="#c6cfff"/>
+    </pattern>
+    <path id="ridge" d="M0 338 80 306 120 314 212 250 250 279 270 276 351 328 411 300 451 310 548 235 573 245 614 218 650 246 680 250 720 288"/>
+    <path id="near" d="M0 392 85 350 153 365 213 326 272 350 309 347 407 393 454 359 497 351 562 302 621 329 681 289 720 305"/>
+    <g id="lines">
+      <use href="#near"/><use href="#near" y="6"/><use href="#near" y="12"/><use href="#near" y="18"/>
+    </g>
+  </defs>
+  <ellipse cx="375" cy="222" rx="363" ry="222" fill="url(#sky)"/>
+  <path fill="url(#stars)" opacity=".66" d="M80 25h560v310H80z"/>
+  <g stroke="url(#light)" transform="translate(360 204)">
+    <circle r="168" opacity=".25"/><circle r="140" opacity=".48" stroke-dasharray="1 6" stroke-width="3"/>
+    <circle r="108" opacity=".48" fill="#091934" fill-opacity=".75"/>
+    <ellipse rx="285" ry="86" transform="rotate(-19)" opacity=".38"/>
+    <circle cx="168" cy="0" r="4" fill="#a299ff"/><circle cx="-133" cy="-103" r="4" fill="#9aefff"/>
+    <circle cx="252" cy="-103" r="3" fill="#decfff"/>
+  </g>
+  <path fill="url(#ice)" d="M0 338 80 306 120 314 212 250 250 279 270 276 351 328 411 300 451 310 548 235 573 245 614 218 650 246 680 250 720 288V425H0Z"/>
+  <use href="#ridge" stroke="url(#light)" stroke-width="2"/>
+  <path fill="#8ddaff" opacity=".36" d="M212 250 141 320 182 297 167 336 212 278 229 292ZM548 235 530 285 551 267 565 280ZM614 218 590 265 620 242 643 265Z"/>
+  <path fill="#202677" opacity=".6" d="M212 250 250 279 270 276 351 328 315 344 264 293 274 331ZM548 235 573 245 584 289 565 280ZM614 218 650 246 680 250 720 288 644 268Z"/>
+  <path d="M0 392 85 350 153 365 213 326 272 350 309 347 407 393 454 359 497 351 562 302 621 329 681 289 720 305V500H0Z" fill="url(#rock)"/>
+  <g stroke="url(#light)">
+    <use href="#lines" opacity=".85"/><use href="#lines" y="24" opacity=".6"/><use href="#lines" y="48" opacity=".4"/><use href="#lines" y="72" opacity=".23"/><use href="#lines" y="96" opacity=".1"/>
+  </g>
+</svg>

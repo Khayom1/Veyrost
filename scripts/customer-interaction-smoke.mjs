@@ -66,6 +66,7 @@ try {
         contentType: "application/javascript",
         body: `const user=${JSON.stringify(user)};
           const session=user?{user}:null;
+          const existing=user?{id:"existing-order-1",project_title:"Existing customer order",description:"Previously accepted fixture",service_type:"website",status:"completed",created_at:"2026-12-01T12:00:00Z"}:null;
           export const supabase={
             auth:{
               getUser:async()=>({data:{user}}),
@@ -73,7 +74,22 @@ try {
               mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},
               onAuthStateChange:()=>({})
             },
-            from:()=>({select:()=>({eq:()=>({order:async()=>({data:[]})})})}),
+            from:table=>({
+              insert:async payload=>{
+                if(table!=="orders" || !user || window.submittedOrder)throw Error("unexpected write");
+                window.submittedOrder={...payload,id:"order-1",status:"submitted",created_at:new Date().toISOString()};
+                return {error:null};
+              },
+              select:()=>({
+                eq:(key,id)=>({order:async()=>({
+                  data:table==="orders" && key==="customer_id" && id===user?.id && existing
+                    ?[existing]:[]
+                })}),
+                in:()=>({data:[],order:async()=>({data:[]})}),
+                order(){return this;},
+                range:async()=>({data:[]})
+              })
+            }),
             rpc:async name=>{if(name!=="vrc_wallet")throw Error("unexpected write");return {data:{balance:100,monthly:100,bonus:0,history:[]}};}
           };`
       });
@@ -114,7 +130,7 @@ try {
     await page.keyboard.press("Escape");
     assert.equal(await menu.getAttribute("aria-expanded"), "false");
     assert.equal(await page.locator(":focus").getAttribute("id"), "menu-toggle");
-    assert.equal(await page.locator("#home-order-cta").textContent(), heading);
+    assert.equal(await page.locator("#home-order-cta").count(), 0);
     const studioLink = page.locator("a[href=\"https://studio.veyrost.com/\"]").filter({hasText: /Studio/});
     assert.ok(await studioLink.count() >= 1, "Studio entry point is present");
     assert.equal(await page.locator("#home-studio").count(), 1);
@@ -122,11 +138,8 @@ try {
     assert.equal(await page.locator("#aura-toggle, #layout-toggle, #menu-repair-notice").count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
-    assert.match(await page.locator("#home-order-cost").textContent(), /20 VRC/);
-    await page.locator("#home-order-cta").click();
-    await page.waitForURL(url => /^\/account(?:\.html)?$/.test(url.pathname));
-    const destination = await page.evaluate(() => localStorage.getItem("veyrost-auth-next"));
-    assert.match(destination ?? "", /\/orders#order-form/);
+    assert.equal(await page.locator("#home-order-cost").isVisible(), true);
+    assert.equal(await page.locator('a[href$="#order-form"]').count(),0);
 
     const briefPath = help.replace("/help", "/brief");
     await open(services);
@@ -164,44 +177,74 @@ try {
     assert.match(await page.locator("#brief-preview").inputValue(), /available slots/);
     assert.equal(await page.evaluate(key => sessionStorage.getItem(key), BRIEF_STORAGE_KEY), null);
     await page.locator("#brief-form button[type=submit]").click();
-    await page.waitForURL(url => /^\/account(?:\.html)?$/.test(url.pathname));
-    const saved = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), BRIEF_STORAGE_KEY);
-    assert.equal(saved.title, "Workshop booking bot");
-    assert.equal(saved.service, "telegram_bot");
-
+    assert.equal(new URL(page.url()).pathname,briefPath);
+    assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),BRIEF_STORAGE_KEY),null);
+    assert.ok(await page.locator("#brief-status").textContent());
     signedIn = true;
     await open("/orders#order-form");
-    const importButton = page.locator("#brief-import-button");
-    await importButton.waitFor();
-    const titleField = page.locator("#project-title");
-    const detailsField = page.locator("#details");
-    assert.equal(await titleField.inputValue(), "");
-    await titleField.fill("Keep this existing input");
-    await importButton.click();
-    assert.equal(await titleField.inputValue(), "Keep this existing input");
-    assert.equal(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).title, BRIEF_STORAGE_KEY), saved.title);
-    await titleField.fill("");
-    await importButton.click();
-    assert.equal(await titleField.inputValue(), saved.title);
-    assert.equal(await detailsField.inputValue(), saved.details);
-    assert.equal(await page.locator("#service").inputValue(), saved.service);
-    assert.equal(await page.locator("#consent").isChecked(), false);
-    assert.equal(await page.evaluate(key => sessionStorage.getItem(key), BRIEF_STORAGE_KEY), null);
-    assert.equal(await page.locator("#brief-import").isVisible(), false);
-
+    assert.equal(await page.locator("#order-pause-heading").isVisible(),true);
+    assert.equal(await page.locator("#order").isVisible(),false);
+    assert.equal(await page.locator("#submit").isDisabled(),true);
+    await page.locator("#order").evaluate(form=>form.dispatchEvent(new Event("submit",{cancelable:true,bubbles:true})));
+    assert.equal(await page.evaluate(()=>window.submittedOrder),undefined);
+    await page.locator("#orders .ordercard").first().waitFor();
+    assert.match(await page.locator("#orders").textContent(),/Existing customer order/);
+    await open("/reports");
+    await page.waitForFunction(lang=>document.documentElement.lang===lang,htmlLang);
+    const suffix = help.slice("/help".length);
+    const productTitle = {en:"Products", ru:"Продукты", tj:"Маҳсулот"}[locale];
+    await open("/");
+    const identity=await page.locator('meta[name="description"]').getAttribute("content");
+    assert.ok(identity.includes({en:"digital products",ru:"цифровые продукты",tj:"маҳсулоти рақамӣ"}[locale]));
+    assert.equal(await page.locator('meta[property="og:description"]').getAttribute("content"),identity);
+    await page.locator(".intro-copy a[href='/products']").click();
+    await page.waitForURL(origin + "/products");
+    assert.equal(await page.locator("h1").textContent(), productTitle);
+    assert.equal(await page.locator(".spotlight a.primary").getAttribute("href"), "https://studio.veyrost.com/");
+    assert.equal(await page.locator("#mobile-nav a[aria-current]").getAttribute("href"), "/products");
+    await page.locator(".vp-trigger").click();
+    await page.locator(".vp-dialog input").fill(productTitle);
+    assert.equal(await page.locator(".vp-results a").first().getAttribute("href"), origin + "/products");
+    await page.keyboard.press("Escape");
+    await page.locator(".vp-dialog").waitFor({state:"hidden"});
+    await open("/press");
+    assert.equal(await page.locator("main nav a").nth(1).getAttribute("href"),"/person"+suffix);
+    assert.equal(await page.locator('[data-profile-language][lang="tg"]').getAttribute("href"),"/person-tg");
+    await open("/company#news");
+    assert.equal(await page.locator(".co-hero-copy p").textContent(),identity);
+    assert.equal(await page.locator("#news article").first().getAttribute("id"), "studio-accessibility");
+    assert.equal(await page.locator("#mobile-nav a[data-label='research']").getAttribute("href"), "/research"+suffix);
     await open("/projects");
     const projects = page.locator("#project-grid .project-card");
     assert.equal(await projects.count(), 22);
     await page.locator("#project-search").fill("skillguard");
     assert.equal(await projects.count(), 1);
     assert.match(await projects.first().textContent(), /SkillGuard/);
+    const description = await projects.first().locator(".description").textContent();
+    if(locale!=="en") assert.match(description, /[а-я]/i);
+    await projects.first().locator("h3 a").click();
+    await page.waitForURL(origin+"/projects/skillguard");
+    assert.equal(await page.locator("html").getAttribute("lang"),htmlLang);
+    if(locale!=="en") assert.match(await page.locator("h1").textContent(), /[а-я]/i);
+    await open("/projects");
     await page.locator("#project-search").fill("veyrost-missing-project-sample");
     assert.equal(await projects.count(), 0);
 
     await open("/contact");
     assert.equal(await page.locator("#support-email-channel a[href^=mailto]").textContent(), "prafessorittiloot@gmail.com");
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value:{
+      writeText: async text => { window.copiedEmail = text; }
+    }}));
+    await page.locator("#copy-email").click();
+    assert.equal(await page.evaluate(()=>window.copiedEmail), "prafessorittiloot@gmail.com");
+    await page.locator("main [data-help-center]").first().click();
+    await page.waitForURL(origin+help);
+    await page.locator("#help-search").fill("Telegram");
+    assert.ok(await page.locator("[data-guide]:visible").count() > 0);
+    await page.locator("#help-search").fill("missingqzzxyz");
+    assert.ok(await page.locator("#help-empty").isVisible());
     assert.deepEqual(errors, [], "Customer pages must load all first-party resources without runtime errors");
-    console.log("PASS landing, navigation, brief handoff, order intake, project filtering and contact:", width, htmlLang);
+    console.log("PASS navigation, local brief, paused intake and existing tracking, projects, contact and support:", width, htmlLang);
     await context.close();
   }
 } finally {

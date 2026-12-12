@@ -5,7 +5,7 @@ import {portalUiPages,portalUiRelease} from "../hosting/portal-ui-routes.mjs";
 import {publishedPaths,transformPublicFile} from "../scripts/portal-release.mjs";
 test("standard portal pages include the shared presentation layer",()=>{
  const paths=Object.keys(portalUiPages);
- assert.equal(paths.length,41);
+ assert.equal(paths.length,43);
  assert.ok(publishedPaths().includes("assets/veyrost-portal-ui.css"));
  for(const path of paths){
   assert.ok(publishedPaths().includes(path.slice(1)), path);
@@ -16,5 +16,5 @@ test("standard portal pages include the shared presentation layer",()=>{
    assert.equal((html.match(/veyrost-portal-ui\.css/g)||[]).length,1,path);
   }
  }
- for(const file of ["account.html","company.html","3d/index.html","spatial.html","add-cars/index.html"])assert.ok(!portalUiPages["/"+file]);
+ for(const file of ["account.html","3d/index.html","spatial.html","add-cars/index.html"])assert.ok(!portalUiPages["/"+file]);
 });
