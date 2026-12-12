@@ -1,5 +1,5 @@
 import { readBoundedRequestBody } from "../_shared/request-body.ts";
-import { createWindowLimiter } from "../_shared/rate-limit.ts";
+import { createWindowLimiter, createConcurrencyLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 import { checkPwnedPassword } from "../_shared/pwned-passwords.ts";
 type Env = { get(name:string):string|undefined };
@@ -52,6 +52,7 @@ export function createAuthHandler(options:Options){
   const fetchImpl=options.fetchImpl||fetch,now=options.now||Date.now;
   const upstreamTimeoutMs=Number.isSafeInteger(options.upstreamTimeoutMs)&&(options.upstreamTimeoutMs??0)>0?Math.min(options.upstreamTimeoutMs!,20_000):20_000;
   const limiter=createWindowLimiter({windowMs:60_000,maxEntries:10_000});
+  const concurrent=createConcurrencyLimiter();
   // Separate per-account bucket across ingress IPs within this isolate. Random keyed digest
   // avoids retaining plaintext email or a stable cross-isolate identifier in quota state.
   const accountLimiter=createWindowLimiter({windowMs:60_000,maxEntries:10_000});
@@ -66,6 +67,12 @@ export function createAuthHandler(options:Options){
     const rate=limiter.consume(ip,now(),8);
     if(rate==="limited")return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
     if(rate==="capacity")return json({error:"rate_limit_capacity_reached"},503,{...ch,"retry-after":"60"});
+    const lease=concurrent.acquire(ip);
+    if(lease.decision!=="allowed"){
+      try{void req.body?.cancel().catch(()=>{});}catch{/* best effort */}
+      return json({error:lease.decision==="limited"?"concurrent_request_limit":"concurrent_capacity_reached"},lease.decision==="limited"?429:503,{...ch,"retry-after":"2"});
+    }
+    try{
     const requestBody=await readBoundedRequestBody(req,16_384);
     if(!requestBody.ok)return json({error:requestBody.reason==="too_large"?"request_too_large":"invalid_body"},requestBody.reason==="too_large"?413:400,ch);
     const raw=requestBody.text;
@@ -156,5 +163,6 @@ export function createAuthHandler(options:Options){
       };
       return json({ok:true,access_token:accessToken||null,refresh_token:accessToken?(refreshToken||null):null,expires_in:typeof data.expires_in==="number"?data.expires_in:null,token_type:typeof data.token_type==="string"?data.token_type:null,user:rawUser.id?safeUser:null,needs_email_confirmation:action==="sign_up"&&!accessToken,publishable_key:key},200,ch);
     }catch{return json({error:"auth_upstream_unavailable"},502,ch);}
+    }finally{ lease.release();}
   };
 }
