@@ -312,8 +312,20 @@ function suggestContext(){
  if(!lastOrders.length&&location.hash!=="#my-orders")showSmartTip("service",$("#service").closest("label"));
 }
 function queueContext(){if(tipFrame)cancelAnimationFrame(tipFrame);tipFrame=requestAnimationFrame(()=>{tipFrame=0;suggestContext();});}
-function fieldContext(e){const n=e.target;if(!(n instanceof HTMLElement))return;const key=({service:"service","project-title":"brief",details:"brief","budget-min":"budget","budget-max":"budget",deadline:"budget","contact-method":"contact","contact-value":"contact",consent:"confirm"})[n.id];if(!key)return;const anchor=key==="budget"?$("#planning-section").querySelector(".intake-hint"):key==="confirm"?$("#consent").closest("label"):n.closest("label");if(dismissedTips.has(key)){clearSmartTip();fieldTipActive=true;return;}fieldTipActive=showSmartTip(key,anchor);}
+// Replacing a hint above the next field during pointer focus can move the
+// control between pointerdown and click, cancelling the user's selection.
+let pressedField=null;
+$("#order").addEventListener("pointerdown",event=>{pressedField=event.target;});
+const releaseField=()=>{pressedField=null;};
+window.addEventListener("pointerup",releaseField);
+window.addEventListener("pointercancel",releaseField);
+window.addEventListener("blur",releaseField);
+function fieldContext(e){
+ const n=e.target;
+ if(e.type==="focusin" && n===pressedField)return;
+ if(!(n instanceof HTMLElement))return;const key=({service:"service","project-title":"brief",details:"brief","budget-min":"budget","budget-max":"budget",deadline:"budget","contact-method":"contact","contact-value":"contact",consent:"confirm"})[n.id];if(!key)return;const anchor=key==="budget"?$("#planning-section").querySelector(".intake-hint"):key==="confirm"?$("#consent").closest("label"):n.closest("label");if(dismissedTips.has(key)){clearSmartTip();fieldTipActive=true;return;}fieldTipActive=showSmartTip(key,anchor);}
 $("#order").addEventListener("focusin",fieldContext);
+$("#order").addEventListener("click",fieldContext);
 $("#order").addEventListener("focusout",e=>{if(!e.relatedTarget||!$("#order").contains(e.relatedTarget)){fieldTipActive=false;clearSmartTip();queueContext();}});
 window.addEventListener("hashchange",()=>{fieldTipActive=false;clearSmartTip();queueContext();});
 
