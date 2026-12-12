@@ -1,4 +1,4 @@
-import { formatProjectBrief, parseBriefService, saveProjectBrief, validateProjectBrief } from "./project-brief.mjs";
+import { formatProjectBrief, parseBriefService, validateProjectBrief } from "./project-brief.mjs";
 import { formatPortableBrief } from "./project-brief-export.mjs";
 
 const form = document.querySelector("#brief-form");
@@ -11,7 +11,6 @@ const scopeHint = document.querySelector("#brief-scope-hint");
 const serviceHint = document.querySelector("#brief-service-hint");
 const preview = document.querySelector("#brief-preview");
 const notice = document.querySelector("#brief-status");
-const manualOrder = document.querySelector("#brief-manual-order");
 const fields = [...form.querySelectorAll("[data-brief-field]")];
 const fieldLabel = field => {
   const label = field.labels[0].cloneNode(true);
@@ -78,7 +77,6 @@ form.addEventListener("input", event => {
     validationSummary.textContent = "";
   }
   notice.textContent = "";
-  manualOrder.hidden = true;
   updatePreview();
 });
 
@@ -135,24 +133,8 @@ form.addEventListener("submit", event => {
   event.preventDefault();
   const draft = getBrief();
   if (!draft) return;
-  let saved = false;
-  try {
-    saved = saveProjectBrief(sessionStorage, draft);
-  } catch {
-    // Accessing sessionStorage itself may be unavailable.
-  }
-  if (saved) {
-    const locale = document.documentElement.lang;
-    try {
-      localStorage.setItem("veyrost-language", locale === "tg" ? "tj" : locale);
-    } catch {
-      // The brief can still transfer if the preference cannot be saved.
-    }
-    location.assign(manualOrder.href);
-  } else {
-    manualOrder.hidden = false;
-    notice.textContent = notice.dataset.unavailable;
-  }
+  notice.textContent = notice.dataset.ready;
+  preview.focus();
 });
 
 // Preserve only the allowlisted service choice in localized URLs. Never put customer text in URLs.

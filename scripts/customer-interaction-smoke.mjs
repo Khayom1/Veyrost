@@ -66,6 +66,7 @@ try {
         contentType: "application/javascript",
         body: `const user=${JSON.stringify(user)};
           const session=user?{user}:null;
+          const existing=user?{id:"existing-order-1",project_title:"Existing customer order",description:"Previously accepted fixture",service_type:"website",status:"completed",created_at:"2026-12-01T12:00:00Z"}:null;
           export const supabase={
             auth:{
               getUser:async()=>({data:{user}}),
@@ -81,8 +82,8 @@ try {
               },
               select:()=>({
                 eq:(key,id)=>({order:async()=>({
-                  data:table==="orders" && key==="customer_id" && id===user?.id && window.submittedOrder
-                    ?[window.submittedOrder]:[]
+                  data:table==="orders" && key==="customer_id" && id===user?.id && existing
+                    ?[existing]:[]
                 })}),
                 in:()=>({data:[],order:async()=>({data:[]})}),
                 order(){return this;},
@@ -176,11 +177,9 @@ try {
     assert.match(await page.locator("#brief-preview").inputValue(), /available slots/);
     assert.equal(await page.evaluate(key => sessionStorage.getItem(key), BRIEF_STORAGE_KEY), null);
     await page.locator("#brief-form button[type=submit]").click();
-    await page.waitForURL(url => /^\/account(?:\.html)?$/.test(url.pathname));
-    const saved = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), BRIEF_STORAGE_KEY);
-    assert.equal(saved.title, "Workshop booking bot");
-    assert.equal(saved.service, "telegram_bot");
-
+    assert.equal(new URL(page.url()).pathname,briefPath);
+    assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),BRIEF_STORAGE_KEY),null);
+    assert.ok(await page.locator("#brief-status").textContent());
     signedIn = true;
     await open("/orders#order-form");
     assert.equal(await page.locator("#order-pause-heading").isVisible(),true);
@@ -188,6 +187,8 @@ try {
     assert.equal(await page.locator("#submit").isDisabled(),true);
     await page.locator("#order").evaluate(form=>form.dispatchEvent(new Event("submit",{cancelable:true,bubbles:true})));
     assert.equal(await page.evaluate(()=>window.submittedOrder),undefined);
+    await page.locator("#orders .ordercard").first().waitFor();
+    assert.match(await page.locator("#orders").textContent(),/Existing customer order/);
     await open("/reports");
     await page.waitForFunction(lang=>document.documentElement.lang===lang,htmlLang);
     const suffix = help.slice("/help".length);
@@ -243,7 +244,7 @@ try {
     await page.locator("#help-search").fill("missingqzzxyz");
     assert.ok(await page.locator("#help-empty").isVisible());
     assert.deepEqual(errors, [], "Customer pages must load all first-party resources without runtime errors");
-    console.log("PASS navigation, brief handoff, paused intake, projects, contact and support:", width, htmlLang);
+    console.log("PASS navigation, local brief, paused intake and existing tracking, projects, contact and support:", width, htmlLang);
     await context.close();
   }
 } finally {

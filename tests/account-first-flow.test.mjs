@@ -55,10 +55,11 @@ test("orders page relies on the shared account and has no broken auth anchor",()
  assert.match(module,/from\("order_events"\)\.select/);
  assert.match(module,/progressMarkup/);
 });
-test("main navigation exposes the same Orders and Account destinations",()=>{
+test("main navigation preserves Account and existing order history while homepage stops promoting intake",()=>{
  for(const path of ["index.html","projects.html","company.html","contact.html","studio.html","engineering-status.html","research.html","request-help.html","orders.html"]){
   const html=read(path);
-  assert.match(html,/href="orders\.html"/i, path+" must link to Orders");
+  if(path==="index.html")assert.doesNotMatch(html,/href="(?:orders\.html|\/orders)#order-form"/i);
+  else assert.match(html,/href="orders\.html"/i,path+" must preserve access to existing orders");
   assert.match(html,/href="account\.html"/i, path+" must link to Account");
  }
 });

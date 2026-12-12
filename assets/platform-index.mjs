@@ -16,7 +16,7 @@ export default [
   },
   {
     "path": "/services",
-    "title": "Services · Услуги · Хизматрасониҳо",
+    "title": "Future services · Будущие услуги · Хизматрасониҳои оянда",
     "keywords": "website web app Android Telegram bot script automation design UX UI technical audit сайт приложение бот скрипт автоматизация дизайн аудит сомона барнома бот скрипт тарроҳӣ аудит"
   },
   {
@@ -66,8 +66,8 @@ export default [
   },
   {
     "path": "/orders",
-    "title": "Orders · Заказы · Фармоишҳо",
-    "keywords": "customer portal order tracking status VRC заказ статус заявки фармоиш пайгирӣ ҳолат"
+    "title": "Existing orders · Существующие заказы · Фармоишҳои қаблӣ",
+    "keywords": "existing order tracking customer support status заказ статус заявки фармоиш пайгирӣ ҳолат"
   },
   {
     "path": "/account",
