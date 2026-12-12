@@ -91,6 +91,16 @@ try{
  await page.locator('input[name="fullName"]:enabled').waitFor();
  await audit();
  await page.locator("#profile summary").click();
+ await page.locator("#personal-data summary").click();
+ assert.equal(await page.locator("#personal-data a").getAttribute("href"),"https://veyrost.com/contact");
+ assert.equal(await page.locator("#download-profile").textContent(),"Боргирии профил");
+ await audit();
+ const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#download-profile").click()]);
+ assert.equal(download.suggestedFilename(),"veyrost-profile.json");
+ assert.deepEqual(JSON.parse(await readFile(await download.path(),"utf8")),{id:user.id,email:user.email,name:""});
+ await download.delete();
+ await page.locator("#personal-data summary").click();
+ console.log("PASS scoped private profile download and support route");
  await page.locator("#devices").click();
  await page.locator("#list").getByText("TOTP",{exact:false}).waitFor();
  assert.match(await page.locator("#list").textContent(),/✓/);

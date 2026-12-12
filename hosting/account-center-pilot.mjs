@@ -13,6 +13,9 @@ Object.assign(copy.tg,{signup:"Сохтани ҳисоб",recover:"Дархос�
 Object.assign(copy.en,{title:"Your account",notice:"Test environment. Use test credentials only.",haveCode:"Already have an email code?",profile:"Profile",fullName:"Full name",save:"Save changes",saved:"Changes saved.",security:"Security",changePassword:"Change password",current:"Current password",next:"New password",optionalCode:"Authenticator code, if enabled",permissions:"Connected products",empty:"No connected products.",revoke:"Revoke access",profileHint:"Enter a name",scopeIdentity:"Account ID",scopeEmail:"Email address",revoked:"Access revoked.",grantPrompt:"Allow this product to access your account?"});
 Object.assign(copy.ru,{title:"Ваш аккаунт",notice:"Тестовая среда. Используйте только тестовые данные.",haveCode:"Уже получили код по почте?",profile:"Профиль",fullName:"Имя и фамилия",save:"Сохранить",saved:"Изменения сохранены.",security:"Безопасность",changePassword:"Изменить пароль",current:"Текущий пароль",next:"Новый пароль",optionalCode:"Код аутентификатора, если включён",permissions:"Подключённые продукты",empty:"Нет подключённых продуктов.",revoke:"Отозвать доступ",profileHint:"Укажите имя",scopeIdentity:"Идентификатор аккаунта",scopeEmail:"Электронная почта",revoked:"Доступ отозван.",grantPrompt:"Разрешить продукту доступ к аккаунту?"});
 Object.assign(copy.tg,{title:"Ҳисоби шумо",notice:"Муҳити озмоишӣ. Танҳо маълумоти санҷиширо истифода баред.",haveCode:"Рамзро аз почта гирифтед?",profile:"Профил",fullName:"Ному насаб",save:"Сабт кардан",saved:"Тағйирот сабт шуд.",security:"Амният",changePassword:"Иваз кардани парол",current:"Пароли ҷорӣ",next:"Пароли нав",optionalCode:"Рамзи тасдиқкунанда, агар фаъол бошад",permissions:"Маҳсулоти пайвастшуда",empty:"Маҳсулоти пайвастшуда нест.",revoke:"Қатъи дастрасӣ",profileHint:"Номро ворид кунед",scopeIdentity:"Рақами ҳисоб",scopeEmail:"Почтаи электронӣ",revoked:"Дастрасӣ қатъ шуд.",grantPrompt:"Ба ин маҳсулот дастрасӣ медиҳед?"});
+Object.assign(copy.en,{personalData:"Personal data",scopeNote:"The JSON file includes your account ID, email and name only. Save it on a private device.",download:"Download profile",requestNote:"For a fuller copy or account deletion, contact support. Requests require review. Never send a password or verification code.",requestData:"Contact support about my data"});
+Object.assign(copy.ru,{personalData:"Личные данные",scopeNote:"В JSON-файле будут только идентификатор аккаунта, адрес почты и имя. Сохраните его на личном устройстве.",download:"Скачать профиль",requestNote:"Чтобы получить более полную копию или удалить аккаунт, обратитесь в поддержку. Запрос требует проверки. Не отправляйте пароль или код подтверждения.",requestData:"Обратиться в поддержку по поводу данных"});
+Object.assign(copy.tg,{personalData:"Маълумоти шахсӣ",scopeNote:"Файли JSON танҳо рақами мушаххаси ҳисоб, суроғаи почта ва номи шуморо дар бар мегирад. Онро дар дастгоҳи шахсӣ нигоҳ доред.",download:"Боргирии профил",requestNote:"Барои гирифтани нусхаи пурратар ё ҳазфи ҳисоб ба бахши дастгирӣ муроҷиат кунед. Дархост санҷида мешавад. Парол ё рамзи тасдиқро нафиристед.",requestData:"Муроҷиат ба бахши дастгирӣ"});
 let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
 const emailEnabled=document.body.dataset.emailOps==="true";
 const accountEndpoints=Object.freeze({login:"/api/session/login",signup:"/api/session/signup",recover:"/api/session/recover",confirm:"/api/session/confirm",reset:"/api/session/reset"});
@@ -138,7 +141,7 @@ const authorizationId=flags.sso==="true"&&query.get("authorization_id");
 let step=oauthEnabled&&query.get("mfa")==="1",pendingId,subject,securityGeneration=0,activeSubject=null;
 function clearSecurity(){
  securityGeneration++;activeSubject=null;
- for(const id of ["credentials","profile","permissions","codes"])$(id).open=false;
+ for(const id of ["credentials","profile","permissions","codes","personal-data"])$(id).open=false;
  $("edit-profile").reset();$("change-password").reset();$("grants").replaceChildren();$("codes").hidden=true;
  clearChangeCaptcha();
  $("list").replaceChildren();$("secret").textContent="";$("setup").hidden=true;
@@ -236,6 +239,18 @@ $("change-password").onsubmit=async e=>{
  form.reset();changeCaptcha="";
  await perform("password",payload,showLogin);
  if(changeWidget!==null)window.turnstile.reset(changeWidget);
+};
+$("download-profile").onclick=()=>{
+ const owner=activeSubject;
+ if(!owner||$("signed").hidden||busy)return;
+ void perform("export",{confirm:true},data=>{
+  if(owner!==activeSubject||owner!==data.id||$("signed").hidden){expireView();return;}
+  const file=new Blob([JSON.stringify({id:data.id,email:data.email,name:data.name},null,2)],{type:"application/json"});
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(file);
+  link.download="veyrost-profile.json";
+  try{link.click();}finally{setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
+ });
 };
 $("profile").ontoggle=()=>{
  if(!$("profile").open)return;

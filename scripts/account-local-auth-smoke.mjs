@@ -26,7 +26,8 @@ async function verifiedWorker(version,commit){
  return import(pathToFileURL(file));
 }
 const {handleAccountSession,AccountPilotSession,SESSION_COOKIE}=await verifiedWorker("candidate",head);
-const prior=await verifiedWorker("rollback","2b4e2af4447b96b632c616c3b95d2c117db64ca1");
+const fallback=await verifiedWorker("fallback","cd14f93b468774de0cfac96f55564d92e17bfb52");
+const legacy=await verifiedWorker("rollback","2b4e2af4447b96b632c616c3b95d2c117db64ca1");
 const config=JSON.parse(await readFile(process.argv[2],"utf8"));
 const base=new URL(config.API_URL);
 assert.ok(["127.0.0.1","localhost"].includes(base.hostname)&&base.protocol==="http:"&&base.port==="54321","Refusing non-local Auth service");
@@ -343,6 +344,10 @@ try{
   const profile=await post("profile",current,{name:"Synthetic Member",role:"admin"});
   assert.equal(profile.status,200,"Profile update");
   assert.equal((await (await post("profile",current,{})).json()).name,"Synthetic Member");
+  const exported=await post("export",current,{confirm:true});
+  assert.equal(exported.status,200);
+  assert.deepEqual(await exported.json(),{id:identity.id,email:identity.email,name:"Synthetic Member"});
+  console.log("PASS isolated profile export with only three permitted fields");
   const change={password:"Changed-"+randomUUID(),captchaToken:"local-fixture-only",currentPassword:sample.password};
   assert.equal((await post("password",current,change)).status,403);
   change.currentPassword=credentials.password;
@@ -359,6 +364,7 @@ try{
   const readOld=sessionRequest("/api/session","GET",stale);
   assert.equal((await handleAccountSession(readOld,{...env,ACCOUNT_SERVER_PILOT:"false"})).status,404);
   assert.equal((await post("devices",stale,{})).status,200,"Candidate cookie live before switch");
+  for(const prior of [fallback,legacy]){
   objects.clear();
   const restored={...env,ACCOUNT_SESSIONS:{idFromName:key=>key,get:key=>{
    if(!objects.has(key)){
@@ -369,14 +375,16 @@ try{
    return {fetch:(url,init)=>objects.get(key).fetch(new Request(url,init))};
   }}};
   // Exercise the pinned predecessor on its own origin, without a live redirect.
-  const priorRequest=(path,method,cookie,body)=>sessionRequest(path,method,cookie,body,"https://accounts.veyrost.com");
-  assert.equal((await prior.handleAccountSession(readOld,restored)).status,404);
+  const priorRequest=(path,method,cookie,body)=>sessionRequest(path,method,cookie,body,prior===legacy?"https://accounts.veyrost.com":accountOrigin);
+  if(prior===legacy)assert.equal((await prior.handleAccountSession(readOld,restored)).status,404);
   assert.equal((await prior.handleAccountSession(priorRequest("/api/session","GET",stale),restored)).status,401);
   const previous=await prior.handleAccountSession(priorRequest("/api/session/login","POST","",credentials),restored);
   assert.equal(previous.status,200);
   assert.equal((await previous.json()).user.id,identity.id);
   const restoredCookie=previous.headers.get("set-cookie").split(";")[0];
   assert.equal((await prior.handleAccountSession(priorRequest("/api/session/logout","POST",restoredCookie,{}),restored)).status,200);
+  if(prior===fallback)console.log("PASS same-host fallback preserves UUID and rejects stale session");
+  }
   console.log("PASS rollback to previous Worker with fresh storage, stale cookie rejected, new password and same UUID");
  }
  console.log("PASS actual Worker recovery: isolated OTP, password replacement, old-password rejection, preserved identity and logout");

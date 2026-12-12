@@ -8,6 +8,10 @@
 <details id="codes" hidden><summary data-i="haveCode"></summary><button type="button" data-mode="confirm" data-i="confirm">Confirm email</button><button type="button" data-mode="reset" data-i="reset">Enter recovery code</button></details>
 <section id="signed" hidden><h2 data-i="signed">Signed in</h2><p id="identity"></p><p id="expires" data-i="expires">Test sessions expire after at most ten minutes.</p><details id="profile"><summary data-i="profile"></summary>
 <form id="edit-profile"><label><span data-i="fullName"></span><input name="fullName" autocomplete="name" minlength="2" maxlength="120" required></label><button data-i="save"></button></form></details>
+<details id="personal-data"><summary data-i="personalData"></summary>
+<p id="export-scope" data-i="scopeNote"></p>
+<button type="button" id="download-profile" aria-describedby="export-scope" data-i="download"></button>
+<p data-i="requestNote"></p><a href="https://veyrost.com/contact" data-i="requestData"></a></details>
 <details id="credentials" hidden><summary data-i="changePassword"></summary>
 <form id="change-password">
 <label><span data-i="current"></span><input type="password" name="currentPassword" autocomplete="current-password" required></label>

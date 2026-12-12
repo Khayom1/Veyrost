@@ -105,3 +105,7 @@ Keep ACCOUNT_TEST_CLIENTS server-side. Its JSON schema and per-client email opt-
 ## Host transition
 
 The only candidate host is account.veyrost.com. The immutable predecessor uses a different host and is exercised solely inside the intercepted rollback harness. It is incompatible with a live route switch. Before first activation, capture a working same-host fallback, rehearse its restoration with fresh storage and verify the old cookie fails. Keep existing corporate account and order access intact until identity continuity is proven. Never forward a callback or cookie between hosts.
+
+The separate fallback directory pins cd14f93 for a same-host drill in isolated Auth and workerd. Use fresh session storage. Reject a previously live cookie, sign in with the latest password, check the same UUID and sign out. This rehearsal does not authorize production use. Keep the earlier two rollback directories for historical compatibility tests only.
+
+A recent sign-in is required to export the current Account ID, email and name. The profile file excludes customer history, product data and provider logs. Keep the existing corporate export available. The localized contact link opens the support channel for fuller access and deletion requests. It does not submit a request or delete data. Verify identity and linked records and obtain the required retention and deletion decisions before processing a real request.

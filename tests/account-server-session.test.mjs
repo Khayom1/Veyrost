@@ -333,7 +333,7 @@ test("rotating or presenting an old session cannot authorize sensitive changes",
   assert.ok(url.endsWith("/user"));
   return Response.json(user);
  });
- for(const action of ["disconnect","logout-others","enroll","activate","remove","consent"]){
+ for(const action of ["disconnect","logout-others","enroll","activate","remove","consent","export"]){
   const response=await handleAccountSession(request("/api/session/"+action,"POST",cookie,{confirm:true}),env);
   assert.equal(response.status,403);
   assert.equal((await response.json()).error,"reauthentication_required");
@@ -439,4 +439,19 @@ test("edge password writes fail closed if breach screening is off",async()=>{
   req.headers.set("CF-Connecting-IP","192.0.2.12");
   assert.equal((await boundedSession(req,env)).status,503);
  }
+});
+
+test("export returns only the current verified profile after confirmation",async t=>{
+ const {env}=fixture(),handle="e".repeat(64),cookie=SESSION_COOKIE+"="+handle;
+ const user={id:"owner",email:login.email,email_confirmed_at:"today",user_metadata:{full_name:"Sample",private_field:"omit"},app_metadata:{role:"omit"}};
+ await env.ACCOUNT_SESSIONS.get(handle).fetch("https://internal/create",{method:"POST",body:JSON.stringify({userId:user.id,accessToken:"fixture",createdAt:Date.now(),expiresAt:Date.now()+590000})});
+ t.mock.method(globalThis,"fetch",async url=>{assert.ok(url.endsWith("/user"));return Response.json(user);});
+ const send=(input,from=origin)=>handleAccountSession(request("/api/session/export","POST",cookie,input,from),env);
+ assert.equal((await send({confirm:true},"https://other.invalid")).status,403);
+ assert.equal((await send({})).status,400);
+ assert.equal((await send({confirm:true,id:"other"})).status,400);
+ const response=await send({confirm:true});
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get("cache-control"),"private, no-store");
+ assert.deepEqual(await response.json(),{id:user.id,email:user.email,name:"Sample"});
 });

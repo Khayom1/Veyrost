@@ -308,7 +308,7 @@ export async function handleAccountSession(request,env){
  if(path.startsWith("/api/session/oauth/")){
   try{return await oauth(request,env,url);}catch{return json(503,{error:"unavailable"});}
  }
- const management=["profile","password","grants","revoke-grant","devices","disconnect","enroll","activate","remove","consent"].find(name=>path==="/api/session/"+name);
+ const management=["export","profile","password","grants","revoke-grant","devices","disconnect","enroll","activate","remove","consent"].find(name=>path==="/api/session/"+name);
  if(!["/api/session/login","/api/session","/api/session/logout","/api/session/logout-others","/api/session/refresh"].includes(path)&&!management&&!emailOps.has(path))return json(404,{error:"not_found"});
  const expected=path==="/api/session"?"GET":"POST";
  if(request.method!==expected)return json(405,{error:"method_not_allowed"});
@@ -543,6 +543,11 @@ async function manage(env,session,user,handle,action,input){
  }
  // Rotation does not count as a new login for sensitive actions.
  if(!recentLogin(session))return json(403,{error:"reauthentication_required"});
+ if(action==="export"){
+  if(input.confirm!==true||Object.keys(input).length!==1)return invalid();
+  const name=user.user_metadata?.full_name;
+  return json(200,{id:user.id,email:user.email,name:typeof name==="string"?name.slice(0,120):""});
+ }
  if(action==="profile"){
   const name=typeof input.name==="string"?input.name.trim().normalize("NFC"):"";
   if(name.length<2||name.length>120||/[\p{Cc}\p{Cf}]/u.test(name))return invalid();

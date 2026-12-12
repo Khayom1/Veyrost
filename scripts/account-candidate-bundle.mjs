@@ -8,11 +8,13 @@ const [destination,commit]=process.argv.slice(2);
 if(!destination||!/^[a-f0-9]{40}$/.test(commit))throw Error("Provide a new external directory and full candidate SHA");
 const out=resolve(destination),root=await realpath(process.cwd());
 if(await realpath(dirname(out))!==dirname(out)||!relative(root,out).startsWith(".."+sep))throw Error("Use a real external directory");
+const fallback="cd14f93b468774de0cfac96f55564d92e17bfb52";
 const rollback="2b4e2af4447b96b632c616c3b95d2c117db64ca1";
 const git=(...args)=>execFileSync("git",args);
 git("merge-base","--is-ancestor",rollback,commit);
+git("merge-base","--is-ancestor",fallback,commit);
 await mkdir(out,{mode:0o700});
-for(const [name,sha] of Object.entries({candidate:commit,rollback,"rollback-workerd":rollback})){
+for(const [name,sha] of Object.entries({candidate:commit,fallback,rollback,"rollback-workerd":rollback})){
  const dir=join(out,name),worker=join(dir,"source","hosting");
  await mkdir(worker,{recursive:true});
  const manifest=await buildAccountPilot({root,destination:join(dir,"veyrost-account-pilot-release"),commit:sha});

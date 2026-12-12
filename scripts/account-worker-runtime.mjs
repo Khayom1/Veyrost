@@ -9,7 +9,7 @@ const {Miniflare}=createRequire(import.meta.url)("miniflare");
 const auth="https://abcdefghijklmnopqrst.supabase.co";
 let attempts=0,rotations=0;
 const bundle=resolve(process.argv[2]);
-async function checkRuntime(version){
+async function checkRuntime(version,stale){
  const previous=version==="rollback-workerd";
  const host=previous?"https://accounts.veyrost.com":"https://account.veyrost.com";
  const root=resolve(bundle,version,"source");
@@ -57,13 +57,17 @@ try{
   assert.match(cookie,/^__Host-veyrost-account=[0-9a-f]{64}$/);
   return cookie;
  };
+ if(version==="fallback"){
+  assert.ok(stale);
+  assert.equal((await mf.dispatchFetch(host+"/api/session",{headers:{Cookie:stale}})).status,401);
+ }
  const first=await login();
- if(previous){
+ if(previous||version==="fallback"){
   const info=await mf.dispatchFetch(host+"/api/session",{headers:{Cookie:first}});
   assert.equal((await info.json()).user.id,"synthetic");
   assert.equal((await post("logout",first)).status,200);
   assert.equal((await mf.dispatchFetch(host+"/api/session",{headers:{Cookie:first}})).status,401);
-  console.log("PASS workerd rollback compatibility, login and logout");
+  console.log("PASS workerd rollback compatibility, login and logout",version);
   return;
  }
  const second=await login();
@@ -89,8 +93,15 @@ try{
  const rejected=await Promise.all(Array.from({length:8},()=>post("login")));
  assert.equal(rejected.filter(r=>r.status===429).length,2);
  assert.equal(attempts,2);
+ // Preserve one live cookie so the clean fallback must reject it.
+ const live=await mf.dispatchFetch(host+"/api/session/login",{method:"POST",headers:{"Content-Type":"application/json",Origin:host,"CF-Connecting-IP":"192.0.2.77"},body:JSON.stringify({email:"other@example.invalid",password:"dummy-fixture",captchaToken:"dummy"})});
+ assert.equal(live.status,200);
+ const cookie=live.headers.get("set-cookie").split(";")[0];
+ assert.equal((await mf.dispatchFetch(host+"/api/session",{headers:{Cookie:cookie}})).status,200);
  console.log("PASS workerd and SQLite Durable Objects: rotation concurrency, device revocation, logout and throttling");
+ return cookie;
 }finally{await mf.dispose();}
 }
-await checkRuntime("candidate");
+const stale=await checkRuntime("candidate");
+await checkRuntime("fallback",stale);
 await checkRuntime("rollback-workerd");
