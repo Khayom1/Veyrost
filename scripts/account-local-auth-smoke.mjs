@@ -1,6 +1,8 @@
 // Integration against the CLI's disposable Auth service, never a hosted project.
 // This checks actual upstream settings and the unconfirmed-account boundary.
 import assert from "node:assert/strict";
+import {pathToFileURL} from "node:url";
+import {resolve} from "node:path";
 import {readFile} from "node:fs/promises";
 import {randomUUID,createHmac,createPublicKey,verify} from "node:crypto";
 import {handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
@@ -236,5 +238,34 @@ try{
  assert.equal((await post("remove",elevatedCookie,{id,confirm:true})).status,200);
  assert.equal((await post("devices",elevatedCookie,{})).status,401);
  console.log("PASS local TOTP enrollment, activation, required second factor, elevated login and removal");
+ if(process.argv[3]){
+  // Only use the trusted bundle built from this PR and its pinned predecessor.
+  const root=resolve(process.argv[3],"rollback");
+  const manifest=JSON.parse(await readFile(resolve(root,"manifest.json"),"utf8"));
+  assert.equal(manifest.commit,"2b4e2af4447b96b632c616c3b95d2c117db64ca1");
+  const prior=await import(pathToFileURL(resolve(root,"source/hosting/account-server-session.mjs")));
+  const last=await post("login","",credentials);
+  assert.equal(last.status,200);
+  const stale=last.headers.get("set-cookie").split(";")[0];
+  const readOld=sessionRequest("/api/session","GET",stale);
+  assert.equal((await handleAccountSession(readOld,{...env,ACCOUNT_SERVER_PILOT:"false"})).status,404);
+  assert.equal((await post("logout",stale,{})).status,200);
+  objects.clear();
+  const restored={...env,ACCOUNT_SESSIONS:{idFromName:key=>key,get:key=>{
+   if(!objects.has(key)){
+    const map=new Map();
+    const storage={get:k=>map.get(k),put:(k,v)=>map.set(k,v),deleteAll:()=>map.clear(),setAlarm:()=>{},transaction:fn=>fn(storage)};
+    objects.set(key,new prior.AccountPilotSession({storage},restored));
+   }
+   return {fetch:(url,init)=>objects.get(key).fetch(new Request(url,init))};
+  }}};
+  assert.equal((await prior.handleAccountSession(readOld,restored)).status,401);
+  const previous=await prior.handleAccountSession(sessionRequest("/api/session/login","POST","",credentials),restored);
+  assert.equal(previous.status,200);
+  assert.equal((await previous.json()).user.id,identity.id);
+  const restoredCookie=previous.headers.get("set-cookie").split(";")[0];
+  assert.equal((await prior.handleAccountSession(sessionRequest("/api/session/logout","POST",restoredCookie,{}),restored)).status,200);
+  console.log("PASS rollback to previous Worker with fresh storage, stale cookie rejected, new password and same UUID");
+ }
  console.log("PASS actual Worker recovery: isolated OTP, password replacement, old-password rejection, preserved identity and logout");
 }finally{globalThis.fetch=actualFetch;}

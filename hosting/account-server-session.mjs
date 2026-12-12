@@ -85,15 +85,16 @@ async function emailLifecycle(request,env,path){
   const updated=await authRequest(env,"/user",{method:"PUT",token,body:{password:input.password}});
   if(!updated.ok)return json(updated.status===429?429:updated.status>=500?503:400,{error:updated.status===429?"rate_limited":updated.status>=500?"unavailable":"password_policy"});
   // A successful password update is not undone if the global revocation request fails.
-  await closeDevices(env,user.id);
+  let localClosed=false;
+  try{await closeDevices(env,user.id);localClosed=true;}catch{}
   let sessionsRevoked=false;
-  try{const out=await authRequest(env,"/logout?scope=global",{method:"POST",token});sessionsRevoked=out.ok;}catch{}
+  try{const out=await authRequest(env,"/logout?scope=global",{method:"POST",token});sessionsRevoked=out.ok&&localClosed;}catch{}
   return json(200,{passwordChanged:true,sessionsRevoked});
  }finally{try{await revoke(env,token);}catch{}}
 }
 function identity(user){if(!user||typeof user.id!=="string"||!user.id||!user.email_confirmed_at||typeof user.email!=="string")return null;return {id:user.id,email:user.email};}
 // Auth's first-party /user response omits an empty factors array (Go JSON omitempty).
-// The pilot only exchanges first-party password/OTP grants; never accept scoped
+// Only first-party Auth grants can create a session. Never accept scoped
 // third-party OAuth tokens as input to this session implementation.
 function validFactors(user){return !!user&&(user.factors===undefined||(Array.isArray(user.factors)&&user.factors.every(f=>f&&typeof f==="object"&&["verified","unverified"].includes(f.status))));}
 function needsMfa(user){return !validFactors(user)||(user.factors??[]).some(f=>f.status==="verified");}
@@ -400,7 +401,7 @@ async function oauth(request,env,url){
   const checked=await authRequest(env,"/user",{token});
   if(!checked.ok)return invalid();
   let user=await checked.json();
-  if(!identity(user)||!validFactors(user)||!Array.isArray(user.app_metadata?.providers)||!user.app_metadata.providers.includes(flow.provider)||!user.identities?.some(i=>i.provider===flow.provider&&i.user_id===user.id))return invalid();
+  if(!identity(user)||!validFactors(user)||!Array.isArray(user.identities)||!Array.isArray(user.app_metadata?.providers)||!user.app_metadata.providers.includes(flow.provider)||!user.identities?.some(i=>i.provider===flow.provider&&i.user_id===user.id))return invalid();
   const resume=flow.authorizationId?"authorization_id="+flow.authorizationId:"";
   if(callback&&needsMfa(user)){
    const response=await saveFlow(env,redirectAccount("?mfa=1"+(resume?"&"+resume:"")),{pending:{access_token:token},provider:flow.provider,userId:user.id});
@@ -444,7 +445,7 @@ async function manage(env,session,user,handle,action,input){
   return json(200,{devices,factors:factors.map(({id,status})=>({id,status}))});
  }
  if(action==="disconnect"){
-  if(!uuid.test(input.id)||input.confirm!==true)return invalid();
+  if(typeof input.id!=="string"||!uuid.test(input.id)||input.confirm!==true)return invalid();
   return await closeDevices(env,user.id,handle,input.id)?json(200,{disconnected:true}):invalid();
  }
  if(action==="consent")return consent(env,user,token,input);
@@ -502,7 +503,7 @@ async function consent(env,user,token,input){
  const location=new URL((await result.json()).redirect_url);
  if(location.origin+location.pathname!==redirect||location.username||location.password||location.hash)return denied();
  const params=location.searchParams;
- if(!params.get("state")||!params.get(input.action==="approve"?"code":"error"))return denied();
+ if(!params.get("state")||!params.get(input.action==="approve"?"code":"error")||params.has(input.action==="approve"?"error":"code"))return denied();
  for(const key of params.keys())if(!["code","state","error","error_description","error_uri","iss"].includes(key)||params.getAll(key).length!==1)return denied();
  return json(200,{url:location.href});
 }

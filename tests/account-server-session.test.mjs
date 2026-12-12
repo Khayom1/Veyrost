@@ -208,3 +208,51 @@ test("new password validation precedes Auth including reset",async t=>{
  }
  assert.equal(fetch.mock.callCount(),0);
 });
+
+test("OIDC requires a registered client, verified subject, limited scopes and exact return URL",async t=>{
+ const {env}=fixture();
+ const client=crypto.randomUUID(),authorizationId="a".repeat(32),redirect="https://client.example.invalid/cb";
+ const user={id:"owner",email:login.email,email_confirmed_at:"today"};
+ const details={client:{id:client},authorization_id:authorizationId,user,redirect_uri:redirect,scope:"openid email"};
+ let location=redirect+"?code=example&state=fixture";
+ t.mock.method(globalThis,"fetch",async url=>{
+  if(url.includes("/token?"))return Response.json({access_token:"private",expires_in:600});
+  if(url.endsWith("/user"))return Response.json(user);
+  if(url.endsWith("/consent"))return Response.json({redirect_url:location});
+  return Response.json(details);
+ });
+ const cookie=cookieOf(await handleAccountSession(request("/api/session/login","POST","",login),env));
+ const decide=(subject=user.id)=>handleAccountSession(request("/api/session/consent","POST",cookie,{authorizationId,action:"approve",subject}),env);
+ assert.equal((await decide()).status,404);
+ Object.assign(env,{ACCOUNT_TEST_SSO:"true",ACCOUNT_TEST_CLIENT_ID:client,ACCOUNT_TEST_CLIENT_CALLBACK:redirect});
+ assert.equal((await decide("other")).status,403);
+ assert.equal((await decide()).status,200);
+ for(const [key,bad] of Object.entries({scope:"openid phone",client:{id:crypto.randomUUID()},redirect_uri:redirect+"/more",user:{id:"other"}})){
+  const original=details[key];details[key]=bad;
+  assert.equal((await decide()).status,403);details[key]=original;
+ }
+ for(location of ["https://wrong.example.invalid/cb?code=example&state=a",redirect+"?code=a",redirect+"?code=a&code=b&state=c",redirect+"?code=a&state=b#token"])assert.equal((await decide()).status,403);
+});
+test("OAuth with a verified factor never issues a session before successful MFA",async t=>{
+ const {env}=fixture();env.ACCOUNT_TEST_OAUTH="true";
+ const user={id:"existing",email:login.email,email_confirmed_at:"today",app_metadata:{providers:["google"]},identities:[{provider:"google",user_id:"existing"}],factors:[{id:crypto.randomUUID(),status:"verified",factor_type:"totp"}]};
+ const send=(route,method,cookie,body)=>handleAccountSession(request("/api/session/oauth/"+route,method,cookie,body),env);
+ t.mock.method(globalThis,"fetch",async url=>{
+  if(url.includes("/token?"))return Response.json({access_token:"private",expires_in:600});
+  if(url.endsWith("/user"))return Response.json(user);
+  if(url.endsWith("/challenge"))return Response.json({id:crypto.randomUUID()});
+  if(url.endsWith("/verify"))return Response.json({},{status:422});
+  return new Response(null,{status:204});
+ });
+ const start=await send("start","POST","",{provider:"google"});
+ const target=new URL((await start.json()).url);
+ const callback=new URL(target.searchParams.get("redirect_to"));
+ const pending=await send("callback"+callback.search+"&code=test-code","GET",cookieOf(start));
+ assert.equal(pending.status,303);
+ assert.equal(pending.headers.get("location"),origin+"/account?mfa=1");
+ assert.match(cookieOf(pending),/^__Host-veyrost-flow=/);
+ const verify=()=>send("verify","POST",cookieOf(pending),{mfaCode:"000000"});
+ const denied=await verify();
+ assert.equal(denied.status,403);assert.ok(!denied.headers.has("set-cookie"));
+ assert.equal((await verify()).status,400);
+});
