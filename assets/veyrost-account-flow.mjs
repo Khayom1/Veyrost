@@ -159,13 +159,17 @@ export async function accountSecuritySnapshot(client,expectedOwner){
 /** Revalidate the same visible account before dispatching a sensitive browser action.
  * Provider authorization remains authoritative; this is a stale-UI defense.
  */
-export async function verifyAccountAction(client,{expectedOwner,current,checkAssurance}){
+export async function verifyAccountSession(client,{expectedOwner,current,checkAssurance}){
  const active=()=>typeof expectedOwner==="string"&&expectedOwner.length>0&&typeof current==="function"&&current();
- if(!active())return false;
+ if(!active())return null;
  const matches=result=>!result?.error&&isConfirmedUser(result?.data?.user)&&result.data.user.id===expectedOwner;
  const before=await client.auth.getUser();
- if(!active()||!matches(before))return false;
- if(typeof checkAssurance!=="function"||!await checkAssurance()||!active())return false;
+ if(!active()||!matches(before))return null;
+ if(typeof checkAssurance!=="function"||!await checkAssurance()||!active())return null;
  const after=await client.auth.getUser();
- return active()&&matches(after);
+ return active()&&matches(after)?after.data.user:null;
+}
+
+export async function verifyAccountAction(client,options){
+ return Boolean(await verifyAccountSession(client,options));
 }
