@@ -26,14 +26,18 @@ export function validateAccountForm({ email, password, fullName = "", mode = "lo
 
 // Canonicalize old browser destinations only on the production domain. Local
 // fixtures and the transitional old callback retain their existing file URLs.
+export const ACCOUNT_CENTER_ORIGIN = "https://accounts.veyrost.com";
 export function accountHomePath(origin = "https://veyrost.com") {
+  if (origin === ACCOUNT_CENTER_ORIGIN) return "/account";
   return /^https:\/\/(?:www\.)?veyrost\.com$/i.test(origin) ? "/" : "/index" + ".html";
 }
 export function accountEntryPath(origin = "https://veyrost.com") {
-  return accountHomePath(origin) === "/" ? "/account" : "/account" + ".html";
+  return origin === ACCOUNT_CENTER_ORIGIN || accountHomePath(origin) === "/" ? "/account" : "/account" + ".html";
 }
 export function safeNextPath(value, origin = "https://veyrost.com") {
   const fallback = accountHomePath(origin);
+  // Isolated account-center migration: no cross-origin or arbitrary return paths.
+  if (origin === ACCOUNT_CENTER_ORIGIN) return fallback;
   if (typeof value !== "string") return fallback;
   const candidate = value.trim();
   if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\") || /[\u0000-\u001f\u007f]/u.test(candidate)) return fallback;

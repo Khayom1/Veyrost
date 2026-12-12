@@ -43,6 +43,7 @@ try{
  assert.deepEqual(submitted,{email:"test@example.invalid",token:"mock-test-token",name:"Test User"});
  await p.locator("#resend").waitFor({state:"visible"});
  assert.equal(await p.locator("#google-signin").isHidden(),true);
+ assert.equal(await p.locator("#github-signin").isHidden(),true);
  await p.locator("#email-code-form").waitFor({state:"visible"});
  assert.equal(await p.locator("#email-code-address").inputValue(),"test@example.invalid");
  await p.locator("#email-code-value").fill("01234567");

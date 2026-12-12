@@ -1,0 +1,16 @@
+{
+  // Isolated candidate only. Do not attach a public route or enable this gate on production.
+  "name": "veyrost-accounts-candidate",
+  "main": "account-center-worker.mjs",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {"ACCOUNT_ISOLATED_TEST": "false"},
+  "assets": {
+    "directory": "../../veyrost-portal-release",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}
