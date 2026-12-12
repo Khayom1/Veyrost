@@ -117,3 +117,19 @@ test("account export does not serialize malformed nested profile fields",async()
  assert.equal(out.profile.email,null);assert.equal(out.profile.created_at,null);
  assert.doesNotMatch(JSON.stringify(out),/private_fixture/);
 });
+
+test("account action guard binds provider identity across assurance and refuses stale UI generations",async()=>{
+ const {verifyAccountAction}=await import("../assets/veyrost-account-flow.mjs");
+ const b={...user,id:"synthetic-B"};
+ const verify=(client,current=()=>true,checkAssurance=async()=>true)=>verifyAccountAction(client,{expectedOwner:user.id,current,checkAssurance});
+ assert.equal(await verify(exportClient({users:[user,user]}).client),true);
+ assert.equal(await verify(exportClient({users:[b,user]}).client),false);
+ assert.equal(await verify(exportClient({users:[user,b]}).client),false);
+ assert.equal(await verify(exportClient({users:[user,user]}).client,()=>true,async()=>false),false);
+ assert.equal(await verify({auth:{getUser:async()=>({error:Error("offline")})}}),false);
+ let active=true;
+ assert.equal(await verify(exportClient({users:[user,user]}).client,()=>active,async()=>{active=false;return true}),false);
+ let calls=0;
+ assert.equal(await verify({auth:{getUser:async()=>{calls++;return {data:{user}}}}},()=>false),false);
+ assert.equal(calls,0);
+});
