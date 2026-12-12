@@ -33,7 +33,7 @@ end $$;
 -- Exercise actual SQL operations under customer roles; catalog checks alone
 -- do not prove that a forbidden statement is rejected by PostgreSQL.
 set role authenticated;
-do $
+do $$
 declare customer uuid; own_order uuid; other_order uuid; touched bigint;
 begin
  for customer in select unnest(array['00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002']::uuid[]) loop
@@ -74,10 +74,10 @@ begin
    raise exception 'staff role mutation unexpectedly permitted';
   exception when insufficient_privilege then null; end;
  end loop;
-end $;
+end $$;
 reset role;
 set role anon;
-do $
+do $$
 begin
  begin
   perform id from public.orders;
@@ -87,12 +87,12 @@ begin
   perform order_id from public.order_events;
   raise exception 'anonymous event read permitted';
  exception when insufficient_privilege then null; end;
-end $;
+end $$;
 reset role;
-do $
+do $$
 begin
  if (select count(*) from public.orders)<>2 or exists(select 1 from public.orders where status<>'submitted') then raise exception 'order fixture mutated by forbidden operation'; end if;
-end $;
+end $$;
 
 -- Newly created objects must require explicit public API grants.
 create sequence public.fixture_default_sequence;
