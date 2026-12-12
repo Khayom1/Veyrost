@@ -13,14 +13,14 @@ const objects=new Map();
 const env={ACCOUNT_ISOLATED_TEST:"true",ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_AUTH_ORIGIN:authOrigin,ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",ACCOUNT_TEST_TURNSTILE_SITE_KEY:"fixture_sitekey",ACCOUNT_SESSIONS:{idFromName:n=>n,get:n=>{if(!objects.has(n)){const values=new Map();const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};objects.set(n,new AccountPilotSession({storage}));}return {fetch:(url,init)=>objects.get(n).fetch(new Request(url,init))};}},ASSETS:{fetch:async r=>{const asset=assetMap[new URL(r.url).pathname];return asset?new Response(await readFile(new URL("../"+asset[0],import.meta.url)),{headers:{"Content-Type":asset[1]}}):new Response(null,{status:404});}}};
 const token="fixture."+Buffer.from(JSON.stringify({aal:"aal2",sub:user.id,exp:Math.floor(Date.now()/1000)+3600})).toString("base64url")+".fixture";
 const originalFetch=globalThis.fetch;
-let challenges=0,verifications=0,revocations=0;
+let challenges=0,verifications=0,revocations=0,otherRevocations=0;
 globalThis.fetch=async(url,init)=>{
  const u=new URL(url);assert.equal(u.origin,authOrigin,"never call real Auth");
  if(u.pathname==="/auth/v1/token"){const input=JSON.parse(init.body);assert.equal(input.gotrue_meta_security.captcha_token,"mock-test-captcha");return Response.json({access_token:"first-factor-fixture",expires_in:3600});}
  if(u.pathname==="/auth/v1/user")return Response.json(user);
  if(u.pathname==="/auth/v1/factors/"+factor+"/challenge"){challenges++;return Response.json({id:challenge});}
  if(u.pathname==="/auth/v1/factors/"+factor+"/verify"){verifications++;const input=JSON.parse(init.body);assert.equal(input.challenge_id,challenge);return input.code==="123456"?Response.json({access_token:token,expires_in:3600}):Response.json({},{status:422});}
- if(u.pathname==="/auth/v1/logout"){revocations++;return new Response(null,{status:204});}
+ if(u.pathname==="/auth/v1/logout"){if(u.searchParams.get("scope")==="others")otherRevocations++;else revocations++;return new Response(null,{status:204});}
  throw Error("Unexpected Auth request: "+u.pathname);
 };
 let browser;
@@ -63,6 +63,15 @@ try{
  assert.equal(await page.locator("#identity").textContent(),user.email);
  for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:850});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"no horizontal overflow at "+width);}
  await page.locator("#language").selectOption("tg");assert.equal(await page.locator("html").getAttribute("lang"),"tg");
+ await page.locator("#other-sessions").click();
+ await page.locator("#other-confirmation").waitFor({state:"visible"});
+ await page.locator("#cancel-other").click();
+ assert.equal(otherRevocations,0);
+ await page.locator("#other-sessions").click();
+ await page.locator("#confirm-other").click();
+ await page.locator("#other-confirmation").waitFor({state:"hidden"});
+ assert.equal(otherRevocations,1);
+ assert.equal(await page.locator("#signed").isVisible(),true);
  await page.locator("#logout").click();await page.locator("#login").waitFor({state:"visible"});
  assert.equal((await ctx.cookies()).some(x=>x.name===SESSION_COOKIE),false);
  assert.equal(challenges,2);assert.equal(verifications,2);assert.equal(revocations,3);
