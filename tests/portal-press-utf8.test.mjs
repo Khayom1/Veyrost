@@ -24,3 +24,16 @@ test("press-kit charset fix preserves preview noindex", async () => {
   const response = await worker.fetch(new Request("https://preview.example.com/press-kit.md"), env);
   assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow");
 });
+
+// Press resources must agree with the public product-first direction.
+test("press page and all three press-kit editions disclose the current order pause", async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
+  const page=await read("press.html"),kit=await read("press-kit.md");
+  for(const text of [page,kit]){
+    assert.match(text,/new orders are paused/);
+    assert.doesNotMatch(text,/Accepted development work is (?:currently )?free/);
+  }
+  assert.match(kit,/қабули фармоишҳои нав қатъ аст/);
+  assert.match(kit,/приём новых заказов приостановлен/);
+});

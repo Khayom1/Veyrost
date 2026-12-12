@@ -28,7 +28,9 @@ test('localized service catalog and FAQ schema match visible copy',()=>{
   const offer=h.match(/<section class="offer">([\s\S]*?)<\/section>/)[1];
   const cards=[...offer.matchAll(/<article><h3>([^<]+)<\/h3><p>([^<]+)<\/p>/g)].map(m=>[m[1],m[2]]);
   assert.equal(cards.length,5);
-  assert.deepEqual(schemas.find(s=>s['@type']==='WebPage').mainEntity.itemListElement.map(x=>[x.item.name,x.item.description]),cards);
+  const catalog=schemas.find(s=>s['@type']==='WebPage').mainEntity.itemListElement;
+  assert.deepEqual(catalog.map(x=>[x.item.name,x.item.description]),cards);
+  assert.ok(catalog.every(x=>x.item['@type']==='Thing'&&!x.item.provider&&!x.item.offers),'planned capabilities must not be advertised as active service offers');
   const faq=h.match(/<section class="brief" id="ordering-faq"[^>]*>([\s\S]*?)<\/section>/)[1];
   const entries=[...faq.matchAll(/<h3>([^<]+)<\/h3><p>([^<]+)<\/p>/g)].map(m=>[m[1],m[2]]);
   assert.deepEqual(schemas.find(s=>s['@type']==='FAQPage').mainEntity.map(x=>[x.name,x.acceptedAnswer.text]),entries);
