@@ -1,0 +1,135 @@
+name: Account isolated Auth integration
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build pinned candidate and rollback and run provider contract tests
+        run: |
+          set -euo pipefail
+          node scripts/account-candidate-bundle.mjs "$RUNNER_TEMP/account-release" "$(git rev-parse HEAD)"
+          node --test --test-reporter=spec tests/account*.test.mjs | tee "$RUNNER_TEMP/account-unit.log"
+          for provider in google github; do
+            grep -F "✔ $provider browser-bound S256" "$RUNNER_TEMP/account-unit.log"
+          done
+      - name: Run bundled Workers in isolated workerd with SQLite Durable Objects
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/runtime" --no-audit --no-fund miniflare@4.20251217.0
+          NODE_PATH="$RUNNER_TEMP/runtime/node_modules" node scripts/account-worker-runtime.mjs "$RUNNER_TEMP/account-release"
+      - name: Install pinned Supabase CLI
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d)"
+          curl -fsSL --retry 3 https://github.com/supabase/cli/releases/download/v3.6.0/supabase_3.6.0_linux_amd64.tar.gz -o "$dir/cli.tar.gz"
+          printf '%s  %s\n' cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327 "$dir/cli.tar.gz" | sha256sum --check
+          tar -xzf "$dir/cli.tar.gz" -C "$dir" supabase
+          chmod 755 "$dir/supabase"
+          printf '%s\n' "$dir" >> "$GITHUB_PATH"
+      - name: Initialize disposable local-only Auth stack
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d "$RUNNER_TEMP/veyrost-local-auth.XXXXXXXX")"
+          printf 'ACCOUNT_LOCAL_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
+          cd "$dir"
+          supabase init
+          # CLI 3.4+ initializes JSONC; convert before editing the TOML fixture.
+          supabase config convert --help >/dev/null
+          if [[ -f supabase/config.jsonc ]]; then
+            supabase config convert --to toml
+          fi
+          test -f supabase/config.toml
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("supabase/config.toml")
+          config = p.read_text()
+          config, n = re.subn(r"(?m)^# signing_keys_path = .*$", 'signing_keys_path = "./signing_keys.json"', config)
+          assert n == 1
+          config, n = re.subn(r"(?ms)(^\[auth\.oauth_server\]\s*\n)(.*?)(?=^\[|\Z)", lambda m: m[1]+m[2].replace("enabled = false","enabled = true").replace("/oauth/consent","/account"), config)
+          assert n == 1
+          config, n = re.subn(r"(?m)^minimum_password_length = \d+.*$", "minimum_password_length = 12", config)
+          assert n == 1
+          match = re.search(r"(?ms)^\[auth\.email\]\s*\n(.*?)(?=^\[|\Z)", config)
+          assert match, "expected local email configuration"
+          section = match.group(0)
+          section, n = re.subn(r"(?m)^enable_confirmations\s*=\s*(?:true|false)\s*$", "enable_confirmations = true", section)
+          assert n == 1
+          section, n = re.subn(r"(?m)^otp_length\s*=\s*\d+\s*$", "otp_length = 8", section)
+          assert n == 1
+          config = config[:match.start()] + section + config[match.end():]
+          config, n = re.subn(r"(?ms)(^\[auth\.mfa\.totp\]\s*\n)(.*?)(?=^\[|\Z)", lambda m: m[1]+m[2].replace("enroll_enabled = false","enroll_enabled = true").replace("verify_enabled = false","verify_enabled = true"), config)
+          assert n == 1
+          # This template is for the disposable local SMTP catcher only.
+          template = pathlib.Path("supabase/templates/fixture-recovery.html")
+          template.parent.mkdir(parents=True, exist_ok=True)
+          template.write_text('<html><body><p>VEYROST_FIXTURE_RECOVERY_CODE: {{ .Token }}</p></body></html>')
+          assert not re.search(r"(?m)^\[auth\.email\.template\.recovery\]", config)
+          config += '\n[auth.email.template.recovery]\nsubject = "Isolated recovery fixture"\ncontent_path = "./supabase/templates/fixture-recovery.html"\n'
+          p.write_text(config)
+          PY
+          node --input-type=module <<'JS'
+          import {generateKeyPairSync,randomUUID} from "node:crypto";
+          import {writeFileSync} from "node:fs";
+          const key=generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"});
+          writeFileSync("supabase/signing_keys.json",JSON.stringify([{...key,alg:"ES256",kid:randomUUID(),use:"sig",key_ops:["sign","verify"]}]),{mode:0o600});
+          JS
+          # No hosted project is linked; do not print local service configuration.
+          supabase start > "$dir/start.log" 2>&1
+          supabase status -o json > "$dir/status.json" 2>/dev/null
+      - name: Check restrictive product authorization boundary in disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          # Never use a hosted database URL; use only the CLI's loopback fixture.
+          node --input-type=module <<'JS'
+          import {readFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
+          const config=JSON.parse(readFileSync(process.env.ACCOUNT_LOCAL_DIR+"/status.json","utf8"));
+          const url=new URL(config.DB_URL);
+          if(!["localhost","127.0.0.1"].includes(url.hostname)||url.port!=="54322"||url.protocol!=="postgresql:")throw Error("Refusing non-local database");
+          execFileSync("psql",[url.href,"-X","-v","ON_ERROR_STOP=1","-f","scripts/account-sso-boundary-smoke.sql"],{stdio:"ignore"});
+          execFileSync("psql",[url.href,"-X","-v","ON_ERROR_STOP=1","-f","scripts/account-portal-boundary.sql"],{stdio:["ignore","ignore","inherit"]});
+          console.log("PASS portal customers A/B, staff AAL2, Storage and API hook");
+          console.log("PASS local product authorization boundary: direct owner access, scoped client denial for read/write/delete");
+          JS
+      - name: Require local OAuth, signed OIDC, MFA and rollback
+        run: |
+          set -euo pipefail
+          node scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json" "$RUNNER_TEMP/account-release" | tee "$RUNNER_TEMP/account-integration.log"
+      - name: Verify evidence for this exact head
+        run: |
+          set -euo pipefail
+          for check in 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery'; do
+            grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
+          done
+          echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          grep '^PASS ' "$RUNNER_TEMP/account-integration.log" >> "$GITHUB_STEP_SUMMARY"
+          cd "$RUNNER_TEMP/account-release"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' --format=gnu -cf - ACCOUNT-RELEASE.md candidate foundation rollback rollback-workerd | gzip -n > ../account-release.tar.gz
+          cd ..
+          sha256sum account-release.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Stop disposable stack
+        if: always()
+        run: |
+          if [[ -n "${ACCOUNT_LOCAL_DIR:-}" && -d "$ACCOUNT_LOCAL_DIR" ]]; then
+            cd "$ACCOUNT_LOCAL_DIR"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            cd "$RUNNER_TEMP"
+            rm -rf -- "$ACCOUNT_LOCAL_DIR"
+          fi

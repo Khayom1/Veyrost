@@ -107,7 +107,7 @@ jobs:
 
       - name: Install Chromium for responsive browser testing
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
+          npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
           npx playwright install --with-deps chromium
 
       - name: Verify Studio project import across desktop and mobile
@@ -116,6 +116,11 @@ jobs:
 
       - name: Verify account interactions with SDK failure and mocked signup
         run: node scripts/account-interaction-smoke.mjs
+
+      - name: Verify isolated account server interactions with synthetic identities
+        run: node scripts/account-pilot-browser-smoke.mjs
+      - name: Verify corporate accessibility through the local portal Worker
+        run: node scripts/account-corporate-a11y.mjs
 
       - name: Verify the customer journey from the actual release artifact
         env:

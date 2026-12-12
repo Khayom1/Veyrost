@@ -1,7 +1,7 @@
 function assertEquals(actual:unknown,expected:unknown,message="values differ"){if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(message+": "+JSON.stringify(actual)+" !== "+JSON.stringify(expected));}
 import { createAuthHandler } from "./auth-core.ts";
 const env=(v:Record<string,string>={})=>({get:(k:string)=>v[k]});
-Deno.test("sign-in calls Supabase Auth and returns session without password",async()=>{let url="",init:RequestInit|undefined;const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_PUBLISHABLE_KEY:"sb_publishable_public"}),fetchImpl:async(u,i)=>{url=String(u);init=i;return Response.json({access_token:"user.jwt",refresh_token:"refresh",expires_in:3600,token_type:"bearer",user:{id:"u1",email:"a@b.co",password:"never-return"}});}});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"content-type":"application/json","apikey":"sb_publishable_public"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})}));const data=await r.json();assertEquals(r.status,200);assertEquals(url,"https://project.supabase.co/auth/v1/token?grant_type=password");assertEquals(new Headers(init?.headers).get("apikey"),"sb_publishable_public");assertEquals(data.access_token,"user.jwt");assertEquals(data.publishable_key,"sb_publishable_public");assertEquals(JSON.stringify(data).includes("never-return"),false);});
+Deno.test("sign-in calls Supabase Auth and returns session without password",async()=>{let url="",init:RequestInit|undefined;const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_PUBLISHABLE_KEY:"sb_publishable_public"}),fetchImpl:async(u,i)=>{url=String(u);init=i;return Response.json({access_token:"user.jwt",refresh_token:"refresh",expires_in:3600,token_type:"bearer",user:{id:"u1",email:"a@b.co",password:"never-return"}});}});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"content-type":"application/json","apikey":"sb_publishable_public"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123",captchaToken:"synthetic"})}));const data=await r.json();assertEquals(r.status,200);assertEquals(url,"https://project.supabase.co/auth/v1/token?grant_type=password");assertEquals(new Headers(init?.headers).get("apikey"),"sb_publishable_public");assertEquals(data.access_token,"user.jwt");assertEquals(data.publishable_key,"sb_publishable_public");assertEquals(JSON.stringify(data).includes("never-return"),false);});
 Deno.test("rejects an overlong email instead of silently truncating it before upstream auth",async()=>{
   let called=false,receivedEmail="";
   const email="a@"+"b".repeat(250)+".com";
@@ -13,12 +13,12 @@ Deno.test("rejects an overlong email instead of silently truncating it before up
   assertEquals(receivedEmail,"");
 });
 
-Deno.test("sign-up reports email confirmation without inventing a session",async()=>{const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({user:{id:"u1"}})});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"password123"})}));const data=await r.json();assertEquals(r.status,200);assertEquals(data.needs_email_confirmation,true);assertEquals(data.access_token,null);assertEquals(data.refresh_token,null);});
+Deno.test("sign-up reports email confirmation without inventing a session",async()=>{const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({user:{id:"u1"}})});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"Valid-fixture-003",captchaToken:"synthetic"})}));const data=await r.json();assertEquals(r.status,200);assertEquals(data.needs_email_confirmation,true);assertEquals(data.access_token,null);assertEquals(data.refresh_token,null);});
 Deno.test("sign-in and refresh reject successful upstream responses without a complete session",async()=>{
   for(const action of ["sign_in","refresh"]){
     const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({user:{id:"u1"}})});
     const body=action==="sign_in"
-      ? {action,email:"a@b.co",password:"password123"}
+      ? {action,email:"a@b.co",password:"password123",captchaToken:"synthetic"}
       : {action,refresh_token:"refresh.jwt"};
     const r=await h(new Request("https://edge.test",{method:"POST",headers:{
       apikey:"anon","content-type":"application/json"
@@ -29,8 +29,8 @@ Deno.test("sign-in and refresh reject successful upstream responses without a co
 });
 
 Deno.test("invalid actions, weak passwords and unsupported methods are rejected",async()=>{const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"})});assertEquals((await h(new Request("https://edge.test",{method:"GET"}))).status,405);assertEquals((await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"admin",email:"a@b.co",password:"password123"})}))).status,400);assertEquals((await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"123"})}))).status,400);});
-Deno.test("missing Supabase environment fails closed",async()=>{const h=createAuthHandler({env:env()});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})}));assertEquals(r.status,503);});
-Deno.test("public auth endpoint has per-IP rate limit",async()=>{let clock=1000;const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),now:()=>clock,fetchImpl:async()=>Response.json({access_token:"x",refresh_token:"r"})});const make=()=>new Request("https://edge.test",{method:"POST",headers:{"x-forwarded-for":"1.2.3.4","apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})});for(let i=0;i<8;i++)assertEquals((await h(make())).status,200);assertEquals((await h(make())).status,429);});
+Deno.test("missing Supabase environment fails closed",async()=>{const h=createAuthHandler({env:env()});const r=await h(new Request("https://edge.test",{method:"POST",headers:{"apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123",captchaToken:"synthetic"})}));assertEquals(r.status,503);});
+Deno.test("public auth endpoint has per-IP rate limit",async()=>{let clock=1000;const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),now:()=>clock,fetchImpl:async()=>Response.json({access_token:"x",refresh_token:"r"})});const make=()=>new Request("https://edge.test",{method:"POST",headers:{"x-forwarded-for":"1.2.3.4","apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123",captchaToken:"synthetic"})});for(let i=0;i<8;i++)assertEquals((await h(make())).status,200);assertEquals((await h(make())).status,429);});
 
 Deno.test("oversized declared auth body is rejected before calling Supabase",async()=>{
   let called=false;
@@ -59,14 +59,14 @@ Deno.test("invalid UTF-8 auth bodies fail closed",async()=>{
 
 Deno.test("auth limiter prefers the edge-provided client IP over spoofed forwarded values",async()=>{
   const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({access_token:"x",refresh_token:"r"})});
-  const make=(spoof:string)=>new Request("https://edge.test",{method:"POST",headers:{"cf-connecting-ip":"203.0.113.9","x-forwarded-for":spoof,"apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})});
+  const make=(spoof:string)=>new Request("https://edge.test",{method:"POST",headers:{"cf-connecting-ip":"203.0.113.9","x-forwarded-for":spoof,"apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123",captchaToken:"synthetic"})});
   for(let i=0;i<8;i++)assertEquals((await h(make("198.51.100."+i))).status,200);
   assertEquals((await h(make("192.0.2.99"))).status,429);
 });
 
 Deno.test("auth limiter uses the rightmost forwarded address when no edge client IP is supplied",async()=>{
   const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>Response.json({access_token:"x",refresh_token:"r"})});
-  const make=(spoof:string)=>new Request("https://edge.test",{method:"POST",headers:{"x-forwarded-for":spoof+", 203.0.113.10","apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})});
+  const make=(spoof:string)=>new Request("https://edge.test",{method:"POST",headers:{"x-forwarded-for":spoof+", 203.0.113.10","apikey":"anon"},body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123",captchaToken:"synthetic"})});
   for(let i=0;i<8;i++)assertEquals((await h(make("198.51.100."+i))).status,200);
   assertEquals((await h(make("192.0.2.99"))).status,429);
 });
@@ -81,7 +81,7 @@ Deno.test("auth rejects a malformed explicit origin allowlist instead of enablin
   }),fetchImpl:async()=>{called=true;return Response.json({access_token:"x",refresh_token:"r"});}});
   const r=await h(new Request("https://edge.test",{method:"POST",headers:{
     origin:"https://evil.example","apikey":"anon","content-type":"application/json"
-  },body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123"})}));
+  },body:JSON.stringify({action:"sign_in",email:"a@b.co",password:"password123",captchaToken:"synthetic"})}));
   assertEquals(r.status,403);
   assertEquals(await r.json(),{error:"origin_not_allowed"});
   assertEquals(called,false);
@@ -185,4 +185,21 @@ Deno.test("auth serves the official origin and rejects retired origins even in a
       assertEquals(denied.status, 403, origin);
     }
   }
+});
+
+Deno.test("password gateway enforces CAPTCHA, new password policy and safe upstream errors",async()=>{
+ let called=0;
+ const handler=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async(_url,init)=>{
+  called++;
+  assertEquals(JSON.parse(String(init?.body)).gotrue_meta_security,{captcha_token:"test-captcha"});
+  return Response.json({msg:"sensitive provider details"},{status:422});
+ }});
+ const send=(password:string,captchaToken?:string)=>handler(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify({action:"sign_up",email:"a@example.invalid",password,captchaToken})}));
+ for(const password of ["password123","Password123!","a@example.invalid","🔐".repeat(19)]){
+  assertEquals((await send(password,"test-captcha")).status,400);
+ }
+ assertEquals((await (await send("Valid-fixture-003")).json()).error,"captcha_required");
+ assertEquals(called,0);
+ assertEquals(await (await send("Valid-fixture-003","test-captcha")).json(),{error:"authentication_failed"});
+ assertEquals(called,1);
 });

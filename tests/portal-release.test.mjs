@@ -147,3 +147,14 @@ test("404 document assets use root-relative paths at every missing URL", async (
   assert.doesNotMatch(html, /\b(?:href|src)=["']assets\//i);
   assert.match(html, /href="\/assets\/veyrost-emblem\.png"/);
 });
+
+test("portal removes callback and session credentials before fetching static documents",async()=>{
+ const source=new Request(base+"/account?code=fixture",{headers:{Cookie:"fixture",Authorization:"Bearer fixture",Referer:base+"/?code=fixture"}});
+ const response=await worker.fetch(source,{ASSETS:{async fetch(request){
+  assert.equal(new URL(request.url).search,"");
+  for(const name of ["Cookie","Authorization","Referer"])assert.ok(!request.headers.has(name));
+  return new Response("fixture");
+ }}});
+ assert.match(response.headers.get("strict-transport-security"),/max-age=31536000/);
+ assert.match(response.headers.get("cache-control"),/no-store/);
+});

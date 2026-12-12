@@ -43,6 +43,7 @@ try{
  assert.deepEqual(submitted,{email:"test@example.invalid",token:"mock-test-token",name:"Test User"});
  await p.locator("#resend").waitFor({state:"visible"});
  assert.equal(await p.locator("#google-signin").isHidden(),true);
+ assert.equal(await p.locator("#github-signin").isHidden(),true);
  await p.locator("#email-code-form").waitFor({state:"visible"});
  assert.equal(await p.locator("#email-code-address").inputValue(),"test@example.invalid");
  await p.locator("#email-code-value").fill("01234567");
@@ -83,6 +84,30 @@ try{
  console.log("PASS logout failure feedback, retry and private view cleanup (mock)");
  await signed.close();
  console.log("PASS signed-in dashboard layout, language, profile and session actions (mock)");
+
+ // Test actual provider controls with mocked discovery and OAuth, never a real provider account.
+ const oauth=await browser.newContext({viewport:{width:390,height:844}});
+ await oauth.route("**/account.html",async route=>{const response=await route.fetch();const body=await response.text();await route.fulfill({response,body,headers:{...response.headers(),"content-security-policy":await documentPolicy(body)}});});
+ await oauth.route("**/assets/veyrost-auth-client.mjs",route=>route.fulfill({contentType:"application/javascript",body:'export const SUPABASE_URL="https://ausqyjwouxfkbnzbyogf.supabase.co";export const SUPABASE_PUBLISHABLE_KEY="mock";export const supabase={auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({}),signInWithOAuth:async input=>{window.__oauth=input;return {error:{code:"access_denied"}}}}};'}));
+ let enabled=true;
+ await oauth.route("https://ausqyjwouxfkbnzbyogf.supabase.co/auth/v1/settings",route=>route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey"},body:JSON.stringify({external:{google:false,github:enabled}})}));
+ await oauth.route("https://challenges.cloudflare.com/turnstile/**",route=>route.abort());
+ const op=await oauth.newPage();await op.goto(base+"/account.html");
+ await op.locator("#github-signin:enabled").waitFor({state:"visible"});
+ assert.equal(await op.locator("#google-signin").isHidden(),true);
+ await op.locator("#github-signin").click();
+ await op.waitForFunction(()=>!!window.__oauth);
+ assert.deepEqual(await op.evaluate(()=>window.__oauth),{provider:"github",options:{redirectTo:base+"/account.html",scopes:"user:email"}});
+ await op.locator("#github-signin:enabled").waitFor({state:"visible"});
+ await op.evaluate(()=>{delete window.__oauth;});
+ enabled=false;
+ await op.locator("#github-signin").click();
+ await op.locator("#github-signin").waitFor({state:"hidden"});
+ await op.waitForFunction(()=>!document.getElementById("auth-message").hidden);
+ assert.equal(await op.evaluate(()=>window.__oauth),undefined);
+ await oauth.close();
+ console.log("PASS GitHub provider discovery, minimal scope, cancellation recovery and disabled-provider recheck (mock)");
+
  await good.close();
  console.log("PASS account tabs, password visibility, SDK failure recovery and mocked signup + recovery codes");
 }finally{await browser?.close();server.kill("SIGTERM");}

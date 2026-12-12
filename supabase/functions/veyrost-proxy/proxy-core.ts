@@ -77,7 +77,7 @@ export function createProxyHandler(options:HandlerOptions) {
     if(!match)return json({error:"authentication_required"},401,ch);
     // The Supabase gateway must enforce JWT signature validation (verify_jwt=true).
     const claims=decodeClaims(match[1]);
-    if(!claims||claims.role!=="authenticated"||typeof claims.sub!=="string"||!claims.sub||
+    if(!claims||Object.hasOwn(claims,"client_id")||claims.role!=="authenticated"||typeof claims.sub!=="string"||!claims.sub||
        (typeof claims.exp==="number"&&claims.exp*1000<=now()))return json({error:"authenticated_user_required"},401,ch);
     const expectedPublishableKey=projectPublishableKey(options.env);
     if(!expectedPublishableKey)return json({error:"supabase_publishable_key_unavailable"},503,ch);

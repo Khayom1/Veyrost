@@ -31,15 +31,23 @@ export function createAuthHandler(options:Options){
     const raw=requestBody.text;
     let input:Record<string,unknown>;try{input=JSON.parse(raw);}catch{return json({error:"invalid_json"},400,ch);}
     const action=input?.action,email=typeof input?.email==="string"?input.email.trim():"",password=typeof input?.password==="string"?input.password:"";
-    if(!["sign_up","sign_in","refresh","sign_out"].includes(String(action)))return json({error:"unsupported_auth_action"},400,ch);
+    if(typeof action!=="string"||!["sign_up","sign_in","refresh","sign_out"].includes(action))return json({error:"unsupported_auth_action"},400,ch);
     if(!["refresh","sign_out"].includes(String(action))&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return json({error:"invalid_email"},400,ch);
     if(!["refresh","sign_out"].includes(String(action))&&password.length<8)return json({error:"invalid_password"},400,ch);
     const base=(options.env.get("SUPABASE_URL")||"").replace(/\/+$/,""),key=publicKey(options.env);
     if(!base||!key)return json({error:"auth_service_not_configured"},503,ch);
     if(req.headers.get("apikey")!==key)return json({error:"invalid_publishable_key"},401,ch);
     let endpoint="",body:Record<string,unknown>={};
-    if(action==="sign_up"){endpoint="/auth/v1/signup";body={email,password};}
-    if(action==="sign_in"){endpoint="/auth/v1/token?grant_type=password";body={email,password};}
+    if(action==="sign_up"||action==="sign_in"){
+      if(/[\u0000\uD800-\uDFFF]/u.test(password)||new TextEncoder().encode(password).length>72)return json({error:"invalid_password"},400,ch);
+      const comparable=password.normalize("NFKC").trim().toLowerCase();
+      if(action==="sign_up"&&(Array.from(password).length<12||!comparable||comparable===email.toLowerCase()||
+        comparable===email.split("@")[0].toLowerCase()||/^(?:(.{1,4})\1{2,}|(?:password|qwerty|letmein|veyrost)[\d\W]*|123456789012(?:34567890)?)$/u.test(comparable)))return json({error:"invalid_password"},400,ch);
+      const captcha=input.captchaToken;
+      if(typeof captcha!=="string"||!captcha.trim()||captcha.length>4096)return json({error:"captcha_required"},400,ch);
+      endpoint=action==="sign_up"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";
+      body={email,password,gotrue_meta_security:{captcha_token:captcha}};
+    }
     if(action==="refresh"){const refresh=typeof input.refresh_token==="string"?input.refresh_token:"";if(!refresh)return json({error:"refresh_token_required"},400,ch);endpoint="/auth/v1/token?grant_type=refresh_token";body={refresh_token:refresh};}
     if(action==="sign_out"){
       const scope=input.scope===undefined?"global":input.scope;
@@ -56,7 +64,10 @@ export function createAuthHandler(options:Options){
     try{
       const upstream=await fetchImpl(base+endpoint,{method:"POST",headers:{"apikey":key,"content-type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(20_000),redirect:"manual"});
       let data:Record<string,unknown>={};try{data=await upstream.json();}catch{}
-      if(!upstream.ok){const message=typeof data.msg==="string"?data.msg:(typeof data.message==="string"?data.message:"authentication_failed");return json({error:message.slice(0,180)},upstream.status,ch);}
+      if(!upstream.ok){
+        const status=upstream.status===429?429:upstream.status>=500||upstream.status<400?503:400;
+        return json({error:status===429?"rate_limited":status===503?"auth_upstream_unavailable":"authentication_failed"},status,ch);
+      }
       const accessToken = typeof data.access_token === "string" && data.access_token ? data.access_token : "";
       const refreshToken = typeof data.refresh_token === "string" && data.refresh_token ? data.refresh_token : "";
       if ((action !== "sign_up" || accessToken) && (!accessToken || !refreshToken)) {

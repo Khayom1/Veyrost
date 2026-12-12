@@ -180,3 +180,11 @@ Deno.test("proxy serves the official origin and rejects retired origins even in 
     }
   }
 });
+Deno.test("product OAuth tokens are never portal proxy credentials",async()=>{
+ let calls=0;
+ const handler=createProxyHandler({env:env(),fetchImpl:async()=>{calls++;return Response.json({});}});
+ const claims={role:"authenticated",sub:"fixture",exp:2_000_000_000,client_id:"fixture-client"};
+ const delegated="h."+btoa(JSON.stringify(claims)).replace(/=/g,"")+".s";
+ assertEquals((await handler(req({action:"health"},delegated))).status,401);
+ assertEquals(calls,0);
+});

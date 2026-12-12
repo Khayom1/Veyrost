@@ -1,0 +1,380 @@
+// Integration against the CLI's disposable Auth service, never a hosted project.
+// This checks actual upstream settings and the unconfirmed-account boundary.
+import {productClient} from "../hosting/account-product-client.mjs";
+import assert from "node:assert/strict";
+import {pathToFileURL} from "node:url";
+import {resolve} from "node:path";
+import {readFile} from "node:fs/promises";
+import {randomUUID,createHash,createHmac,createPublicKey,verify} from "node:crypto";
+import {execFileSync} from "node:child_process";
+assert.equal(process.argv.length,4,"Required arguments: local status JSON and candidate bundle");
+const bundle=resolve(process.argv[3]);
+const head=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+async function verifiedWorker(version,commit){
+ const root=resolve(bundle,version);
+ const manifest=JSON.parse(await readFile(resolve(root,"manifest.json"),"utf8"));
+ assert.equal(manifest.commit,commit);
+ for(const [group,prefix] of [["worker","source/hosting"],["files","veyrost-account-pilot-release"]]){
+  assert.equal(manifest[group].length,group==="worker"?4:5);
+  for(const {path,sha256} of manifest[group]){
+   const bytes=await readFile(resolve(root,prefix,path));
+   assert.equal(createHash("sha256").update(bytes).digest("hex"),sha256);
+  }
+ }
+ const file=resolve(root,"source/hosting/account-server-session.mjs");
+ assert.deepEqual(await readFile(file),execFileSync("git",["cat-file","blob",commit+":hosting/account-server-session.mjs"]));
+ return import(pathToFileURL(file));
+}
+const {handleAccountSession,AccountPilotSession,SESSION_COOKIE}=await verifiedWorker("candidate",head);
+const prior=await verifiedWorker("rollback","2b4e2af4447b96b632c616c3b95d2c117db64ca1");
+const config=JSON.parse(await readFile(process.argv[2],"utf8"));
+const base=new URL(config.API_URL);
+assert.ok(["127.0.0.1","localhost"].includes(base.hostname)&&base.protocol==="http:"&&base.port==="54321","Refusing non-local Auth service");
+const key=config.PUBLISHABLE_KEY||config.ANON_KEY;
+assert.equal(typeof key,"string");
+assert.ok(key.length>0);
+async function request(path,method="GET",data){
+ const url=new URL("/auth/v1"+path,base);
+ const response=await fetch(url,{method,headers:{apikey:key,"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data),redirect:"error",signal:AbortSignal.timeout(10000)});
+ let result;try{result=await response.json();}catch{result=null;}
+ return {status:response.status,result};
+}
+const settings=await request("/settings");
+assert.equal(settings.status,200,"local Auth settings");
+assert.equal(settings.result.external.email,true,"local email provider is enabled");
+assert.equal(settings.result.external.google??false,false);
+assert.equal(settings.result.external.github??false,false);
+const sample={email:"account-test-"+randomUUID()+"@example.invalid",password:"Fixture-"+randomUUID()};
+const created=await request("/signup","POST",sample);
+assert.ok(created.status>=200&&created.status<300,"local signup succeeded");
+assert.ok(created.result?.id||created.result?.user?.id,"local Auth returned an identity");
+assert.equal(Boolean(created.result?.access_token),false,"email confirmation required before session");
+const blocked=await request("/token?grant_type=password","POST",sample);
+assert.ok(blocked.status>=400&&blocked.status<500,"unconfirmed account may not sign in");
+assert.equal(Boolean(blocked.result?.access_token),false,"no session before email confirmation");
+console.log("PASS disposable Supabase Auth: settings, synthetic signup, email confirmation boundary; no hosted service or real email used");
+
+// All mail belongs to this newly created disposable stack, never a real mailbox.
+// Use the public Mailpit integration-testing endpoint for the unique synthetic recipient.
+const mail=new URL(config.MAILPIT_URL||config.INBUCKET_URL||"http://127.0.0.1:54324");
+assert.ok(["localhost","127.0.0.1"].includes(mail.hostname)&&mail.protocol==="http:"&&mail.port==="54324","Refusing non-local mail service");
+const deadline=Date.now()+15000;
+let confirmation;
+while(Date.now()<deadline){
+ const url=new URL("/view/latest.html",mail);
+ url.searchParams.set("query","to:"+sample.email);
+ const message=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
+ if(message.ok){
+  const html=await message.text();
+  const links=[...html.matchAll(/href=["']([^"']+)["']/gi)];
+  for(const [,href] of links){
+   try{
+    const candidate=new URL(href.replaceAll("&amp;","&"));
+    if(candidate.origin===base.origin&&candidate.pathname==="/auth/v1/verify"&&["signup","email"].includes(candidate.searchParams.get("type"))){confirmation=candidate;break;}
+   }catch{}
+  }
+  if(confirmation)break;
+ }
+ await new Promise(resolve=>setTimeout(resolve,400));
+}
+assert.ok(confirmation,"Synthetic signup confirmation mail arrived");
+const confirmed=await fetch(confirmation,{redirect:"manual",signal:AbortSignal.timeout(10000)});
+assert.ok(confirmed.status>=200&&confirmed.status<400,"Local confirmation accepted");
+const signed=await request("/token?grant_type=password","POST",sample);
+assert.equal(signed.status,200,"Confirmed synthetic account can sign in");
+assert.ok(typeof signed.result?.access_token==="string"&&signed.result.access_token.length>0,"Auth issues a session");
+const profile=await fetch(new URL("/auth/v1/user",base),{headers:{apikey:key,Authorization:"Bearer "+signed.result.access_token},redirect:"error",signal:AbortSignal.timeout(10000)});
+assert.equal(profile.status,200,"Auth validates the issued session");
+const identity=await profile.json();
+assert.equal(identity.email,sample.email,"Confirmed synthetic identity matches");
+assert.ok(identity.email_confirmed_at,"Email is confirmed");
+assert.equal(identity.id,created.result?.user?.id||created.result?.id,"Confirmation preserves account ID");
+assert.ok(identity.factors===undefined||(Array.isArray(identity.factors)&&identity.factors.length===0),"Fresh disposable account has no MFA factors");
+// Exercise two real sessions belonging only to the disposable synthetic identity.
+const second=await request("/token?grant_type=password","POST",sample);
+assert.equal(second.status,200,"Second synthetic session created");
+const other=await fetch(new URL("/auth/v1/logout?scope=others",base),{method:"POST",headers:{apikey:key,Authorization:"Bearer "+signed.result.access_token},redirect:"error",signal:AbortSignal.timeout(10000)});
+assert.ok(other.ok,"Other-session revocation succeeds");
+const otherRefresh=await request("/token?grant_type=refresh_token","POST",{refresh_token:second.result.refresh_token});
+assert.ok(otherRefresh.status>=400&&otherRefresh.status<500,"Revoked other session cannot refresh");
+const ownRefresh=await request("/token?grant_type=refresh_token","POST",{refresh_token:signed.result.refresh_token});
+assert.equal(ownRefresh.status,200,"Current session can still refresh");
+assert.ok(ownRefresh.result.refresh_token!==signed.result.refresh_token,"Auth rotates the current refresh token");
+console.log("PASS disposable Auth other-session revocation and current-session refresh rotation");
+const signedOut=await fetch(new URL("/auth/v1/logout?scope=local",base),{method:"POST",headers:{apikey:key,Authorization:"Bearer "+ownRefresh.result.access_token},redirect:"error",signal:AbortSignal.timeout(10000)});
+assert.ok(signedOut.ok,"Local session logout succeeds");
+console.log("PASS disposable Auth confirmed-account lifecycle: isolated mail, confirmation, preserved identity, sign-in, verified user and logout; no real mailbox or external provider");
+
+
+// Verify the actual account Worker session implementation against the same
+// disposable Auth instance. Only the test harness translates the fixture URL;
+// deployed Workers retain the existing production-denial and environment gates.
+const fixtureOrigin="https://abcdefghijklmnopqrst.supabase.co";
+const accountOrigin="https://accounts.veyrost.com";
+const objects=new Map();
+const env={
+ ACCOUNT_SERVER_PILOT:"true",
+ ACCOUNT_TEST_AUTH_ORIGIN:fixtureOrigin,
+ ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_local_fixture",
+ ACCOUNT_TEST_REFRESH:"true",
+ ACCOUNT_TEST_EMAIL_OPS:"true",
+ ACCOUNT_SESSIONS:{
+  idFromName:name=>name,
+  get:name=>{
+   if(!objects.has(name)){
+    const values=new Map();
+    const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};
+    objects.set(name,new AccountPilotSession({storage},env));
+   }
+   return {fetch:(url,init)=>objects.get(name).fetch(new Request(url,init))};
+  }
+ }
+};
+const actualFetch=globalThis.fetch;
+let upstream=0;
+globalThis.fetch=async(url,init)=>{
+ const target=new URL(url);
+ assert.equal(target.origin,fixtureOrigin,"Worker may reach only the synthetic Auth endpoint");
+ assert.ok(target.pathname.startsWith("/auth/v1/"),"Only local Auth routes are permitted");
+ const local=new URL(target.pathname+target.search,base);
+ assert.equal(local.origin,base.origin);
+ const headers=new Headers(init?.headers);headers.set("apikey",key);
+ upstream++;
+ return actualFetch(local,{...init,headers,redirect:"error"});
+};
+const sessionRequest=(path,method="GET",cookie="",body)=>new Request(accountOrigin+path,{method,headers:{Origin:accountOrigin,Cookie:cookie,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+try{
+ const absent=await handleAccountSession(sessionRequest("/api/session"),env);
+ assert.equal(absent.status,401);
+ const signedIn=await handleAccountSession(sessionRequest("/api/session/login","POST","",{...sample,captchaToken:"local-fixture-only"}),env);
+ assert.equal(signedIn.status,200,"Worker signs in a confirmed disposable Auth identity");
+ const issued=await signedIn.json();
+ assert.equal(issued.user.id,identity.id);assert.equal(issued.user.email,sample.email);
+ assert.equal(issued.refreshable,true);
+ assert.deepEqual(Object.keys(issued).sort(),["authenticated","expiresIn","refreshable","user"]);
+ const cookie=signedIn.headers.get("set-cookie");
+ assert.match(cookie,/^__Host-veyrost-account=[a-f0-9]{64};/);
+ assert.match(cookie,/; Secure; HttpOnly; SameSite=Lax$/);
+ const sessionCookie=cookie.split(";")[0];
+ const read=await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env);
+ assert.equal(read.status,200);
+ assert.equal((await read.json()).user.id,identity.id);
+ {
+  // Only this disposable loopback project receives its own CLI-generated admin key.
+  const admin=config.SERVICE_ROLE_KEY;
+  assert.ok(typeof admin==="string"&&admin.length>0,"Local service role required for fixture registration");
+  async function register(redirect){
+  const registration=await actualFetch(new URL("/auth/v1/admin/oauth/clients",base),{
+   method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
+   headers:{apikey:admin,authorization:"Bearer "+admin,"content-type":"application/json"},
+   body:JSON.stringify({client_name:"Synthetic Account",redirect_uris:[redirect],grant_types:["authorization_code"],token_endpoint_auth_method:"none",client_type:"public"})
+  });
+  assert.equal(registration.status,201,"Local public client registration");
+  const client=await registration.json();
+  assert.equal(client.client_type,"public");
+  assert.ok(client.client_id,"Client ID required");
+  return client;
+  }
+  const client=await register("https://client.example.invalid/cb");
+  env.ACCOUNT_TEST_SSO="true";
+  env.ACCOUNT_TEST_CLIENT_ID=client.client_id;
+  env.ACCOUNT_TEST_CLIENT_CALLBACK="https://client.example.invalid/cb";
+  let result;
+  const adapter=productClient({local:true,issuer:base.origin+"/auth/v1",clientId:client.client_id,redirect:env.ACCOUNT_TEST_CLIENT_CALLBACK,allowEmail:true,
+   transport:async(url,init)=>{
+    assert.equal(new URL(url).origin,base.origin);
+    const response=await actualFetch(url,{...init,headers:{apikey:key}});
+    if(url.endsWith("/oauth/token"))result=response.clone();
+    return response;
+   }});
+  const {url,transaction}=await adapter.start();
+  const {verifier,state,nonce}=transaction;
+  assert.equal(new URL(url).origin,base.origin);
+  const grant=await actualFetch(url,{redirect:"manual",headers:{apikey:key}});
+  assert.ok([302,303].includes(grant.status),"Authorization redirect "+grant.status);
+  const authorizationId=new URL(grant.headers.get("location")).searchParams.get("authorization_id");
+  assert.ok(authorizationId,"Broker generated consent request");
+  const consent=action=>handleAccountSession(sessionRequest("/api/session/consent","POST",sessionCookie,{action,authorizationId,subject:identity.id}),env);
+  assert.equal((await consent("inspect")).status,403,"No product email access by default");
+  env.ACCOUNT_TEST_CLIENT_EMAIL="true";
+  const inspect=await consent("inspect");
+  assert.equal(inspect.status,200,"OIDC inspect");
+  assert.deepEqual((await inspect.json()).scopes.sort(),["email","openid"]);
+  const approved=await consent("approve");
+  assert.equal(approved.status,200,"OIDC approve");
+  const callback=new URL((await approved.json()).url);
+  assert.equal(callback.searchParams.get("state"),state);
+  const exchange=()=>actualFetch(new URL("/auth/v1/oauth/token",base),{method:"POST",redirect:"error",headers:{apikey:key},body:new URLSearchParams({client_id:env.ACCOUNT_TEST_CLIENT_ID,grant_type:"authorization_code",code:callback.searchParams.get("code"),redirect_uri:env.ACCOUNT_TEST_CLIENT_CALLBACK,code_verifier:verifier})});
+  let available=transaction;
+  const take=async()=>{const once=available;available=null;return once;};
+  const member=await adapter.finish(callback.href,take);
+  assert.equal(member.subject,identity.id);
+  assert.deepEqual(Object.keys(member).filter(k=>k.includes("token")),[]);
+  await assert.rejects(adapter.finish(callback.href,take),/invalid transaction/);
+  console.log("PASS product OIDC client login and one-use browser transaction");
+  assert.equal(result.status,200,"OIDC exchange");
+  const {id_token,access_token}=await result.json();
+  assert.ok(access_token);
+  const api=(path,token,method="GET")=>actualFetch(new URL("/rest/v1/"+path,base),{method,redirect:"error",headers:{apikey:key,authorization:"Bearer "+token}});
+  assert.equal((await api("orders?select=id",signed.result.access_token)).status,200,"Direct portal API available");
+  for(const [path,method] of [["orders?select=id","GET"],["rpc/moderator_order_queue","POST"]]){
+   const denied=await api(path,access_token,method);
+   assert.equal(denied.status,403,"Delegated client must be denied before dispatch");
+   assert.equal((await denied.json()).message,"direct_session_required");
+  }
+  console.log("PASS signed OAuth token denied at REST and RPC boundaries");
+  const [head,payload,sig]=id_token.split(".");
+  const header=JSON.parse(Buffer.from(head,"base64url"));
+  assert.equal(header.alg,"ES256");
+  const jwks=await actualFetch(new URL("/auth/v1/.well-known/jwks.json",base),{redirect:"error",headers:{apikey:key}});
+  const jwk=(await jwks.json()).keys.find(k=>k.kid===header.kid&&k.kty==="EC"&&k.crv==="P-256");
+  assert.ok(jwk);
+  assert.ok(verify("sha256",Buffer.from(head+"."+payload),{key:createPublicKey({key:jwk,format:"jwk"}),dsaEncoding:"ieee-p1363"},Buffer.from(sig,"base64url")));
+  const claims=JSON.parse(Buffer.from(payload,"base64url"));
+  assert.equal(claims.iss,base.origin+"/auth/v1");
+  assert.equal(claims.sub,identity.id);assert.equal(claims.nonce,nonce);
+  assert.equal(claims.aud,env.ACCOUNT_TEST_CLIENT_ID);
+  assert.ok(claims.exp>Date.now()/1000);
+  const replay=await exchange();
+  assert.equal(replay.status,400,"Replayed code must produce a protocol rejection");
+  assert.equal((await replay.json()).error,"invalid_grant");
+  const manageGrant=(action,body)=>handleAccountSession(sessionRequest("/api/session/"+action,"POST",sessionCookie,body),env);
+  const listed=await manageGrant("grants",{});
+  assert.equal(listed.status,200,"List authorized products");
+  const grants=(await listed.json()).grants;
+  assert.equal(grants.length,1,"Expected pinned grant");
+  assert.equal(grants[0].id,client.client_id);
+  assert.ok(grants[0].scopes.includes("openid"));
+  assert.equal((await manageGrant("revoke-grant",{id:randomUUID(),confirm:true})).status,400);
+  const secondRedirect="https://second.example.invalid/login";
+  const other=await register(secondRedirect);
+  env.ACCOUNT_TEST_CLIENTS=JSON.stringify([
+   {id:client.client_id,redirect:env.ACCOUNT_TEST_CLIENT_CALLBACK,email:true},
+   {id:other.client_id,redirect:secondRedirect}
+  ]);
+  const secondProduct=productClient({local:true,issuer:base.origin+"/auth/v1",clientId:other.client_id,redirect:secondRedirect,
+   transport:(url,init)=>{assert.equal(new URL(url).origin,base.origin);return actualFetch(url,{...init,headers:{apikey:key}});}});
+  const start=await secondProduct.start();
+  const nextGrant=await actualFetch(start.url,{redirect:"manual",headers:{apikey:key}});
+  const secondId=new URL(nextGrant.headers.get("location")).searchParams.get("authorization_id");
+  const inspectSecond=await manageGrant("consent",{authorizationId:secondId,action:"inspect"});
+  assert.deepEqual((await inspectSecond.json()).scopes,["openid"]);
+  const allow=await manageGrant("consent",{authorizationId:secondId,action:"approve",subject:identity.id});
+  const otherIdentity=await secondProduct.finish((await allow.json()).url,async()=>start.transaction);
+  assert.deepEqual(otherIdentity,{subject:identity.id,issuer:base.origin+"/auth/v1"});
+  assert.equal((await (await manageGrant("grants",{})).json()).grants.length,2);
+  assert.equal((await manageGrant("revoke-grant",{id:client.client_id,confirm:true})).status,200);
+  assert.deepEqual((await (await manageGrant("grants",{})).json()).grants.map(g=>g.id),[other.client_id]);
+  assert.equal((await manageGrant("revoke-grant",{id:other.client_id,confirm:true})).status,200);
+  console.log("PASS two product SSO clients, same user, independent permissions and selective revocation");
+  assert.equal((await (await manageGrant("grants",{})).json()).grants.length,0);
+  console.log("PASS local client grant list, cross-client rejection and revocation");
+  console.log("PASS local OAuth server consent, product email opt-in, S256 PKCE and code replay rejection");
+  console.log("PASS signed OIDC ES256, JWKS, issuer, audience, subject, nonce and expiry");
+ }
+ const out=await handleAccountSession(sessionRequest("/api/session/logout","POST",sessionCookie,{}),env);
+ assert.equal(out.status,200);
+ assert.match(out.headers.get("set-cookie"),/Max-Age=0/);
+ assert.equal((await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env)).status,401);
+ assert.ok(upstream>=4);
+ console.log("PASS actual account Worker session lifecycle against disposable Supabase Auth: identity, opaque cookie, server-only storage and logout");
+ // Recover only the unique synthetic identity created above. Read the test mail
+ // using actualFetch, which is restricted to the already validated local mail origin.
+ const startRecovery=await handleAccountSession(sessionRequest("/api/session/recover","POST","",{email:sample.email,captchaToken:"local-fixture-only"}),env);
+ assert.equal(startRecovery.status,202);
+ assert.equal(startRecovery.headers.has("set-cookie"),false);
+ const deadline=Date.now()+20000;
+ let code;
+ while(Date.now()<deadline){
+  const url=new URL("/view/latest.html",mail);
+  url.searchParams.set("query","to:"+sample.email);
+  const message=await actualFetch(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(message.ok){
+   const html=await message.text();
+   code=html.match(/VEYROST_FIXTURE_RECOVERY_CODE:\s*([0-9]{8})(?![0-9])/)?.[1];
+   if(code)break;
+  }
+  await new Promise(resolve=>setTimeout(resolve,400));
+ }
+ assert.ok(code,"Isolated recovery OTP arrived");
+ const replacement="Fixture-"+randomUUID();
+ const recovered=await handleAccountSession(sessionRequest("/api/session/reset","POST","",{email:sample.email,password:replacement,otp:code,captchaToken:"local-fixture-only"}),env);
+ assert.equal(recovered.status,200,"Recovery through actual Worker and Auth succeeds");
+ assert.equal((await recovered.json()).passwordChanged,true);
+ assert.equal(recovered.headers.has("set-cookie"),false);
+ const old=await handleAccountSession(sessionRequest("/api/session/login","POST","",{...sample,captchaToken:"local-fixture-only"}),env);
+ assert.equal(old.status,401,"Old password is rejected");
+ const next=await handleAccountSession(sessionRequest("/api/session/login","POST","",{email:sample.email,password:replacement,captchaToken:"local-fixture-only"}),env);
+ assert.equal(next.status,200,"New password is accepted");
+ assert.equal((await next.json()).user.id,identity.id,"Recovery preserves identity");
+ const nextCookie=next.headers.get("set-cookie").split(";")[0];
+ env.ACCOUNT_TEST_MFA="true";
+ const post=(action,cookie,body)=>handleAccountSession(sessionRequest("/api/session/"+action,"POST",cookie,body),env);
+ const enrolled=await post("enroll",nextCookie,{});
+ assert.equal(enrolled.status,200,"Local TOTP enrollment");
+ const {id,secret}=await enrolled.json();
+ // RFC 6238, only for this freshly created disposable fixture.
+ const bits=Array.from(secret,c=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5,"0")).join("");
+ const seed=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)));
+ function totp(){
+  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const mac=createHmac("sha1",seed).update(counter).digest();
+  return String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0");
+ }
+ const active=await post("activate",nextCookie,{id,confirm:true,mfaCode:totp()});
+ assert.equal(active.status,200,"TOTP activation and AAL2");
+ assert.equal((await post("devices",nextCookie,{})).status,401);
+ const credentials={email:sample.email,password:replacement,captchaToken:"local-fixture-only"};
+ assert.equal((await post("login","",credentials)).status,403);
+ await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
+ const elevated=await post("login","",{...credentials,mfaCode:totp()});
+ assert.equal(elevated.status,200,"TOTP sign-in");
+ assert.equal((await elevated.json()).user.id,identity.id);
+ const elevatedCookie=elevated.headers.get("set-cookie").split(";")[0];
+ assert.equal((await post("remove",elevatedCookie,{id,confirm:true})).status,400,"Removing verified TOTP requires fresh proof");
+ await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
+ assert.equal((await post("remove",elevatedCookie,{id,confirm:true,mfaCode:totp()})).status,200);
+ assert.equal((await post("devices",elevatedCookie,{})).status,401);
+ console.log("PASS local TOTP enrollment, activation, required second factor, elevated login and removal");
+ {
+  const initial=await post("login","",credentials);
+  assert.equal(initial.status,200);
+  const current=initial.headers.get("set-cookie").split(";")[0];
+  const profile=await post("profile",current,{name:"Synthetic Member",role:"admin"});
+  assert.equal(profile.status,200,"Profile update");
+  assert.equal((await (await post("profile",current,{})).json()).name,"Synthetic Member");
+  const change={password:"Changed-"+randomUUID(),captchaToken:"local-fixture-only",currentPassword:sample.password};
+  assert.equal((await post("password",current,change)).status,403);
+  change.currentPassword=credentials.password;
+  const updated=await post("password",current,change);
+  assert.equal(updated.status,200,"Reauthenticated password update");
+  assert.equal((await updated.json()).passwordChanged,true);
+  assert.equal((await post("devices",current,{})).status,401);
+  assert.equal((await post("login","",credentials)).status,401);
+  credentials.password=change.password;
+  console.log("PASS isolated profile and password update, old password and cookie invalidated");
+  const last=await post("login","",credentials);
+  assert.equal(last.status,200);
+  const stale=last.headers.get("set-cookie").split(";")[0];
+  const readOld=sessionRequest("/api/session","GET",stale);
+  assert.equal((await handleAccountSession(readOld,{...env,ACCOUNT_SERVER_PILOT:"false"})).status,404);
+  assert.equal((await post("devices",stale,{})).status,200,"Candidate cookie live before switch");
+  objects.clear();
+  const restored={...env,ACCOUNT_SESSIONS:{idFromName:key=>key,get:key=>{
+   if(!objects.has(key)){
+    const map=new Map();
+    const storage={get:k=>map.get(k),put:(k,v)=>map.set(k,v),deleteAll:()=>map.clear(),setAlarm:()=>{},transaction:fn=>fn(storage)};
+    objects.set(key,new prior.AccountPilotSession({storage},restored));
+   }
+   return {fetch:(url,init)=>objects.get(key).fetch(new Request(url,init))};
+  }}};
+  assert.equal((await prior.handleAccountSession(readOld,restored)).status,401);
+  const previous=await prior.handleAccountSession(sessionRequest("/api/session/login","POST","",credentials),restored);
+  assert.equal(previous.status,200);
+  assert.equal((await previous.json()).user.id,identity.id);
+  const restoredCookie=previous.headers.get("set-cookie").split(";")[0];
+  assert.equal((await prior.handleAccountSession(sessionRequest("/api/session/logout","POST",restoredCookie,{}),restored)).status,200);
+  console.log("PASS rollback to previous Worker with fresh storage, stale cookie rejected, new password and same UUID");
+ }
+ console.log("PASS actual Worker recovery: isolated OTP, password replacement, old-password rejection, preserved identity and logout");
+}finally{globalThis.fetch=actualFetch;}
