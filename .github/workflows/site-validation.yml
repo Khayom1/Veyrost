@@ -98,8 +98,8 @@ jobs:
           trap 'docker rm -f veyrost-order-pause-test >/dev/null 2>&1 || true' EXIT
           docker run -d --network none --name veyrost-order-pause-test -e POSTGRES_HOST_AUTH_METHOD=trust --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo,readonly" postgres:17
           ready=0
-          for attempt in {1..30}; do
-            if docker exec veyrost-order-pause-test pg_isready -h /var/run/postgresql -U postgres; then ready=1; break; fi
+          for _ in {1..30}; do
+            if docker exec veyrost-order-pause-test pg_isready -h /var/run/postgresql -U postgres && docker exec veyrost-order-pause-test test -f /var/lib/postgresql/data/postmaster.pid && docker exec veyrost-order-pause-test sh -c 'test "$(head -n 1 /var/lib/postgresql/data/postmaster.pid)" = 1'; then ready=1; break; fi
             sleep 1
           done
           [[ "$ready" == 1 ]]
