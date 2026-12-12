@@ -367,15 +367,18 @@ const redirectError=authRedirectErrorKey(location.search,location.hash);if(redir
 let recoveryMode=new URLSearchParams(location.search).get("recovery")==="1",factorId=null,enrolling=false;
 function strongPassword(p){return typeof p==="string"&&[...p].length>=12&&new TextEncoder().encode(p).length<=72;}
 function securityView(form,message){$("auth-panel").hidden=true;$("account-ready").hidden=true;$("security-panel").hidden=false;$("reset-form").hidden=form!=="reset";$("mfa-form").hidden=form!=="mfa";$("security-message").textContent=text(message);}
-async function checkMfa(){
- try{const {data,error}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();if(error)throw error;
+async function checkMfa(stillActive){
+ const epoch=accountEpoch;
+ const current=()=>epoch===accountEpoch&&(typeof stillActive!=="function"||stillActive());
+ if(!current())return false;
+ try{const {data,error}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();if(!current())return false;if(error)throw error;
  const assurance=classifyAssurance(data);if(assurance==="unavailable")throw Error("Assurance unavailable");
  if(assurance==="challenge"){
- const result=await supabase.auth.mfa.listFactors();if(result.error)throw result.error;
+ const result=await supabase.auth.mfa.listFactors();if(!current())return false;if(result.error)throw result.error;
  factorId=result.data.totp.find(f=>f.status==="verified")?.id;if(!factorId)throw Error("No supported factor");
  enrolling=false;securityView("mfa","mfaPrompt");return false;}
  return true;
- }catch{securityView("none","failed");return false;}
+ }catch{if(current())securityView("none","failed");return false;}
 }
 function action(id,fn,status="account-status"){const el=$(id);el.addEventListener(el.tagName==="FORM"?"submit":"click",async e=>{e.preventDefault();const controls=el.tagName==="FORM"?[...el.querySelectorAll("button")]:[el];const epoch=accountEpoch;if(controls.some(b=>b.disabled))return;controls.forEach(b=>b.disabled=true);try{await fn();}catch{if(epoch===accountEpoch)$(status).textContent=text("failed");}finally{controls.forEach(b=>b.disabled=false);}});}
 function must(result){if(result.error)throw result.error;return result.data;}

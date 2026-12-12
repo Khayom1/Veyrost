@@ -186,15 +186,20 @@ export async function accountSecuritySnapshot(client,expectedOwner,{timeoutMs=12
 /** Revalidate the same visible account before dispatching a sensitive browser action.
  * Provider authorization remains authoritative; this is a stale-UI defense.
  */
-export async function verifyAccountSession(client,{expectedOwner,current,checkAssurance}){
+export async function verifyAccountSession(client,{expectedOwner,current,checkAssurance,timeoutMs=12000}){
  const active=()=>typeof expectedOwner==="string"&&expectedOwner.length>0&&typeof current==="function"&&current();
- if(!active())return null;
+ if(!active()||typeof checkAssurance!=="function")return null;
+ const budget=createAccountReadDeadline({timeoutMs,current:active,errorMessage:"Account verification unavailable"});
+ const stillActive=()=>{try{budget.ensure();return true;}catch{return false;}};
  const matches=result=>!result?.error&&isConfirmedUser(result?.data?.user)&&result.data.user.id===expectedOwner;
- const before=await client.auth.getUser();
- if(!active()||!matches(before))return null;
- if(typeof checkAssurance!=="function"||!await checkAssurance()||!active())return null;
- const after=await client.auth.getUser();
- return active()&&matches(after)?after.data.user:null;
+ try{
+  const before=await budget.run(()=>client.auth.getUser());
+  if(!matches(before))return null;
+  if(!await budget.run(()=>checkAssurance(stillActive)))return null;
+  const after=await budget.run(()=>client.auth.getUser());
+  return stillActive()&&matches(after)?after.data.user:null;
+ }catch{return null;}
+ finally{budget.close();}
 }
 
 export async function verifyAccountAction(client,options){

@@ -251,3 +251,20 @@ test("new order submit and reconciliation share a bounded deadline with no autom
   assert.equal(payload.idempotency_key,"fixture-key");
  }
 });
+
+test("account action verification bounds stalled assurance and invalidates late UI changes",async()=>{
+ const {verifyAccountSession}=await import("../assets/veyrost-account-flow.mjs");
+ let reads=0,updated=false,finished;
+ const late=new Promise(resolve=>{finished=resolve;});
+ const client={auth:{async getUser(){reads++;return {data:{user}};}}};
+ const result=await verifyAccountSession(client,{expectedOwner:user.id,current:()=>true,timeoutMs:100,
+  checkAssurance:stillActive=>new Promise(resolve=>{
+   setTimeout(()=>{updated=typeof stillActive!=="function"||stillActive();resolve(true);finished();},150);
+  })
+ });
+ assert.equal(result,null);
+ assert.equal(reads,1);
+ await late;
+ assert.equal(updated,false);
+ assert.equal(reads,1);
+});
