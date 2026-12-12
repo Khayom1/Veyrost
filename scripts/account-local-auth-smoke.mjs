@@ -65,7 +65,18 @@ const identity=await profile.json();
 assert.equal(identity.email,sample.email,"Confirmed synthetic identity matches");
 assert.ok(identity.email_confirmed_at,"Email is confirmed");
 assert.equal(identity.id,created.result?.user?.id||created.result?.id,"Confirmation preserves account ID");
-const signedOut=await fetch(new URL("/auth/v1/logout?scope=local",base),{method:"POST",headers:{apikey:key,Authorization:"Bearer "+signed.result.access_token},redirect:"error",signal:AbortSignal.timeout(10000)});
+// Exercise two real sessions belonging only to the disposable synthetic identity.
+const second=await request("/token?grant_type=password","POST",sample);
+assert.equal(second.status,200,"Second synthetic session created");
+const other=await fetch(new URL("/auth/v1/logout?scope=others",base),{method:"POST",headers:{apikey:key,Authorization:"Bearer "+signed.result.access_token},redirect:"error",signal:AbortSignal.timeout(10000)});
+assert.ok(other.ok,"Other-session revocation succeeds");
+const otherRefresh=await request("/token?grant_type=refresh_token","POST",{refresh_token:second.result.refresh_token});
+assert.ok(otherRefresh.status>=400&&otherRefresh.status<500,"Revoked other session cannot refresh");
+const ownRefresh=await request("/token?grant_type=refresh_token","POST",{refresh_token:signed.result.refresh_token});
+assert.equal(ownRefresh.status,200,"Current session can still refresh");
+assert.ok(ownRefresh.result.refresh_token!==signed.result.refresh_token,"Auth rotates the current refresh token");
+console.log("PASS disposable Auth other-session revocation and current-session refresh rotation");
+const signedOut=await fetch(new URL("/auth/v1/logout?scope=local",base),{method:"POST",headers:{apikey:key,Authorization:"Bearer "+ownRefresh.result.access_token},redirect:"error",signal:AbortSignal.timeout(10000)});
 assert.ok(signedOut.ok,"Local session logout succeeds");
 console.log("PASS disposable Auth confirmed-account lifecycle: isolated mail, confirmation, preserved identity, sign-in, verified user and logout; no real mailbox or external provider");
 

@@ -75,3 +75,26 @@ test("expired pilot session is removed instead of returning identity",async t=>{
  assert.equal(result.status,401);assert.deepEqual(await result.json(),{authenticated:false});assert.match(result.headers.get("set-cookie"),/Max-Age=0/);assert.equal(upstream,0);
  assert.equal((await obj.fetch("https://internal/read")).status,404);
 });
+
+test("other-session sign-out is scoped to the verified current identity and requires confirmation",async t=>{
+ const {env}=fixture(),handle="b".repeat(64);
+ const obj=env.ACCOUNT_SESSIONS.get(env.ACCOUNT_SESSIONS.idFromName(handle));
+ await obj.fetch("https://internal/create",{method:"POST",body:JSON.stringify({accessToken:"fixture-current-session",expiresAt:Date.now()+120000})});
+ const user={id:"fixture-owner",email:"owner@example.invalid",email_confirmed_at:"2026-12-12",factors:[]};
+ let count=0;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  assert.equal(init.headers.get("Authorization"),"Bearer fixture-current-session");
+  const u=new URL(url);
+  if(u.pathname==="/auth/v1/user")return Response.json(user);
+  assert.equal(u.pathname,"/auth/v1/logout");assert.equal(u.searchParams.get("scope"),"others");assert.equal(init.method,"POST");count++;
+  return new Response(null,{status:204});
+ });
+ const cookie=SESSION_COOKIE+"="+handle,path="/api/session/logout-others";
+ assert.equal((await handleAccountSession(request(path,"POST","",{confirm:true}),env)).status,401);
+ assert.equal((await handleAccountSession(request(path,"POST",cookie,{confirm:true},"https://studio.veyrost.com"),env)).status,403);
+ assert.equal((await handleAccountSession(request(path,"POST",cookie,{confirm:false}),env)).status,400);assert.equal(count,0);
+ const result=await handleAccountSession(request(path,"POST",cookie,{confirm:true}),env);
+ assert.equal(result.status,200);assert.deepEqual(await result.json(),{otherSessionsRevoked:true});assert.equal(count,1);
+ assert.equal(result.headers.has("Set-Cookie"),false);
+ assert.equal((await handleAccountSession(request("/api/session","GET",cookie),env)).status,200);
+});

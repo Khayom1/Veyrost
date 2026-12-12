@@ -152,7 +152,7 @@ export async function handleAccountSession(request,env){
  const url=new URL(request.url);
  if(url.origin!==origin||!isPilotConfigured(env))return json(404,{error:"not_found"});
  const path=url.pathname;
- if(!["/api/session/login","/api/session","/api/session/logout"].includes(path)&&!emailOps.has(path))return json(404,{error:"not_found"});
+ if(!["/api/session/login","/api/session","/api/session/logout","/api/session/logout-others"].includes(path)&&!emailOps.has(path))return json(404,{error:"not_found"});
  const expected=path==="/api/session"?"GET":"POST";
  if(request.method!==expected)return json(405,{error:"method_not_allowed"});
  if(expected==="POST"&&request.headers.get("Origin")!==origin)return json(403,{error:"origin_required"});
@@ -198,7 +198,7 @@ export async function handleAccountSession(request,env){
    }catch{try{await revoke(env,token);}catch{}return json(503,{error:"unavailable"});}
   }
   const session=await load(env,handle);
-  if(!session)return clearCookie(json(path==="/api/session"?401:200,{authenticated:false}));
+  if(!session)return clearCookie(json(path==="/api/session/logout"?200:401,{authenticated:false}));
   if(path==="/api/session/logout"){
    if(!await revoke(env,session.accessToken))return json(503,{error:"unavailable"});
    await remove(env,handle);return clearCookie(json(200,{authenticated:false}));
@@ -208,6 +208,16 @@ export async function handleAccountSession(request,env){
   if(!verified.ok)return json(503,{error:"unavailable"});
   const user=await verified.json();
   if(!identity(user)||!Array.isArray(user.factors)||(needsMfa(user)&&!hasAal2(session.accessToken,user))){await revoke(env,session.accessToken);await remove(env,handle);return clearCookie(json(403,{error:"additional_verification_required"}));}
+  if(path==="/api/session/logout-others"){
+   // Require an explicit user action. The upstream token fixes the account;
+   // there is no client-supplied user ID, device ID or arbitrary logout scope.
+   let input;try{input=await bodyJson(request);}catch{return json(400,{error:"invalid_request"});}
+   if(input?.confirm!==true)return json(400,{error:"confirmation_required"});
+   if(session.expiresAt<=Date.now())return clearCookie(json(401,{authenticated:false}));
+   const result=await authRequest(env,"/logout?scope=others",{method:"POST",token:session.accessToken});
+   if(!result.ok)return json(result.status===429?429:503,{error:result.status===429?"rate_limited":"unavailable"});
+   return json(200,{otherSessionsRevoked:true});
+  }
   return json(200,{authenticated:true,user:identity(user),expiresIn:Math.max(0,Math.floor((session.expiresAt-Date.now())/1000))});
  }catch{return json(503,{error:"unavailable"});}
 }
