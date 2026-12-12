@@ -96,3 +96,24 @@ test("reply retry resolves only the exact prior body and current owner, includin
  const {client,calls}=replyClient({prior:exact,onInsert:()=>{gate.changeOwner("B");gate.changeOwner(user.id)}});
  assert.equal(await sendCustomerReply(client,{...data,current:()=>gate.current(token)}),false);assert.equal(calls.length,1);
 });
+
+test("account export rejects nested unexpected data and omits deployment locations",async()=>{
+ const malformed=[
+  {order_questionnaires:[{order_id:"o2",questions:[{private_fixture:"excluded"}]}]},
+  {order_customer_replies:[{client_key:"r1",order_id:"o1",body:{private_fixture:"excluded"}}]},
+  {orders:[{id:"o1",customer_id:user.id,budget_min:Infinity}]}
+ ];
+ for(const tables of malformed)await assert.rejects(collectAccountExport(exportClient({tables}).client),/export unavailable/);
+ const {client}=exportClient({tables:{order_project_releases:[{order_id:"o1",version:1,stage:"preview",preview_path:"/internal-fixture",live_path:"/internal-fixture",external_url:"https://example.invalid/?fixture=hidden"}],order_questionnaires:[{order_id:"o2",questions:["Question fixture"]}]}});
+ const exported=await collectAccountExport(client);
+ const payload=JSON.parse(exported);
+ assert.deepEqual(payload.questionnaires[0].questions,["Question fixture"]);
+ for(const key of ["preview_path","live_path","external_url"])assert.equal(Object.hasOwn(payload.releases[0],key),false);
+ assert.doesNotMatch(exported,/internal-fixture|example\.invalid\/\?fixture/);
+});
+test("account export does not serialize malformed nested profile fields",async()=>{
+ const altered={...user,email:{private_fixture:"excluded"},created_at:{private_fixture:"excluded"}};
+ const out=JSON.parse(await collectAccountExport(exportClient({users:[altered,altered]}).client));
+ assert.equal(out.profile.email,null);assert.equal(out.profile.created_at,null);
+ assert.doesNotMatch(JSON.stringify(out),/private_fixture/);
+});
