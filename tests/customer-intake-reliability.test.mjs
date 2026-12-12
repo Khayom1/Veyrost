@@ -50,7 +50,14 @@ test("three brief locales expose keyboard skip, local backup and no order handof
   assert.match(page,/link\.download = "veyrost-project-brief\.txt"/);
   assert.match(page,/URL\.revokeObjectURL\(url\)/);
   assert.match(page,/const draft = getBrief\(\);/);
-  assert.doesNotMatch(page,/saveProjectBrief|location\.assign/);
+  assert.doesNotMatch(page,/saveProjectBrief|sessionStorage|localStorage/);
+  const submit=page.match(/form\.addEventListener\("submit", event => \{([\s\S]*?)\n\}\);/)?.[1];
+  assert.ok(submit);
+  assert.match(submit,/event\.preventDefault\(\)/);
+  assert.match(submit,/notice\.dataset\.ready/);
+  assert.doesNotMatch(submit,/location\b|fetch\b|\.submit\(|\.requestSubmit\(/);
+  // Locale changes are still legitimate navigation; the draft itself stays local.
+  assert.match(page,/location\.assign\(url\.href\)/);
 });
 test("order import and discard retain authorization guard and explicit customer action",()=>{
   const h=read("orders.html");
