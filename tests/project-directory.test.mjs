@@ -68,7 +68,7 @@ test("project filter options retain canonical values while labels are translated
   const groups = [
     "All", "Core platform", "Platforms", "Commerce", "AI & security",
     "AI & interaction", "Developer tools", "Creative tools", "Data & research",
-    "Research & hardware", "Experiments"
+    "Experiments"
   ];
   for (const group of groups) {
     assert.ok(html.includes(`<option value="${group}">${group}</option>`), `missing stable option value for ${group}`);

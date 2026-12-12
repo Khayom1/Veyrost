@@ -268,3 +268,21 @@ test("document title, description, Open Graph and Twitter metadata are localized
     }
   }
 });
+
+test("homepage metadata and company profile describe digital products and software in every locale", () => {
+  const home = fs.readFileSync("index.html", "utf8");
+  const company = fs.readFileSync("company.html", "utf8");
+  const source = home.match(/<meta name="description" content="([^"]+)"/)[1];
+  const organization = JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])["@graph"].find(item=>item["@type"]==="Organization");
+  assert.equal(organization.description, source);
+  assert.ok(company.includes(source));
+  const scope = company.match(/<p>(VEYROST currently develops software only\.[^<]+)<\/p>/)[1];
+  for (const [locale, terms, exclusion] of [
+    ["en", ["digital products","applications","web platforms","developer tools","automation"],"do not manufacture"],
+    ["ru", ["цифровые продукты","приложения","веб-платформы","инструменты для разработчиков","автоматизации"],"не производим"],
+    ["tj", ["маҳсулоти рақамӣ","барномаҳо","платформаҳои веб","абзорҳои барномасозӣ","автоматикунонӣ"],"истеҳсол намекунем"]
+  ]) {
+    for(const term of terms)assert.ok(dictionaries[locale][source].includes(term), term);
+    assert.ok(dictionaries[locale][scope].includes(exclusion));
+  }
+});

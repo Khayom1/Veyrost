@@ -177,6 +177,10 @@ function applyLanguage(){
   if(toastNode?.classList.contains("show")&&toastNode.dataset.sourceMessage)toastNode.textContent=(dictionaries[language]||{})[toastNode.dataset.sourceMessage]||toastNode.dataset.sourceMessage;
   window.dispatchEvent(new Event("veyrost:languagechange"));
 }
+// Explicit press links to a profile edition take precedence over saved language.
+$$("[data-profile-language]").forEach(link=>link.addEventListener("click",()=>{
+  try{localStorage.setItem("veyrost-language",link.hreflang==="tg"?"tj":link.hreflang);}catch{}
+}));
 const languageTrigger=$("#language-menu-toggle"), languageMenu=$("#language-menu");
 function closeLanguageMenu(){if(languageMenu)languageMenu.hidden=true;languageTrigger?.setAttribute("aria-expanded","false");}
 languageTrigger?.addEventListener("click",event=>{

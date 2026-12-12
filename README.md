@@ -1,6 +1,6 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is an independent technology brand in Tajikistan, founded by Khayom Abdurahmonov.** We build websites, small apps, Telegram bots, scripts and workflow automation. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository contains the studio’s website, client portal and browser-based coding workspace.
+**[VEYROST](https://veyrost.com/) is a digital technology and software development brand in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. Accepted development work is currently free of charge within the agreed scope and available capacity; paid services are planned but not currently offered. We deliver the agreed result for small, clearly scoped jobs and a working MVP for larger projects. This repository contains the studio’s website, client portal and browser-based coding workspace.
 
 ## VEYROST Studio — browser-based coding workspace
 
@@ -53,7 +53,7 @@ Requests are reviewed case-by-case according to fit, safety, feasibility and ava
 
 ## The vision
 
-**VEYROST is an independent technology initiative founded by Khayom Abdurahmonov in Tajikistan.**
+**VEYROST is a digital technology and software development brand founded by Khayom Abdurahmonov in Tajikistan.**
 
 It is being developed as an ecosystem, not a single application. The goal is to turn research, experimentation and engineering into useful software and systems—with clear documentation, honest product status and an emphasis on practical value.
 

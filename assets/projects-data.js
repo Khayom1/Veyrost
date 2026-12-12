@@ -33,6 +33,5 @@ export const projectGroups = [
   "Developer tools",
   "Creative tools",
   "Data & research",
-  "Research & hardware",
   "Experiments"
 ];

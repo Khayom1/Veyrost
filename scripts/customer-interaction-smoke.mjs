@@ -73,7 +73,22 @@ try {
               mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal1",nextLevel:"aal1"}})},
               onAuthStateChange:()=>({})
             },
-            from:()=>({select:()=>({eq:()=>({order:async()=>({data:[]})})})}),
+            from:table=>({
+              insert:async payload=>{
+                if(table!=="orders" || !user || window.submittedOrder)throw Error("unexpected write");
+                window.submittedOrder={...payload,id:"order-1",status:"submitted",created_at:new Date().toISOString()};
+                return {error:null};
+              },
+              select:()=>({
+                eq:(key,id)=>({order:async()=>({
+                  data:table==="orders" && key==="customer_id" && id===user?.id && window.submittedOrder
+                    ?[window.submittedOrder]:[]
+                })}),
+                in:()=>({data:[],order:async()=>({data:[]})}),
+                order(){return this;},
+                range:async()=>({data:[]})
+              })
+            }),
             rpc:async name=>{if(name!=="vrc_wallet")throw Error("unexpected write");return {data:{balance:100,monthly:100,bonus:0,history:[]}};}
           };`
       });
@@ -189,6 +204,18 @@ try {
     assert.equal(await page.evaluate(key => sessionStorage.getItem(key), BRIEF_STORAGE_KEY), null);
     assert.equal(await page.locator("#brief-import").isVisible(), false);
 
+    await page.locator("#contact-value").fill("fixture@example.invalid");
+    await page.locator("#consent").check();
+    await page.locator("#submit").click();
+    await page.waitForURL(origin+"/orders#my-orders");
+    await page.locator("#orders .ordercard").first().waitFor();
+    const submitted = await page.evaluate(()=>window.submittedOrder);
+    assert.equal(submitted.project_title,saved.title);
+    assert.equal(submitted.service_type,saved.service);
+    assert.ok(submitted.privacy_consent_at && submitted.idempotency_key);
+    assert.match(await page.locator("#orders").textContent(),/Workshop booking bot/);
+    await open("/reports");
+    await page.waitForFunction(lang=>document.documentElement.lang===lang,htmlLang);
     const suffix = help.slice("/help".length);
     const productTitle = {en:"Products", ru:"Продукты", tj:"Маҳсулот"}[locale];
     await open("/");
@@ -202,6 +229,9 @@ try {
     assert.equal(await page.locator(".vp-results a").first().getAttribute("href"), origin + "/products");
     await page.keyboard.press("Escape");
     await page.locator(".vp-dialog").waitFor({state:"hidden"});
+    await open("/press");
+    assert.equal(await page.locator("main nav a").nth(1).getAttribute("href"),"/person"+suffix);
+    assert.equal(await page.locator('[data-profile-language][lang="tg"]').getAttribute("href"),"/person-tg");
     await open("/company#news");
     assert.equal(await page.locator("#news article").first().getAttribute("id"), "studio-accessibility");
     assert.equal(await page.locator("#mobile-nav a[data-label='research']").getAttribute("href"), "/research"+suffix);
@@ -235,7 +265,7 @@ try {
     await page.locator("#help-search").fill("missingqzzxyz");
     assert.ok(await page.locator("#help-empty").isVisible());
     assert.deepEqual(errors, [], "Customer pages must load all first-party resources without runtime errors");
-    console.log("PASS landing, navigation, brief handoff, order intake, project filtering and contact:", width, htmlLang);
+    console.log("PASS navigation, brief handoff, mock submission and tracking, projects, contact and support:", width, htmlLang);
     await context.close();
   }
 } finally {
