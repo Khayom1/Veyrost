@@ -546,10 +546,11 @@ async function manage(env,session,user,handle,action,input){
  }
  if(action==="password")return changePassword(env,user,input);
  if(action==="grants"||action==="revoke-grant"){
-  if(env.ACCOUNT_TEST_SSO!=="true"||!uuid.test(env.ACCOUNT_TEST_CLIENT_ID))return json(404,{error:"not_found"});
-  const client=env.ACCOUNT_TEST_CLIENT_ID;
+  const clients=registeredClients(env);
+  if(!clients.size)return json(404,{error:"not_found"});
   if(action==="revoke-grant"){
-   if(input.confirm!==true||input.id!==client)return invalid();
+   const client=input.id;
+   if(input.confirm!==true||!clients.has(client))return invalid();
    const removed=await authRequest(env,"/user/oauth/grants?client_id="+client,{method:"DELETE",token});
    if(!removed.ok)throw Error("grant revocation failed");
    return json(200,{revoked:true});
@@ -558,8 +559,9 @@ async function manage(env,session,user,handle,action,input){
   if(!response.ok)throw Error("grants unavailable");
   const grants=await response.json();
   if(!Array.isArray(grants))throw Error("invalid grants");
-  const product=new URL(env.ACCOUNT_TEST_CLIENT_CALLBACK).hostname;
-  return json(200,{grants:grants.filter(g=>g.client?.id===client).map(g=>({id:client,product,scopes:g.scopes}))});
+  return json(200,{grants:grants.filter(g=>clients.has(g.client?.id)).map(g=>({
+   id:g.client.id,product:clients.get(g.client.id).host,scopes:g.scopes
+  }))});
  }
  if(action==="disconnect"){
   if(typeof input.id!=="string"||!uuid.test(input.id)||input.confirm!==true)return invalid();
@@ -610,19 +612,40 @@ async function manage(env,session,user,handle,action,input){
 }
 
 // Supabase OAuth Server owns code issuance, PKCE, OIDC signing, discovery and JWKS.
-// Only a single pre-registered test client can ask for consent.
+// A deployment may supply a single registration or an explicit server-only list.
+// Ambiguous registrations disable consent instead of falling back to broader scopes.
+function registeredClients(env){
+ const clients=new Map(),hosts=new Set();
+ if(env.ACCOUNT_TEST_SSO!=="true")return clients;
+ try{
+  const entries=env.ACCOUNT_TEST_CLIENTS===undefined?
+   [{id:env.ACCOUNT_TEST_CLIENT_ID,redirect:env.ACCOUNT_TEST_CLIENT_CALLBACK,email:env.ACCOUNT_TEST_CLIENT_EMAIL==="true"}]:
+   JSON.parse(env.ACCOUNT_TEST_CLIENTS);
+  if(!Array.isArray(entries)||entries.length>32)return clients;
+  for(const {id,redirect,email=false} of entries){
+   const url=new URL(redirect);
+   if(typeof id!=="string"||!uuid.test(id)||clients.has(id)||hosts.has(url.host)||typeof email!=="boolean"||
+     !/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]+$/.test(redirect)||url.href!==redirect)return new Map();
+   hosts.add(url.host);clients.set(id,{host:url.host,redirect,email});
+  }
+ }catch{return new Map();}
+ return clients;
+}
 async function consent(env,user,token,input){
- const client=env.ACCOUNT_TEST_CLIENT_ID,redirect=env.ACCOUNT_TEST_CLIENT_CALLBACK;
- if(env.ACCOUNT_TEST_SSO!=="true"||!uuid.test(client)||!/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]+$/.test(redirect||""))return json(404,{error:"not_found"});
+ const clients=registeredClients(env);
+ if(!clients.size)return json(404,{error:"not_found"});
  const denied=()=>json(403,{error:"invalid_request"});
  if(typeof input.authorizationId!=="string"||!/^[a-zA-Z0-9_-]{32}$/.test(input.authorizationId)||!["inspect","approve","deny"].includes(input.action))return denied();
  const path="/oauth/authorizations/"+input.authorizationId;
  const r=await authRequest(env,path,{token});
  if(!r.ok)return denied();
  const details=await r.json();
+ const client=details.client?.id,registration=clients.get(client);
+ if(!registration)return denied();
+ const {redirect,email}=registration;
  if(details.authorization_id!==input.authorizationId||details.client?.id!==client||details.user?.id!==user.id||details.redirect_uri!==redirect||typeof details.scope!=="string")return denied();
  const scopes=details.scope.split(" ");
- const permitted=env.ACCOUNT_TEST_CLIENT_EMAIL==="true"?["openid","email"]:["openid"];
+ const permitted=email?["openid","email"]:["openid"];
  if(!scopes.includes("openid")||new Set(scopes).size!==scopes.length||!scopes.every(s=>permitted.includes(s)))return denied();
  if(input.action==="inspect")return json(200,{client,redirect,scopes});
  if(input.subject!==user.id)return denied();

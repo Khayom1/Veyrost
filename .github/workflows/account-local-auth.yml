@@ -110,7 +110,7 @@ jobs:
       - name: Verify evidence for this exact head
         run: |
           set -euo pipefail
-          for check in 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery'; do
+          for check in 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery'; do
             grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
           done
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,6 @@
 // Integration against the CLI's disposable Auth service, never a hosted project.
 // This checks actual upstream settings and the unconfirmed-account boundary.
+import {productClient} from "../hosting/account-product-client.mjs";
 import assert from "node:assert/strict";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
@@ -162,22 +163,34 @@ try{
   // Only this disposable loopback project receives its own CLI-generated admin key.
   const admin=config.SERVICE_ROLE_KEY;
   assert.ok(typeof admin==="string"&&admin.length>0,"Local service role required for fixture registration");
+  async function register(redirect){
   const registration=await actualFetch(new URL("/auth/v1/admin/oauth/clients",base),{
    method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
    headers:{apikey:admin,authorization:"Bearer "+admin,"content-type":"application/json"},
-   body:JSON.stringify({client_name:"Synthetic Account",redirect_uris:["https://client.example.invalid/cb"],grant_types:["authorization_code"],token_endpoint_auth_method:"none",client_type:"public"})
+   body:JSON.stringify({client_name:"Synthetic Account",redirect_uris:[redirect],grant_types:["authorization_code"],token_endpoint_auth_method:"none",client_type:"public"})
   });
   assert.equal(registration.status,201,"Local public client registration");
   const client=await registration.json();
   assert.equal(client.client_type,"public");
   assert.ok(client.client_id,"Client ID required");
+  return client;
+  }
+  const client=await register("https://client.example.invalid/cb");
   env.ACCOUNT_TEST_SSO="true";
   env.ACCOUNT_TEST_CLIENT_ID=client.client_id;
   env.ACCOUNT_TEST_CLIENT_CALLBACK="https://client.example.invalid/cb";
-  const verifier=randomUUID()+randomUUID(),state=randomUUID(),nonce=randomUUID();
-  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
-  const query=new URLSearchParams({client_id:env.ACCOUNT_TEST_CLIENT_ID,redirect_uri:env.ACCOUNT_TEST_CLIENT_CALLBACK,response_type:"code",scope:"openid email",code_challenge:Buffer.from(digest).toString("base64url"),code_challenge_method:"S256",state,nonce});
-  const grant=await actualFetch(new URL("/auth/v1/oauth/authorize?"+query,base),{redirect:"manual",headers:{apikey:key}});
+  let result;
+  const adapter=productClient({local:true,issuer:base.origin+"/auth/v1",clientId:client.client_id,redirect:env.ACCOUNT_TEST_CLIENT_CALLBACK,allowEmail:true,
+   transport:async(url,init)=>{
+    assert.equal(new URL(url).origin,base.origin);
+    const response=await actualFetch(url,{...init,headers:{apikey:key}});
+    if(url.endsWith("/oauth/token"))result=response.clone();
+    return response;
+   }});
+  const {url,transaction}=await adapter.start();
+  const {verifier,state,nonce}=transaction;
+  assert.equal(new URL(url).origin,base.origin);
+  const grant=await actualFetch(url,{redirect:"manual",headers:{apikey:key}});
   assert.ok([302,303].includes(grant.status),"Authorization redirect "+grant.status);
   const authorizationId=new URL(grant.headers.get("location")).searchParams.get("authorization_id");
   assert.ok(authorizationId,"Broker generated consent request");
@@ -192,7 +205,13 @@ try{
   const callback=new URL((await approved.json()).url);
   assert.equal(callback.searchParams.get("state"),state);
   const exchange=()=>actualFetch(new URL("/auth/v1/oauth/token",base),{method:"POST",redirect:"error",headers:{apikey:key},body:new URLSearchParams({client_id:env.ACCOUNT_TEST_CLIENT_ID,grant_type:"authorization_code",code:callback.searchParams.get("code"),redirect_uri:env.ACCOUNT_TEST_CLIENT_CALLBACK,code_verifier:verifier})});
-  const result=await exchange();
+  let available=transaction;
+  const take=async()=>{const once=available;available=null;return once;};
+  const member=await adapter.finish(callback.href,take);
+  assert.equal(member.subject,identity.id);
+  assert.deepEqual(Object.keys(member).filter(k=>k.includes("token")),[]);
+  await assert.rejects(adapter.finish(callback.href,take),/invalid transaction/);
+  console.log("PASS product OIDC client login and one-use browser transaction");
   assert.equal(result.status,200,"OIDC exchange");
   const {id_token,access_token}=await result.json();
   assert.ok(access_token);
@@ -227,7 +246,27 @@ try{
   assert.equal(grants[0].id,client.client_id);
   assert.ok(grants[0].scopes.includes("openid"));
   assert.equal((await manageGrant("revoke-grant",{id:randomUUID(),confirm:true})).status,400);
+  const secondRedirect="https://second.example.invalid/login";
+  const other=await register(secondRedirect);
+  env.ACCOUNT_TEST_CLIENTS=JSON.stringify([
+   {id:client.client_id,redirect:env.ACCOUNT_TEST_CLIENT_CALLBACK,email:true},
+   {id:other.client_id,redirect:secondRedirect}
+  ]);
+  const secondProduct=productClient({local:true,issuer:base.origin+"/auth/v1",clientId:other.client_id,redirect:secondRedirect,
+   transport:(url,init)=>{assert.equal(new URL(url).origin,base.origin);return actualFetch(url,{...init,headers:{apikey:key}});}});
+  const start=await secondProduct.start();
+  const nextGrant=await actualFetch(start.url,{redirect:"manual",headers:{apikey:key}});
+  const secondId=new URL(nextGrant.headers.get("location")).searchParams.get("authorization_id");
+  const inspectSecond=await manageGrant("consent",{authorizationId:secondId,action:"inspect"});
+  assert.deepEqual((await inspectSecond.json()).scopes,["openid"]);
+  const allow=await manageGrant("consent",{authorizationId:secondId,action:"approve",subject:identity.id});
+  const otherIdentity=await secondProduct.finish((await allow.json()).url,async()=>start.transaction);
+  assert.deepEqual(otherIdentity,{subject:identity.id,issuer:base.origin+"/auth/v1"});
+  assert.equal((await (await manageGrant("grants",{})).json()).grants.length,2);
   assert.equal((await manageGrant("revoke-grant",{id:client.client_id,confirm:true})).status,200);
+  assert.deepEqual((await (await manageGrant("grants",{})).json()).grants.map(g=>g.id),[other.client_id]);
+  assert.equal((await manageGrant("revoke-grant",{id:other.client_id,confirm:true})).status,200);
+  console.log("PASS two product SSO clients, same user, independent permissions and selective revocation");
   assert.equal((await (await manageGrant("grants",{})).json()).grants.length,0);
   console.log("PASS local client grant list, cross-client rejection and revocation");
   console.log("PASS local OAuth server consent, product email opt-in, S256 PKCE and code replay rejection");

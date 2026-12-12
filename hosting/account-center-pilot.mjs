@@ -262,7 +262,7 @@ $("permissions").ontoggle=()=>{
    label.textContent=grant.product+" · "+scopeLabels(grant.scopes);
    button.textContent=copy[lang].revoke;
    button.onclick=()=>{
-    if(confirm(copy[lang].revoke+" · "+grant.product+"?"))void perform("revoke-grant",{id:grant.id,confirm:true},()=>{list.textContent=copy[lang].empty;status("revoked");});
+    if(confirm(copy[lang].revoke+" · "+grant.product+"?"))void perform("revoke-grant",{id:grant.id,confirm:true},()=>{label.remove();button.remove();if(!list.children.length)list.textContent=copy[lang].empty;status("revoked");});
    };
    list.append(label,button);
   }
