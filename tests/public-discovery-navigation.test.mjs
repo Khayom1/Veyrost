@@ -41,7 +41,8 @@ test("help answers reflect the catalog, privacy and anonymous brief workflow in 
     assert.deepEqual(faq.mainEntity.map(x=>[x.name,x.acceptedAnswer.text]),visible);
     const order=entries.find(m=>m[1]==="order")[3];
     assert.ok(order.includes('href="/brief'+suffix+'"'));
-    assert.ok(order.includes('href="/orders#order-form"'));
+    assert.ok(!order.includes('href="/orders#order-form"'));
+    assert.ok(h.includes('href="/orders#my-orders"'));
   }
 });
 
