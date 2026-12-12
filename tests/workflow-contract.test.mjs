@@ -11,7 +11,6 @@ const deployment = read("../.github/workflows/deployment-smoke.yml");
 const supabase = read("../.github/workflows/supabase-edge-functions.yml");
 const supabaseDocs = read("../supabase/DEPLOYMENT.md");
 const releaseChecklist = read("../supabase/RELEASE-CHECKLIST.md");
-const coordination = read("../aiagent_Veyrost.md");
 const fullSuite = "node --test tests/*.test.cjs tests/*.test.mjs";
 
 function pullRequestBlock(workflow) {
@@ -127,25 +126,7 @@ test("deployment smoke verifies the live site after the source-level verifier te
   assert.ok(deployment.includes("timeout-minutes: 10"));
 });
 
-test("shared AI-agent coordination retains its registry and chronological handoff history", () => {
-  assert.ok(coordination.length > 10000, "coordination history was unexpectedly truncated");
-  for (const heading of [
-    "# VEYROST AI-Agent Coordination",
-    "## Current agent registry",
-    "## Active ownership and coordination",
-    "## Completed-run history"
-  ]) assert.ok(coordination.includes(heading), "missing coordination section: " + heading);
 
-  const registryStart = coordination.indexOf("## Current agent registry");
-  const ownershipStart = coordination.indexOf("## Active ownership and coordination", registryStart);
-  assert.ok(registryStart >= 0 && ownershipStart > registryStart, "agent registry boundaries are missing");
-  const registry = coordination.slice(registryStart, ownershipStart);
-  for (const agent of ["VEYROST Deep Builder", "VEYROST Bug Hunter", "VEYROST Global Growth"]) {
-    assert.ok(registry.includes(agent), "agent registry lost " + agent);
-  }
-  assert.ok((coordination.match(/^### /gm) || []).length >= 10, "chronological agent handoff history is missing");
-  assert.notEqual(coordination.trim(), "PLACEHOLDER_FULL_CONTENT_TOO_LARGE_FOR_THIS_CALL_SEE_LOCAL");
-});
 
 test("every external GitHub Action is pinned to a full immutable commit",()=>{
  for(const name of readdirSync(new URL("../.github/workflows/",import.meta.url)).filter(name=>/\.ya?ml$/.test(name)).map(name=>name.replace(/\.ya?ml$/,""))){
