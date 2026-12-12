@@ -133,3 +133,12 @@ test("account action guard binds provider identity across assurance and refuses 
  assert.equal(await verify({auth:{getUser:async()=>{calls++;return {data:{user}}}}},()=>false),false);
  assert.equal(calls,0);
 });
+
+test("verified account session returns the server profile instead of stale browser metadata",async()=>{
+ const {verifyAccountSession}=await import("../assets/veyrost-account-flow.mjs");
+ const fresh={...user,email:"updated@example.invalid"};
+ const opts={expectedOwner:user.id,current:()=>true,checkAssurance:async()=>true};
+ assert.deepEqual(await verifyAccountSession(exportClient({users:[user,fresh]}).client,opts),fresh);
+ assert.equal(await verifyAccountSession(exportClient({users:[user,{...user,id:"B"}]}).client,opts),null);
+ assert.equal(await verifyAccountSession(exportClient().client,{...opts,expectedOwner:null}),null);
+});
