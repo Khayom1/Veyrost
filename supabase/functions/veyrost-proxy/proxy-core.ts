@@ -3,7 +3,14 @@ import { createWindowLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 export type Env = { get(name: string): string | undefined };
 type HandlerOptions = { env: Env; fetchImpl?: typeof fetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number; maxResponseBytes?: number };
-const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", "cache-control":"no-store","x-content-type-options":"nosniff" };
+const SECURITY_HEADERS = {"cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox; frame-ancestors 'none'","x-frame-options":"DENY","referrer-policy":"no-referrer"};
+const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", ...SECURITY_HEADERS };
+function safeResponseType(value:string|null):string {
+  const media=(value??"").split(";")[0].trim().toLowerCase();
+  // Proxy data is never an executable document. Preserve supported data and streaming formats.
+  if (media==="application/json" || media==="text/event-stream" || media==="text/plain" || media==="text/markdown" || /^application\/[a-z0-9!#$&^_.+-]+\+json$/.test(media)) return media+"; charset=utf-8";
+  return "application/octet-stream";
+}
 const MAX_BODY_BYTES = 1_000_000;
 const WINDOW_MS = 60_000;
 const MAX_RESPONSE_BYTES=16*1024*1024;
@@ -128,10 +135,15 @@ export function createProxyHandler(options:HandlerOptions) {
       const nested=target.pathname.replace(/^\/+/,"");
       if(!nested.startsWith("https://")||!validHttps(nested))return json({error:"jina_target_not_allowed"},400,ch);
     } else return json({error:"upstream_host_not_allowed"},403,ch);
-    const controller=new AbortController(),expires=performance.now()+upstreamTimeoutMs;
+    const dispatchTime=now();
+    const sessionRemaining=claims.exp*1000-dispatchTime;
+    if(!Number.isFinite(dispatchTime)||!Number.isFinite(sessionRemaining)||sessionRemaining<=0)return json({error:"authenticated_user_required"},401,ch);
+    const requestBudget=Math.min(upstreamTimeoutMs,sessionRemaining);
+    const sessionExpiresAt=claims.exp*1000;
+    const controller=new AbortController(),expires=performance.now()+requestBudget;
     const abort=()=>controller.abort();
-    const expired=()=>controller.signal.aborted||performance.now()>=expires;
-    const timer=setTimeout(abort,upstreamTimeoutMs);
+    const expired=()=>{const observed=now();return controller.signal.aborted||performance.now()>=expires||!Number.isFinite(observed)||observed>=sessionExpiresAt;};
+    const timer=setTimeout(abort,requestBudget);
     req.signal.addEventListener("abort",abort,{once:true});
     const cleanup=()=>{clearTimeout(timer);req.signal.removeEventListener("abort",abort);};
     const discard=(body:ReadableStream<Uint8Array>|null)=>{try{void body?.cancel().catch(()=>{});}catch{/* best effort */}};
@@ -142,7 +154,7 @@ export function createProxyHandler(options:HandlerOptions) {
         rejectOnAbort=()=>reject(Error("upstream_timeout"));
         controller.signal.addEventListener("abort",rejectOnAbort,{once:true});
       });
-      const fetching=Promise.resolve().then(()=>fetchImpl(target.toString(),{method,headers,body,signal:controller.signal,redirect:"manual"}));
+      const fetching=Promise.resolve().then(()=>{if(expired())throw Error("upstream_timeout");return fetchImpl(target.toString(),{method,headers,body,signal:controller.signal,redirect:"manual"});});
       void fetching.then(response=>{if(expired())discard(response.body);},()=>{});
       let upstream:Response;
       try{upstream=await Promise.race([fetching,interrupted]);}
@@ -154,8 +166,10 @@ export function createProxyHandler(options:HandlerOptions) {
         const status=[400,403,404,422].includes(upstream.status)?upstream.status:502;
         return json({error:"upstream_request_failed"},status,ch);
       }
-      const rh=new Headers(ch);rh.set("cache-control","no-store");rh.set("x-content-type-options","nosniff");
-      const ct=upstream.headers.get("content-type");if(ct)rh.set("content-type",ct);
+      const rh=new Headers({...ch,...SECURITY_HEADERS});
+      const ct=safeResponseType(upstream.headers.get("content-type"));
+      rh.set("content-type",ct);
+      if(ct==="application/octet-stream")rh.set("content-disposition","attachment");
       if(!upstream.body){cleanup();return new Response(null,{status:upstream.status,headers:rh});}
       const reader=upstream.body.getReader();
       let stopped=false,received=0;
