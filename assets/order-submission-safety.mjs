@@ -1,3 +1,4 @@
+import {createAccountReadDeadline,isConfirmedUser} from "./veyrost-account-flow.mjs";
 // Client validation is a usability layer. RLS, triggers and constraints remain authoritative.
 const services = new Set(["website","web_app","mobile_app","telegram_bot","automation_ai","design","audit","other"]);
 const currencies = new Set(["TJS","USD"]);
@@ -64,21 +65,40 @@ export function validateCustomerSnapshot(owner,orders,related){
 }
 
 // A retry is only successful when the exact payload belongs to the active customer.
-export async function sendCustomerReply(client,{owner,orderId,key,body,current}){
+export async function sendCustomerReply(client,{owner,orderId,key,body,current,timeoutMs=20000}){
  if(typeof owner!=="string"||!owner||typeof orderId!=="string"||!orderId||typeof key!=="string"||!key||typeof body!=="string"||body.length<10||body.length>3000||typeof current!=="function"||!current())throw Error("reply_unavailable");
- const payload={order_id:orderId,client_key:key,body};
- let failure;
+ const budget=createAccountReadDeadline({timeoutMs,current,errorMessage:"reply_unavailable"});
+ const runQuery=makeQuery=>budget.run(signal=>{
+  const query=makeQuery();
+  return typeof query?.abortSignal==="function"?query.abortSignal(signal):query;
+ });
+ const verifyOwner=async()=>{
+  const response=await budget.run(()=>client.auth.getUser());
+  const user=response?.data?.user;
+  if(response?.error||!isConfirmedUser(user)||user.id!==owner)throw Error("reply_unavailable");
+ };
  try{
-  const result=await client.from("order_customer_replies").insert(payload);
-  if(result&&!result.error)return current();
-  failure=result?.error||Error("reply_unavailable");
- }catch(error){failure=error}
- if(!current())return false;
- const prior=await client.from("order_customer_replies").select("order_id,client_key,body").eq("order_id",orderId).eq("client_key",key).maybeSingle();
- if(!current())return false;
- const r=prior?.data;
- if(prior?.error||!r||r.order_id!==orderId||r.client_key!==key||r.body!==body)throw failure;
- return true;
+  await verifyOwner();
+  const payload={order_id:orderId,client_key:key,body};
+  let result,failure;
+  try{result=await runQuery(()=>client.from("order_customer_replies").insert(payload));}
+  catch(error){failure=error;}
+  if(result&&!result.error){
+   await verifyOwner();
+   return true;
+  }
+  failure??=result?.error??Error("reply_unavailable");
+  // Reconciliation uses only the customer-visible columns. RLS owns row access.
+  await verifyOwner();
+  const prior=await runQuery(()=>client.from("order_customer_replies").select("order_id,client_key,body").eq("order_id",orderId).eq("client_key",key).maybeSingle());
+  const r=prior?.data;
+  if(prior?.error||!r||r.order_id!==orderId||r.client_key!==key||r.body!==body)throw failure;
+  await verifyOwner();
+  return true;
+ }catch(error){
+  if(!current())return false;
+  throw error;
+ }finally{budget.close();}
 }
 export function validateReleaseDecision({orderId,version,decision,feedback,publicConsent},orders,releases){
  const order=orders.find(o=>o.id===orderId),release=releases.find(r=>r.order_id===orderId);

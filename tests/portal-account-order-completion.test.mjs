@@ -80,9 +80,10 @@ test("release decision requires current preview version and explicit consent",()
  for(const input of [{...base,version:1},{...base,decision:"invalid"},{...base,decision:"changes_requested",feedback:"short"},{...base,feedback:"x".repeat(2001)}])assert.equal(validateReleaseDecision(input,[order],releases),null);
  assert.equal(validateReleaseDecision(base,[order],[{...releases[0],stage:"published"}]),null);
 });
-function replyClient({prior,throwInsert=false,success=false,onInsert=()=>{}}={}){
+function replyClient({prior,throwInsert=false,success=false,onInsert=()=>{},users=[user,user,user],getUser}={}){
+ let reads=0;
  const calls=[];
- return {calls,client:{from(table){assert.equal(table,"order_customer_replies");return {async insert(payload){calls.push(["insert",payload]);onInsert();if(throwInsert)throw Error("offline");return success?{}:{error:Error("ambiguous result")}},select(){calls.push(["select"]);return this},eq(key,value){calls.push([key,value]);return this},async maybeSingle(){return {data:prior}}}}}};
+ return {calls,client:{auth:{getUser:getUser??(async()=>({data:{user:users[reads++]}}))},from(table){assert.equal(table,"order_customer_replies");return {async insert(payload){calls.push(["insert",payload]);onInsert();if(throwInsert)throw Error("offline");return success?{}:{error:Error("ambiguous result")}},select(columns){assert.equal(columns,"order_id,client_key,body");calls.push(["select"]);return this},eq(key,value){calls.push([key,value]);return this},async maybeSingle(){return {data:prior}}}}}};
 }
 test("reply retry resolves only the exact prior body and current owner, including transport errors",async()=>{
  const data={owner:user.id,orderId:"o1",key:"key",body:"Synthetic reply content",current:()=>true};
@@ -95,6 +96,54 @@ test("reply retry resolves only the exact prior body and current owner, includin
  const gate=createCustomerSessionGate();gate.changeOwner(user.id);const token=gate.snapshot();
  const {client,calls}=replyClient({prior:exact,onInsert:()=>{gate.changeOwner("B");gate.changeOwner(user.id)}});
  assert.equal(await sendCustomerReply(client,{...data,current:()=>gate.current(token)}),false);assert.equal(calls.length,1);
+});
+
+test("reply requires the active confirmed owner before dispatch and before accepting a retry",async()=>{
+ const data={owner:user.id,orderId:"o1",key:"fixture-key",body:"Synthetic reply content",current:()=>true};
+ const other={...user,id:"synthetic-B"};
+ const prior={order_id:data.orderId,client_key:data.key,body:data.body};
+ for(const [users,expectedCalls] of [
+  [[other],0],
+  [[{...user,email_confirmed_at:null}],0],
+  [[user,other],1],
+  [[user,user,other],4]
+ ]){
+  const {client,calls}=replyClient({prior,users});
+  await assert.rejects(sendCustomerReply(client,data),/reply_unavailable/);
+  assert.equal(calls.length,expectedCalls);
+ }
+ const success=replyClient({success:true,users:[user,user]});
+ assert.equal(await sendCustomerReply(success.client,data),true);
+ assert.equal(success.calls.length,1);
+});
+
+test("reply deadline stops a stalled identity check without dispatching a write",async()=>{
+ let finish;
+ const {client,calls}=replyClient({getUser:()=>new Promise(resolve=>{finish=resolve;})});
+ const data={owner:user.id,orderId:"o1",key:"fixture-key",body:"Synthetic reply content",current:()=>true,timeoutMs:60};
+ await assert.rejects(sendCustomerReply(client,data),/reply_unavailable/);
+ assert.deepEqual(calls,[]);
+ finish({data:{user}});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.deepEqual(calls,[]);
+});
+
+test("reply deadline aborts a pending insert and does not confirm or replace its key",async()=>{
+ let resolveLate, signal, reads=0, lookups=0;
+ const payload={order_id:"o1",client_key:"fixture-key",body:"Synthetic reply content"};
+ const client={auth:{async getUser(){reads++;return {data:{user}};}},from(table){
+  assert.equal(table,"order_customer_replies");
+  return {insert(record){
+   assert.deepEqual(record,payload);
+   return {abortSignal(s){signal=s;return new Promise(resolve=>{resolveLate=resolve;});}};
+  },select(){lookups++;throw Error("reconciliation started after deadline");}};
+ }};
+ await assert.rejects(sendCustomerReply(client,{owner:user.id,orderId:payload.order_id,key:payload.client_key,body:payload.body,current:()=>true,timeoutMs:100}),/reply_unavailable/);
+ assert.equal(signal?.aborted,true);
+ resolveLate({error:null});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(reads,1);
+ assert.equal(lookups,0);
 });
 
 test("account export rejects nested unexpected data and omits deployment locations",async()=>{
