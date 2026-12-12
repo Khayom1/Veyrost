@@ -151,7 +151,7 @@ export class AccountPilotSession{
   }
   if(path==="/bind-factor"&&request.method==="POST"){
    const session=await storage.get("session");
-   if(!session||session.expiresAt<=Date.now())return json(401,{});
+   if(!session||session.revocationPending||session.expiresAt<=Date.now())return json(401,{});
    const {id}=await request.json();
    if(!uuid.test(id))return json(400,{});
    await storage.put("session",{...session,pendingFactor:id});
@@ -189,6 +189,7 @@ export class AccountPilotSession{
    if(!env||!isPilotConfigured(env)||env.ACCOUNT_TEST_REFRESH!=="true")return json(404,{error:"not_found"});
    const previous=await storage.get("session");
    if(!previous||previous.expiresAt<=Date.now()){await storage.deleteAll();return json(401,{error:"expired"});}
+   if(previous.revocationPending)return json(401,{error:"reauthentication_required"});
    if(!canRenew(env,previous))return json(409,{error:"reauthentication_required"});
    let session=previous;
    try{
@@ -222,8 +223,12 @@ export class AccountPilotSession{
    if(!session)return json(200,{ok:true});
    if(typeof owner!=="string"||session.userId!==owner)return json(403,{error:"owner_mismatch"});
    if(!this.env||!isPilotConfigured(this.env))return json(503,{error:"unavailable"});
-   // Run through the same serialized queue as token rotation. Retain the
-   // server record on an upstream failure so that revocation can be retried.
+   // Disable local access before attempting upstream logout. Keep only
+   // the server-side evidence needed for retry, and never rotate this grant again.
+   if(!session.revocationPending){
+    const {refreshToken,...retained}=session;
+    await storage.put("session",{...retained,revocationPending:true});
+   }
    try{
     if(!await revoke(this.env,session.accessToken))return json(503,{error:"unavailable"});
    }catch{return json(503,{error:"unavailable"});}
@@ -235,13 +240,13 @@ export class AccountPilotSession{
  }
  alarm(){return this.serial(async()=>{const session=await this.ctx.storage.get('session');if(session&&session.expiresAt>Date.now()){await this.ctx.storage.setAlarm(session.expiresAt);return;}await this.ctx.storage.deleteAll();});}
 }
-async function load(env,handle){
+async function load(env,handle,includePending=false){
  if(!handle)return null;
  const result=await getObject(env,handle).fetch("https://internal/read");
  if(result.status===404)return null;
  if(!result.ok)throw Error("storage unavailable");
  const session=await result.json();
- if(!session||typeof session.accessToken!=="string"||!Number.isFinite(session.expiresAt)||session.expiresAt<=Date.now())return null;
+ if(!session||typeof session.accessToken!=="string"||!Number.isFinite(session.expiresAt)||session.expiresAt<=Date.now()||(session.revocationPending&&!includePending))return null;
  return session;
 }
 async function remove(env,handle){if(handle){const result=await getObject(env,handle).fetch("https://internal/delete",{method:"POST"});if(!result.ok)throw Error("storage unavailable");}}
@@ -365,7 +370,7 @@ async function closeDevices(env,userId,except,target){
  const selected=entries.filter(e=>e.handle!==except&&(!target||target===e.id));
  if(target&&!selected.length)return false;
  for(const {handle} of selected){
-  const session=await load(env,handle);
+  const session=await load(env,handle,true);
   if(session&&session.userId!==userId)throw Error("owner mismatch");
   if(target){
    const revoked=await getObject(env,handle).fetch("https://internal/revoke-device",{method:"POST",body:JSON.stringify({owner:userId})});
@@ -476,8 +481,8 @@ async function manage(env,session,user,handle,action,input){
  if(action==="devices"){
   const devices=[];
   for(const {handle:key,id,device,createdAt} of await directory(env,user.id)){
-   const other=await load(env,key);
-   if(other?.userId===user.id)devices.push({id,device,createdAt,current:key===handle});
+   const other=await load(env,key,true);
+   if(other?.userId===user.id)devices.push({id,device,createdAt,current:key===handle,...(other.revocationPending?{revocationPending:true}:{})});
   }
   return json(200,{devices,factors:factors.map(({id,status})=>({id,status}))});
  }

@@ -117,6 +117,9 @@ $("confirm-other").addEventListener("click",async()=>{
 Object.assign(copy.en,{devices:"Devices and authenticators",enroll:"Add authenticator",secret:"Enter this key in your authenticator app",remove:"Remove",allow:"Allow access",deny:"Deny",reauthentication_required:"Sign out and sign in again.",verified:"Active",unverified:"Pending"});
 Object.assign(copy.ru,{devices:"Устройства и аутентификаторы",enroll:"Добавить аутентификатор",secret:"Введите ключ в приложении",remove:"Удалить",allow:"Разрешить доступ",deny:"Отклонить",reauthentication_required:"Выйдите и войдите снова.",verified:"Активен",unverified:"Ожидает подтверждения"});
 Object.assign(copy.tg,{devices:"Дастгоҳҳо ва тасдиқкунандаҳо",enroll:"Иловаи тасдиқкунанда",secret:"Калидро дар барномаи тасдиқкунанда ворид кунед",remove:"Нест кардан",allow:"Иҷозати дастрасӣ",deny:"Рад кардан",reauthentication_required:"Бароед ва аз нав ворид шавед.",verified:"Фаъол",unverified:"Дар интизори тасдиқ"});
+Object.assign(copy.en,{revocationPending:"Disconnect pending; retry"});
+Object.assign(copy.ru,{revocationPending:"Отключение не завершено; повторите"});
+Object.assign(copy.tg,{revocationPending:"Қатъ ҳанӯз тасдиқ нашуд; такрор кунед"});
 const flags=document.body.dataset,totp=flags.totp==="true",oauthEnabled=flags.oauth==="true";
 const query=new URLSearchParams(location.search);
 const authorizationId=flags.sso==="true"&&query.get("authorization_id");
@@ -182,7 +185,7 @@ $("devices").onclick=()=>perform("devices",{},data=>{
   }
   list.append(p);
  }
- for(const d of data.devices)row(d.device+" · "+new Date(d.createdAt).toLocaleString(lang)+(d.current?" ✓":""),d.id,!d.current&&"disconnect");
+ for(const d of data.devices)row(d.device+" · "+new Date(d.createdAt).toLocaleString(lang)+(d.current?" ✓":"")+(d.revocationPending?" · "+copy[lang].revocationPending:""),d.id,!d.current&&"disconnect");
  if(totp)for(const f of data.factors)row("TOTP · "+f.id.slice(0,8)+" · "+copy[lang][f.status],f.id,"remove",f.status==="verified");
 });
 async function inspect(id){
