@@ -1026,4 +1026,5 @@ for(const [source,russian,tajik] of [["Company site, product directory and accou
 en["COMMUNITY CONTRIBUTIONS ↗"]="COMMUNITY CONTRIBUTIONS ↗";
 ru["COMMUNITY CONTRIBUTIONS ↗"]="ВКЛАД СООБЩЕСТВА ↗";
 tj["COMMUNITY CONTRIBUTIONS ↗"]="САҲМГУЗОРИИ ҶОМЕА ↗";
+for(const [source,russian,tajik] of [["Learn about our purpose, founder, engineering principles and official updates.","Узнайте о наших целях, основателе, инженерных принципах и официальных новостях.","Бо ҳадаф, муассис, принсипҳои муҳандисӣ ва хабарҳои расмии мо шинос шавед."],["COMMUNITY CONTRIBUTIONS","ВКЛАД СООБЩЕСТВА","САҲМГУЗОРИИ ҶОМЕА"]]){en[source]=source;ru[source]=russian;tj[source]=tajik;}
 export const dictionaries = { en, ru, tj };

@@ -28,3 +28,11 @@ test('intake is closed on the client and guarded by database rollout script',()=
  assert.match(sql,/RAISE EXCEPTION 'order_intake_paused'/);
  assert.doesNotMatch(sql,/DELETE FROM|UPDATE public\.orders|DROP TABLE|DISABLE ROW LEVEL SECURITY/i);
 });
+
+test('the main corporate pathways distinguish products, projects and company',()=>{
+ const pathways=html.match(/<section class="container pathways">([\s\S]*?)<\/section>/)?.[1];
+ assert.ok(pathways);
+ assert.deepEqual([...pathways.matchAll(/<a href="([^"]+)"/g)].map(x=>x[1]),["/products","/projects","/company"]);
+ const key="Learn about our purpose, founder, engineering principles and official updates.";
+ for(const lang of ["ru","tj"]){assert.ok(dictionaries[lang][key]);assert.notEqual(dictionaries[lang][key],key);}
+});

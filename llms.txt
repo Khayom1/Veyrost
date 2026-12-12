@@ -22,6 +22,7 @@ Users can independently create and edit source files in VEYROST Studio from a ph
 - [Existing customer order tracking](https://veyrost.com/orders) (account access may be required; not a public source of customer data)
 - [Privacy policy](https://veyrost.com/privacy)
 - [Projects](https://veyrost.com/projects)
+- [Community contributions to existing projects](https://veyrost.com/request-help) (not a custom development order channel)
 - [Company](https://veyrost.com/company)
 - [Media and Press Center](https://veyrost.com/press)
 - [Selected work and portfolio](https://veyrost.com/portfolio)

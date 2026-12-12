@@ -11,7 +11,7 @@ const dictionaries = new Function(
   i18nSource.replace("export const dictionaries = { en, ru, tj };", "return { en, ru, tj };")
 )();
 
-test("homepage exposes a direct localized project-support request path", () => {
+test("homepage exposes a direct localized community contribution path", () => {
   const marker = homepage.indexOf("data-community-request-link");
   const footerStart = homepage.indexOf('<div class="footer-links">');
   const footerEnd = homepage.indexOf("</div>", footerStart);
@@ -22,16 +22,18 @@ test("homepage exposes a direct localized project-support request path", () => {
   assert.ok(marker > footerStart && marker < footerEnd, "CTA must be in the homepage footer");
   assert.ok(link.includes('href="request-help.html"'));
   assert.doesNotMatch(link,/github\.com|target="_blank"/);
-  assert.ok(link.includes("<span>PROJECT SUPPORT</span> ↗"));
-  assert.ok(dictionaries.ru["PROJECT SUPPORT"], "Russian project-support label must exist");
-  assert.ok(dictionaries.tj["PROJECT SUPPORT"], "Tajik project-support label must exist");
+  assert.ok(link.includes("<span>COMMUNITY CONTRIBUTIONS</span> ↗"));
+  assert.ok(dictionaries.ru["COMMUNITY CONTRIBUTIONS"], "Russian project-support label must exist");
+  assert.ok(dictionaries.tj["COMMUNITY CONTRIBUTIONS"], "Tajik project-support label must exist");
   assert.ok(homepage.includes("assets/veyrost-site.js"), "homepage must load the shared localization runtime");
   assert.ok(siteRuntime.includes('document.documentElement.lang=language==="tj"?"tg":language;'));
 });
 
-test("Help Request template captures the problem and desired outcome and limits publication to accepted requests", () => {
-  assert.ok(issueTemplate.startsWith("---\nname: Help Request\n"));
-  assert.ok(issueTemplate.includes("## Problem to solve"));
-  assert.ok(issueTemplate.includes("## Desired outcome"));
-  assert.ok(issueTemplate.includes("Results of accepted requests will be published as open source"));
+test("Project contribution template restricts requests to existing projects and protects private data", () => {
+  assert.ok(issueTemplate.startsWith("---\nname: Project contribution\n"));
+  assert.ok(issueTemplate.includes("## Existing project"));
+  assert.ok(issueTemplate.includes("## Proposed improvement"));
+  assert.match(issueTemplate,/New custom development requests are not accepted/);
+  assert.match(issueTemplate,/Do not share credentials or private information/);
+  assert.doesNotMatch(issueTemplate,/Results of accepted requests will be published as open source/);
 });
