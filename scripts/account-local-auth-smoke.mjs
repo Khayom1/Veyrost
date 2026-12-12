@@ -29,3 +29,43 @@ const blocked=await request("/token?grant_type=password","POST",sample);
 assert.ok(blocked.status>=400&&blocked.status<500,"unconfirmed account may not sign in");
 assert.equal(Boolean(blocked.result?.access_token),false,"no session before email confirmation");
 console.log("PASS disposable Supabase Auth: settings, synthetic signup, email confirmation boundary; no hosted service or real email used");
+
+// All mail belongs to this newly created disposable stack, never a real mailbox.
+// Use the public Mailpit integration-testing endpoint for the unique synthetic recipient.
+const mail=new URL(config.MAILPIT_URL||config.INBUCKET_URL||"http://127.0.0.1:54324");
+assert.ok(["localhost","127.0.0.1"].includes(mail.hostname)&&mail.protocol==="http:"&&mail.port==="54324","Refusing non-local mail service");
+const deadline=Date.now()+15000;
+let confirmation;
+while(Date.now()<deadline){
+ const url=new URL("/view/latest.html",mail);
+ url.searchParams.set("query","to:"+sample.email);
+ const message=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
+ if(message.ok){
+  const html=await message.text();
+  const links=[...html.matchAll(/href=["']([^"']+)["']/gi)];
+  for(const [,href] of links){
+   try{
+    const candidate=new URL(href.replaceAll("&amp;","&"));
+    if(candidate.origin===base.origin&&candidate.pathname==="/auth/v1/verify"&&["signup","email"].includes(candidate.searchParams.get("type"))){confirmation=candidate;break;}
+   }catch{}
+  }
+  if(confirmation)break;
+ }
+ await new Promise(resolve=>setTimeout(resolve,400));
+}
+assert.ok(confirmation,"Synthetic signup confirmation mail arrived");
+const confirmed=await fetch(confirmation,{redirect:"manual",signal:AbortSignal.timeout(10000)});
+assert.ok(confirmed.status>=200&&confirmed.status<400,"Local confirmation accepted");
+const signed=await request("/token?grant_type=password","POST",sample);
+assert.equal(signed.status,200,"Confirmed synthetic account can sign in");
+assert.ok(typeof signed.result?.access_token==="string"&&signed.result.access_token.length>0,"Auth issues a session");
+const profile=await fetch(new URL("/auth/v1/user",base),{headers:{apikey:key,Authorization:"Bearer "+signed.result.access_token},redirect:"error",signal:AbortSignal.timeout(10000)});
+assert.equal(profile.status,200,"Auth validates the issued session");
+const identity=await profile.json();
+assert.equal(identity.email,sample.email,"Confirmed synthetic identity matches");
+assert.ok(identity.email_confirmed_at,"Email is confirmed");
+assert.equal(identity.id,created.result?.user?.id||created.result?.id,"Confirmation preserves account ID");
+const signedOut=await fetch(new URL("/auth/v1/logout?scope=local",base),{method:"POST",headers:{apikey:key,Authorization:"Bearer "+signed.result.access_token},redirect:"error",signal:AbortSignal.timeout(10000)});
+assert.ok(signedOut.ok,"Local session logout succeeds");
+console.log("PASS disposable Auth confirmed-account lifecycle: isolated mail, confirmation, preserved identity, sign-in, verified user and logout; no real mailbox or external provider");
+
