@@ -3,10 +3,6 @@ name: Account isolated Auth integration
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'hosting/account-*'
-      - 'scripts/account-*'
-      - '.github/workflows/account-local-auth.yml'
   workflow_dispatch:
 
 permissions:
@@ -20,9 +16,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Build pinned candidate and rollback and run provider contract tests
+        run: |
+          set -euo pipefail
+          node scripts/account-candidate-bundle.mjs "$RUNNER_TEMP/account-release" "$(git rev-parse HEAD)"
+          node --test --test-reporter=spec tests/account*.test.mjs | tee "$RUNNER_TEMP/account-unit.log"
+          for provider in google github; do
+            grep -F "✔ $provider browser-bound S256" "$RUNNER_TEMP/account-unit.log"
+          done
       - name: Install pinned Supabase CLI
         run: |
           set -euo pipefail
@@ -49,6 +55,12 @@ jobs:
           import pathlib, re
           p = pathlib.Path("supabase/config.toml")
           config = p.read_text()
+          config, n = re.subn(r"(?m)^# signing_keys_path = .*$", 'signing_keys_path = "./signing_keys.json"', config)
+          assert n == 1
+          config, n = re.subn(r"(?ms)(^\[auth\.oauth_server\]\s*\n)(.*?)(?=^\[|\Z)", lambda m: m[1]+m[2].replace("enabled = false","enabled = true").replace("/oauth/consent","/account"), config)
+          assert n == 1
+          config, n = re.subn(r"(?m)^minimum_password_length = \d+.*$", "minimum_password_length = 12", config)
+          assert n == 1
           match = re.search(r"(?ms)^\[auth\.email\]\s*\n(.*?)(?=^\[|\Z)", config)
           assert match, "expected local email configuration"
           section = match.group(0)
@@ -67,11 +79,31 @@ jobs:
           config += '\n[auth.email.template.recovery]\nsubject = "Isolated recovery fixture"\ncontent_path = "./supabase/templates/fixture-recovery.html"\n'
           p.write_text(config)
           PY
+          node --input-type=module <<'JS'
+          import {generateKeyPairSync,randomUUID} from "node:crypto";
+          import {writeFileSync} from "node:fs";
+          const key=generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"});
+          writeFileSync("supabase/signing_keys.json",JSON.stringify([{...key,alg:"ES256",kid:randomUUID(),use:"sig",key_ops:["sign","verify"]}]),{mode:0o600});
+          JS
           # No hosted project is linked; do not print local service configuration.
           supabase start > "$dir/start.log" 2>&1
           supabase status -o json > "$dir/status.json" 2>/dev/null
-      - name: Check local Auth contract
-        run: node scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json"
+      - name: Require local OAuth, signed OIDC, MFA and rollback
+        run: |
+          set -euo pipefail
+          node scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json" "$RUNNER_TEMP/account-release" | tee "$RUNNER_TEMP/account-integration.log"
+      - name: Verify evidence for this exact head
+        run: |
+          set -euo pipefail
+          for check in 'local OAuth server' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery'; do
+            grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
+          done
+          echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          grep '^PASS ' "$RUNNER_TEMP/account-integration.log" >> "$GITHUB_STEP_SUMMARY"
+          cd "$RUNNER_TEMP/account-release"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=gnu -cf - ACCOUNT-RELEASE.md candidate rollback | gzip -n > ../account-release.tar.gz
+          cd ..
+          sha256sum account-release.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Stop disposable stack
         if: always()
         run: |

@@ -4,8 +4,28 @@ import assert from "node:assert/strict";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 import {readFile} from "node:fs/promises";
-import {randomUUID,createHmac,createPublicKey,verify} from "node:crypto";
-import {handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
+import {randomUUID,createHash,createHmac,createPublicKey,verify} from "node:crypto";
+import {execFileSync} from "node:child_process";
+assert.equal(process.argv.length,4,"Required arguments: local status JSON and candidate bundle");
+const bundle=resolve(process.argv[3]);
+const head=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+async function verifiedWorker(version,commit){
+ const root=resolve(bundle,version);
+ const manifest=JSON.parse(await readFile(resolve(root,"manifest.json"),"utf8"));
+ assert.equal(manifest.commit,commit);
+ for(const [group,prefix] of [["worker","source/hosting"],["files","veyrost-account-pilot-release"]]){
+  assert.equal(manifest[group].length,group==="worker"?4:5);
+  for(const {path,sha256} of manifest[group]){
+   const bytes=await readFile(resolve(root,prefix,path));
+   assert.equal(createHash("sha256").update(bytes).digest("hex"),sha256);
+  }
+ }
+ const file=resolve(root,"source/hosting/account-server-session.mjs");
+ assert.deepEqual(await readFile(file),execFileSync("git",["cat-file","blob",commit+":hosting/account-server-session.mjs"]));
+ return import(pathToFileURL(file));
+}
+const {handleAccountSession,AccountPilotSession,SESSION_COOKIE}=await verifiedWorker("candidate",head);
+const prior=await verifiedWorker("rollback","2b4e2af4447b96b632c616c3b95d2c117db64ca1");
 const config=JSON.parse(await readFile(process.argv[2],"utf8"));
 const base=new URL(config.API_URL);
 assert.ok(["127.0.0.1","localhost"].includes(base.hostname)&&base.protocol==="http:"&&base.port==="54321","Refusing non-local Auth service");
@@ -138,9 +158,21 @@ try{
  const read=await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env);
  assert.equal(read.status,200);
  assert.equal((await read.json()).user.id,identity.id);
- if(config.FIXTURE_CLIENT_ID){
+ {
+  // Only this disposable loopback project receives its own CLI-generated admin key.
+  const admin=config.SERVICE_ROLE_KEY;
+  assert.ok(typeof admin==="string"&&admin.length>0,"Local service role required for fixture registration");
+  const registration=await actualFetch(new URL("/auth/v1/admin/oauth/clients",base),{
+   method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
+   headers:{apikey:admin,authorization:"Bearer "+admin,"content-type":"application/json"},
+   body:JSON.stringify({client_name:"Synthetic Account",redirect_uris:["https://client.example.invalid/cb"],grant_types:["authorization_code"],token_endpoint_auth_method:"none",client_type:"public"})
+  });
+  assert.equal(registration.status,201,"Local public client registration");
+  const client=await registration.json();
+  assert.equal(client.client_type,"public");
+  assert.ok(client.client_id,"Client ID required");
   env.ACCOUNT_TEST_SSO="true";
-  env.ACCOUNT_TEST_CLIENT_ID=config.FIXTURE_CLIENT_ID;
+  env.ACCOUNT_TEST_CLIENT_ID=client.client_id;
   env.ACCOUNT_TEST_CLIENT_CALLBACK="https://client.example.invalid/cb";
   const verifier=randomUUID()+randomUUID(),state=randomUUID(),nonce=randomUUID();
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
@@ -173,7 +205,9 @@ try{
   assert.equal(claims.sub,identity.id);assert.equal(claims.nonce,nonce);
   assert.equal(claims.aud,env.ACCOUNT_TEST_CLIENT_ID);
   assert.ok(claims.exp>Date.now()/1000);
-  assert.equal((await exchange()).ok,false,"OIDC code cannot be replayed");
+  const replay=await exchange();
+  assert.equal(replay.status,400,"Replayed code must produce a protocol rejection");
+  assert.equal((await replay.json()).error,"invalid_grant");
   console.log("PASS local OAuth server consent, PKCE, OIDC subject, nonce and code replay rejection");
  }
  const out=await handleAccountSession(sessionRequest("/api/session/logout","POST",sessionCookie,{}),env);
@@ -238,18 +272,13 @@ try{
  assert.equal((await post("remove",elevatedCookie,{id,confirm:true})).status,200);
  assert.equal((await post("devices",elevatedCookie,{})).status,401);
  console.log("PASS local TOTP enrollment, activation, required second factor, elevated login and removal");
- if(process.argv[3]){
-  // Only use the trusted bundle built from this PR and its pinned predecessor.
-  const root=resolve(process.argv[3],"rollback");
-  const manifest=JSON.parse(await readFile(resolve(root,"manifest.json"),"utf8"));
-  assert.equal(manifest.commit,"2b4e2af4447b96b632c616c3b95d2c117db64ca1");
-  const prior=await import(pathToFileURL(resolve(root,"source/hosting/account-server-session.mjs")));
+ {
   const last=await post("login","",credentials);
   assert.equal(last.status,200);
   const stale=last.headers.get("set-cookie").split(";")[0];
   const readOld=sessionRequest("/api/session","GET",stale);
   assert.equal((await handleAccountSession(readOld,{...env,ACCOUNT_SERVER_PILOT:"false"})).status,404);
-  assert.equal((await post("logout",stale,{})).status,200);
+  assert.equal((await post("devices",stale,{})).status,200,"Candidate cookie live before switch");
   objects.clear();
   const restored={...env,ACCOUNT_SESSIONS:{idFromName:key=>key,get:key=>{
    if(!objects.has(key)){
