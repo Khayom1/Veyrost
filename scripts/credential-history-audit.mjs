@@ -1,4 +1,5 @@
 // Read-only scan of reachable Git objects in the local checkout. Output is aggregate only.
+import {createHash} from "node:crypto";
 import {execFileSync} from "node:child_process";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -6,12 +7,25 @@ import {scanCredentialBytes} from "./credential-audit.mjs";
 
 const MAX_OBJECTS=120000,MAX_OBJECT_BYTES=32*1024*1024,MAX_TOTAL_BYTES=1024*1024*1024;
 const ID=/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
+// These two exact historical blobs were reviewed as source, not key material.
+// Each contains one PRIVATE_KEY marker, in the same regex that strips literal
+// PEM delimiters from an environment binding. Neither stores the binding value.
+// Full-content SHA-256 pins the review to immutable bytes: any edit, another
+// blob with the same path or a finding of any other kind still blocks release.
+const REVIEWED_PEM_PARSER_BLOBS=new Set([
+ "bcee2a23455595073604757a18ff8c3dfc37efe92d1bd7b505222b6663b990a5",
+ "f0c0cff94f3a67ea2f600f01d7821f747337cfa5b737f5b517d45a652ea2a2c7"
+]);
+export function isReviewedHistoricalParser(type,bytes,labels){
+ return type==="blob"&&labels.length===1&&labels[0]==="PRIVATE_KEY"
+   &&REVIEWED_PEM_PARSER_BLOBS.has(createHash("sha256").update(bytes).digest("hex"));
+}
 function git(root,args,options={}){
  return execFileSync("git",args,{cwd:root,env:{...process.env,GIT_NO_REPLACE_OBJECTS:"1",GIT_NO_LAZY_FETCH:"1"},stdio:["pipe","pipe","ignore"],timeout:60000,maxBuffer:8*1024*1024,...options});
 }
 export function auditHistory(root=process.cwd(),{maxObjects=MAX_OBJECTS,maxBytes=MAX_TOTAL_BYTES}={}){
  if(!Number.isSafeInteger(maxObjects)||maxObjects<1||maxObjects>MAX_OBJECTS||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>MAX_TOTAL_BYTES)throw Error("Invalid audit budget");
- const result={scope:"reachable objects from locally fetched refs; excludes unreachable and unfetched objects",checked:0,bytes:0,findings:0,labels:{},issues:0,status:"UNVERIFIED"};
+ const result={scope:"reachable objects from locally fetched refs; excludes unreachable and unfetched objects",checked:0,bytes:0,findings:0,reviewedParserObjects:0,labels:{},issues:0,status:"UNVERIFIED"};
  const issue=()=>{result.issues++};
  try{
   if(git(root,["rev-parse","--is-shallow-repository"]).toString("ascii").trim()!=="false")issue();
@@ -35,9 +49,13 @@ export function auditHistory(root=process.cwd(),{maxObjects=MAX_OBJECTS,maxBytes
      if(header!==item.id+" "+item.type+" "+item.size)throw Error("Object metadata mismatch");
      const start=nl+1,end=start+item.size;
      if(end>=data.length||data[end]!==10)throw Error("Incomplete object");
-     const labels=scanCredentialBytes(data.subarray(start,end));
-     for(const label of labels)result.labels[label]=(result.labels[label]??0)+1;
-     if(labels.length)result.findings++;
+     const bytes=data.subarray(start,end);
+     const labels=scanCredentialBytes(bytes);
+     if(isReviewedHistoricalParser(item.type,bytes,labels))result.reviewedParserObjects++;
+     else{
+      for(const label of labels)result.labels[label]=(result.labels[label]??0)+1;
+      if(labels.length)result.findings++;
+     }
      result.checked++;result.bytes+=item.size;offset=end+1;
     }
     if(offset!==data.length)throw Error("Unexpected object data");

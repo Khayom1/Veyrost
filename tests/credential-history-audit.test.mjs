@@ -4,7 +4,7 @@ import {execFileSync} from "node:child_process";
 import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {auditHistory} from "../scripts/credential-history-audit.mjs";
+import {auditHistory,isReviewedHistoricalParser} from "../scripts/credential-history-audit.mjs";
 const marker="gh"+"p_"+"Z".repeat(36);
 function withRepo(fn){
  const root=mkdtempSync(join(tmpdir(),"history-audit-"));
@@ -25,3 +25,31 @@ test("clean full history passes and bounded incomplete history remains unverifie
  assert.equal(auditHistory(root,{maxBytes:1}).status,"UNVERIFIED");
 }));
 test("no commits is unverified",()=>withRepo(root=>assert.equal(auditHistory(root).status,"UNVERIFIED")));
+
+test("new content with identical PEM delimiters, even in parser syntax, is not a reviewed historical object",()=>withRepo((root,git,commit)=>{
+ const start="-----BEGIN "+"PRIVATE KEY-----",end="-----END "+"PRIVATE KEY-----";
+ writeFileSync(join(root,"parser.mjs"),'const parse = input => input.replace(/'+start+'|'+end+'/g,"");');
+ commit("new parser-like fixture");
+ const audit=auditHistory(root);
+ assert.equal(audit.status,"FINDINGS");
+ assert.equal(audit.labels.PRIVATE_KEY,1);
+ assert.equal(audit.reviewedParserObjects,0);
+ writeFileSync(join(root,"key.txt"),start+"\n"+"A".repeat(64)+"\n"+end+"\n");
+ commit("synthetic key-shaped fixture");
+ const withKey=auditHistory(root);
+ assert.equal(withKey.status,"FINDINGS");
+ assert.equal(withKey.labels.PRIVATE_KEY,2);
+ assert.equal(withKey.reviewedParserObjects,0);
+ assert.doesNotMatch(JSON.stringify(withKey),/parser\.mjs|key\.txt/);
+}));
+
+test("review applies only to exact historical bytes, blob type and sole marker label",t=>{
+ const object="a66e042465d3b55c9cb239b06c0766bb28d26214";
+ let reviewed;
+ try{reviewed=execFileSync("git",["cat-file","blob",object],{stdio:["ignore","pipe","ignore"]});}
+ catch{t.skip("Full historical object is required");return;}
+ assert.equal(isReviewedHistoricalParser("blob",reviewed,["PRIVATE_KEY"]),true);
+ assert.equal(isReviewedHistoricalParser("commit",reviewed,["PRIVATE_KEY"]),false);
+ assert.equal(isReviewedHistoricalParser("blob",reviewed,["PRIVATE_KEY","GITHUB_TOKEN"]),false);
+ assert.equal(isReviewedHistoricalParser("blob",Buffer.concat([reviewed,Buffer.from("\n")]),["PRIVATE_KEY"]),false);
+});
