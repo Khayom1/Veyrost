@@ -243,3 +243,33 @@ Deno.test("proxy aborts pending upstream reads on incoming request cancellation"
  const pending=r.body!.getReader().read().then(()=>false,()=>true);abort.abort();
  assertEquals(await pending,true);assertEquals(cancelled,true);
 });
+
+Deno.test("proxy isolates upstream document media from executable browser contexts",async()=>{
+ for(const type of ["text/html","image/svg+xml","application/javascript","application/xhtml+xml"]){
+  const h=createProxyHandler({env:env(),fetchImpl:async()=>new Response("synthetic data",{headers:{"content-type":type,"set-cookie":"fixture=1","content-security-policy":"default-src *"}})});
+  const result=await h(req({target:"https://s.jina.ai/example"}));
+  assertEquals(result.status,200);
+  assertEquals(result.headers.get("content-type"),"application/octet-stream");
+  assertEquals(result.headers.get("content-disposition"),"attachment");
+  assertEquals(result.headers.get("content-security-policy"),"default-src 'none'; sandbox; frame-ancestors 'none'");
+  assertEquals(result.headers.has("set-cookie"),false);
+  assertEquals(await result.text(),"synthetic data");
+ }
+});
+Deno.test("proxy rechecks session expiry after body admission and before provider dispatch",async()=>{
+ let clock=1000,calls=0;
+ const handler=createProxyHandler({env:env(),now:()=>clock,fetchImpl:async()=>{calls++;return Response.json({});}});
+ const payload=new TextEncoder().encode(JSON.stringify({target:"https://s.jina.ai/example"}));
+ const body=new ReadableStream<Uint8Array>({pull(controller){clock=3000;controller.enqueue(payload);controller.close();}},{highWaterMark:0});
+ const request=new Request("https://edge.test",{method:"POST",headers:{apikey:"public-key",authorization:"Bearer "+token("authenticated","fixture",3)},body});
+ const result=await handler(request);
+ assertEquals(result.status,401);assertEquals(calls,0);
+});
+Deno.test("proxy terminates a response when the session expires during streaming",async()=>{
+ let clock=1000,cancelled=false;
+ const handler=createProxyHandler({env:env(),now:()=>clock,fetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({pull(controller){clock=3000;controller.enqueue(new Uint8Array([65]));},cancel(){cancelled=true;}},{highWaterMark:0}),{headers:{"content-type":"text/plain"}})});
+ const result=await handler(req({target:"https://s.jina.ai/example"},token("authenticated","fixture",3)));
+ assertEquals(result.status,200);
+ let rejected=false;try{await result.text();}catch{rejected=true;}
+ assertEquals(rejected,true);assertEquals(cancelled,true);
+});
