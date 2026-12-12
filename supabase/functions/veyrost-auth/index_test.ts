@@ -307,3 +307,23 @@ Deno.test("auth accepts a direct signup user without inventing a session",async(
  assertEquals(result.status,200);
  const body=await result.json();assertEquals(body.user.id,"fixture");assertEquals(body.access_token,null);assertEquals(body.refresh_token,null);assertEquals(body.needs_email_confirmation,true);assertEquals(JSON.stringify(body).includes("not returned"),false);
 });
+
+Deno.test("auth caps simultaneous requests from one ingress and releases on cancellation",async()=>{
+ let started=0,notify:()=>void=()=>{};
+ const ready=new Promise<void>(resolve=>{notify=resolve;});
+ const controllers=Array.from({length:4},()=>new AbortController());
+ const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),upstreamTimeoutMs:5000,fetchImpl:async()=>{
+  started++;if(started===4)notify();
+  if(started<=4)return new Promise<Response>(()=>{});
+  return Response.json({access_token:"fixture.access",refresh_token:"fixture.refresh"});
+ }});
+ const send=(i:number,signal?:AbortSignal,ip="192.0.2.1")=>h(new Request("https://edge.test",{method:"POST",signal,headers:{apikey:"anon","cf-connecting-ip":ip},body:JSON.stringify({action:"sign_in",email:"fixture"+i+"@example.invalid",password:"fixture-password"})}));
+ const pending=controllers.map((c,i)=>send(i,c.signal));
+ try{
+  await Promise.race([ready,Promise.all(pending).then(()=>{throw Error("requests did not enter provider");})]);
+  const denied=await send(4);assertEquals(denied.status,429);assertEquals(await denied.json(),{error:"concurrent_request_limit"});assertEquals(started,4);
+  assertEquals((await send(5,undefined,"192.0.2.2")).status,200);
+  controllers[0].abort();assertEquals((await pending[0]).status,502);
+  assertEquals((await send(6)).status,200);assertEquals(started,6);
+ }finally{for(const c of controllers)c.abort();await Promise.allSettled(pending);}
+});
