@@ -40,6 +40,36 @@ function newPassword({password,email}){
  if(!comparable||comparable===email.toLowerCase()||comparable===email.split("@")[0].toLowerCase())return false;
  return !/^(?:(.{1,4})\1{2,}|(?:password|qwerty|letmein|veyrost)[\d\W]*|123456789012(?:34567890)?)$/u.test(comparable);
 }
+// Supplemental, opt-in breach screening for new passwords only. The Auth API
+// is still responsible for its own policy; this is not native leaked-password protection.
+async function screenNewPassword(env,password){
+ if(env.ACCOUNT_TEST_BREACH_SCREEN!=="true")return "clear";
+ const controller=new AbortController();
+ let timer;
+ const lookup=async()=>{
+  try{
+   const digest=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(password));
+   const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("").toUpperCase();
+   if(controller.signal.aborted)return "unavailable";
+   const response=await fetch("https://api.pwnedpasswords.com/range/"+hash.slice(0,5),{method:"GET",headers:{"Add-Padding":"true",Accept:"text/plain"},redirect:"error",credentials:"omit",cache:"no-store",signal:controller.signal});
+   if(response.status!==200||!/^text\/plain(?:\s*;|$)/i.test(response.headers.get("content-type")||"")||!response.body)return "unavailable";
+   const reader=response.body.getReader();
+   let size=0;const chunks=[];
+   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>512*1024){void reader.cancel().catch(()=>{});return "unavailable";}chunks.push(value);}}finally{reader.releaseLock();}
+   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+   const entries=new TextDecoder("utf-8",{fatal:true}).decode(bytes).replace(/\r?\n$/,"").split(/\r?\n/);
+   const seen=new Set();let matched=false;
+   for(const entry of entries){
+    const match=/^([A-F0-9]{35}):(0|[1-9]\d{0,15})$/.exec(entry);
+    if(!match||seen.has(match[1])||!Number.isSafeInteger(Number(match[2])))return "unavailable";
+    seen.add(match[1]);if(match[1]===hash.slice(5)&&Number(match[2])>0)matched=true;
+   }
+   return matched?"compromised":"clear";
+  }catch{return "unavailable";}
+ };
+ try{return await Promise.race([lookup(),new Promise(resolve=>{timer=setTimeout(()=>{controller.abort();resolve("unavailable");},3000);})]);}
+ finally{clearTimeout(timer);controller.abort();}
+}
 function otpInput(input){return typeof input?.otp==="string"&&/^[0-9]{8}$/.test(input.otp);}
 function optionalMfa(input){return input.mfaCode===undefined||input.mfaCode===""||(typeof input.mfaCode==="string"&&/^[0-9]{6}$/.test(input.mfaCode));}
 async function emailLifecycle(request,env,path){
@@ -51,6 +81,7 @@ async function emailLifecycle(request,env,path){
  if(path.endsWith("/signup")||path.endsWith("/recover")){
   const signup=path.endsWith("/signup");
   if(signup&&!newPassword(input))return json(400,{error:"password_policy"});
+  if(signup){const verdict=await screenNewPassword(env,input.password);if(verdict!=="clear")return json(verdict==="compromised"?400:503,{error:verdict==="compromised"?"password_policy":"unavailable"});}
   const payload=signup?{email,password:input.password,gotrue_meta_security:security}:{email,gotrue_meta_security:security};
   const r=await authRequest(env,(signup?"/signup":"/recover")+"?redirect_to="+encodeURIComponent(origin+"/account"),{method:"POST",body:payload});
   if(r.status===429)return json(429,{error:"rate_limited"});
@@ -65,6 +96,7 @@ async function emailLifecycle(request,env,path){
  }
  const recovery=path.endsWith("/reset");
  if(!otpInput(input)||!optionalMfa(input)||(recovery&&!newPassword(input)))return json(400,{error:"invalid_request"});
+ if(recovery){const verdict=await screenNewPassword(env,input.password);if(verdict!=="clear")return json(verdict==="compromised"?400:503,{error:verdict==="compromised"?"password_policy":"unavailable"});}
  const r=await authRequest(env,"/verify",{method:"POST",body:{email,token:input.otp,type:recovery?"recovery":"signup",gotrue_meta_security:security}});
  if(!r.ok)return json(r.status===429?429:r.status>=500?503:400,{error:r.status===429?"rate_limited":r.status>=500?"unavailable":"invalid_code"});
  let token=(await r.json()).access_token;

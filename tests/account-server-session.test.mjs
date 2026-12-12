@@ -376,3 +376,26 @@ test("device revocation retains retry state on upstream failure and serializes w
  assert.equal((await send("refresh",b)).status,401);
  assert.equal((await (await send("devices",a)).json()).devices.length,1);
 });
+
+test("opt-in breach screening sends only a padded digest prefix and fails closed before Auth",async t=>{
+ const {env}=fixture();env.ACCOUNT_TEST_EMAIL_OPS="true";env.ACCOUNT_TEST_BREACH_SCREEN="true";
+ const password="Synthetic-fixture-only-49!";
+ const bytes=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(password));
+ const hash=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,"0")).join("").toUpperCase();
+ let count=5,malformed=false,authCalls=0;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  if(url.startsWith("https://api.pwnedpasswords.com/")){
+   assert.equal(url,"https://api.pwnedpasswords.com/range/"+hash.slice(0,5));
+   assert.equal(init.headers["Add-Padding"],"true");
+   assert.equal(init.body,undefined);assert.equal(init.credentials,"omit");assert.equal(init.redirect,"error");
+   assert.equal(Object.keys(init.headers).length,2);
+   return new Response(malformed?"invalid fixture":hash.slice(5)+":"+count+"\r\n",{headers:{"Content-Type":"text/plain"}});
+  }
+  authCalls++;return Response.json({id:"synthetic-account"});
+ });
+ const send=(action)=>handleAccountSession(request("/api/session/"+action,"POST","",{...login,password,otp:"12345678"}),env);
+ for(const action of ["signup","reset"]){assert.equal((await send(action)).status,400);}
+ assert.equal(authCalls,0);
+ malformed=true;assert.equal((await send("signup")).status,503);assert.equal(authCalls,0);
+ malformed=false;count=0;assert.equal((await send("signup")).status,202);assert.equal(authCalls,1);
+});

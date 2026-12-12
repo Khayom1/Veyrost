@@ -81,3 +81,7 @@ Require independent review of Auth configuration, provider callback and linked-i
 ### Product authorization regression
 
 The disposable CI workflow now runs `scripts/account-sso-boundary-smoke.sql` in a rolled-back transaction. It tests the restrictive direct-session policy against an ordinary owner policy, preserving direct owner access while denying scoped-client reads and writes. This is a fixture, not a migration or proof that existing product APIs are protected. Before enabling production OAuth Server, separately review every exposed table, RPC, storage and Edge Function authorization path; keep SSO disabled until those actual boundaries are tested.
+
+### Supplemental password breach check
+
+`ACCOUNT_TEST_BREACH_SCREEN` defaults to `false`. When explicitly enabled for an isolated candidate, signup and password reset check the Pwned Passwords range API with a five-character SHA-1 prefix and padded response. The full password and hash remain local to the Worker; no identity or authorization headers are forwarded. A positive match or unavailable/malformed service response blocks the password-setting operation before Auth. Tests use intercepted synthetic responses only. This supplemental check does not cover direct Supabase Auth requests. Keep the production release blocked until a reviewed upstream password policy is enforceable. Do not claim native Pro protection or enable external screening without verifying the privacy notice and runtime connectivity.
