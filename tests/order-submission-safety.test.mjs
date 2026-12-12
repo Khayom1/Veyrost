@@ -43,7 +43,7 @@ test("portal gates asynchronous writes and local controls without changing serve
  assert.match(html,/const current=\(\)=>customerSession.current\(token\);const submitted=await submitCustomerOrder\(\{owner,payload,current,/);
  assert.match(html,/if\(!submitted\)return;if\(!customerSession.current\(token\)\)return;/);
  const reconcile=safety.slice(safety.indexOf("export async function submitCustomerOrder"));
- assert.match(reconcile,/if\(!current\(\)\)return false;\s*const prior=await lookup\(\);\s*if\(!current\(\)\)return false;/);
+ assert.match(reconcile,/if\(!current\(\)\)return false;\s*const prior=await runBoundedQuery\(budget,lookup\);\s*if\(!current\(\)\)return false;/);
  assert.match(reconcile,/row.customer_id!==owner\|\|row.idempotency_key!==payload.idempotency_key/);
  assert.match(html,/if\(customerSession.finishOrder\(token\)\)syncOrderBusy\(\)/);
  assert.match(html,/if\(authEvents!==observed\)return/);

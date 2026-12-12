@@ -231,3 +231,23 @@ test("closing an account read deadline immediately rejects an outstanding read",
  await assert.rejects(pending,/Account request unavailable/);
  assert.equal(signal.aborted,true);
 });
+
+test("new order submit and reconciliation share a bounded deadline with no automatic second write",async()=>{
+ const {submitCustomerOrder}=await import("../assets/order-submission-safety.mjs");
+ const payload={idempotency_key:"fixture-key"};
+ for(const stall of ["insert","lookup"]){
+  let signal, resolveLate, writes=0, reads=0;
+  const delayed={abortSignal(s){signal=s;return new Promise(resolve=>{resolveLate=resolve;});}};
+  const result=submitCustomerOrder({owner:user.id,payload,current:()=>true,timeoutMs:100,
+   insert:()=>{writes++;return stall==="insert"?delayed:{error:Error("ambiguous")};},
+   lookup:()=>{reads++;return delayed;}
+  });
+  await assert.rejects(result,/order_unavailable/);
+  assert.equal(signal?.aborted,true);
+  resolveLate({data:{id:"order-a",customer_id:user.id,idempotency_key:"fixture-key"}});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(writes,1);
+  assert.equal(reads,stall==="insert"?0:1);
+  assert.equal(payload.idempotency_key,"fixture-key");
+ }
+});

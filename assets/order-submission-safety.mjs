@@ -64,14 +64,17 @@ export function validateCustomerSnapshot(owner,orders,related){
  return true;
 }
 
+function runBoundedQuery(budget,makeQuery){
+ return budget.run(signal=>{
+  const query=makeQuery();
+  return typeof query?.abortSignal==="function"?query.abortSignal(signal):query;
+ });
+}
+
 // A retry is only successful when the exact payload belongs to the active customer.
 export async function sendCustomerReply(client,{owner,orderId,key,body,current,timeoutMs=20000}){
  if(typeof owner!=="string"||!owner||typeof orderId!=="string"||!orderId||typeof key!=="string"||!key||typeof body!=="string"||body.length<10||body.length>3000||typeof current!=="function"||!current())throw Error("reply_unavailable");
  const budget=createAccountReadDeadline({timeoutMs,current,errorMessage:"reply_unavailable"});
- const runQuery=makeQuery=>budget.run(signal=>{
-  const query=makeQuery();
-  return typeof query?.abortSignal==="function"?query.abortSignal(signal):query;
- });
  const verifyOwner=async()=>{
   const response=await budget.run(()=>client.auth.getUser());
   const user=response?.data?.user;
@@ -81,7 +84,7 @@ export async function sendCustomerReply(client,{owner,orderId,key,body,current,t
   await verifyOwner();
   const payload={order_id:orderId,client_key:key,body};
   let result,failure;
-  try{result=await runQuery(()=>client.from("order_customer_replies").insert(payload));}
+  try{result=await runBoundedQuery(budget,()=>client.from("order_customer_replies").insert(payload));}
   catch(error){failure=error;}
   if(result&&!result.error){
    await verifyOwner();
@@ -90,7 +93,7 @@ export async function sendCustomerReply(client,{owner,orderId,key,body,current,t
   failure??=result?.error??Error("reply_unavailable");
   // Reconciliation uses only the customer-visible columns. RLS owns row access.
   await verifyOwner();
-  const prior=await runQuery(()=>client.from("order_customer_replies").select("order_id,client_key,body").eq("order_id",orderId).eq("client_key",key).maybeSingle());
+  const prior=await runBoundedQuery(budget,()=>client.from("order_customer_replies").select("order_id,client_key,body").eq("order_id",orderId).eq("client_key",key).maybeSingle());
   const r=prior?.data;
   if(prior?.error||!r||r.order_id!==orderId||r.client_key!==key||r.body!==body)throw failure;
   await verifyOwner();
@@ -112,21 +115,28 @@ export function validateReleaseDecision({orderId,version,decision,feedback,publi
 /** Recover an ambiguous order submission only from the exact owned idempotency record.
  * A failed or unavailable reconciliation leaves the original key available for retry.
  */
-export async function submitCustomerOrder({owner,payload,current,insert,lookup}){
+export async function submitCustomerOrder({owner,payload,current,insert,lookup,timeoutMs=20000}){
  if(typeof owner!=="string"||!owner||typeof payload?.idempotency_key!=="string"||!payload.idempotency_key||typeof current!=="function"||!current())throw Error("order_unavailable");
- let failure;
+ const budget=createAccountReadDeadline({timeoutMs,current,errorMessage:"order_unavailable"});
  try{
-  const result=await insert();
+  let result,failure;
+  try{result=await runBoundedQuery(budget,insert);}
+  catch(error){failure=error;}
   if(result&&!result.error)return current();
-  failure=result?.error||Error("order_unavailable");
- }catch(error){failure=error;}
- if(!current())return false;
- const prior=await lookup();
- if(!current())return false;
- const row=prior?.data;
- if(prior?.error||typeof row?.id!=="string"||!row.id||row.customer_id!==owner||row.idempotency_key!==payload.idempotency_key)throw failure;
- for(const field of ["project_title","description","service_type","budget_min","budget_max","budget_currency","deadline"]){
-  if(row[field]!==payload[field])throw failure;
- }
- return true;
+  failure??=result?.error??Error("order_unavailable");
+  // Never dispatch another write. If the budget is exhausted, the UI can
+  // retry later with the original idempotency key.
+  if(!current())return false;
+  const prior=await runBoundedQuery(budget,lookup);
+  if(!current())return false;
+  const row=prior?.data;
+  if(prior?.error||typeof row?.id!=="string"||!row.id||row.customer_id!==owner||row.idempotency_key!==payload.idempotency_key)throw failure;
+  for(const field of ["project_title","description","service_type","budget_min","budget_max","budget_currency","deadline"]){
+   if(row[field]!==payload[field])throw failure;
+  }
+  return true;
+ }catch(error){
+  if(!current())return false;
+  throw error;
+ }finally{budget.close();}
 }
