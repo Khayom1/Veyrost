@@ -2,7 +2,7 @@ import {handleAccountSession,AccountPilotSession,isPilotConfigured} from "./acco
 export {AccountPilotSession};
 import {sensitivePermissions} from "./portal-security.mjs";
 const origin="https://accounts.veyrost.com";
-const assets=new Set(["/assets/account-pilot.mjs","/assets/account-pilot.css","/assets/veyrost-emblem.svg"]);
+const assets=new Set(["/assets/account-pilot.mjs","/assets/account-pilot.css","/assets/veyrost-emblem.svg","/assets/veyrost-emblem.png"]);
 const publicLinks=new Map([["/index.html","/"],["/orders.html","/orders"],["/orders","/orders"],["/privacy.html","/privacy"],["/privacy","/privacy"],["/terms","/terms"],["/terms.html","/terms"]]);
 const headers=()=>new Headers({"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer","Permissions-Policy":sensitivePermissions,"Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
 export default {async fetch(request,env){

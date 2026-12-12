@@ -23,7 +23,7 @@ test("all public HTML routes use the canonical self-contained SVG favicon and ke
   for (const path of routes) {
     const html = await read(path);
     // The 404 body and project profiles can serve at nested canonical URLs; assets must resolve from the origin.
-    const prefix = (path === "404.html" || /^project-[a-z0-9-]+\.html$/.test(path)) ? "/assets/" : "../".repeat(path.split("/").length-1)+"assets/";
+    const prefix = (path === "404.html" || path === "hosting/account-center-pilot.html" || /^project-[a-z0-9-]+\.html$/.test(path)) ? "/assets/" : "../".repeat(path.split("/").length-1)+"assets/";
     // The canonical home must advertise the crawlable PNG, not the retired noindex image URL.
     const png = path === "index.html" ? "veyrost-logo.png" : "veyrost-emblem.png";
     assert.ok(html.includes(`rel="icon" type="image/png" sizes="256x256" href="${prefix}${png}"`), path + " favicon");

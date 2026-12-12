@@ -21,3 +21,23 @@ test("server-only session never returns tokens and local logout removes access",
  unavailable=false;const logout=await handleAccountSession(request("/api/session/logout","POST",handle),env);assert.equal(logout.status,200);assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,401);assert.equal(revoked,2);
  user={...user,factors:[{status:"verified"}]};const mfa=await handleAccountSession(request("/api/session/login","POST","",login),env);assert.equal(mfa.status,403);assert.equal(mfa.headers.has("set-cookie"),false);assert.equal(revoked,3);
 });
+
+test("existing TOTP factors require an Auth-issued and server-verified aal2 session",async t=>{
+ const {env}=fixture(),factor="11111111-1111-1111-1111-111111111111",challenge="22222222-2222-2222-2222-222222222222";
+ const user={id:"test-id",email:"a@example.invalid",email_confirmed_at:"2026-12-12",factors:[{id:factor,status:"verified",factor_type:"totp"}]};
+ const jwt=aal=>"fixture."+Buffer.from(JSON.stringify({aal,sub:user.id,exp:Math.floor(Date.now()/1000)+3600})).toString("base64url")+".fixture";
+ let calls=0,forceAal1=false,revoked=0;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  if(url.includes("/token?"))return Response.json({access_token:"first-factor-token",expires_in:3600});
+  if(url.endsWith("/user"))return Response.json(user);
+  if(url.endsWith("/logout?scope=local")){revoked++;return new Response(null,{status:204});}
+  if(url.endsWith("/factors/"+factor+"/challenge")){calls++;return Response.json({id:challenge});}
+  if(url.endsWith("/factors/"+factor+"/verify")){const data=JSON.parse(init.body);assert.equal(data.challenge_id,challenge);if(data.code!=="123456")return Response.json({},{status:422});return Response.json({access_token:jwt(forceAal1?"aal1":"aal2"),expires_in:3600});}
+  throw Error("unexpected route");
+ });
+ const missing=await handleAccountSession(request("/api/session/login","POST","",login),env);
+ assert.equal(missing.status,403);assert.equal((await missing.json()).error,"mfa_code_required");assert.equal(missing.headers.has("set-cookie"),false);assert.equal(calls,0);
+ const bad=await handleAccountSession(request("/api/session/login","POST","",{...login,mfaCode:"000000"}),env);assert.equal(bad.status,403);assert.equal((await bad.json()).error,"mfa_invalid");assert.equal(bad.headers.has("set-cookie"),false);
+ forceAal1=true;const lower=await handleAccountSession(request("/api/session/login","POST","",{...login,mfaCode:"123456"}),env);assert.equal(lower.status,503);assert.equal(lower.headers.has("set-cookie"),false);
+ forceAal1=false;const success=await handleAccountSession(request("/api/session/login","POST","",{...login,mfaCode:"123456"}),env);assert.equal(success.status,200);const handle=success.headers.get("set-cookie").split(";")[0];assert.doesNotMatch(await success.text(),/fixture\./);assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,200);assert.equal(revoked,3);
+});

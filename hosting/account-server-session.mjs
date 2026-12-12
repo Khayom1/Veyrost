@@ -1,5 +1,5 @@
 // Isolated server-only password-session pilot. Supabase owns authentication.
-// This does not implement OAuth, MFA enrollment/challenge, signup or refresh yet.
+// Supports password login with existing TOTP factors; no enrollment, OAuth, signup or refresh yet.
 export const SESSION_COOKIE="__Host-veyrost-account";
 export const SESSION_TTL=600;
 const origin="https://accounts.veyrost.com";
@@ -29,6 +29,31 @@ async function authRequest(env,path,{method="GET",token,body}={}){
 async function revoke(env,token){const r=await authRequest(env,"/logout?scope=local",{method:"POST",token});return r.ok||r.status===401||r.status===403;}
 function identity(user){if(!user||typeof user.id!=="string"||!user.id||!user.email_confirmed_at||typeof user.email!=="string")return null;return {id:user.id,email:user.email};}
 function needsMfa(user){return !Array.isArray(user?.factors)||user.factors.some(f=>f.status==="verified");}
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+// Only inspect claims after /user validates the same Auth-issued access token.
+// This is not an independent JWT signature verifier.
+function hasAal2(token,user){
+ try{
+  const pieces=token.split(".");if(pieces.length!==3)return false;
+  const claims=JSON.parse(atob(pieces[1].replace(/-/g,"+").replace(/_/g,"/")));
+  return claims.aal==="aal2"&&claims.sub===user.id&&Number.isFinite(claims.exp)&&claims.exp>Date.now()/1000;
+ }catch{return false;}
+}
+async function verifyExistingTotp(env,token,user,code){
+ const factor=user.factors.find(f=>f.status==="verified"&&f.factor_type==="totp"&&uuid.test(f.id));
+ if(!factor)return {error:"additional_verification_required",status:403};
+ if(!code)return {error:"mfa_code_required",status:403};
+ const prefix="/factors/"+factor.id;
+ const challenge=await authRequest(env,prefix+"/challenge",{method:"POST",token,body:{}});
+ if(!challenge.ok)return {error:challenge.status===429?"rate_limited":"unavailable",status:challenge.status===429?429:503};
+ const data=await challenge.json();
+ if(!uuid.test(data.id||""))return {error:"unavailable",status:503};
+ const verified=await authRequest(env,prefix+"/verify",{method:"POST",token,body:{challenge_id:data.id,code}});
+ if(!verified.ok)return {error:verified.status===429?"rate_limited":verified.status>=500?"unavailable":"mfa_invalid",status:verified.status===429?429:verified.status>=500?503:403};
+ const issued=await verified.json();
+ if(typeof issued.access_token!=="string"||!issued.access_token||!Number.isFinite(issued.expires_in))return {error:"unavailable",status:503};
+ return {issued};
+}
 function getObject(env,handle){return env.ACCOUNT_SESSIONS.get(env.ACCOUNT_SESSIONS.idFromName(handle));}
 // Internal Durable Object interface: not mapped to a public URL. The outer Worker never
 // returns its raw storage responses or accepts a caller-specified handle for creation.
@@ -78,17 +103,27 @@ export async function handleAccountSession(request,env){
    // Explicit logout first: don't silently replace or orphan an existing session.
    if(await load(env,handle))return json(409,{error:"already_signed_in"});
    let input;try{input=await bodyJson(request);}catch{return json(400,{error:"invalid_request"});}
-   if(!input||typeof input.email!=="string"||typeof input.password!=="string"||typeof input.captchaToken!=="string"||input.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)||input.password.length<1||new TextEncoder().encode(input.password).length>72||!input.captchaToken||input.captchaToken.length>4096)return json(400,{error:"invalid_request"});
+   if(!input||typeof input.email!=="string"||typeof input.password!=="string"||typeof input.captchaToken!=="string"||input.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)||input.password.length<1||new TextEncoder().encode(input.password).length>72||!input.captchaToken||input.captchaToken.length>4096||(input.mfaCode!==undefined&&input.mfaCode!==""&&(typeof input.mfaCode!=="string"||!/^[0-9]{6}$/.test(input.mfaCode))))return json(400,{error:"invalid_request"});
    const r=await authRequest(env,"/token?grant_type=password",{method:"POST",body:{email:input.email.trim().toLowerCase(),password:input.password,gotrue_meta_security:{captcha_token:input.captchaToken}}});
    if(!r.ok)return json(r.status===429?429:r.status>=500?503:401,{error:r.status===429?"rate_limited":r.status>=500?"unavailable":"invalid_credentials"});
-   const issued=await r.json();const token=issued.access_token;
+   let issued=await r.json();let token=issued.access_token;
    if(typeof token!=="string"||!token||!Number.isFinite(issued.expires_in)||issued.expires_in<1)return json(503,{error:"unavailable"});
    // Verify against Auth, never authorize based only on a client-supplied user object.
    try{
     const verified=await authRequest(env,"/user",{token});
     if(!verified.ok)throw Error("verification failed");
-    const user=await verified.json();
-    if(!identity(user)||needsMfa(user)){await revoke(env,token);return json(403,{error:"additional_verification_required"});}
+    let user=await verified.json();
+    if(!identity(user)||!Array.isArray(user.factors)){await revoke(env,token);return json(403,{error:"additional_verification_required"});}
+    if(needsMfa(user)){
+     const initialId=user.id;
+     const second=await verifyExistingTotp(env,token,user,input.mfaCode);
+     if(second.error){await revoke(env,token);return json(second.status,{error:second.error});}
+     issued=second.issued;token=issued.access_token;
+     const confirmed=await authRequest(env,"/user",{token});
+     if(!confirmed.ok)throw Error("MFA verification failed");
+     user=await confirmed.json();
+     if(!identity(user)||user.id!==initialId||!hasAal2(token,user))throw Error("MFA assurance not verified");
+    }
     const age=Math.min(SESSION_TTL,Math.floor(issued.expires_in)-10);
     if(age<1)throw Error("expired");
     const next=newHandle();
@@ -108,7 +143,7 @@ export async function handleAccountSession(request,env){
   if(verified.status===401||verified.status===403){await remove(env,handle);return clearCookie(json(401,{authenticated:false}));}
   if(!verified.ok)return json(503,{error:"unavailable"});
   const user=await verified.json();
-  if(!identity(user)||needsMfa(user)){await revoke(env,session.accessToken);await remove(env,handle);return clearCookie(json(403,{error:"additional_verification_required"}));}
+  if(!identity(user)||!Array.isArray(user.factors)||(needsMfa(user)&&!hasAal2(session.accessToken,user))){await revoke(env,session.accessToken);await remove(env,handle);return clearCookie(json(403,{error:"additional_verification_required"}));}
   return json(200,{authenticated:true,user:identity(user),expiresIn:Math.max(0,Math.floor((session.expiresAt-Date.now())/1000))});
  }catch{return json(503,{error:"unavailable"});}
 }

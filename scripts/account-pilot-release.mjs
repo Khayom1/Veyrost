@@ -4,7 +4,7 @@ import {existsSync} from "node:fs";
 import {resolve,dirname,join,relative,isAbsolute,sep} from "node:path";
 import {pathToFileURL} from "node:url";
 import {createHash} from "node:crypto";
-const files=Object.freeze({"hosting/account-center-pilot.html":"account.html","hosting/account-center-pilot.mjs":"assets/account-pilot.mjs","hosting/account-center-pilot.css":"assets/account-pilot.css","assets/veyrost-emblem.svg":"assets/veyrost-emblem.svg"});
+const files=Object.freeze({"hosting/account-center-pilot.html":"account.html","hosting/account-center-pilot.mjs":"assets/account-pilot.mjs","hosting/account-center-pilot.css":"assets/account-pilot.css","assets/veyrost-emblem.svg":"assets/veyrost-emblem.svg","assets/veyrost-emblem.png":"assets/veyrost-emblem.png"});
 export async function buildAccountPilot({root,destination,commit}){
  const src=await realpath(root),out=resolve(destination),parent=await realpath(dirname(out));
  if(parent!==dirname(out)||existsSync(out))throw Error("Use a new real output directory");
