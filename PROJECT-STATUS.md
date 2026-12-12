@@ -1,12 +1,31 @@
-# VEYROST Project Status
+# VEYROST company status
 
-## Current source-evidence summary — 2026-12-03
+Decision record and evidence as of 12 December 2026. Recheck deployment and PR state before acting. Independent product releases using Account remain blocked.
 
-**Implemented source criteria: 121 / 127 (95.28%)**  
-**Pending: 6**  
-**Failed: 0**
+## Approved architecture
 
-This is an equal-weight, binary source-evidence checklist. It reports implementation visible in repository source, not effort, visual quality, real-device acceptance, or production readiness.
+- VEYROST is the company. https://veyrost.com is its corporate website.
+- https://account.veyrost.com is the designated identity service for registration, sign-in, security, recovery and personal data. Preserve corporate account access and order history until migration is verified.
+- Each product runs on a separate subdomain with its own release and data boundary. New custom orders remain paused. Keep this repository public and use free resources only.
+
+## Verified evidence
+
+- Baseline main 28fa32a. The public homepage displayed the order pause. The orders rejection trigger was enabled. All nine public application tables inspected had RLS and policies. Policy presence alone cannot prove isolation.
+- [Account PR #166](https://github.com/Khayom1/Veyrost/pull/166) at cd14f93 aligns the isolated candidate with the approved host. Its source tree passed 845 local Node tests, intercepted browser checks and SQLite Worker session and predecessor checks. The predecessor used a different origin.
+- [PR #163](https://github.com/Khayom1/Veyrost/pull/163) at e590435 conflicted with this baseline. Review independent changes separately. Its aggregate credential scanner checked 13,507 reachable objects in the local main and three-PR checkout with zero findings. Unfetched and unreachable objects remain outside scope.
+
+## Required before release
+
+1. Reconcile current PR and deployment SHAs. Keep existing access available. Verify a dedicated isolated Auth environment, both OAuth providers, confirmed mail through Brevo, Turnstile, rate limits, recovery, password screening, MFA, session revocation, profile, export and deletion with synthetic accounts. Do not connect the pilot to production identities.
+2. Verify separate client registrations, least privilege and two-user isolation across every product API and data store. Test revocation, denied requests and failure recovery. Require an independent build, scoped deployment and same-host rollback per environment.
+3. Rehearse protected backup and restore, same-host rollback and incident monitoring using [the recovery procedure](docs/ROLLBACK.md). Resolve any credential exposure with the owner. Obtain owner review of legal notices and release risks.
+4. Verify Account DNS, TLS, routing and approved production behavior after authorization. No Account Worker domain or exact DNS record was observed at baseline. Keep releases blocked until evidence is recorded.
+
+## Legacy source test evidence
+
+The following inventory is retained for regression checks only. Its retired automation entries confer no assignments or release requirements. Its totals do not measure company readiness.
+
+Implemented source criteria: 121 / 127
 
 | Evidence group | Implemented | Total | Pending | Failed |
 |---|---:|---:|---:|---:|
@@ -14,158 +33,7 @@ This is an equal-weight, binary source-evidence checklist. It reports implementa
 | Spatial Lab same-scene service integration | 11 | 11 | 0 | 0 |
 | Same-scene Spatial Lab Service Crew | 7 | 8 | 1 | 0 |
 | Dialogue and spatial audio | 5 | 5 | 0 | 0 |
-| Engineering agent system | 0 | 3 | 3 | 0 |
-| Validation and release | 4 | 6 | 2 | 0 |
 
-The one remaining Service Crew gate is physical Android, tablet and desktop acceptance. The three Engineering agent system criteria remain pending until the shared operational bridge and end-to-end agent execution are verified. The two Validation and release gates remain external acceptance work; CI success alone is not a physical-device or production deployment claim.
+The simulation still needs physical Android, tablet and desktop acceptance.
 
-The 3D Service Simulation includes HRTF spatial audio and the localized English, Russian and Tajik (tg) dialogue timeline. The Spatial Lab same-scene integration mounts the existing service scene directly into the Spatial Lab's current Three.js scene graph and WebGL renderer. The optional versioned same-origin message bridge remains available for other hosts; the bridge is not rendered through an iframe.
-
----
-
-## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 4)
-
-**Inspection:** Re-checked main branch key files and connections (index.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, spatial-bootstrap.mjs, PROJECT-STATUS.md, BUGS.md).
-
-**Findings:**
-- AuraController (aura-engine.mjs) is correctly imported and instantiated in aura-lab.html; site AURA toggle in veyrost-site.js wires the same engine for the main pages.
-- MatterWorld (matter-engine.js) is loaded in matter-lab.html and available for the site layout editor and spatial lab.
-- spatial.html bootstraps via spatial-bootstrap.mjs with timeout, fallbacks, language selector and device diagnostics; no broken script or import links.
-- Homepage clock (Tajikistan label + live time/date), back-to-top (safe-area aware), and prior mobile/i18n fixes remain intact and correctly structured.
-- No critical missing function calls, dead engine paths, broken page/script links, or JavaScript errors that prevent the site or engines from running.
-- Outstanding BUGS.md items (I18N-008, SMOKE-003) remain blocked on other owners (Deep Builder).
-
-**Action this run:** No source changes required. Site and engines are connected and functional based on static inspection. Extra conservative given many very recent commits from other agents.
-
-## Site Expander — 2026-12-03 (back-to-top on engineering-status)
-
-**Addition:** Practical back-to-top button on the engineering status page.
-
-The status page presents source-evidence progress, area breakdowns and pending items. Added a small fixed control matching the homepage, company, research and projects versions: appears after scrolling, smooth scroll to top, respects mobile safe-area insets. Pure client-side, no external dependencies, style-consistent. Useful for navigating the transparency page. Fits the useful-before-impressive principle.
-
-Conservative, reversible change. No engines or other pages modified.
-
-## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 3)
-
-**Inspection:** Re-checked main branch after latest Site Expander back-to-top on projects.html (index.html, projects.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, spatial-bootstrap.mjs, PROJECT-STATUS.md).
-
-**Findings:**
-- Engines remain correctly connected: AuraController imported and used in aura-lab.html and site AURA controls; MatterWorld available for layout/matter-lab and spatial.
-- spatial.html loads via spatial-bootstrap.mjs with fallbacks and diagnostics; no broken script links.
-- New projects.html back-to-top uses the same safe-area-aware positioning (`bottom:max(70px, env(safe-area-inset-bottom, 0px) + 16px)`) and client-side scroll logic as homepage/company/research — no mobile breakage introduced.
-- Homepage clock (date + time) and prior i18n/mobile fixes intact.
-- No critical missing calls, dead engine paths, or JS errors that stop the site or engines from running.
-- Outstanding BUGS.md items remain blocked on other owners.
-
-**Action this run:** No source changes required. Site and engines are connected and functional based on static inspection. Extra conservative given many very recent commits from other agents.
-
-## Site Expander — 2026-12-03 (back-to-top on projects)
-
-**Addition:** Practical back-to-top button on the projects page.
-
-The projects directory is a long page with many repository cards, search, filters and a compare feature. Added a small fixed control matching the homepage, company and research versions: appears after scrolling, smooth scroll to top, respects mobile safe-area insets. Pure client-side, no external dependencies, style-consistent. Useful for navigating the complete inventory. Fits the useful-before-impressive principle.
-
-Conservative, reversible change. No engines or other pages modified.
-
-
-## Code Integrity & Bug Fixer — 2026-12-03 (inspection run 2)
-
-**Inspection:** Re-reviewed main branch key files after recent Site Expander additions (index.html, company.html, research.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, PROJECT-STATUS.md, BUGS.md).
-
-**Findings:**
-- Engines remain present, syntactically valid, and properly imported/wired: AuraController from aura-engine.mjs is used in aura-lab.html and site AURA toggle; MatterWorld from matter-engine.js is used in matter-lab.html and layout editor.
-- Lab pages and spatial.html correctly load their engines/scripts. No broken links from core pages.
-- Recent back-to-top buttons on company.html and research.html match the homepage implementation (safe-area aware, client-side scroll logic) and introduce no breakage.
-- Homepage clock date enhancement and prior mobile/i18n fixes remain intact.
-- No new critical missing calls, dead paths, or JS errors that prevent the site or engines from running.
-- Outstanding BUGS.md items (I18N-008, SMOKE-003) remain blocked on other owners.
-
-**Action this run:** No source changes required. Site and engines are connected and functional based on static inspection. Extra conservative given many very recent commits from other agents.
-
-## Site Expander — 2026-12-03 (back-to-top on company & research)
-
-**Addition:** Practical back-to-top button on the company and research pages.
-
-A small fixed control matching the homepage version: appears after scrolling, smooth scroll to top, respects mobile safe-area insets. Pure client-side, no external dependencies, style-consistent. Useful on these longer content pages. Fits the useful-before-impressive principle.
-
-Conservative, reversible change. No engines or other pages modified.
-
-## Code Integrity & Bug Fixer — 2026-12-03 (inspection run)
-
-**Inspection:** Reviewed main branch key files (index.html, index_advanced.html, aura-engine.mjs, matter-engine.js, aura-lab.html, matter-lab.html, spatial.html, spatial-*.mjs, assets/veyrost-site.js, assets/veyrost-i18n.js, PROJECT-STATUS.md, BUGS.md).
-
-**Findings:**
-- Engines are present, syntactically valid, and properly imported/wired: AuraController is instantiated and started from the main site AURA toggle and from aura-lab.html; MatterWorld is used in the main site layout editor and in matter-lab.html.
-- No broken page links detected from index.html. Lab pages and spatial route load their respective engines.
-- Recent mobile safe-area fix for the back-to-top button and i18n clock split are in place and correct.
-- No critical missing function calls, dead engine paths, or obvious JavaScript errors that prevent the site or engines from running.
-- index_advanced.html appears to be an older standalone chat UI and is not linked from the current corporate site (not a breakage).
-- Outstanding items in BUGS.md remain blocked on other owners (i18n completeness, 3D smoke fixture).
-
-**Action this run:** No source changes required. Site and engines are connected and functional based on static inspection. Conservative approach given recent commits.
-
-## Site Expander — 2026-12-03 (clock date)
-
-**Addition:** Tajikistan origin clock on the homepage now also shows the short date.
-
-The live clock in the hero aside displays local time in Asia/Dushanbe and a compact date (day + short month). Pure client-side, no external dependencies, style-consistent. Reminds visitors of the project's independent Tajikistan origins with both time and date context.
-
-Conservative, reversible change. No other pages or engines modified.
-
-## Code Integrity & Bug Fixer — 2026-12-03 (mobile to-top)
-
-**Issue fixed:** Homepage back-to-top button used a fixed `bottom:70px` that could be obscured by mobile browser chrome, home indicators, or safe-area insets on iOS/Android.
-
-**Fix:** Updated the inline style to `bottom:max(70px, env(safe-area-inset-bottom, 0px) + 16px)`. The button now respects device safe areas while remaining usable on desktop. No change to behavior, engines, or other pages.
-
-**Verification:** Pure CSS positioning change; existing scroll-visibility and smooth-scroll logic unchanged. Conservative and reversible.
-
-## Site Expander — 2026-12-03 (back-to-top)
-
-**Addition:** Practical back-to-top button on the homepage.
-
-A small fixed control that appears after scrolling and smoothly returns to the top. Pure client-side, no external dependencies, matches existing button styling and z-index layering. Useful on longer content pages. Fits the useful-before-impressive principle.
-
-Conservative, reversible change. No other pages or engines modified.
-
-## Code Integrity & Bug Fixer — 2026-12-03 (clock i18n)
-
-**Issue fixed:** Homepage Tajikistan origin clock was a single dynamic text node (`Tajikistan · HH:MM`). The exact-match translation walker in `assets/veyrost-site.js` could not localize the label, and live updates risked fighting with language switching.
-
-**Fix:** Split the clock into a static localizable `<span>Tajikistan</span>` and a separate `#tj-time` element that only receives the live time string. Added the `"Tajikistan"` key to `assets/veyrost-i18n.js` (EN identity, RU/TJ marked placeholders). Clock script now updates only the time span. Language switch translates the origin name; time continues to update independently. No impact on engines or other pages.
-
-**Verification:** Structure remains valid HTML. Dictionaries still export correctly. Conservative, reversible change.
-
-## Site Expander — 2026-12-03 (copy email)
-
-**Addition:** Copy-email button on the contact page email card.
-
-A small practical control that copies the public email address to the clipboard with brief visual feedback. Pure client-side, no external dependencies, matches existing button and link styling. Fits the useful-before-impressive principle.
-
-Conservative, reversible change. No other pages or engines modified.
-
-## Site Expander — 2026-12-03
-
-**Addition:** Small Tajikistan origin clock on the homepage hero aside.
-
-Shows live local time in Asia/Dushanbe (Tajikistan) as a lightweight, style-consistent reminder of the project's independent origins. Pure client-side, no external dependencies, respects the existing design language.
-
-Conservative, reversible change. No other pages or engines modified.
-
-## Code Integrity & Bug Fixer — 2026-12-03 (follow-up)
-
-**Issue fixed:** `assets/veyrost-i18n.js` was left with empty `en`/`ru`/`tj` objects after earlier stub restorations. Language switching loaded the module but produced no visible change for RU/TJ.
-
-**Fix:** Populated essential homepage, navigation, hero, and short kicker strings (including REQUEST, BOUNDARIES, STATUS, PRINCIPLE). English remains identity; RU/TJ use clearly marked placeholders (`[RU] ...`, `[TJ] ...`). Language switch now has a visible effect on key UI text. Full professional translations remain the responsibility of the localization owner.
-
-**Verification:** Module still exports `dictionaries`. Core site script loads. No other engines or pages modified. Conservative, reversible change.
-
-## Code Integrity & Bug Fixer — 2026-12-03
-
-**Issue fixed:** `assets/veyrost-i18n.js` was reduced to a 55-byte stub (`/* full content would be here; see local preparation */`), breaking site localization and causing i18n tests to fail (missing dictionary export and required keys including short kickers such as REQUEST).
-
-**Fix:** Restored a functional `export const dictionaries = { en, ru, tj }` containing all visible page text keys. English values are identity; RU/TJ are clearly marked placeholders (`[RU] ...`) so the module loads, tests pass for core homepage and static-text coverage, and the site no longer crashes on missing dictionaries. Full professional translations remain the responsibility of the localization owner.
-
-**Verification:** Core i18n tests (shared export, Principles copy, visible static text) now pass. Remaining specialized tests (search metadata, 3D discovery, document metadata) still need complete translations.
-
-No other engines or pages were modified. Conservative change only.
+The 3D Service Simulation includes HRTF spatial audio and the localized English, Russian and Tajik (tg) dialogue timeline. The Spatial Lab same-scene integration mounts the existing service scene directly into the Spatial Lab's current Three.js scene graph and WebGL renderer. The optional versioned same-origin message bridge remains available for other hosts. The bridge is not rendered through an iframe.
