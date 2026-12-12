@@ -68,7 +68,7 @@
 <script type="module">
 let supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY;
 let authReady=false;
-import { accountHomePath, accountEntryPath, AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled, classifyAssurance, accountSecuritySnapshot, verifyAccountAction } from "./assets/veyrost-account-flow.mjs?v=20261206-clean-routes4";
+import { accountHomePath, accountEntryPath, AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled, classifyAssurance, accountSecuritySnapshot, verifyAccountAction, verifyAccountSession } from "./assets/veyrost-account-flow.mjs?v=20261206-clean-routes4";
 import {collectAccountExport} from "./assets/account-export.mjs";
 import {screenNewPassword} from "./assets/veyrost-password-screen.mjs";
 const $ = id => document.getElementById(id);
@@ -190,9 +190,21 @@ const legacyCallbackPath = "/account" + ".html";
 function oauthRedirectUrl(){return new URL(legacyCallbackPath,location.origin).href;}
 function savePendingNext(path){try{localStorage.setItem(nextKey,serializePendingDestination(path,Date.now(),location.origin));}catch{}}
 function readPendingNext(){let raw=null;try{raw=localStorage.getItem(nextKey);}catch{}const path=getPendingDestination(raw,Date.now(),location.origin);if(!path){try{localStorage.removeItem(nextKey);}catch{}return null;}return path;}
-async function continueTo(path){if(recoveryMode)return;const verified=await supabase.auth.getUser();if(verified.error||!isConfirmedUser(verified.data?.user)){setNotice("emailNotConfirmed","error");return;}if(!(await checkMfa()))return;try{localStorage.removeItem(nextKey);}catch{};location.replace(safeNext(path));}
-function showSession(session){if(recoveryMode)return false;if(!session?.user)return false;const email=session.user.email||"";if(!isConfirmedUser(session.user)){setNotice("emailNotConfirmed","error");$("resend").hidden=false;return false;}const identity=session.user.id||email;if(visibleAccount!==identity){accountEpoch++;visibleAccount=identity;checkupState=null;renderCheckup();}
- $("auth-panel").hidden=true;$("security-panel").hidden=true;$("account-ready").hidden=false;$("account-email").textContent=email;$("profile-name").value=typeof session.user.user_metadata?.full_name==="string"?session.user.user_metadata.full_name:"";$("continue-link").href=readPendingNext()||accountHomePath(location.origin);setVrcOwner(supabase,session.user.id||session.user.email);return true;}
+async function continueTo(path){
+ if(recoveryMode)return;
+ const epoch=accountEpoch;
+ const verified=await supabase.auth.getUser();
+ const owner=verified.data?.user?.id;
+ if(epoch!==accountEpoch||recoveryMode)return;
+ if(verified.error||!isConfirmedUser(verified.data?.user)||typeof owner!=="string"||!owner){setNotice("emailNotConfirmed","error");return;}
+ if(visibleAccount!==null&&visibleAccount!==owner)return;
+ const current=()=>epoch===accountEpoch&&!recoveryMode&&(visibleAccount===null||visibleAccount===owner);
+ if(!await verifyAccountSession(supabase,{expectedOwner:owner,current,checkAssurance:checkMfa})||!current())return;
+ try{localStorage.removeItem(nextKey);}catch{}
+ location.replace(safeNext(path));
+}
+function showSession(session){if(recoveryMode)return false;if(!session?.user||typeof session.user.id!=="string"||!session.user.id)return false;const email=session.user.email||"";if(!isConfirmedUser(session.user)){setNotice("emailNotConfirmed","error");$("resend").hidden=false;return false;}const identity=session.user.id;if(visibleAccount!==identity){accountEpoch++;visibleAccount=identity;checkupState=null;renderCheckup();}
+ $("auth-panel").hidden=true;$("security-panel").hidden=true;$("account-ready").hidden=false;$("account-email").textContent=email;$("profile-name").value=typeof session.user.user_metadata?.full_name==="string"?session.user.user_metadata.full_name:"";$("continue-link").href=readPendingNext()||accountHomePath(location.origin);setVrcOwner(supabase,identity);return true;}
 
 function languageMenu(open){$("language-menu").hidden=!open;$("language-menu-toggle").setAttribute("aria-expanded",String(open));}
 $("language-menu-toggle").addEventListener("click",e=>{e.preventDefault();e.stopPropagation();languageMenu($("language-menu").hidden);});
@@ -266,7 +278,6 @@ try{
   const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},captchaToken:captcha,emailRedirectTo:oauthRedirectUrl()}});
   if(error)throw error;
   if(data.session?.user&&isConfirmedUser(data.session.user)){
-   showSession(data.session);
    await continueTo(destination);
    return;
   }
@@ -509,8 +520,21 @@ async function initializeAuth(){
   authReady=true;connection.hidden=true;retry.hidden=true;$("auth-submit").disabled=false;$("forgot-password").disabled=false;$("email-code-toggle").disabled=false;
   loadCaptcha();void refreshGoogleAvailability();
   supabase.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"&&!captchaBusy){recoveryMode=true;setTimeout(async()=>{if(await checkMfa())securityView("reset","newPassword");},0);}});
-(async()=>{const {data,error}=await supabase.auth.getSession();if(error){setNotice(authErrorKey(error),"error");return;}if(!data.session)return;const verified=await supabase.auth.getUser();if(verified.error||!isConfirmedUser(verified.data?.user)){setNotice("emailNotConfirmed","error");return;}if(!(await checkMfa()))return;if(recoveryMode){securityView("reset","newPassword");return;}if(showSession(data.session)){const target=readPendingNext();if(target)await continueTo(target);}})().catch(()=>setNotice("networkError","error"));
-supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){clearSignedInView();}else if(event==="SIGNED_IN"&&visibleAccount&&session?.user&&(session.user.id||session.user.email)!==visibleAccount){clearSignedInView();location.reload();return;}if(event==="USER_UPDATED"&&!recoveryMode&&session?.user&&!$("account-ready").hidden)showSession(session);});
+(async()=>{
+ const epoch=accountEpoch;
+ const {data,error}=await supabase.auth.getSession();
+ if(epoch!==accountEpoch)return;
+ if(error){setNotice(authErrorKey(error),"error");return;}
+ if(!data?.session)return;
+ const owner=data.session.user?.id;
+ const current=()=>epoch===accountEpoch&&(visibleAccount===null||visibleAccount===owner);
+ const verified=await verifyAccountSession(supabase,{expectedOwner:owner,current,checkAssurance:checkMfa});
+ if(!current()||!verified)return;
+ if(recoveryMode){securityView("reset","newPassword");return;}
+ // Never render a cached session's profile after another identity was verified.
+ if(showSession({...data.session,user:verified})){const target=readPendingNext();if(target)await continueTo(target);}
+})().catch(()=>setNotice("networkError","error"));
+supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){clearSignedInView();}else if(event==="SIGNED_IN"&&visibleAccount&&session?.user&&(session.user.id||session.user.email)!==visibleAccount){clearSignedInView();location.reload();return;}if(event==="USER_UPDATED"&&!recoveryMode&&session?.user&&!$("account-ready").hidden){if(session.user.id!==visibleAccount){clearSignedInView();location.reload();return;}showSession(session);}});
 
  }catch{
   authReady=false;$("email-code-toggle").disabled=true;$("auth-submit").disabled=true;$("forgot-password").disabled=true;connection.hidden=false;connection.textContent=msg()[1];retry.hidden=false;
