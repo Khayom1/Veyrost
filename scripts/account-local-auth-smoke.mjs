@@ -194,7 +194,16 @@ try{
   const exchange=()=>actualFetch(new URL("/auth/v1/oauth/token",base),{method:"POST",redirect:"error",headers:{apikey:key},body:new URLSearchParams({client_id:env.ACCOUNT_TEST_CLIENT_ID,grant_type:"authorization_code",code:callback.searchParams.get("code"),redirect_uri:env.ACCOUNT_TEST_CLIENT_CALLBACK,code_verifier:verifier})});
   const result=await exchange();
   assert.equal(result.status,200,"OIDC exchange");
-  const {id_token}=await result.json();
+  const {id_token,access_token}=await result.json();
+  assert.ok(access_token);
+  const api=(path,token,method="GET")=>actualFetch(new URL("/rest/v1/"+path,base),{method,redirect:"error",headers:{apikey:key,authorization:"Bearer "+token}});
+  assert.equal((await api("orders?select=id",signed.result.access_token)).status,200,"Direct portal API available");
+  for(const [path,method] of [["orders?select=id","GET"],["rpc/moderator_order_queue","POST"]]){
+   const denied=await api(path,access_token,method);
+   assert.equal(denied.status,403,"Delegated client must be denied before dispatch");
+   assert.equal((await denied.json()).message,"direct_session_required");
+  }
+  console.log("PASS signed OAuth token denied at REST and RPC boundaries");
   const [head,payload,sig]=id_token.split(".");
   const header=JSON.parse(Buffer.from(head,"base64url"));
   assert.equal(header.alg,"ES256");
