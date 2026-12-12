@@ -73,9 +73,9 @@ function ready(){ $("submit").disabled=busy||!captcha; }
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
 function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
+function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}step=false;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
 function showLogin(){ clearExpiry();clearSecurity();$("providers").hidden=!oauthEnabled;$("step").hidden=!step;$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
-async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
+async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();clearSecurity();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;$("providers").hidden=true;$("step").hidden=true;$("other-confirmation").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
 $("retry").addEventListener("click",load);
 $("login").addEventListener("submit",async e=>{
  e.preventDefault();if(busy||!captcha)return;busy=true;ready();
@@ -120,8 +120,9 @@ Object.assign(copy.tg,{devices:"Дастгоҳҳо ва тасдиқкунанд
 const flags=document.body.dataset,totp=flags.totp==="true",oauthEnabled=flags.oauth==="true";
 const query=new URLSearchParams(location.search);
 const authorizationId=flags.sso==="true"&&query.get("authorization_id");
-let step=oauthEnabled&&query.get("mfa")==="1",pendingId,subject;
+let step=oauthEnabled&&query.get("mfa")==="1",pendingId,subject,securityGeneration=0,activeSubject=null;
 function clearSecurity(){
+ securityGeneration++;activeSubject=null;
  $("list").replaceChildren();$("secret").textContent="";$("setup").hidden=true;
  $("setup").reset();$("step").reset();$("consent").hidden=true;$("details").textContent="";
  pendingId=subject=null;
@@ -145,7 +146,7 @@ for(const button of document.querySelectorAll("[data-provider]"))button.onclick=
  if(oauthEnabled)void perform("oauth/start",{provider:button.dataset.provider,authorizationId},data=>location.assign(data.url));
 };
 $("step").onsubmit=e=>{
- e.preventDefault();const mfaCode=$("step").elements.code.value;
+ e.preventDefault();if(busy||$("step").hidden)return;const mfaCode=$("step").elements.code.value;
  $("step").reset();step=false;$("step").hidden=true;
  void perform("oauth/verify",{mfaCode},showUser);
 };
@@ -185,13 +186,14 @@ $("devices").onclick=()=>perform("devices",{},data=>{
  if(totp)for(const f of data.factors)row("TOTP · "+f.id.slice(0,8)+" · "+copy[lang][f.status],f.id,"remove",f.status==="verified");
 });
 async function inspect(id){
+ const generation=securityGeneration;
  try{
   const r=await call("/api/session/consent",{authorizationId,action:"inspect"});
-  if($("signed").hidden)return;
+  if($("signed").hidden||generation!==securityGeneration||activeSubject!==id)return;
   if(r.status!==200)throw Error();
   subject=id;$("details").textContent=[r.data.client,r.data.redirect,...r.data.scopes].join(" · ");
   $("consent").hidden=false;
- }catch{status("unavailable");}
+ }catch{if(generation===securityGeneration&&activeSubject===id&&!$("signed").hidden)status("unavailable");}
 }
 for(const action of ["approve","deny"])$(action).onclick=()=>perform("consent",{authorizationId,subject,action},data=>location.assign(data.url));
 language();void load();

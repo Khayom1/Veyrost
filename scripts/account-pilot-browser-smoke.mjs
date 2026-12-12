@@ -103,6 +103,19 @@ try{
  assert.equal(await page.locator("#identity").textContent(),"");
  assert.equal((await ctx.cookies()).some(x=>x.name===SESSION_COOKIE),false);
  console.log("PASS isolated browser session renewal, bounded expiry text, token privacy and identity rejection (synthetic)");
+ // A failing session check must not expose the account UI or its provider actions.
+ await page.route(origin+"/api/session",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"unavailable"})}));
+ await page.reload();await page.locator("#retry").waitFor({state:"visible"});
+ for(const id of ["signed","login","providers","step","email-actions","consent","other-confirmation"]){
+  assert.equal(await page.locator("#"+id).isVisible(),false,"session check failure hides "+id);
+ }
+ assert.equal(await page.locator("#identity").textContent(),"");
+ assert.equal(await page.locator("#list").textContent(),"");
+ assert.equal(await page.locator("#secret").textContent(),"");
+ await page.unroute(origin+"/api/session");
+ await page.locator("#retry").click();await page.locator("#login").waitFor({state:"visible"});
+ assert.equal(await page.locator("#providers").isVisible(),true);
+ console.log("PASS isolated browser session-check failure closes account actions and retry restores sign-in (synthetic)");
  assert.deepEqual(errors,[]);await ctx.close();
  console.log("PASS isolated account browser: required MFA, invalid code rejection, aal2 session, secure cookie, reload, localization, mobile layout and logout (all synthetic)");
 }finally{globalThis.fetch=originalFetch;await browser?.close();}
