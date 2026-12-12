@@ -151,13 +151,18 @@ export function createAccountReadDeadline({timeoutMs=30000,current=()=>true,erro
  const ensure=()=>{if(controller.signal.aborted||performance.now()>=expires||!current())fail();};
  async function run(work){
   ensure();
-  let timer;
+  let timer,onAbort;
   try{
-   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error(errorMessage));},Math.max(0,Math.ceil(expires-performance.now())));});
+   const deadline=new Promise((_,reject)=>{
+    onAbort=()=>reject(Error(errorMessage));
+    controller.signal.addEventListener("abort",onAbort,{once:true});
+    if(controller.signal.aborted)onAbort();
+    timer=setTimeout(()=>controller.abort(),Math.max(0,Math.ceil(expires-performance.now())));
+   });
    const result=await Promise.race([Promise.resolve().then(()=>{ensure();return work(controller.signal);}),deadline]);
    ensure();
    return result;
-  }finally{clearTimeout(timer);}
+  }finally{clearTimeout(timer);if(onAbort)controller.signal.removeEventListener("abort",onAbort);}
  }
  return Object.freeze({run,ensure,close:()=>controller.abort()});
 }
