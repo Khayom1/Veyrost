@@ -103,3 +103,18 @@ test("repository links accept only canonical HTTPS GitHub paths for the portfoli
     assert.equal(getSafeRepositoryUrl(value), null, String(value));
   }
 });
+
+test("project profiles resolve header navigation and assets from their nested canonical URLs", async () => {
+  const { routes, storagePaths } = await import("../hosting/portal-routes.mjs");
+  for (const slug of ["aura","bozorcha","shahrvand","skillguard","veyrost-devkit"]) {
+    const html = await readFile(new URL("../project-"+slug+".html", import.meta.url), "utf8");
+    const canonical = new URL("https://veyrost.com/projects/"+slug);
+    for (const match of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+      const value=match[1];
+      if (value.startsWith("#") || /^https?:/.test(value)) continue;
+      assert.ok(value.startsWith("/"), slug+": "+value+" must be root-relative");
+      const path=new URL(value, canonical).pathname;
+      assert.ok(routes.has(path)||storagePaths.has(path), slug+": unresolved "+path);
+    }
+  }
+});
