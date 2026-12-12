@@ -128,12 +128,25 @@ export function createAuthHandler(options:Options){
       }
       const data=result.data;
       if(!data)return json({error:"auth_upstream_invalid_response"},502,ch);
-      const accessToken = typeof data.access_token === "string" && data.access_token ? data.access_token : "";
-      const refreshToken = typeof data.refresh_token === "string" && data.refresh_token ? data.refresh_token : "";
-      if ((action !== "sign_up" || accessToken) && (!accessToken || !refreshToken)) {
+      // A partial or malformed provider session must not be presented as success.
+      const validToken = (value:unknown):value is string => typeof value === "string" && /^[^\s\x00-\x1f\x7f]+$/.test(value);
+      const absentToken = (value:unknown) => value === undefined || value === null || value === "";
+      const accessToken = validToken(data.access_token) ? data.access_token : "";
+      const refreshToken = validToken(data.refresh_token) ? data.refresh_token : "";
+      if ((!accessToken && !absentToken(data.access_token)) ||
+          (!refreshToken && !absentToken(data.refresh_token)) ||
+          Boolean(accessToken) !== Boolean(refreshToken) ||
+          (action !== "sign_up" && !accessToken)) {
         return json({error:"auth_session_missing"},502,ch);
       }
-      const rawUser = data.user && typeof data.user === "object" ? data.user as Record<string,unknown> : {};
+      // GoTrue signup may return an unwrapped user when email confirmation is required.
+      const rawUser = data.user && typeof data.user === "object" && !Array.isArray(data.user)
+        ? data.user as Record<string,unknown>
+        : action === "sign_up" && !accessToken && data.user === undefined ? data : {};
+      if (action === "sign_up" && !accessToken &&
+          (typeof rawUser.id !== "string" || !rawUser.id.trim() || rawUser.id !== rawUser.id.trim())) {
+        return json({error:"auth_upstream_invalid_response"},502,ch);
+      }
       const safeUser = {
         id: typeof rawUser.id === "string" ? rawUser.id : null,
         email: typeof rawUser.email === "string" ? rawUser.email : null,
