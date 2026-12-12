@@ -2,7 +2,7 @@
 // This checks actual upstream settings and the unconfirmed-account boundary.
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHmac,createPublicKey,verify} from "node:crypto";
 import {handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
 const config=JSON.parse(await readFile(process.argv[2],"utf8"));
 const base=new URL(config.API_URL);
@@ -136,6 +136,44 @@ try{
  const read=await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env);
  assert.equal(read.status,200);
  assert.equal((await read.json()).user.id,identity.id);
+ if(config.FIXTURE_CLIENT_ID){
+  env.ACCOUNT_TEST_SSO="true";
+  env.ACCOUNT_TEST_CLIENT_ID=config.FIXTURE_CLIENT_ID;
+  env.ACCOUNT_TEST_CLIENT_CALLBACK="https://client.example.invalid/cb";
+  const verifier=randomUUID()+randomUUID(),state=randomUUID(),nonce=randomUUID();
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
+  const query=new URLSearchParams({client_id:env.ACCOUNT_TEST_CLIENT_ID,redirect_uri:env.ACCOUNT_TEST_CLIENT_CALLBACK,response_type:"code",scope:"openid email",code_challenge:Buffer.from(digest).toString("base64url"),code_challenge_method:"S256",state,nonce});
+  const grant=await actualFetch(new URL("/auth/v1/oauth/authorize?"+query,base),{redirect:"manual",headers:{apikey:key}});
+  assert.ok([302,303].includes(grant.status),"Authorization redirect "+grant.status);
+  const authorizationId=new URL(grant.headers.get("location")).searchParams.get("authorization_id");
+  assert.ok(authorizationId,"Broker generated consent request");
+  const consent=action=>handleAccountSession(sessionRequest("/api/session/consent","POST",sessionCookie,{action,authorizationId,subject:identity.id}),env);
+  const inspect=await consent("inspect");
+  assert.equal(inspect.status,200,"OIDC inspect");
+  assert.deepEqual((await inspect.json()).scopes.sort(),["email","openid"]);
+  const approved=await consent("approve");
+  assert.equal(approved.status,200,"OIDC approve");
+  const callback=new URL((await approved.json()).url);
+  assert.equal(callback.searchParams.get("state"),state);
+  const exchange=()=>actualFetch(new URL("/auth/v1/oauth/token",base),{method:"POST",redirect:"error",headers:{apikey:key},body:new URLSearchParams({client_id:env.ACCOUNT_TEST_CLIENT_ID,grant_type:"authorization_code",code:callback.searchParams.get("code"),redirect_uri:env.ACCOUNT_TEST_CLIENT_CALLBACK,code_verifier:verifier})});
+  const result=await exchange();
+  assert.equal(result.status,200,"OIDC exchange");
+  const {id_token}=await result.json();
+  const [head,payload,sig]=id_token.split(".");
+  const header=JSON.parse(Buffer.from(head,"base64url"));
+  assert.equal(header.alg,"ES256");
+  const jwks=await actualFetch(new URL("/auth/v1/.well-known/jwks.json",base),{redirect:"error",headers:{apikey:key}});
+  const jwk=(await jwks.json()).keys.find(k=>k.kid===header.kid&&k.kty==="EC"&&k.crv==="P-256");
+  assert.ok(jwk);
+  assert.ok(verify("sha256",Buffer.from(head+"."+payload),{key:createPublicKey({key:jwk,format:"jwk"}),dsaEncoding:"ieee-p1363"},Buffer.from(sig,"base64url")));
+  const claims=JSON.parse(Buffer.from(payload,"base64url"));
+  assert.equal(claims.iss,base.origin+"/auth/v1");
+  assert.equal(claims.sub,identity.id);assert.equal(claims.nonce,nonce);
+  assert.equal(claims.aud,env.ACCOUNT_TEST_CLIENT_ID);
+  assert.ok(claims.exp>Date.now()/1000);
+  assert.equal((await exchange()).ok,false,"OIDC code cannot be replayed");
+  console.log("PASS local OAuth server consent, PKCE, OIDC subject, nonce and code replay rejection");
+ }
  const out=await handleAccountSession(sessionRequest("/api/session/logout","POST",sessionCookie,{}),env);
  assert.equal(out.status,200);
  assert.match(out.headers.get("set-cookie"),/Max-Age=0/);
@@ -151,7 +189,7 @@ try{
  let code;
  while(Date.now()<deadline){
   const url=new URL("/view/latest.html",mail);
-  url.searchParams.set("query","to:"+sample.email+" subject:Isolated recovery fixture");
+  url.searchParams.set("query","to:"+sample.email);
   const message=await actualFetch(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
   if(message.ok){
    const html=await message.text();
@@ -172,6 +210,31 @@ try{
  assert.equal(next.status,200,"New password is accepted");
  assert.equal((await next.json()).user.id,identity.id,"Recovery preserves identity");
  const nextCookie=next.headers.get("set-cookie").split(";")[0];
- assert.equal((await handleAccountSession(sessionRequest("/api/session/logout","POST",nextCookie,{}),env)).status,200);
+ env.ACCOUNT_TEST_MFA="true";
+ const post=(action,cookie,body)=>handleAccountSession(sessionRequest("/api/session/"+action,"POST",cookie,body),env);
+ const enrolled=await post("enroll",nextCookie,{});
+ assert.equal(enrolled.status,200,"Local TOTP enrollment");
+ const {id,secret}=await enrolled.json();
+ // RFC 6238, only for this freshly created disposable fixture.
+ const bits=Array.from(secret,c=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5,"0")).join("");
+ const seed=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)));
+ function totp(){
+  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const mac=createHmac("sha1",seed).update(counter).digest();
+  return String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0");
+ }
+ const active=await post("activate",nextCookie,{id,confirm:true,mfaCode:totp()});
+ assert.equal(active.status,200,"TOTP activation and AAL2");
+ assert.equal((await post("devices",nextCookie,{})).status,401);
+ const credentials={email:sample.email,password:replacement,captchaToken:"local-fixture-only"};
+ assert.equal((await post("login","",credentials)).status,403);
+ await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
+ const elevated=await post("login","",{...credentials,mfaCode:totp()});
+ assert.equal(elevated.status,200,"TOTP sign-in");
+ assert.equal((await elevated.json()).user.id,identity.id);
+ const elevatedCookie=elevated.headers.get("set-cookie").split(";")[0];
+ assert.equal((await post("remove",elevatedCookie,{id,confirm:true})).status,200);
+ assert.equal((await post("devices",elevatedCookie,{})).status,401);
+ console.log("PASS local TOTP enrollment, activation, required second factor, elevated login and removal");
  console.log("PASS actual Worker recovery: isolated OTP, password replacement, old-password rejection, preserved identity and logout");
 }finally{globalThis.fetch=actualFetch;}

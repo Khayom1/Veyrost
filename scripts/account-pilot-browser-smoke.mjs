@@ -10,7 +10,7 @@ const factor="11111111-1111-1111-1111-111111111111",challenge="22222222-2222-222
 const user={id:"fixture-user",email:"account@example.invalid",email_confirmed_at:"2026-12-12",factors:[{id:factor,status:"verified",factor_type:"totp"}]};
 const assetMap={"/account.html":["hosting/account-center-pilot.html","text/html"],"/assets/account-pilot.mjs":["hosting/account-center-pilot.mjs","text/javascript"],"/assets/account-pilot.css":["hosting/account-center-pilot.css","text/css"],"/assets/veyrost-emblem.svg":["assets/veyrost-emblem.svg","image/svg+xml"],"/assets/veyrost-emblem.png":["assets/veyrost-emblem.png","image/png"]};
 const objects=new Map();
-const env={ACCOUNT_ISOLATED_TEST:"true",ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_AUTH_ORIGIN:authOrigin,ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",ACCOUNT_TEST_TURNSTILE_SITE_KEY:"fixture_sitekey",ACCOUNT_SESSIONS:{idFromName:n=>n,get:n=>{if(!objects.has(n)){const values=new Map();const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};objects.set(n,new AccountPilotSession({storage},env));}return {fetch:(url,init)=>objects.get(n).fetch(new Request(url,init))};}},ASSETS:{fetch:async r=>{const asset=assetMap[new URL(r.url).pathname];return asset?new Response(await readFile(new URL("../"+asset[0],import.meta.url)),{headers:{"Content-Type":asset[1]}}):new Response(null,{status:404});}}};
+const env={ACCOUNT_TEST_OAUTH:"true",ACCOUNT_TEST_MFA:"true",ACCOUNT_ISOLATED_TEST:"true",ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_AUTH_ORIGIN:authOrigin,ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",ACCOUNT_TEST_TURNSTILE_SITE_KEY:"fixture_sitekey",ACCOUNT_SESSIONS:{idFromName:n=>n,get:n=>{if(!objects.has(n)){const values=new Map();const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};objects.set(n,new AccountPilotSession({storage},env));}return {fetch:(url,init)=>objects.get(n).fetch(new Request(url,init))};}},ASSETS:{fetch:async r=>{const asset=assetMap[new URL(r.url).pathname];return asset?new Response(await readFile(new URL("../"+asset[0],import.meta.url)),{headers:{"Content-Type":asset[1]}}):new Response(null,{status:404});}}};
 const token="fixture."+Buffer.from(JSON.stringify({aal:"aal2",sub:user.id,exp:Math.floor(Date.now()/1000)+3600})).toString("base64url")+".fixture";
 const originalFetch=globalThis.fetch;
 let challenges=0,verifications=0,revocations=0,otherRevocations=0,rotations=0,renewalFixture=false,rejectIdentity=false;
@@ -41,6 +41,8 @@ try{
  const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto(origin+"/account");
  await page.locator("#login").waitFor({state:"visible"});
+ assert.equal(await page.locator("#providers button").count(),2);
+ assert.ok(await page.locator("#providers").isVisible());
  const signIn=async code=>{
   await page.locator('input[name="email"]').fill(user.email);
   await page.locator('input[name="password"]').fill("test-fixture-password");
@@ -64,6 +66,10 @@ try{
  assert.equal(await page.locator("#identity").textContent(),user.email);
  for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:850});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"no horizontal overflow at "+width);}
  await page.locator("#language").selectOption("tg");assert.equal(await page.locator("html").getAttribute("lang"),"tg");
+ await page.locator("#devices").click();
+ await page.locator("#list").getByText("TOTP",{exact:false}).waitFor();
+ assert.match(await page.locator("#list").textContent(),/✓/);
+ assert.equal(await page.locator("#providers").isVisible(),false);
  await page.locator("#other-sessions").click();
  await page.locator("#other-confirmation").waitFor({state:"visible"});
  await page.locator("#cancel-other").click();
@@ -75,6 +81,7 @@ try{
  assert.equal(await page.locator("#signed").isVisible(),true);
  await page.locator("#logout").click();await page.locator("#login").waitFor({state:"visible"});
  assert.equal((await ctx.cookies()).some(x=>x.name===SESSION_COOKIE),false);
+ assert.equal(await page.locator("#list").textContent(),"");
  assert.equal(challenges,2);assert.equal(verifications,2);assert.equal(revocations,3);
  // A short lifetime exercises browser-driven renewal without waiting ten minutes.
  env.ACCOUNT_TEST_REFRESH="true";renewalFixture=true;

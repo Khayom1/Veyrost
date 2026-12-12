@@ -57,6 +57,8 @@ jobs:
           section, n = re.subn(r"(?m)^otp_length\s*=\s*\d+\s*$", "otp_length = 8", section)
           assert n == 1
           config = config[:match.start()] + section + config[match.end():]
+          config, n = re.subn(r"(?ms)(^\[auth\.mfa\.totp\]\s*\n)(.*?)(?=^\[|\Z)", lambda m: m[1]+m[2].replace("enroll_enabled = false","enroll_enabled = true").replace("verify_enabled = false","verify_enabled = true"), config)
+          assert n == 1
           # This template is for the disposable local SMTP catcher only.
           template = pathlib.Path("supabase/templates/fixture-recovery.html")
           template.parent.mkdir(parents=True, exist_ok=True)

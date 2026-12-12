@@ -1,8 +1,8 @@
 const $=id=>document.getElementById(id);
 const copy={
- en:{language:"Language",title:"Account security test",notice:"Isolated test only. Use a dedicated test account, never your real VEYROST credentials. Other sign-in methods are not available in this test.",email:"Email",password:"Password",signIn:"Sign in",signed:"Signed in",expires:"Test sessions expire after at most ten minutes.",signOut:"Sign out",retry:"Retry",privacy:"Privacy Policy",home:"Corporate website",loading:"Checking the test session…",unavailable:"The test service is unavailable. Try again.",invalid_credentials:"Could not sign in with those credentials.",additional_verification_required:"This test cannot complete the additional verification required by this account.",rate_limited:"Too many attempts. Try again later.",invalid_request:"Check the form and security verification.",captcha:"Complete the security verification.",already_signed_in:"A session already exists. Refresh the page."},
- ru:{language:"Язык",title:"Проверка безопасности аккаунта",notice:"Только изолированный тест. Используйте специальный тестовый аккаунт, а не реальные данные VEYROST. Другие способы входа в этом тесте недоступны.",email:"Электронная почта",password:"Пароль",signIn:"Войти",signed:"Вход выполнен",expires:"Тестовая сессия действует не более десяти минут.",signOut:"Выйти",retry:"Повторить",privacy:"Конфиденциальность",home:"Сайт компании",loading:"Проверка тестовой сессии…",unavailable:"Тестовый сервис недоступен. Повторите попытку.",invalid_credentials:"Не удалось войти с этими данными.",additional_verification_required:"Тест не поддерживает дополнительную проверку, требуемую аккаунтом.",rate_limited:"Слишком много попыток. Попробуйте позже.",invalid_request:"Проверьте форму и проверку безопасности.",captcha:"Пройдите проверку безопасности.",already_signed_in:"Сессия уже существует. Обновите страницу."},
- tg:{language:"Забон",title:"Санҷиши амнияти ҳисоб",notice:"Танҳо санҷиши ҷудогона. Ҳисоби махсуси озмоиширо истифода баред, на маълумоти воқеии VEYROST. Усулҳои дигари воридшавӣ дар ин санҷиш дастрас нестанд.",email:"Почтаи электронӣ",password:"Парол",signIn:"Ворид шудан",signed:"Ворид шудед",expires:"Сессияи озмоишӣ ҳадди аксар даҳ дақиқа фаъол аст.",signOut:"Баромадан",retry:"Аз нав кӯшиш кардан",privacy:"Сиёсати махфият",home:"Сомонаи ширкат",loading:"Сессияи озмоишӣ санҷида мешавад…",unavailable:"Хизматрасонии озмоишӣ дастнорас аст. Дубора кӯшиш кунед.",invalid_credentials:"Бо ин маълумот ворид шудан муяссар нашуд.",additional_verification_required:"Ин санҷиш тасдиқи иловагии зарурии ҳисобро дастгирӣ намекунад.",rate_limited:"Кӯшишҳо зиёд шуданд. Баъдтар кӯшиш кунед.",invalid_request:"Шакл ва санҷиши амниятиро санҷед.",captcha:"Санҷиши амниятиро анҷом диҳед.",already_signed_in:"Сессия аллакай мавҷуд аст. Саҳифаро нав кунед."}
+ en:{language:"Language",title:"Account security test",notice:"Isolated test only. Use a dedicated test account, never your real VEYROST credentials.",email:"Email",password:"Password",signIn:"Sign in",signed:"Signed in",expires:"Test sessions expire after at most ten minutes.",signOut:"Sign out",retry:"Retry",privacy:"Privacy Policy",home:"Corporate website",loading:"Checking the test session…",unavailable:"The test service is unavailable. Try again.",invalid_credentials:"Could not sign in with those credentials.",additional_verification_required:"This test cannot complete the additional verification required by this account.",rate_limited:"Too many attempts. Try again later.",invalid_request:"Check the form and security verification.",captcha:"Complete the security verification.",already_signed_in:"A session already exists. Refresh the page."},
+ ru:{language:"Язык",title:"Проверка безопасности аккаунта",notice:"Только изолированный тест. Используйте специальный тестовый аккаунт, а не реальные данные VEYROST.",email:"Электронная почта",password:"Пароль",signIn:"Войти",signed:"Вход выполнен",expires:"Тестовая сессия действует не более десяти минут.",signOut:"Выйти",retry:"Повторить",privacy:"Конфиденциальность",home:"Сайт компании",loading:"Проверка тестовой сессии…",unavailable:"Тестовый сервис недоступен. Повторите попытку.",invalid_credentials:"Не удалось войти с этими данными.",additional_verification_required:"Тест не поддерживает дополнительную проверку, требуемую аккаунтом.",rate_limited:"Слишком много попыток. Попробуйте позже.",invalid_request:"Проверьте форму и проверку безопасности.",captcha:"Пройдите проверку безопасности.",already_signed_in:"Сессия уже существует. Обновите страницу."},
+ tg:{language:"Забон",title:"Санҷиши амнияти ҳисоб",notice:"Танҳо санҷиши ҷудогона. Ҳисоби махсуси озмоиширо истифода баред, на маълумоти воқеии VEYROST.",email:"Почтаи электронӣ",password:"Парол",signIn:"Ворид шудан",signed:"Ворид шудед",expires:"Сессияи озмоишӣ ҳадди аксар даҳ дақиқа фаъол аст.",signOut:"Баромадан",retry:"Аз нав кӯшиш кардан",privacy:"Сиёсати махфият",home:"Сомонаи ширкат",loading:"Сессияи озмоишӣ санҷида мешавад…",unavailable:"Хизматрасонии озмоишӣ дастнорас аст. Дубора кӯшиш кунед.",invalid_credentials:"Бо ин маълумот ворид шудан муяссар нашуд.",additional_verification_required:"Ин санҷиш тасдиқи иловагии зарурии ҳисобро дастгирӣ намекунад.",rate_limited:"Кӯшишҳо зиёд шуданд. Баъдтар кӯшиш кунед.",invalid_request:"Шакл ва санҷиши амниятиро санҷед.",captcha:"Санҷиши амниятиро анҷом диҳед.",already_signed_in:"Сессия аллакай мавҷуд аст. Саҳифаро нав кунед."}
 };
 Object.assign(copy.en,{mfa:"Authenticator code",mfa_code_required:"Enter your password again and the current six-digit authenticator code.",mfa_invalid:"The code was not accepted. Enter your password and a new code."});
 Object.assign(copy.ru,{mfa:"Код аутентификатора",mfa_code_required:"Повторно введите пароль и текущий шестизначный код приложения.",mfa_invalid:"Код не принят. Введите пароль и новый код."});
@@ -54,7 +54,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 window.addEventListener("pageshow",()=>{checkExpiry();void maybeRenew();});
 function setMode(next){
  if(!["login","signup","recover","confirm","reset"].includes(next)||(!emailEnabled&&next!=="login"))return;
- mode=next;const form=$("login"),password=form.elements.password,otp=form.elements.otp,mfa=form.elements.mfaCode;
+ mode=next;$("factor").hidden=true;$("factor").replaceChildren();const form=$("login"),password=form.elements.password,otp=form.elements.otp,mfa=form.elements.mfaCode;
  password.value="";otp.value="";mfa.value="";
  password.required=["login","signup","reset"].includes(next);$("password-field").hidden=!password.required;
  password.autocomplete=next==="login"?"current-password":"new-password";
@@ -73,8 +73,8 @@ function ready(){ $("submit").disabled=busy||!captcha; }
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
 function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;status();}
-function showLogin(){ clearExpiry();$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
+function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
+function showLogin(){ clearExpiry();clearSecurity();$("providers").hidden=!oauthEnabled;$("step").hidden=!step;$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
 async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
 $("retry").addEventListener("click",load);
 $("login").addEventListener("submit",async e=>{
@@ -82,12 +82,16 @@ $("login").addEventListener("submit",async e=>{
  const form=e.currentTarget,selected=mode,email=form.elements.email.value,password=form.elements.password.value,mfaCode=form.elements.mfaCode.value,otp=form.elements.otp.value;
  form.elements.password.value="";form.elements.mfaCode.value="";form.elements.otp.value="";
  try{
-  const r=await call(accountEndpoints[selected],{email,password,captchaToken:captcha,mfaCode,otp});
+  const r=await call(accountEndpoints[selected],{email,password,captchaToken:captcha,mfaCode,otp,factorId:$("factor").value});
   if(selected==="login"&&r.status===200&&r.data.authenticated)showUser(r.data);
   else if(r.status===202&&r.data.accepted){setMode(selected==="signup"?"confirm":"reset");status("accepted");}
   else if(r.status===200&&r.data.confirmed){setMode("login");status("confirmed");}
   else if(r.status===200&&r.data.passwordChanged){setMode("login");status(r.data.sessionsRevoked?"passwordChanged":"passwordChangedPartial");}
   else{
+   if(r.data.factors?.length>1){
+    $("factor").replaceChildren(...r.data.factors.map(id=>new Option("TOTP · "+id.slice(0,8),id)));
+    $("factor").hidden=false;
+   }
    if(["mfa_code_required","mfa_invalid"].includes(r.data.error)){$("mfa-field").hidden=false;form.elements.mfaCode.required=true;}
    if(r.data.error==="recovery_mfa_retry")setMode("recover");
    status(r.data.error);
@@ -108,4 +112,72 @@ $("confirm-other").addEventListener("click",async()=>{
   else status(result.data.error||"unavailable");
  }catch{status("unavailable");}finally{busy=false;$("confirm-other").disabled=false;$("cancel-other").disabled=false;ready();}
 });
+
+Object.assign(copy.en,{devices:"Devices and authenticators",enroll:"Add authenticator",secret:"Enter this key in your authenticator app",remove:"Remove",allow:"Allow access",deny:"Deny",reauthentication_required:"Sign out and sign in again.",verified:"Active",unverified:"Pending"});
+Object.assign(copy.ru,{devices:"Устройства и аутентификаторы",enroll:"Добавить аутентификатор",secret:"Введите ключ в приложении",remove:"Удалить",allow:"Разрешить доступ",deny:"Отклонить",reauthentication_required:"Выйдите и войдите снова.",verified:"Активен",unverified:"Ожидает подтверждения"});
+Object.assign(copy.tg,{devices:"Дастгоҳҳо ва тасдиқкунандаҳо",enroll:"Иловаи тасдиқкунанда",secret:"Калидро дар барномаи тасдиқкунанда ворид кунед",remove:"Нест кардан",allow:"Иҷозати дастрасӣ",deny:"Рад кардан",reauthentication_required:"Бароед ва аз нав ворид шавед.",verified:"Фаъол",unverified:"Дар интизори тасдиқ"});
+const flags=document.body.dataset,totp=flags.totp==="true",oauthEnabled=flags.oauth==="true";
+const query=new URLSearchParams(location.search);
+const authorizationId=flags.sso==="true"&&query.get("authorization_id");
+let step=oauthEnabled&&query.get("mfa")==="1",pendingId,subject;
+function clearSecurity(){
+ $("list").replaceChildren();$("secret").textContent="";$("setup").hidden=true;
+ $("setup").reset();$("step").reset();$("consent").hidden=true;$("details").textContent="";
+ pendingId=subject=null;
+}
+async function perform(action,body,success){
+ if(busy)return;
+ busy=true;ready();status();
+ const signed=!$("signed").hidden;
+ try{
+  const r=await call("/api/session/"+action,body);
+  checkExpiry();if(signed&&$("signed").hidden)return;
+  if(r.status===401)expireView();
+  else if(r.status!==200)status(r.data.error);
+  else if(r.data.signedOut)showLogin();
+  else success(r.data);
+ }catch{status("unavailable");}finally{busy=false;ready();}
+}
+for(const button of document.querySelectorAll("[data-provider]"))button.onclick=()=>{
+ if(oauthEnabled)void perform("oauth/start",{provider:button.dataset.provider,authorizationId},data=>location.assign(data.url));
+};
+$("step").onsubmit=e=>{
+ e.preventDefault();const mfaCode=$("step").elements.code.value;
+ $("step").reset();step=false;$("step").hidden=true;
+ void perform("oauth/verify",{mfaCode},showUser);
+};
+$("enroll").onclick=()=>perform("enroll",{},data=>{
+ pendingId=data.id;$("secret").textContent=data.secret;$("setup").hidden=false;
+ $("setup").elements.code.focus();
+});
+$("setup").onsubmit=e=>{
+ e.preventDefault();const mfaCode=$("setup").elements.code.value;$("setup").reset();
+ void perform("activate",{id:pendingId,mfaCode,confirm:true},showLogin);
+};
+$("devices").onclick=()=>perform("devices",{},data=>{
+ const list=$("list");list.replaceChildren();
+ function row(label,id,action){
+  const p=document.createElement("p");p.textContent=label+" ";
+  if(action){
+   const button=document.createElement("button");button.textContent=copy[lang].remove;
+   button.onclick=()=>{
+    if(confirm(copy[lang].remove+" · "+label+"?"))void perform(action,{id,confirm:true},()=>p.remove());
+   };
+   p.append(button);
+  }
+  list.append(p);
+ }
+ for(const d of data.devices)row(d.device+" · "+new Date(d.createdAt).toLocaleString(lang)+(d.current?" ✓":""),d.id,!d.current&&"disconnect");
+ if(totp)for(const f of data.factors)row("TOTP · "+f.id.slice(0,8)+" · "+copy[lang][f.status],f.id,"remove");
+});
+async function inspect(id){
+ try{
+  const r=await call("/api/session/consent",{authorizationId,action:"inspect"});
+  if($("signed").hidden)return;
+  if(r.status!==200)throw Error();
+  subject=id;$("details").textContent=[r.data.client,r.data.redirect,...r.data.scopes].join(" · ");
+  $("consent").hidden=false;
+ }catch{status("unavailable");}
+}
+for(const action of ["approve","deny"])$(action).onclick=()=>perform("consent",{authorizationId,subject,action},data=>location.assign(data.url));
 language();void load();

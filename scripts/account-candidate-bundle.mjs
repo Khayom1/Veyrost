@@ -1,0 +1,27 @@
+// Package public files and private Worker sources separately. No deploy step.
+import {execFileSync} from "node:child_process";
+import {createHash} from "node:crypto";
+import {mkdir,realpath,writeFile} from "node:fs/promises";
+import {resolve,dirname,join,relative,sep} from "node:path";
+import {buildAccountPilot} from "./account-pilot-release.mjs";
+const [destination,commit]=process.argv.slice(2);
+if(!destination||!/^[a-f0-9]{40}$/.test(commit))throw Error("Provide a new external directory and full candidate SHA");
+const out=resolve(destination),root=await realpath(process.cwd());
+if(await realpath(dirname(out))!==dirname(out)||!relative(root,out).startsWith(".."+sep))throw Error("Use a real external directory");
+const rollback="2b4e2af4447b96b632c616c3b95d2c117db64ca1";
+const git=(...args)=>execFileSync("git",args);
+git("merge-base","--is-ancestor",rollback,commit);
+await mkdir(out,{mode:0o700});
+for(const [name,sha] of Object.entries({candidate:commit,rollback})){
+ const dir=join(out,name),worker=join(dir,"source","hosting");
+ await mkdir(worker,{recursive:true});
+ const manifest=await buildAccountPilot({root,destination:join(dir,"veyrost-account-pilot-release"),commit:sha});
+ manifest.worker=[];
+ for(const path of ["account-center-worker.mjs","account-server-session.mjs","portal-security.mjs","account-center-wrangler.example.jsonc"]){
+  const bytes=git("cat-file","blob",sha+":hosting/"+path);
+  await writeFile(join(worker,path),bytes,{flag:"wx"});
+  manifest.worker.push({path,sha256:createHash("sha256").update(bytes).digest("hex")});
+ }
+ await writeFile(join(dir,"manifest.json"),JSON.stringify(manifest,null,2)+"\n",{flag:"wx"});
+}
+await writeFile(join(out,"ACCOUNT-RELEASE.md"),git("cat-file","blob",commit+":hosting/ACCOUNT-RELEASE.md"),{flag:"wx"});
