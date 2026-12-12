@@ -39,6 +39,12 @@ jobs:
           printf 'ACCOUNT_LOCAL_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
           cd "$dir"
           supabase init
+          # CLI 3.4+ initializes JSONC; convert before editing the TOML fixture.
+          supabase config convert --help >/dev/null
+          if [[ -f supabase/config.jsonc ]]; then
+            supabase config convert --to toml
+          fi
+          test -f supabase/config.toml
           python3 - <<'PY'
           import pathlib, re
           p = pathlib.Path("supabase/config.toml")
