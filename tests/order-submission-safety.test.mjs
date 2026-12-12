@@ -39,7 +39,12 @@ test("portal gates asynchronous writes and local controls without changing serve
  const html=readFileSync(new URL("../orders.html",import.meta.url),"utf8");
  const manifest=readFileSync(new URL("../hosting/portal-assets.mjs",import.meta.url),"utf8");
  assert.match(html,/const token=customerSession.beginOrder\(\)/);
- assert.match(html,/if\(!customerSession.current\(token\)\)return;const prior=/);
+ const safety=readFileSync(new URL("../assets/order-submission-safety.mjs",import.meta.url),"utf8");
+ assert.match(html,/const current=\(\)=>customerSession.current\(token\);const submitted=await submitCustomerOrder\(\{owner,payload,current,/);
+ assert.match(html,/if\(!submitted\)return;if\(!customerSession.current\(token\)\)return;/);
+ const reconcile=safety.slice(safety.indexOf("export async function submitCustomerOrder"));
+ assert.match(reconcile,/if\(!current\(\)\)return false;\s*const prior=await lookup\(\);\s*if\(!current\(\)\)return false;/);
+ assert.match(reconcile,/row.customer_id!==owner\|\|row.idempotency_key!==payload.idempotency_key/);
  assert.match(html,/if\(customerSession.finishOrder\(token\)\)syncOrderBusy\(\)/);
  assert.match(html,/if\(authEvents!==observed\)return/);
  assert.match(manifest,/"assets\/order-submission-safety.mjs"/);
