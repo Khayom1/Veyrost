@@ -64,3 +64,14 @@ test("email lifecycle is separately gated, neutral, and never issues an account 
  mfa=true;const blocked=await send("reset",{...login,otp:"12345678"});assert.equal(blocked.status,403);assert.equal((await blocked.json()).error,"recovery_mfa_retry");assert.equal(calls.filter(x=>x.method==="PUT").length,0);
  mfa=false;const changed=await send("reset",{...login,otp:"12345678"});assert.equal(changed.status,200);assert.deepEqual(await changed.json(),{passwordChanged:true,sessionsRevoked:true});assert.equal(changed.headers.has("set-cookie"),false);assert.equal(calls.filter(x=>x.method==="PUT").length,1);
 });
+
+test("expired pilot session is removed instead of returning identity",async t=>{
+ const {env}=fixture(),handle="a".repeat(64);
+ const obj=env.ACCOUNT_SESSIONS.get(env.ACCOUNT_SESSIONS.idFromName(handle));
+ const stored=await obj.fetch("https://internal/create",{method:"POST",body:JSON.stringify({accessToken:"synthetic-fixture",expiresAt:Date.now()-1000})});
+ assert.equal(stored.status,201);
+ let upstream=0;t.mock.method(globalThis,"fetch",async()=>{upstream++;throw Error("expired session must not call Auth");});
+ const result=await handleAccountSession(request("/api/session","GET",SESSION_COOKIE+"="+handle),env);
+ assert.equal(result.status,401);assert.deepEqual(await result.json(),{authenticated:false});assert.match(result.headers.get("set-cookie"),/Max-Age=0/);assert.equal(upstream,0);
+ assert.equal((await obj.fetch("https://internal/read")).status,404);
+});

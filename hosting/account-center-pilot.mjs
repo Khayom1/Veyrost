@@ -12,6 +12,23 @@ Object.assign(copy.ru,{signup:"Создать аккаунт",recover:"Запр�
 Object.assign(copy.tg,{signup:"Сохтани ҳисоб",recover:"Дархости барқароркунии парол",confirm:"Тасдиқи почта",reset:"Ворид кардани рамзи барқароркунӣ",emailOtp:"Рамзи ҳаштрақамаи почта",accepted:"Агар суроға мувофиқ бошад, рамз ба почта меояд.",confirmed:"Почта тасдиқ шуд. Ба ҳисоб ворид шавед.",passwordChanged:"Парол иваз шуд. Аз нав ворид шавед.",passwordChangedPartial:"Парол иваз шуд. Қатъи сессияҳои дигар тасдиқ нашуд.",invalid_code:"Рамз нодуруст ё муҳлаташ гузаштааст.",password_policy:"Пароли нав: ҳадди ақал 12 аломат ва ҳадди аксар 72 байти UTF-8.",recovery_mfa_retry:"Рамзи нави барқароркунӣ дархост кунед ва рамзи тасдиқкунандаро низ ворид намоед."});
 let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
 const emailEnabled=document.body.dataset.emailOps==="true";
+Object.assign(copy.en,{sessionExpired:"Your test session expired. Sign in again."});
+Object.assign(copy.ru,{sessionExpired:"Тестовая сессия истекла. Войдите снова."});
+Object.assign(copy.tg,{sessionExpired:"Муҳлати сессияи озмоишӣ гузашт. Аз нав ворид шавед."});
+let expiryTimer=null,sessionDeadline=0;
+function clearExpiry(){if(expiryTimer!==null)clearTimeout(expiryTimer);expiryTimer=null;sessionDeadline=0;}
+function expireView(){clearExpiry();showLogin();status("sessionExpired");}
+function checkExpiry(){if(sessionDeadline&&Date.now()>=sessionDeadline)expireView();}
+function scheduleExpiry(seconds){
+ clearExpiry();
+ const lifetime=Number(seconds);
+ if(!Number.isFinite(lifetime)||lifetime<=0){expireView();return false;}
+ sessionDeadline=Date.now()+Math.min(600,lifetime)*1000;
+ expiryTimer=setTimeout(checkExpiry,Math.max(0,sessionDeadline-Date.now()));
+ return true;
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkExpiry();});
+window.addEventListener("pageshow",checkExpiry);
 function setMode(next){
  if(!["login","signup","recover","confirm","reset"].includes(next)||(!emailEnabled&&next!=="login"))return;
  mode=next;const form=$("login"),password=form.elements.password,otp=form.elements.otp,mfa=form.elements.mfaCode;
@@ -33,9 +50,9 @@ function ready(){ $("submit").disabled=busy||!captcha; }
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
 function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;status();}
-function showLogin(){ $("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
-async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
+function showUser(data){if(!scheduleExpiry(data.expiresIn))return;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;status();}
+function showLogin(){ clearExpiry();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
+async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
 $("retry").addEventListener("click",load);
 $("login").addEventListener("submit",async e=>{
  e.preventDefault();if(busy||!captcha)return;busy=true;ready();
