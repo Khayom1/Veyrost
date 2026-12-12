@@ -5,7 +5,7 @@ import {chromium} from "playwright";
 import worker from "../hosting/account-center-worker.mjs";
 import {AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
 
-const origin="https://accounts.veyrost.com";
+const origin="https://account.veyrost.com";
 const authOrigin="https://abcdefghijklmnopqrst.supabase.co";
 const factor="11111111-1111-1111-1111-111111111111",challenge="22222222-2222-2222-2222-222222222222";
 const user={id:"fixture-user",email:"account@example.invalid",email_confirmed_at:"2026-12-12",factors:[{id:factor,status:"verified",factor_type:"totp"}]};
@@ -80,7 +80,7 @@ try{
  await signIn("123456");
  await page.locator("#signed").waitFor({state:"visible"});
  const cookie=(await ctx.cookies()).find(x=>x.name===SESSION_COOKIE);
- assert.ok(cookie?.secure&&cookie.httpOnly&&cookie.sameSite==="Lax");assert.equal(cookie.domain,"accounts.veyrost.com");
+ assert.ok(cookie?.secure&&cookie.httpOnly&&cookie.sameSite==="Lax");assert.equal(cookie.domain,"account.veyrost.com");
  assert.equal(await page.evaluate(()=>document.cookie.includes("__Host-veyrost-account")),false);
  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
  await page.reload();await page.locator("#signed").waitFor({state:"visible"});

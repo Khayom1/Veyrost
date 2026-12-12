@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {boundedSession,handleAccountSession,AccountPilotSession,SESSION_COOKIE} from "../hosting/account-server-session.mjs";
-const origin="https://accounts.veyrost.com";
+const origin="https://account.veyrost.com";
 function fixture(){
  const objects=new Map();const env={ACCOUNT_SERVER_PILOT:"true",ACCOUNT_TEST_AUTH_ORIGIN:"https://abcdefghijklmnopqrst.supabase.co",ACCOUNT_TEST_PUBLISHABLE_KEY:"sb_publishable_fixture",ACCOUNT_SESSIONS:{idFromName:n=>n,get:n=>{if(!objects.has(n)){const values=new Map();const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),setAlarm:async()=>{},deleteAll:async()=>values.clear(),transaction:async fn=>fn(storage)};objects.set(n,new AccountPilotSession({storage},env));}return {fetch:(url,init)=>objects.get(n).fetch(new Request(url,init))};}}};
  return {env,objects};

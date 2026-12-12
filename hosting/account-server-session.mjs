@@ -4,7 +4,7 @@ export const SESSION_TTL=600;
 const ABSOLUTE_TTL=8*60*60;
 const RENEW_WINDOW=90;
 function canRenew(env,session){return env?.ACCOUNT_TEST_REFRESH==='true'&&typeof session?.refreshToken==='string'&&session.refreshToken.length>0&&Number.isFinite(session.absoluteExpiresAt)&&session.absoluteExpiresAt>session.expiresAt+RENEW_WINDOW*1000;}
-const origin="https://accounts.veyrost.com";
+const origin="https://account.veyrost.com";
 const tokenPattern=/^[a-f0-9]{64}$/;
 const projectPattern=/^https:\/\/[a-z0-9]{20}\.supabase\.co$/;
 const forbiddenProduction="https://ausqyjwouxfkbnzbyogf.supabase.co";

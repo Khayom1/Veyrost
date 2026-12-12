@@ -110,7 +110,7 @@ console.log("PASS disposable Auth confirmed-account lifecycle: isolated mail, co
 // disposable Auth instance. Only the test harness translates the fixture URL;
 // deployed Workers retain the existing production-denial and environment gates.
 const fixtureOrigin="https://abcdefghijklmnopqrst.supabase.co";
-const accountOrigin="https://accounts.veyrost.com";
+const accountOrigin="https://account.veyrost.com";
 const objects=new Map();
 const env={
  ACCOUNT_SERVER_PILOT:"true",
@@ -142,7 +142,7 @@ globalThis.fetch=async(url,init)=>{
  upstream++;
  return actualFetch(local,{...init,headers,redirect:"error"});
 };
-const sessionRequest=(path,method="GET",cookie="",body)=>new Request(accountOrigin+path,{method,headers:{Origin:accountOrigin,Cookie:cookie,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+const sessionRequest=(path,method="GET",cookie="",body,origin=accountOrigin)=>new Request(origin+path,{method,headers:{Origin:origin,Cookie:cookie,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
 try{
  const absent=await handleAccountSession(sessionRequest("/api/session"),env);
  assert.equal(absent.status,401);
@@ -368,12 +368,15 @@ try{
    }
    return {fetch:(url,init)=>objects.get(key).fetch(new Request(url,init))};
   }}};
-  assert.equal((await prior.handleAccountSession(readOld,restored)).status,401);
-  const previous=await prior.handleAccountSession(sessionRequest("/api/session/login","POST","",credentials),restored);
+  // Exercise the pinned predecessor on its own origin, without a live redirect.
+  const priorRequest=(path,method,cookie,body)=>sessionRequest(path,method,cookie,body,"https://accounts.veyrost.com");
+  assert.equal((await prior.handleAccountSession(readOld,restored)).status,404);
+  assert.equal((await prior.handleAccountSession(priorRequest("/api/session","GET",stale),restored)).status,401);
+  const previous=await prior.handleAccountSession(priorRequest("/api/session/login","POST","",credentials),restored);
   assert.equal(previous.status,200);
   assert.equal((await previous.json()).user.id,identity.id);
   const restoredCookie=previous.headers.get("set-cookie").split(";")[0];
-  assert.equal((await prior.handleAccountSession(sessionRequest("/api/session/logout","POST",restoredCookie,{}),restored)).status,200);
+  assert.equal((await prior.handleAccountSession(priorRequest("/api/session/logout","POST",restoredCookie,{}),restored)).status,200);
   console.log("PASS rollback to previous Worker with fresh storage, stale cookie rejected, new password and same UUID");
  }
  console.log("PASS actual Worker recovery: isolated OTP, password replacement, old-password rejection, preserved identity and logout");

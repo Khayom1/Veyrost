@@ -29,7 +29,7 @@ sha256sum ../account-release.tar.gz
 
 ## Configuration for an isolated tenant
 
-Use a dedicated test project. Replace `<ref>` with its 20-character lowercase project reference. The Worker accepts the canonical origin `https://accounts.veyrost.com` only. Use intercepted browser traffic or an isolated test harness. Do not bind a live route, change DNS or send any traffic to the production site. All enabled values below refer to isolated tests only.
+Use a dedicated test project. Replace `<ref>` with its 20-character lowercase project reference. The Worker accepts the canonical origin `https://account.veyrost.com` only. Use intercepted browser traffic or an isolated test harness. Do not bind a live route, change DNS or send any traffic to the production site. All enabled values below refer to isolated tests only.
 
 ### Google Cloud
 
@@ -38,12 +38,12 @@ Use a dedicated test project. Replace `<ref>` with its 20-character lowercase pr
 
 ### GitHub
 
-- Register a dedicated OAuth App with homepage `https://accounts.veyrost.com/account` and authorization callback URL `https://<ref>.supabase.co/auth/v1/callback`. Store the OAuth App client ID and secret in the Supabase GitHub provider.
+- Register a dedicated OAuth App with homepage `https://account.veyrost.com/account` and authorization callback URL `https://<ref>.supabase.co/auth/v1/callback`. Store the OAuth App client ID and secret in the Supabase GitHub provider.
 - Request only `user:email`. No repository, organization, workflow or write permissions. Review actual granted scopes with a clean test authorization. Both providers must return a verified address matching the confirmed Auth user and a linked identity belonging to the same user ID.
 
 ### Supabase Auth
 
-- Set Site URL to `https://accounts.veyrost.com`. Allow only `https://accounts.veyrost.com/account` and `https://accounts.veyrost.com/api/session/oauth/callback` for this candidate. Confirm the broker preserves the callback query `?state=<64 lowercase hex characters>` and adds exactly one code. Some Auth versions match the full URL. If required, register a narrowly scoped query pattern for that path and state only. No wildcard hosts or arbitrary return paths. Verify the Worker rejects missing, duplicate, mismatched and reused parameters. Provider-to-broker state is managed by Supabase. Worker-to-broker PKCE uses S256.
+- Set Site URL to `https://account.veyrost.com`. Allow only `https://account.veyrost.com/account` and `https://account.veyrost.com/api/session/oauth/callback` for this candidate. Confirm the broker preserves the callback query `?state=<64 lowercase hex characters>` and adds exactly one code. Some Auth versions match the full URL. If required, register a narrowly scoped query pattern for that path and state only. No wildcard hosts or arbitrary return paths. Verify the Worker rejects missing, duplicate, mismatched and reused parameters. Provider-to-broker state is managed by Supabase. Worker-to-broker PKCE uses S256.
 - Enable email confirmation, eight-digit OTP templates with `{{ .Token }}` for signup and recovery, TOTP enrollment and verification, refresh token rotation, rate limits and Turnstile with the test widget secret. Disable anonymous users, manual linking and unverified emails. Keep the original identity store. Never reconcile accounts by matching email alone.
 - Require at least 12 characters at Auth and enforce the 72-byte UTF-8 ceiling, rejected password patterns and email comparisons on every password creation or reset path. The Worker does not control direct Auth API calls. Confirm equivalent enforcement upstream or keep release blocked. Existing passwords are checked by Auth on login. Never log credentials.
 - Enable OAuth Server with authorization path `/account`, dynamic registration off and ES256 signing. Register each approved public client with token endpoint authentication `none`, response type `code`, grant `authorization_code`, S256 and one exact HTTPS redirect without query or fragment. The CI-only redirect is `https://client.example.invalid/cb`. Do not use it as a product URL.
@@ -101,3 +101,7 @@ In addition to the fixture, CI loads the portal's customer, reply and staff migr
 For the local browser and accessibility jobs install the same Playwright and axe-core versions as site-validation.yml. For the SQLite test install miniflare@4.20251217.0 and run `node scripts/account-worker-runtime.mjs ../account-build`. The pinned emulator uses compatibility date 2025-12-01. Hosted runtime parity requires a separate rehearsal. Run both database fixtures from the workflow before the Auth integration. The older Edge gateway now requires captchaToken for sign-in and signup. Supply it as the third parameter to the corresponding backend client methods and enable Turnstile enforcement at Auth. The Edge gateway forwards the token. It cannot verify the provider configuration on its own.
 
 Keep ACCOUNT_TEST_CLIENTS server-side. Its JSON schema and per-client email opt-in are documented in the foundation guide. The test checkout is the branch head. Branch protection and provider accounts remain under owner control. Do not provision a third paid project or interrupt another project for these checks. The free local stack keeps development independent of hosted capacity.
+
+## Host transition
+
+The only candidate host is account.veyrost.com. The immutable predecessor uses a different host and is exercised solely inside the intercepted rollback harness. It is incompatible with a live route switch. Before first activation, capture a working same-host fallback, rehearse its restoration with fresh storage and verify the old cookie fails. Keep existing corporate account and order access intact until identity continuity is proven. Never forward a callback or cookie between hosts.

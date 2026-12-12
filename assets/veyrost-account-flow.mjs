@@ -26,7 +26,7 @@ export function validateAccountForm({ email, password, fullName = "", mode = "lo
 
 // Canonicalize old browser destinations only on the production domain. Local
 // fixtures and the transitional old callback retain their existing file URLs.
-export const ACCOUNT_CENTER_ORIGIN = "https://accounts.veyrost.com";
+export const ACCOUNT_CENTER_ORIGIN = "https://account.veyrost.com";
 export function accountHomePath(origin = "https://veyrost.com") {
   if (origin === ACCOUNT_CENTER_ORIGIN) return "/account";
   return /^https:\/\/(?:www\.)?veyrost\.com$/i.test(origin) ? "/" : "/index" + ".html";

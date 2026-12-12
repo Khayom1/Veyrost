@@ -5,12 +5,13 @@ import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {resolve} from "node:path";
 const {Miniflare}=createRequire(import.meta.url)("miniflare");
-const host="https://accounts.veyrost.com";
+
 const auth="https://abcdefghijklmnopqrst.supabase.co";
 let attempts=0,rotations=0;
 const bundle=resolve(process.argv[2]);
 async function checkRuntime(version){
  const previous=version==="rollback-workerd";
+ const host=previous?"https://accounts.veyrost.com":"https://account.veyrost.com";
  const root=resolve(bundle,version,"source");
  const mf=new Miniflare({
  modules:true,modulesRoot:root,scriptPath:resolve(root,"hosting/account-center-worker.mjs"),
@@ -25,7 +26,7 @@ async function checkRuntime(version){
  outboundService:async request=>{
   const u=new URL(request.url);
   if(u.origin==="https://challenges.cloudflare.com"&&u.pathname==="/turnstile/v0/siteverify"){
-   return Response.json({success:true,hostname:"accounts.veyrost.com"});
+   return Response.json({success:true,hostname:new URL(host).hostname});
   }
   if(u.origin==="https://api.pwnedpasswords.com"){
    const hash=createHash("sha1").update("Synthetic-Only-003").digest("hex").toUpperCase();
