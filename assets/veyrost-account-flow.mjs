@@ -143,17 +143,39 @@ export function classifyAssurance(data){
  return next==="aal2"&&current!=="aal2"?"challenge":"verified";
 }
 
+// One monotonic deadline for a complete read-only account operation.
+export function createAccountReadDeadline({timeoutMs=30000,current=()=>true,errorMessage="Account request unavailable"}={}){
+ const fail=()=>{throw Error(errorMessage);};
+ if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000||typeof current!=="function")fail();
+ const controller=new AbortController(),expires=performance.now()+timeoutMs;
+ const ensure=()=>{if(controller.signal.aborted||performance.now()>=expires||!current())fail();};
+ async function run(work){
+  ensure();
+  let timer;
+  try{
+   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error(errorMessage));},Math.max(0,Math.ceil(expires-performance.now())));});
+   const result=await Promise.race([Promise.resolve().then(()=>{ensure();return work(controller.signal);}),deadline]);
+   ensure();
+   return result;
+  }finally{clearTimeout(timer);}
+ }
+ return Object.freeze({run,ensure,close:()=>controller.abort()});
+}
+
 // Read-only Security Checkup result; never infer device/session count from local state.
-export async function accountSecuritySnapshot(client,expectedOwner){
- const initial=await client.auth.getUser();
- const user=initial?.data?.user;
- if(initial?.error||!isConfirmedUser(user)||typeof user.id!=="string"||user.id!==expectedOwner)throw Error("Security status unavailable");
- const result=await client.auth.mfa.getAuthenticatorAssuranceLevel();
- const assurance=classifyAssurance(result?.data);
- if(result?.error||assurance==="unavailable")throw Error("Security status unavailable");
- const final=await client.auth.getUser();
- if(final?.error||!isConfirmedUser(final?.data?.user)||final.data.user.id!==expectedOwner)throw Error("Security status unavailable");
- return {emailVerified:true,mfaEnabled:result.data.nextLevel==="aal2",mfaVerified:result.data.currentLevel==="aal2",sessionVerified:true};
+export async function accountSecuritySnapshot(client,expectedOwner,{timeoutMs=12000,current=()=>true}={}){
+ const budget=createAccountReadDeadline({timeoutMs,current,errorMessage:"Security status unavailable"});
+ try{
+  const initial=await budget.run(()=>client.auth.getUser());
+  const user=initial?.data?.user;
+  if(initial?.error||!isConfirmedUser(user)||typeof user.id!=="string"||user.id!==expectedOwner)throw Error("Security status unavailable");
+  const result=await budget.run(()=>client.auth.mfa.getAuthenticatorAssuranceLevel());
+  const assurance=classifyAssurance(result?.data);
+  if(result?.error||assurance==="unavailable")throw Error("Security status unavailable");
+  const final=await budget.run(()=>client.auth.getUser());
+  if(final?.error||!isConfirmedUser(final?.data?.user)||final.data.user.id!==expectedOwner)throw Error("Security status unavailable");
+  return {emailVerified:true,mfaEnabled:result.data.nextLevel==="aal2",mfaVerified:result.data.currentLevel==="aal2",sessionVerified:true};
+ }finally{budget.close();}
 }
 
 /** Revalidate the same visible account before dispatching a sensitive browser action.
