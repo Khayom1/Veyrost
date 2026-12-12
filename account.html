@@ -110,7 +110,7 @@ vrcNode("refresh").addEventListener("click",()=>void refreshVrc());
 
 let captchaToken="",captchaWidget=null,captchaBusy=false;
 function resetCaptcha(){captchaToken="";try{if(captchaWidget!==null)window.turnstile?.reset(captchaWidget);}catch{setNotice("captchaRequired","error");}}
-function takeCaptcha(){if(!authReady){setNotice("networkError","error");return null;}if(captchaBusy||!captchaToken){setNotice("captchaRequired","error");return null;}captchaBusy=true;const token=captchaToken;captchaToken="";return token;}
+function takeCaptcha(){if(oauthBusy)return null;if(!authReady){setNotice("networkError","error");return null;}if(captchaBusy||!captchaToken){setNotice("captchaRequired","error");return null;}captchaBusy=true;const token=captchaToken;captchaToken="";return token;}
 function releaseCaptcha(){captchaBusy=false;resetCaptcha();}
 function loadCaptcha(){
  const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;
@@ -181,7 +181,7 @@ $("email-code-toggle").addEventListener("click",()=>{
  showEmailCode(open,open?($("email-code-purpose").value||"signup"):undefined,open?normalizeEmail($("email").value):undefined);
  if(open)$("email-code-address").focus();
 });
-function mode(next){if(captchaBusy)return;showEmailCode(false);registerMode=next;$("name-wrap").hidden=!next;$("full-name").required=next;$("tab-login").setAttribute("aria-pressed",String(!next));$("tab-register").setAttribute("aria-pressed",String(next));$("auth-submit").textContent=next?text("register"):text("login");$("password").autocomplete=next?"new-password":"current-password";$("password").minLength=next?12:8;$("password").placeholder=next?({en:"At least 12 characters",ru:"Не менее 12 символов",tj:"Ҳадди ақал 12 аломат"}[lang]):text("passwordPlaceholder");setMessage("");$("resend").hidden=true;}
+function mode(next){if(captchaBusy||oauthBusy)return;showEmailCode(false);registerMode=next;$("name-wrap").hidden=!next;$("full-name").required=next;$("tab-login").setAttribute("aria-pressed",String(!next));$("tab-register").setAttribute("aria-pressed",String(next));$("auth-submit").textContent=next?text("register"):text("login");$("password").autocomplete=next?"new-password":"current-password";$("password").minLength=next?12:8;$("password").placeholder=next?({en:"At least 12 characters",ru:"Не менее 12 символов",tj:"Ҳадди ақал 12 аломат"}[lang]):text("passwordPlaceholder");setMessage("");$("resend").hidden=true;}
 function safeNext(value){return safeNextPath(value,location.origin);}
 function requestedNext(){return readPendingNext()||accountHomePath(location.origin);}
 const legacyCallbackPath = "/account" + ".html";
@@ -230,7 +230,7 @@ async function refreshGoogleAvailability(){
  }catch{return null;}
 }
 async function startProviderSignIn(provider){
- if(!oauthProviders.includes(provider)||!authReady||oauthBusy||$(provider+"-signin").disabled)return;
+ if(!oauthProviders.includes(provider)||!authReady||oauthBusy||captchaBusy||$(provider+"-signin").disabled)return;
  oauthBusy=true;
  for(const name of oauthProviders)$(name+"-signin").disabled=true;
  const button=$(provider+"-signin");
