@@ -68,7 +68,7 @@
 <script type="module">
 let supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY;
 let authReady=false;
-import { accountHomePath, accountEntryPath, AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled, classifyAssurance, accountSecuritySnapshot } from "./assets/veyrost-account-flow.mjs?v=20261206-clean-routes4";
+import { accountHomePath, accountEntryPath, AUTH_PENDING_NEXT_KEY, buildEmailCodeVerification, authErrorKey, authRedirectErrorKey, getPendingDestination, isConfirmedUser, isValidEmail, normalizeEmail, safeNextPath, serializePendingDestination, validateAccountForm, isOAuthProviderEnabled, classifyAssurance, accountSecuritySnapshot, verifyAccountAction } from "./assets/veyrost-account-flow.mjs?v=20261206-clean-routes4";
 import {collectAccountExport} from "./assets/account-export.mjs";
 import {screenNewPassword} from "./assets/veyrost-password-screen.mjs";
 const $ = id => document.getElementById(id);
@@ -442,9 +442,36 @@ action("reset-form", async () => {
 }, "security-message");
 action("security-exit",async()=>{must(await supabase.auth.signOut({scope:"local"}));location.replace(accountEntryPath(location.origin));},"security-message");
 action("mfa-form",async()=>{if(!factorId)throw Error("No factor");must(await supabase.auth.mfa.challengeAndVerify({factorId,code:$("mfa-code").value}));$("mfa-code").value="";$("mfa-secret").textContent="";if(enrolling){enrolling=false;location.replace(accountEntryPath(location.origin));}else if(recoveryMode){securityView("reset","newPassword");}else await continueTo(requestedNext());},"security-message");
-action("enroll-mfa",async()=>{if(!(await checkMfa()))return;const factors=must(await supabase.auth.mfa.listFactors());if(factors.totp.some(f=>f.status==="verified")){$("account-status").textContent=text("done");return;}for(const f of factors.all.filter(f=>f.factor_type==="totp"&&f.status==="unverified"))must(await supabase.auth.mfa.unenroll({factorId:f.id}));const data=must(await supabase.auth.mfa.enroll({factorType:"totp",friendlyName:"VEYROST"}));factorId=data.id;enrolling=true;securityView("mfa","mfaSetup");$("mfa-secret").textContent=data.totp.secret;});
-action("profile-form",async()=>{if(!(await checkMfa()))return;const name=$("profile-name").value.trim();if(name.length<2||name.length>120)throw Error("Invalid name");must(await supabase.auth.updateUser({data:{full_name:name}}));void refreshVrc();$("account-status").textContent=text("done");});
-action("revoke-sessions",async()=>{if(!(await checkMfa()))return;must(await supabase.auth.signOut({scope:"others"}));$("account-status").textContent=text("done");});
+function accountActionContext(){
+ const epoch=accountEpoch,identity=visibleAccount;
+ const current=()=>epoch===accountEpoch&&identity!==null&&identity===visibleAccount&&!$("account-ready").hidden;
+ return {current,verify:()=>verifyAccountAction(supabase,{expectedOwner:identity,current,checkAssurance:checkMfa})};
+}
+action("enroll-mfa",async()=>{
+ const guard=accountActionContext();if(!await guard.verify())return;
+ const factors=must(await supabase.auth.mfa.listFactors());if(!guard.current())return;
+ if(factors.totp.some(f=>f.status==="verified")){$("account-status").textContent=text("done");return;}
+ for(const f of factors.all.filter(f=>f.factor_type==="totp"&&f.status==="unverified")){
+  if(!await guard.verify())return;
+  must(await supabase.auth.mfa.unenroll({factorId:f.id}));
+ }
+ if(!await guard.verify())return;
+ const data=must(await supabase.auth.mfa.enroll({factorType:"totp",friendlyName:"VEYROST"}));
+ if(!guard.current())return;
+ factorId=data.id;enrolling=true;securityView("mfa","mfaSetup");$("mfa-secret").textContent=data.totp.secret;
+});
+action("profile-form",async()=>{
+ const guard=accountActionContext(),name=$("profile-name").value.trim();
+ if(name.length<2||name.length>120)throw Error("Invalid name");
+ if(!await guard.verify())return;
+ must(await supabase.auth.updateUser({data:{full_name:name}}));
+ if(guard.current()){void refreshVrc();$("account-status").textContent=text("done");}
+});
+action("revoke-sessions",async()=>{
+ const guard=accountActionContext();if(!await guard.verify())return;
+ must(await supabase.auth.signOut({scope:"others"}));
+ if(guard.current())$("account-status").textContent=text("done");
+});
 action("export-account",async()=>{
  const epoch=accountEpoch,identity=visibleAccount;
  const current=()=>epoch===accountEpoch&&identity!==null&&identity===visibleAccount&&!$("account-ready").hidden;
