@@ -24,7 +24,7 @@ export default {async fetch(request,env){
  if(account&&request.method==="GET"){
    const html=await asset.text();
    if(!html.includes('data-sitekey="ACCOUNT_TEST_SITEKEY"'))return reply(503);
-   const page=html.replace('data-sitekey="ACCOUNT_TEST_SITEKEY"','data-sitekey="'+env.ACCOUNT_TEST_TURNSTILE_SITE_KEY+'"');
+   const page=html.replace('data-sitekey="ACCOUNT_TEST_SITEKEY"','data-sitekey="'+env.ACCOUNT_TEST_TURNSTILE_SITE_KEY+'"').replace('data-email-ops="false"','data-email-ops="'+String(env.ACCOUNT_TEST_EMAIL_OPS==="true")+'"');
    h.set("Content-Security-Policy","default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
    return reply(200,page);
  }

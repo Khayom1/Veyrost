@@ -1,5 +1,5 @@
 // Isolated server-only password-session pilot. Supabase owns authentication.
-// Supports password login with existing TOTP factors; no enrollment, OAuth, signup or refresh yet.
+// Isolated password login, existing TOTP, and opt-in email lifecycle. No OAuth or refresh yet.
 export const SESSION_COOKIE="__Host-veyrost-account";
 export const SESSION_TTL=600;
 const origin="https://accounts.veyrost.com";
@@ -27,6 +27,66 @@ async function authRequest(env,path,{method="GET",token,body}={}){
  return fetch(env.ACCOUNT_TEST_AUTH_ORIGIN+"/auth/v1"+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(8000)});
 }
 async function revoke(env,token){const r=await authRequest(env,"/logout?scope=local",{method:"POST",token});return r.ok||r.status===401||r.status===403;}
+const emailOps=new Set(["/api/session/signup","/api/session/confirm","/api/session/recover","/api/session/reset"]);
+function emailInput(input){return typeof input?.email==="string"&&input.email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)?input.email.toLowerCase():null;}
+function captchaInput(input){return typeof input?.captchaToken==="string"&&input.captchaToken.length>0&&input.captchaToken.length<=4096;}
+function newPassword(input){return typeof input?.password==="string"&&input.password.length>=12&&new TextEncoder().encode(input.password).length<=72;}
+function otpInput(input){return typeof input?.otp==="string"&&/^[0-9]{8}$/.test(input.otp);}
+function optionalMfa(input){return input.mfaCode===undefined||input.mfaCode===""||(typeof input.mfaCode==="string"&&/^[0-9]{6}$/.test(input.mfaCode));}
+async function emailLifecycle(request,env,path){
+ if(env.ACCOUNT_TEST_EMAIL_OPS!=="true")return json(404,{error:"not_found"});
+ let input;try{input=await bodyJson(request);}catch{return json(400,{error:"invalid_request"});}
+ const email=emailInput(input);
+ if(!email||!captchaInput(input))return json(400,{error:"invalid_request"});
+ const security={captcha_token:input.captchaToken};
+ if(path.endsWith("/signup")||path.endsWith("/recover")){
+  const signup=path.endsWith("/signup");
+  if(signup&&!newPassword(input))return json(400,{error:"password_policy"});
+  const payload=signup?{email,password:input.password,gotrue_meta_security:security}:{email,gotrue_meta_security:security};
+  const r=await authRequest(env,(signup?"/signup":"/recover")+"?redirect_to="+encodeURIComponent(origin+"/account"),{method:"POST",body:payload});
+  if(r.status===429)return json(429,{error:"rate_limited"});
+  if(r.status>=500)return json(503,{error:"unavailable"});
+  if(r.ok&&signup){
+   const result=await r.json();
+   // Email confirmation must be enabled. Never grant a session on a signup response.
+   if(result.access_token){await revoke(env,result.access_token);return json(503,{error:"unavailable"});}
+  }
+  // Do not disclose whether the email already exists or was eligible.
+  return json(202,{accepted:true});
+ }
+ const recovery=path.endsWith("/reset");
+ if(!otpInput(input)||!optionalMfa(input)||(recovery&&!newPassword(input)))return json(400,{error:"invalid_request"});
+ const r=await authRequest(env,"/verify",{method:"POST",body:{email,token:input.otp,type:recovery?"recovery":"signup",gotrue_meta_security:security}});
+ if(!r.ok)return json(r.status===429?429:r.status>=500?503:400,{error:r.status===429?"rate_limited":r.status>=500?"unavailable":"invalid_code"});
+ let token=(await r.json()).access_token;
+ if(typeof token!=="string"||!token)return json(503,{error:"unavailable"});
+ try{
+  const v=await authRequest(env,"/user",{token});
+  if(!v.ok)throw Error("verification failed");
+  let user=await v.json();
+  if(!identity(user)||user.email.toLowerCase()!==email||!Array.isArray(user.factors))throw Error("identity mismatch");
+  if(!recovery){
+   // Confirmation never logs in. The user must authenticate normally, including MFA.
+   return json(200,{confirmed:true});
+  }
+  if(needsMfa(user)){
+   const previousId=user.id;
+   const second=await verifyExistingTotp(env,token,user,input.mfaCode);
+   if(second.error)return json(second.status,{error:second.error==="mfa_code_required"||second.error==="mfa_invalid"?"recovery_mfa_retry":second.error});
+   token=second.issued.access_token;
+   const confirmed=await authRequest(env,"/user",{token});
+   if(!confirmed.ok)throw Error("MFA verification failed");
+   user=await confirmed.json();
+   if(!identity(user)||user.id!==previousId||user.email.toLowerCase()!==email||!hasAal2(token,user))throw Error("MFA assurance not verified");
+  }
+  const updated=await authRequest(env,"/user",{method:"PUT",token,body:{password:input.password}});
+  if(!updated.ok)return json(updated.status===429?429:updated.status>=500?503:400,{error:updated.status===429?"rate_limited":updated.status>=500?"unavailable":"password_policy"});
+  // A successful password update is not undone if the global revocation request fails.
+  let sessionsRevoked=false;
+  try{const out=await authRequest(env,"/logout?scope=global",{method:"POST",token});sessionsRevoked=out.ok;}catch{}
+  return json(200,{passwordChanged:true,sessionsRevoked});
+ }finally{try{await revoke(env,token);}catch{}}
+}
 function identity(user){if(!user||typeof user.id!=="string"||!user.id||!user.email_confirmed_at||typeof user.email!=="string")return null;return {id:user.id,email:user.email};}
 function needsMfa(user){return !Array.isArray(user?.factors)||user.factors.some(f=>f.status==="verified");}
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -92,13 +152,17 @@ export async function handleAccountSession(request,env){
  const url=new URL(request.url);
  if(url.origin!==origin||!isPilotConfigured(env))return json(404,{error:"not_found"});
  const path=url.pathname;
- if(!["/api/session/login","/api/session","/api/session/logout"].includes(path))return json(404,{error:"not_found"});
+ if(!["/api/session/login","/api/session","/api/session/logout"].includes(path)&&!emailOps.has(path))return json(404,{error:"not_found"});
  const expected=path==="/api/session"?"GET":"POST";
  if(request.method!==expected)return json(405,{error:"method_not_allowed"});
  if(expected==="POST"&&request.headers.get("Origin")!==origin)return json(403,{error:"origin_required"});
  if(url.search)return json(400,{error:"unexpected_query"});
  const handle=readCookie(request);
  try{
+  if(emailOps.has(path)){
+   if(await load(env,handle))return json(409,{error:"already_signed_in"});
+   return await emailLifecycle(request,env,path);
+  }
   if(path==="/api/session/login"){
    // Explicit logout first: don't silently replace or orphan an existing session.
    if(await load(env,handle))return json(409,{error:"already_signed_in"});

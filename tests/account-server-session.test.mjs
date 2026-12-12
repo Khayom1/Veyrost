@@ -41,3 +41,26 @@ test("existing TOTP factors require an Auth-issued and server-verified aal2 sess
  forceAal1=true;const lower=await handleAccountSession(request("/api/session/login","POST","",{...login,mfaCode:"123456"}),env);assert.equal(lower.status,503);assert.equal(lower.headers.has("set-cookie"),false);
  forceAal1=false;const success=await handleAccountSession(request("/api/session/login","POST","",{...login,mfaCode:"123456"}),env);assert.equal(success.status,200);const handle=success.headers.get("set-cookie").split(";")[0];assert.doesNotMatch(await success.text(),/fixture\./);assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,200);assert.equal(revoked,3);
 });
+
+test("email lifecycle is separately gated, neutral, and never issues an account cookie",async t=>{
+ const {env}=fixture();const emailEnv={...env,ACCOUNT_TEST_EMAIL_OPS:"true"};let calls=[],duplicate=false,verifiedType=null,mfa=false;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  const u=new URL(url),data=init.body?JSON.parse(init.body):null;calls.push({path:u.pathname,method:init.method});
+  if(u.pathname==="/auth/v1/signup"){assert.equal(data.gotrue_meta_security.captcha_token,"fixture-captcha");assert.equal(u.searchParams.get("redirect_to"),origin+"/account");return Response.json(duplicate?{code:"user_already_exists"}:{id:"fixture"},{status:duplicate?422:200});}
+  if(u.pathname==="/auth/v1/recover")return Response.json({});
+  if(u.pathname==="/auth/v1/verify"){verifiedType=data.type;return data.token==="12345678"?Response.json({access_token:"fixture-private-otp"}):Response.json({},{status:400});}
+  if(u.pathname==="/auth/v1/user"&&init.method==="PUT"){assert.equal(verifiedType,"recovery");assert.equal(data.password,login.password);return Response.json({id:"fixture"});}
+  if(u.pathname==="/auth/v1/user")return Response.json({id:"fixture",email:login.email,email_confirmed_at:"2026-12-12",factors:mfa?[{id:"11111111-1111-1111-1111-111111111111",status:"verified",factor_type:"totp"}]:[]});
+  if(u.pathname==="/auth/v1/logout")return new Response(null,{status:204});
+  throw Error("unexpected route");
+ });
+ const send=(path,body=login,e=emailEnv)=>handleAccountSession(request("/api/session/"+path,"POST","",body),e);
+ assert.equal((await send("signup",login,env)).status,404);assert.equal(calls.length,0);
+ assert.equal((await send("signup",{...login,password:"short"})).status,400);assert.equal(calls.length,0);
+ const first=await send("signup");duplicate=true;const second=await send("signup");assert.equal(first.status,202);assert.equal(second.status,202);assert.deepEqual(await first.json(),await second.json());assert.equal(first.headers.has("set-cookie"),false);
+ assert.equal((await send("recover")).status,202);
+ const bad=await send("confirm",{...login,otp:"00000000"});assert.equal(bad.status,400);
+ const ok=await send("confirm",{...login,otp:"12345678"});assert.equal(ok.status,200);assert.deepEqual(await ok.json(),{confirmed:true});assert.equal(ok.headers.has("set-cookie"),false);assert.equal(verifiedType,"signup");
+ mfa=true;const blocked=await send("reset",{...login,otp:"12345678"});assert.equal(blocked.status,403);assert.equal((await blocked.json()).error,"recovery_mfa_retry");assert.equal(calls.filter(x=>x.method==="PUT").length,0);
+ mfa=false;const changed=await send("reset",{...login,otp:"12345678"});assert.equal(changed.status,200);assert.deepEqual(await changed.json(),{passwordChanged:true,sessionsRevoked:true});assert.equal(changed.headers.has("set-cookie"),false);assert.equal(calls.filter(x=>x.method==="PUT").length,1);
+});

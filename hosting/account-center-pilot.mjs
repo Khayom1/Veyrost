@@ -7,7 +7,25 @@ const copy={
 Object.assign(copy.en,{mfa:"Authenticator code",mfa_code_required:"Enter your password again and the current six-digit authenticator code.",mfa_invalid:"The code was not accepted. Enter your password and a new code."});
 Object.assign(copy.ru,{mfa:"Код аутентификатора",mfa_code_required:"Повторно введите пароль и текущий шестизначный код приложения.",mfa_invalid:"Код не принят. Введите пароль и новый код."});
 Object.assign(copy.tg,{mfa:"Рамзи барномаи тасдиқкунанда",mfa_code_required:"Парол ва рамзи ҷории шашрақамаи барномаи тасдиқкунандаро ворид кунед.",mfa_invalid:"Рамз қабул нашуд. Парол ва рамзи навро ворид кунед."});
-let lang="en",message="",captcha="",widget=null,busy=false;
+Object.assign(copy.en,{signup:"Create account",recover:"Request password reset",confirm:"Confirm email",reset:"Enter recovery code",emailOtp:"Eight-digit email code",accepted:"If the address is eligible, an email code will arrive.",confirmed:"Email confirmed. Sign in normally.",passwordChanged:"Password changed. Sign in again.",passwordChangedPartial:"Password changed. Other sessions could not be confirmed revoked.",invalid_code:"The code is invalid or expired.",password_policy:"Use a new password of at least 12 characters and at most 72 UTF-8 bytes.",recovery_mfa_retry:"Request a new recovery code and enter your authenticator code as well."});
+Object.assign(copy.ru,{signup:"Создать аккаунт",recover:"Запросить сброс пароля",confirm:"Подтвердить почту",reset:"Ввести код восстановления",emailOtp:"Восьмизначный код из письма",accepted:"Если адрес подходит, придёт код.",confirmed:"Почта подтверждена. Войдите в аккаунт.",passwordChanged:"Пароль изменён. Войдите снова.",passwordChangedPartial:"Пароль изменён. Завершение других сессий не подтверждено.",invalid_code:"Код неверен или истёк.",password_policy:"Новый пароль: не менее 12 символов и не более 72 байт UTF-8.",recovery_mfa_retry:"Запросите новый код восстановления и укажите код аутентификатора."});
+Object.assign(copy.tg,{signup:"Сохтани ҳисоб",recover:"Дархости барқароркунии парол",confirm:"Тасдиқи почта",reset:"Ворид кардани рамзи барқароркунӣ",emailOtp:"Рамзи ҳаштрақамаи почта",accepted:"Агар суроға мувофиқ бошад, рамз ба почта меояд.",confirmed:"Почта тасдиқ шуд. Ба ҳисоб ворид шавед.",passwordChanged:"Парол иваз шуд. Аз нав ворид шавед.",passwordChangedPartial:"Парол иваз шуд. Қатъи сессияҳои дигар тасдиқ нашуд.",invalid_code:"Рамз нодуруст ё муҳлаташ гузаштааст.",password_policy:"Пароли нав: ҳадди ақал 12 аломат ва ҳадди аксар 72 байти UTF-8.",recovery_mfa_retry:"Рамзи нави барқароркунӣ дархост кунед ва рамзи тасдиқкунандаро низ ворид намоед."});
+let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
+const emailEnabled=document.body.dataset.emailOps==="true";
+function setMode(next){
+ if(!["login","signup","recover","confirm","reset"].includes(next)||(!emailEnabled&&next!=="login"))return;
+ mode=next;const form=$("login"),password=form.elements.password,otp=form.elements.otp,mfa=form.elements.mfaCode;
+ password.value="";otp.value="";mfa.value="";
+ password.required=["login","signup","reset"].includes(next);$("password-field").hidden=!password.required;
+ password.autocomplete=next==="login"?"current-password":"new-password";
+ password.minLength=next==="login"?0:12;
+ otp.required=["confirm","reset"].includes(next);$("email-otp-field").hidden=!otp.required;
+ $("mfa-field").hidden=next!=="reset";mfa.required=false;
+ $("submit").dataset.i=next==="login"?"signIn":next;$("submit").textContent=copy[lang][$("submit").dataset.i];
+ status();reset();
+}
+for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy)setMode(button.dataset.mode);});
+
 function status(key=""){message=key;$("status").textContent=copy[lang][key]||copy[lang].unavailable;if(!key)$("status").textContent="";}
 function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];status(message);}
 $("language").addEventListener("change",language);
@@ -15,10 +33,26 @@ function ready(){ $("submit").disabled=busy||!captcha; }
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
 function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;status();}
-function showLogin(){ $("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;captchaInit();reset();}
+function showUser(data){$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;status();}
+function showLogin(){ $("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
 async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
 $("retry").addEventListener("click",load);
-$("login").addEventListener("submit",async e=>{e.preventDefault();if(busy||!captcha)return;busy=true;ready();const form=e.currentTarget;const email=form.elements.email.value;const password=form.elements.password.value;const mfaCode=form.elements.mfaCode.value;form.elements.password.value="";form.elements.mfaCode.value="";try{const r=await call("/api/session/login",{email,password,captchaToken:captcha,mfaCode});if(r.status===200&&r.data.authenticated)showUser(r.data);else{if(["mfa_code_required","mfa_invalid"].includes(r.data.error)){$("mfa-field").hidden=false;form.elements.mfaCode.required=true;}status(r.data.error);}}catch{status("unavailable");}finally{busy=false;reset();}});
+$("login").addEventListener("submit",async e=>{
+ e.preventDefault();if(busy||!captcha)return;busy=true;ready();
+ const form=e.currentTarget,selected=mode,email=form.elements.email.value,password=form.elements.password.value,mfaCode=form.elements.mfaCode.value,otp=form.elements.otp.value;
+ form.elements.password.value="";form.elements.mfaCode.value="";form.elements.otp.value="";
+ try{
+  const r=await call("/api/session/"+selected,{email,password,captchaToken:captcha,mfaCode,otp});
+  if(selected==="login"&&r.status===200&&r.data.authenticated)showUser(r.data);
+  else if(r.status===202&&r.data.accepted){setMode(selected==="signup"?"confirm":"reset");status("accepted");}
+  else if(r.status===200&&r.data.confirmed){setMode("login");status("confirmed");}
+  else if(r.status===200&&r.data.passwordChanged){setMode("login");status(r.data.sessionsRevoked?"passwordChanged":"passwordChangedPartial");}
+  else{
+   if(["mfa_code_required","mfa_invalid"].includes(r.data.error)){$("mfa-field").hidden=false;form.elements.mfaCode.required=true;}
+   if(r.data.error==="recovery_mfa_retry")setMode("recover");
+   status(r.data.error);
+  }
+ }catch{status("unavailable");}finally{busy=false;reset();}
+});
 $("logout").addEventListener("click",async()=>{if(busy)return;busy=true;$("logout").disabled=true;try{const r=await call("/api/session/logout",{});if(r.status===200){showLogin();status();}else status("unavailable");}catch{status("unavailable");}finally{busy=false;$("logout").disabled=false;ready();}});
 language();void load();
