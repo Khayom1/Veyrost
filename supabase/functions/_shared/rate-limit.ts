@@ -64,3 +64,31 @@ export function createWindowLimiter(options: LimiterOptions = {}) {
     size: () => buckets.size,
   });
 }
+
+type ConcurrentDecision = {decision:"allowed";release:()=>void}|{decision:"limited"|"capacity"};
+/** Bounded, per-isolate admission. A lease covers the whole logical request,
+ * including streamed output. Release is idempotent; no identity is retained
+ * after its last lease. This is not a distributed provider quota.
+ */
+export function createConcurrencyLimiter({perKey=4,total=32}={}){
+ if(!Number.isSafeInteger(perKey)||!Number.isSafeInteger(total)||perKey<1||total<perKey||total>128)throw Error("Invalid concurrency limits");
+ const active=new Map<string,number>();
+ let count=0;
+ function acquire(key:string):ConcurrentDecision{
+  if(typeof key!=="string"||!key.trim()||key.length>512)return {decision:"capacity"};
+  key=key.trim();
+  const previous=active.get(key)??0;
+  if(previous>=perKey)return {decision:"limited"};
+  if(count>=total)return {decision:"capacity"};
+  active.set(key,previous+1);count++;
+  let released=false;
+  return {decision:"allowed",release(){
+   if(released)return;
+   released=true;
+   const remaining=(active.get(key)??1)-1;
+   if(remaining===0)active.delete(key);else active.set(key,remaining);
+   count--;
+  }};
+ }
+ return Object.freeze({acquire,size:()=>count,identities:()=>active.size});
+}
