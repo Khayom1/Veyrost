@@ -286,3 +286,24 @@ Deno.test("cancelled sign-up stops screening and does not dispatch account creat
  const pending=handler(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},signal:controller.signal,body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"fixture-password"})}));
  await ready;controller.abort();assertEquals((await pending).status,503);assertEquals(signup,0);
 });
+
+Deno.test("auth refuses malformed or partial successful provider sessions",async()=>{
+ const cases=[
+  {action:"sign_up",value:{},error:"auth_upstream_invalid_response"},
+  {action:"sign_up",value:{refresh_token:"fixture.refresh",user:{id:"fixture"}},error:"auth_session_missing"},
+  {action:"sign_up",value:{user:{id:42}},error:"auth_upstream_invalid_response"},
+  {action:"sign_in",value:{access_token:"invalid token",refresh_token:"fixture.refresh"},error:"auth_session_missing"},
+  {action:"refresh",value:{access_token:"fixture.access",refresh_token:42},error:"auth_session_missing"},
+ ];
+ for(const {action,value,error} of cases){
+  const handler=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async url=>String(url).startsWith("https://api.pwnedpasswords.com/range/")?new Response("0".repeat(35)+":0"):Response.json(value)});
+  const result=await handler(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify({action,email:"a@b.co",password:"fixture-password",refresh_token:"fixture.refresh"})}));
+  assertEquals(result.status,502);assertEquals(await result.json(),{error});
+ }
+});
+Deno.test("auth accepts a direct signup user without inventing a session",async()=>{
+ const handler=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async url=>String(url).startsWith("https://api.pwnedpasswords.com/range/")?new Response("0".repeat(35)+":0"):Response.json({id:"fixture",email:"a@b.co",private_fixture:"not returned"})});
+ const result=await handler(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify({action:"sign_up",email:"a@b.co",password:"fixture-password"})}));
+ assertEquals(result.status,200);
+ const body=await result.json();assertEquals(body.user.id,"fixture");assertEquals(body.access_token,null);assertEquals(body.refresh_token,null);assertEquals(body.needs_email_confirmation,true);assertEquals(JSON.stringify(body).includes("not returned"),false);
+});
