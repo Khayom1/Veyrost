@@ -2,6 +2,7 @@
 // This checks actual upstream settings and the unconfirmed-account boundary.
 import {productClient,productRevocationService} from "../hosting/account-product-client.mjs";
 import assert from "node:assert/strict";
+import {verifyPortalCatalog} from "./account-sso-catalog-portal.mjs";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 import {readFile} from "node:fs/promises";
@@ -107,6 +108,17 @@ assert.equal((await request("/signup","POST",expired)).status,200);
 const expiredCode=await readOtp(expired.email,"VEYROST_FIXTURE_CONFIRMATION_CODE");
 const database=new URL(config.DB_URL);
 assert.ok(["localhost","127.0.0.1"].includes(database.hostname)&&database.port==="54322"&&database.protocol==="postgresql:","Refusing non-local database");
+assert.ok(!database.search && !database.hash, "Unexpected local connection overrides");
+const fixtureQuery=input=>{
+ const result=execFileSync("psql",["-X","-qAtw","-v","ON_ERROR_STOP=1"],{
+  input,encoding:"utf8",timeout:15000,stdio:["pipe","pipe","ignore"],
+  env:{PATH:process.env.PATH,PGHOST:database.hostname,PGPORT:database.port,
+   PGDATABASE:database.pathname.slice(1),PGUSER:decodeURIComponent(database.username),
+   PGPASSWORD:decodeURIComponent(database.password)}
+ });
+ return result.trim();
+};
+verifyPortalCatalog(fixtureQuery);
 const sql="UPDATE auth.users SET confirmation_sent_at = now() - interval '2 days' WHERE email = :'fixture' AND email_confirmed_at IS NULL RETURNING 1;";
 const aged=execFileSync("psql",[database.href,"-X","-qAt","-v","ON_ERROR_STOP=1","-v","fixture="+expired.email],{
  input:sql,encoding:"utf8",stdio:["pipe","pipe","ignore"]
@@ -345,12 +357,42 @@ try{
   assert.ok(access_token);
   const api=(path,token,method="GET")=>actualFetch(new URL("/rest/v1/"+path,base),{method,redirect:"error",headers:{apikey:key,authorization:"Bearer "+token}});
   assert.equal((await api("orders?select=id",signed.result.access_token)).status,200,"Direct portal API available");
-  for(const [path,method] of [["orders?select=id","GET"],["rpc/moderator_order_queue","POST"]]){
+  for(const [path,method] of [["orders?select=id","GET"],["studio_projects?select=slot","GET"],["rpc/moderator_order_queue","POST"]]){
    const denied=await api(path,access_token,method);
    assert.equal(denied.status,403,"Delegated client must be denied before dispatch");
    assert.equal((await denied.json()).message,"direct_session_required");
   }
   console.log("PASS signed OAuth token denied at REST and RPC boundaries");
+  // Both tokens represent the same subject. A different owner would mask a missing client guard.
+  const bucket="sso-"+randomUUID();
+  const storage=(path,token,method="GET",body,type="application/json")=>actualFetch(new URL("/storage/v1/"+path,base),{
+   method,body,redirect:"error",signal:AbortSignal.timeout(10000),
+   headers:{apikey:token===admin?admin:key,authorization:"Bearer "+token,"content-type":type}
+  });
+  const direct=directSession.result.access_token;
+  assert.equal(directSession.result.user.id,member.subject);
+  assert.ok((await storage("bucket",admin,"POST",JSON.stringify({id:bucket,name:bucket,public:false}))).ok);
+  // Add permissive owner policies only to the disposable bucket. Restrictive RLS still applies.
+  fixtureQuery(`
+   create policy fixture_sso_read on storage.objects for select to authenticated
+    using (bucket_id='${bucket}' and owner_id=(select auth.uid())::text);
+   create policy fixture_sso_write on storage.objects for insert to authenticated
+    with check (bucket_id='${bucket}' and owner_id=(select auth.uid())::text);
+  `);
+  const upload=(name,token)=>storage("object/"+bucket+"/"+name,token,"POST","fixture","text/plain");
+  const download=token=>storage("object/authenticated/"+bucket+"/private.txt",token);
+  assert.ok((await upload("private.txt",direct)).ok,"Direct owner can upload");
+  assert.equal(await (await download(direct)).text(),"fixture");
+  const blockedRead=await download(access_token);
+  assert.ok([400,403,404].includes(blockedRead.status),"Product token cannot read private bytes");
+  const blockedWrite=await upload("blocked.txt",access_token);
+  assert.ok([400,403].includes(blockedWrite.status),"Product token cannot create objects");
+  assert.equal(fixtureQuery(`select count(*) from storage.objects where bucket_id='${bucket}';`),"1");
+  assert.equal(await (await download(direct)).text(),"fixture");
+  assert.ok((await storage("object/"+bucket,admin,"DELETE",JSON.stringify({prefixes:["private.txt"]}))).ok);
+  assert.ok((await storage("bucket/"+bucket,admin,"DELETE")).ok);
+  fixtureQuery("drop policy fixture_sso_write on storage.objects; drop policy fixture_sso_read on storage.objects;");
+  console.log("PASS signed OAuth token denied private Storage read and write for the same owner");
   const [head,payload,sig]=id_token.split(".");
   const header=JSON.parse(Buffer.from(head,"base64url"));
   assert.equal(header.alg,"ES256");
