@@ -39,7 +39,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Isolated Edge tests (mock transport)
-        run: deno test --no-prompt supabase/functions/_shared/breached-password_test.ts supabase/functions/veyrost-auth/breach_test.ts supabase/functions/veyrost-auth/index_test.ts supabase/functions/veyrost-proxy/index_test.ts
+        run: deno test --no-prompt supabase/functions
       - name: Disposable PostgreSQL fixture
         run: |
           set -euo pipefail

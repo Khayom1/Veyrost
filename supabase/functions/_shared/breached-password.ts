@@ -1,7 +1,8 @@
 // Supplemental screening for password creation, not an Auth API enforcement hook.
-export async function screenNewPassword(password: string, fetchImpl: typeof fetch = fetch): Promise<"clear" | "compromised" | "unavailable"> {
+export async function screenNewPassword(password: string, fetchImpl: typeof fetch = fetch, signal?: AbortSignal): Promise<"clear" | "compromised" | "unavailable"> {
   if (typeof password !== "string" || !password || new TextEncoder().encode(password).length > 72) return "unavailable";
   const controller = new AbortController();
+  const cancel = () => controller.abort();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const lookup = async (): Promise<"clear" | "compromised" | "unavailable"> => {
     try {
@@ -38,8 +39,11 @@ export async function screenNewPassword(password: string, fetchImpl: typeof fetc
     } catch { return "unavailable"; }
   };
   try {
+    if (signal?.aborted) return "unavailable";
     return await Promise.race([lookup(), new Promise<"unavailable">(resolve => {
+      signal?.addEventListener("abort", cancel, {once:true});
+      controller.signal.addEventListener("abort", () => resolve("unavailable"), {once:true});
       timer = setTimeout(() => { controller.abort(); resolve("unavailable"); }, 3000);
     })]);
-  } finally { clearTimeout(timer); controller.abort(); }
+  } finally { signal?.removeEventListener("abort", cancel); clearTimeout(timer); controller.abort(); }
 }
