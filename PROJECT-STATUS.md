@@ -79,3 +79,7 @@ Implemented source criteria: 121 / 127
 The simulation still needs physical Android, tablet and desktop acceptance.
 
 The 3D Service Simulation includes HRTF spatial audio and the localized English, Russian and Tajik (tg) dialogue timeline. The Spatial Lab same-scene integration mounts the existing service scene directly into the Spatial Lab's current Three.js scene graph and WebGL renderer. The optional versioned same-origin message bridge remains available for other hosts. The bridge is not rendered through an iframe.
+
+## Studio isolated integration — 13 December 2026
+
+[Draft #176](https://github.com/Khayom1/Veyrost/pull/176) combines selected Studio sources with the verified Account squash ancestry fix. [Acceptance and release gates](studio/ACCEPTANCE.md) track PostgreSQL repositories, read-only Git transport, static Pages, resource reservations and isolated recovery. Studio browser sessions are synthetic in acceptance. No managed service, customer data migration, public site or corporate subdomain was activated. Require current-head CI, independent review, live product identity and verified zero-cost isolation before release.
