@@ -1,0 +1,26 @@
+/* Owner connection and review views. Isolated, no remote assets. */
+.mcp-owner{--surface:#ffffff;--panel:#f4f6f9;--ink:#172033;--muted:#475569;--line:#64748b;--action:#1248a0;--action-ink:#ffffff;--focus:#854d0e;box-sizing:border-box;max-inline-size:56rem;margin-inline:auto;padding:clamp(1rem,4vw,2.5rem);background:var(--surface);color:var(--ink);font-family:system-ui,sans-serif;font-size:1rem;line-height:1.6;overflow-wrap:anywhere;color-scheme:light}
+.mcp-owner *, .mcp-owner *::before,.mcp-owner *::after{box-sizing:border-box;min-inline-size:0}
+.mcp-owner h1{font-size:clamp(1.5rem,4vw,2.125rem);line-height:1.25;margin:0 0 1rem;letter-spacing:-.02em}
+.mcp-owner h2{font-size:1.2rem;line-height:1.4;margin:0 0 .75rem}
+.mcp-owner h3{font-size:1rem;margin:1rem 0 .5rem}
+.mcp-owner p{margin:.65rem 0}
+.mcp-owner ul{margin:1rem 0;padding-inline-start:1.5rem}
+.mcp-owner li+li{margin-top:.4rem}
+.mcp-owner section{border:1px solid var(--line);border-radius:.75rem;background:var(--panel);padding:clamp(.75rem,3vw,1.25rem);margin-block:1rem}
+.mcp-owner label{display:block;font-weight:600;margin-block:1rem}
+.mcp-owner select,.mcp-owner button{font:inherit;min-block-size:44px;max-inline-size:100%;border:1px solid var(--line);border-radius:.5rem;padding:.55rem .9rem;background:var(--surface);color:var(--ink)}
+.mcp-owner select{display:block;width:100%;margin-top:.4rem}
+.mcp-owner button{font-weight:650;cursor:pointer;text-align:center;white-space:normal}
+.mcp-owner button[data-primary]{background:var(--action);color:var(--action-ink);border-color:var(--action)}
+.mcp-owner button:disabled{cursor:not-allowed;background:var(--panel);border-color:var(--line);color:var(--muted)}
+.mcp-owner :focus-visible{outline:3px solid var(--focus);outline-offset:3px;scroll-margin-block:1rem}
+.mcp-owner .mcp-check{display:flex;align-items:center;gap:.75rem;min-block-size:44px}
+.mcp-owner .mcp-check input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--action)}
+.mcp-owner .mcp-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-block:1.25rem}
+.mcp-owner .mcp-status{min-block-size:1.6em;color:var(--muted);font-weight:600}
+.mcp-owner pre{max-inline-size:100%;margin:.5rem 0;padding:.8rem;background:var(--surface);border:1px solid var(--line);border-radius:.4rem;color:var(--ink);font: .9rem/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+.mcp-owner .mcp-diff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+@media(max-width:40rem){.mcp-owner .mcp-diff{grid-template-columns:minmax(0,1fr)}.mcp-owner .mcp-actions>button{flex:1 1 100%}}
+@media(prefers-color-scheme:dark){.mcp-owner{--surface:#101827;--panel:#1b2638;--ink:#f1f5f9;--muted:#cbd5e1;--line:#94a3b8;--action:#a7c7ff;--action-ink:#10213e;--focus:#facc15;color-scheme:dark}}
+@media(forced-colors:active){.mcp-owner :focus-visible{outline-color:Highlight}.mcp-owner button[data-primary]{border:2px solid ButtonText}}

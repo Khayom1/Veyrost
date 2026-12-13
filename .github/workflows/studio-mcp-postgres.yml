@@ -1,0 +1,47 @@
+name: Studio MCP isolated PostgreSQL checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studio/mcp-storage-candidate.sql'
+      - 'studio/mcp-postgres-store.mjs'
+      - 'studio/mcp-oauth-storage-candidate.sql'
+      - 'studio/mcp-oauth-postgres-store.mjs'
+      - 'studio/mcp-rate-limit-candidate.sql'
+      - 'studio/mcp-rate-limit.mjs'
+      - 'tests/fixtures/studio-mcp-oauth-rate-smoke.sql'
+      - 'tests/fixtures/studio-mcp-postgres-fixture.sql'
+      - 'tests/fixtures/studio-mcp-postgres-smoke.sql'
+      - '.github/workflows/studio-mcp-postgres.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Test candidate schema using a disposable local cluster
+        shell: bash
+        run: |
+          set -euo pipefail
+          bindir="$(pg_config --bindir)"
+          root="$(mktemp -d)"
+          mkdir "$root/socket"
+          cleanup() {
+            "$bindir/pg_ctl" -D "$root/data" -m immediate stop >/dev/null 2>&1 || true
+            rm -rf -- "$root"
+          }
+          trap cleanup EXIT
+          "$bindir/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale
+          "$bindir/pg_ctl" -D "$root/data" -l "$root/log" -o "-h '' -k $root/socket -p 55432" -w start
+          "$bindir/psql" -X -v ON_ERROR_STOP=1 -h "$root/socket" -p 55432 -d postgres \
+            -f tests/fixtures/studio-mcp-postgres-fixture.sql \
+            -f studio/mcp-storage-candidate.sql \
+            -f tests/fixtures/studio-mcp-postgres-smoke.sql \
+            -f studio/mcp-oauth-storage-candidate.sql \
+            -f studio/mcp-rate-limit-candidate.sql \
+            -f tests/fixtures/studio-mcp-oauth-rate-smoke.sql

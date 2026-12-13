@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createReviewService} from '../studio/mcp-review-service.mjs';
+import {createReferenceReviewStore} from '../studio/mcp-review-reference-store.mjs';
+import {MCP_RESOURCE} from '../studio/mcp-connector.mjs';
+const now=1800000000000,issuer='https://auth.example.test',ownerId='11111111-1111-4111-8111-111111111111',projectId='22222222-2222-4222-8222-222222222222',sessionId='33333333-3333-4333-8333-333333333333',grantId='44444444-4444-4444-8444-444444444444',id='55555555-5555-4555-8555-555555555555',other='66666666-6666-4666-8666-666666666666';
+const identity={ownerId,projectId,sessionId,grantId,clientId:'test-client',scopes:['studio:project:propose'],expiresAt:now+600000};
+const grant={issuer,audience:MCP_RESOURCE,ownerId,projectId,aal:'aal2',anonymous:false,revoked:false,expiresAt:now+600000,scopes:identity.scopes};
+const project={ownerId,projectId,revision:4,name:'Test',files:[{path:'a.js',source:'const a=1;'}]};
+const reviewer={ownerId,sessionId,aal:'aal2',anonymous:false,revoked:false,authenticatedAt:now,expiresAt:now+600000};
+const args={expected_revision:4,changes:[{path:'a.js',operation:'replace',source:'const a=2;'},{path:'b.js',operation:'create',source:'const b=1;'}]};
+function setup(){const store=createReferenceReviewStore({projects:[project],consents:[{...identity,revoked:false}],sessions:[reviewer]});const service=createReviewService({store,issuer,clock:()=>now,makeId:()=>id,verifyOwnerSession:async token=>token==='owner'?reviewer:token==='foreign'?{...reviewer,ownerId:other}:null});return {store,service}}
+const submit=s=>s.submit({identity,grant,args});
+const input={proposalId:id,projectId};
+test('submit, exact owner review, atomic approve, and replay protection',async()=>{
+ const {store,service}=setup(),r=await submit(service);
+ assert.equal(r.ok,true);assert.equal(r.saved,false);assert.equal(store.snapshot().projects[0].revision,4);
+ assert.equal((await service.status({identity,proposalId:id})).state,'pending');
+ assert.equal((await service.review('foreign',input)).ok,false);
+ const review=await service.review('owner',input);assert.equal(review.changes[0].before,'const a=1;');assert.equal(review.changes[0].after,'const a=2;');assert.equal(review.stale,false);
+ const decision={...input,decision:'approve',reviewedDigest:r.digest};
+ assert.equal((await service.decide('owner',{...decision,reviewedDigest:'a'.repeat(64)})).code,'REVIEW_MISMATCH');
+ const outcomes=await Promise.all([service.decide('owner',decision),service.decide('owner',decision)]);
+ assert.equal(outcomes.filter(x=>x.ok).length,1);
+ const final=store.snapshot();assert.equal(final.projects[0].revision,5);assert.equal(final.projects[0].files.length,2);assert.equal(final.proposals[0].proposal.state,'approved');assert.equal(final.audit.length,2);
+ assert.ok(final.audit.every(x=>!Object.hasOwn(x,'source')&&!Object.hasOwn(x,'token')));
+});
+test('revocation, stale revision, atomic rollback and reject path',async()=>{
+ const {store,service}=setup(),r=await submit(service),decision={...input,decision:'approve',reviewedDigest:r.digest};
+ await store.testRevoke(grantId);
+ assert.equal((await service.decide('owner',decision)).code,'ACCESS_DENIED');
+ assert.equal((await service.status({identity,proposalId:id})).code,'ACCESS_DENIED');
+ assert.equal(store.snapshot().projects[0].revision,4);
+ assert.equal((await service.decide('owner',{...decision,decision:'reject'})).state,'rejected');
+ const x=setup(),y=await submit(x.service);
+ await x.store.testFailNextAudit();
+ assert.equal((await x.service.decide('owner',{...decision,reviewedDigest:y.digest})).code,'SERVICE_UNAVAILABLE');
+ assert.equal(x.store.snapshot().projects[0].revision,4);assert.equal(x.store.snapshot().proposals[0].proposal.state,'pending');
+ await x.store.testBumpRevision(projectId);
+ assert.equal((await x.service.decide('owner',{...decision,reviewedDigest:y.digest})).code,'REVISION_CONFLICT');
+});
