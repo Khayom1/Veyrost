@@ -58,7 +58,7 @@ Contributions do not guarantee acceptance or delivery. Do not publish private in
 
 ## The vision
 
-**VEYROST is a digital technology and software development brand founded by Khayom Abdurahmonov in Tajikistan.**
+**VEYROST is a digital technology and software development company founded by Khayom Abdurahmonov in Tajikistan.**
 
 It is being developed as an ecosystem, not a single application. The goal is to turn research, experimentation and engineering into useful software and systems—with clear documentation, honest product status and an emphasis on practical value.
 
