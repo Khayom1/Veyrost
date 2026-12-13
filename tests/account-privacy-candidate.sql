@@ -64,6 +64,23 @@ BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 DO $test$
 DECLARE a uuid:='00000000-0000-4000-8000-000000000001'; page jsonb;
 BEGIN
+ -- Check every declared category against the original explicit projection on a single snapshot.
+ DECLARE
+  legacy jsonb := veyrost_privacy.collect_subject(a);
+  category text;
+  expected jsonb;
+  actual jsonb;
+ BEGIN
+  FOREACH category IN ARRAY ARRAY['profile','identities','sessions','mfa','consents','orders','replies','order_status_history','questionnaires','releases','listings','studio','credit_wallets','credit_events','storage_metadata'] LOOP
+   expected:=CASE category WHEN 'profile' THEN jsonb_build_array(legacy->'profile')
+    WHEN 'credit_wallets' THEN legacy#>'{credits,wallets}'
+    WHEN 'credit_events' THEN legacy#>'{credits,events}'
+    ELSE legacy->category END;
+   actual:=veyrost_privacy.collect_page(a,category,100,0)->'items';
+   IF expected IS NULL OR actual IS NULL OR jsonb_array_length(expected)<>jsonb_array_length(actual) OR NOT (expected @> actual AND actual @> expected) THEN RAISE EXCEPTION 'category projection mismatch: %',category; END IF;
+   IF actual::text LIKE '%BOB_PRIVATE_MARKER%' OR actual::text LIKE '%DO_NOT_EXPORT_SECRET%' THEN RAISE EXCEPTION 'category leaks data: %',category; END IF;
+  END LOOP;
+ END;
  page:=veyrost_privacy.collect_page(a,'orders',1,0);
  IF jsonb_array_length(page->'items')<>1 OR page::text LIKE '%BOB_PRIVATE_MARKER%' OR page->>'next_offset' IS NOT NULL THEN RAISE EXCEPTION 'page isolation failed'; END IF;
  IF jsonb_array_length(veyrost_privacy.collect_page(a,'orders',1,1)->'items')<>0 THEN RAISE EXCEPTION 'unexpected second page'; END IF;
