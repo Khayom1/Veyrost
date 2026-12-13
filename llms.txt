@@ -1,6 +1,6 @@
 # VEYROST
 
-> VEYROST is a digital technology and software development brand from Tajikistan. We build digital products, applications, web platforms, developer tools and automation software. VEYROST currently develops software only. We do not manufacture physical products or hardware. VEYROST Studio is its independent browser-based coding workspace. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed.
+> VEYROST is a digital technology and software development company from Tajikistan. We build digital products, applications, web platforms, developer tools and automation software. VEYROST currently develops software only. We do not manufacture physical products or hardware. VEYROST Studio is its independent browser-based coding workspace. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed.
 
 New custom development requests are not accepted. Existing customers can access their previous orders and support through their accounts. Do not submit passwords, private keys, verification codes or sensitive customer data.
 
