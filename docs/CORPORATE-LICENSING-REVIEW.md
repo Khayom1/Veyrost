@@ -29,3 +29,17 @@ The non-truncated tree at the initial MIT declaration commit contains exactly si
 | googlecd88ff81f0b6c527.html | Identical |
 
 Preserve any valid historical MIT permissions and original versions. The rights holder must confirm the original public availability and authority, exact portions carried into modified files, and independently license later additions before a new license is adopted. Current main contains 406 blobs; the other 400 paths are absent from this six-path historical snapshot and cannot be assigned MIT on that evidence alone. Separate provenance and license checks remain necessary.
+
+## Additional verification — path inventory and independent projects
+
+[Baseline rights inventory](CORPORATE-RIGHTS-INVENTORY.md) lists all 406 current baseline blobs with exact path, blob SHA and evidence classification, including the six historical candidates. It does not establish ownership; all unresolved classifications remain subject to review. The exact historical snapshot and current baseline were non-truncated. Earlier deleted/renamed files outside that snapshot have not been exhaustively reconstructed.
+
+| Independent repository | License evidence at review | Scope |
+| --- | --- | --- |
+| SkillGuard | [MIT LICENSE](https://github.com/Khayom1/SkillGuard/blob/main/LICENSE) | Separate repository only |
+| VEYROST-DEVKIT | [MIT LICENSE](https://github.com/Khayom1/VEYROST-DEVKIT/blob/main/LICENSE) | Separate repository only |
+| SHAHRVAND | [MIT LICENSE](https://github.com/Khayom1/SHAHRVAND/blob/main/LICENSE) | Separate repository only |
+| Bozorcha | [MIT LICENSE](https://github.com/Khayom1/bozorcha/blob/main/LICENSE) | Separate repository only |
+| Aura | [Repository](https://github.com/Khayom1/Aura); GitHub metadata returned no detected license | Unverified; no grant inferred |
+
+Each of the four MIT files was read from its source repository and the license designation confirmed. The first three shared identical license blob 5042cf1cb3f9c4bebc66475165352bd3ba7724c1; Bozorcha used 03cf498523473b713aec3bbc36d343d2f1252557. These findings do not grant rights over VEYROST or third-party content. No new root license is authorized. For each proposed reuse, preserve valid notices and verify provenance and the specific version.

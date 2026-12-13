@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const documents = ['docs/CORPORATE-REFERENCE.md','docs/CORPORATE-PRIVACY-DRAFT.md','docs/CORPORATE-TERMS-DRAFT.md','docs/CORPORATE-OPERATIONS-DRAFT.md','docs/CORPORATE-LICENSING-REVIEW.md','docs/CORPORATE-PR-REVIEW.md','THIRD-PARTY-NOTICES.md'];
+const documents = ['docs/CORPORATE-REFERENCE.md','docs/CORPORATE-PRIVACY-DRAFT.md','docs/CORPORATE-TERMS-DRAFT.md','docs/CORPORATE-OPERATIONS-DRAFT.md','docs/CORPORATE-LICENSING-REVIEW.md','docs/CORPORATE-PR-REVIEW.md','THIRD-PARTY-NOTICES.md','docs/CORPORATE-RIGHTS-INVENTORY.md','docs/CORPORATE-RELEASE-ACCEPTANCE-DRAFT.md'];
 const read = p => fs.readFileSync(path.join(root,p),'utf8');
 test('corporate governance relative links target existing tracked paths', () => {
   for (const p of documents) {
@@ -40,4 +40,30 @@ test('historical MIT evidence stays qualified; no new license declared in citati
   assert.match(read('docs/CORPORATE-LICENSING-REVIEW.md'),/5d6030c46ec6960cc99d3cf644b7de7b790a6e0c/);
   assert.doesNotMatch(read('CITATION.cff'),/^license:/m);
   assert.match(read('CITATION.cff'),/digital technology and software development company/);
+});
+
+test('rights inventory covers the fixed baseline without claiming clearance', () => {
+  const s = read('docs/CORPORATE-RIGHTS-INVENTORY.md');
+  const rows = [...s.matchAll(/^\| `([^\n`]+)` \| `([0-9a-f]{40})` \| ([A-Z-]+) \|$/gm)];
+  assert.equal(rows.length,406);
+  assert.equal(new Set(rows.map(r=>r[1])).size,406);
+  assert.equal(rows.filter(r=>r[3]==='H-SAME').length,1);
+  assert.equal(rows.filter(r=>r[3]==='H-CHANGED').length,5);
+  assert.match(s,/not proof of ownership/);
+  assert.doesNotMatch(s,/\| (?:CLEARED|LICENSED-FIRST-PARTY) \|/);
+});
+test('PR matrix records all reviewed baseline PRs exactly once', () => {
+  const s=read('docs/CORPORATE-PR-REVIEW.md');
+  const rows=[...s.matchAll(/^\| \[#(\d+)\]\(/gm)].map(m=>m[1]);
+  assert.equal(rows.length,79);
+  assert.equal(new Set(rows).size,79);
+  assert.ok(!rows.includes('174'));
+});
+test('release and reporting proposals require verified gates and owner approval', () => {
+  const release=read('docs/CORPORATE-RELEASE-ACCEPTANCE-DRAFT.md');
+  assert.match(release,/This is a proposed internal acceptance record/);
+  assert.match(release,/new custom orders remain paused/i);
+  assert.match(release,/seven gates/);
+  assert.match(read('docs/CORPORATE-OPERATIONS-DRAFT.md'),/neither the availability of the private report button nor receipt\/monitoring is confirmed/);
+  assert.doesNotMatch(release,/guaranteed uptime|100% secure|effective date:/i);
 });

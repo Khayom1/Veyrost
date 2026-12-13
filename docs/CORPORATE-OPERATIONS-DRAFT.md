@@ -21,3 +21,14 @@ Owner approval required before adoption. The source of existing contact channels
 3. Approve controller identity, retention categories, holds, processor inventory, complaint rights and terms after qualified legal review.
 4. Resolve [licensing gaps](CORPORATE-LICENSING-REVIEW.md), rights to assets and product release decisions.
 5. Confirm private release and recovery evidence, Account residual gates and no re-opening of orders without a separate decision. No provider, customer or production action follows from this proposal.
+
+## GitHub controls and private reporting — verification record
+
+On 13 December 2026 the repository is public and issues are enabled. [Main protection ruleset](https://github.com/Khayom1/Veyrost/rules/28996250) is active for main, with deletion and non-fast-forward protection, required PRs and strict required Static site checks; no bypass actors were returned. No setting was modified.
+
+GitHub documents [private vulnerability reporting for public repositories](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository). The connector rejected the private-vulnerability-reporting status endpoint; repository metadata did not expose the setting. Therefore neither the availability of the private report button nor receipt/monitoring is confirmed. The existing public Contact page is a general route, not a dedicated validated mailbox. Do not tell reporters that a private reporting channel is operational until it has been confirmed. No public test report or email with personal data has been sent.
+
+### Proposed private intake record
+Record a private case ID, category, product, time received, handler, verification status, impact, next action and closure evidence. Keep personal identifiers, logs and attachments out of GitHub issues. For privacy requests, separately record subject/authority verification, data scope, applicable holds, processor status and reviewed private delivery. For vulnerability reports, acknowledge receipt only after the channel is verified, assess scope without testing live users, coordinate disclosure privately and confirm the fix on an isolated candidate. For ordinary support, record expected/actual behavior and non-sensitive environment details. The owner must confirm monitoring, escalation and retention before adoption; no response deadline or service guarantee is set.
+
+Use the separate [product acceptance template](CORPORATE-RELEASE-ACCEPTANCE-DRAFT.md) for release evidence. Do not place real case records in this public repository.
