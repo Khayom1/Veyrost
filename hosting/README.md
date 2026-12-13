@@ -1,10 +1,12 @@
 # VEYROST isolated hosting — P0 boundary
 
+> Historical isolated hosting pilot / engineering runbook. This is not the corporate website architecture or an active customer-hosting offer. New custom orders remain paused. The corporate host and independent Account/product boundaries are defined in [company status](../PROJECT-STATUS.md). No pilot provisioning or DNS change is authorized by this record.
+
 Status: the Cloudflare account and an isolated Pages pilot exist. The pilot artifact is an offline demo, not a production release or the live Add Cars marketplace. No verified customer production deployment exists. The provider-independent gate is in `release-policy.mjs`; it is a preflight, not a DNS provisioner or an attestation.
 
 ## Architecture
 
-* The VEYROST portal is served by Cloudflare at https://veyrost.com; GitHub is source/version control, not a commercial hosting provider. Do not accept customer traffic or publish new projects on is-a.dev. Legacy account callback compatibility is temporary.
+* The VEYROST portal is served by Cloudflare at https://veyrost.com; GitHub is source/version control, not a commercial hosting provider. Do not re-enable retired hosting or publish new projects on retired domains. Preserve existing corporate account access during the verified migration.
 * Each hosted application gets a distinct Cloudflare Pages project/origin (proposed format `veyrost-p-<random 16 lowercase alphanumeric characters>.pages.dev`). Production commercial custom domains are a single approved project slug under veyrost.com (for example, addcars.veyrost.com), only after independent production readiness and explicit owner approval of the exact artifact. Keep reserved platform names and DNS unallocated. Never bind the portal Worker to a project hostname. Never share the portal browser origin, auth storage, publishable key, or service-role key with a customer app.
 * Offline preview contains synthetic data only. The initial packaging profile builds Add Cars demo with network access forbidden by CSP. Private previews require an authenticated separate preview host; the current pilot is public synthetic demo only.
 * After the owner approves the exact preview version, the operator reviews and deploys an isolated production bundle. Dynamic apps require independent backend resources, authorization, quotas and recovery; no shared Supabase backend is automatically provisioned by this static pilot.

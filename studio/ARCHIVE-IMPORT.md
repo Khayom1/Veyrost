@@ -1,5 +1,7 @@
 # ZIP import candidate
 
+> Source-stage import contract; later isolated Studio integration is recorded in [acceptance](ACCEPTANCE.md). Recheck exact-head tests and current limits before release. No live deployment or complete credential-detection guarantee is asserted.
+
 Import from the editor's file explorer. Add UTF-8 files atomically without overwriting files. Supports stored entries and raw DEFLATE in supporting browsers. Rejects ZIP64, encrypted entries, descriptors, symlinks, reserved .git and secret .env paths, conflicting paths, invalid CRCs and unsupported archives. Some common ZIP writers use unsupported structures; Studio ZIP export or JSON backups are alternatives. Existing local capacity limits apply. No new external service or execution; no cloud upload occurs automatically. Credential preflight is not complete: do not import secrets. Browser and full CI verification required before release.
 
 ## Unified import workflow

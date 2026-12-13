@@ -1,5 +1,7 @@
 # Open pull request triage — 2026-12-13
 
+> Fixed historical review matrix; preserved as a regression fixture. This is not the live PR queue. PRs #173, #174 and #176–184 are now merged at the reviewed main baseline. Do not execute old handoffs or close a predecessor solely because a successor merged. Recheck exact changed paths, residual behavior and current tests before any closure. See [current company status](../PROJECT-STATUS.md).
+
 Baseline main f74344183d246221995919eef8d1e380908ee81a. Open PR inventory from GitHub and changed-path lists were inspected. No PR is closed or merged by this review. A commit ancestor is evidence of retained history, not proof of current behavioral equivalence; compare the final blobs and tests before closing. Source candidates may contain retired architecture or sensitive historical material; do not replay or merge them wholesale.
 
 ## Verified commit relationships

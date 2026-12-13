@@ -1,5 +1,7 @@
 # Studio — GitHub comparison and zero-new-spend engineering plan
 
+> Fixed historical Studio comparison / regression fixture. Retained because existing tests and engineering evidence depend on this inventory. It is not a live readiness score, current task queue, pricing attestation or release authorization. Consult [Studio acceptance](studio/ACCEPTANCE.md) and [company status](PROJECT-STATUS.md) for current release gates. Do not restore historical branches based on this record.
+
 Cycle 007 / 2026-12-10 UTC. Basis: attached GitHub_vs_VEYROST_Studio(1).pdf (68 historical criteria), current STUDIO-PARITY-TRACKER.md at 5ab0a6d4706be25719e41f41297f624a92c535d6, official product/billing references below. Historical GitHub labels are retained, not independently certified feature-by-feature; Codespaces, Copilot, Actions and third-party integrations are separate products, not universally included. GitHub native database management and Tajik UI labels are historical baseline, not claims about all possible extensions. Studio status refers to candidate scope, not release. Priority is a product decision, cost is an independent axis.
 
 ## Rules
