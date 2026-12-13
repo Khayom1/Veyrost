@@ -1,0 +1,47 @@
+name: Studio restricted PostgreSQL
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studio/restricted-postgres.mjs'
+      - 'studio/backend-roles.sql'
+      - 'studio/identity-enrollment.sql'
+      - 'studio/account-gateway.mjs'
+      - 'studio/cloud-repository-store.mjs'
+      - 'scripts/studio-restricted-postgres.*'
+      - 'scripts/studio-standalone-postgres-plan.mjs'
+      - '.github/workflows/studio-restricted-postgres.yml'
+permissions:
+  contents: read
+concurrency:
+  group: studio-restricted-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  restricted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Prepare PostgreSQL 17 and Node driver
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1
+          docker build --tag studio-pg-fixture - <<'DOCKER'
+          FROM postgres:17-trixie
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates
+          USER postgres
+          WORKDIR /repo
+          ENTRYPOINT ["/bin/bash"]
+          DOCKER
+      - name: Test disposable TLS and SCRAM connections with no external network
+        run: |
+          docker run --rm --network none \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
+            studio-pg-fixture scripts/studio-restricted-postgres.sh
