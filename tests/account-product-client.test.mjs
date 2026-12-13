@@ -39,3 +39,69 @@ test("product rejects forged or misbound ID token claims",async()=>{
  jwt=jwt.replace(jwt.split(".")[1],encode({...base,sub:"forged"}));
  await assert.rejects(adapter.finish(callback,async()=>transaction),/invalid signature/);
 });
+
+import {DatabaseSync} from "node:sqlite";
+import {productSessionStore} from "../hosting/account-product-client.mjs";
+
+test("two signed OIDC clients isolate owners, scopes, quotas, revocation and outages",async t=>{
+ const keys=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+ const jwk=await crypto.subtle.exportKey("jwk",keys.publicKey);
+ const encode=value=>Buffer.from(JSON.stringify(value)).toString("base64url");
+ function fixture(clientId,allowEmail){
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>{if(db.isOpen)db.close();});
+  const store=productSessionStore({
+   sql:{exec:(q,...args)=>db.prepare(q).all(...args)},
+   transactionSync(fn){
+    db.exec("BEGIN");
+    try{const result=fn();db.exec("COMMIT");return result;}
+    catch(error){db.exec("ROLLBACK");throw error;}
+   }
+  },{limit:3});
+  const redirect="https://"+clientId+".example.invalid/callback";
+  let jwt;
+  const adapter=productClient({...config,clientId,redirect,allowEmail,transport:async url=>
+   url.endsWith("/oauth/token")?Response.json({id_token:jwt}):Response.json({keys:[{...jwk,kid:"one"}]})});
+  const sessions=adapter.sessions({store,permissions:["read","write"]});
+  const records=new Map();
+  async function login(sub){
+   const {transaction,url}=await adapter.start();
+   assert.equal(new URL(url).searchParams.get("scope"),allowEmail?"openid email":"openid");
+   const now=Math.floor(Date.now()/1000);
+   const input=encode({alg:"ES256",kid:"one"})+"."+encode({iss:config.issuer,aud:clientId,sub,iat:now,exp:now+60,nonce:transaction.nonce,email_verified:true,email:"fixture@example.invalid"});
+   jwt=input+"."+Buffer.from(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},keys.privateKey,new TextEncoder().encode(input))).toString("base64url");
+   const result=await sessions.login(redirect+"?state="+transaction.state+"&code=fixture",async()=>transaction);
+   assert.equal("email" in result.identity,allowEmail);
+   return result.handle;
+  }
+  async function access(handle,operation,value){
+   const auth=await sessions.authorize(handle,operation);
+   if(auth.status!==200)return auth.status;
+   const key=JSON.stringify(auth.owner);
+   if(operation==="write")records.set(key,value);
+   return records.get(key);
+  }
+  return {...sessions,access,login,store,db};
+ }
+ const a=fixture("one",true),b=fixture("two",false);
+ a.store.grant("A",["read","write"]);a.store.grant("B",["read"]);b.store.grant("A",["read"]);
+ const first=await a.login("A"),second=await b.login("A"),other=await a.login("B");
+ assert.equal(await a.access(first,"write","private"),"private");
+ assert.equal(await b.access(first,"read"),401);
+ assert.equal(await b.access(second,"write"),403);
+ assert.equal(await b.access(second,"read"),undefined);
+ assert.equal(await a.access(other,"read"),undefined);
+ assert.equal(await a.access(first,"read"),"private");
+ assert.equal(await a.access(first,"read"),"private");
+ assert.equal(await a.access(first,"read"),429);
+ a.store.revoke("A");
+ assert.equal(await a.access(first,"read"),401);
+ await assert.rejects(a.login("A"),/session unavailable/);
+ a.store.grant("A",["read"]);
+ assert.equal(await a.access(first,"read"),401);
+ await a.logout(other);
+ assert.equal(await a.access(other,"read"),401);
+ a.db.close();
+ assert.equal(await a.access(first,"read"),503);
+ assert.equal((await b.authorize(second,"read")).status,200);
+});

@@ -39,6 +39,6 @@ await writeFile(join(out,"ACCOUNT-RELEASE.md"),git("cat-file","blob",commit+":ho
 
 const toolkit=join(out,"foundation");
 await mkdir(toolkit);
-for(const path of ["hosting/account-product-client.mjs","supabase/ACCOUNT-PRODUCT-BOUNDARY.sql","docs/PRODUCT-FOUNDATION.md"]){
+for(const path of ["hosting/account-product-client.mjs","supabase/ACCOUNT-PRODUCT-BOUNDARY.sql","docs/PRODUCT-FOUNDATION.md","scripts/product-registration.mjs","scripts/product-privacy-contract.mjs"]){
  await writeFile(join(toolkit,path.split("/").at(-1)),git("cat-file","blob",commit+":"+path),{flag:"wx"});
 }
