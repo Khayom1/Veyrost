@@ -1,0 +1,51 @@
+name: Account isolated Storage integration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/account-storage-local-smoke.mjs'
+      - 'scripts/account-storage-privacy.mjs'
+      - '.github/workflows/account-storage-local.yml'
+permissions:
+  contents: read
+jobs:
+  disposable-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install pinned CLI
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d)"
+          curl -fsSL --retry 3 https://github.com/supabase/cli/releases/download/v3.6.0/supabase_3.6.0_linux_amd64.tar.gz -o "$dir/cli.tar.gz"
+          printf '%s  %s\n' cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327 "$dir/cli.tar.gz" | sha256sum --check
+          tar -xzf "$dir/cli.tar.gz" -C "$dir" supabase
+          chmod 755 "$dir/supabase"
+          printf '%s\n' "$dir" >> "$GITHUB_PATH"
+      - name: Start fresh disposable Supabase
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d "$RUNNER_TEMP/veyrost-storage.XXXXXXXX")"
+          printf 'ACCOUNT_STORAGE_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
+          cd "$dir"
+          supabase init
+          # Never link a project or run remote commands.
+          supabase start > "$dir/start.log" 2>&1
+          supabase status -o json > "$dir/status.json" 2>/dev/null
+      - name: Verify real Storage API on loopback only
+        run: node scripts/account-storage-local-smoke.mjs "$ACCOUNT_STORAGE_DIR/status.json"
+      - name: Destroy disposable fixture
+        if: always()
+        run: |
+          if [[ -n "${ACCOUNT_STORAGE_DIR:-}" && -d "$ACCOUNT_STORAGE_DIR" ]]; then
+            cd "$ACCOUNT_STORAGE_DIR"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            cd "$RUNNER_TEMP"
+            rm -rf -- "$ACCOUNT_STORAGE_DIR"
+          fi
