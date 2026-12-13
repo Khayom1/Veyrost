@@ -59,28 +59,41 @@ console.log("PASS disposable Supabase Auth: settings, synthetic signup, email co
 // Use the public Mailpit integration-testing endpoint for the unique synthetic recipient.
 const mail=new URL(config.MAILPIT_URL||config.INBUCKET_URL||"http://127.0.0.1:54324");
 assert.ok(["localhost","127.0.0.1"].includes(mail.hostname)&&mail.protocol==="http:"&&mail.port==="54324","Refusing non-local mail service");
-const deadline=Date.now()+15000;
-let confirmation;
-while(Date.now()<deadline){
+async function readOtp(email,marker,fetchMail=fetch){
  const url=new URL("/view/latest.html",mail);
- url.searchParams.set("query","to:"+sample.email);
- const message=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
- if(message.ok){
-  const html=await message.text();
-  const links=[...html.matchAll(/href=["']([^"']+)["']/gi)];
-  for(const [,href] of links){
-   try{
-    const candidate=new URL(href.replaceAll("&amp;","&"));
-    if(candidate.origin===base.origin&&candidate.pathname==="/auth/v1/verify"&&["signup","email"].includes(candidate.searchParams.get("type"))){confirmation=candidate;break;}
-   }catch{}
+ url.searchParams.set("query","to:"+email);
+ const deadline=Date.now()+20000;
+ const pattern=new RegExp(marker+":\\s*([0-9]{8})(?![0-9])");
+ while(Date.now()<deadline){
+  const message=await fetchMail(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(message.ok){
+   const code=(await message.text()).match(pattern)?.[1];
+   if(code)return code;
   }
-  if(confirmation)break;
+  await new Promise(resolve=>setTimeout(resolve,400));
  }
- await new Promise(resolve=>setTimeout(resolve,400));
+ throw Error("Expected code-only isolated message was not delivered");
 }
-assert.ok(confirmation,"Synthetic signup confirmation mail arrived");
-const confirmed=await fetch(confirmation,{redirect:"manual",signal:AbortSignal.timeout(10000)});
-assert.ok(confirmed.status>=200&&confirmed.status<400,"Local confirmation accepted");
+const confirmation=await readOtp(sample.email,"VEYROST_FIXTURE_CONFIRMATION_CODE");
+const wrongCode=confirmation==="00000000"?"11111111":"00000000";
+const verifySignup=token=>request("/verify","POST",{type:"signup",email:sample.email,token});
+assert.equal((await verifySignup(wrongCode)).status,403,"Wrong confirmation OTP is rejected");
+const confirmed=await verifySignup(confirmation);
+assert.equal(confirmed.status,200,"Local confirmation OTP accepted");
+assert.equal((await verifySignup(confirmation)).status,403,"Used confirmation OTP is rejected");
+// Age an independent fixture beyond the configured expiry without changing the Auth policy.
+const expired={email:"expired-otp-"+randomUUID()+"@example.invalid",password:"Fixture-"+randomUUID()};
+assert.equal((await request("/signup","POST",expired)).status,200);
+const expiredCode=await readOtp(expired.email,"VEYROST_FIXTURE_CONFIRMATION_CODE");
+const database=new URL(config.DB_URL);
+assert.ok(["localhost","127.0.0.1"].includes(database.hostname)&&database.port==="54322"&&database.protocol==="postgresql:","Refusing non-local database");
+const sql="UPDATE auth.users SET confirmation_sent_at = now() - interval '2 days' WHERE email = :'fixture' AND email_confirmed_at IS NULL RETURNING 1;";
+const aged=execFileSync("psql",[database.href,"-X","-qAt","-v","ON_ERROR_STOP=1","-v","fixture="+expired.email],{
+ input:sql,encoding:"utf8",stdio:["pipe","pipe","ignore"]
+}).trim();
+assert.equal(aged,"1","Exactly one disposable confirmation was aged");
+assert.equal((await request("/verify","POST",{type:"signup",email:expired.email,token:expiredCode})).status,403,"Expired confirmation OTP is rejected");
+console.log("PASS synthetic OTP rejection: wrong, expired, and previously used confirmation codes");
 const signed=await request("/token?grant_type=password","POST",sample);
 assert.equal(signed.status,200,"Confirmed synthetic account can sign in");
 assert.ok(typeof signed.result?.access_token==="string"&&signed.result.access_token.length>0,"Auth issues a session");
@@ -284,25 +297,17 @@ try{
  const startRecovery=await handleAccountSession(sessionRequest("/api/session/recover","POST","",{email:sample.email,captchaToken:"local-fixture-only"}),env);
  assert.equal(startRecovery.status,202);
  assert.equal(startRecovery.headers.has("set-cookie"),false);
- const deadline=Date.now()+20000;
- let code;
- while(Date.now()<deadline){
-  const url=new URL("/view/latest.html",mail);
-  url.searchParams.set("query","to:"+sample.email);
-  const message=await actualFetch(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
-  if(message.ok){
-   const html=await message.text();
-   code=html.match(/VEYROST_FIXTURE_RECOVERY_CODE:\s*([0-9]{8})(?![0-9])/)?.[1];
-   if(code)break;
-  }
-  await new Promise(resolve=>setTimeout(resolve,400));
- }
- assert.ok(code,"Isolated recovery OTP arrived");
+ const code=await readOtp(sample.email,"VEYROST_FIXTURE_RECOVERY_CODE",actualFetch);
  const replacement="Fixture-"+randomUUID();
  const recovered=await handleAccountSession(sessionRequest("/api/session/reset","POST","",{email:sample.email,password:replacement,otp:code,captchaToken:"local-fixture-only"}),env);
  assert.equal(recovered.status,200,"Recovery through actual Worker and Auth succeeds");
  assert.equal((await recovered.json()).passwordChanged,true);
  assert.equal(recovered.headers.has("set-cookie"),false);
+ const replay=await handleAccountSession(sessionRequest("/api/session/reset","POST","",{
+  email:sample.email,password:"Fixture-"+randomUUID(),otp:code,captchaToken:"local-fixture-only"
+ }),env);
+ assert.equal(replay.status,400,"Used recovery OTP is rejected");
+
  const old=await handleAccountSession(sessionRequest("/api/session/login","POST","",{...sample,captchaToken:"local-fixture-only"}),env);
  assert.equal(old.status,401,"Old password is rejected");
  const next=await handleAccountSession(sessionRequest("/api/session/login","POST","",{email:sample.email,password:replacement,captchaToken:"local-fixture-only"}),env);

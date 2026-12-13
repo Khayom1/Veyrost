@@ -76,7 +76,13 @@ jobs:
           config = config[:match.start()] + section + config[match.end():]
           config, n = re.subn(r"(?ms)(^\[auth\.mfa\.totp\]\s*\n)(.*?)(?=^\[|\Z)", lambda m: m[1]+m[2].replace("enroll_enabled = false","enroll_enabled = true").replace("verify_enabled = false","verify_enabled = true"), config)
           assert n == 1
-          # This template is for the disposable local SMTP catcher only.
+          # These code-only templates mirror the required flow in the disposable mail catcher.
+          confirmation = pathlib.Path("supabase/templates/fixture-confirmation.html")
+          confirmation.parent.mkdir(parents=True, exist_ok=True)
+          confirmation.write_text('<html><body><p>VEYROST_FIXTURE_CONFIRMATION_CODE: {{ .Token }}</p></body></html>')
+          assert not re.search(r"(?m)^\[auth\.email\.template\.confirmation\]", config)
+          config += '\n[auth.email.template.confirmation]\nsubject = "Isolated confirmation fixture"\ncontent_path = "./supabase/templates/fixture-confirmation.html"\n'
+
           template = pathlib.Path("supabase/templates/fixture-recovery.html")
           template.parent.mkdir(parents=True, exist_ok=True)
           template.write_text('<html><body><p>VEYROST_FIXTURE_RECOVERY_CODE: {{ .Token }}</p></body></html>')
@@ -115,7 +121,7 @@ jobs:
       - name: Verify evidence for this exact head
         run: |
           set -euo pipefail
-          for check in 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery'; do
+          for check in 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery' 'synthetic OTP rejection'; do
             grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
           done
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
