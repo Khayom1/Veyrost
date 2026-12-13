@@ -25,7 +25,7 @@ async function verifiedWorker(version,commit){
  assert.deepEqual(await readFile(file),execFileSync("git",["cat-file","blob",commit+":hosting/account-server-session.mjs"]));
  return import(pathToFileURL(file));
 }
-const {handleAccountSession,AccountPilotSession,SESSION_COOKIE}=await verifiedWorker("candidate",head);
+const {handleAccountSession,AccountPilotSession,SESSION_COOKIE,studioAccountBinding}=await verifiedWorker("candidate",head);
 const fallback=await verifiedWorker("fallback","cd14f93b468774de0cfac96f55564d92e17bfb52");
 const legacy=await verifiedWorker("rollback","2b4e2af4447b96b632c616c3b95d2c117db64ca1");
 const config=JSON.parse(await readFile(process.argv[2],"utf8"));
@@ -442,9 +442,9 @@ try{
  // RFC 6238, only for this freshly created disposable fixture.
  const bits=Array.from(secret,c=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5,"0")).join("");
  const seed=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)));
- function totp(){
+ function totp(material=seed){
   const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
-  const mac=createHmac("sha1",seed).update(counter).digest();
+  const mac=createHmac("sha1",material).update(counter).digest();
   return String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0");
  }
  const active=await post("activate",nextCookie,{id,confirm:true,mfaCode:totp()});
@@ -457,6 +457,76 @@ try{
  assert.equal(elevated.status,200,"TOTP sign-in");
  assert.equal((await elevated.json()).user.id,identity.id);
  const elevatedCookie=elevated.headers.get("set-cookie").split(";")[0];
+ // Full pair on a separate networkless PostgreSQL 17 instance. The local
+ // provider is mapped to the same reserved HTTPS fixture as the Account Worker.
+ {
+  const {studioPair}=await import('./studio-account-pair.mjs');
+  const {buildStandalonePlan}=await import('./studio-standalone-postgres-plan.mjs');
+  const {createRequire}=await import('node:module');
+  const {Pool}=createRequire(import.meta.url)('pg');
+  const host=process.env.STUDIO_FIXTURE_SOCKET;
+  assert.ok(host&&host.startsWith(process.env.RUNNER_TEMP+'/studio-fixture.')&&!host.includes('..'));
+  const fixture={host,port:5432,database:'studio_fixture',max:2};
+  const admin=new Pool({...fixture,user:'postgres'});
+  const pool=new Pool({...fixture,user:'studio_repo_runtime_test'});
+  const writer=new Pool({...fixture,user:'studio_identity_login_test'});
+  const previous=env.ACCOUNT_TEST_CLIENTS;
+  try{
+   assert.ok((await admin.query("select inet_server_addr() is null and current_database()='studio_fixture' as ok")).rows[0].ok);
+   await admin.query(buildStandalonePlan('studio_fixture'));
+   await admin.query(await readFile(new URL('../studio/identity-enrollment.sql',import.meta.url),'utf8'));
+   await admin.query('create role studio_repo_runtime_test login noinherit in role studio_repo_runtime; create role studio_identity_login_test login noinherit in role studio_identity_writer');
+   await admin.query('insert into studio_identity_private.authority(issuer) values ($1)',[fixtureOrigin+'/auth/v1']);
+   const second={email:'studio-'+randomUUID()+'@example.invalid',password:'Fixture-'+randomUUID()};
+   assert.equal((await request('/signup','POST',second)).status,200);
+   const confirm=await request('/verify','POST',{type:'signup',email:second.email,token:await readOtp(second.email,'VEYROST_FIXTURE_CONFIRMATION_CODE',actualFetch)});
+   assert.equal(confirm.status,200);
+   const secondId=confirm.result.user.id;
+   const secondLogin=async extra=>post('login','',{...second,captchaToken:'local-fixture-only',...extra});
+   const firstLogin=await secondLogin({});
+   assert.equal(firstLogin.status,200);
+   const handle=firstLogin.headers.get('set-cookie').split(';')[0];
+   const factor=await post('enroll',handle,{});
+   assert.equal(factor.status,200);
+   const info=await factor.json();
+   const binary=Array.from(info.secret,c=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join('');
+   const secondSeed=Buffer.from(binary.match(/.{8}/g).map(b=>parseInt(b,2)));
+   assert.equal((await post('activate',handle,{id:info.id,confirm:true,mfaCode:totp(secondSeed)})).status,200);
+   await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
+   const login=await secondLogin({mfaCode:totp(secondSeed)});
+   assert.equal(login.status,200);
+   const cookies=new Map([[identity.id,elevatedCookie],[secondId,login.headers.get('set-cookie').split(';')[0]]]);
+   const redirect='https://studio.veyrost.com/auth/callback';
+   const registration=await actualFetch(new URL('/auth/v1/admin/oauth/clients',base),{
+    method:'POST',redirect:'error',headers:adminHeaders,body:JSON.stringify({client_name:'Studio fixture',
+     redirect_uris:[redirect],grant_types:['authorization_code'],client_type:'public',token_endpoint_auth_method:'none'})});
+   assert.equal(registration.status,201);
+   const clientId=(await registration.json()).client_id;
+   env.ACCOUNT_TEST_CLIENTS=JSON.stringify([{id:clientId,redirect}]);
+   const account=studioAccountBinding(env);
+   const transport=(url,init)=>{
+    assert.equal(new URL(url).origin,base.origin);
+    return actualFetch(url,{...init,headers:{apikey:key}});
+   };
+   async function approve(url,subject){
+    const auth=await transport(url,{redirect:'manual'});
+    const authorizationId=new URL(auth.headers.get('location')).searchParams.get('authorization_id');
+    const consent=await post('consent',cookies.get(subject),{authorizationId,subject,action:'approve'});
+    assert.equal(consent.status,200,'Studio AAL2 approval');
+    return (await consent.json()).url;
+   }
+   async function revoke(service,subject){
+    env['PRODUCT_'+clientId.replaceAll('-','').toUpperCase()]={fetch:(url,init)=>service.fetch(new Request(url,init))};
+    assert.equal((await post('revoke-grant',cookies.get(subject),{id:clientId,confirm:true})).status,200);
+   }
+   await studioPair({issuer:base.origin+'/auth/v1',clientId,account,transport,owners:[...cookies.keys()],approve,revoke,pool,writer,
+    fixtureIssuer:fixtureOrigin+'/auth/v1'});
+   assert.equal((await admin.query('select count(*)::int as n from studio_identity_private.subjects')).rows[0].n,2);
+  }finally{
+   env.ACCOUNT_TEST_CLIENTS=previous;
+   await Promise.all([admin.end(),pool.end(),writer.end()]);
+  }
+ }
  assert.equal((await post("remove",elevatedCookie,{id,confirm:true})).status,400,"Removing verified TOTP requires fresh proof");
  await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
  assert.equal((await post("remove",elevatedCookie,{id,confirm:true,mfaCode:totp()})).status,200);

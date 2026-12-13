@@ -624,7 +624,7 @@ async function manage(env,session,user,handle,action,input){
   if(typeof input.id!=="string"||!uuid.test(input.id)||input.confirm!==true)return invalid();
   return await closeDevices(env,user.id,handle,input.id)?json(200,{disconnected:true}):invalid();
  }
- if(action==="consent")return consent(env,user,token,input);
+ if(action==="consent")return consent(env,user,token,input,handle);
  if(env.ACCOUNT_TEST_MFA!=="true")return json(404,{error:"not_found"});
  if(action==="enroll"){
   const response=await authRequest(env,"/factors",{method:"POST",token,body:{factor_type:"totp",issuer:"VEYROST Account",friendly_name:"Authenticator "+crypto.randomUUID().slice(0,8)}});
@@ -688,7 +688,47 @@ function registeredClients(env){
  }catch{return new Map();}
  return clients;
 }
-async function consent(env,user,token,input){
+// Private service binding only. The Account cookie and Auth credentials never
+// cross this boundary. An approval is bound to one code, subject and client.
+const studioCallback="https://studio.veyrost.com/auth/callback";
+const codeKey=async code=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code))),n=>n.toString(16).padStart(2,"0")).join("");
+function studioAssurance(token,user){
+ if(!hasAal2(token,user)||!validFactors(user)||user.is_anonymous===true||user.deleted_at||
+    !user.factors?.some(f=>f.status==="verified"&&f.factor_type==="totp"))return null;
+ const claims=JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+ if(Object.hasOwn(claims,"client_id")||!uuid.test(claims.session_id)||!Array.isArray(claims.amr))return null;
+ const at=Math.max(...claims.amr.filter(a=>a.method==="totp"&&Number.isSafeInteger(a.timestamp)).map(a=>a.timestamp*1000));
+ return at<=Date.now()&&at>Date.now()-300000?at:null;
+}
+export function studioAccountBinding(env){
+ return {async fetch(request){
+  const deny=()=>json(403,{error:"access_denied"});
+  try{
+   if(request.url!=="https://internal/studio/verify"||request.method!=="POST"||!isPilotConfigured(env))return deny();
+   const {proof,clientId,subject}=await bodyJson(request);
+   const client=registeredClients(env).get(clientId);
+   if(!tokenPattern.test(proof)||!uuid.test(subject)||client?.redirect!==studioCallback||client.email)return deny();
+   const response=await getObject(env,"studio:"+proof).fetch("https://internal/read");
+   if(!response.ok)return deny();
+   const approval=await response.json();
+   if(approval.subject!==subject||approval.clientId!==clientId||!tokenPattern.test(approval.handle))return deny();
+   const session=await load(env,approval.handle);
+   if(!session||session.userId!==subject)return deny();
+   const token=session.accessToken;
+   const [profile,grants]=await Promise.all([authRequest(env,"/user",{token}),authRequest(env,"/user/oauth/grants",{token})]);
+   if(!profile.ok||!grants.ok)return deny();
+   const user=await profile.json();
+   if(!identity(user)||user.id!==subject||studioAssurance(token,user)!==approval.mfaAt)return deny();
+   const matches=(await grants.json()).filter(g=>g.client?.id===clientId);
+   if(matches.length!==1||matches[0].scopes?.length!==1||matches[0].scopes[0]!=="openid")return deny();
+   const current=await load(env,approval.handle);
+   if(current?.accessToken!==token||approval.expiresAt<=Date.now())return deny();
+   return json(200,{subject,clientId,mfaAt:approval.mfaAt,expiresAt:Math.min(current.expiresAt,approval.expiresAt)});
+  }catch{return deny();}
+ }};
+}
+
+async function consent(env,user,token,input,handle){
  const clients=registeredClients(env);
  if(!clients.size)return json(404,{error:"not_found"});
  const denied=()=>json(403,{error:"invalid_request"});
@@ -706,6 +746,9 @@ async function consent(env,user,token,input){
  if(!scopes.includes("openid")||new Set(scopes).size!==scopes.length||!scopes.every(s=>permitted.includes(s)))return denied();
  if(input.action==="inspect")return json(200,{client,redirect,scopes});
  if(input.subject!==user.id)return denied();
+ const studio=redirect===studioCallback&&input.action==="approve";
+ const mfaAt=studio?studioAssurance(token,user):null;
+ if(studio&&(email||!mfaAt||!tokenPattern.test(handle)))return denied();
  const result=await authRequest(env,path+"/consent",{token,method:"POST",body:{action:input.action}});
  if(!result.ok)return denied();
  const location=new URL((await result.json()).redirect_url);
@@ -714,6 +757,12 @@ async function consent(env,user,token,input){
  if(params.has("iss")&&params.get("iss")!==env.ACCOUNT_TEST_AUTH_ORIGIN+"/auth/v1")return denied();
  if(!params.get("state")||!params.get(input.action==="approve"?"code":"error")||params.has(input.action==="approve"?"error":"code"))return denied();
  for(const key of params.keys())if(!["code","state","error","error_description","error_uri","iss"].includes(key)||params.getAll(key).length!==1)return denied();
+ if(studio){
+  const proof=await codeKey(params.get("code"));
+  const receipt=await getObject(env,"studio:"+proof).fetch("https://internal/create",{method:"POST",
+   body:JSON.stringify({handle,clientId:client,subject:user.id,mfaAt,expiresAt:mfaAt+300000})});
+  if(receipt.status!==201)return denied();
+ }
  return json(200,{url:location.href});
 }
 
