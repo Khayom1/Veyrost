@@ -34,9 +34,10 @@ assert.ok(["127.0.0.1","localhost"].includes(base.hostname)&&base.protocol==="ht
 const key=config.PUBLISHABLE_KEY||config.ANON_KEY;
 assert.equal(typeof key,"string");
 assert.ok(key.length>0);
+const directAuthFetch=globalThis.fetch;
 async function request(path,method="GET",data){
  const url=new URL("/auth/v1"+path,base);
- const response=await fetch(url,{method,headers:{apikey:key,"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data),redirect:"error",signal:AbortSignal.timeout(10000)});
+ const response=await directAuthFetch(url,{method,headers:{apikey:key,"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data),redirect:"error",signal:AbortSignal.timeout(10000)});
  let result;try{result=await response.json();}catch{result=null;}
  return {status:response.status,result};
 }
@@ -178,8 +179,10 @@ try{
  const policy=await manage("signup","",{...weakFixture,captchaToken:"local-fixture-only"});
  assert.equal(policy.status,400);
  assert.equal((await policy.json()).error,"password_policy");
+ const directSession=await request("/token?grant_type=password","POST",sample);
+ assert.equal(directSession.status,200);
  const directUpdate=await actualFetch(new URL("/auth/v1/user",base),{
-  method:"PUT",headers:{apikey:key,authorization:"Bearer "+(await request("/token?grant_type=password","POST",sample)).result.access_token,"content-type":"application/json"},
+  method:"PUT",headers:{apikey:key,authorization:"Bearer "+directSession.result.access_token,"content-type":"application/json"},
   body:JSON.stringify({password:weakFixture.password}),redirect:"error",signal:AbortSignal.timeout(10000)
  });
  assert.equal(directUpdate.status,422,"Auth rejects short passwords on direct authenticated update");
