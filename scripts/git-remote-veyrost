@@ -1,0 +1,3 @@
+#!/bin/sh
+# Install beside studio-review-helper.mjs in a trusted directory on PATH.
+exec node "$(dirname "$0")/studio-review-helper.mjs" "$@"

@@ -6,6 +6,7 @@ import {productSessionStore} from '../hosting/account-product-client.mjs';
 import {studioGateway,identityWriter} from '../studio/account-gateway.mjs';
 import {createCloudRepositoryStore} from '../studio/cloud-repository-store.mjs';
 import {createRepositoryApp} from '../studio/repository-app.mjs';
+import {createReviewPush,reviewGrantEndpoint} from '../studio/git-review-push.mjs';
 import {gitReadSmoke} from './studio-git-read-smoke.mjs';
 
 export async function studioPair({issuer,clientId,account,transport,owners,approve,revoke,pool,writer,fixtureIssuer=issuer}){
@@ -29,6 +30,10 @@ export async function studioPair({issuer,clientId,account,transport,owners,appro
   const store=makeStore();
   const repo=createRepositoryApp({enabled:true,requestIdentity,rateLimit,store,verifyBrowserSession});
   const cookies=[],identities=[];
+  const gitOrigin='https://git.example.invalid';
+  const broker=createReviewPush({origin:gitOrigin,store,admit:async()=>true,isolated:true});
+  const grants=reviewGrantEndpoint({verifyBrowserSession,broker,admit:async()=>true});
+  let latePush;
   for(const owner of owners){
    const start=await auth(new Request(origin+'/auth/start',{method:'POST',headers:{Origin:origin}}));
    assert.equal(start.status,303,'Start PKCE');
@@ -69,8 +74,19 @@ export async function studioPair({issuer,clientId,account,transport,owners,appro
     const pull=await ok({action:'open_pull',repositoryId,expectedRevision:3,source:'feature',target:'main',sourceHead:next.head,targetHead:head,title:'Review'});
     await ok({action:'decide_pull',repositoryId,expectedRevision:4,pullId:pull.pullId,sourceHead:next.head,targetHead:head,approve:true});
    });
+   if(i===0){
+    const requested=await grants(new Request(origin+'/api/review-grant',{method:'POST',
+     headers:{origin,cookie:cookies[i],'content-type':'application/json'},
+     body:JSON.stringify({action:'issue',repositoryId,name:'feature'})}));
+    assert.equal(requested.status,200);
+    const {secret}=await requested.json();
+    latePush=()=>broker.receive(new Request(gitOrigin+'/review-push',{method:'POST',
+      headers:{authorization:'Bearer '+secret,'content-type':'application/json'},
+      body:JSON.stringify({repositoryId,name:'feature',parent:next.head,message:'Late',files:[{path:'a.txt',source:'late'}]})}));
+   }
   }
   await revoke(gateway.revocation,owners[0]);
+  assert.equal((await latePush()).status,403,'Account revocation blocks an outstanding Git write grant');
   assert.equal((await call(0,{action:'list'})).status,401);
   assert.equal((await store.execute(identities[0],{action:'list'})).ok,false);
   assert.equal((await call(1,{action:'list'})).repositories.length,1);

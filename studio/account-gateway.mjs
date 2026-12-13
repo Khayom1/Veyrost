@@ -2,6 +2,7 @@
 // coordinator may call productSessionStore(storage).grant(subject,['repository']).
 import {productClient,productSessionStore,productRevocationService} from '../hosting/account-product-client.mjs';
 import {cloudIdentity,createCloudRepositoryStore} from './cloud-repository-store.mjs';
+import {reviewGrantEndpoint} from './git-review-push.mjs';
 import {createRepositoryApp} from './repository-app.mjs';
 
 const origin='https://studio.veyrost.com';
@@ -168,7 +169,19 @@ export function createStudioBackend(options){
  const gateway=studioGateway({...options,enroll:identityWriter(identityPool,identityLogin)});
  const store=createCloudRepositoryStore({pool,login,gitGrants,verifyLiveSession:gateway.verifyLiveSession});
  const repository=createRepositoryApp({enabled:true,store,rateLimit,requestIdentity,verifyBrowserSession:gateway.verifyBrowserSession});
+ const review=options.reviewBroker&&reviewGrantEndpoint({
+  broker:options.reviewBroker,verifyBrowserSession:gateway.verifyBrowserSession,
+  async admit(req){
+   const identity=await requestIdentity(req);
+   return typeof identity==='string'&&identity.length>0&&identity.length<=200&&
+    !/[\x00-\x1f\x7f]/.test(identity)&&await rateLimit.consume({bucket:'studio-review',identity})===true;
+  }
+ });
  // revocation is a private Account binding. Never route it through fetch.
- return {fetch:req=>new URL(req.url).pathname.startsWith('/auth/')?gateway.auth(req):repository(req),
+ return {fetch(req){
+   const path=new URL(req.url).pathname;
+   if(review&&path==='/api/review-grant')return review(req);
+   return path.startsWith('/auth/')?gateway.auth(req):repository(req);
+  },
   revocation:gateway.revocation,store};
 }
