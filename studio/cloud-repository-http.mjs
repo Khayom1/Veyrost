@@ -35,23 +35,24 @@ function admissionBudget(signal,deadlineMs){
 
 // The route is not installed into the live Worker. Disabled by default.
 // Mandatory trusted admission, verified owner token, and transactional live-session store.
-export function createCloudRepositoryHttp({enabled=false,store,verifyOwnerSession,rateLimit,requestIdentity,clock=Date.now,admissionDeadlineMs=ADMISSION_MAX_MS}={}){
+export function createCloudRepositoryHttp({enabled=false,store,verifyOwnerSession,verifyBrowserSession,rateLimit,requestIdentity,clock=Date.now,admissionDeadlineMs=ADMISSION_MAX_MS}={}){
  if(enabled!==true)return async()=>failure(503,'SETUP_PENDING');
  if(!Number.isInteger(admissionDeadlineMs)||admissionDeadlineMs<1||admissionDeadlineMs>ADMISSION_MAX_MS)throw Error('Invalid admission deadline');
- if(typeof store?.execute!=='function'||typeof verifyOwnerSession!=='function'||typeof rateLimit?.consume!=='function'||typeof requestIdentity!=='function'||typeof clock!=='function')throw Error('Cloud repository admission configuration required');
+ const browser=verifyBrowserSession!==undefined;
+ if(typeof store?.execute!=='function'||typeof (browser?verifyBrowserSession:verifyOwnerSession)!=='function'||typeof rateLimit?.consume!=='function'||typeof requestIdentity!=='function'||typeof clock!=='function')throw Error('Cloud repository admission configuration required');
  return async req=>{
   const u=new URL(req.url);if(u.origin!==ORIGIN||u.pathname!==ROUTE||u.search)return failure(404,'NOT_FOUND');
   if(req.method!=='POST')return failure(405,'METHOD_NOT_ALLOWED',{Allow:'POST'});
   if(req.headers.get('origin')!==ORIGIN||req.headers.get('sec-fetch-site')==='cross-site')return failure(403,'ACCESS_DENIED');
   if((req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')return failure(415,'INVALID_ARGUMENTS');
   const encoding=req.headers.get('content-encoding');if(encoding!==null&&encoding.trim().toLowerCase()!=='identity')return failure(415,'INVALID_ARGUMENTS');
-  const auth=req.headers.get('authorization')||'';if(!/^Bearer [^\s]{1,4096}$/.test(auth))return failure(401,'ACCESS_DENIED');
+  const auth=req.headers.get('authorization')||'';if(browser?req.headers.has('authorization'):!/^Bearer [^\s]{1,4096}$/.test(auth))return failure(401,'ACCESS_DENIED');
   try{
    const budget=admissionBudget(req.signal,admissionDeadlineMs);
    const ingress=await budget.step(()=>requestIdentity(req));
    if(typeof ingress!=='string'||!ingress||ingress.length>200||/[\x00-\x1f\x7f]/.test(ingress))return failure(503,'SERVICE_UNAVAILABLE');
    if(await budget.step(()=>rateLimit.consume({bucket:'cloud-repository-ingress',identity:ingress}))!==true)return failure(429,'RATE_LIMITED',{'Retry-After':'60'});
-   const identity=cloudIdentity(await budget.step(()=>verifyOwnerSession(auth.slice(7))),clock());if(!identity)return failure(401,'ACCESS_DENIED');
+   const identity=cloudIdentity(await budget.step(()=>browser?verifyBrowserSession(req.headers.get('cookie')):verifyOwnerSession(auth.slice(7))),clock());if(!identity)return failure(401,'ACCESS_DENIED');
    if(await budget.step(()=>rateLimit.consume({bucket:'cloud-repository-owner',identity:identity.ownerId}))!==true)return failure(429,'RATE_LIMITED',{'Retry-After':'60'});
    const body=await readCloudJsonBody(req,{deadlineMs:budget.remaining()});if(!body.ok)return failure(body.status,body.code);
    const action=body.value;

@@ -118,8 +118,11 @@ jobs:
 
       - name: Install Chromium for responsive browser testing
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
+          npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3 pg@8.23.1
           npx playwright install --with-deps chromium
+
+      - name: Verify Studio repository and Pages on disposable PostgreSQL
+        run: bash scripts/studio-pages-smoke.sh
 
       - name: Verify Studio project import across desktop and mobile
         if: hashFiles('scripts/studio-import-smoke.mjs') != ''

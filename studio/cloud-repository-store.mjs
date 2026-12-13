@@ -1,3 +1,4 @@
+import {pagesZone,validPageAction,pageActions,pageOperation} from './pages.mjs';
 import {cloudRepositoryIntegrity} from './cloud-repository-integrity.mjs';
 import {cloudPortabilityReport} from './cloud-repository-paths.mjs';
 import {credentialFindings} from './credential-preflight.mjs';
@@ -12,7 +13,7 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const text=(x,n)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(x)&&!credentialFindings([{path:'metadata.txt',source:x}]).length;
 const ref=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._/-]{0,47}$/.test(x)&&x!=='head'&&!x.includes('..')&&!x.includes('//')&&!/[/.]$/.test(x)&&!x.split('/').some(s=>s.startsWith('.')||s.endsWith('.lock'))&&!credentialFindings([{path:'ref.txt',source:x}]).length;
 const path=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(x)&&!x.toLowerCase().split('/').some(s=>['.','..','.git','.env'].includes(s)||s.startsWith('.env.'));
-const reads=new Set(['list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview','commit_history','branch_relation','portability_report','verify_repository']);
+const reads=new Set(['pages','list','get','snapshot','compare','tree','file','search','compare_file','file_history','export_git','export_repository','three_way','release_package','resolve_preview','commit_history','branch_relation','portability_report','verify_repository']);
 export const readCloudAction=action=>reads.has(action);
 const fail=code=>({ok:false,code});
 // Hash the same PostgreSQL JSONB text representation used when commits are written.
@@ -30,6 +31,7 @@ export function validCloudWorkspace(w){
 export function validCloudAction(a){
  if(!a||typeof a!=='object'||Array.isArray(a))return false;
  const id=()=>uuid(a.repositoryId),version=()=>id()&&rev(a.expectedRevision);
+ if(pageActions.has(a.action))return id()&&validPageAction(a)&&(a.action!=='publish'||ref(a.branch));
  switch(a.action){
   case 'list':return exact(a,['action']);
   case 'get':return exact(a,['action','repositoryId'])&&id();
@@ -92,7 +94,8 @@ function authorizationError(identity,now,write,previous=now){
  if(write&&now-identity.mfaAt>300000)return 'FRESH_MFA_REQUIRED';
  return null;
 }
-export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=Date.now}={}){
+export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=Date.now,pages}={}){
+ const zone=pages?pagesZone(pages):null;
  if(typeof pool?.connect!=='function'||typeof login!=='string'||!/^studio_repo_runtime_[a-z0-9_]{1,32}$/.test(login)||typeof verifyLiveSession!=='function'||typeof clock!=='function')throw Error('Restricted repository store configuration required');
  async function execute(session,a){
   let now;try{now=clock()}catch{return fail('SERVICE_UNAVAILABLE')}
@@ -115,7 +118,14 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
    if(liveError){await q('rollback');begun=false;return fail(liveError)}
    const owner=identity.ownerId,r=a.repositoryId;
    let out;
-   switch(a.action){
+   if(pageActions.has(a.action)){
+    if(!zone)throw Error('Pages disabled');
+    if(a.action==='publish'){
+     const row=(await q(`select workspace,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3`,[owner,r,a.pin])).rows[0];
+     if(!verifiedSnapshot(row)){await q('rollback');begun=false;return fail('NOT_FOUND')}
+    }
+    out=await pageOperation(q,zone,owner,a);
+   }else switch(a.action){
     case 'list':{
      const {rows}=await q('select repository_id,name,revision,created_at from studio_repo_private.repositories where owner_id=$1 order by created_at,repository_id limit 10',[owner]);
      out={repositories:rows.map(x=>({repositoryId:x.repository_id,name:x.name,revision:numberRevision(x.revision),createdAt:x.created_at}))};break
