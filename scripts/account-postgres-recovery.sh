@@ -82,6 +82,13 @@ case "$mode" in
   work=$(mktemp -d "$folder/.partial.XXXXXXXX")
   trap 'rm -f -- "$work/account.dump.age" "$work/coverage.age" "$work/SHA256SUMS"; rmdir "$work"' EXIT
   export PGOPTIONS='-c default_transaction_read_only=on -c row_security=off -c idle_in_transaction_session_timeout=900000'
+  dump_role=()
+  if [[ ${ACCOUNT_CLI_READER:-} == 1 ]]; then
+   # The temporary login can be a member of the managed reader. Role
+   # attributes such as BYPASSRLS do not propagate through inheritance.
+   sql(){ psql -XqAtw -v ON_ERROR_STOP=1 "$@" -c 'set role supabase_read_only_user' -f -; }
+   dump_role=(--role=supabase_read_only_user)
+  fi
   coproc SNAPSHOT { sql; }
   backend=$SNAPSHOT_PID
   input=${SNAPSHOT[1]}
@@ -96,7 +103,7 @@ case "$mode" in
   [[ -n $snapshot ]]
   rows=$(fingerprint "$snapshot")
   stage=archive
-  pg_dump -w -Fc --lock-wait-timeout=5s --snapshot="$snapshot" | age -r "$recipient" -o "$work/account.dump.age"
+  pg_dump -w -Fc "${dump_role[@]}" --lock-wait-timeout=5s --snapshot="$snapshot" | age -r "$recipient" -o "$work/account.dump.age"
   printf '%s\n' 'rollback;' '\q' >&"$input"
   wait "$backend"
   (
