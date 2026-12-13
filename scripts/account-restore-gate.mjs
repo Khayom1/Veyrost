@@ -18,7 +18,7 @@ export function assessRestore({backup,inventory,receipts,environment,now}={}){
   if(!c||seen.has(c.requestId)){errors.push("unexpected_or_duplicate_restore_receipt");continue;}
   seen.add(c.requestId);
   const resources=receipt.resources;
-  if(receipt.subject!==c.subject||receipt.backupId!==backup.id||receipt.independentlyVerified!==true||receipt.identityDenied!==true||receipt.grantsDenied!==true||receipt.otherOwnersPreserved!==true||!digest(receipt.evidenceSha256)||!Array.isArray(resources)||resources.length!==c.resources.length||new Set(resources.map(x=>x?.id)).size!==resources.length||resources.some(x=>!c.resources.includes(x?.id)||x?.suppressionVerified!==true))errors.push("suppression_unverified");
+  if(receipt.subject!==c.subject||receipt.backupId!==backup?.id||receipt.independentlyVerified!==true||receipt.identityDenied!==true||receipt.grantsDenied!==true||receipt.otherOwnersPreserved!==true||!digest(receipt.evidenceSha256)||!Array.isArray(resources)||resources.length!==c.resources.length||new Set(resources.map(x=>x?.id)).size!==resources.length||resources.some(x=>!c.resources.includes(x?.id)||x?.suppressionVerified!==true))errors.push("suppression_unverified");
  }
  for(const k of pending.keys())if(!seen.has(k))errors.push("suppression_receipt_missing");
  if(environment?.schemaVerified!==true||environment?.unrelatedOwnersVerified!==true||environment?.backupCoverageVerified!==true||environment?.currentHoldsVerified!==true)errors.push("restore_integrity_review_pending");
