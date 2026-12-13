@@ -161,3 +161,43 @@ DO $test$ BEGIN
   IF veyrost_privacy.erasure_preflight('00000000-0000-4000-8000-000000000001')#>>'{counts,unclassified_foreign_keys}'<>'1' THEN RAISE EXCEPTION 'unknown dependency not detected'; END IF;
 END $test$;
 \echo PASS: explicit export projections, A/B isolation, privilege denial, retention blockers, and unknown FK detection.
+
+
+-- Verify evidence survives the synthetic identity lifecycle without publishing personal data.
+DO $ledger_test$
+DECLARE a uuid:='00000000-0000-4000-8000-000000000001'; b uuid:='00000000-0000-4000-8000-000000000002'; c uuid:='00000000-0000-4000-8000-000000000010'; inventory jsonb:='[{"resource_id":"mail/delivery","operation":"export"},{"resource_id":"mail/delivery","operation":"erasure"}]'; result jsonb; role_name text;
+BEGIN
+ INSERT INTO veyrost_privacy.cases(request_id,subject,evidence_expires_at,retention_approval) VALUES(c,a,clock_timestamp()+interval '1 day','synthetic-only');
+ INSERT INTO veyrost_privacy.processor_evidence(request_id,subject,resource_id,operation,disposition) VALUES(c,a,'mail/delivery','export','pending');
+ result:=veyrost_privacy.evidence_coverage(c,a,inventory);
+ IF result->>'missing'<>'1' OR result->>'unverified'<>'1' OR result->>'coverage_verified'<>'false' THEN RAISE EXCEPTION 'pending evidence accepted'; END IF;
+ BEGIN
+  INSERT INTO veyrost_privacy.processor_evidence(request_id,subject,resource_id,operation,disposition) VALUES(c,b,'mail/delivery','erasure','pending');
+  RAISE EXCEPTION 'foreign subject accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+ BEGIN
+  PERFORM veyrost_privacy.evidence_coverage(c,b,inventory);
+  RAISE EXCEPTION 'foreign case accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  UPDATE veyrost_privacy.processor_evidence SET disposition='verified' WHERE request_id=c;
+  RAISE EXCEPTION 'unverified digest accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ UPDATE veyrost_privacy.processor_evidence SET disposition='verified',evidence_sha256=repeat('a',64),verified_at=statement_timestamp() WHERE request_id=c;
+ INSERT INTO veyrost_privacy.processor_evidence(request_id,subject,resource_id,operation,disposition,evidence_sha256,verified_at) VALUES(c,a,'mail/delivery','erasure','verified',repeat('b',64),statement_timestamp());
+ result:=veyrost_privacy.evidence_coverage(c,a,inventory);
+ IF result->>'coverage_verified'<>'true' OR result->>'account_erased'<>'false' OR result->>'full_export_complete'<>'false' THEN RAISE EXCEPTION 'coverage misrepresented'; END IF;
+ BEGIN
+  PERFORM veyrost_privacy.evidence_coverage(c,a,inventory||inventory);
+  RAISE EXCEPTION 'duplicate inventory accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ INSERT INTO veyrost_privacy.processor_evidence(request_id,subject,resource_id,operation,disposition) VALUES(c,a,'other','backup','pending');
+ IF veyrost_privacy.evidence_coverage(c,a,inventory)->>'coverage_verified'<>'false' THEN RAISE EXCEPTION 'unknown receipt accepted'; END IF;
+ DELETE FROM veyrost_privacy.processor_evidence WHERE request_id=c AND resource_id='other';
+ UPDATE veyrost_privacy.cases SET opened_at=statement_timestamp()-interval '2 days',evidence_expires_at=statement_timestamp()-interval '1 day' WHERE request_id=c;
+ IF veyrost_privacy.evidence_coverage(c,a,inventory)->>'expired'<>'true' OR veyrost_privacy.evidence_coverage(c,a,inventory)->>'coverage_verified'<>'false' THEN RAISE EXCEPTION 'expired receipt accepted'; END IF;
+ FOREACH role_name IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+  IF has_table_privilege(role_name,'veyrost_privacy.cases','SELECT') OR has_table_privilege(role_name,'veyrost_privacy.processor_evidence','INSERT') OR has_function_privilege(role_name,'veyrost_privacy.evidence_coverage(uuid,uuid,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'ledger privilege leak'; END IF;
+ END LOOP;
+END $ledger_test$;
+\echo PASS: private processor evidence coverage, subject binding, expiry and restricted privileges.
