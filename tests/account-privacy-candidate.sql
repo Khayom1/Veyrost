@@ -81,6 +81,16 @@ BEGIN
    IF actual::text LIKE '%BOB_PRIVATE_MARKER%' OR actual::text LIKE '%DO_NOT_EXPORT_SECRET%' THEN RAISE EXCEPTION 'category leaks data: %',category; END IF;
   END LOOP;
  END;
+ page:=veyrost_privacy.collect_structured_snapshot(a);
+ IF page->>'structured_database_complete'<>'true' OR page->>'full_export_complete'<>'false' OR page->>'subject'<>a::text OR (SELECT count(*) FROM jsonb_object_keys(page->'data'))<>15 OR page::text LIKE '%BOB_PRIVATE_MARKER%' OR page::text LIKE '%DO_NOT_EXPORT_SECRET%' THEN RAISE EXCEPTION 'structured snapshot boundary failed'; END IF;
+ BEGIN
+  PERFORM veyrost_privacy.collect_structured_snapshot(a,1,16777216);
+  RAISE EXCEPTION 'row budget not enforced';
+ EXCEPTION WHEN program_limit_exceeded THEN NULL; END;
+ BEGIN
+  PERFORM veyrost_privacy.collect_structured_snapshot(a,10000,20);
+  RAISE EXCEPTION 'byte budget not enforced';
+ EXCEPTION WHEN program_limit_exceeded THEN NULL; END;
  page:=veyrost_privacy.collect_page(a,'orders',1,0);
  IF jsonb_array_length(page->'items')<>1 OR page::text LIKE '%BOB_PRIVATE_MARKER%' OR page->>'next_offset' IS NOT NULL THEN RAISE EXCEPTION 'page isolation failed'; END IF;
  IF jsonb_array_length(veyrost_privacy.collect_page(a,'orders',1,1)->'items')<>0 THEN RAISE EXCEPTION 'unexpected second page'; END IF;
@@ -119,6 +129,33 @@ END $test$;
 COMMIT;
 \echo PASS: bounded consistent pages and actual scoped product erasure of synthetic subject; other subjects and Auth preserved.
 
+-- Product child FK must block deletion even if not directly related to auth.users.
+CREATE UNIQUE INDEX fixture_listings_id ON public.add_cars_listings(id);
+CREATE TABLE public.future_listing_child(listing_id int REFERENCES public.add_cars_listings(id) ON DELETE CASCADE);
+INSERT INTO public.future_listing_child VALUES (4);
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+DO $test$
+DECLARE b uuid:='00000000-0000-4000-8000-000000000002'; plan jsonb;
+BEGIN
+ plan:=veyrost_privacy.erasure_preflight(b)->'counts';
+ BEGIN
+  PERFORM veyrost_privacy.erase_owned_product_rows(b,plan,true);
+  RAISE EXCEPTION 'child FK accepted';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN
+  IF SQLERRM<>'unclassified_product_child_relation' THEN RAISE; END IF;
+ END;
+ IF NOT EXISTS(SELECT 1 FROM public.future_listing_child WHERE listing_id=4) THEN RAISE EXCEPTION 'child row lost'; END IF;
+END $test$;
+COMMIT;
+DROP TABLE public.future_listing_child;
+DO $test$
+DECLARE role_name text;
+BEGIN
+ FOREACH role_name IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+  IF has_function_privilege(role_name,'veyrost_privacy.collect_page(uuid,text,integer,integer)','EXECUTE') OR has_function_privilege(role_name,'veyrost_privacy.collect_structured_snapshot(uuid,integer,integer)','EXECUTE') OR has_function_privilege(role_name,'veyrost_privacy.erase_owned_product_rows(uuid,jsonb,boolean)','EXECUTE') THEN RAISE EXCEPTION 'new function privilege leak'; END IF;
+ END LOOP;
+END $test$;
+\echo PASS: complete bounded structured snapshot, budgets, child FK protection and restricted functions.
 CREATE TABLE public.future_unknown(subject uuid REFERENCES auth.users);
 DO $test$ BEGIN
   IF veyrost_privacy.erasure_preflight('00000000-0000-4000-8000-000000000001')#>>'{counts,unclassified_foreign_keys}'<>'1' THEN RAISE EXCEPTION 'unknown dependency not detected'; END IF;
