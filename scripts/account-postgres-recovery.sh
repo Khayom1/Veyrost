@@ -7,7 +7,7 @@ ulimit -c 0
 fail(){ printf '%s\n' "Account recovery stopped at $stage. No release approval." >&2; exit 1; }
 stage=configuration
 [[ $# == 3 && -z ${PGSERVICE:-} && -z ${PGHOSTADDR:-} && -z ${PGPASSWORD:-} ]] || fail
-[[ ${PGDATABASE:-} =~ ^[a-zA-Z_][a-zA-Z_0-9]{0,62}$ && -n ${PGUSER:-} && -n ${PGHOST:-} ]] || fail
+[[ ${PGDATABASE:-} =~ ^[a-zA-Z_][a-zA-Z_0-9]{0,62}$ && -n ${PGUSER:-} && -n ${PGHOST:-} && $PGHOST != *,* ]] || fail
 for cmd in age psql pg_dump pg_restore sha256sum realpath; do command -v "$cmd" >/dev/null || fail; done
 mode=$1
 folder=$(realpath -e -- "$2")
@@ -53,6 +53,39 @@ set local intervalstyle='iso_8601';
 set local bytea_output='hex';
 set local extra_float_digits=3;
 set local row_security=off;
+-- Bind permissions to object and role names. OIDs and ACL order can change
+-- between clusters. Hash the catalog stream together with the physical rows.
+with relations as (
+ select c.*,n.nspname as schema_name
+ from pg_class c join pg_namespace n on n.oid=c.relnamespace
+ where n.nspname in ('public','auth','storage') and c.relkind in ('r','p')
+), privileges as (
+ select c.schema_name,c.relname,null::name as col,a.*
+ from relations c
+ cross join lateral aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a
+ union all
+ select c.schema_name,c.relname,t.attname,a.*
+ from relations c join pg_attribute t on t.attrelid=c.oid
+ cross join lateral aclexplode(t.attacl) a
+ where t.attnum>0 and not t.attisdropped
+), security_records as (
+ select jsonb_build_array('relation',schema_name,relname,relkind,
+   pg_get_userbyid(relowner),relrowsecurity,relforcerowsecurity) as record
+ from relations
+ union all
+ select jsonb_build_array('acl',schema_name,relname,col,pg_get_userbyid(grantor),
+   case when grantee<>0 then pg_get_userbyid(grantee) end,privilege_type,is_grantable)
+ from privileges
+ union all
+ select jsonb_build_array('policy',c.schema_name,c.relname,p.polname,
+   p.polcmd,p.polpermissive,
+   array(select case when role_id<>0 then pg_get_userbyid(role_id)::text end collate "C"
+         from unnest(p.polroles) role_id order by 1),
+   pg_get_expr(p.polqual,c.oid),pg_get_expr(p.polwithcheck,c.oid))
+ from relations c join pg_policy p on p.polrelid=c.oid
+)
+select 'access:' || encode(sha256(convert_to(record::text,'UTF8')),'hex')
+from security_records order by record::text collate "C";
 select format($stmt$
   select 'table:' || encode(convert_to(%L, 'UTF8'),'hex');
   copy (select sha256(convert_to(to_jsonb(t)::text,'UTF8')) as digest
@@ -66,7 +99,7 @@ rollback;
 SQL
   ) || return 1
   [[ $sum =~ ^[0-9a-f]{64}\ \ -$ ]] || return 1
-  printf 'rows-v1 %s' "${sum%% *}"
+  printf 'rows-access-v2 %s' "${sum%% *}"
 }
 case "$mode" in
  backup)
@@ -120,6 +153,9 @@ case "$mode" in
  restore)
   stage=isolation
   [[ $PGDATABASE == account_restore_fixture && ( $PGHOST == 127.0.0.1 || $PGHOST == /* ) ]] || { false; }
+  for file in "$archive" "$manifest" "$folder/SHA256SUMS"; do
+   [[ -f $file && -O $file && ! -L $file ]] || { false; }
+  done
   [[ -O $key && $(stat -c %a "$key") == 600 ]] || { false; }
   [[ $(sql -c "select current_setting('cluster_name')='veyrost-account-recovery'
    and current_database()='account_restore_fixture' and to_regnamespace('auth') is null
@@ -131,7 +167,7 @@ case "$mode" in
   receipt=$(age -d -i "$key" "$manifest")
   [[ ${receipt%%$'\n'*} == "$(sha256sum account.dump.age)" ]]
   evidence=${receipt#*$'\n'}
-  [[ ${evidence#*$'\n'} =~ ^rows-v1\ [a-f0-9]{64}$ ]]
+  [[ ${evidence#*$'\n'} =~ ^rows-access-v2\ [a-f0-9]{64}$ ]]
   age -d -i "$key" "$archive" | pg_restore --list >/dev/null
   stage=restore
   age -d -i "$key" "$archive" | pg_restore -w --exit-on-error --single-transaction -d account_restore_fixture >/dev/null
