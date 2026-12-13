@@ -104,7 +104,7 @@ const checks = [
   ["AUD-04","Dialogue and spatial audio","Timeline-synchronized vehicle, door, footstep, tool, wire and MENU repair effects","3d/src/audio-timeline.mjs",/AUDIO_EVENTS[\s\S]*wire-connect[\s\S]*engine-departure/],
   ["AUD-05","Dialogue and spatial audio","Opt-in/mute button, accessible status and persistent dialogue captions","3d/index.html",/id="audio-toggle"[\s\S]*aria-pressed="false"[\s\S]*id="audio-status"[\s\S]*id="dialogue-caption"/],
 
-  // Autonomous engineering agents requested for the VEYROST group platform.
+  // Retired historical inventory only. These IDs are preserved for regression comparisons and assign no work.
   ["AGT-01","Engineering agent system","Repository planning and task orchestration runtime",null,null],
   ["AGT-02","Engineering agent system","Automated repository audit and issue triage agents",null,null],
   ["AGT-03","Engineering agent system","Guarded implementation, review, test and release agents",null,null],

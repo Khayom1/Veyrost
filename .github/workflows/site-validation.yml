@@ -105,6 +105,17 @@ jobs:
           [[ "$ready" == 1 ]]
           docker exec veyrost-order-pause-test psql -X -v ON_ERROR_STOP=1 -U postgres -f /repo/tests/order-intake-pause.sql
 
+          # Restore the synthetic fixture to a different database inside the networkless container.
+          docker exec veyrost-order-pause-test sh -eu -c '
+            umask 077
+            pg_dump -U postgres -Fc -f /tmp/orders.dump postgres
+            sha256sum /tmp/orders.dump > /tmp/orders.sha256
+            createdb -U postgres -T template0 veyrost_restore_fixture
+            sha256sum -c /tmp/orders.sha256
+            pg_restore -U postgres --exit-on-error --single-transaction -d veyrost_restore_fixture /tmp/orders.dump
+            psql -X -v ON_ERROR_STOP=1 -U postgres -d veyrost_restore_fixture -f /repo/tests/order-restore.sql
+          '
+
       - name: Install Chromium for responsive browser testing
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
