@@ -116,6 +116,8 @@ BEGIN
  IF current_setting('transaction_isolation')<>'serializable' THEN RAISE EXCEPTION 'serializable_transaction_required' USING ERRCODE='25001'; END IF;
  -- Lock only the two candidate product tables to serialize local writes.
  LOCK TABLE public.add_cars_listings,public.studio_projects IN SHARE ROW EXCLUSIVE MODE;
+ -- A future child relation may cascade or retain records not covered by the plan.
+ IF EXISTS(SELECT 1 FROM pg_catalog.pg_constraint WHERE contype='f' AND confrelid IN ('public.add_cars_listings'::regclass,'public.studio_projects'::regclass)) THEN RAISE EXCEPTION 'unclassified_product_child_relation' USING ERRCODE='55000'; END IF;
  plan:=veyrost_privacy.erasure_preflight(subject);
  IF plan->'counts' IS DISTINCT FROM expected THEN RAISE EXCEPTION 'stale_erasure_plan' USING ERRCODE='40001'; END IF;
  IF (expected->>'unclassified_foreign_keys')::bigint<>0 OR (expected->>'staff')::bigint<>0 OR (expected->>'storage_objects')::bigint<>0 THEN RAISE EXCEPTION 'unresolved_dependency' USING ERRCODE='55000'; END IF;
@@ -127,5 +129,36 @@ BEGIN
  RETURN jsonb_build_object('status','product_rows_erased_pending_external_verification','listings',listings_count,'studio',studio_count,'account_erased',false);
 END $privacy_body$;
 REVOKE ALL ON FUNCTION veyrost_privacy.erase_owned_product_rows(uuid,jsonb,boolean) FROM PUBLIC,anon,authenticated,service_role;
+
+
+-- Complete structured snapshot for an operator using one read-only transaction.
+-- This function deliberately does not claim external/file/backup coverage.
+CREATE OR REPLACE FUNCTION veyrost_privacy.collect_structured_snapshot(subject uuid, max_rows integer DEFAULT 10000, max_bytes integer DEFAULT 16777216)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $snapshot_body$
+DECLARE category text; offset_value integer; page jsonb; items jsonb; result jsonb := '{}'::jsonb; row_count bigint := 0; byte_count bigint := 0; envelope jsonb;
+BEGIN
+ IF max_rows IS NULL OR max_rows NOT BETWEEN 1 AND 100000 OR max_bytes IS NULL OR max_bytes NOT BETWEEN 1 AND 67108864 THEN RAISE EXCEPTION 'invalid_export_limits' USING ERRCODE='22023'; END IF;
+ IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable') OR current_setting('transaction_read_only')<>'on' THEN RAISE EXCEPTION 'consistent_read_only_transaction_required' USING ERRCODE='25001'; END IF;
+ FOREACH category IN ARRAY ARRAY['profile','identities','sessions','mfa','consents','orders','replies','order_status_history','questionnaires','releases','listings','studio','credit_wallets','credit_events','storage_metadata'] LOOP
+  items := '[]'::jsonb;
+  offset_value := 0;
+  LOOP
+   page := veyrost_privacy.collect_page(subject,category,100,offset_value);
+   row_count := row_count+jsonb_array_length(page->'items');
+   byte_count := byte_count+octet_length((page->'items')::text);
+   IF row_count>max_rows OR byte_count>max_bytes THEN RAISE EXCEPTION 'export_budget_exceeded' USING ERRCODE='54000'; END IF;
+   items := items||(page->'items');
+   EXIT WHEN page->>'next_offset' IS NULL;
+   IF (page->>'next_offset')::integer<>offset_value+100 THEN RAISE EXCEPTION 'invalid_export_cursor' USING ERRCODE='55000'; END IF;
+   offset_value := (page->>'next_offset')::integer;
+  END LOOP;
+  result := result||jsonb_build_object(category,items);
+ END LOOP;
+ IF jsonb_array_length(result->'profile')<>1 OR result#>>'{profile,0,id}' IS DISTINCT FROM subject::text THEN RAISE EXCEPTION 'subject_mismatch' USING ERRCODE='55000'; END IF;
+ envelope := jsonb_build_object('schema_version',1,'status','operator_review_required','structured_database_complete',true,'full_export_complete',false,'subject',subject,'data',result,'review',jsonb_build_array('third_party_content','support_and_mail','operational_records','product_and_hosting_stores','storage_files','auth_audit_and_backups','staff_and_credit_claims'));
+ IF octet_length(envelope::text)>max_bytes THEN RAISE EXCEPTION 'export_budget_exceeded' USING ERRCODE='54000'; END IF;
+ RETURN envelope;
+END $snapshot_body$;
+REVOKE ALL ON FUNCTION veyrost_privacy.collect_structured_snapshot(uuid,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
 
 COMMIT;
