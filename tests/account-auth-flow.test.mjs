@@ -135,7 +135,7 @@ test("mail transport, CAPTCHA and bare rate-limit errors remain actionable",()=>
 
 
 test("OAuth is offered only when the runtime provider explicitly enables it",()=>{for(const x of [null,{}, {external:{google:false}},{external:{google:"true"}}])assert.equal(isOAuthProviderEnabled(x,"google"),false);assert.equal(isOAuthProviderEnabled({external:{google:true}},"google"),true)});
-test("Google starts hidden and checks runtime settings before redirecting",async()=>{const html=await readFile(new URL("../account.html",import.meta.url),"utf8");assert.match(html,/id="google-signin"[^>]*hidden disabled/);assert.match(html,/\/auth\/v1\/settings/);assert.match(html,/if\(!\(await refreshGoogleAvailability\(\)\)\)/)});
+test("Google starts hidden and checks runtime settings before redirecting",async()=>{const html=await readFile(new URL("../account.html",import.meta.url),"utf8");assert.match(html,/id="google-signin"[^>]*hidden disabled/);assert.match(html,/\/auth\/v1\/settings/);assert.match(html,/if\(!isOAuthProviderEnabled\(settings,provider\)\)/)});
 
 
 test("account controls do not depend on a static third-party SDK import",async()=>{const html=await readFile(new URL("../account.html",import.meta.url),"utf8");assert.doesNotMatch(html,/import \{ supabase[^\n]+from "\.\/assets\/veyrost-auth-client\.mjs"/);assert.match(html,/await Promise\.race\(\[import\("\.\/assets\/veyrost-auth-client\.mjs"\)/);assert.match(html,/id="auth-submit"[^>]*disabled/);assert.match(html,/id="auth-retry"/);assert.match(html,/id="auth-form"[^>]*method="post"/);assert.match(html,/authReady=true/);});
@@ -179,3 +179,5 @@ test("production post-auth paths are clean and legacy bookmarks stay compatible"
  assert.equal(safeNextPath("/index.html"),"/");
  assert.equal(accountEntryPath("https://veyrost.is-a.dev"),"/account.html");
 });
+
+test("GitHub provider starts disabled and requires explicit runtime enablement",async()=>{const html=await readFile(new URL("../account.html",import.meta.url),"utf8");assert.match(html,/id="github-signin"[^>]*hidden disabled/);assert.match(html,/provider:"github",options:\{redirectTo:oauthRedirectUrl\(\),scopes:"user:email"\}/);assert.match(html,/if\(!isOAuthProviderEnabled\(settings,provider\)\)/);assert.doesNotMatch(html,/scopes:"[^"]*\brepo\b/);assert.equal(isOAuthProviderEnabled({external:{github:true}},"github"),true);assert.equal(isOAuthProviderEnabled({external:{github:"true"}},"github"),false);});
