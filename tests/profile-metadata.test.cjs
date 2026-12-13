@@ -106,3 +106,28 @@ test("profile language dropdown exposes all locales and marks the current page",
     assert.ok(current[0].includes('href="' + file + '"'), file + " current locale must match its URL");
   }
 });
+
+test("each localized founder page visibly connects the three name forms to the same profile", () => {
+  const names = { en: "Khayom Abdurahmonov", tg: "Хайём Абдураҳмонов", ru: "Абдурахмонов Хайём" };
+  for (const file of PROFILES) {
+    const html = read(file);
+    const data = structuredProfile(html, file);
+    const lang = LANGUAGES[file];
+    const headings = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
+    assert.deepEqual(headings.map(match => match[1].trim()), [names[lang]], file + " localized heading");
+    assert.ok(html.includes("<title>" + names[lang] + " — "), file + " localized title");
+    assert.ok(data.name.startsWith(names[lang] + " — "), file + " localized profile name");
+
+    const body = html.split(/<body\b[^>]*>/i)[1]
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>|<!--[\s\S]*?-->|<[^>]+>/gi, " ")
+      .replace(/\s+/g, " ");
+    for (const name of Object.values(names)) {
+      assert.ok(body.includes(name), file + " missing visible name: " + name);
+      assert.ok([data.mainEntity.name, ...data.mainEntity.alternateName].includes(name), file + " missing structured name: " + name);
+    }
+    const personal = "https://khayom1.github.io/Khayom1/";
+    assert.ok(data.mainEntity.sameAs.includes(personal), file + " personal identity link");
+    const localized = personal + (lang === "en" ? "" : lang + ".html");
+    assert.ok(html.includes('href="' + localized + '"'), file + " localized personal link");
+  }
+});
