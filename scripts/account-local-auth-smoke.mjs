@@ -46,6 +46,10 @@ assert.equal(settings.result.external.email,true,"local email provider is enable
 assert.equal(settings.result.external.google??false,false);
 assert.equal(settings.result.external.github??false,false);
 const sample={email:"account-test-"+randomUUID()+"@example.invalid",password:"Fixture-"+randomUUID()};
+const weakFixture={email:"short-password-"+randomUUID()+"@example.invalid",password:"TooShort!9"};
+const weakSignup=await request("/signup","POST",weakFixture);
+assert.equal(weakSignup.status,422,"Auth rejects a short password on its public signup endpoint");
+assert.equal(weakSignup.result?.error_code,"weak_password","Upstream reports its configured password policy");
 const created=await request("/signup","POST",sample);
 assert.ok(created.status>=200&&created.status<300,"local signup succeeded");
 assert.ok(created.result?.id||created.result?.user?.id,"local Auth returned an identity");
@@ -170,6 +174,84 @@ try{
  assert.match(cookie,/^__Host-veyrost-account=[a-f0-9]{64};/);
  assert.match(cookie,/; Secure; HttpOnly; SameSite=Lax$/);
  const sessionCookie=cookie.split(";")[0];
+ const manage=(action,session,body={})=>handleAccountSession(sessionRequest("/api/session/"+action,"POST",session,body),env);
+ const policy=await manage("signup","",{...weakFixture,captchaToken:"local-fixture-only"});
+ assert.equal(policy.status,400);
+ assert.equal((await policy.json()).error,"password_policy");
+ const directUpdate=await actualFetch(new URL("/auth/v1/user",base),{
+  method:"PUT",headers:{apikey:key,authorization:"Bearer "+(await request("/token?grant_type=password","POST",sample)).result.access_token,"content-type":"application/json"},
+  body:JSON.stringify({password:weakFixture.password}),redirect:"error",signal:AbortSignal.timeout(10000)
+ });
+ assert.equal(directUpdate.status,422,"Auth rejects short passwords on direct authenticated update");
+ assert.equal((await directUpdate.json()).error_code,"weak_password");
+ console.log("PASS password length enforced by Account and direct disposable Auth signup and update");
+
+ const fixtureAdmin=config.SERVICE_ROLE_KEY;
+ assert.ok(typeof fixtureAdmin==="string"&&fixtureAdmin.length>0);
+ const adminHeaders={apikey:fixtureAdmin,authorization:"Bearer "+fixtureAdmin,"content-type":"application/json"};
+ const otherSample={email:"isolation-"+randomUUID()+"@example.invalid",password:"Fixture-"+randomUUID()};
+ const otherCreated=await actualFetch(new URL("/auth/v1/admin/users",base),{
+  method:"POST",headers:adminHeaders,body:JSON.stringify({...otherSample,email_confirm:true}),
+  redirect:"error",signal:AbortSignal.timeout(10000)
+ });
+ assert.equal(otherCreated.status,200);
+ const otherId=(await otherCreated.json()).id;
+ assert.match(otherId,/^[0-9a-f-]{36}$/i);
+ assert.notEqual(otherId,identity.id);
+ async function signOther(){
+  const result=await manage("login","",{...otherSample,captchaToken:"local-fixture-only"});
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).user.id,otherId);
+  return result.headers.get("set-cookie").split(";")[0];
+ }
+ const otherCookie=await signOther();
+ await manage("profile",sessionCookie,{name:"Synthetic Owner A"}).then(r=>assert.equal(r.status,200));
+ await manage("profile",otherCookie,{name:"Synthetic Owner B"}).then(r=>assert.equal(r.status,200));
+ const ownerExport=(session,body={confirm:true})=>manage("export",session,body);
+ assert.equal((await ownerExport(sessionCookie,{confirm:true,userId:otherId})).status,400);
+ assert.deepEqual(await (await ownerExport(sessionCookie)).json(),{id:identity.id,email:sample.email,name:"Synthetic Owner A"});
+ assert.deepEqual(await (await ownerExport(otherCookie)).json(),{id:otherId,email:otherSample.email,name:"Synthetic Owner B"});
+ const listDevices=async session=>{
+  const result=await manage("devices",session);
+  assert.equal(result.status,200);
+  return (await result.json()).devices;
+ };
+ const extraCookie=await signOther();
+ const deviceB=(await listDevices(otherCookie)).find(d=>!d.current);
+ assert.ok(deviceB);
+ assert.equal((await listDevices(sessionCookie)).some(d=>d.id===deviceB.id),false);
+ assert.equal((await manage("disconnect",sessionCookie,{id:deviceB.id,confirm:true})).status,400);
+ assert.equal((await listDevices(extraCookie)).some(d=>d.current),true);
+ assert.equal((await manage("disconnect",otherCookie,{id:deviceB.id,confirm:true})).status,200);
+ assert.equal((await manage("devices",extraCookie)).status,401);
+ const logoutOtherFixture=await signOther();
+ assert.equal((await manage("logout-others",otherCookie,{confirm:true})).status,200);
+ assert.equal((await manage("devices",logoutOtherFixture)).status,401);
+ assert.equal((await manage("devices",sessionCookie)).status,200);
+ assert.equal((await manage("devices",otherCookie)).status,200);
+ console.log("PASS two isolated accounts: profile export, device separation, targeted and other-session revocation");
+
+ // Hard deletion is operator-only. Only this just-created fixture UUID can be targeted.
+ const removeUrl=new URL("/auth/v1/admin/users/"+otherId,base);
+ const ownerAuth=await request("/token?grant_type=password","POST",sample);
+ assert.equal(ownerAuth.status,200);
+ const deniedDeletion=await actualFetch(removeUrl,{
+  method:"DELETE",headers:{apikey:key,authorization:"Bearer "+ownerAuth.result.access_token},
+  redirect:"error",signal:AbortSignal.timeout(10000)
+ });
+ assert.ok([401,403].includes(deniedDeletion.status),"Public and ordinary user credentials cannot delete another identity");
+ assert.equal((await manage("devices",otherCookie)).status,200);
+ const deleted=await actualFetch(removeUrl,{
+  method:"DELETE",headers:adminHeaders,redirect:"error",signal:AbortSignal.timeout(10000)
+ });
+ assert.equal(deleted.status,200,"Local admin removes only the new disposable identity");
+ const noIdentity=await actualFetch(removeUrl,{headers:adminHeaders,redirect:"error",signal:AbortSignal.timeout(10000)});
+ assert.equal(noIdentity.status,404);
+ assert.equal((await manage("login","",{...otherSample,captchaToken:"local-fixture-only"})).status,401);
+ assert.equal((await manage("devices",otherCookie)).status,401);
+ assert.equal((await manage("devices",sessionCookie)).status,200);
+ console.log("PASS isolated operator deletion removes the fixture and invalidates its Account access only");
+
  const read=await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env);
  assert.equal(read.status,200);
  assert.equal((await read.json()).user.id,identity.id);
