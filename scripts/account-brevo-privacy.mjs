@@ -1,6 +1,7 @@
 // Operator-only Brevo adapter. Never pass browser credentials or call from a public route.
 // A trusted case coordinator must independently verify recipient history and holds.
 // No message body/OTP, provider secret, or raw provider response is logged or returned.
+import {createHash} from "node:crypto";
 const endpoint="https://api.brevo.com/v3";
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const emailPattern=/^[^\s@<>/\\]+@[^\s@<>/\\]+\.[^\s@<>/\\]+$/;
@@ -18,9 +19,9 @@ async function call(input,path,method="GET",query={}){
  const url=new URL(endpoint+path);
  for(const [key,value] of Object.entries(query))url.searchParams.set(key,String(value));
  let res;try{res=await (input.fetchImpl||fetch)(url,{method,headers:{"api-key":input.apiKey,accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});}catch{throw Error("brevo_transport_unavailable");}
- if(res.status===404)return {absent:true};
+ if(res.status===404&&method==="GET"&&path.startsWith("/contacts/"))return {absent:true};
  if(!res.ok)throw Error("brevo_http_"+res.status);
- if(method==="DELETE")return {accepted:true};
+ if(method==="DELETE"){if(res.status!==204)throw Error("brevo_delete_not_confirmed");return {accepted:true};}
  const reader=res.body?.getReader();if(!reader)throw Error("brevo_invalid_response");
  let bytes=0;const chunks=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>4*1024*1024){await reader.cancel();throw Error("brevo_response_budget");}chunks.push(value);}}finally{reader.releaseLock();}
@@ -41,17 +42,21 @@ async function getEvents(input,scope){
   if(!Array.isArray(data.events)||data.events.length>limit)throw Error("brevo_event_inventory_unverified");
   for(const event of data.events){
    const d=Date.parse(event.date);
-   if(normalize(event.email)!==scope.email||!Number.isFinite(d)||d<scope.start||d>=scope.end+day||typeof event.messageId!=="string"||event.messageId.length>512)throw Error("brevo_event_scope_mismatch");
+   if(normalize(event.email)!==scope.email||!Number.isFinite(d)||d<scope.start||d>=scope.end+day||typeof event.messageId!=="string"||!event.messageId.trim()||event.messageId.length>512)throw Error("brevo_event_scope_mismatch");
    all.push({email:scope.email,date:new Date(d).toISOString(),event:safeString(event.event),messageId:event.messageId,templateId:Number.isSafeInteger(event.templateId)?event.templateId:null});
   }
   if(data.events.length<limit)return all;
  }
  throw Error("brevo_event_budget_exceeded");
 }
+function fingerprint(scope,contact,events){
+ const sorted=events.map(e=>JSON.stringify(e)).sort();
+ return createHash("sha256").update(JSON.stringify({email:scope.email,start:scope.start,end:scope.end,contact,events:sorted})).digest("hex");
+}
 export async function exportBrevoCase(input){
  const scope=bind(input);
  const contact=await getContact(input,scope.email),events=await getEvents(input,scope);
- return {status:"operator_review_required",subject:input.subject,requestId:input.requestId,contact,events,window:{start:input.startDate,end:input.endDate},fullExportComplete:false,remaining:["custom_contact_attributes","historical_and_campaign_records","mail_preview_review","suppression_and_backup_retention"]};
+ return {status:"operator_review_required",subject:input.subject,requestId:input.requestId,contact,events,inventorySha256:fingerprint(scope,contact,events),window:{start:input.startDate,end:input.endDate},fullExportComplete:false,remaining:["custom_contact_attributes","historical_and_campaign_records","mail_preview_review","suppression_and_backup_retention"]};
 }
 export async function eraseBrevoCase(input){
  const scope=bind(input);
@@ -60,15 +65,15 @@ export async function eraseBrevoCase(input){
  await frozen();
  const contact=await getContact(input,scope.email),events=await getEvents(input,scope);
  // Compare the entire fresh inventory to independently reviewed evidence before mutation.
- if(input.approvedContactId!==(contact?.id??null)||!Array.isArray(input.approvedMessageIds)||input.approvedMessageIds.some(x=>typeof x!=="string"))throw Error("brevo_inventory_changed");
+ if(input.approvedInventorySha256!==fingerprint(scope,contact,events)||input.approvedContactId!==(contact?.id??null)||!Array.isArray(input.approvedMessageIds)||input.approvedMessageIds.some(x=>typeof x!=="string"))throw Error("brevo_inventory_changed");
  const expected=[...new Set(input.approvedMessageIds)].sort(),actual=[...new Set(events.map(x=>x.messageId))].sort();
  if(expected.length!==input.approvedMessageIds.length||JSON.stringify(expected)!==JSON.stringify(actual))throw Error("brevo_inventory_changed");
  // Email deletion can also remove suppression state; never perform if owner
  // has not independently approved the exclusive identity and suppression impact.
  await frozen();
- if(contact){const current=await getContact(input,scope.email);if(current?.id!==contact.id)throw Error("brevo_inventory_changed");await call(input,"/contacts/"+contact.id,"DELETE",{identifierType:"contact_id"});}
+ if(contact){const current=await getContact(input,scope.email);if(fingerprint(scope,current,events)!==fingerprint(scope,contact,events))throw Error("brevo_inventory_changed");await call(input,"/contacts/"+contact.id,"DELETE",{identifierType:"contact_id"});}
  await frozen();
- if(actual.length)await call(input,"/smtp/log/"+encodeURIComponent(scope.email),"DELETE",{from_date:input.startDate,to_date:input.endDate});
+ if(actual.length){const latest=await getEvents(input,scope);if(fingerprint(scope,null,latest)!==fingerprint(scope,null,events))throw Error("brevo_inventory_changed");await call(input,"/smtp/log/"+encodeURIComponent(scope.email),"DELETE",{from_date:input.startDate,to_date:input.endDate});}
  await frozen();
  if(await getContact(input,scope.email)!==null||(await getEvents(input,scope)).length!==0)throw Error("brevo_erasure_unverified");
  return {status:"verified_contact_and_window_events_absent",subject:input.subject,requestId:input.requestId,window:{start:input.startDate,end:input.endDate},backupVerified:false,accountErased:false,remaining:["provider_preview_and_backup_attestation","other_time_windows","suppression_and_other_processors"]};
