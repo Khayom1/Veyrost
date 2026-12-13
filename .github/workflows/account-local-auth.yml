@@ -24,6 +24,7 @@ jobs:
       - name: Build pinned candidate and rollback and run provider contract tests
         run: |
           set -euo pipefail
+          git fetch --no-tags origin refs/pull/173/head
           node scripts/account-candidate-bundle.mjs "$RUNNER_TEMP/account-release" "$(git rev-parse HEAD)"
           node --test --test-reporter=spec tests/account*.test.mjs | tee "$RUNNER_TEMP/account-unit.log"
           for provider in google github; do
