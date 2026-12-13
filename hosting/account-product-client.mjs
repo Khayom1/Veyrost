@@ -145,3 +145,17 @@ export function productSessionStore(storage,{limit=60}={}){
   remove(key){run("DELETE FROM product_sessions WHERE key=?",key);}
  };
 }
+
+// Mount only on a private service binding dedicated to Account, never on a
+// public route. The registration and store come from trusted configuration.
+export function productRevocationService(clientId,store){
+ return {async fetch(request){
+  if(request.url!=="https://internal/revoke"||request.method!=="POST")return new Response(null,{status:404});
+  try{
+   const input=await boundedJSON(request);
+   if(!clientId||input?.clientId!==clientId||typeof input.subject!=="string"||!input.subject.trim())return new Response(null,{status:403});
+   await store.revoke(input.subject);
+   return new Response(null,{status:204});
+  }catch{return new Response(null,{status:503});}
+ }};
+}

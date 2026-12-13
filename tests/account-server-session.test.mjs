@@ -464,3 +464,24 @@ test("export returns only the current verified profile after confirmation",async
  assert.equal(response.headers.get("cache-control"),"private, no-store");
  assert.deepEqual(await response.json(),{id:user.id,email:user.email,name:"Sample"});
 });
+
+test("Worker bounds cancelled and malformed bodies before Auth and caps issuer responses",async t=>{
+ const {env}=fixture();
+ let calls=0;
+ t.mock.method(globalThis,"fetch",async()=>{calls++;return new Response("x".repeat(262145));});
+ for(const length of ["4","08","9000"]){
+  const req=request("/api/session/login","POST","",login);
+  req.headers.set("content-length",length);
+  assert.equal((await handleAccountSession(req,env)).status,400);
+ }
+ const controller=new AbortController();
+ const pending=handleAccountSession(new Request(origin+"/api/session/login",{
+  method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},duplex:"half",signal:controller.signal,
+  body:new ReadableStream({cancel:()=>new Promise(()=>{})})
+ }),env);
+ controller.abort();
+ assert.equal((await pending).status,400);
+ assert.equal(calls,0);
+ assert.equal((await handleAccountSession(request("/api/session/login","POST","",login),env)).status,503);
+ assert.equal(calls,1);
+});

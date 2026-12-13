@@ -1,6 +1,6 @@
 // Integration against the CLI's disposable Auth service, never a hosted project.
 // This checks actual upstream settings and the unconfirmed-account boundary.
-import {productClient} from "../hosting/account-product-client.mjs";
+import {productClient,productRevocationService} from "../hosting/account-product-client.mjs";
 import assert from "node:assert/strict";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
@@ -67,13 +67,28 @@ assert.ok(["localhost","127.0.0.1"].includes(mail.hostname)&&mail.protocol==="ht
 async function readOtp(email,marker,fetchMail=fetch){
  const url=new URL("/view/latest.html",mail);
  url.searchParams.set("query","to:"+email);
- const deadline=Date.now()+20000;
+ const deadline=Date.now()+45000;
  const pattern=new RegExp(marker+":\\s*([0-9]{8})(?![0-9])");
  while(Date.now()<deadline){
   const message=await fetchMail(url,{redirect:"error",signal:AbortSignal.timeout(5000)});
   if(message.ok){
    const code=(await message.text()).match(pattern)?.[1];
    if(code)return code;
+  }
+  // Mailpit HTML previews may be wrapped or disabled. Check only the
+  // exact synthetic recipient through the local API, with the same OTP rule.
+  const search=new URL("/api/v1/search",mail);
+  search.search=url.search;
+  const list=await fetchMail(search,{redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(list.ok){
+   for(const row of (await list.json()).messages.slice(0,5)){
+    if(!row.To?.some(to=>to.Address===email)||!/^[a-zA-Z0-9_-]+$/.test(row.ID))continue;
+    const detail=await fetchMail(new URL("/api/v1/message/"+row.ID,mail),{redirect:"error",signal:AbortSignal.timeout(5000)});
+    if(!detail.ok)continue;
+    const body=await detail.json();
+    const code=body.HTML?.match(pattern)?.[1]||body.Text?.match(pattern)?.[1];
+    if(code)return code;
+   }
   }
   await new Promise(resolve=>setTimeout(resolve,400));
  }
@@ -306,7 +321,21 @@ try{
   const exchange=()=>actualFetch(new URL("/auth/v1/oauth/token",base),{method:"POST",redirect:"error",headers:{apikey:key},body:new URLSearchParams({client_id:env.ACCOUNT_TEST_CLIENT_ID,grant_type:"authorization_code",code:callback.searchParams.get("code"),redirect_uri:env.ACCOUNT_TEST_CLIENT_CALLBACK,code_verifier:verifier})});
   let available=transaction;
   const take=async()=>{const once=available;available=null;return once;};
-  const member=await adapter.finish(callback.href,take);
+  // Disposable product stores exercise the private Account binding with real
+  // Auth grants. SQLite atomicity and quotas are tested separately.
+  function relyingParty(adapter,id){
+   const records=new Map();
+   const store={
+    create(key,value){records.set(key,value);return true;},
+    admit(key,operation){const row=records.get(key);return row&&{...row,operation};},
+    revoke(subject){for(const [key,row] of records)if(row.subject===subject)records.delete(key);}
+   };
+   const service=productRevocationService(id,store);
+   env["PRODUCT_"+id.replaceAll("-","").toUpperCase()]={fetch:(url,init)=>service.fetch(new Request(url,init))};
+   return adapter.sessions({store,permissions:["read"]});
+  }
+  const firstParty=relyingParty(adapter,client.client_id);
+  const {identity:member,handle:firstHandle}=await firstParty.login(callback.href,take);
   assert.equal(member.subject,identity.id);
   assert.deepEqual(Object.keys(member).filter(k=>k.includes("token")),[]);
   await assert.rejects(adapter.finish(callback.href,take),/invalid transaction/);
@@ -359,12 +388,18 @@ try{
   const inspectSecond=await manageGrant("consent",{authorizationId:secondId,action:"inspect"});
   assert.deepEqual((await inspectSecond.json()).scopes,["openid"]);
   const allow=await manageGrant("consent",{authorizationId:secondId,action:"approve",subject:identity.id});
-  const otherIdentity=await secondProduct.finish((await allow.json()).url,async()=>start.transaction);
+  const secondParty=relyingParty(secondProduct,other.client_id);
+  const {identity:otherIdentity,handle:secondHandle}=await secondParty.login((await allow.json()).url,async()=>start.transaction);
   assert.deepEqual(otherIdentity,{subject:identity.id,issuer:base.origin+"/auth/v1"});
   assert.equal((await (await manageGrant("grants",{})).json()).grants.length,2);
+  assert.equal((await firstParty.authorize(firstHandle,"read")).status,200);
+  assert.equal((await secondParty.authorize(firstHandle,"read")).status,401);
   assert.equal((await manageGrant("revoke-grant",{id:client.client_id,confirm:true})).status,200);
+  assert.equal((await firstParty.authorize(firstHandle,"read")).status,401);
+  assert.equal((await secondParty.authorize(secondHandle,"read")).status,200);
   assert.deepEqual((await (await manageGrant("grants",{})).json()).grants.map(g=>g.id),[other.client_id]);
   assert.equal((await manageGrant("revoke-grant",{id:other.client_id,confirm:true})).status,200);
+  assert.equal((await secondParty.authorize(secondHandle,"read")).status,401);
   console.log("PASS two product SSO clients, same user, independent permissions and selective revocation");
   assert.equal((await (await manageGrant("grants",{})).json()).grants.length,0);
   console.log("PASS local client grant list, cross-client rejection and revocation");

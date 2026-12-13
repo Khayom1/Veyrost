@@ -13,12 +13,40 @@ function sessionCookie(value,age){return SESSION_COOKIE+"="+value+"; Path=/; Max
 function clearCookie(response){response.headers.set("Set-Cookie",sessionCookie("",0));return response;}
 function readCookie(request){const values=(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(SESSION_COOKIE+"=")).map(x=>x.slice(SESSION_COOKIE.length+1));return values.length===1&&tokenPattern.test(values[0])?values[0]:null;}
 function newHandle(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");}
+async function boundedBytes(message,limit,signal,timeout=8000){
+ const reader=message.body?.getReader();
+ if(!reader)throw Error("missing body");
+ let timer,interrupt,finished=false;
+ const stopped=new Promise((_,reject)=>{
+  interrupt=()=>reject(Error("body unavailable"));
+  timer=setTimeout(interrupt,timeout);
+  signal?.addEventListener("abort",interrupt,{once:true});
+ });
+ try{
+  const chunks=[];let size=0;
+  while(true){
+   if(signal?.aborted)throw Error("cancelled");
+   const {value,done}=await Promise.race([reader.read(),stopped]);
+   if(done){finished=true;break;}
+   size+=value.byteLength;
+   if(size>limit)throw Error("body size");
+   chunks.push(value);
+  }
+  const bytes=new Uint8Array(size);let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return bytes;
+ }finally{
+  clearTimeout(timer);signal?.removeEventListener("abort",interrupt);
+  if(!finished)void reader.cancel().catch(()=>{});
+  reader.releaseLock();
+ }
+}
 async function bodyJson(request){
  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get("Content-Type")||""))throw Error("content type");
- const reader=request.body?.getReader();if(!reader)throw Error("body");
- const chunks=[];let size=0;
- try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();throw Error("body size");}chunks.push(value);}}finally{reader.releaseLock();}
- const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ const length=request.headers.get("Content-Length");
+ if(length!==null&&(!/^(0|[1-9]\d{0,3})$/.test(length)||Number(length)>8192))throw Error("body size");
+ const bytes=await boundedBytes(request,8192,request.signal);
+ if(length!==null&&Number(length)!==bytes.length)throw Error("length mismatch");
  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
 export function isPilotConfigured(env){return env.ACCOUNT_SERVER_PILOT==="true"&&projectPattern.test(env.ACCOUNT_TEST_AUTH_ORIGIN||"")&&env.ACCOUNT_TEST_AUTH_ORIGIN!==forbiddenProduction&&typeof env.ACCOUNT_TEST_PUBLISHABLE_KEY==="string"&&env.ACCOUNT_TEST_PUBLISHABLE_KEY.startsWith("sb_publishable_")&&!!env.ACCOUNT_SESSIONS;}
@@ -29,7 +57,9 @@ async function fixedFetch(url,options){
  try{new Request(url,{redirect});}catch{redirect="manual";}
  const response=await fetch(url,{...options,redirect});
  if(response.status>=300&&response.status<400)throw Error("redirect rejected");
- return response;
+ if(!response.body||url.startsWith("https://api.pwnedpasswords.com/"))return response;
+ const bytes=await boundedBytes(response,262144,options.signal);
+ return new Response(bytes,{status:response.status,headers:{"Content-Type":"application/json"}});
 }
 async function authRequest(env,path,{method="GET",token,body}={}){
  const headers=new Headers({apikey:env.ACCOUNT_TEST_PUBLISHABLE_KEY,Accept:"application/json"});
@@ -569,6 +599,13 @@ async function manage(env,session,user,handle,action,input){
   if(action==="revoke-grant"){
    const client=input.id;
    if(input.confirm!==true||!clients.has(client))return invalid();
+   // Acknowledge invalidation in the selected product before reporting success.
+   const service=env["PRODUCT_"+client.replaceAll("-","").toUpperCase()];
+   if(!service)return json(503,{error:"unavailable"});
+   const ack=await service.fetch("https://internal/revoke",{method:"POST",redirect:"manual",
+    signal:AbortSignal.timeout(3000),headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({clientId:client,subject:user.id})});
+   if(ack.status!==204)return json(503,{error:"unavailable"});
    const removed=await authRequest(env,"/user/oauth/grants?client_id="+client,{method:"DELETE",token});
    if(!removed.ok)throw Error("grant revocation failed");
    return json(200,{revoked:true});
