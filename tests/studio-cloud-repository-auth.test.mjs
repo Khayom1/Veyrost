@@ -25,6 +25,16 @@ test('official SDK must verify the same token before independent account lookup'
  for(const input of ['', 'a b','x'.repeat(4097)])assert.equal(await f.verify(input),null);
  assert.equal(f.calls.length,2)
 });
+test('direct Studio owner verifier rejects all delegated OAuth tokens before account lookup',async()=>{
+ for(const client_id of ['33333333-3333-4333-8333-333333333333',null,'',false,undefined]){
+  const delegated={...claims,client_id};
+  assert.equal(verifiedStudioClaims(delegated,issuer,now),null);
+  const f=fixture({claimResult:{data:{claims:delegated}}});
+  assert.equal(await f.verify('delegated-fixture-token'),null);
+  assert.deepEqual(f.calls,[['claims','delegated-fixture-token']]);
+ }
+ assert.deepEqual(await fixture().verify('direct-fixture-token'),identity);
+});
 test('account mismatch, unconfirmed, banned, deleted and provider failures never authorize',async()=>{
  const badClaims=fixture({claimResult:{error:{message:'fixture'}}});assert.equal(await badClaims.verify('fixture-token'),null);assert.equal(badClaims.calls.length,1);
  for(const user of [{...account,id:sessionId},{...account,is_anonymous:true},{...account,email_confirmed_at:null},{...account,banned_until:new Date(now+1).toISOString()},{...account,deleted_at:'fixture'}]){

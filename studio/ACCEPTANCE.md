@@ -29,6 +29,10 @@ The Pages script initializes a temporary socket-only cluster. It requires a non-
 - The grant broker retains only token hashes for at most five minutes and one current grant per owner and repository. Use username `studio` and supply the token through a credential prompt. Issuing a new grant, revoking it or restarting the broker invalidates the old grant. Control and reader need restricted access to the same broker. A shared revocation service and isolated process boundary are required before scaling.
 - Resource reservations use server-managed attestations, expiring free-use verification, per-link and shared caps, and one receipt per owner/request. Call reserve_metadata only after fresh MFA and policy admission in a trusted owner transaction. Commit before provider dispatch and revalidate revocation. No provider dispatcher, secrets, paid provisioning or checkout is enabled.
 
+## Direct-session review
+
+The direct Supabase owner verifier rejects any verified claim set containing `client_id`, even null or empty values. A delegated OAuth access token is not a direct Studio owner session. Use the dedicated Account product-grant adapter and transactional live revocation boundary for future SSO. This is a source-level defense; do not mount the candidate or infer production readiness until exact-head tests and live isolation gates pass.
+
 ## Next verification
 
 Wire the Account product grant to a real Studio session verifier, review page and Git service isolation, and validate a zero-cost hosting namespace and available quotas. Repeat the two-account tests against that authorized staging environment. Keep public routes disabled until privacy, retention, backups, moderation, independent review and owner approval are complete. To roll back a staging exercise, disable new routes, revoke grants, remove Pages pointers and restore the prior verified application artifact. Retain private data. Reconcile revocations, deletions and unpublished sites before exposing any restore.

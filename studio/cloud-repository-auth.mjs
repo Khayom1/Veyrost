@@ -9,7 +9,9 @@ function issuerValid(value){
 // Only claims already verified by the official SDK are accepted.
 // No unverified JWT decoding, custom cryptographic implementation or user_metadata.
 export function verifiedStudioClaims(claims,issuer,now){
- if(!claims||!issuerValid(issuer)||claims.iss!==issuer||claims.role!=='authenticated'||claims.aal!=='aal2'||claims.is_anonymous!==false||!uuid(claims.sub)||!uuid(claims.session_id))return null;
+ // This direct-session verifier must never admit an OAuth delegated token.
+ // Product sessions use a separately verified Studio-specific grant boundary.
+ if(!claims||Object.hasOwn(claims,'client_id')||!issuerValid(issuer)||claims.iss!==issuer||claims.role!=='authenticated'||claims.aal!=='aal2'||claims.is_anonymous!==false||!uuid(claims.sub)||!uuid(claims.session_id))return null;
  const aud=claims.aud;if(aud!=='authenticated'&&!(Array.isArray(aud)&&aud.length===1&&aud[0]==='authenticated'))return null;
  if(!second(claims.exp)||!second(claims.iat)||claims.exp<=claims.iat||claims.iat*1000>now||claims.exp*1000<=now||claims.exp-claims.iat>3600||Object.hasOwn(claims,'nbf')&&(!second(claims.nbf)||claims.nbf*1000>now))return null;
  if(!Array.isArray(claims.amr)||claims.amr.length>16)return null;
