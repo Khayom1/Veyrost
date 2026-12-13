@@ -79,6 +79,9 @@ test("only confirmed Supabase users unlock the platform", () => {
   assert.equal(isConfirmedUser({ confirmed_at: "2026-12-05T00:00:00Z" }), true);
   assert.equal(isConfirmedUser({ email: "user@example.com" }), false);
   assert.equal(isConfirmedUser(null), false);
+  assert.equal(isConfirmedUser({is_anonymous:true,email_confirmed_at:"2026-12-05T00:00:00Z"}),false);
+  for(const value of [true,123,{},[]," ",""])assert.equal(isConfirmedUser({email_confirmed_at:value}),false);
+  assert.equal(isConfirmedUser({is_anonymous:false,email_confirmed_at:"2026-12-05T00:00:00Z"}),true);
 });
 
 test("account page uses shared PKCE auth, validated registration, confirmation recovery and neutral signup messaging", async () => {
