@@ -66,16 +66,23 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
      !Number.isSafeInteger(r.expiresAt)||r.expiresAt<=now||r.expiresAt>r.mfaAt+300000)return null;
   return r;
  }
+ function entitled(subject){
+  const [grant]=run('SELECT permissions FROM product_grants WHERE subject=?',subject);
+  if(!grant)return false;
+  const permissions=JSON.parse(grant.permissions);
+  return Array.isArray(permissions)&&permissions.includes('repository');
+ }
  const app=proof=>adapter.sessions({permissions:['repository'],store:{
   async create(key,record){
-   if(!uuid(record.subject))return false;
+   if(!uuid(record.subject)||!entitled(record.subject))return false;
    const verified=await check(proof,record.subject);
-   if(!verified)return false;
+   if(!verified||!entitled(record.subject))return false;
    // Stage an inaccessible session. Only a successful enrollment can activate it.
    const sessionId=crypto.randomUUID(),expiresAt=Math.min(record.expiresAt,verified.expiresAt);
    if(!sessions.create(key,{...record,expiresAt,sessionId,proof,mfaAt:verified.mfaAt,active:false}))return false;
    try{
     if(await enroll(issuer,record.subject)!==true)throw Error('Enrollment denied');
+    if(!entitled(record.subject))throw Error('Entitlement revoked');
     const result=run("UPDATE product_sessions SET record=json_set(record,'$.active',1) WHERE key=? AND expires>? RETURNING key",key,Date.now());
     if(result.length!==1)throw Error('Admission expired');
     return true;
@@ -84,9 +91,11 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
   remove:key=>sessions.remove(key)
  }});
  function lookup(id){
-  const [r]=run(`SELECT s.record FROM product_sessions s JOIN product_grants g USING(subject)
+  const [r]=run(`SELECT s.record,s.subject FROM product_sessions s JOIN product_grants g USING(subject)
     WHERE json_extract(s.record,'$.sessionId')=? AND s.expires>?`,id,Date.now());
-  return r&&JSON.parse(r.record);
+  if(!r)return null;
+  const record=JSON.parse(r.record);
+  return record.allowEmail===false&&record.subject===r.subject&&entitled(r.subject)?record:null;
  }
  async function verifyBrowserSession(header){
   const handle=cookie(header,session);
@@ -140,7 +149,12 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
    const result=await product.login(req.url,async()=>JSON.parse(row.data));
    const old=cookie(header,session);
    if(old)await product.logout(old);
-   const res=reply(303,session,result.handle,Math.floor((result.expiresAt-Date.now())/1000),origin+'/repositories');
+   // Bind the cookie to the shorter lifetime of the verified Account approval.
+   const key=encode(await hash(result.handle));
+   const [saved]=run('SELECT expires FROM product_sessions WHERE key=?',key);
+   const age=saved?Math.floor((Math.min(result.expiresAt,saved.expires)-Date.now())/1000):0;
+   if(age<1){sessions.remove(key);return reply(401,flow)}
+   const res=reply(303,session,result.handle,age,origin+'/repositories');
    res.headers.append('Set-Cookie',reply(200,flow).headers.get('Set-Cookie'));
    return res;
   }catch{return reply(403,callback?flow:undefined)}
