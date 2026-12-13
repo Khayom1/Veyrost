@@ -161,4 +161,53 @@ BEGIN
 END $snapshot_body$;
 REVOKE ALL ON FUNCTION veyrost_privacy.collect_structured_snapshot(uuid,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
 
+
+-- Private, operator-controlled evidence ledger. No public API or automatic erasure.
+-- Case identifiers are not Auth foreign keys: evidence survives approved identity
+-- deletion. They remain personal data and require their own approved retention.
+CREATE TABLE IF NOT EXISTS veyrost_privacy.cases (
+ request_id uuid PRIMARY KEY,
+ subject uuid NOT NULL,
+ opened_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ evidence_expires_at timestamptz NOT NULL,
+ retention_approval text NOT NULL CHECK (length(retention_approval) BETWEEN 1 AND 128),
+ CHECK (evidence_expires_at>opened_at),
+ UNIQUE(request_id,subject)
+);
+CREATE TABLE IF NOT EXISTS veyrost_privacy.processor_evidence (
+ request_id uuid NOT NULL,
+ subject uuid NOT NULL,
+ resource_id text NOT NULL CHECK (resource_id ~ '^[a-z0-9][a-z0-9._/-]{0,127}$'),
+ operation text NOT NULL CHECK(operation IN ('export','erasure','retention','backup','revocation')),
+ disposition text NOT NULL CHECK(disposition IN ('pending','verified','blocked','failed')),
+ evidence_sha256 text CHECK(evidence_sha256 ~ '^[0-9a-f]{64}$'),
+ verified_at timestamptz,
+ PRIMARY KEY(request_id,resource_id,operation),
+ FOREIGN KEY(request_id,subject) REFERENCES veyrost_privacy.cases(request_id,subject) ON DELETE RESTRICT,
+ CHECK ((disposition='verified' AND evidence_sha256 IS NOT NULL AND verified_at IS NOT NULL)
+     OR (disposition<>'verified' AND evidence_sha256 IS NULL AND verified_at IS NULL))
+);
+ALTER TABLE veyrost_privacy.cases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE veyrost_privacy.processor_evidence ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE veyrost_privacy.cases,veyrost_privacy.processor_evidence FROM PUBLIC,anon,authenticated,service_role;
+
+-- Read the evidence coverage, never infer full erasure or export from a digest.
+-- Expected pairs must come from independently approved inventory.
+CREATE OR REPLACE FUNCTION veyrost_privacy.evidence_coverage(case_id uuid, expected_subject uuid, expected jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $coverage_body$
+DECLARE missing integer; unverified integer; unexpected integer; expired boolean;
+BEGIN
+ IF case_id IS NULL OR expected_subject IS NULL OR expected IS NULL OR jsonb_typeof(expected)<>'array' THEN RAISE EXCEPTION 'invalid_case_inventory' USING ERRCODE='22023'; END IF;
+ IF jsonb_array_length(expected) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid_case_inventory' USING ERRCODE='22023'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(expected) e WHERE jsonb_typeof(e)<>'object' OR coalesce(e->>'resource_id','') !~ '^[a-z0-9][a-z0-9._/-]{0,127}$' OR coalesce(e->>'operation','') NOT IN ('export','erasure','retention','backup','revocation')) THEN RAISE EXCEPTION 'invalid_case_inventory' USING ERRCODE='22023'; END IF;
+ IF (SELECT count(DISTINCT (e->>'resource_id',e->>'operation')) FROM jsonb_array_elements(expected) e)<>jsonb_array_length(expected) THEN RAISE EXCEPTION 'duplicate_case_inventory' USING ERRCODE='22023'; END IF;
+ SELECT c.evidence_expires_at<=statement_timestamp() INTO expired FROM veyrost_privacy.cases c WHERE c.request_id=case_id AND c.subject=expected_subject;
+ IF NOT FOUND THEN RAISE EXCEPTION 'case_not_found' USING ERRCODE='22023'; END IF;
+ SELECT count(*) FILTER(WHERE p.request_id IS NULL),count(*) FILTER(WHERE p.request_id IS NOT NULL AND (p.disposition<>'verified' OR p.verified_at>statement_timestamp()))
+ INTO missing,unverified FROM jsonb_array_elements(expected) e LEFT JOIN veyrost_privacy.processor_evidence p ON p.request_id=case_id AND p.subject=expected_subject AND p.resource_id=e->>'resource_id' AND p.operation=e->>'operation';
+ SELECT count(*) INTO unexpected FROM veyrost_privacy.processor_evidence p WHERE p.request_id=case_id AND p.subject=expected_subject AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(expected) e WHERE p.resource_id=e->>'resource_id' AND p.operation=e->>'operation');
+ RETURN jsonb_build_object('missing',missing,'unverified',unverified,'unexpected',unexpected,'expired',expired,'coverage_verified',missing=0 AND unverified=0 AND unexpected=0 AND NOT expired,'account_erased',false,'full_export_complete',false);
+END $coverage_body$;
+REVOKE ALL ON FUNCTION veyrost_privacy.evidence_coverage(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
 COMMIT;
