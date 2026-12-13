@@ -118,11 +118,23 @@ jobs:
       - name: Require local OAuth, signed OIDC, MFA and rollback
         run: |
           set -euo pipefail
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/runtime" --no-audit --no-fund pg@8.23.1
+          export NODE_PATH="$RUNNER_TEMP/runtime/node_modules"
+          export STUDIO_FIXTURE_SOCKET
+          STUDIO_FIXTURE_SOCKET="$(mktemp -d "$RUNNER_TEMP/studio-fixture.XXXXXXXX")"
+          trap 'docker rm -f studio-account-pair >/dev/null 2>&1 || true' EXIT
+          docker run -d --name studio-account-pair --network none -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=studio_fixture \
+            -v "$STUDIO_FIXTURE_SOCKET:/var/run/postgresql" postgres:17 -c listen_addresses=''
+          for _ in {1..45}; do
+            if docker exec studio-account-pair sh -c 'test "$(head -n 1 "$PGDATA/postmaster.pid")" = 1' 2>/dev/null; then break; fi
+            sleep 1
+          done
+          docker exec studio-account-pair pg_isready -U postgres -d studio_fixture
           node scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json" "$RUNNER_TEMP/account-release" | tee "$RUNNER_TEMP/account-integration.log"
       - name: Verify evidence for this exact head
         run: |
           set -euo pipefail
-          for check in 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery' 'synthetic OTP rejection' 'password length enforced' 'two isolated accounts' 'isolated operator deletion'; do
+          for check in 'two Studio owners' 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery' 'synthetic OTP rejection' 'password length enforced' 'two isolated accounts' 'isolated operator deletion'; do
             grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
           done
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
