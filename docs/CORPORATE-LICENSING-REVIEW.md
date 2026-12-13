@@ -43,3 +43,5 @@ Preserve any valid historical MIT permissions and original versions. The rights 
 | Aura | [Repository](https://github.com/Khayom1/Aura); GitHub metadata returned no detected license | Unverified; no grant inferred |
 
 Each of the four MIT files was read from its source repository and the license designation confirmed. The first three shared identical license blob 5042cf1cb3f9c4bebc66475165352bd3ba7724c1; Bozorcha used 03cf498523473b713aec3bbc36d343d2f1252557. These findings do not grant rights over VEYROST or third-party content. No new root license is authorized. For each proposed reuse, preserve valid notices and verify provenance and the specific version.
+
+For statutory copyright and commercial-use review see [legal review register](CORPORATE-LEGAL-REVIEW.md). No owner or rights-holder approval has been inferred from repository control.

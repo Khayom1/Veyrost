@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const documents = ['docs/CORPORATE-REFERENCE.md','docs/CORPORATE-PRIVACY-DRAFT.md','docs/CORPORATE-TERMS-DRAFT.md','docs/CORPORATE-OPERATIONS-DRAFT.md','docs/CORPORATE-LICENSING-REVIEW.md','docs/CORPORATE-PR-REVIEW.md','THIRD-PARTY-NOTICES.md','docs/CORPORATE-RIGHTS-INVENTORY.md','docs/CORPORATE-RELEASE-ACCEPTANCE-DRAFT.md'];
+const documents = ['docs/CORPORATE-REFERENCE.md','docs/CORPORATE-PRIVACY-DRAFT.md','docs/CORPORATE-TERMS-DRAFT.md','docs/CORPORATE-OPERATIONS-DRAFT.md','docs/CORPORATE-LICENSING-REVIEW.md','docs/CORPORATE-PR-REVIEW.md','THIRD-PARTY-NOTICES.md','docs/CORPORATE-RIGHTS-INVENTORY.md','docs/CORPORATE-RELEASE-ACCEPTANCE-DRAFT.md','docs/CORPORATE-LEGAL-REVIEW.md','SECURITY.md'];
 const read = p => fs.readFileSync(path.join(root,p),'utf8');
 test('corporate governance relative links target existing tracked paths', () => {
   for (const p of documents) {
@@ -73,4 +73,14 @@ test('legal drafts preserve existing disclosures across all languages', () => {
   const terms=read('docs/CORPORATE-TERMS-DRAFT.md').split(/^## /m).slice(1,4);
   for (const block of privacy) for (const marker of ['VRC','SHA-256','JSON','Google','Gmail','Drive','Turnstile','Pwned Passwords','AURA','MediaPipe']) assert.ok(block.includes(marker),marker);
   for (const block of terms) assert.ok(block.includes('VRC'));
+});
+
+test('legal acceptance retains statutory obligations and private reporting is conditional', () => {
+  const law=read('docs/CORPORATE-LEGAL-REVIEW.md');
+  for (const marker of ['https://ncz.tj/node/53','https://ncz.tj/node/1922','Article 14(2)','three-working-day','not an erasure deadline','not a legal opinion']) assert.ok(law.includes(marker),marker);
+  const privacy=read('docs/CORPORATE-PRIVACY-DRAFT.md').split(/^## /m).slice(1,4);
+  for (const [i,marker] of ['three-working-day','се рӯзи корӣ','трёх рабочих дней'].entries()) assert.ok(privacy[i].includes(marker));
+  const security=read('SECURITY.md');
+  for (const marker of ['## English','## Тоҷикӣ','## Русский','If GitHub offers','not a claim of a monitored private channel']) assert.ok(security.includes(marker),marker);
+  assert.doesNotMatch(security,/security@veyrost\.com|privacy@veyrost\.com|guaranteed response/i);
 });

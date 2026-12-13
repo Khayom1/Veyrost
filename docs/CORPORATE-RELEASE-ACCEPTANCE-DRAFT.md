@@ -8,7 +8,7 @@ This is a proposed internal acceptance record, not a deployment command, a relea
 | Scope | Product, intended users, reviewed SHA, intended domain, explicit feature list and limitations | Product and corporate/Account responsibilities are mixed; candidate represented as live |
 | Isolation | Product-specific client registration, independent data boundary, owner-binding and denial tests | Shared privileged credentials, cross-product or cross-owner access |
 | Reliability | Complete CI at exact head, critical journey, accessibility and failure-mode results | Missing required workflow, changed head or unsupported functionality |
-| Privacy | Approved product-specific notice, inventory, applicable retention, request and deletion/restore paths | Unverified processor or unsupported privacy promise |
+| Privacy | Approved product-specific notice, inventory, legally reviewed data location/transfers, applicable retention, statutory request deadlines and deletion/restore paths | Unverified processor or unsupported privacy promise |
 | Rights | Review of source, assets, licenses, exact dependency notices | Rights or distribution terms unresolved for the shipped artifact |
 | Support | Confirmed monitored private channel and responsible handler | No verified support or incident route |
 | Deployment | Exact artifact identifier, authorized environment, read-only acceptance evidence and independent rollback plan | Unapproved production changes, cost or unresolved Account dependency |
@@ -30,3 +30,5 @@ Do not set any gate to verified on the basis of source alone. Keep existing cust
 
 ## Русский — критерии приёмки
 Для каждого продукта и окружения фиксируйте объём функций, проверенный коммит, независимую границу доступа и данных, полные проверки, конфиденциальность, права на материалы, подтверждённый канал поддержки и план отката. Каждый блокирующий фактор фиксируется отдельно. Проверки исходного кода не подтверждают действующее развёртывание. Производственный выпуск, миграция учётных записей, возобновление заказов и расходы требуют отдельного разрешения владельца.
+
+Review the [legal acceptance register](CORPORATE-LEGAL-REVIEW.md) before approval. Do not treat a source-only privacy review as legal clearance.

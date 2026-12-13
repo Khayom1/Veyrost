@@ -44,3 +44,5 @@ VEYROST предоставляет корпоративный сайт и дос
 
 ## Adoption checklist
 Confirm legal identity/authority, consumer and age requirements, IP permissions and licenses, contract/payment/refund and remedy terms, applicable law and complaint procedure, processor terms, version/effective date and language precedence. No current notice is changed; no rights are waived by this draft.
+
+See the [Tajikistan legal review register](CORPORATE-LEGAL-REVIEW.md) for seller status, required disclosures, contracting authority, consumer remedies and rights. Future commercial activation requires separate review; no registration or payment capability is asserted.
