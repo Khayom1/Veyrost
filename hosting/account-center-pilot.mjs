@@ -16,6 +16,7 @@ Object.assign(copy.tg,{title:"Ҳисоби шумо",notice:"Муҳити озм
 Object.assign(copy.en,{personalData:"Personal data",scopeNote:"The JSON file includes your account ID, email and name only. Save it on a private device.",download:"Download profile",requestNote:"For a fuller copy or account deletion, contact support. Requests require review. Never send a password or verification code.",requestData:"Contact support about my data"});
 Object.assign(copy.ru,{personalData:"Личные данные",scopeNote:"В JSON-файле будут только идентификатор аккаунта, адрес почты и имя. Сохраните его на личном устройстве.",download:"Скачать профиль",requestNote:"Чтобы получить более полную копию или удалить аккаунт, обратитесь в поддержку. Запрос требует проверки. Не отправляйте пароль или код подтверждения.",requestData:"Обратиться в поддержку по поводу данных"});
 Object.assign(copy.tg,{personalData:"Маълумоти шахсӣ",scopeNote:"Файли JSON танҳо рақами мушаххаси ҳисоб, суроғаи почта ва номи шуморо дар бар мегирад. Онро дар дастгоҳи шахсӣ нигоҳ доред.",download:"Боргирии профил",requestNote:"Барои гирифтани нусхаи пурратар ё ҳазфи ҳисоб ба бахши дастгирӣ муроҷиат кунед. Дархост санҷида мешавад. Парол ё рамзи тасдиқро нафиристед.",requestData:"Муроҷиат ба бахши дастгирӣ"});
+let logoutPending=false;
 let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
 const emailEnabled=document.body.dataset.emailOps==="true";
 const accountEndpoints=Object.freeze({login:"/api/session/login",signup:"/api/session/signup",recover:"/api/session/recover",confirm:"/api/session/confirm",reset:"/api/session/reset"});
@@ -78,6 +79,8 @@ function status(key=""){message=key;$("status").textContent=copy[lang][key]||cop
 function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);}
 $("language").addEventListener("change",language);
 function ready(){
+ // Finish cookie rotation or a pending account operation before revoking the session.
+ if(logoutPending&&!busy){void finishLogout();return;}
  $("submit").disabled=busy||!captcha;
  $("change-submit").disabled=busy||!changeCaptcha;
  for(const el of document.querySelectorAll("[data-provider]"))el.disabled=busy||!captcha;
@@ -113,7 +116,24 @@ $("login").addEventListener("submit",async e=>{
   }
  }catch{status("unavailable");}finally{busy=false;reset();}
 });
-$("logout").addEventListener("click",async()=>{if(busy)return;busy=true;$("logout").disabled=true;try{const r=await call("/api/session/logout",{});if(r.status===200){showLogin();status();}else status("unavailable");}catch{status("unavailable");}finally{busy=false;$("logout").disabled=false;ready();}});
+$("logout").addEventListener("click",()=>{
+ if($("signed").hidden||$("logout").disabled)return;
+ logoutPending=true;
+ $("logout").disabled=true;
+ status("loading");
+ ready();
+});
+async function finishLogout(){
+ logoutPending=false;
+ busy=true;
+ ready();
+ try{
+  const r=await call("/api/session/logout",{});
+  if(r.status===200&&r.data.authenticated===false){showLogin();status();}
+  else status("unavailable");
+ }catch{status("unavailable");}
+ finally{busy=false;$("logout").disabled=false;ready();}
+}
 $("other-sessions").addEventListener("click",()=>{if(!busy&&!$("signed").hidden){$("other-confirmation").hidden=false;$("cancel-other").focus();}});
 $("cancel-other").addEventListener("click",()=>{if(!busy){$("other-confirmation").hidden=true;$("other-sessions").focus();}});
 $("confirm-other").addEventListener("click",async()=>{
@@ -155,7 +175,7 @@ async function perform(action,body,success){
  const signed=!$("signed").hidden;
  try{
   const r=await call("/api/session/"+action,body);
-  checkExpiry();if(signed&&$("signed").hidden)return;
+  checkExpiry();if(logoutPending||(signed&&$("signed").hidden))return;
   if(r.status===401)expireView();
   else if(r.data.error==="reauthentication_required"){clearSecurity();status(r.data.error);}
   else if(r.status!==200)status(r.data.error);

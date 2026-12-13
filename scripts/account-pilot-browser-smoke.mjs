@@ -30,10 +30,16 @@ try{
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
  const ctx=await browser.newContext({viewport:{width:360,height:800}});
  // All traffic is intercepted. Neither the public domain nor a real Auth provider is contacted.
+ let deviceGate=null,logoutCount=0,failLogout=false;
  await ctx.route("**/*",async route=>{
   const req=route.request(),url=new URL(req.url());
   if(url.origin==="https://challenges.cloudflare.com")return route.fulfill({contentType:"application/javascript",body:'window.turnstile={render:(_id,o)=>{window.__fixtureCaptcha=o;queueMicrotask(()=>o.callback("mock-test-captcha"));return 1;},reset:()=>queueMicrotask(()=>window.__fixtureCaptcha.callback("mock-test-captcha"))};'});
   if(url.origin!==origin)return route.abort();
+  if(url.pathname==="/api/session/devices"&&deviceGate)await deviceGate;
+  if(url.pathname==="/api/session/logout"){
+   logoutCount++;
+   if(failLogout)return route.fulfill({status:503,json:{error:"unavailable"}});
+  }
   const headers=await req.allHeaders();headers["cf-connecting-ip"]="192.0.2.7";
   const body=req.postDataBuffer();
   const response=await worker.fetch(new Request(req.url(),{method:req.method(),headers,body:body??undefined}),env);
@@ -116,7 +122,26 @@ try{
  await page.locator("#other-confirmation").waitFor({state:"hidden"});
  assert.equal(otherRevocations,1);
  assert.equal(await page.locator("#signed").isVisible(),true);
- await page.locator("#logout").click();await page.locator("#login").waitFor({state:"visible"});
+ // A blocked device request must not swallow the next sign-out click.
+ failLogout=true;
+ await page.locator("#logout").click();
+ await page.locator("#logout:enabled").waitFor();
+ assert.equal(await page.locator("#signed").isVisible(),true);
+ assert.ok(await page.locator("#status").textContent());
+ failLogout=false;
+ let release;
+ deviceGate=new Promise(resolve=>{release=resolve;});
+ const inflight=page.waitForRequest(r=>new URL(r.url()).pathname==="/api/session/devices");
+ await page.locator("#devices").click();
+ await inflight;
+ try{
+  await page.locator("#logout").click();
+  assert.equal(await page.locator("#logout").isDisabled(),true);
+  assert.equal(logoutCount,1);
+ }finally{release();deviceGate=null;}
+ await page.locator("#login").waitFor({state:"visible",timeout:6000});
+ assert.equal(logoutCount,2);
+ console.log("PASS logout retry and single queued sign-out while devices are loading");
  assert.equal((await ctx.cookies()).some(x=>x.name===SESSION_COOKIE),false);
  assert.equal(await page.locator("#list").textContent(),"");
  assert.equal(challenges,2);assert.equal(verifications,2);assert.equal(revocations,3);
