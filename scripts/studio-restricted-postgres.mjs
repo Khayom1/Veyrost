@@ -60,6 +60,8 @@ try{
  const get={action:'get',repositoryId:created.repositoryId};
  assert.equal((await store.execute(a,get)).ok,true);
  assert.equal((await store.execute(b,get)).code,'NOT_FOUND');
+ const {reviewPushSmoke}=await import('./studio-review-push-smoke.mjs');
+ await reviewPushSmoke({root,a,b,store,created,active});
  active.delete(a.sessionId);
  assert.equal((await store.execute(a,get)).code,'ACCESS_DENIED');
  const drift=async(sql,undo,pool)=>{

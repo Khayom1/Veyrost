@@ -5,6 +5,10 @@ on:
     paths:
       - 'studio/restricted-postgres.mjs'
       - 'studio/backend-roles.sql'
+      - 'studio/git-review-push.mjs'
+      - 'scripts/git-remote-veyrost'
+      - 'scripts/studio-review-helper.mjs'
+      - 'scripts/studio-review-push-smoke.mjs'
       - 'studio/identity-enrollment.sql'
       - 'studio/account-gateway.mjs'
       - 'studio/cloud-repository-store.mjs'
@@ -34,7 +38,7 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1
           docker build --tag studio-pg-fixture - <<'DOCKER'
           FROM postgres:17-trixie
-          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates git
           USER postgres
           WORKDIR /repo
           ENTRYPOINT ["/bin/bash"]

@@ -1,6 +1,6 @@
 # VEYROST company status
 
-Decision record as of 13 December 2026, reviewed against main `a0773fd98a8823098936afc2ff73c5a737c27b53`. Recheck the current head, PR state, exact-head checks and live evidence before acting. Source integration and isolated verification do not authorize production.
+Decision record reviewed against main `e89dd1a0689edb3d0252ea347f145ba1a33e6b02`. Recheck the current head, PR state, exact-head checks and live evidence before acting. Source integration and isolated verification do not authorize production.
 
 ## Approved architecture
 
@@ -8,7 +8,15 @@ Decision record as of 13 December 2026, reviewed against main `a0773fd98a8823098
 - https://account.veyrost.com is the designated identity service for registration, sign-in, security, recovery and personal data. The hostname was last recorded as a transitional entry to the existing corporate account, not an independently activated identity service. Preserve existing access and order history.
 - Each product runs on a separate subdomain with its own release and data boundary. New custom orders remain paused. Keep this repository public and use free resources only.
 
-## Current source milestones
+## Account recovery and Studio checkpoint
+
+- [#185](https://github.com/Khayom1/Veyrost/pull/185) reconciled the documentation at `a90124e9c7d11e1e39af2c438afc749ec9040297`. Historical source metrics remain regression fixtures.
+- [#186](https://github.com/Khayom1/Veyrost/pull/186) added encrypted access-policy verification at `fecd7f4d9cb91395eefef7e24ee3c07f4189e5f7`. [Disposable recovery](https://github.com/Khayom1/Veyrost/actions/runs/49151535173) passed. Keep the original operator for prior archives. Run the [private recovery procedure](docs/ACCOUNT-RETENTION-PROPOSAL.md) before changes to live identity or routing.
+- [#187](https://github.com/Khayom1/Veyrost/pull/187) added the restricted Studio PostgreSQL adapter at `e89dd1a0689edb3d0252ea347f145ba1a33e6b02`. [TLS and role acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49152145325) passed. The two new roles in the dedicated development database remain locked. No serving password or customer enrollment was provisioned.
+- [Review submissions](studio/GIT-REVIEW-PUSH.md) use a dedicated helper and one-use permission for an existing review branch. Keep the public Git writer off. The ordinary HTTPS clone service remains read-only.
+- Public verification observed the corporate home page and the Studio preview. Account still redirected to the corporate account page. Require independently verified private recovery, direct-session protections, deployed Edge parity, private bindings and rollback before the first product client. Keep new order intake paused.
+
+## Earlier source milestones
 
 | PR | Merged commit | Scope |
 | --- | --- | --- |
@@ -34,7 +42,7 @@ GitHub reported all listed PRs merged at the reviewed baseline. These are source
 - Require deployed Edge source parity, gateway JWT behavior, verified provider settings, isolated product backends, private bindings, restricted logins, actual quota headroom, and [first-client SSO procedure](docs/ACCOUNT-SSO-ACTIVATION.md). Existing identity access, corporate redirect and paused intake remain protected.
 - Privacy, retention, deletion, licensing and release proposals require applicable owner/legal review. Do not treat draft policy or an isolated processor adapter as a live commitment or proof of global erasure.
 - Production release, DNS, TLS routing, provider writes, spending and destructive changes require separate authorization. Follow [Account release](hosting/ACCOUNT-RELEASE.md), [product integration](docs/PRODUCT-FOUNDATION.md), [portal release](hosting/PORTAL-MIGRATION.md) and [Workers Builds](hosting/WORKERS-BUILDS.md).
-- For any source change, use a separate reviewed PR, exact-head CI, applicable isolated tests and independently verified rollback. Do not reopen order intake. Current deployment settings and runtime were not independently rechecked during this documentation review.
+- For any source change, use a separate reviewed PR, exact-head CI, applicable isolated tests and independently verified rollback. Do not reopen order intake. Recheck deployment settings and runtime before each release decision.
 
 ## Documentation authority and historical evidence
 

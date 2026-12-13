@@ -82,6 +82,12 @@ export function createGitReader({origin,store,authorize,admit,isolated=false}){
    await git(dir,['fast-import','--quiet'],snapshot.stream);
    await git(dir,['fsck','--strict','--no-progress']);
    const data=await git(dir,['upload-pack','--stateless-rpc',...(advertise?['--advertise-refs']:[]),'.'],input);
+   // Packing can outlast a session or a grant. Recheck the live Account
+   // binding through the store before releasing any bytes.
+   if(request.signal.aborted)return deny(400);
+   const current=await store.execute(session,{action:'get',repositoryId});
+   if(!current.ok)return deny(401);
+   if(current.revision!==repo.revision)return deny(409);
    const stillLive=await verify();
    if(!stillLive||stillLive.ownerId!==session.ownerId||stillLive.sessionId!==session.sessionId)return deny(401);
    headers['Content-Type']='application/x-git-upload-pack-'+(advertise?'advertisement':'result');
