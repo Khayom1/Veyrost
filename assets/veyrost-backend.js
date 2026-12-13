@@ -48,17 +48,17 @@
     return data;
   }
 
-  async function signIn(email, password) {
+  async function signIn(email, password, captchaToken) {
     const epoch = ++sessionEpoch;
     session = null;
     refreshInFlight = null;
-    return authRequest({ action: "sign_in", email, password }, epoch);
+    return authRequest({ action: "sign_in", email, password, captchaToken }, epoch);
   }
-  async function signUp(email, password) {
+  async function signUp(email, password, captchaToken) {
     const epoch = ++sessionEpoch;
     session = null;
     refreshInFlight = null;
-    return authRequest({ action: "sign_up", email, password }, epoch);
+    return authRequest({ action: "sign_up", email, password, captchaToken }, epoch);
   }
   async function signOut() {
     const epoch = sessionEpoch;

@@ -120,7 +120,10 @@ test("additional information uses a separate customer-only submission channel", 
   assert.match(replies,/set status='reviewing',customer_message='Additional information received/);
   assert.match(replies,/insert\(order_id,client_key,body\)/);
   assert.doesNotMatch(replies,/grant update.*authenticated/i);
-  assert.match(moduleSource,/from\("order_customer_replies"\)\.insert\(\{order_id:id,client_key:key,body\}\)/);
+  const helper=readFileSync(resolve(root,"assets/order-submission-safety.mjs"),"utf8");
+  assert.ok(moduleSource.includes("sendCustomerReply(supabase,{owner,orderId:id,key,body,current})"));
+  assert.ok(helper.includes("const payload={order_id:orderId,client_key:key,body}"));
+  assert.ok(helper.includes('client.from("order_customer_replies").insert(payload)'));
   assert.match(moduleSource,/o\.status==="awaiting_customer"\?/);
   assert.match(moduleSource,/esc\(readableReply\(x\.body\)\)/);
   assert.match(html,/data-tip="tipScope"/);

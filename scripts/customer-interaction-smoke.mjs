@@ -66,7 +66,7 @@ try {
         contentType: "application/javascript",
         body: `const user=${JSON.stringify(user)};
           const session=user?{user}:null;
-          const existing=user?{id:"existing-order-1",project_title:"Existing customer order",description:"Previously accepted fixture",service_type:"website",status:"completed",created_at:"2026-12-01T12:00:00Z"}:null;
+          const existing=user?{id:"existing-order-1",customer_id:user.id,project_title:"Existing customer order",description:"Previously accepted fixture",service_type:"website",status:"completed",created_at:"2026-12-01T12:00:00Z"}:null;
           export const supabase={
             auth:{
               getUser:async()=>({data:{user}}),

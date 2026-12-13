@@ -1,4 +1,4 @@
-import { createWindowLimiter } from "./rate-limit.ts";
+import { createWindowLimiter, createConcurrencyLimiter } from "./rate-limit.ts";
 
 Deno.test("window limiter permits the configured count and rejects the next request", () => {
   const limiter = createWindowLimiter({ windowMs: 60_000, maxEntries: 10 });
@@ -47,4 +47,40 @@ Deno.test("window limiter rejects empty identity keys", () => {
   const limiter = createWindowLimiter();
   if (limiter.consume(" ", 1, 1) !== "capacity") throw new Error("empty key was accepted");
   if (limiter.size() !== 0) throw new Error("empty key consumed state");
+});
+
+Deno.test("exhausted quota does not block another legitimate identity", () => {
+  const limiter = createWindowLimiter();
+  if (limiter.consume("test-a", 0, 1) !== "allowed") throw new Error("first request rejected");
+  if (limiter.consume("test-a", 0, 1) !== "limited") throw new Error("quota not enforced");
+  if (limiter.consume("test-b", 0, 1) !== "allowed") throw new Error("independent user blocked");
+});
+
+Deno.test("whitespace-normalized identities share the same quota", () => {
+  const limiter = createWindowLimiter();
+  if (limiter.consume(" test-a ", 0, 1) !== "allowed") throw new Error("first request rejected");
+  if (limiter.consume("test-a", 0, 1) !== "limited") throw new Error("normalized quota not enforced");
+  if (limiter.size() !== 1) throw new Error("duplicate bucket created");
+});
+
+Deno.test("invalid clocks, identity sizes and limits cannot create or reset quota buckets",()=>{
+ const limiter=createWindowLimiter({windowMs:100});
+ if(limiter.consume("a",1000,1)!=="allowed")throw Error("initial quota");
+ for(const now of [NaN,Infinity,-Infinity])if(limiter.consume("a",now,1)!=="capacity")throw Error("invalid time accepted");
+ for(const count of [0,-1,Infinity,1.1])if(limiter.consume("b",1000,count)!=="capacity")throw Error("invalid quota accepted");
+ if(limiter.consume("x".repeat(513),1000,1)!=="capacity"||limiter.size()!==1)throw Error("unbounded state");
+ if(limiter.consume("a",1000,1)!=="limited")throw Error("invalid input reset quota");
+});
+
+Deno.test("concurrency admission bounds each identity and the whole isolate and releases exactly once",()=>{
+ const gate=createConcurrencyLimiter({perKey:2,total:3});
+ const a=gate.acquire("a"),b=gate.acquire(" a "),c=gate.acquire("b");
+ if(a.decision!=="allowed"||b.decision!=="allowed"||c.decision!=="allowed")throw Error("admission failed");
+ if(gate.acquire("a").decision!=="limited"||gate.acquire("c").decision!=="capacity"||gate.size()!==3||gate.identities()!==2)throw Error("cap failed");
+ a.release();a.release();
+ if(gate.size()!==2)throw Error("double release changed capacity");
+ const d=gate.acquire("c");if(d.decision!=="allowed")throw Error("released capacity unavailable");
+ b.release();c.release();d.release();
+ if(gate.size()!==0||gate.identities()!==0)throw Error("lease identity retained");
+ for(const key of [""," ","x".repeat(513)])if(gate.acquire(key).decision!=="capacity")throw Error("invalid identity admitted");
 });

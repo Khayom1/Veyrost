@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {assessRestore} from "../scripts/account-restore-gate.mjs";
+const subject="00000000-0000-4000-8000-000000000001",requestId="00000000-0000-4000-8000-000000000002",id="00000000-0000-4000-8000-000000000003",sha256="a".repeat(64);
+const backup={id,sha256,verifiedSha256:sha256,authenticatedEncryptionVerified:true,createdAt:1000};
+const inventory={backupId:id,from:1000,through:3000,independentlyVerified:true,complete:true,cases:[{subject,requestId,completedAt:2000,resources:["auth","studio"]}]};
+const receipt={subject,requestId,backupId:id,independentlyVerified:true,identityDenied:true,grantsDenied:true,otherOwnersPreserved:true,evidenceSha256:sha256,resources:[{id:"auth",suppressionVerified:true},{id:"studio",suppressionVerified:true}]};
+const environment={isolated:true,publicTrafficDisabled:true,outboundDisabled:true,jobsDisabled:true,targetVerified:true,schemaVerified:true,unrelatedOwnersVerified:true,backupCoverageVerified:true,currentHoldsVerified:true};
+const input={backup,inventory,receipts:[receipt],environment,now:3000};
+test("complete verified restore permits owner review only",()=>assert.deepEqual(assessRestore(input),{readyForOwnerReview:true,productionAuthorized:false,errors:[]}));
+test("corrupt backup, stale inventory, missing cases and unsafe restore environment block",()=>{for(const patch of [{backup:{...backup,verifiedSha256:"b".repeat(64)}},{inventory:{...inventory,through:2999}},{receipts:[]},{environment:{...environment,outboundDisabled:false}},{environment:{...environment,currentHoldsVerified:false}}])assert.equal(assessRestore({...input,...patch}).readyForOwnerReview,false);});
+test("wrong identity, missing resource, duplicate resource or surviving grant blocks",()=>{for(const patch of [{subject:id},{resources:[receipt.resources[0]]},{resources:[receipt.resources[0],receipt.resources[0]]},{grantsDenied:false},{otherOwnersPreserved:false}])assert.equal(assessRestore({...input,receipts:[{...receipt,...patch}]}).readyForOwnerReview,false);});
+test("zero cases requires complete and independently verified inventory",()=>{assert.equal(assessRestore({...input,inventory:{...inventory,cases:[]},receipts:[]}).readyForOwnerReview,true);assert.equal(assessRestore({...input,inventory:{...inventory,cases:[],complete:false},receipts:[]}).readyForOwnerReview,false);});
