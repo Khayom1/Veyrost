@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/account-native-hibp-fixture.mjs'
+      - 'supabase/ACCOUNT-PRIVACY-CANDIDATE.sql'
+      - 'tests/account-privacy-candidate.sql'
       - '.github/workflows/account-native-hibp.yml'
 permissions:
   contents: read
@@ -28,7 +30,7 @@ jobs:
           echo "::add-mask::$dbpass"
           echo "::add-mask::$jwt"
           docker network create veyrost-hibp-fixture >/dev/null
-          docker run -d --name veyrost-hibp-db --network veyrost-hibp-fixture -e POSTGRES_PASSWORD="$dbpass" postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 >/dev/null
+          docker run -d --name veyrost-hibp-db --label veyrost.fixture=account-native-hibp --network veyrost-hibp-fixture -e POSTGRES_PASSWORD="$dbpass" postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 >/dev/null
           ready=0
           for _ in {1..40}; do
             if docker exec veyrost-hibp-db pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then ready=1; break; fi
@@ -51,7 +53,7 @@ jobs:
             sleep 1
           done
           [[ "$ready" == 1 ]] || { echo "Disposable Auth did not start"; exit 1; }
-          if ! node scripts/account-native-hibp-fixture.mjs; then
+          if ! VEYROST_FIXTURE_JWT="$jwt" node scripts/account-native-hibp-fixture.mjs; then
             # Emit only fixed diagnostic categories, never raw auth logs or credentials.
             docker logs veyrost-hibp-auth 2>&1 | python3 -c 'import sys,re; s=sys.stdin.read(); print("SQLSTATE codes:", sorted(set(re.findall(r"SQLSTATE ([0-9A-Z]{5})",s)))); print("Diagnostic flags:", [x for x in ["database error","password","hibp","timeout","relation","permission denied","does not exist","rate limit"] if x in s.lower()])'
             exit 1
