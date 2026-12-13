@@ -22,3 +22,10 @@ Source review: 2026-12-13, main f74344183d246221995919eef8d1e380908ee81a. This d
 
 ## Evidence and review
 [README](../README.md), [press kit](../press-kit.md), [product directory](https://veyrost.com/products), [Studio overview](https://studio.veyrost.com/about), [SHAHRVAND](https://github.com/Khayom1/SHAHRVAND), [Bozorcha](https://github.com/Khayom1/bozorcha), [AURA](https://github.com/Khayom1/Aura), [SkillGuard](https://github.com/Khayom1/SkillGuard), [DEVKIT](https://github.com/Khayom1/VEYROST-DEVKIT). Source status is not a fresh live check. The [privacy draft](CORPORATE-PRIVACY-DRAFT.md) and [terms draft](CORPORATE-TERMS-DRAFT.md) are not effective policies. Do not replace current public notices or Account engineering files from this branch.
+
+## Existing document reconciliation notes
+
+- CITATION.cff used the retired custom-development studio description; this branch corrects its abstract and removes the outdated MVP keyword without adding a license or changing authorship.
+- README and press kit already reflect the merged corporate copy from #172. Preserve them exactly; #171/#172 and the source profile metadata remain untouched. Existing terms already state the order pause and contract review; the new draft extends coverage to products, accounts and IP without modifying terms.html.
+- Existing privacy.html includes legacy infrastructure specifics and does not fully describe the Account candidate's limits. Do not edit it in this branch: #173 owns that path. The separate privacy draft removes unnecessary operational detail while leaving accurate processor location/transfer disclosure for legal verification.
+- hosting/README.md contains historical domain compatibility and pilot deployment instructions. Treat these as historical engineering evidence, not current corporate architecture; do not change hosting procedures under this documentation PR. Older Matter/Spatial prototype documentation contains source-stage descriptions that require independent engineering reconciliation, not an assertion of current live features. No deployment or live account status was newly verified here.
