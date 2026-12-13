@@ -6,6 +6,8 @@ on:
       - 'supabase/ACCOUNT-PRIVACY-CANDIDATE.sql'
       - 'tests/account-privacy-candidate.sql'
       - 'scripts/product-privacy-contract.mjs'
+      - 'scripts/account-structured-export.mjs'
+      - 'tests/account-structured-export.test.mjs'
       - 'tests/product-privacy-contract.test.mjs'
       - 'supabase/functions/**'
       - '.github/workflows/account-privacy-candidate.yml'
@@ -23,7 +25,7 @@ jobs:
         with:
           node-version: 22
       - name: Product contract
-        run: node --test tests/product-privacy-contract.test.mjs
+        run: node --test tests/product-privacy-contract.test.mjs tests/account-structured-export.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
