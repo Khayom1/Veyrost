@@ -35,16 +35,53 @@ coverage="select json_build_array(
  (select count(*) from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p') and relrowsecurity),
  (select count(*) from pg_policies where schemaname in ('public','storage'))
 )::text;"
+# Stream ordered row digests, never row data, into one private checksum. Include
+# each physical table's name even when empty. Partition leaves are visited once.
+fingerprint(){
+  local snap=${1:-} sum importing=false
+  [[ -z $snap || $snap =~ ^[A-Fa-f0-9]+-[A-Fa-f0-9]+-[0-9]+$ ]] || return 1
+  if [[ -n $snap ]]; then importing=true; fi
+  sum=$(sql -v snapshot="$snap" -v importing="$importing" <<'SQL' | sha256sum
+begin isolation level repeatable read read only;
+\if :importing
+set transaction snapshot :'snapshot';
+\endif
+set local search_path=pg_catalog;
+set local timezone='UTC';
+set local datestyle='ISO, YMD';
+set local intervalstyle='iso_8601';
+set local bytea_output='hex';
+set local extra_float_digits=3;
+set local row_security=off;
+select format($stmt$
+  select 'table:' || encode(convert_to(%L, 'UTF8'),'hex');
+  copy (select sha256(convert_to(to_jsonb(t)::text,'UTF8')) as digest
+        from only %I.%I as t order by digest) to stdout;
+$stmt$,format('%I.%I',n.nspname,c.relname),n.nspname,c.relname)
+from pg_class c join pg_namespace n on n.oid=c.relnamespace
+where n.nspname in ('public','auth','storage') and c.relkind='r'
+order by n.nspname::text collate "C", c.relname::text collate "C"
+\gexec
+rollback;
+SQL
+  ) || return 1
+  [[ $sum =~ ^[0-9a-f]{64}\ \ -$ ]] || return 1
+  printf 'rows-v1 %s' "${sum%% *}"
+}
 case "$mode" in
  backup)
   stage=source
   [[ $PGHOST == 127.0.0.1 || $PGHOST == /* || ${PGSSLMODE:-} == verify-full ]] || { false; }
-  [[ $(cat "$key") =~ ^age1[a-z0-9]{58}$ ]] || { false; }
+  recipient=$(cat "$key")
+  [[ $recipient =~ ^age1[a-z0-9]{58}$ ]] || { false; }
   [[ ${BACKUP_RECIPIENT_SHA256:-} =~ ^[a-f0-9]{64}$ && $(sha256sum < "$key") == "$BACKUP_RECIPIENT_SHA256  -" ]]
+  # Encrypt to the exact pinned bytes even if another process rotates the file.
+  [[ $(printf '%s' "$recipient" | sha256sum) == "$BACKUP_RECIPIENT_SHA256  -" ||
+     $(printf '%s\n' "$recipient" | sha256sum) == "$BACKUP_RECIPIENT_SHA256  -" ]]
   [[ ! -e $archive && ! -e $manifest && ! -e $folder/SHA256SUMS ]] || { false; }
   work=$(mktemp -d "$folder/.partial.XXXXXXXX")
   trap 'rm -f -- "$work/account.dump.age" "$work/coverage.age" "$work/SHA256SUMS"; rmdir "$work"' EXIT
-  export PGOPTIONS='-c default_transaction_read_only=on -c idle_in_transaction_session_timeout=900000'
+  export PGOPTIONS='-c default_transaction_read_only=on -c row_security=off -c idle_in_transaction_session_timeout=900000'
   coproc SNAPSHOT { sql; }
   backend=$SNAPSHOT_PID
   input=${SNAPSHOT[1]}
@@ -55,14 +92,17 @@ case "$mode" in
   read -r objects <&"$output"
   stage=storage
   [[ $objects == 0 ]] || { false; }
+  stage=fingerprint
+  [[ -n $snapshot ]]
+  rows=$(fingerprint "$snapshot")
   stage=archive
-  pg_dump -w -Fc --lock-wait-timeout=5s --snapshot="$snapshot" | age -R "$key" -o "$work/account.dump.age"
+  pg_dump -w -Fc --lock-wait-timeout=5s --snapshot="$snapshot" | age -r "$recipient" -o "$work/account.dump.age"
   printf '%s\n' 'rollback;' '\q' >&"$input"
   wait "$backend"
   (
    cd "$work"
    digest=$(sha256sum account.dump.age)
-   printf '%s\n%s\n' "$digest" "$receipt" | age -R "$key" -o coverage.age
+   printf '%s\n%s\n%s\n' "$digest" "$receipt" "$rows" | age -r "$recipient" -o coverage.age
    sha256sum account.dump.age coverage.age > SHA256SUMS
    for f in account.dump.age coverage.age SHA256SUMS; do ln "$f" "$folder/$f"; done
   )
@@ -81,11 +121,16 @@ case "$mode" in
   [[ $(sha256sum account.dump.age coverage.age) == "$(cat SHA256SUMS)" ]]
   receipt=$(age -d -i "$key" "$manifest")
   [[ ${receipt%%$'\n'*} == "$(sha256sum account.dump.age)" ]]
+  evidence=${receipt#*$'\n'}
+  [[ ${evidence#*$'\n'} =~ ^rows-v1\ [a-f0-9]{64}$ ]]
   age -d -i "$key" "$archive" | pg_restore --list >/dev/null
   stage=restore
   age -d -i "$key" "$archive" | pg_restore -w --exit-on-error --single-transaction -d account_restore_fixture >/dev/null
   stage=coverage
-  [[ $(sql -c "$coverage") == "${receipt#*$'\n'}" ]]
+  [[ $(sql -c "$coverage") == "${evidence%%$'\n'*}" ]]
+  stage=fingerprint
+  verified=$(fingerprint)
+  [[ $verified == "${evidence#*$'\n'}" ]]
   printf '%s\n' 'Isolated restore matched the encrypted coverage record. Suppression, provider and application checks remain required.'
   ;;
  *) false ;;
