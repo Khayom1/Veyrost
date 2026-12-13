@@ -39,7 +39,8 @@ jobs:
           "$bindir/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale
           "$bindir/pg_ctl" -D "$root/data" -l "$root/log" -o "-h '' -k $root/socket -p 55432 -c cluster_name=veyrost-sso-catalog-fixture" -w start
           export PATH="$bindir:$PATH"
-          export PGHOST="$root/socket" PGPORT=55432 PGUSER="$(id -un)"
+          PGUSER="$(id -un)"
+          export PGHOST="$root/socket" PGPORT=55432 PGUSER
           unset PGPASSWORD PGSERVICE PGSERVICEFILE PGHOSTADDR PGOPTIONS
           createdb account_sso_fixture
           export PGDATABASE=account_sso_fixture
