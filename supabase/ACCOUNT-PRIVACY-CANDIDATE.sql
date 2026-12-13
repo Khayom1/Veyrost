@@ -30,7 +30,7 @@ BEGIN
     'listings',coalesce((SELECT jsonb_agg(jsonb_build_object('id',l.id,'make',l.make,'model',l.model,'year',l.year,'price',l.price,'city',l.city,'mileage',l.mileage,'description',l.description,'photo',l.photo,'status',l.status,'sold',l.sold,'created_at',l.created_at,'updated_at',l.updated_at)) FROM public.add_cars_listings l WHERE l.seller_id=subject),'[]'::jsonb),
     'studio',coalesce((SELECT jsonb_agg(jsonb_build_object('project_id',p.project_id,'name',p.name,'slot',p.slot,'workspace',p.workspace,'revision',p.revision,'created_at',p.created_at,'updated_at',p.updated_at)) FROM public.studio_projects p WHERE p.owner_id=subject),'[]'::jsonb),
     'credits',jsonb_build_object('wallets',coalesce((SELECT jsonb_agg(jsonb_build_object('period',w.period,'monthly',w.monthly,'bonus',w.bonus,'created_at',w.created_at)) FROM veyrost_vrc.wallets w WHERE w.user_id=subject),'[]'::jsonb),'events',coalesce((SELECT jsonb_agg(jsonb_build_object('period',e.period,'monthly_delta',e.monthly_delta,'bonus_delta',e.bonus_delta,'created_at',e.created_at)) FROM veyrost_vrc.events e WHERE e.user_id=subject),'[]'::jsonb)),
-    'storage_metadata',coalesce((SELECT jsonb_agg(jsonb_build_object('bucket',s.bucket_id,'name',s.name,'created_at',s.created_at,'updated_at',s.updated_at)) FROM storage.objects s WHERE s.owner_id=subject::text OR s.owner=subject),'[]'::jsonb),
+    'storage_metadata',coalesce((SELECT jsonb_agg(jsonb_build_object('bucket',s.bucket_id,'name',s.name,'created_at',s.created_at,'updated_at',s.updated_at)) FROM storage.objects s WHERE s.owner_id=subject::text OR (s.owner_id IS NULL AND s.owner=subject)),'[]'::jsonb),
     'additional_review_required',jsonb_build_array('third_party_content','support_and_mail','operational_records','product_and_hosting_stores','storage_files','auth_audit_and_backups','staff_and_credit_claims'));
 END $$;
 REVOKE ALL ON FUNCTION veyrost_privacy.collect_subject(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -60,7 +60,7 @@ BEGIN
     'wallets',(SELECT count(*) FROM veyrost_vrc.wallets WHERE user_id=subject),
     'credit_events',(SELECT count(*) FROM veyrost_vrc.events WHERE user_id=subject),
     'mailbox_claims',(SELECT count(*) FROM veyrost_vrc.mailbox_claims WHERE user_id=subject),
-    'storage_objects',(SELECT count(*) FROM storage.objects WHERE owner_id=subject::text OR owner=subject),
+    'storage_objects',(SELECT count(*) FROM storage.objects WHERE owner_id=subject::text OR (owner_id IS NULL AND owner=subject)),
     'unclassified_foreign_keys',unknown_fk);
   RETURN jsonb_build_object('schema_version',1,'status','manual_review_required','counts',counts,
     'automatic_erasure_allowed',false,
