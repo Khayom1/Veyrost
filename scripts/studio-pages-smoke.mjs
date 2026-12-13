@@ -1,3 +1,4 @@
+import {gitReadSmoke} from './studio-git-read-smoke.mjs';
 import {resourceSmoke} from './studio-resource-smoke.mjs';
 import {chromium} from 'playwright';
 import {execFileSync} from 'node:child_process';
@@ -18,7 +19,8 @@ const edgePool=new Pool({user:'studio_edge_test',max:2});
 const identity=n=>({ownerId:'11111111-1111-4111-8111-111111111111'.replaceAll('1',n),
  sessionId:crypto.randomUUID(),expiresAt:Date.now()+600000,mfaAt:Date.now(),anonymous:false,revoked:false,aal:'aal2'});
 const a=identity('1'),b=identity('2');
-const store=createCloudRepositoryStore({pool,login,pages:config,verifyLiveSession:async(_,session)=>[a,b].some(x=>x.ownerId===session.ownerId&&x.sessionId===session.sessionId)});
+const makeStore=gitGrants=>createCloudRepositoryStore({gitGrants,pool,login,pages:config,verifyLiveSession:async(_,session)=>[a,b].some(x=>x.ownerId===session.ownerId&&x.sessionId===session.sessionId)});
+const store=makeStore();
 const edge=createPagesEdge({pool:edgePool,config,admit:async()=>true});
 const run=async(action,user=a)=>store.execute(user,action);
 const ok=async action=>{const result=await run(action);assert.equal(result.ok,true,action.action+' '+result.code);return result};
@@ -58,6 +60,10 @@ try{
  assert.equal((await read()).status,404);
  assert.equal((await run(unpublish)).code,'REVISION_CONFLICT');
  console.log('PASS Pages tenant isolation, consent, concurrency, branch, rollback, revocation and edge permissions');
+ await gitReadSmoke(makeStore,a,repositoryId,async()=>{
+  const pull=await ok({action:'open_pull',repositoryId,expectedRevision:3,source:'feature',target:'main',sourceHead:next.head,targetHead:head,title:'Review'});
+  await ok({action:'decide_pull',repositoryId,expectedRevision:4,pullId:pull.pullId,sourceHead:next.head,targetHead:head,approve:true});
+ });
  await resourceSmoke(pool,a.ownerId,b.ownerId,repositoryId);
  const browser=await chromium.launch({headless:true});
  try{

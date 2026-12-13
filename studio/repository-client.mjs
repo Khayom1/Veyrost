@@ -132,6 +132,18 @@ export function repositoryClient(){
     const href=URL.createObjectURL(new Blob([data.stream]));
     el('a','',{href,download:'studio.fast-import'}).click();setTimeout(()=>URL.revokeObjectURL(href),30000);
    })));
+  if(repo.cloneUrl){
+   const output=el('div');
+   tools.append(el('pre','git clone '+repo.cloneUrl),row(
+    button(t('Read token · 5 min','Токен чтения · 5 мин','Токени хондан · 5 дақ'),async()=>{
+     const grant=await call('git_grant',{repositoryId});
+     const token=el('input',null,{value:grant.secret,readOnly:true,type:'password',autocomplete:'off',onfocus:e=>e.target.select()});
+     output.replaceChildren(field(t('Username studio · copy password','Логин studio · скопируйте пароль','Номи корбар studio · рамзро нусха гиред'),token));
+     setTimeout(()=>{token.value='';token.parentNode?.remove()},Math.max(0,grant.expiresAt-Date.now()));
+    }),button(t('Revoke token','Отозвать токен','Бозхондани токен'),async()=>{
+     await call('git_revoke',{repositoryId});output.replaceChildren();
+    })),output);
+  }
   const files=select(workspace.files.map(f=>[f.path,f.path]));
   const source=editor(),path=input(),message=input();
   source.readOnly=ref.protected;

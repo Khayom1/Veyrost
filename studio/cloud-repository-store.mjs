@@ -34,6 +34,8 @@ export function validCloudAction(a){
  if(pageActions.has(a.action))return id()&&validPageAction(a)&&(a.action!=='publish'||ref(a.branch));
  switch(a.action){
   case 'list':return exact(a,['action']);
+  case 'git_grant':
+  case 'git_revoke':
   case 'get':return exact(a,['action','repositoryId'])&&id();
   case 'verify_repository':
   case 'export_repository':return exact(a,['action','repositoryId','expectedRevision'])&&version();
@@ -94,7 +96,7 @@ function authorizationError(identity,now,write,previous=now){
  if(write&&now-identity.mfaAt>300000)return 'FRESH_MFA_REQUIRED';
  return null;
 }
-export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=Date.now,pages}={}){
+export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=Date.now,pages,gitGrants}={}){
  const zone=pages?pagesZone(pages):null;
  if(typeof pool?.connect!=='function'||typeof login!=='string'||!/^studio_repo_runtime_[a-z0-9_]{1,32}$/.test(login)||typeof verifyLiveSession!=='function'||typeof clock!=='function')throw Error('Restricted repository store configuration required');
  async function execute(session,a){
@@ -130,6 +132,13 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const {rows}=await q('select repository_id,name,revision,created_at from studio_repo_private.repositories where owner_id=$1 order by created_at,repository_id limit 10',[owner]);
      out={repositories:rows.map(x=>({repositoryId:x.repository_id,name:x.name,revision:numberRevision(x.revision),createdAt:x.created_at}))};break
     }
+    case 'git_grant':
+    case 'git_revoke':{
+     if(!gitGrants)throw Error('Git access disabled');
+     const row=(await q('select repository_id from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];
+     if(!row||row.repository_id!==r){await q('rollback');begun=false;return fail('NOT_FOUND')}
+     out={repositoryId:r};break
+    }
     case 'get':{
      const root=(await q('select repository_id,name,revision,created_at from studio_repo_private.repositories where owner_id=$1 and repository_id=$2',[owner,r])).rows[0];
      if(!root||root.repository_id!==r){await q('rollback');begun=false;return fail('NOT_FOUND')}
@@ -138,7 +147,7 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
      const pulls=(await q('select pull_id,source_ref,target_ref,source_head,target_head,title,state,created_at from studio_repo_private.pulls where owner_id=$1 and repository_id=$2 order by created_at,pull_id',[owner,r])).rows;
      const tags=(await q('select name,commit_id,created_at from studio_repo_private.tags where owner_id=$1 and repository_id=$2 order by name',[owner,r])).rows;
      const audit=(await q('select revision,event,occurred_at from studio_repo_private.audit where owner_id=$1 and repository_id=$2 order by revision desc limit 100',[owner,r])).rows;
-     out={repositoryId:root.repository_id,name:root.name,revision:numberRevision(root.revision),refs,commits,pulls,tags,audit:audit.map(x=>({...x,revision:numberRevision(x.revision)}))};break
+     out={...(gitGrants?{cloneUrl:gitGrants.origin+'/git/'+r+'.git'}:{}),repositoryId:root.repository_id,name:root.name,revision:numberRevision(root.revision),refs,commits,pulls,tags,audit:audit.map(x=>({...x,revision:numberRevision(x.revision)}))};break
     }
     case 'snapshot':{
      const row=(await q(`select commit_id,content_sha256,workspace,${hashColumn()} from studio_repo_private.commits where owner_id=$1 and repository_id=$2 and commit_id=$3`,[owner,r,a.commitId])).rows[0];
@@ -337,6 +346,8 @@ export function createCloudRepositoryStore({pool,login,verifyLiveSession,clock=D
    const finalError=authorizationError(identity,clock(),write,admittedAt);
    if(finalError){await q('rollback');begun=false;return fail(finalError)}
    try{await q('commit');begun=false}catch(e){broken=true;throw e}
+   if(a.action==='git_grant')out=await gitGrants.issue(identity,r);
+   if(a.action==='git_revoke')await gitGrants.revoke(owner,r);
    return {ok:true,...out};
   }catch(e){if(begun)try{await c.query('rollback')}catch{broken=true}return fail(safeError(e))}
   finally{c?.release(broken?new Error('Transaction reset failed'):undefined)}

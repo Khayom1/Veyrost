@@ -86,7 +86,7 @@ export function cloudGitRepositoryExport(rows,refs,tags){
   emit('feature done\n');
   for(const row of ordered){
    const mark=marks.get(row.commit_id);
-   emit('commit '+scratch+'\nmark :'+mark+'\ncommitter VEYROST Studio Export <export@studio.veyrost.invalid> '+mark+' +0000\n');
+   emit('commit '+scratch+'\nmark :'+mark+'\ncommitter VEYROST Studio Export <snapshot-'+row.commit_id+'@studio.veyrost.invalid> 0 +0000\n');
    data(row.message);
    if(row.parent_id!==null)emit('from :'+marks.get(row.parent_id)+'\n');
    emit('deleteall\n');
