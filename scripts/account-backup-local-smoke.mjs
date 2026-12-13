@@ -16,9 +16,10 @@ run(["createdb","-U","postgres",src]);run(["createdb","-U","postgres",dst]);
 const schema=readFileSync(new URL("../tests/account-privacy-candidate.sql",import.meta.url),"utf8").split("INSERT INTO auth.users")[0].split("\n").filter(x=>!x.startsWith("CREATE ROLE")).join("\n");
 assert.ok(schema.includes("CREATE TABLE public.studio_projects"));
 sql(src,schema);
+sql(src,"CREATE TABLE auth.fixture_grants(user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE);");
 sql(src,readFileSync(new URL("../supabase/ACCOUNT-PRIVACY-CANDIDATE.sql",import.meta.url),"utf8"));
 const a="00000000-0000-4000-8000-000000000011",b="00000000-0000-4000-8000-000000000012",requestId=randomUUID(),id=randomUUID();
-sql(src,"INSERT INTO auth.users(id,email) VALUES ('"+a+"','synthetic-a@example.test'),('"+b+"','synthetic-b@example.test'); INSERT INTO public.studio_projects(owner_id,name,workspace) VALUES ('"+a+"','A','{}'),('"+b+"','B','{}'); INSERT INTO public.add_cars_listings(id,seller_id,make) VALUES (1,'"+a+"','A'),(2,'"+b+"','B');");
+sql(src,"INSERT INTO auth.users(id,email) VALUES ('"+a+"','synthetic-a@example.test'),('"+b+"','synthetic-b@example.test'); INSERT INTO public.studio_projects(owner_id,name,workspace) VALUES ('"+a+"','A','{}'),('"+b+"','B','{}'); INSERT INTO public.add_cars_listings(id,seller_id,make) VALUES (1,'"+a+"','A'),(2,'"+b+"','B'); INSERT INTO auth.fixture_grants VALUES ('"+a+"'),('"+b+"');");
 const createdAt=Date.now();
 const dump=run(["pg_dump","-U","postgres","-Fc","--no-owner","-d",src]);
 assert.ok(dump.length>0&&dump.length<16*1024*1024);
@@ -32,7 +33,7 @@ const tampered=Buffer.from(encrypted);tampered[0]^=1;assert.throws(()=>decrypt(t
 const restored=decrypt(encrypted);assert.equal(hash(restored),hash(dump));
 const count=(db,table,column,subject)=>Number(sql(db,"SELECT count(*) FROM "+table+" WHERE "+column+"='"+subject+"';"));
 function suppress(db){const result=JSON.parse(sql(db,"BEGIN ISOLATION LEVEL SERIALIZABLE; SELECT veyrost_privacy.erase_owned_product_rows('"+a+"',veyrost_privacy.erasure_preflight('"+a+"')->'counts',true); DELETE FROM auth.users WHERE id='"+a+"'; COMMIT;"));assert.equal(result.studio,1);assert.equal(result.listings,1);}
-function check(db){return {aIdentity:count(db,"auth.users","id",a),aStudio:count(db,"public.studio_projects","owner_id",a),aListings:count(db,"public.add_cars_listings","seller_id",a),bIdentity:count(db,"auth.users","id",b),bStudio:count(db,"public.studio_projects","owner_id",b),bListings:count(db,"public.add_cars_listings","seller_id",b)};}
+function check(db){return {aIdentity:count(db,"auth.users","id",a),aStudio:count(db,"public.studio_projects","owner_id",a),aListings:count(db,"public.add_cars_listings","seller_id",a),bIdentity:count(db,"auth.users","id",b),bStudio:count(db,"public.studio_projects","owner_id",b),bListings:count(db,"public.add_cars_listings","seller_id",b),aGrants:count(db,"auth.fixture_grants","user_id",a),bGrants:count(db,"auth.fixture_grants","user_id",b)};}
 suppress(src);const completedAt=Date.now();
 run(["pg_restore","-U","postgres","--no-owner","--exit-on-error","-d",dst],restored);
 assert.equal(check(dst).aIdentity,1,"old backup contains erased synthetic identity");
@@ -43,11 +44,11 @@ const environment={isolated:true,publicTrafficDisabled:true,outboundDisabled:tru
 assert.equal(assessRestore({backup,inventory,receipts:[],environment,now}).readyForOwnerReview,false);
 suppress(dst);
 const proof=check(dst);
-assert.deepEqual(proof,{aIdentity:0,aStudio:0,aListings:0,bIdentity:1,bStudio:1,bListings:1});
+assert.deepEqual(proof,{aIdentity:0,aStudio:0,aListings:0,bIdentity:1,bStudio:1,bListings:1,aGrants:0,bGrants:1});
 assert.deepEqual(proof,check(src));
-const receipt={requestId,subject:a,backupId:id,independentlyVerified:true,identityDenied:true,grantsDenied:true,otherOwnersPreserved:true,evidenceSha256:hash(Buffer.from(JSON.stringify(proof))),resources:inventory.cases[0].resources.map(id=>({id,suppressionVerified:true}))};
-// No gateway or grants are configured in this database-only fixture; this
-// verifies the offline decision contract and row suppression, not live login.
+const receipt={requestId,subject:a,backupId:id,independentlyVerified:true,identityDenied:true,grantsDenied:proof.aGrants===0,otherOwnersPreserved:proof.bGrants===1,evidenceSha256:hash(Buffer.from(JSON.stringify(proof))),resources:inventory.cases[0].resources.map(id=>({id,suppressionVerified:true}))};
+// Synthetic grant rows are checked; no live gateway is configured. This
+// verifies offline row suppression, not live login or token revocation.
 const result=assessRestore({backup,inventory,receipts:[receipt],environment,now});
 assert.equal(result.readyForOwnerReview,true);assert.equal(result.productionAuthorized,false);
 key.fill(0);dump.fill(0);restored.fill(0);
