@@ -67,4 +67,55 @@ BEGIN
     'external_review_required',true);
 END $$;
 REVOKE ALL ON FUNCTION veyrost_privacy.erasure_preflight(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
+-- Operator-only bounded collection. The caller must use a read-only repeatable-read
+-- transaction for a consistent multi-page export. Stable keys are explicit;
+-- never return the internal sort key or a secret column.
+CREATE OR REPLACE FUNCTION veyrost_privacy.collect_page(subject uuid, category text, page_size integer DEFAULT 50, page_offset integer DEFAULT 0)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $
+DECLARE records jsonb; statement text;
+BEGIN
+ IF subject IS NULL OR NOT EXISTS(SELECT 1 FROM auth.users u WHERE u.id=subject AND u.deleted_at IS NULL) THEN RAISE EXCEPTION 'subject_not_found' USING ERRCODE='22023'; END IF;
+ IF page_size IS NULL OR page_size NOT BETWEEN 1 AND 100 OR page_offset IS NULL OR page_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid_page' USING ERRCODE='22023'; END IF;
+ IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable') OR current_setting('transaction_read_only')<>'on' THEN RAISE EXCEPTION 'consistent_read_only_transaction_required' USING ERRCODE='25001'; END IF;
+ -- Fixed statements, never interpolate subject, category, limit or offset.
+ CASE category
+ WHEN 'orders' THEN statement := 'SELECT jsonb_build_object(''id'',o.id,''order_number'',o.order_number,''email'',o.customer_email,''name'',o.customer_name,''preferred_contact'',o.preferred_contact,''contact_value'',o.contact_value,''service_type'',o.service_type,''project_title'',o.project_title,''description'',o.description,''budget_min'',o.budget_min,''budget_max'',o.budget_max,''budget_currency'',o.budget_currency,''deadline'',o.deadline,''status'',o.status,''customer_message'',o.customer_message,''privacy_consent_at'',o.privacy_consent_at,''created_at'',o.created_at,''updated_at'',o.updated_at) AS item FROM public.orders o WHERE o.customer_id=$1 ORDER BY o.id';
+ WHEN 'replies' THEN statement := 'SELECT jsonb_build_object(''order_id'',r.order_id,''body'',r.body,''created_at'',r.created_at) AS item FROM public.order_customer_replies r JOIN public.orders o ON o.id=r.order_id WHERE r.customer_id=$1 AND o.customer_id=$1 ORDER BY r.order_id,r.created_at,r.body';
+ WHEN 'studio' THEN statement := 'SELECT jsonb_build_object(''project_id'',p.project_id,''name'',p.name,''slot'',p.slot,''workspace'',p.workspace,''revision'',p.revision,''created_at'',p.created_at,''updated_at'',p.updated_at) AS item FROM public.studio_projects p WHERE p.owner_id=$1 ORDER BY p.project_id,p.slot';
+ WHEN 'listings' THEN statement := 'SELECT jsonb_build_object(''id'',l.id,''make'',l.make,''model'',l.model,''year'',l.year,''price'',l.price,''city'',l.city,''mileage'',l.mileage,''description'',l.description,''photo'',l.photo,''status'',l.status,''sold'',l.sold,''created_at'',l.created_at,''updated_at'',l.updated_at) AS item FROM public.add_cars_listings l WHERE l.seller_id=$1 ORDER BY l.id';
+ WHEN 'storage_metadata' THEN statement := 'SELECT jsonb_build_object(''bucket'',s.bucket_id,''name'',s.name,''created_at'',s.created_at,''updated_at'',s.updated_at) AS item FROM storage.objects s WHERE s.owner_id=$1::text OR (s.owner_id IS NULL AND s.owner=$1) ORDER BY s.bucket_id,s.name,s.created_at,s.updated_at';
+ ELSE RAISE EXCEPTION 'unsupported_category' USING ERRCODE='22023';
+ END CASE;
+ EXECUTE 'SELECT coalesce(jsonb_agg(item),''[]''::jsonb) FROM ('||statement||' LIMIT $2 OFFSET $3) page' INTO records USING subject,page_size+1,page_offset;
+ -- Cap payload as well as row count. Larger individual records need an approved streamed export.
+ IF octet_length(records::text)>4194304 THEN RAISE EXCEPTION 'export_page_too_large' USING ERRCODE='54000'; END IF;
+ RETURN jsonb_build_object('schema_version',1,'category',category,'status','operator_review_required','items',CASE WHEN jsonb_array_length(records)>page_size THEN records-page_size ELSE records END,'next_offset',CASE WHEN jsonb_array_length(records)>page_size THEN page_offset+page_size ELSE NULL END);
+END $;
+REVOKE ALL ON FUNCTION veyrost_privacy.collect_page(uuid,text,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
+
+-- Explicit, narrowly scoped erasure for two user-owned product tables.
+-- This is not account deletion. It does not touch orders, credits, Auth or files.
+-- Caller must have independently approved each resource, frozen product writes
+-- and checked holds. The transaction and snapshot guard prevent silent stale plans.
+CREATE OR REPLACE FUNCTION veyrost_privacy.erase_owned_product_rows(subject uuid, expected jsonb, approved boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $
+DECLARE plan jsonb; listings_count bigint; studio_count bigint;
+BEGIN
+ IF approved IS DISTINCT FROM true OR expected IS NULL THEN RAISE EXCEPTION 'operator_approval_required' USING ERRCODE='22023'; END IF;
+ IF current_setting('transaction_isolation')<>'serializable' THEN RAISE EXCEPTION 'serializable_transaction_required' USING ERRCODE='25001'; END IF;
+ -- Lock only the two candidate product tables to serialize local writes.
+ LOCK TABLE public.add_cars_listings,public.studio_projects IN SHARE ROW EXCLUSIVE MODE;
+ plan:=veyrost_privacy.erasure_preflight(subject);
+ IF plan->'counts' IS DISTINCT FROM expected THEN RAISE EXCEPTION 'stale_erasure_plan' USING ERRCODE='40001'; END IF;
+ IF (expected->>'unclassified_foreign_keys')::bigint<>0 OR (expected->>'staff')::bigint<>0 OR (expected->>'storage_objects')::bigint<>0 THEN RAISE EXCEPTION 'unresolved_dependency' USING ERRCODE='55000'; END IF;
+ DELETE FROM public.add_cars_listings WHERE seller_id=subject;
+ GET DIAGNOSTICS listings_count=ROW_COUNT;
+ DELETE FROM public.studio_projects WHERE owner_id=subject;
+ GET DIAGNOSTICS studio_count=ROW_COUNT;
+ IF listings_count<>(expected->>'listings')::bigint OR studio_count<>(expected->>'studio')::bigint THEN RAISE EXCEPTION 'row_count_changed' USING ERRCODE='40001'; END IF;
+ RETURN jsonb_build_object('status','product_rows_erased_pending_external_verification','listings',listings_count,'studio',studio_count,'account_erased',false);
+END $;
+REVOKE ALL ON FUNCTION veyrost_privacy.erase_owned_product_rows(uuid,jsonb,boolean) FROM PUBLIC,anon,authenticated,service_role;
+
 COMMIT;
