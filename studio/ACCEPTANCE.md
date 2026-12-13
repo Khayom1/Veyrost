@@ -1,12 +1,12 @@
 # VEYROST Studio engineering acceptance
 
-13 December 2026 · [Draft #176](https://github.com/Khayom1/Veyrost/pull/176) · base `1cdd46869cec8e87e088ae720808f3ea4dea5fa0`. No production rollout.
+13 December 2026 · Historical integration record for [merged PR #176](https://github.com/Khayom1/Veyrost/pull/176) · base `1cdd46869cec8e87e088ae720808f3ea4dea5fa0`. No production rollout.
 
-## Reconciliation
+## Historical reconciliation (not current instructions)
 
 All five inspected PRs were open drafts. #155 (81f10dd), #161 (13aed15), #162 (c516fc1) and #163 (e590435) conflicted with main. Selected only Studio modules, tests, SQL checks and related documents from #162. The #163 Studio tree differed by removal of the obsolete execution charter, already removed on main. Its suite failed twice on missing cost and parity files. Retained both #162 fixtures and their tests. Treat those historical trackers as inputs only. #175 (044512a) was mergeable. Its three files are included.
 
-The #175 failing job stopped at Account bundling. Both pinned rollback commits are absent from the squash ancestry. Fetch #173's source and verify its exact tree against the squash, require the squash in the candidate history, then verify both rollback ancestors. This preserves the original Worker bytes. #176 at ecd0fd0 passed all seven checks including [local Auth](https://github.com/Khayom1/Veyrost/actions/runs/49131553006) and [site validation](https://github.com/Khayom1/Veyrost/actions/runs/49131553008). Recheck the current head separately. No old branch was merged or modified.
+The #175 failing job stopped at Account bundling. Both pinned rollback commits are absent from the squash ancestry. The reconciliation procedure fetched #173's source, checked its exact tree against the squash, required the squash in candidate history and verified rollback ancestry; recheck the applicable source contract for any future build. This preserves the original Worker bytes. #176 at ecd0fd0 passed all seven checks including [local Auth](https://github.com/Khayom1/Veyrost/actions/runs/49131553006) and [site validation](https://github.com/Khayom1/Veyrost/actions/runs/49131553008). Recheck the current head separately. At that reconciliation checkpoint no predecessor branch was changed. PR #176 later merged at `f338aed105f55dfccaca2887bddfe70062006f0b`; #178 and #179 added subsequent source milestones. See [company status](../PROJECT-STATUS.md) for the current boundary and gates.
 
 ## Reproduction and boundaries
 

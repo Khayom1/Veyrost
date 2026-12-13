@@ -13,19 +13,14 @@ This repository contains a browser-native 2D interaction-physics core and experi
 - Experimental Three.js perspective scene and independent depth-axis collision module.
 - Regression tests for physics, spatial math, depth physics and protected controls.
 
-## Website integration status
+## Experimental integration status
 
-The corporate VEYROST website now uses a shared AURA controller for a conventional hand cursor and opt-in movement of project/category cards. The 2D Matter lab remains a separate interactive test page. The experimental 3D spatial scene is **not yet mounted on a public website route**, so the 3D panels and protected 3D repair flow are not live features of the corporate website.
+The 2D Matter lab and 3D Spatial Lab are experimental source modules, not supported corporate services. See [Spatial engine](README-SPATIAL-ENGINE.md) and [3D simulation](3d/README.md) for the same-scene service crew, protected controls, localized dialogue and spatial audio already described in source. The official corporate architecture is defined in [company status](PROJECT-STATUS.md). Do not infer live availability from a local route or source test.
 
-## Not complete yet
+## Remaining validation
 
-- 3D spatial scene route and end-to-end AURA integration.
-- Realistic rigged technicians, service vehicle, ladder and cable-reconnection sequence.
-- Tug-of-war, technician-controlled repair state and maintenance lockdown.
-- Localized dialogue, character voice and spatial audio.
-- Android physical-device and cross-browser acceptance tests.
-
-Do not infer completion from the presence of an engine module or a source-level test.
+- Physical Android, tablet and desktop acceptance, cross-browser and sustained-performance checks.
+- Verify exact source and isolated integration evidence for the intended release. Do not infer production readiness from the presence of an engine module.
 
 ## Run checks
 
