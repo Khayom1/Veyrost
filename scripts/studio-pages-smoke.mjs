@@ -1,3 +1,4 @@
+import {resourceSmoke} from './studio-resource-smoke.mjs';
 import {chromium} from 'playwright';
 import {execFileSync} from 'node:child_process';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -57,6 +58,7 @@ try{
  assert.equal((await read()).status,404);
  assert.equal((await run(unpublish)).code,'REVISION_CONFLICT');
  console.log('PASS Pages tenant isolation, consent, concurrency, branch, rollback, revocation and edge permissions');
+ await resourceSmoke(pool,a.ownerId,b.ownerId,repositoryId);
  const browser=await chromium.launch({headless:true});
  try{
   const origin='https://studio.veyrost.com';
