@@ -95,6 +95,10 @@ async function emailLifecycle(request,env,path){
   const r=await authRequest(env,(signup?"/signup":"/recover")+"?redirect_to="+encodeURIComponent(origin+"/account"),{method:"POST",body:payload});
   if(r.status===429)return json(429,{error:"rate_limited"});
   if(r.status>=500)return json(503,{error:"unavailable"});
+  if(r.status===400){
+   const failure=await r.json().catch(()=>null);
+   if(failure?.error_code==="captcha_failed")return json(403,{error:"captcha"});
+  }
   if(r.ok&&signup){
    const result=await r.json();
    // Email confirmation must be enabled. Never grant a session on a signup response.

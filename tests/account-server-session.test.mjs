@@ -46,6 +46,9 @@ test("email lifecycle is separately gated, neutral, and never issues an account 
  const {env}=fixture();const emailEnv={...env,ACCOUNT_TEST_EMAIL_OPS:"true"};let calls=[],duplicate=false,verifiedType=null,mfa=false;
  t.mock.method(globalThis,"fetch",async(url,init)=>{
   const u=new URL(url),data=init.body?JSON.parse(init.body):null;calls.push({path:u.pathname,method:init.method});
+  if(["/auth/v1/signup","/auth/v1/recover"].includes(u.pathname)&&data.gotrue_meta_security.captcha_token==="invalid-fixture"){
+   return Response.json({error_code:"captcha_failed",msg:"upstream diagnostic"},{status:400});
+  }
   if(u.pathname==="/auth/v1/signup"){assert.equal(data.gotrue_meta_security.captcha_token,"fixture-captcha");assert.equal(u.searchParams.get("redirect_to"),origin+"/account");return Response.json(duplicate?{code:"user_already_exists"}:{id:"fixture"},{status:duplicate?422:200});}
   if(u.pathname==="/auth/v1/recover")return Response.json({});
   if(u.pathname==="/auth/v1/verify"){verifiedType=data.type;return data.token==="12345678"?Response.json({access_token:"fixture-private-otp"}):Response.json({},{status:400});}
@@ -59,6 +62,12 @@ test("email lifecycle is separately gated, neutral, and never issues an account 
  assert.equal((await send("signup",{...login,password:"short"})).status,400);assert.equal(calls.length,0);
  const first=await send("signup");duplicate=true;const second=await send("signup");assert.equal(first.status,202);assert.equal(second.status,202);assert.deepEqual(await first.json(),await second.json());assert.equal(first.headers.has("set-cookie"),false);
  assert.equal((await send("recover")).status,202);
+ for(const path of ["signup","recover"]){
+  const denied=await send(path,{...login,captchaToken:"invalid-fixture"});
+  assert.equal(denied.status,403);
+  assert.deepEqual(await denied.json(),{error:"captcha"});
+  assert.equal(denied.headers.has("set-cookie"),false);
+ }
  const bad=await send("confirm",{...login,otp:"00000000"});assert.equal(bad.status,400);
  const ok=await send("confirm",{...login,otp:"12345678"});assert.equal(ok.status,200);assert.deepEqual(await ok.json(),{confirmed:true});assert.equal(ok.headers.has("set-cookie"),false);assert.equal(verifiedType,"signup");
  mfa=true;const blocked=await send("reset",{...login,otp:"12345678"});assert.equal(blocked.status,403);assert.equal((await blocked.json()).error,"recovery_mfa_retry");assert.equal(calls.filter(x=>x.method==="PUT").length,0);
