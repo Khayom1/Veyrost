@@ -2,6 +2,7 @@
 // This checks actual upstream settings and the unconfirmed-account boundary.
 import {productClient,productRevocationService} from "../hosting/account-product-client.mjs";
 import assert from "node:assert/strict";
+import {verifyPortalCatalog} from "./account-sso-catalog-portal.mjs";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 import {readFile} from "node:fs/promises";
@@ -107,6 +108,17 @@ assert.equal((await request("/signup","POST",expired)).status,200);
 const expiredCode=await readOtp(expired.email,"VEYROST_FIXTURE_CONFIRMATION_CODE");
 const database=new URL(config.DB_URL);
 assert.ok(["localhost","127.0.0.1"].includes(database.hostname)&&database.port==="54322"&&database.protocol==="postgresql:","Refusing non-local database");
+assert.ok(!database.search && !database.hash, "Unexpected local connection overrides");
+const fixtureQuery=input=>{
+ const result=execFileSync("psql",["-X","-qAtw","-v","ON_ERROR_STOP=1"],{
+  input,encoding:"utf8",timeout:15000,stdio:["pipe","pipe","ignore"],
+  env:{PATH:process.env.PATH,PGHOST:database.hostname,PGPORT:database.port,
+   PGDATABASE:database.pathname.slice(1),PGUSER:decodeURIComponent(database.username),
+   PGPASSWORD:decodeURIComponent(database.password)}
+ });
+ return result.trim();
+};
+verifyPortalCatalog(fixtureQuery);
 const sql="UPDATE auth.users SET confirmation_sent_at = now() - interval '2 days' WHERE email = :'fixture' AND email_confirmed_at IS NULL RETURNING 1;";
 const aged=execFileSync("psql",[database.href,"-X","-qAt","-v","ON_ERROR_STOP=1","-v","fixture="+expired.email],{
  input:sql,encoding:"utf8",stdio:["pipe","pipe","ignore"]
@@ -345,7 +357,7 @@ try{
   assert.ok(access_token);
   const api=(path,token,method="GET")=>actualFetch(new URL("/rest/v1/"+path,base),{method,redirect:"error",headers:{apikey:key,authorization:"Bearer "+token}});
   assert.equal((await api("orders?select=id",signed.result.access_token)).status,200,"Direct portal API available");
-  for(const [path,method] of [["orders?select=id","GET"],["rpc/moderator_order_queue","POST"]]){
+  for(const [path,method] of [["orders?select=id","GET"],["studio_projects?select=slot","GET"],["rpc/moderator_order_queue","POST"]]){
    const denied=await api(path,access_token,method);
    assert.equal(denied.status,403,"Delegated client must be denied before dispatch");
    assert.equal((await denied.json()).message,"direct_session_required");
