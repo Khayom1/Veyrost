@@ -41,3 +41,20 @@ GitHub reported all listed PRs merged at the reviewed baseline. These are source
 Read [repository instructions](AGENTS.md), [corporate reference](docs/CORPORATE-REFERENCE.md) and applicable runbooks. The [complete prior status record](https://github.com/Khayom1/Veyrost/blob/a0773fd98a8823098936afc2ff73c5a737c27b53/PROJECT-STATUS.md) retains exact historical checks, counts, source comparisons and former work handoffs. Historical metrics are not company readiness or new work assignments. Old agent reports and retired architecture must not be restored. [PR triage](docs/CORPORATE-PR-REVIEW.md) is a fixed historical matrix; independently reconcile outstanding code and tests before closure. Studio comparison trackers are historical engineering fixtures, not current roadmap authority.
 
 The AURA, Matter and 3D simulation documentation describes experimental source behavior. Physical-device, cross-browser and performance acceptance remain separate from source tests.
+
+## Historical source evidence for regression tests
+
+The following inventory is retained for regression checks only. Its retired automation entries confer no assignments or release requirements. Its totals do not measure company readiness.
+
+Implemented source criteria: 121 / 127
+
+| Evidence group | Implemented | Total | Pending | Failed |
+|---|---:|---:|---:|---:|
+| 3D Service Simulation | 16 | 16 | 0 | 0 |
+| Spatial Lab same-scene service integration | 11 | 11 | 0 | 0 |
+| Same-scene Spatial Lab Service Crew | 7 | 8 | 1 | 0 |
+| Dialogue and spatial audio | 5 | 5 | 0 | 0 |
+
+The simulation still needs physical Android, tablet and desktop acceptance.
+
+The 3D Service Simulation includes HRTF spatial audio and the localized English, Russian and Tajik (tg) dialogue timeline. The Spatial Lab same-scene integration mounts the existing service scene directly into the Spatial Lab's current Three.js scene graph and WebGL renderer. The optional versioned same-origin message bridge remains available for other hosts. The bridge is not rendered through an iframe.

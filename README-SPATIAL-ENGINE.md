@@ -4,6 +4,11 @@
 
 VEYROST is a software development company. Its corporate website is https://veyrost.com; independent products and Account have separate boundaries. See [company status](PROJECT-STATUS.md). This document describes the experimental spatial interface and repository-local routes only; historical portal/workspace integration is not the current corporate architecture or a live feature claim.
 
+Related source pages
+
+- `projects.html` — selected public software projects
+- `spatial.html` — experimental local scene
+
 **Local experimental entry point:** `spatial.html` mounts `SpatialWorldController` through `spatial-page.mjs`. This is a repository experiment, not a supported public route. The route connects AURA pinch-start/end, hand movement, hand-loss cancellation, and pause/resume to the spatial controller. Camera permission is requested only after the user activates AURA. This is an experimental browser feature, not an Android-certified release.
 
 ## 3D Service Simulation — standalone and same-scene Spatial Lab repair
