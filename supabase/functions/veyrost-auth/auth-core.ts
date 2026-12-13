@@ -1,8 +1,9 @@
 import { readBoundedRequestBody } from "../_shared/request-body.ts";
 import { createWindowLimiter } from "../_shared/rate-limit.ts";
+import { screenNewPassword } from "../_shared/breached-password.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 type Env = { get(name:string):string|undefined };
-type Options = { env:Env; fetchImpl?:typeof fetch; now?:()=>number };
+type Options = { env:Env; fetchImpl?:typeof fetch; breachFetchImpl?:typeof fetch; now?:()=>number };
 function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});}
 function publicKey(env:Env):string{
   const direct=env.get("SUPABASE_PUBLISHABLE_KEY")||env.get("VEYROST_SUPABASE_PUBLISHABLE_KEY");if(direct)return direct;
@@ -37,6 +38,11 @@ export function createAuthHandler(options:Options){
     const base=(options.env.get("SUPABASE_URL")||"").replace(/\/+$/,""),key=publicKey(options.env);
     if(!base||!key)return json({error:"auth_service_not_configured"},503,ch);
     if(req.headers.get("apikey")!==key)return json({error:"invalid_publishable_key"},401,ch);
+    // Opt-in candidate: do not change legacy sign-in or claim direct Auth API protection.
+    if(action==="sign_up" && options.env.get("VEYROST_BREACH_SCREEN")==="true"){
+      const verdict=await screenNewPassword(password,options.breachFetchImpl||fetch);
+      if(verdict!=="clear")return json({error:verdict==="compromised"?"invalid_password":"password_screen_unavailable"},verdict==="compromised"?400:503,ch);
+    }
     let endpoint="",body:Record<string,unknown>={};
     if(action==="sign_up"){endpoint="/auth/v1/signup";body={email,password};}
     if(action==="sign_in"){endpoint="/auth/v1/token?grant_type=password";body={email,password};}
