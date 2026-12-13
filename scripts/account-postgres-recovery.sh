@@ -73,7 +73,9 @@ case "$mode" in
   stage=source
   [[ $PGHOST == 127.0.0.1 || $PGHOST == /* || ${PGSSLMODE:-} == verify-full ]] || { false; }
   recipient=$(cat "$key")
-  [[ $recipient =~ ^age1[a-z0-9]{58}$ ]] || { false; }
+  # age 1.4 generates hybrid ML-KEM-768 + X25519 recipients by default.
+  # Keep a single native recipient and let age validate the Bech32 checksum.
+  [[ $recipient =~ ^age1[a-z0-9]{58}$ || $recipient =~ ^age1pq1[a-z0-9]{1952}$ ]] || { false; }
   [[ ${BACKUP_RECIPIENT_SHA256:-} =~ ^[a-f0-9]{64}$ && $(sha256sum < "$key") == "$BACKUP_RECIPIENT_SHA256  -" ]]
   # Encrypt to the exact pinned bytes even if another process rotates the file.
   [[ $(printf '%s' "$recipient" | sha256sum) == "$BACKUP_RECIPIENT_SHA256  -" ||

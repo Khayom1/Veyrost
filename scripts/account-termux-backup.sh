@@ -7,11 +7,21 @@ ulimit -c 0
 stage=setup
 stop(){ printf 'STOP %s. Revoke temporary access in Supabase.\n' "$stage" >&2; exit 1; }
 trap stop ERR
-[[ -t 0 && -t 1 && $# == 0 && $HOME == /* && -O $HOME ]] || stop
-for tool in curl jq age age-keygen sha256sum pg_dump pg_restore psql; do command -v "$tool" >/dev/null || stop; done
+stage=terminal
+[[ -t 0 && -t 1 ]] || stop
+stage=arguments
+[[ $# == 0 || ( $# == 1 && $1 == --check ) ]] || stop
+stage=private-home
+[[ $HOME == /* && -O $HOME ]] || stop
+for tool in curl jq age age-keygen sha256sum pg_dump pg_restore psql; do
+  stage="missing-$tool"
+  command -v "$tool" >/dev/null || stop
+done
+stage=operator-hash
 dir=$(cd "$(dirname "$0")" && pwd -P)
 operator=$dir/account-postgres-recovery.sh
-[[ $(sha256sum < "$operator") == '5ac752efb646a154586bab1742dd3f09a100275e34aef3576dc189399e367a0c  -' ]] || stop
+[[ $(sha256sum < "$operator") == 'e2d50f11988128871f852bfd66e64cf051e46c48dd517a34696428e5244ddff1  -' ]] || stop
+stage=private-folder
 work=$(mktemp -d "$HOME/.veyrost-run.XXXXXXXX")
 trap 'unset pat secret response; rm -f -- "$work/pass" "$work/root.crt"; rmdir "$work"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -19,13 +29,29 @@ stage=certificate
 curl -qfsS --proto '=https' --max-time 30 -o "$work/root.crt" \
  https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
 [[ $(sha256sum < "$work/root.crt") == '700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7  -' ]] || stop
+validate_recipient(){
+  [[ $1 =~ ^age1[a-z0-9]{58}$ || $1 =~ ^age1pq1[a-z0-9]{1952}$ ]]
+}
+if [[ ${1:-} == --check ]]; then
+  stage=age-compatibility
+  trial=$(age-keygen 2>/dev/null | age-keygen -y)
+  validate_recipient "$trial" || stop
+  age -r "$trial" </dev/null >/dev/null
+  stage=postgres-clients
+  pg_dump --version
+  pg_restore --version
+  psql --version
+  age --version
+  printf '%s\n' 'READY. No database connection or token used.'
+  exit 0
+fi
 stage=key
 safe=$(mktemp -d "$HOME/veyrost-key.XXXXXXXX")
 out=$(mktemp -d "$HOME/veyrost-backup.XXXXXXXX")
 printf '%s\n' 'Choose a NEW recovery passphrase. Save it separately. Confirm it, then unlock once to verify.'
 age-keygen 2>/dev/null | age -p -o "$safe/identity.age"
 age -d "$safe/identity.age" | age-keygen -y > "$safe/recipient"
-[[ $(cat "$safe/recipient") =~ ^age1[a-z0-9]{58}$ ]] || stop
+validate_recipient "$(cat "$safe/recipient")" || stop
 pin=$(sha256sum < "$safe/recipient")
 stage=token
 unset pat secret response
