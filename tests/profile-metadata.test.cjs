@@ -10,6 +10,8 @@ const AVATAR = "https://veyrost.com/assets/veyrost-logo.png";
 const PROFILES = ["person.html", "person-ru.html", "person-tg.html"];
 const LANGUAGES = { "person.html": "en", "person-ru.html": "ru", "person-tg.html": "tg" };
 
+const NAMES = { en: "Khayom Abdurahmonov", tg: "Хайём Абдураҳмонов", ru: "Абдурахмонов Хайём" };
+
 function read(file) {
   return fs.readFileSync(path.join(process.cwd(), file), "utf8");
 }
@@ -66,7 +68,14 @@ test("ProfilePage structured data agrees with canonical URLs and organization id
     assert.equal(data["@id"], canonical + "#profile");
     assert.equal(data.inLanguage, LANGUAGES[file]);
     assert.equal(data.mainEntity["@id"], ORIGIN + "/person#person");
-    assert.equal(data.mainEntity.name, "Khayom Abdurahmonov");
+    assert.equal(data.mainEntity.name, NAMES[LANGUAGES[file]], file + " localized Person name");
+    assert.equal(data.mainEntity.givenName, "Khayom");
+    assert.equal(data.mainEntity.familyName, "Abdurahmonov");
+    const variants = [data.mainEntity.name, ...data.mainEntity.alternateName];
+    assert.deepEqual(variants.sort(), [
+      "Khayom Abdurahmonov", "Хайём Абдураҳмонов", "Абдураҳмонов Хайём",
+      "Хайём Абдурахмонов", "Абдурахмонов Хайём"
+    ].sort(), file + " complete name variants without duplicates");
     assert.notEqual(data.mainEntity.image, AVATAR, "Organization emblem must not be presented as a personal portrait");
     assert.equal(data.mainEntity.image, undefined, "No personal portrait is published");
     assert.ok(data.mainEntity.sameAs.includes("https://github.com/Khayom1"));
@@ -104,5 +113,28 @@ test("profile language dropdown exposes all locales and marks the current page",
     const current = links.filter(tag => tag.includes('aria-current="page"'));
     assert.equal(current.length, 1, file + " must mark exactly one current locale");
     assert.ok(current[0].includes('href="' + file + '"'), file + " current locale must match its URL");
+  }
+});
+
+test("each localized founder page visibly connects the three name forms to the same profile", () => {
+  for (const file of PROFILES) {
+    const html = read(file);
+    const data = structuredProfile(html, file);
+    const lang = LANGUAGES[file];
+    const headings = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
+    assert.deepEqual(headings.map(match => match[1].trim()), [data.mainEntity.name], file + " localized heading");
+    assert.ok(html.includes("<title>" + NAMES[lang] + " — "), file + " localized title");
+    assert.ok(data.name.startsWith(NAMES[lang] + " — "), file + " localized profile name");
+
+    const body = html.split(/<body\b[^>]*>/i)[1]
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>|<!--[\s\S]*?-->|<[^>]+>/gi, " ")
+      .replace(/\s+/g, " ");
+    for (const name of Object.values(NAMES)) {
+      assert.ok(body.includes(name), file + " missing visible name: " + name);
+    }
+    const personal = "https://khayom1.github.io/Khayom1/";
+    assert.ok(data.mainEntity.sameAs.includes(personal), file + " personal identity link");
+    const localized = personal + (lang === "en" ? "" : lang + ".html");
+    assert.ok(html.includes('href="' + localized + '"'), file + " localized personal link");
   }
 });
