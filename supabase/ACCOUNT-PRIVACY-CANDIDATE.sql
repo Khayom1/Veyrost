@@ -72,7 +72,7 @@ REVOKE ALL ON FUNCTION veyrost_privacy.erasure_preflight(uuid) FROM PUBLIC, anon
 -- transaction for a consistent multi-page export. Stable keys are explicit;
 -- never return the internal sort key or a secret column.
 CREATE OR REPLACE FUNCTION veyrost_privacy.collect_page(subject uuid, category text, page_size integer DEFAULT 50, page_offset integer DEFAULT 0)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $privacy_body$
 DECLARE records jsonb; statement text;
 BEGIN
  IF subject IS NULL OR NOT EXISTS(SELECT 1 FROM auth.users u WHERE u.id=subject AND u.deleted_at IS NULL) THEN RAISE EXCEPTION 'subject_not_found' USING ERRCODE='22023'; END IF;
@@ -101,7 +101,7 @@ BEGIN
  -- Cap payload as well as row count. Larger individual records need an approved streamed export.
  IF octet_length(records::text)>4194304 THEN RAISE EXCEPTION 'export_page_too_large' USING ERRCODE='54000'; END IF;
  RETURN jsonb_build_object('schema_version',1,'category',category,'status','operator_review_required','items',CASE WHEN jsonb_array_length(records)>page_size THEN records-page_size ELSE records END,'next_offset',CASE WHEN jsonb_array_length(records)>page_size THEN page_offset+page_size ELSE NULL END);
-END $;
+END $privacy_body$;
 REVOKE ALL ON FUNCTION veyrost_privacy.collect_page(uuid,text,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
 
 -- Explicit, narrowly scoped erasure for two user-owned product tables.
@@ -109,7 +109,7 @@ REVOKE ALL ON FUNCTION veyrost_privacy.collect_page(uuid,text,integer,integer) F
 -- Caller must have independently approved each resource, frozen product writes
 -- and checked holds. The transaction and snapshot guard prevent silent stale plans.
 CREATE OR REPLACE FUNCTION veyrost_privacy.erase_owned_product_rows(subject uuid, expected jsonb, approved boolean)
-RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $privacy_body$
 DECLARE plan jsonb; listings_count bigint; studio_count bigint;
 BEGIN
  IF approved IS DISTINCT FROM true OR expected IS NULL THEN RAISE EXCEPTION 'operator_approval_required' USING ERRCODE='22023'; END IF;
@@ -125,7 +125,7 @@ BEGIN
  GET DIAGNOSTICS studio_count=ROW_COUNT;
  IF listings_count<>(expected->>'listings')::bigint OR studio_count<>(expected->>'studio')::bigint THEN RAISE EXCEPTION 'row_count_changed' USING ERRCODE='40001'; END IF;
  RETURN jsonb_build_object('status','product_rows_erased_pending_external_verification','listings',listings_count,'studio',studio_count,'account_erased',false);
-END $;
+END $privacy_body$;
 REVOKE ALL ON FUNCTION veyrost_privacy.erase_owned_product_rows(uuid,jsonb,boolean) FROM PUBLIC,anon,authenticated,service_role;
 
 COMMIT;
