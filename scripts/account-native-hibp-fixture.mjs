@@ -4,7 +4,7 @@ import {randomBytes,randomUUID} from "node:crypto";
 const base="http://127.0.0.1:19997";
 const fresh=()=>randomBytes(32).toString("base64url")+"!Aa9";
 const knownFixture="passwordpassword"; // Public test value, never a user credential.
-const email=()=>randomUUID()+"@example.test";
+const email=()=>randomUUID()+"@example.com";
 async function request(path,method,body,token){
  const response=await fetch(base+path,{method,headers:{"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(20000)});
  return {status:response.status,body:await response.json()};
@@ -17,7 +17,7 @@ const rejected=await request("/signup","POST",{email:email(),password:knownFixtu
 pwned(rejected);
 const address=email(),password=fresh();
 const signup=await request("/signup","POST",{email:address,password});
-assert.ok(signup.status>=200&&signup.status<300,"random fixture signup must succeed");
+assert.ok(signup.status>=200&&signup.status<300,"random fixture signup must succeed; status="+signup.status+" code="+String(signup.body?.error_code??signup.body?.code??"unknown").slice(0,80));
 const login=await request("/token?grant_type=password","POST",{email:address,password});
 assert.equal(login.status,200,"initial sign in must succeed");
 assert.ok(typeof login.body.access_token==="string"&&login.body.access_token.length>0);
