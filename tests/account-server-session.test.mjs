@@ -285,7 +285,7 @@ test("only the enrolling session can activate its pending authenticator",async t
   if(url.endsWith("/user"))return Response.json(user);
   if(url.endsWith("/factors")){
    user.factors.push({id,status:"unverified",factor_type:"totp"});
-   return Response.json({id,totp:{secret:"A".repeat(32)}});
+   return Response.json({id,totp:{secret:"A".repeat(32),qr_code:"x".repeat(300000)}});
   }
   if(url.endsWith("/challenge"))challenges++;
   return Response.json({},{status:400});

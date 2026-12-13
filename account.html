@@ -189,14 +189,14 @@ const legacyCallbackPath = "/account" + ".html";
 function oauthRedirectUrl(){return new URL(legacyCallbackPath,location.origin).href;}
 function savePendingNext(path){try{localStorage.setItem(nextKey,serializePendingDestination(path,Date.now(),location.origin));}catch{}}
 function readPendingNext(){let raw=null;try{raw=localStorage.getItem(nextKey);}catch{}const path=getPendingDestination(raw,Date.now(),location.origin);if(!path){try{localStorage.removeItem(nextKey);}catch{}return null;}return path;}
-async function continueTo(path){
+async function continueTo(path,expected=visibleAccount){
  if(recoveryMode)return;
  const epoch=accountEpoch;
  const verified=await supabase.auth.getUser();
  const owner=verified.data?.user?.id;
  if(epoch!==accountEpoch||recoveryMode)return;
  if(verified.error||!isConfirmedUser(verified.data?.user)||typeof owner!=="string"||!owner){setNotice("emailNotConfirmed","error");return;}
- if(visibleAccount!==null&&visibleAccount!==owner)return;
+ if((expected!==null&&expected!==owner)||(visibleAccount!==null&&visibleAccount!==owner))return;
  const current=()=>epoch===accountEpoch&&!recoveryMode&&(visibleAccount===null||visibleAccount===owner);
  if(!await verifyAccountSession(supabase,{expectedOwner:owner,current,checkAssurance:checkMfa})||!current())return;
  try{localStorage.removeItem(nextKey);}catch{}
@@ -290,8 +290,7 @@ try{
   const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},captchaToken:captcha,emailRedirectTo:oauthRedirectUrl()}});
   if(error)throw error;
   if(data.session?.user&&isConfirmedUser(data.session.user)){
-   showSession(data.session);
-   await continueTo(destination);
+   await continueTo(destination,data.session.user.id);
    return;
   }
   setNotice("checkMail","success");
@@ -306,7 +305,7 @@ try{
    return;
   }
   setNotice("welcome","success");
-  await continueTo(destination);
+  await continueTo(destination,data.session.user.id);
  }
 }catch(error){
  const key=authErrorKey(error);
@@ -413,7 +412,8 @@ $("email-code-form").addEventListener("submit",async e=>{
  try{
   const {data,error}=await supabase.auth.verifyOtp(input);
   if(error)throw error;
-  if(!data.session||!isConfirmedUser(data.user))throw Error("Verification failed");
+  if(!data.user?.id||data.session?.user?.id!==data.user.id||!isConfirmedUser(data.user))throw Error("Verification failed");
+  accountEpoch++;visibleAccount=data.user.id;
   if(input.type==="recovery"){
    recoveryMode=true;
    if(await checkMfa())securityView("reset","newPassword");
@@ -445,7 +445,7 @@ action("reauth-resend", async()=>{
   const epoch=accountEpoch,current=()=>epoch===accountEpoch&&recoveryMode&&!$("reauth-wrap").hidden;
   if(!current()||!await checkMfa(current)||!current())return;
   const user=must(await supabase.auth.getUser())?.user;
-  if(!current()||!isConfirmedUser(user)||!user.id)return;
+  if(!current()||!isConfirmedUser(user)||!user.id||user.id!==visibleAccount)return;
   await sendPasswordConfirmation(current,user.id);
 },"security-message");
 action("reset-form", async () => {
@@ -457,7 +457,7 @@ action("reset-form", async () => {
   const epoch=accountEpoch,current=()=>epoch===accountEpoch&&recoveryMode;
   if (!current() || !(await checkMfa(current)) || !current()) return;
   const before=must(await supabase.auth.getUser())?.user;
-  if(!current()||!before?.id||!isConfirmedUser(before))return;
+  if(!current()||!before?.id||before.id!==visibleAccount||!isConfirmedUser(before))return;
   if(!(await checkMfa(current))||!current())return;
   const after=must(await supabase.auth.getUser())?.user;
   if(!current()||after?.id!==before.id||!isConfirmedUser(after))return;
@@ -476,7 +476,14 @@ action("reset-form", async () => {
   if(current())location.replace(accountEntryPath(location.origin));
 }, "security-message");
 action("security-exit",async()=>{must(await supabase.auth.signOut({scope:"local"}));location.replace(accountEntryPath(location.origin));},"security-message");
-action("mfa-form",async()=>{if(!factorId)throw Error("No factor");must(await supabase.auth.mfa.challengeAndVerify({factorId,code:$("mfa-code").value}));$("mfa-code").value="";$("mfa-secret").textContent="";if(enrolling){enrolling=false;location.replace(accountEntryPath(location.origin));}else if(recoveryMode){securityView("reset","newPassword");}else await continueTo(requestedNext());},"security-message");
+action("mfa-form",async()=>{
+ const epoch=accountEpoch,factor=factorId;
+ if(!factor)throw Error("No factor");
+ const user=must(await supabase.auth.getUser())?.user;
+ if(epoch!==accountEpoch||factor!==factorId||!user?.id||!isConfirmedUser(user)||(visibleAccount&&user.id!==visibleAccount))return;
+ must(await supabase.auth.mfa.challengeAndVerify({factorId:factor,code:$("mfa-code").value}));
+ if(epoch!==accountEpoch||factor!==factorId)return;
+ $("mfa-code").value="";$("mfa-secret").textContent="";if(enrolling){enrolling=false;location.replace(accountEntryPath(location.origin));}else if(recoveryMode){securityView("reset","newPassword");}else await continueTo(requestedNext());},"security-message");
 function accountActionContext(){
  const epoch=accountEpoch,identity=visibleAccount;
  const current=()=>epoch===accountEpoch&&identity!==null&&identity===visibleAccount&&!$("account-ready").hidden;
@@ -518,9 +525,20 @@ async function initializeAuth(){
   ({supabase,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY}=client);
   authReady=true;connection.hidden=true;retry.hidden=true;$("auth-submit").disabled=false;$("forgot-password").disabled=false;$("email-code-toggle").disabled=false;
   loadCaptcha();void refreshGoogleAvailability();
-  supabase.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"&&!captchaBusy){recoveryMode=true;setTimeout(async()=>{if(await checkMfa())securityView("reset","newPassword");},0);}});
-(async()=>{const {data,error}=await supabase.auth.getSession();if(error){setNotice(authErrorKey(error),"error");return;}if(!data.session)return;const verified=await supabase.auth.getUser();if(verified.error||!isConfirmedUser(verified.data?.user)){setNotice("emailNotConfirmed","error");return;}if(!(await checkMfa()))return;if(recoveryMode){securityView("reset","newPassword");return;}if(showSession(data.session)){const target=readPendingNext();if(target)await continueTo(target);}})().catch(()=>setNotice("networkError","error"));
-supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){clearSignedInView();}else if(event==="SIGNED_IN"&&visibleAccount&&session?.user&&(session.user.id||session.user.email)!==visibleAccount){clearSignedInView();location.reload();return;}if(event==="USER_UPDATED"&&!recoveryMode&&session?.user&&!$("account-ready").hidden){if(session.user.id!==visibleAccount){clearSignedInView();location.reload();return;}showSession(session);}});
+  supabase.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"&&!captchaBusy&&session?.user?.id){const epoch=++accountEpoch;visibleAccount=session.user.id;recoveryMode=true;setTimeout(async()=>{if(epoch===accountEpoch&&await checkMfa())securityView("reset","newPassword");},0);}});
+(async()=>{
+ const epoch=accountEpoch;
+ const {data,error}=await supabase.auth.getSession();
+ if(epoch!==accountEpoch||recoveryMode)return;
+ if(error){setNotice(authErrorKey(error),"error");return;}
+ if(!data.session)return;
+ const owner=data.session.user?.id;
+ const current=()=>epoch===accountEpoch&&!recoveryMode;
+ const user=await verifyAccountSession(supabase,{expectedOwner:owner,current,checkAssurance:checkMfa});
+ if(!current()||!user)return;
+ if(showSession({user})){const target=readPendingNext();if(target)await continueTo(target);}
+})().catch(()=>setNotice("networkError","error"));
+supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){clearSignedInView();}else if(["SIGNED_IN","TOKEN_REFRESHED","USER_UPDATED"].includes(event)&&visibleAccount&&session?.user&&(session.user.id||session.user.email)!==visibleAccount){clearSignedInView();location.reload();return;}if(event==="USER_UPDATED"&&!recoveryMode&&session?.user&&!$("account-ready").hidden){if(session.user.id!==visibleAccount){clearSignedInView();location.reload();return;}showSession(session);}});
 
  }catch{
   authReady=false;$("email-code-toggle").disabled=true;$("auth-submit").disabled=true;$("forgot-password").disabled=true;connection.hidden=false;connection.textContent=msg()[1];retry.hidden=false;

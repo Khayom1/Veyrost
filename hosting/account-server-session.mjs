@@ -58,7 +58,9 @@ async function fixedFetch(url,options){
  const response=await fetch(url,{...options,redirect});
  if(response.status>=300&&response.status<400)throw Error("redirect rejected");
  if(!response.body||url.startsWith("https://api.pwnedpasswords.com/"))return response;
- const bytes=await boundedBytes(response,262144,options.signal);
+ // GoTrue enrollment embeds a QR SVG. Only the validated ID and secret leave this handler.
+ const enrollment=options.method==="POST"&&new URL(url).pathname==="/auth/v1/factors";
+ const bytes=await boundedBytes(response,enrollment?1048576:262144,options.signal);
  return new Response(bytes,{status:response.status,headers:{"Content-Type":"application/json"}});
 }
 async function authRequest(env,path,{method="GET",token,body}={}){
