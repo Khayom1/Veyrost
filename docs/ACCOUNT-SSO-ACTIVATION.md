@@ -1,0 +1,13 @@
+# Account SSO activation prerequisite
+
+The canonical identity host is account.veyrost.com. The existing corporate Account and all existing product sessions remain intact until independent activation is verified.
+
+The catalog gate in `supabase/ACCOUNT-SSO-PREFLIGHT.sql` is a read-only first-client admission prerequisite, not an activation mechanism. It verifies the specific direct-session policy and hook expected by ACCOUNT-PRODUCT-BOUNDARY.sql, checks the actual relations instead of a hard-coded table count, rejects unreviewed public view surfaces, and requires zero registered clients before the initial activation. A new relation or unsupported catalog representation must fail closed and be reviewed. Do not bypass a failed gate.
+
+Run `node --test tests/account-sso-catalog-gate.test.mjs`. Run `node scripts/account-sso-catalog-gate.mjs` with private libpq connection settings in an authorized administrative shell; use TLS and verify the intended project. No credential, connection URL or private catalog output belongs in GitHub or logs. A missing command, malformed receipt or failed check exits nonzero.
+
+Before applying the existing boundary candidate to a live project, independently verify negative and positive catalog cases on the disposable full-schema Auth environment, including after adding an unguarded table, changing the hook and weakening a policy. The positive catalog case on a deployed guard still requires verification. Reconcile the live schema and exposed API schemas privately. The query does not cover all non-PostgREST gateways or new external stores. Confirm actual direct-session and delegated-token behavior at REST, RPC, Storage and Edge boundaries. Require a verified backup and rollback.
+
+Only after those checks pass should the owner approve the exact production boundary deployment and verify its actual runtime behavior. Configure the approved provider's OAuth server, exact registered product callbacks, PKCE, signed OIDC and private revocation. Keep dynamic client registration disabled. Deploy the independently reviewed production Account configuration without removing the current pilot's production denial or weakening protection; a real production configuration and its acceptance remain separate work. Enable the first client only after all production gates pass. Never remove a restrictive policy while delegated credentials remain valid. Retain all existing accounts and avoid any new paid service.
+
+The current gate is an operator command, not automatic enforcement in the deployed Auth server or CI. It does not establish live SSO readiness by itself.
