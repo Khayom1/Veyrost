@@ -48,7 +48,7 @@ console.log("PASS native self-hosted HIBP: direct signup and direct password upd
  assert.equal(second.status,200);
  const subject=first.body.user?.id,other=second.body.user?.id;
  assert.ok(idPattern.test(subject)&&idPattern.test(other)&&subject!==other);
- const fixtureSchema=readFileSync(new URL("../tests/account-privacy-candidate.sql",import.meta.url),"utf8").split("\n").filter(line=>/^CREATE (SCHEMA (storage|veyrost_vrc);|TABLE (public|storage|veyrost_vrc)\.)/.test(line)).join("\n");
+ const fixtureSchema=readFileSync(new URL("../tests/account-privacy-candidate.sql",import.meta.url),"utf8").split("INSERT INTO auth.users")[0].split("\n").filter(line=>/^CREATE (SCHEMA (storage|veyrost_vrc);|TABLE (public|storage|veyrost_vrc)\.)/.test(line)).join("\n");
  assert.ok(fixtureSchema.includes("CREATE TABLE public.studio_projects")&&fixtureSchema.includes("CREATE TABLE storage.objects"));
  sql(fixtureSchema);
  sql(readFileSync(new URL("../supabase/ACCOUNT-PRIVACY-CANDIDATE.sql",import.meta.url),"utf8"));
