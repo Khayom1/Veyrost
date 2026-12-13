@@ -1027,4 +1027,11 @@ en["COMMUNITY CONTRIBUTIONS ↗"]="COMMUNITY CONTRIBUTIONS ↗";
 ru["COMMUNITY CONTRIBUTIONS ↗"]="ВКЛАД СООБЩЕСТВА ↗";
 tj["COMMUNITY CONTRIBUTIONS ↗"]="САҲМГУЗОРИИ ҶОМЕА ↗";
 for(const [source,russian,tajik] of [["Learn about our purpose, founder, engineering principles and official updates.","Узнайте о наших целях, основателе, инженерных принципах и официальных новостях.","Бо ҳадаф, муассис, принсипҳои муҳандисӣ ва хабарҳои расмии мо шинос шавед."],["COMMUNITY CONTRIBUTIONS","ВКЛАД СООБЩЕСТВА","САҲМГУЗОРИИ ҶОМЕА"]]){en[source]=source;ru[source]=russian;tj[source]=tajik;}
+// Keep legacy source keys compatible while translating the current company descriptions.
+for (const [legacy, oldRussian, newRussian] of [["VEYROST is a digital technology and software development brand from Tajikistan. We build digital products, applications, web platforms, developer tools and automation software.","бренд цифровых технологий и разработки ПО","компания в сфере цифровых технологий и разработки ПО"],["Khayom Abdurahmonov founded and directs VEYROST, a digital technology and software development brand from Tajikistan. VEYROST develops projects including SHAHRVAND, Bozorcha and AURA.","бренд цифровых технологий и разработки ПО","компанию в сфере цифровых технологий и разработки ПО"],["Company news and software updates from VEYROST, a digital technology and software development brand in Tajikistan.","бренда цифровых технологий и разработки ПО","компании в сфере цифровых технологий и разработки ПО"]]) {
+  const source = legacy.replace("digital technology and software development brand", "digital technology and software development company");
+  en[source] = source;
+  ru[source] = ru[legacy].replace(oldRussian, newRussian);
+  tj[source] = tj[legacy].replace("бренди технологияҳои рақамӣ ва таҳияи нармафзор", "ширкати технологияҳои рақамӣ ва таҳияи нармафзор");
+}
 export const dictionaries = { en, ru, tj };
