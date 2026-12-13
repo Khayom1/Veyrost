@@ -8,6 +8,13 @@ Decision record and evidence as of 13 December 2026. Recheck deployment and PR s
 - https://account.veyrost.com is the designated identity service for registration, sign-in, security, recovery and personal data. Preserve corporate account access and order history until migration is verified.
 - Each product runs on a separate subdomain with its own release and data boundary. New custom orders remain paused. Keep this repository public and use free resources only.
 
+## Account and Studio integration checkpoint — 13 December 2026
+
+- [PR #177](https://github.com/Khayom1/Veyrost/pull/177) was squash-merged at `027285de6e64538a2e44dffc8ff08df76f716caa` after all six exact-head checks passed on `704e2646c26d8d328bbd1e97eebc4fae77ba4664`. This is a source-only SSO admission prerequisite; the isolated catalog gate verifies the hook, restrictive policies, two-owner separation and nine rejected drift cases. No live schema or OAuth settings were changed.
+- [PR #176](https://github.com/Khayom1/Veyrost/pull/176) at `f9d88ee992628f1123e05c3dd7d97c00fd21f565` passed all seven exact-head workflows. Reconciliation with the merged Account prerequisite preserves the two byte-identical shared files and imports the seven new Account paths. Re-run all applicable workflows on the integrated head before source merge.
+- The current Account hostname is a transitional entry to the existing corporate account, not an independent identity deployment. The production Auth origin remains denied by the isolated Account candidate. Keep public SSO, new Studio repository hosting, customer domains and Pages activation disabled pending separate runtime, data, provider quota, backup, security and owner release gates.
+- The corporate Workers Builds configuration validates and uploads inactive versions only; source merge is not traffic promotion. Preserve current account access, product isolation, paused order intake and the zero-new-spend constraint.
+
 ## Verified evidence
 
 - Corporate Worker v88 served all traffic and its deployment metadata identified 28fa32a. The homepage displayed the order pause. The rejection trigger was enabled. All nine public tables inspected had RLS and policies. No Account Worker domain or exact DNS record was observed.
