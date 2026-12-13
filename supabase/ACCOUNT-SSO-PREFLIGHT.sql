@@ -28,10 +28,15 @@ guard_ok as (
       and p.pronargs=0 and p.prokind='f' and p.prorettype='void'::regtype
       and not p.prosecdef
       and exists (select 1 from unnest(p.proconfig) as c(v) where v in ('search_path=""','search_path='))
-      and regexp_replace(p.prosrc,'[[:space:]]+','','g') =
-        'beginifcoalesce(auth.jwt(),''{}''::jsonb)?''client_id''thenraiseexception''direct_session_required''usingerrcode=''42501'';endif;end'
+      and btrim(p.prosrc, E' \t\r\n') = $body$begin
+ if coalesce(auth.jwt(),'{}'::jsonb) ? 'client_id' then
+  raise exception 'direct_session_required' using errcode='42501';
+ end if;
+end$body$
       and not exists (select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE')
       and has_schema_privilege('authenticated',n.oid,'USAGE')
+      and has_schema_privilege('anon',n.oid,'USAGE')
+      and has_schema_privilege('service_role',n.oid,'USAGE')
       and has_function_privilege('authenticated',p.oid,'EXECUTE')
       and has_function_privilege('anon',p.oid,'EXECUTE')
       and has_function_privilege('service_role',p.oid,'EXECUTE')
@@ -57,10 +62,14 @@ policy_checks as (
       and p.polname='account_first_party_only' and not p.polpermissive and p.polcmd='*'
       and p.polroles=array['authenticated'::regrole::oid]
       and p.polqual is not null and p.polwithcheck is not null
-      and replace(lower(regexp_replace(pg_get_expr(p.polqual,p.polrelid),'[()[:space:]]','','g')),'asjwt','')
-        = 'notcoalesceselectauth.jwt,''{}''::jsonb?''client_id''::text'
-      and replace(lower(regexp_replace(pg_get_expr(p.polwithcheck,p.polrelid),'[()[:space:]]','','g')),'asjwt','')
-        = 'notcoalesceselectauth.jwt,''{}''::jsonb?''client_id''::text'
+      and strpos(pg_get_expr(p.polqual,p.polrelid), '''client_id''') > 0
+      and strpos(pg_get_expr(p.polwithcheck,p.polrelid), '''client_id''') > 0
+      and strpos(pg_get_expr(p.polqual,p.polrelid), '''{}''') > 0
+      and strpos(pg_get_expr(p.polwithcheck,p.polrelid), '''{}''') > 0
+      and replace(regexp_replace(pg_get_expr(p.polqual,p.polrelid),'[()[:space:]]','','g'),'ASjwt','')
+        = 'NOTCOALESCESELECTauth.jwt,''{}''::jsonb?''client_id''::text'
+      and replace(regexp_replace(pg_get_expr(p.polwithcheck,p.polrelid),'[()[:space:]]','','g'),'ASjwt','')
+        = 'NOTCOALESCESELECTauth.jwt,''{}''::jsonb?''client_id''::text'
   ) as ok from protected_relations r
 ),
 other_public_surfaces as (

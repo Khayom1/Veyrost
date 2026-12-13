@@ -1,0 +1,47 @@
+name: Account SSO catalog isolated PostgreSQL acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/ACCOUNT-PRODUCT-BOUNDARY.sql'
+      - 'supabase/ACCOUNT-SSO-PREFLIGHT.sql'
+      - 'scripts/account-sso-catalog-*.mjs'
+      - 'tests/account-sso-catalog-gate.test.mjs'
+      - 'tests/fixtures/account-sso-catalog-fixture.sql'
+      - '.github/workflows/account-sso-catalog-postgres.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalog-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Verify gate with a real disposable PostgreSQL cluster
+        shell: bash
+        run: |
+          set -euo pipefail
+          bindir="$(pg_config --bindir)"
+          root="$(mktemp -d)"
+          mkdir "$root/socket"
+          cleanup() {
+            "$bindir/pg_ctl" -D "$root/data" -m immediate stop >/dev/null 2>&1 || true
+            rm -rf -- "$root"
+          }
+          trap cleanup EXIT
+          "$bindir/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale
+          "$bindir/pg_ctl" -D "$root/data" -l "$root/log" -o "-h '' -k $root/socket -p 55432 -c cluster_name=veyrost-sso-catalog-fixture" -w start
+          export PATH="$bindir:$PATH"
+          export PGHOST="$root/socket" PGPORT=55432 PGUSER="$(id -un)"
+          unset PGPASSWORD PGSERVICE PGSERVICEFILE PGHOSTADDR PGOPTIONS
+          createdb account_sso_fixture
+          export PGDATABASE=account_sso_fixture
+          node --test tests/account-sso-catalog-gate.test.mjs
+          node scripts/account-sso-catalog-acceptance.mjs
