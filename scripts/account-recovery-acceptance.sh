@@ -18,18 +18,23 @@ pg_ctl -D "$root/data" -l "$root/log" -o "-h '' -k $PGHOST -p $PGPORT -c cluster
 psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
 create schema auth;
 create schema storage;
-create table auth.users (id int primary key,encrypted_password text);
+create role fixture_reader nologin;
+create role supabase_read_only_user nologin bypassrls in role pg_read_all_data;
+grant supabase_read_only_user to current_user;
+create table auth.users (id int primary key,subject uuid unique,encrypted_password text);
 create table auth.identities(id int);
-create table auth.mfa_factors(id int);
+create table auth.mfa_factors(id int, subject uuid references auth.users(subject), status text);
 create table public.orders(id int,customer int, contract jsonb, created timestamptz default now());
 create table storage.objects(id int);
 create table storage.buckets(id int);
-insert into auth.users values (1,'synthetic'),(2,null);
+insert into auth.users values (1,'00000000-0000-4000-8000-000000000001','synthetic'),(2,'00000000-0000-4000-8000-000000000002',null);
 insert into auth.identities values(2),(1);
-insert into auth.mfa_factors values(1);
-insert into public.orders(id,customer,contract) values(15,1,'{"a":1}'),(16,2,'{"b":"hello"}');
+insert into auth.mfa_factors values(1,'00000000-0000-4000-8000-000000000001','verified');
+insert into public.orders(id,customer,contract) values(15,1,'{"a":1}'),(16,2,'{"b":"hello"}'),(17,1,null);
 alter table public.orders enable row level security;
-create policy owners on public.orders using(false);
+alter table public.orders force row level security;
+grant select(id) on public.orders to fixture_reader;
+create policy owners on public.orders to fixture_reader using(customer=1);
 SQL
 age-keygen -o "$root/key" 2>/dev/null
 age-keygen -y "$root/key" > "$root/pub"
@@ -53,30 +58,50 @@ reject(){
 }
 backup old
 psql -Xq -v ON_ERROR_STOP=1 -c "update public.orders set customer=2 where id=15;"
-backup new
+ACCOUNT_CLI_READER=1 backup new
 # Deliberately combine a valid new archive with the old content checksum.
 # The count receipt and the archive SHA both match, the owner does not.
-mkdir "$root/mixed"
-cp "$root/new/account.dump.age" "$root/mixed"
-(
-  cd "$root/mixed"
-  {
-    sha256sum account.dump.age
-    age -d -i "$root/key" "$root/old/coverage.age" | tail -n +2
-  } | age -R "$root/pub" -o coverage.age
-  sha256sum account.dump.age coverage.age > SHA256SUMS
-)
-createdb account_restore_fixture
-reject fingerprint restore mixed
-# A failed verification leaves a quarantined target. Only this local fixture
-# may discard it and start over in a new, empty database.
-dropdb account_restore_fixture
+mismatch(){
+  local candidate=$1 reference=$2
+  mkdir "$root/check-$candidate"
+  cp "$root/$candidate/account.dump.age" "$root/check-$candidate"
+  (
+    cd "$root/check-$candidate"
+    {
+      sha256sum account.dump.age
+      age -d -i "$root/key" "$root/$reference/coverage.age" | tail -n +2
+    } | age -R "$root/pub" -o coverage.age
+    sha256sum account.dump.age coverage.age > SHA256SUMS
+  )
+  createdb account_restore_fixture
+  reject fingerprint restore "check-$candidate"
+  # Only discard this quarantined, disposable target.
+  dropdb account_restore_fixture
+}
+mismatch new old
+# Each candidate changes exactly one property with stable counts.
+change(){
+  psql -Xq -v ON_ERROR_STOP=1 -c "$2"
+  backup "$1"
+  mismatch "$1" new
+  psql -Xq -v ON_ERROR_STOP=1 -c "$3"
+}
+change policy 'alter policy owners on public.orders using(true)' 'alter policy owners on public.orders using(customer=1)'
+change forced 'alter table public.orders no force row level security' 'alter table public.orders force row level security'
+change columns 'grant select(contract) on public.orders to fixture_reader' 'revoke select(contract) on public.orders from fixture_reader'
+change grants 'grant insert on public.orders to fixture_reader' 'revoke insert on public.orders from fixture_reader'
+change mfa "update auth.mfa_factors set status='unverified'" "update auth.mfa_factors set status='verified'"
+change uuid "update auth.users set subject='00000000-0000-4000-8000-000000000003' where id=2" "update auth.users set subject='00000000-0000-4000-8000-000000000002' where id=2"
 createdb account_restore_fixture
 printf x >> "$root/old/account.dump.age"
 reject integrity restore old
 restore new
 reject isolation restore new
+[[ $(psql -XqAtw -v ON_ERROR_STOP=1 -d account_restore_fixture -c "set role fixture_reader; select id from public.orders") == 17 ]]
+if psql -XqAtw -v ON_ERROR_STOP=1 -d account_restore_fixture -c "set role fixture_reader; select contract from public.orders" >/dev/null 2>&1; then
+  echo 'Unexpected column access'; exit 1
+fi
 psql -Xq -v ON_ERROR_STOP=1 -c "insert into storage.objects values(1);"
 reject storage backup nonempty
 test ! -e "$root/nonempty/SHA256SUMS"
-echo 'PASS encrypted restore, owner mismatch, tampering, occupied target and nonempty Storage'
+echo 'PASS encrypted restore, UUID, ownership, MFA, policy drift, forced RLS, grants, tampering, occupied target and nonempty Storage'
