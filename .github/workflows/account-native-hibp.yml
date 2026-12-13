@@ -1,0 +1,54 @@
+name: Isolated native Auth password screening
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/account-native-hibp-fixture.mjs'
+      - '.github/workflows/account-native-hibp.yml'
+permissions:
+  contents: read
+jobs:
+  direct-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Start disposable standalone Auth and PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f veyrost-hibp-auth veyrost-hibp-db >/dev/null 2>&1 || true; docker network rm veyrost-hibp-fixture >/dev/null 2>&1 || true' EXIT
+          dbpass="$(openssl rand -hex 32)"
+          jwt="$(openssl rand -hex 48)"
+          echo "::add-mask::$dbpass"
+          echo "::add-mask::$jwt"
+          docker network create veyrost-hibp-fixture >/dev/null
+          docker run -d --name veyrost-hibp-db --network veyrost-hibp-fixture -e POSTGRES_PASSWORD="$dbpass" postgres:17 >/dev/null
+          ready=0
+          for _ in {1..40}; do
+            if docker exec veyrost-hibp-db pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+          done
+          [[ "$ready" == 1 ]]
+          docker exec veyrost-hibp-db psql -X -v ON_ERROR_STOP=1 -U postgres -c 'CREATE SCHEMA IF NOT EXISTS auth;' >/dev/null
+          docker run -d --name veyrost-hibp-auth --network veyrost-hibp-fixture -p 127.0.0.1:19997:9999 \
+            -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL=http://127.0.0.1:19997 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_DATABASE_URL="postgres://postgres:$dbpass@veyrost-hibp-db:5432/postgres?sslmode=disable" -e DB_NAMESPACE=auth \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:19997 -e GOTRUE_JWT_SECRET="$jwt" -e GOTRUE_JWT_AUD=authenticated \
+            -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_JWT_ADMIN_ROLES=service_role \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_EXTERNAL_PHONE_ENABLED=false -e GOTRUE_DISABLE_SIGNUP=false \
+            -e GOTRUE_MAILER_AUTOCONFIRM=true -e GOTRUE_PASSWORD_MIN_LENGTH=12 \
+            -e GOTRUE_PASSWORD_HIBP_ENABLED=true -e GOTRUE_PASSWORD_HIBP_FAIL_CLOSED=true \
+            supabase/gotrue:v2.199.0 >/dev/null
+          ready=0
+          for _ in {1..60}; do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:19997/health >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          [[ "$ready" == 1 ]] || { echo "Disposable Auth did not start"; exit 1; }
+          node scripts/account-native-hibp-fixture.mjs
