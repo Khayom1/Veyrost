@@ -1,6 +1,6 @@
 # VEYROST company status
 
-Decision record and evidence as of 12 December 2026. Recheck deployment and PR state before acting. Independent product releases using Account remain blocked.
+Decision record and evidence as of 13 December 2026. Recheck deployment and PR state before acting. Independent product releases using Account remain blocked.
 
 ## Approved architecture
 
@@ -14,6 +14,14 @@ Decision record and evidence as of 12 December 2026. Recheck deployment and PR s
 - [PR #167](https://github.com/Khayom1/Veyrost/pull/167) merged as f07f8e6. The status and ownership rules replaced the old activity logs. The release checks covered 900 viewport combinations, 1,309 local references and 45 sitemap entries.
 - [PR #168](https://github.com/Khayom1/Veyrost/pull/168) merged as 07992e1. CI passed the historical credential audit and restored synthetic PostgreSQL records with separate owner access, unrelated user denial and paused intake. This does not verify live backups. The overlapping [PR #163](https://github.com/Khayom1/Veyrost/pull/163) conflicted with the baseline. Preserve its remaining changes for selective review.
 - [Account PR #166](https://github.com/Khayom1/Veyrost/pull/166) at 2d02923 passed [isolated Auth integration](https://github.com/Khayom1/Veyrost/actions/runs/49000444247) including TOTP, recovery, restricted profile export, independent grants for two clients, signed OIDC and same-host fallback. Account remains isolated. The full merged-tree rehearsal with 07992e1 passed 856 Node and 58 Deno tests locally.
+
+## Account reconciliation candidate — 13 December 2026
+
+- Reviewed main b5e2e202c0c052eb489e5363dcc505fbc6e4368d and source candidates [PR #166](https://github.com/Khayom1/Veyrost/pull/166) at dcda26682c65c14d4551248dc46fd37122a65d99 and [PR #170](https://github.com/Khayom1/Veyrost/pull/170) at ad8fad816d14ebaa39d5e7e75374922a66efde9f. All five and all seven PR workflows respectively passed at those source heads.
+- Independent integration commit c07380c843302693b19afbdd0118ca15fefdc345 retains both PR histories and current main. The overlapping legacy Auth core preserves CAPTCHA, neutral errors and password validation from #166, with the opt-in supplementary signup HIBP check from #170. The proxy's delegated-client rejection is preserved. No source PR, main or production changes are authorized.
+- [Native Auth proof](https://github.com/Khayom1/Veyrost/actions/runs/49082031147), [integrated account lifecycle](https://github.com/Khayom1/Veyrost/actions/runs/49084018378), [real disposable Storage](https://github.com/Khayom1/Veyrost/actions/runs/49086526168) and [privacy candidate](https://github.com/Khayom1/Veyrost/actions/runs/49086859724) are source-head evidence, not unified-head results.
+- The unified candidate adds a narrowly scoped Brevo contact/delivery metadata adapter, synthetic API contract tests, and a [retention/backup/restore proposal](docs/ACCOUNT-RETENTION-PROPOSAL.md). Provider permissions, actual retention, historical aliases, external stores, protected backup destination and legal holds require owner verification. The adapter does not certify full export or global erasure.
+- Hosted Supabase Free native HIBP remains unavailable; the isolated self-hosted proof does not resolve hosting/operations approval or authorize migration. Edge v4 production drift remains a reviewed source candidate only. No real personal data was deleted, no paid service was provisioned. Unified CI must be checked at its exact head before any review or release.
 
 ## Required before release
 
