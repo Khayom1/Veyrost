@@ -1,0 +1,49 @@
+name: Account privacy candidate checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/ACCOUNT-PRIVACY-CANDIDATE.sql'
+      - 'tests/account-privacy-candidate.sql'
+      - 'scripts/product-privacy-contract.mjs'
+      - 'scripts/account-structured-export.mjs'
+      - 'scripts/account-storage-privacy.mjs'
+      - 'tests/account-storage-privacy.test.mjs'
+      - 'scripts/account-erasure-gate.mjs'
+      - 'tests/account-erasure-gate.test.mjs'
+      - 'tests/account-structured-export.test.mjs'
+      - 'tests/product-privacy-contract.test.mjs'
+      - 'supabase/functions/**'
+      - '.github/workflows/account-privacy-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Product contract
+        run: node --test tests/product-privacy-contract.test.mjs tests/account-structured-export.test.mjs tests/account-erasure-gate.test.mjs tests/account-storage-privacy.test.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Isolated Edge tests (mock transport)
+        run: deno test --no-prompt supabase/functions/_shared/breached-password_test.ts supabase/functions/veyrost-auth/breach_test.ts supabase/functions/veyrost-auth/index_test.ts supabase/functions/veyrost-proxy/index_test.ts
+      - name: Disposable PostgreSQL fixture
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f veyrost-privacy-fixture >/dev/null 2>&1 || true' EXIT
+          docker run -d --network none --name veyrost-privacy-fixture -e POSTGRES_HOST_AUTH_METHOD=trust --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo,readonly" postgres:17
+          ready=0
+          for _ in {1..30}; do
+            if docker exec veyrost-privacy-fixture pg_isready -h /var/run/postgresql -U postgres && docker exec veyrost-privacy-fixture sh -c 'test "$(head -n 1 /var/lib/postgresql/data/postmaster.pid)" = 1'; then ready=1; break; fi
+            sleep 1
+          done
+          [[ "$ready" == 1 ]]
+          docker exec veyrost-privacy-fixture psql -X -v ON_ERROR_STOP=1 -U postgres -f /repo/tests/account-privacy-candidate.sql

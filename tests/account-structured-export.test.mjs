@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {collectStructuredExport,STRUCTURED_EXPORT_CATEGORIES as categories} from "../scripts/account-structured-export.mjs";
+const subject="00000000-0000-4000-8000-000000000001";
+const other="00000000-0000-4000-8000-000000000002";
+const page=(category,items=[],next_offset=null)=>({schema_version:1,category,status:"operator_review_required",items,next_offset});
+const adapter=(override)=>async callback=>callback(async input=>{assert.equal(input.subject,subject);return override?.(input)??page(input.category,input.category==="profile"?[{id:subject}]:[]);});
+const run=(overrides={})=>collectStructuredExport({verifiedSubject:subject,identityVerified:true,readSnapshot:adapter(),...overrides});
+test("collects all declared structured sources under one snapshot and never claims full export",async()=>{const calls=[];let snapshots=0;const r=await run({readSnapshot:async cb=>{snapshots++;return adapter(i=>{calls.push(i.category);})(cb);}});assert.deepEqual(calls,categories);assert.equal(snapshots,1);assert.equal(r.full_export_complete,false);assert.equal(r.structured_database_complete,true);assert.ok(r.review.includes("storage_files"));});
+test("requires authenticated operator subject and rejects mismatched profile",async()=>{await assert.rejects(run({identityVerified:false}),/verified_operator/);await assert.rejects(run({readSnapshot:adapter(i=>i.category==="profile"?page(i.category,[{id:other}]):undefined)}),/subject_mismatch/);});
+test("collects next page only through monotonically increasing cursor",async()=>{const r=await run({readSnapshot:adapter(i=>i.category==="orders"?i.offset===0?page(i.category,Array.from({length:100},(_,n)=>({id:n})),100):page(i.category,[{id:100}]):undefined)});assert.equal(r.data.orders.length,101);});
+test("rejects failed dependencies, invalid cursors and incomplete snapshot",async()=>{await assert.rejects(run({readSnapshot:adapter(i=>{if(i.category==="orders")throw Error("fixture unavailable");})}),/fixture unavailable/);await assert.rejects(run({readSnapshot:adapter(i=>i.category==="orders"?page(i.category,[{id:1}],100):undefined)}),/invalid_export_cursor/);await assert.rejects(run({readSnapshot:async()=>({})}),/snapshot_incomplete/);});
+test("rejects oversize data without marking partial export complete",async()=>{await assert.rejects(run({maxRows:1,readSnapshot:adapter(i=>i.category==="orders"?page(i.category,[{id:1}]):undefined)}),/export_budget_exceeded/);await assert.rejects(run({maxBytes:32}),/export_budget_exceeded/);});
