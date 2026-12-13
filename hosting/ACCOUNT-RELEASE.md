@@ -7,6 +7,7 @@ Production is blocked. The production Auth origin stays denied. No DNS, public r
 From a full clone with the PR history, run the following on the branch.
 
 ```sh
+git fetch --no-tags origin refs/pull/173/head
 node --test tests/account*.test.mjs
 node scripts/account-pilot-browser-smoke.mjs
 node scripts/account-candidate-bundle.mjs ../account-build "$(git rev-parse HEAD)"

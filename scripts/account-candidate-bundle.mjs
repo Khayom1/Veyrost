@@ -11,8 +11,14 @@ if(await realpath(dirname(out))!==dirname(out)||!relative(root,out).startsWith("
 const fallback="cd14f93b468774de0cfac96f55564d92e17bfb52";
 const rollback="2b4e2af4447b96b632c616c3b95d2c117db64ca1";
 const git=(...args)=>execFileSync("git",args);
-git("merge-base","--is-ancestor",rollback,commit);
-git("merge-base","--is-ancestor",fallback,commit);
+// #173 was squash-merged. Anchor both historical Workers to the reviewed
+// source only when its exact tree is part of the candidate's main history.
+const source="a51927b1f12a4f6a4d13cbc9797e83bc74a22fef";
+const squash="1cdd46869cec8e87e088ae720808f3ea4dea5fa0";
+git("merge-base","--is-ancestor",squash,commit);
+if(!git("rev-parse",source+"^{tree}").equals(git("rev-parse",squash+"^{tree}")))
+ throw Error("Account source and squash trees differ");
+for(const pin of [rollback,fallback])git("merge-base","--is-ancestor",pin,source);
 await mkdir(out,{mode:0o700});
 for(const [name,sha] of Object.entries({candidate:commit,fallback,rollback,"rollback-workerd":rollback})){
  const dir=join(out,name),worker=join(dir,"source","hosting");
