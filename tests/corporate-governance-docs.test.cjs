@@ -67,3 +67,10 @@ test('release and reporting proposals require verified gates and owner approval'
   assert.match(read('docs/CORPORATE-OPERATIONS-DRAFT.md'),/neither the availability of the private report button nor receipt\/monitoring is confirmed/);
   assert.doesNotMatch(release,/guaranteed uptime|100% secure|effective date:/i);
 });
+
+test('legal drafts preserve existing disclosures across all languages', () => {
+  const privacy=read('docs/CORPORATE-PRIVACY-DRAFT.md').split(/^## /m).slice(1,4);
+  const terms=read('docs/CORPORATE-TERMS-DRAFT.md').split(/^## /m).slice(1,4);
+  for (const block of privacy) for (const marker of ['VRC','SHA-256','JSON','Google','Gmail','Drive','Turnstile','Pwned Passwords','AURA','MediaPipe']) assert.ok(block.includes(marker),marker);
+  for (const block of terms) assert.ok(block.includes('VRC'));
+});
