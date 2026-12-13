@@ -58,6 +58,50 @@ BEGIN
     RAISE EXCEPTION 'unknown subject accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
 END $test$;
+
+-- Page collection has an explicit read-only consistent snapshot requirement.
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+DO $test$
+DECLARE a uuid:='00000000-0000-4000-8000-000000000001'; page jsonb;
+BEGIN
+ page:=veyrost_privacy.collect_page(a,'orders',1,0);
+ IF jsonb_array_length(page->'items')<>1 OR page::text LIKE '%BOB_PRIVATE_MARKER%' OR page->>'next_offset' IS NOT NULL THEN RAISE EXCEPTION 'page isolation failed'; END IF;
+ IF jsonb_array_length(veyrost_privacy.collect_page(a,'orders',1,1)->'items')<>0 THEN RAISE EXCEPTION 'unexpected second page'; END IF;
+ BEGIN
+  PERFORM veyrost_privacy.collect_page(a,'orders',101,0);
+  RAISE EXCEPTION 'invalid page accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  PERFORM veyrost_privacy.collect_page(a,'orders; DROP TABLE auth.users',1,0);
+  RAISE EXCEPTION 'unlisted category accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $test$;
+COMMIT;
+-- Add a separate subject with only product data, and verify B survives.
+INSERT INTO auth.users(id,email) VALUES ('00000000-0000-4000-8000-000000000003','c@example.test');
+INSERT INTO public.add_cars_listings(id,seller_id,make) VALUES (3,'00000000-0000-4000-8000-000000000003','fixture C'),(4,'00000000-0000-4000-8000-000000000002','fixture B');
+INSERT INTO public.studio_projects(owner_id,name,workspace) VALUES ('00000000-0000-4000-8000-000000000003','fixture C','{}');
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+DO $test$
+DECLARE c uuid:='00000000-0000-4000-8000-000000000003'; b uuid:='00000000-0000-4000-8000-000000000002'; plan jsonb; result jsonb;
+BEGIN
+ plan:=veyrost_privacy.erasure_preflight(c)->'counts';
+ BEGIN
+  PERFORM veyrost_privacy.erase_owned_product_rows(c,plan,false);
+  RAISE EXCEPTION 'unapproved erasure accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  PERFORM veyrost_privacy.erase_owned_product_rows(c,plan||'{"studio":0}'::jsonb,true);
+  RAISE EXCEPTION 'stale erasure accepted';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ result:=veyrost_privacy.erase_owned_product_rows(c,plan,true);
+ IF result->>'listings'<>'1' OR result->>'studio'<>'1' OR result->>'account_erased'<>'false' THEN RAISE EXCEPTION 'unexpected receipt'; END IF;
+ IF EXISTS(SELECT 1 FROM public.add_cars_listings WHERE seller_id=c) OR EXISTS(SELECT 1 FROM public.studio_projects WHERE owner_id=c) THEN RAISE EXCEPTION 'product erasure failed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.add_cars_listings WHERE seller_id=b) OR NOT EXISTS(SELECT 1 FROM public.studio_projects WHERE owner_id=b) OR (SELECT count(*) FROM auth.users)<>3 OR (SELECT count(*) FROM public.orders)<>2 THEN RAISE EXCEPTION 'unrelated rows or identity altered'; END IF;
+END $test$;
+COMMIT;
+\echo PASS: bounded consistent pages and actual scoped product erasure of synthetic subject; other subjects and Auth preserved.
+
 CREATE TABLE public.future_unknown(subject uuid REFERENCES auth.users);
 DO $test$ BEGIN
   IF veyrost_privacy.erasure_preflight('00000000-0000-4000-8000-000000000001')#>>'{counts,unclassified_foreign_keys}'<>'1' THEN RAISE EXCEPTION 'unknown dependency not detected'; END IF;
