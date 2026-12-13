@@ -25,13 +25,13 @@ const edge=createPagesEdge({pool:edgePool,config,admit:async()=>true});
 const run=async(action,user=a)=>store.execute(user,action);
 const ok=async action=>{const result=await run(action);assert.equal(result.ok,true,action.action+' '+result.code);return result};
 const workspace=source=>({name:'Site',files:[
- {path:'public/index.html',source},{path:'public/style.css',source:'body{color:navy}'},
+ {path:'public/index.html',source},{path:'public/style.css',source:'body{color:navy}'},{path:'public/app.js',source:'document.body.dataset.js="ok"'},
  {path:'private.html',source:'Private'},{path:'public/.hidden.js',source:'Private'},
  {path:'public/data.json',source:'{}'}],active:'public/index.html'});
 try{
  const {repositoryId,head}=await ok({action:'create',name:'Site',workspace:workspace('First')});
  const publish={action:'publish',repositoryId,expectedRevision:1,generation:0,pin:head,branch:'main',
-  directory:'public/',paths:['index.html','style.css'],publicConsent:true};
+  directory:'public/',paths:['index.html','style.css','app.js'],publicConsent:true};
  assert.equal((await run({...publish,publicConsent:false})).code,'INVALID_ARGUMENTS');
  assert.equal((await run({...publish,paths:['index.html']})).code,'INVALID_ARGUMENTS');
  assert.equal((await run(publish,b)).ok,false);
@@ -44,6 +44,7 @@ try{
  const read=(path='',method='GET')=>edge(new Request(first.url+path,{method}));
  assert.equal(await (await read()).text(),'First');
  assert.equal((await read('style.css','HEAD')).status,200);
+ assert.equal((await read('app.js')).headers.get('content-type'),'text/javascript; charset=utf-8');
  for(const path of ['private.html','.hidden.js','data.json','public/index.html','%2ehidden.js'])assert.equal((await read(path)).status,404);
  await assert.rejects(edgePool.query('select * from studio_repo_private.commits'),{code:'42501'});
  await assert.rejects(edgePool.query('select * from studio_repo_private.deployments'),{code:'42501'});
