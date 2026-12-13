@@ -8,6 +8,12 @@ Decision record and evidence as of 13 December 2026. Recheck deployment and PR s
 - https://account.veyrost.com is the designated identity service for registration, sign-in, security, recovery and personal data. Preserve corporate account access and order history until migration is verified.
 - Each product runs on a separate subdomain with its own release and data boundary. New custom orders remain paused. Keep this repository public and use free resources only.
 
+## Studio and Account verification on 13 December 2026
+
+- [PR #178](https://github.com/Khayom1/Veyrost/pull/178) merged at `0cbac59c803150822e5408f01c32191a9927cad8` after five successful workflows. The dedicated development database has 16 forced-RLS tables. Its separate enrollment role has no login or direct table access. Identity fixtures rolled back.
+- [PR #179](https://github.com/Khayom1/Veyrost/pull/179) merged at `f92c0da464269020d27705555c2c077cf78f9a6e` after five successful workflows. [Isolated Auth and Studio acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49139916064) on `9a431a1fb15ce39786a14fb45c6ac0d88c805cf2` covered two disposable users with email confirmation and MFA, signed OIDC, one-use callbacks, restricted PostgreSQL access, cross-owner denial, commits, read-only Git over TLS, selective revocation and Account rollback.
+- Source integration leaves production unchanged. Keep the redirect and existing identities intact until private backup and recovery, the database and deployed proxy guards, provider configuration, private service bindings, restricted connections, quotas and independent hosting are verified. The encrypted operator procedure in docs/ACCOUNT-RETENTION-PROPOSAL.md was exercised only on disposable records. No live recovery evidence is claimed.
+
 ## Account and Studio integration checkpoint — 13 December 2026
 
 - [PR #177](https://github.com/Khayom1/Veyrost/pull/177) was squash-merged at `027285de6e64538a2e44dffc8ff08df76f716caa` after all six exact-head checks passed on `704e2646c26d8d328bbd1e97eebc4fae77ba4664`. This is a source-only SSO admission prerequisite; the isolated catalog gate verifies the hook, restrictive policies, two-owner separation and nine rejected drift cases. No live schema or OAuth settings were changed.
