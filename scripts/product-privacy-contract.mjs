@@ -32,15 +32,16 @@ export function validatePrivacyManifest(manifest) {
 // This is a completion decision only, not an authorization or deletion endpoint.
 export function erasureCompletion(manifest, receipts, {identityVerified=false, holdsResolved=false, externalReviewComplete=false, grantsRevoked=false, unknownDependencies=1}={}) {
   const errors=validatePrivacyManifest(manifest);
-  if (!identityVerified || !holdsResolved || !externalReviewComplete || !grantsRevoked || unknownDependencies!==0) errors.push("review_or_revocation_pending");
+  if (identityVerified!==true || holdsResolved!==true || externalReviewComplete!==true || grantsRevoked!==true || unknownDependencies!==0) errors.push("review_or_revocation_pending");
   if (!Array.isArray(receipts)) return {complete:false,errors:[...errors,"receipts_required"]};
-  const known=new Set((manifest?.resources||[]).filter(x=>x&&typeof x==="object").map(x=>x.id));
+  const resources=Array.isArray(manifest?.resources)?manifest.resources:[];
+  const known=new Set(resources.filter(x=>x&&typeof x==="object").map(x=>x.id));
   const found=new Map();
   for (const receipt of receipts) {
     if (!receipt||!known.has(receipt.resourceId)||found.has(receipt.resourceId)){errors.push("invalid_or_duplicate_receipt");continue;}
     found.set(receipt.resourceId,receipt);
   }
-  for (const resource of manifest?.resources||[]) {
+  for (const resource of resources) {
     if (!resource||typeof resource!=="object") continue;
     const receipt=found.get(resource.id);
     const expected=resource.erasureAction==="retain_until"?"retained_under_approved_policy":"verified_erased";
