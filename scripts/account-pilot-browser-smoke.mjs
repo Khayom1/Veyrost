@@ -107,9 +107,14 @@ try{
  await download.delete();
  await page.locator("#personal-data summary").click();
  console.log("PASS scoped private profile download and support route");
+ await page.setViewportSize({width:1440,height:1200});
+ const signOutPosition=()=>page.locator("#logout").evaluate(el=>el.getBoundingClientRect().top+scrollY);
+ const beforeDevices=await signOutPosition();
  await page.locator("#devices").click();
  await page.locator("#list").getByText("TOTP",{exact:false}).waitFor();
  assert.match(await page.locator("#list").textContent(),/✓/);
+ assert.equal(await signOutPosition(),beforeDevices,"device results must not move the sign-out target");
+ await page.setViewportSize({width:1440,height:850});
  await audit();
  console.log("PASS keyboard and axe checks for sign-in, signup, recovery, profile and security");
  assert.equal(await page.locator("#providers").isVisible(),false);

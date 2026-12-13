@@ -22,6 +22,7 @@ footer{justify-content:center}
 footer,header label,small,#expires,[data-i=notice]{color:var(--muted);font-size:.875rem}
 a{color:var(--brand);text-underline-offset:.22em}
 main{flex:1;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:1rem}
+main:has(#signed:not([hidden])){align-items:start}
 .card{width:min(100%,30rem);padding:clamp(1rem,5vw,2.5rem);background:var(--surface);box-shadow:0 14px 42px #15295c0c;border:1px solid var(--line);border-radius:1.375rem;overflow-wrap:anywhere}
 .eyebrow{color:var(--brand);font-size:.72rem;font-weight:800;letter-spacing:.16em;margin:0 0 .65rem}
 h1,h2,h3{line-height:1.22;letter-spacing:-.035em;margin:0}
