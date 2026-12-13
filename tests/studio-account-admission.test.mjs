@@ -116,3 +116,37 @@ test('Revocation during live verification prevents admission',async t=>{
  const connection={query:async()=>{f.grants.revoke(f.subject);return {rows:[{bound:true}]}}};
  assert.equal(await f.gateway.verifyLiveSession(connection,identity),false);
 });
+
+test('Only one concurrent review submission can consume a grant and its pinned revision',async()=>{
+ const {createReviewPush}=await import('../studio/git-review-push.mjs');
+ const repositoryId=uuid(),parent=uuid(),session=identity();
+ const submissions=[];
+ const store={async execute(user,action){
+  assert.equal(user.ownerId,session.ownerId);
+  if(action.action==='get')return {ok:true,refs:[{name:'review',protected:false,head:parent}],revision:7};
+  if(action.action==='snapshot')return {ok:true,workspace:{name:'Docs',active:'a',files:[{path:'a',source:'initial'}]}};
+  submissions.push(action);
+  return {ok:true};
+ }};
+ const service=createReviewPush({origin:git,isolated:true,admit:async()=>true,store});
+ const issue=async()=>(await service.issue(session,repositoryId,'review')).secret;
+ const send=(token,patch={},headers={})=>service.receive(new Request(git+'/review-push',{method:'POST',
+  headers:{authorization:'Bearer '+token,'content-type':'application/json',...headers},
+  body:JSON.stringify({name:'review',message:'Change',repositoryId,parent,files:[{path:'a',source:'new'}],...patch})}));
+ const secret=await issue();
+ assert.equal((await send(secret,{}, {origin})).status,404);
+ assert.equal((await send(secret,{}, {cookie:'fixture=true'})).status,404);
+ const results=await Promise.all([send(secret),send(secret),send(secret)]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[204,401,401]);
+ assert.equal(submissions.length,1);
+ assert.equal(submissions[0].expectedRevision,7);
+ assert.equal(submissions[0].expectedHead,parent);
+ for(const patch of [{parent:uuid()},{name:'main'},{repositoryId:uuid()},{expectedRevision:8},{files:[]},
+  {files:[{path:'.env',source:'private'}]},{files:[{path:'a.key',source:'blocked'}]},
+  {files:[{path:'folder/a',source:'1'},{path:'Folder/b',source:'2'}]}]){
+  const grant=await issue();
+  assert.ok([400,403].includes((await send(grant,patch)).status));
+  assert.equal((await send(grant)).status,401);
+ }
+ assert.equal(submissions.length,1);
+});
