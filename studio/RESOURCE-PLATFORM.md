@@ -1,6 +1,6 @@
 # VEYROST Studio — External resource platform foundation
 
-## Live scope
+## Source-level metadata workspace scope
 The Resources workspace defines provider templates and environment variable reference names in the current project's .veyrost/resources.json file. It supports development, staging and production configurations. Exports contain blank values only. A resource definition is not an active connection. Users must never paste actual credentials into aliases, source files, project manifests, browser storage or chats.
 
 ## Security architecture and release gates
@@ -12,8 +12,8 @@ The Resources workspace defines provider templates and environment variable refe
 5. **Operations.** Quotas, rate limits, replay protection, independent security audit, secret rotation/revocation, redacted audit logs, incident response, backup/restore and delete verification are mandatory before activation. Separate environments and require explicit consent before actions with cost, write access or public deployment. Do not auto-provision external resources.
 6. **Release order.** Validate metadata UI and exports; implement stable project ownership; provision isolated vault and key management; test with synthetic credentials; authorize one provider read-only end-to-end; extend individual adapters; independently audit runtime and egress policy; enable only approved features. Each stage fails closed.
 
-## Not live
-Vault encryption primitives and database schema are candidates only. There is no secret input endpoint, no active vault database, no arbitrary external network connection, no SSH, no SQL runner, no compute runtime, no AI agent and no automatic deployment. Existing GitHub and Supabase integration gates are unchanged.
+## Not verified as live
+Vault encryption primitives and database schema are candidates only. There is no secret input endpoint, no active vault database, no arbitrary external network connection, no SSH, no SQL runner, no compute runtime, no AI agent and no automatic deployment. See [resource admission](RESOURCE-ADMISSION.md) and [acceptance](ACCEPTANCE.md) for later isolated work; no provider activation follows from this document.
 
 References:
 https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html

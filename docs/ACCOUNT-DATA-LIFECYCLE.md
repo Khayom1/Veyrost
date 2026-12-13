@@ -1,6 +1,6 @@
 # Account data lifecycle candidate (not deployed)
 
-Scope: independent corporate data collection and erasure preflight. Keep PR #166 untouched until reviewed together. No migration is authorized by this document.
+Scope: corporate data collection and erasure preflight. PR #173 merged the reconciled Account/Edge source; PR #166 and #170 are predecessor candidates, not current work assignments. Historical checkpoints below retain their original evidence scope. See [company status](../PROJECT-STATUS.md) and [retention proposal](ACCOUNT-RETENTION-PROPOSAL.md) for current release gates. No migration or production deletion is authorized by this document.
 
 ## Password policy
 Hosted Supabase Free cannot enforce native leaked-password screening across direct Auth API calls. The Account candidate already has an opt-in gate for signup, reset and password change; the separate legacy Edge signup candidate uses HIBP range lookup behind VEYROST_BREACH_SCREEN=true. Do not enable this without isolated validation and owner approval. Only a five-character SHA-1 prefix leaves the service; no password, full hash, email, or response body in logs. A failed check rejects signup when enabled. Existing login is not screened. Minimum length and CAPTCHA at native Auth are independent controls, not breach screening. Do not advertise end-to-end protection or open independent product registration until the residual direct API risk is resolved. Self-hosted Auth is a separate operational and cost decision; not part of this release.

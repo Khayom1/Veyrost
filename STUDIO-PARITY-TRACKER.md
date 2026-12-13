@@ -1,5 +1,7 @@
 # VEYROST Studio — 68-criterion parity tracker
 
+> Fixed historical Studio comparison / regression fixture. Retained because existing tests and engineering evidence depend on this inventory. It is not a live readiness score, current task queue, pricing attestation or release authorization. Consult [Studio acceptance](studio/ACCEPTANCE.md) and [company status](PROJECT-STATUS.md) for current release gates. Do not restore historical branches based on this record.
+
 Cycle 008 · 2026-12-10 UTC. VERIFIED denotes scoped acceptance; not broad GitHub parity or production. Six local workflows accepted; two original criteria upgraded.
 
 ## Evidence references
