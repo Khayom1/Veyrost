@@ -12,6 +12,9 @@ on:
       - 'tests/account-brevo-privacy.test.mjs'
       - 'tests/account-storage-privacy.test.mjs'
       - 'scripts/account-erasure-gate.mjs'
+      - 'scripts/account-restore-gate.mjs'
+      - 'tests/account-restore-gate.test.mjs'
+      - 'scripts/account-backup-local-smoke.mjs'
       - 'tests/account-erasure-gate.test.mjs'
       - 'tests/account-structured-export.test.mjs'
       - 'tests/product-privacy-contract.test.mjs'
@@ -31,7 +34,7 @@ jobs:
         with:
           node-version: 22
       - name: Product contract
-        run: node --test tests/product-privacy-contract.test.mjs tests/account-structured-export.test.mjs tests/account-erasure-gate.test.mjs tests/account-storage-privacy.test.mjs tests/account-brevo-privacy.test.mjs
+        run: node --test tests/product-privacy-contract.test.mjs tests/account-structured-export.test.mjs tests/account-erasure-gate.test.mjs tests/account-storage-privacy.test.mjs tests/account-brevo-privacy.test.mjs tests/account-restore-gate.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -41,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           trap 'docker rm -f veyrost-privacy-fixture >/dev/null 2>&1 || true' EXIT
-          docker run -d --network none --name veyrost-privacy-fixture -e POSTGRES_HOST_AUTH_METHOD=trust --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo,readonly" postgres:17
+          docker run -d --network none --label veyrost.fixture=account-privacy --name veyrost-privacy-fixture -e POSTGRES_HOST_AUTH_METHOD=trust --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo,readonly" postgres:17
           ready=0
           for _ in {1..30}; do
             if docker exec veyrost-privacy-fixture pg_isready -h /var/run/postgresql -U postgres && docker exec veyrost-privacy-fixture sh -c 'test "$(head -n 1 /var/lib/postgresql/data/postmaster.pid)" = 1'; then ready=1; break; fi
@@ -49,3 +52,4 @@ jobs:
           done
           [[ "$ready" == 1 ]]
           docker exec veyrost-privacy-fixture psql -X -v ON_ERROR_STOP=1 -U postgres -f /repo/tests/account-privacy-candidate.sql
+          node scripts/account-backup-local-smoke.mjs
