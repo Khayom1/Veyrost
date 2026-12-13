@@ -363,6 +363,36 @@ try{
    assert.equal((await denied.json()).message,"direct_session_required");
   }
   console.log("PASS signed OAuth token denied at REST and RPC boundaries");
+  // Both tokens represent the same subject. A different owner would mask a missing client guard.
+  const bucket="sso-"+randomUUID();
+  const storage=(path,token,method="GET",body,type="application/json")=>actualFetch(new URL("/storage/v1/"+path,base),{
+   method,body,redirect:"error",signal:AbortSignal.timeout(10000),
+   headers:{apikey:token===admin?admin:key,authorization:"Bearer "+token,"content-type":type}
+  });
+  const direct=directSession.result.access_token;
+  assert.equal(directSession.result.user.id,member.subject);
+  assert.ok((await storage("bucket",admin,"POST",JSON.stringify({id:bucket,name:bucket,public:false}))).ok);
+  // Add permissive owner policies only to the disposable bucket. Restrictive RLS still applies.
+  fixtureQuery(`
+   create policy fixture_sso_read on storage.objects for select to authenticated
+    using (bucket_id='${bucket}' and owner_id=(select auth.uid())::text);
+   create policy fixture_sso_write on storage.objects for insert to authenticated
+    with check (bucket_id='${bucket}' and owner_id=(select auth.uid())::text);
+  `);
+  const upload=(name,token)=>storage("object/"+bucket+"/"+name,token,"POST","fixture","text/plain");
+  const download=token=>storage("object/authenticated/"+bucket+"/private.txt",token);
+  assert.ok((await upload("private.txt",direct)).ok,"Direct owner can upload");
+  assert.equal(await (await download(direct)).text(),"fixture");
+  const blockedRead=await download(access_token);
+  assert.ok([400,403,404].includes(blockedRead.status),"Product token cannot read private bytes");
+  const blockedWrite=await upload("blocked.txt",access_token);
+  assert.ok([400,403].includes(blockedWrite.status),"Product token cannot create objects");
+  assert.equal(fixtureQuery(`select count(*) from storage.objects where bucket_id='${bucket}';`),"1");
+  assert.equal(await (await download(direct)).text(),"fixture");
+  assert.ok((await storage("object/"+bucket,admin,"DELETE",JSON.stringify({prefixes:["private.txt"]}))).ok);
+  assert.ok((await storage("bucket/"+bucket,admin,"DELETE")).ok);
+  fixtureQuery("drop policy fixture_sso_write on storage.objects; drop policy fixture_sso_read on storage.objects;");
+  console.log("PASS signed OAuth token denied private Storage read and write for the same owner");
   const [head,payload,sig]=id_token.split(".");
   const header=JSON.parse(Buffer.from(head,"base64url"));
   assert.equal(header.alg,"ES256");
