@@ -1,0 +1,35 @@
+name: Account encrypted recovery
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/account-postgres-recovery.sh'
+      - 'scripts/account-recovery-acceptance.sh'
+      - 'scripts/account-termux-backup.sh'
+      - '.github/workflows/account-recovery.yml'
+permissions:
+  contents: read
+concurrency:
+  group: account-recovery-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Install age from the signed distribution repository
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+      - name: Verify the operator pin and restore disposable data over a local socket
+        run: |
+          set -euo pipefail
+          for script in scripts/account-{postgres-recovery,recovery-acceptance,termux-backup}.sh; do
+            bash -n "$script"
+          done
+          grep -Fq "$(sha256sum < scripts/account-postgres-recovery.sh)" scripts/account-termux-backup.sh
+          bash scripts/account-recovery-acceptance.sh

@@ -20,7 +20,7 @@ done
 stage=operator-hash
 dir=$(cd "$(dirname "$0")" && pwd -P)
 operator=$dir/account-postgres-recovery.sh
-[[ $(sha256sum < "$operator") == 'e2d50f11988128871f852bfd66e64cf051e46c48dd517a34696428e5244ddff1  -' ]] || stop
+[[ $(sha256sum < "$operator") == 'bd7f767ea63a3efc690742d552cdc0c26bf1f5c75e371b49397669e8b1a8b907  -' ]] || stop
 stage=private-folder
 work=$(mktemp -d "$HOME/.veyrost-run.XXXXXXXX")
 trap 'unset pat secret response; rm -f -- "$work/pass" "$work/root.crt"; rmdir "$work"' EXIT
