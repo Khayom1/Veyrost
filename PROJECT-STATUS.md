@@ -8,6 +8,11 @@ Decision record and evidence as of 13 December 2026. Recheck deployment and PR s
 - https://account.veyrost.com is the designated identity service for registration, sign-in, security, recovery and personal data. Preserve corporate account access and order history until migration is verified.
 - Each product runs on a separate subdomain with its own release and data boundary. New custom orders remain paused. Keep this repository public and use free resources only.
 
+## First-client admission review on 13 December 2026
+
+- [PR #180](https://github.com/Khayom1/Veyrost/pull/180) merged at `90fe03990c4d09a02f4f127ff2025a1c261f3811`. [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/49143640262) and [public smoke](https://github.com/Khayom1/Veyrost/actions/runs/49143640356) passed on main.
+- The independent Account route and Studio backend remain inactive. Keep the corporate redirect and paused intake. Require verified encrypted recovery, deployed proxy parity, the [first-client procedure](docs/ACCOUNT-SSO-ACTIVATION.md), separate restricted backend logins and private bindings before live SSO. No production data or routing change is part of this source review.
+
 ## Studio and Account verification on 13 December 2026
 
 - [PR #178](https://github.com/Khayom1/Veyrost/pull/178) merged at `0cbac59c803150822e5408f01c32191a9927cad8` after five successful workflows. The dedicated development database has 16 forced-RLS tables. Its separate enrollment role has no login or direct table access. Identity fixtures rolled back.

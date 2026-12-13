@@ -27,7 +27,22 @@ assert.equal(before.ok,false);
 assert.equal(before.unguarded_relations,2);
 assert.ok(before.blocked.includes('direct_session_hook'));
 assert.equal(runCatalogGate(),false);
+// Failed first installs must leave the hook, schema and existing policies alone.
+for (const [setup, expected, cleanup] of [
+  ["insert into auth.oauth_clients values ('33333333-3333-4333-8333-333333333333')", 'Expected no registered OAuth clients', 'delete from auth.oauth_clients'],
+  ['alter table storage.objects disable row level security', 'Expected complete RLS coverage', 'alter table storage.objects enable row level security'],
+  ["alter role authenticator set pgrst.db_pre_request='existing.hook'", 'Review existing PostgREST hook', 'alter role authenticator reset pgrst.db_pre_request'],
+  ['create policy account_first_party_only on storage.objects using (false)', 'already exists', 'drop policy account_first_party_only on storage.objects']
+]) {
+  query(setup+';');
+  assert.throws(() => query(guard), new RegExp(expected));
+  assert.equal(query("select to_regnamespace('account_guard') is null;"),'t');
+  query(cleanup+';');
+  assert.deepEqual(receipt(preflight),before);
+}
+console.log('PASS unsafe first installations refused without partial changes');
 query(guard);
+assert.throws(() => query(guard), /Review existing PostgREST hook/);
 const after=receipt(preflight);
 assert.equal(catalogGatePasses(after),true, JSON.stringify(after));
 assert.equal(after.checked_relations,2);
