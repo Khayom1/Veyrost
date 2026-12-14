@@ -1,3 +1,4 @@
+import {privacyInput,privacyAuthority} from "./account-privacy-requests.mjs";
 // Isolated server-side sessions. Only the configured first-party Auth project issues identities.
 export const SESSION_COOKIE="__Host-veyrost-account";
 export const SESSION_TTL=600;
@@ -219,6 +220,27 @@ export class AccountPilotSession{
  fetch(request){return this.serial(()=>this.dispatch(request));}
  async dispatch(request){
   const path=new URL(request.url).pathname,storage=this.ctx.storage;
+  if(path==="/privacy"&&request.method==="POST"){
+   if(!this.env||!isPilotConfigured(this.env)||this.env.ACCOUNT_TEST_PRIVACY!=="true"||!this.env.ACCOUNT_PRIVACY)return json(404,{error:"not_found"});
+   const session=await storage.get("session");
+   if(!session||session.revocationPending||session.expiresAt<=Date.now())return json(401,{error:"reauthentication_required"});
+   let input;try{input=await bodyJson(request);}catch{return json(400,{error:"invalid_request"});}
+   if(!privacyInput(input))return json(400,{error:"invalid_request"});
+   try{
+    // Keep this live check and ledger operation in the same serialized session
+    // queue as logout and refresh. The ledger never receives an Auth credential.
+    const checked=await authRequest(this.env,"/user",{token:session.accessToken});
+    if(!checked.ok)return json(checked.status===401||checked.status===403?401:503,{error:checked.status===401||checked.status===403?"reauthentication_required":"unavailable"});
+    const user=await checked.json();
+    if(!identity(user)||user.id!==session.userId||!validFactors(user)||((session.requireAal2||needsMfa(user))&&!hasAal2(session.accessToken,user)))return json(403,{error:"additional_verification_required"});
+    const sensitive=input.operation!=="list";
+    if(sensitive&&!recentLogin(session))return json(403,{error:"reauthentication_required"});
+    const authority=privacyAuthority(session,user,this.env.ACCOUNT_TEST_AUTH_ORIGIN,sensitive);
+    if(!authority)return json(403,{error:sensitive?"privacy_mfa_required":"additional_verification_required"});
+    const ledger=this.env.ACCOUNT_PRIVACY.get(this.env.ACCOUNT_PRIVACY.idFromName("privacy:"+user.id));
+    return await ledger.fetch("https://privacy.internal/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input,authority})});
+   }catch{return json(503,{error:"unavailable"});}
+  }
   if(path==="/budget"&&request.method==="POST"){
    const {limit}=await request.json(),now=Date.now();
    const previous=await storage.get("session");
@@ -347,7 +369,7 @@ export async function handleAccountSession(request,env){
  if(path.startsWith("/api/session/oauth/")){
   try{return await oauth(request,env,url);}catch{return json(503,{error:"unavailable"});}
  }
- const management=["export","profile","password","grants","revoke-grant","devices","disconnect","enroll","activate","remove","consent"].find(name=>path==="/api/session/"+name);
+ const management=["privacy","export","profile","password","grants","revoke-grant","devices","disconnect","enroll","activate","remove","consent"].find(name=>path==="/api/session/"+name);
  if(!["/api/session/login","/api/session","/api/session/logout","/api/session/logout-others","/api/session/refresh"].includes(path)&&!management&&!emailOps.has(path))return json(404,{error:"not_found"});
  const expected=path==="/api/session"?"GET":"POST";
  if(request.method!==expected)return json(405,{error:"method_not_allowed"});
@@ -416,6 +438,11 @@ export async function handleAccountSession(request,env){
   if(management){
    let input;try{input=await bodyJson(request);}catch{return json(400,{error:"invalid_request"});}
    if(!input||session.expiresAt<=Date.now())return json(400,{error:"invalid_request"});
+   if(management==="privacy"){
+    if(env.ACCOUNT_TEST_PRIVACY!=="true"||!env.ACCOUNT_PRIVACY)return json(404,{error:"not_found"});
+    if(!privacyInput(input))return json(400,{error:"invalid_request"});
+    return await getObject(env,handle).fetch("https://internal/privacy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});
+   }
    return await manage(env,session,user,handle,management,input);
   }
   if(path==="/api/session/logout-others"){
@@ -798,9 +825,9 @@ export async function boundedSession(request,env){
  if(request.method!=="POST"&&!path.endsWith("/oauth/callback"))return handleAccountSession(request,env);
  const ip=request.headers.get("CF-Connecting-IP");
  if(!ip||!/^[a-f0-9:.]{2,45}$/i.test(ip))return json(503,{error:"unavailable"});
- const sensitive=/\/(login|signup|recover|confirm|reset|password|activate|enroll|remove|oauth\/(?:verify|start|callback))$/.test(path);
+ const sensitive=/\/(login|signup|recover|confirm|reset|password|activate|enroll|remove|privacy|oauth\/(?:verify|start|callback))$/.test(path);
  try{
-  const key=new TextEncoder().encode((sensitive?"auth":"manage")+":"+ip.toLowerCase());
+  const key=new TextEncoder().encode((path==="/api/session/privacy"?"privacy":sensitive?"auth":"manage")+":"+ip.toLowerCase());
   const digest=await crypto.subtle.digest("SHA-256",key);
   const name="budget:"+btoa(String.fromCharCode(...new Uint8Array(digest)));
   const result=await getObject(env,name).fetch("https://internal/budget",{method:"POST",body:JSON.stringify({limit:sensitive?12:60})});

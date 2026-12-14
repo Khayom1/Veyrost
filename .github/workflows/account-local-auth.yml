@@ -35,6 +35,13 @@ jobs:
           set -euo pipefail
           npm install --ignore-scripts --prefix "$RUNNER_TEMP/runtime" --no-audit --no-fund miniflare@4.20251217.0
           NODE_PATH="$RUNNER_TEMP/runtime/node_modules" node scripts/account-worker-runtime.mjs "$RUNNER_TEMP/account-release"
+      - name: Verify private privacy request persistence, rollback and browser acceptance
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/runtime" --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
+          "$RUNNER_TEMP/runtime/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/runtime/node_modules" node scripts/account-privacy-runtime.mjs "$RUNNER_TEMP/account-release"
+
       - name: Install pinned Supabase CLI
         run: |
           set -euo pipefail

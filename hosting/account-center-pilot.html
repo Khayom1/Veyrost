@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>VEYROST Account · Isolated test</title><link rel="canonical" href="https://account.veyrost.com/account"><link rel="icon" type="image/png" sizes="256x256" href="/assets/veyrost-emblem.png"><link rel="apple-touch-icon" href="/assets/veyrost-emblem.png"><link rel="icon" type="image/svg+xml" sizes="any" href="/assets/veyrost-emblem.svg"><link rel="stylesheet" href="/assets/account-pilot.css"><script type="module" src="/assets/account-pilot.mjs"></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script></head>
-<body data-oauth="false" data-totp="false" data-sso="false" data-email-ops="false"><header><a href="https://veyrost.com/"><img src="/assets/veyrost-emblem.svg" alt="" width="36" height="36"> VEYROST</a><label><span data-i="language">Language</span><select id="language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>
+<body data-privacy="false" data-oauth="false" data-totp="false" data-sso="false" data-email-ops="false"><header><a href="https://veyrost.com/"><img src="/assets/veyrost-emblem.svg" alt="" width="36" height="36"> VEYROST</a><label><span data-i="language">Language</span><select id="language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>
 <main><section class="card"><p class="eyebrow">VEYROST ACCOUNT</p><h1 tabindex="-1" id="heading" data-i="title">Account security test</h1><p data-i="notice">Isolated test only. Use a dedicated test account, never your real VEYROST credentials.</p>
 <div id="providers" hidden><button data-provider="google"><span aria-hidden="true">G</span>Google</button> <button data-provider="github"><span aria-hidden="true">&lt;/&gt;</span>GitHub</button></div>
 <form id="step" hidden><label><span data-i="mfa"></span><input name="code" inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"></label><button data-i="confirmOther"></button></form>
@@ -12,7 +12,26 @@
 <details id="personal-data"><summary data-i="personalData"></summary>
 <p id="export-scope" data-i="scopeNote"></p>
 <button type="button" id="download-profile" aria-describedby="export-scope" data-i="download"></button>
-<p data-i="requestNote"></p><a href="https://veyrost.com/contact" data-i="requestData"></a></details>
+<p data-i="requestNote"></p><a href="https://veyrost.com/contact" data-i="requestData"></a>
+<section id="privacy-requests" hidden aria-labelledby="privacy-title">
+<h3 id="privacy-title" data-i="privacyRequests">Privacy requests</h3>
+<p data-i="privacyScope">Requests wait for private review. Submitting a request does not erase data or deliver a full export.</p>
+<p data-i="privacyAssurance">Sign in with an authenticator within the last five minutes for submission, cancellation or receipt download.</p>
+<form id="privacy-request">
+<label><span data-i="privacyKind">Request type</span><select name="kind" id="privacy-kind"><option value="export" data-i="privacyExport">Data export request</option><option value="erasure" data-i="privacyErasure">Account erasure request</option></select></label>
+<fieldset id="privacy-products"><legend data-i="privacyProducts">Products to review</legend>
+<label><input type="checkbox" name="product" value="account" checked><span data-i="privacyAccount">Account identity and security</span></label>
+<label><input type="checkbox" name="product" value="studio" checked><span data-i="privacyStudio">Studio data and shared ownership</span></label>
+<label><input type="checkbox" name="product" value="orders" checked><span data-i="privacyOrders">Orders and contract records</span></label>
+<label><input type="checkbox" name="product" value="processors" checked><span data-i="privacyProcessors">Processors and backups</span></label>
+</fieldset>
+<p id="privacy-confirm-hint"></p>
+<label><span data-i="privacyConfirmation">Type the confirmation phrase</span><input name="confirmation" autocomplete="off" maxlength="32" required aria-describedby="privacy-confirm-hint"></label>
+<button type="submit" data-i="privacySubmit">Submit for review</button>
+</form>
+<button type="button" id="privacy-refresh" data-i="privacyRefresh">Refresh requests</button>
+<div id="privacy-list" aria-live="polite"></div>
+</section></details>
 <details id="credentials" hidden><summary data-i="changePassword"></summary>
 <form id="change-password">
 <label><span data-i="current"></span><input type="password" name="currentPassword" autocomplete="current-password" required></label>
