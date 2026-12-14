@@ -1,5 +1,6 @@
 import {boundedSession,AccountPilotSession,isPilotConfigured} from "./account-server-session.mjs";
 export {AccountPilotSession};
+export {AccountRecoveryLedger} from "./account-recovery-requests.mjs";
 export {AccountPrivacyLedger} from "./account-privacy-requests.mjs";
 import {sensitivePermissions} from "./portal-security.mjs";
 const origin="https://account.veyrost.com";
@@ -26,7 +27,7 @@ export default {async fetch(request,env){
    const html=await asset.text();
    if(!html.includes('data-sitekey="ACCOUNT_TEST_SITEKEY"'))return reply(503);
    const page=html.replace('data-oauth="false"','data-oauth="'+String(env.ACCOUNT_TEST_OAUTH==="true"&&!!env.ACCOUNT_TEST_TURNSTILE_SECRET)+'"')
-      .replace('data-privacy="false"','data-privacy="'+String(env.ACCOUNT_TEST_PRIVACY==="true"&&!!env.ACCOUNT_PRIVACY)+'"')
+      .replace('data-recovery-requests="false"','data-recovery-requests="'+(env.ACCOUNT_TEST_RECOVERY_REQUESTS==="true"&&env.ACCOUNT_TEST_EMAIL_OPS==="true"&&env.ACCOUNT_TEST_TURNSTILE_SECRET&&env.ACCOUNT_RECOVERY?"true":"false")+'"').replace('data-privacy="false"','data-privacy="'+String(env.ACCOUNT_TEST_PRIVACY==="true"&&!!env.ACCOUNT_PRIVACY)+'"')
      .replace('data-totp="false"','data-totp="'+String(env.ACCOUNT_TEST_MFA==="true")+'"')
      .replace('data-sso="false"','data-sso="'+String(env.ACCOUNT_TEST_SSO==="true")+'"').replace('data-sitekey="ACCOUNT_TEST_SITEKEY"','data-sitekey="'+env.ACCOUNT_TEST_TURNSTILE_SITE_KEY+'"').replace('data-email-ops="false"','data-email-ops="'+String(env.ACCOUNT_TEST_EMAIL_OPS==="true"&&env.ACCOUNT_TEST_BREACH_SCREEN==="true")+'"');
    h.set("Content-Security-Policy","default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");

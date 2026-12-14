@@ -19,11 +19,16 @@ Object.assign(copy.tg,{personalData:"Маълумоти шахсӣ",scopeNote:"�
 Object.assign(copy.en,{"privacyRequests":"Privacy requests","privacyScope":"Requests wait for private review. Submitting a request does not erase data or deliver a full export. Product coverage must be verified; existing contract records and legal holds require review.","privacyAssurance":"Sign in with an authenticator within the last five minutes for submission, cancellation or receipt download.","privacyKind":"Request type","privacyExport":"Data export request","privacyErasure":"Account erasure request","privacyProducts":"Products to review","privacyAccount":"Account identity and security","privacyStudio":"Studio data and shared ownership","privacyOrders":"Orders and contract records","privacyProcessors":"Processors and backups","privacyConfirmation":"Type the confirmation phrase","privacySubmit":"Submit for review","privacyRefresh":"Refresh requests","privacyEmpty":"No privacy requests.","privacyPending":"Waiting for private review","privacyCancelled":"Cancelled; audit record retained","privacyReceipt":"Download request receipt","privacyCancel":"Cancel request","privacyCancelWarning":"Cancel this pending request? The request and audit record will be retained.","privacyCreated":"Request recorded for review. No data was erased and no full export was created.","privacyCancelDone":"Request cancelled. The audit record remains.","privacyType":"Type exactly: ","privacyReceiptNote":"Receipt contains request metadata only, not your product data.","privacy_mfa_required":"Add an authenticator, then sign out and sign in with it before this sensitive request.","privacy_capacity":"Request history is at its limit. Existing requests can still be viewed or cancelled. Contact support for reviewed retention.","request_pending":"A request of this type is already waiting for review. Refresh the list.","idempotency_conflict":"This retry belongs to a different request. Refresh before submitting again.","invalid_revision":"The request changed. Refresh its status.","not_found":"This request is unavailable."});
 Object.assign(copy.ru,{"privacyRequests":"Запросы о данных","privacyScope":"Запрос ожидает закрытой проверки. Отправка не удаляет данные и не создаёт полный экспорт. Состав данных нужно проверить; договорные записи и правовые ограничения требуют отдельного рассмотрения.","privacyAssurance":"Для отправки, отмены или скачивания квитанции войдите с аутентификатором в течение последних пяти минут.","privacyKind":"Тип запроса","privacyExport":"Запрос экспорта данных","privacyErasure":"Запрос удаления аккаунта","privacyProducts":"Продукты для проверки","privacyAccount":"Идентификация и безопасность Account","privacyStudio":"Данные Studio и совместное владение","privacyOrders":"Заказы и договорные записи","privacyProcessors":"Обработчики и резервные копии","privacyConfirmation":"Введите фразу подтверждения","privacySubmit":"Отправить на проверку","privacyRefresh":"Обновить запросы","privacyEmpty":"Запросов о данных нет.","privacyPending":"Ожидает закрытой проверки","privacyCancelled":"Отменён; запись аудита сохранена","privacyReceipt":"Скачать квитанцию запроса","privacyCancel":"Отменить запрос","privacyCancelWarning":"Отменить ожидающий запрос? Запрос и запись аудита будут сохранены.","privacyCreated":"Запрос зарегистрирован для проверки. Данные не удалены, полный экспорт не создан.","privacyCancelDone":"Запрос отменён. Запись аудита сохранена.","privacyType":"Введите точно: ","privacyReceiptNote":"Квитанция содержит только сведения о запросе, а не данные продуктов.","privacy_mfa_required":"Добавьте аутентификатор, затем выйдите и войдите с ним перед этим запросом.","privacy_capacity":"Достигнут предел истории запросов. Их можно просмотреть или отменить. Обратитесь в поддержку для проверки срока хранения.","request_pending":"Запрос этого типа уже ожидает проверки. Обновите список.","idempotency_conflict":"Повтор относится к другому запросу. Обновите список перед отправкой.","invalid_revision":"Запрос изменился. Обновите статус.","not_found":"Этот запрос недоступен."});
 Object.assign(copy.tg,{"privacyRequests":"Дархостҳои маълумоти шахсӣ","privacyScope":"Дархост мунтазири санҷиши хусусӣ мемонад. Фиристодан маълумотро ҳазф намекунад ва нусхаи пурра намесозад. Фарогирии маҳсулот, сабтҳои шартнома ва маҳдудиятҳои ҳуқуқӣ бояд санҷида шаванд.","privacyAssurance":"Барои фиристодан, бекор кардан ё гирифтани расид дар панҷ дақиқаи охир бо тасдиқкунанда ворид шавед.","privacyKind":"Навъи дархост","privacyExport":"Дархости нусхаи маълумот","privacyErasure":"Дархости ҳазфи ҳисоб","privacyProducts":"Маҳсулот барои санҷиш","privacyAccount":"Шахсият ва амнияти Account","privacyStudio":"Маълумоти Studio ва моликияти муштарак","privacyOrders":"Фармоишҳо ва сабтҳои шартнома","privacyProcessors":"Коркардкунандаҳо ва нусхаҳои эҳтиётӣ","privacyConfirmation":"Ибораи тасдиқро ворид кунед","privacySubmit":"Барои санҷиш фиристодан","privacyRefresh":"Нав кардани дархостҳо","privacyEmpty":"Дархости маълумоти шахсӣ нест.","privacyPending":"Мунтазири санҷиши хусусӣ","privacyCancelled":"Бекор шуд; сабти аудит нигоҳ дошта шуд","privacyReceipt":"Боргирии расиди дархост","privacyCancel":"Бекор кардани дархост","privacyCancelWarning":"Дархости дар интизориро бекор мекунед? Дархост ва сабти аудит нигоҳ дошта мешаванд.","privacyCreated":"Дархост барои санҷиш сабт шуд. Маълумот ҳазф нашуд ва нусхаи пурра сохта нашуд.","privacyCancelDone":"Дархост бекор шуд. Сабти аудит боқӣ мемонад.","privacyType":"Айнан ворид кунед: ","privacyReceiptNote":"Расид танҳо маълумоти дархостро дар бар мегирад, на маълумоти маҳсулотро.","privacy_mfa_required":"Тасдиқкунандаро илова кунед, сипас бароед ва бо он аз нав ворид шавед.","privacy_capacity":"Ҳадди таърихи дархостҳо расид. Дидани онҳо ва бекор кардан ҳанӯз мумкин аст. Барои санҷиши муҳлати нигоҳдорӣ ба дастгирӣ муроҷиат кунед.","request_pending":"Дархости ин навъ аллакай мунтазири санҷиш аст. Рӯйхатро нав кунед.","idempotency_conflict":"Ин такрор ба дархости дигар тааллуқ дорад. Пеш аз фиристодан рӯйхатро нав кунед.","invalid_revision":"Дархост тағйир ёфт. Ҳолатро нав кунед.","not_found":"Ин дархост дастнорас аст."});
+Object.assign(copy.en,{"recoveryEmail":"Lost authenticator","recoveryRequest":"Verify email and continue","recoveryTitle":"Lost authenticator review","recoveryNotice":"Email control only. This request cannot remove MFA, change a password or grant access. Every submission, status check and cancellation needs a new email code. Private review is not yet an activated support service.","recoveryAction":"Request action","recoveryCreate":"Request private review","recoveryStatus":"Check latest request","recoveryCancel":"Cancel pending request","recoveryNewCode":"Request a new email code","recoveryReceipt":"Review request receipt","recoveryPending":"Waiting for private review; access is unchanged.","recoveryCancelled":"Request cancelled; audit record retained.","recoveryEmpty":"No request is recorded.","recoveryCodeNotice":"If the address is eligible, a recovery email code will arrive. Use it here only to record or check a request; it does not restore access.","recovery_proof_required":"This code cannot authorize a lost-authenticator request. Request a fresh code for a confirmed account with an enrolled authenticator.","recovery_pending":"A request is already pending. Request a new email code and choose Check latest request.","recovery_capacity":"The retained request history is full. Checking and cancelling the latest request remain available; retention requires private review."});
+Object.assign(copy.ru,{"recoveryEmail":"Потерян аутентификатор","recoveryRequest":"Проверить почту и продолжить","recoveryTitle":"Проверка запроса об аутентификаторе","recoveryNotice":"Подтверждается только доступ к почте. Запрос не снимает MFA, не меняет пароль и не даёт доступ. Для каждой отправки, проверки статуса и отмены нужен новый код из письма. Служба закрытой проверки ещё не активирована.","recoveryAction":"Действие с запросом","recoveryCreate":"Запросить закрытую проверку","recoveryStatus":"Проверить последний запрос","recoveryCancel":"Отменить ожидающий запрос","recoveryNewCode":"Запросить новый код из письма","recoveryReceipt":"Квитанция запроса","recoveryPending":"Ожидает закрытой проверки; доступ не изменён.","recoveryCancelled":"Запрос отменён; запись аудита сохранена.","recoveryEmpty":"Запрос не зарегистрирован.","recoveryCodeNotice":"Если адрес подходит, придёт код восстановления. Здесь он нужен только для регистрации или проверки запроса и не восстанавливает доступ.","recovery_proof_required":"Этот код не подходит для запроса о потерянном аутентификаторе. Запросите новый код для подтверждённого аккаунта с подключённым аутентификатором.","recovery_pending":"Запрос уже ожидает проверки. Запросите новый код и выберите проверку последнего запроса.","recovery_capacity":"История запросов заполнена. Последний запрос можно проверить или отменить; срок хранения требует закрытой проверки."});
+Object.assign(copy.tg,{"recoveryEmail":"Тасдиқкунанда гум шудааст","recoveryRequest":"Тасдиқи почта ва идома","recoveryTitle":"Санҷиши дархости тасдиқкунанда","recoveryNotice":"Танҳо дастрасӣ ба почта тасдиқ мешавад. Дархост MFA-ро намебардорад, паролро иваз намекунад ва дастрасӣ намедиҳад. Барои ҳар фиристодан, санҷиши ҳолат ва бекоркунӣ рамзи нави почта лозим аст. Хизматрасонии санҷиши хусусӣ ҳанӯз фаъол нест.","recoveryAction":"Амали дархост","recoveryCreate":"Дархости санҷиши хусусӣ","recoveryStatus":"Санҷиши дархости охирин","recoveryCancel":"Бекор кардани дархости мунтазир","recoveryNewCode":"Дархости рамзи нави почта","recoveryReceipt":"Расиди дархост","recoveryPending":"Мунтазири санҷиши хусусӣ; дастрасӣ тағйир наёфт.","recoveryCancelled":"Дархост бекор шуд; сабти аудит боқӣ монд.","recoveryEmpty":"Дархост сабт нашудааст.","recoveryCodeNotice":"Агар суроға мувофиқ бошад, рамзи барқароркунӣ меояд. Ин ҷо он танҳо барои сабт ё санҷиши дархост аст ва дастрасиро барқарор намекунад.","recovery_proof_required":"Ин рамз барои дархости тасдиқкунандаи гумшуда мувофиқ нест. Барои ҳисоби тасдиқшуда бо тасдиқкунандаи фаъол рамзи нав дархост кунед.","recovery_pending":"Дархост аллакай мунтазири санҷиш аст. Рамзи нав дархост кунед ва санҷиши дархости охиринро интихоб намоед.","recovery_capacity":"Таърихи дархостҳо пур шудааст. Дидан ва бекор кардани дархости охирин мумкин аст; муҳлати нигоҳдорӣ бояд хусусӣ санҷида шавад."});
+let recoveryRow=null,recoveryKey=null,recoveryEmail="",recoveryEpoch=0,recoveryVisible=true;
+const recoveryEnabled=document.body.dataset.recoveryRequests==="true";
 let privacyRows=[],privacyRetry=null,privacyDownloads=new Set(),privacyGeneration=0,privacySuspended=false;
 let logoutPending=false;
 let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
 const emailEnabled=document.body.dataset.emailOps==="true";
-const accountEndpoints=Object.freeze({login:"/api/session/login",signup:"/api/session/signup",recover:"/api/session/recover",confirm:"/api/session/confirm",reset:"/api/session/reset"});
+const accountEndpoints=Object.freeze({login:"/api/session/login",signup:"/api/session/signup",recover:"/api/session/recover",confirm:"/api/session/confirm",reset:"/api/session/reset",recoveryEmail:"/api/session/recover",recoveryRequest:"/api/session/recovery-request"});
 Object.assign(copy.en,{sessionExpired:"Your test session expired. Sign in again."});
 Object.assign(copy.ru,{sessionExpired:"Тестовая сессия истекла. Войдите снова."});
 Object.assign(copy.tg,{sessionExpired:"Муҳлати сессияи озмоишӣ гузашт. Аз нав ворид шавед."});
@@ -64,7 +69,8 @@ async function maybeRenew(){
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){checkExpiry();void maybeRenew();}});
 window.addEventListener("pageshow",()=>{checkExpiry();void maybeRenew();});
 function setMode(next){
- if(!["login","signup","recover","confirm","reset"].includes(next)||(!emailEnabled&&next!=="login"))return;
+ if(!["login","signup","recover","confirm","reset","recoveryEmail","recoveryRequest"].includes(next)||(!emailEnabled&&next!=="login")||(next.startsWith("recovery")&&!recoveryEnabled))return;
+ recoveryEpoch++;if(!next.startsWith("recovery"))clearRecovery();
  mode=next;$("codes").open=false;
  for(const button of document.querySelectorAll("[data-mode]"))button.setAttribute("aria-pressed",String(button.dataset.mode===next));
  $("factor").hidden=true;$("factor").replaceChildren();const form=$("login"),password=form.elements.password,otp=form.elements.otp,mfa=form.elements.mfaCode;
@@ -72,15 +78,16 @@ function setMode(next){
  password.required=["login","signup","reset"].includes(next);$("password-field").hidden=!password.required;
  password.autocomplete=next==="login"?"current-password":"new-password";
  password.minLength=next==="login"?0:12;
- otp.required=["confirm","reset"].includes(next);$("email-otp-field").hidden=!otp.required;
+ otp.required=["confirm","reset","recoveryRequest"].includes(next);$("email-otp-field").hidden=!otp.required;
  $("mfa-field").hidden=next!=="reset";mfa.required=false;
+ $("recovery-controls").hidden=next!=="recoveryRequest";recoveryHint();
  $("submit").dataset.i=next==="login"?"signIn":next;$("submit").textContent=copy[lang][$("submit").dataset.i];
  status();reset();
 }
 for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy){setMode(button.dataset.mode);$("login").elements.email.focus();}});
 
 function status(key=""){message=key;$("status").textContent=copy[lang][key]||copy[lang].unavailable;if(!key)$("status").textContent="";}
-function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);renderPrivacy();privacyHint();}
+function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);renderPrivacy();privacyHint();renderRecovery();recoveryHint();}
 $("language").addEventListener("change",language);
 function ready(){
  // Finish cookie rotation or a pending account operation before revoking the session.
@@ -95,18 +102,35 @@ function ready(){
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
 function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,size:$("login").clientWidth<300?"compact":"flexible",callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){$("privacy-requests").hidden=document.body.dataset.privacy!=="true";if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}$("codes").hidden=true;$("credentials").hidden=!emailEnabled;$("permissions").hidden=flags.sso!=="true";
+function showUser(data){clearRecovery();$("recovery-controls").hidden=true;$("privacy-requests").hidden=document.body.dataset.privacy!=="true";if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}$("codes").hidden=true;$("credentials").hidden=!emailEnabled;$("permissions").hidden=flags.sso!=="true";
  step=false;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
-function showLogin(){ clearExpiry();clearSecurity();$("codes").hidden=!emailEnabled;$("providers").hidden=!oauthEnabled;$("step").hidden=!step;$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
+function showLogin(){ clearExpiry();clearSecurity();$("codes").hidden=!emailEnabled;$("providers").hidden=!oauthEnabled;$("step").hidden=!step;$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;$("lost-factor-mode").hidden=!recoveryEnabled;setMode("login");captchaInit();reset();}
 async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();clearSecurity();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;$("providers").hidden=true;$("step").hidden=true;$("other-confirmation").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
 $("retry").addEventListener("click",load);
 $("login").addEventListener("submit",async e=>{
  e.preventDefault();if(busy||!captcha)return;busy=true;ready();
- const form=e.currentTarget,selected=mode,email=form.elements.email.value,password=form.elements.password.value,mfaCode=form.elements.mfaCode.value,otp=form.elements.otp.value;
+ const form=e.currentTarget,selected=mode,epoch=recoveryEpoch,email=form.elements.email.value,password=form.elements.password.value,mfaCode=form.elements.mfaCode.value,otp=form.elements.otp.value;
  form.elements.password.value="";form.elements.mfaCode.value="";form.elements.otp.value="";
  try{
-  const r=await call(accountEndpoints[selected],{email,password,captchaToken:captcha,mfaCode,otp,factorId:$("factor").value});
-  if(selected==="login"&&r.status===200&&r.data.authenticated)showUser(r.data);
+  let payload={email,password,captchaToken:captcha,mfaCode,otp,factorId:$("factor").value};
+  if(selected==="recoveryRequest"){
+   const operation=$("recovery-operation").value,confirmation=form.elements.recoveryConfirmation.value;
+   if(operation==="cancel"&&!recoveryRow){status("recovery_proof_required");return;}
+   if(operation==="create"&&!recoveryKey)recoveryKey=crypto.randomUUID();
+   const request=operation==="status"?{operation}:operation==="create"?{operation,idempotencyKey:recoveryKey,confirmation}:{operation,id:recoveryRow.id,revision:recoveryRow.revision,confirmation};
+   payload={email,otp,captchaToken:captcha,request};form.elements.recoveryConfirmation.value="";
+  }
+  const r=await call(accountEndpoints[selected],payload);
+  if(selected.startsWith("recovery")&&(!recoveryVisible||epoch!==recoveryEpoch||email.toLowerCase()!==form.elements.email.value.toLowerCase()))return;
+  if(selected==="recoveryRequest"&&r.status===200){
+   if(r.data.scope!=="registered_email_request_only"||r.data.execution!=="private_review_required"||!Object.hasOwn(r.data,"request"))throw Error();
+   recoveryEmail=email.toLowerCase();recoveryRow=r.data.request;
+   if(recoveryRow&&(!["pending_review","cancelled"].includes(recoveryRow.status)||typeof recoveryRow.id!=="string"))throw Error();
+   if(recoveryRow?.status==="cancelled")recoveryKey=null;
+   renderRecovery();recoveryHint();status(recoveryRow?recoveryRow.status==="cancelled"?"recoveryCancelled":"recoveryPending":"recoveryEmpty");
+  }
+  else if(selected==="recoveryEmail"&&r.status===202&&r.data.accepted){setMode("recoveryRequest");status("recoveryCodeNotice");}
+  else if(selected==="login"&&r.status===200&&r.data.authenticated)showUser(r.data);
   else if(r.status===202&&r.data.accepted){setMode(selected==="signup"?"confirm":"reset");status("accepted");}
   else if(r.status===200&&r.data.confirmed){setMode("login");status("confirmed");}
   else if(r.status===200&&r.data.passwordChanged){setMode("login");status(r.data.sessionsRevoked?"passwordChanged":"passwordChangedPartial");}
@@ -119,7 +143,7 @@ $("login").addEventListener("submit",async e=>{
    if(r.data.error==="recovery_mfa_retry")setMode("recover");
    status(r.data.error);
   }
- }catch{status("unavailable");}finally{busy=false;reset();}
+ }catch{if(!selected.startsWith("recovery")||recoveryVisible&&epoch===recoveryEpoch)status("unavailable");}finally{busy=false;reset();}
 });
 $("logout").addEventListener("click",()=>{
  if($("signed").hidden||$("logout").disabled)return;
@@ -392,3 +416,31 @@ window.addEventListener("pagehide",()=>{privacySuspended=true;clearPrivacy();});
 window.addEventListener("pageshow",()=>{privacySuspended=false;});
 
 language();void load();
+
+function clearRecovery(){
+ recoveryEpoch++;recoveryRow=null;recoveryKey=null;recoveryEmail="";
+ $("recovery-result").replaceChildren();$("recovery-receipt").hidden=true;
+ $("login").elements.recoveryConfirmation.value="";
+ $("recovery-operation").value="create";$("recovery-operation").querySelector('[value="cancel"]').disabled=true;
+}
+function recoveryHint(){
+ const operation=$("recovery-operation").value,field=$("login").elements.recoveryConfirmation;
+ field.required=mode==="recoveryRequest"&&operation!=="status";
+ $("recovery-confirm-field").hidden=operation==="status";
+ $("recovery-phrase").textContent=operation==="status"?"":copy[lang].privacyType+(operation==="cancel"?"CANCEL REQUEST":"REQUEST REVIEW");
+ $("recovery-operation").querySelector('[value="cancel"]').disabled=!recoveryRow||recoveryRow.status!=="pending_review";
+}
+function renderRecovery(){
+ const result=$("recovery-result");result.replaceChildren();
+ if(!recoveryRow||!recoveryVisible){$("recovery-receipt").hidden=true;return;}
+ $("recovery-receipt").hidden=false;
+ const status=document.createElement("p"),id=document.createElement("p"),date=document.createElement("p"),notice=document.createElement("p");
+ status.textContent=copy[lang][recoveryRow.status==="pending_review"?"recoveryPending":"recoveryCancelled"];
+ id.textContent=recoveryRow.id;date.textContent=new Date(recoveryRow.createdAt).toLocaleString(lang);notice.textContent=copy[lang].recoveryNotice;
+ result.append(status,id,date,notice);
+}
+$("recovery-operation").addEventListener("change",()=>{recoveryEpoch++;$("login").elements.recoveryConfirmation.value="";recoveryHint();});
+$("recovery-new-code").addEventListener("click",()=>{if(!busy)setMode("recoveryEmail");});
+$("login").elements.email.addEventListener("input",()=>{if(recoveryEmail!==$("login").elements.email.value.toLowerCase()){clearRecovery();recoveryHint();}});
+window.addEventListener("pagehide",()=>{recoveryVisible=false;clearRecovery();$("login").elements.otp.value="";});
+window.addEventListener("pageshow",()=>{recoveryVisible=true;});

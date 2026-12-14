@@ -70,3 +70,6 @@ form button,#approve,#confirm-other{background:#3748bb;color:white}
 #privacy-list section{margin-top:1rem;border:1px solid var(--line);border-radius:.7rem;padding:.75rem}
 #privacy-list small{display:block;overflow-wrap:anywhere}
 #privacy-list button{display:block;width:100%}
+
+#recovery-controls{min-width:0;border:1px solid var(--line);border-radius:.7rem;padding:.75rem;display:grid;gap:.75rem}
+#recovery-receipt{border:1px solid var(--line);border-radius:.7rem;padding:.75rem}
