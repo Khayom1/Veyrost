@@ -1,0 +1,103 @@
+import {createStudioProjectBackend} from './project-app.mjs';
+import {createStudioDiscussionBackend} from './discussion-app.mjs';
+import {createStudioProfileBackend} from './profile-app.mjs';
+import {createCollaborativeNativeGitStore} from './native-git-collaboration-store.mjs';
+import {createNativeGitGrants,createNativeGitService} from './native-git-service.mjs';
+import {createNativeGitApp} from './native-git-app.mjs';
+import {GitStoreError} from './native-git-store.mjs';
+import {productNavigation} from './product-navigation.mjs';
+
+const origin='https://studio.veyrost.com';
+const headers=Object.freeze({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
+ 'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow',
+ 'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+ 'Cross-Origin-Resource-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()'});
+const answer=status=>new Response(null,{status,headers});
+const sharedRoutes=new Set(['/organizations','/collaboration.js','/collaboration.css','/api/collaboration',
+ '/projects','/project.js','/project.css','/api/projects']);
+const discussionRoutes=new Set(['/discussions','/discussion.js','/discussion.css','/api/discussions']);
+const nativeRoutes=new Set(['/git-repositories','/native-git.js','/native-git.css','/api/native-git',
+ '/git-workspace','/git-workspace.js','/git-workspace.css','/git-collaboration','/git-collaboration.js','/git-collaboration.css']);
+const authRoutes=new Set(['/auth/start','/auth/callback','/auth/logout']);
+function validPool(pool,username){
+ const p=pool?.options;
+ return typeof pool?.connect==='function'&&p?.user===username&&p.database==='veyrost_studio'&&
+  Number.isSafeInteger(p.max)&&p.max>=1&&p.max<=2&&
+  Number.isSafeInteger(p.connectionTimeoutMillis)&&p.connectionTimeoutMillis>=1&&p.connectionTimeoutMillis<=5000&&
+  Number.isSafeInteger(p.query_timeout)&&p.query_timeout>=1&&p.query_timeout<=6500&&
+  p.ssl?.rejectUnauthorized===true&&(typeof p.ssl.ca==='string'||Buffer.isBuffer(p.ssl.ca))&&p.ssl.ca.length>0;
+}
+async function bounded(work){
+ let timer;
+ try{return await Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new GitStoreError('UNAVAILABLE')),3500);})]);}
+ finally{clearTimeout(timer);}
+}
+function dedicatedGit(value){
+ try{const u=new URL(value);return u.origin===value&&u.protocol==='https:'&&
+  !['veyrost.com','www.veyrost.com','account.veyrost.com','studio.veyrost.com'].includes(u.hostname.replace(/\.$/,''));}
+ catch{return false;}
+}
+// A composition factory, not a deployment entrypoint. Host-owned verified pools,
+// Account gateway and trusted ingress controls are mandatory. Revocation remains
+// a private binding and is never selected by the public HTTP router.
+export function createStudioProductBackend({enabled=false,publicProfiles=false,collaborationPool,nativePool,
+ gateway,admit,gitAdmit,gitOrigin,isolatedGit=false}={}){
+ if(enabled!==true)return Object.freeze({fetch:async()=>answer(503),gitFetch:async()=>answer(503)});
+ if(typeof publicProfiles!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
+  collaborationPool===nativePool||!validPool(collaborationPool,'studio_collab_runtime_backend')||
+  !validPool(nativePool,'studio_git_runtime_backend')||
+  [gateway?.auth,gateway?.verifyBrowserSession,gateway?.verifyLiveSession,admit,gitAdmit].some(fn=>typeof fn!=='function')||
+  !gateway?.revocation)throw Error('Separate verified private pools, Account gateway and Git ingress required');
+ const verifyBrowserSession=header=>bounded(()=>gateway.verifyBrowserSession(header));
+ const verifyLiveSession=(connection,identity)=>bounded(()=>gateway.verifyLiveSession(connection,identity));
+ const controlAdmission=(request,scope)=>bounded(()=>admit(request,scope));
+ const gitAdmission=request=>bounded(()=>gitAdmit(request));
+ const boundGateway=Object.freeze({verifyBrowserSession,verifyLiveSession});
+ const projects=createStudioProjectBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission,origin});
+ const discussions=createStudioDiscussionBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission});
+ const profiles=createStudioProfileBackend({enabled:true,publicEnabled:publicProfiles,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission,origin});
+ const nativeStore=createCollaborativeNativeGitStore({pool:nativePool,verifyLiveSession});
+ const broker=createNativeGitGrants({store:nativeStore});
+ const native=createNativeGitApp({enabled:true,origin:gitOrigin,store:nativeStore,broker,verifyBrowserSession,admit:controlAdmission});
+ const git=createNativeGitService({enabled:true,isolated:true,origin:gitOrigin,store:nativeStore,broker,admit:gitAdmission});
+ let inFlight=0,gitInFlight=0,accepting=true;
+ async function fetch(request){
+  if(!accepting)return answer(503);
+  const url=new URL(request.url),path=url.pathname;
+  if(url.origin!==origin||request.url.length>4096||url.hash)return answer(404);
+  // Git wire protocol is exclusively available through gitFetch on its own
+  // origin. Neither this route nor any prefix fallback exposes private RPCs.
+  let handler;
+  if(authRoutes.has(path))handler=req=>gateway.auth(req);
+  else if(sharedRoutes.has(path))handler=projects.fetch;
+  else if(discussionRoutes.has(path))handler=discussions.fetch;
+  else if(nativeRoutes.has(path))handler=native;
+  else if(['/profile','/profile.js','/profile.css','/api/profile','/developers','/api/developers'].includes(path)||
+   path.startsWith('/developers/')||path.startsWith('/api/developers/'))handler=profiles.fetch;
+  else if(['/','/workspace','/product-navigation.js','/product-navigation.css'].includes(path)){
+   if(request.method!=='GET'||url.search)return answer(404);
+   return productNavigation(request,{publicProfiles});
+  }else if(path==='/repositories'&&request.method==='GET'&&!url.search){
+   // Account's existing callback points here. This explicit navigation alias
+   // never imports or converts the older text-snapshot repository model.
+   return new Response(null,{status:303,headers:{...headers,Location:origin+'/git-repositories'}});
+  }else return answer(404);
+  if(inFlight>=4)return answer(503);
+  inFlight++;
+  try{return await handler(request)}
+  catch{return answer(503)}
+  finally{inFlight--}
+ }
+ async function gitFetch(request){
+  if(!accepting||gitInFlight>=2)return answer(503);
+  gitInFlight++;try{return await git(request)}catch{return answer(503)}finally{gitInFlight--;}
+ }
+ return Object.freeze({fetch,gitFetch,
+  revocation:gateway.revocation,
+  // Stops new admissions. The host must then drain active requests/pools before
+  // NOLOGIN; this method deliberately never drops data or reenables a legacy
+  // owner-only adapter. Existing requests retain their normal final live checks.
+  stop(){accepting=false;},
+  get activeRequests(){return inFlight+gitInFlight;}
+ });
+}
