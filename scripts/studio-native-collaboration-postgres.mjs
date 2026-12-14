@@ -48,7 +48,7 @@ try{
  nativePool=new Pool({...config,user:'studio_git_runtime_backend',password:passwords.git});
  orgPool=new Pool({...config,user:'studio_collab_runtime_backend',password:passwords.org});
  // Synthetic fixture only: report SQL error code/message, never query inputs.
- const debugPool={async connect(){
+ const debugPool={options:nativePool.options,async connect(){
   const c=await nativePool.connect(),query=c.query.bind(c);
   return {connection:c.connection,ssl:c.ssl,connectionParameters:c.connectionParameters,release:bad=>c.release(bad),
    async query(...args){try{return await query(...args)}catch(e){console.error('Fixture SQL:',e.code,e.message);throw e;}}};
@@ -243,6 +243,73 @@ try{
  await acl('b','accessSettings',{requiredApprovals:1,protectedRefs:['refs/heads/main','refs/heads/release']});
  await nativeCollaborationBrowserAcceptance({app,store,users,active,id,secondId:secondRepo.repositoryId});
 
+
+ // Independent repositories contend for one finite comment/audit budget.
+ await git(client,['fetch',remote,'refs/heads/main'],(await grant('b','read')).secret);
+ await git(client,['checkout','-b','quota-work','FETCH_HEAD']);
+ await writeFile(join(client,'quota.txt'),'Bounded native collaboration\n');await git(client,['add','quota.txt']);await git(client,['commit','-m','Quota review fixture']);
+ await git(client,['push',remote,'HEAD:refs/heads/quota-work'],(await grant('b','write','refs/heads/quota-work')).secret);
+ const quotaRepo=await store.get(b,id);
+ const quotaPull=await call('b',{action:'pullOpen',repositoryId:id,revision:quotaRepo.revision,sourceRef:'refs/heads/quota-work',title:'Quota and pagination review'});
+ const betaRemote=origin+'/git/'+secondRepo.repositoryId+'.git',betaClient=join(fixtureRoot,'beta-writer');
+ const betaRead=await call('c',{action:'grant',repositoryId:secondRepo.repositoryId,scope:'read',ref:null});
+ await git(fixtureRoot,['clone','--quiet',betaRemote,betaClient],betaRead.secret);
+ await git(betaClient,['checkout','-b','quota-work']);await writeFile(join(betaClient,'quota.txt'),'Independent repository capacity\n');
+ await git(betaClient,['add','quota.txt']);await git(betaClient,['commit','-m','Independent quota fixture']);
+ const betaWrite=await call('c',{action:'grant',repositoryId:secondRepo.repositoryId,scope:'write',ref:'refs/heads/quota-work'});
+ await git(betaClient,['push',betaRemote,'HEAD:refs/heads/quota-work'],betaWrite.secret);
+ const betaCurrent=await store.get(c,secondRepo.repositoryId);
+ const betaPull=await call('c',{action:'pullOpen',repositoryId:secondRepo.repositoryId,revision:betaCurrent.revision,sourceRef:'refs/heads/quota-work',title:'Independent quota review'});
+ const counts=async()=>(await admin.query('select (select count(*) from studio_git_collab_private.comments)::int comments,(select count(*) from studio_git_collab_private.events)::int events')).rows[0];
+ const reconcile=()=>admin.query(`update studio_git_collab_private.budget set
+  comments=(select count(*) from studio_git_collab_private.comments),
+  comment_bytes=(select coalesce(sum(octet_length(body)),0) from studio_git_collab_private.comments),
+  events=(select count(*) from studio_git_collab_private.events),
+  event_bytes=(select coalesce(sum(octet_length(jsonb_build_object('actor',actor,'action',action,'target',target,'details',details)::text)),0) from studio_git_collab_private.events)`);
+ const quotaComment=(repositoryId,pullId,body)=>({action:'reviewComment',repositoryId,pullId,parentId:null,body});
+ let beforeCounts=await counts();
+ await admin.query('update studio_git_collab_private.budget set comments=1023,comment_bytes=1048572');
+ const capacityRace=await Promise.allSettled([
+  store.collaborate(b,quotaComment(id,quotaPull.pullId,'🙂'),()=>true),
+  store.collaborate(c,quotaComment(secondRepo.repositoryId,betaPull.pullId,'🙂'),()=>true)
+ ]);
+ assert.equal(capacityRace.filter(v=>v.status==='fulfilled').length,1);
+ assert.equal(capacityRace.filter(v=>v.status==='rejected'&&v.reason.code==='CAPACITY').length,1);
+ assert.deepEqual(await counts(),{comments:beforeCounts.comments+1,events:beforeCounts.events+1});
+ const charged=(await admin.query('select comments,comment_bytes from studio_git_collab_private.budget')).rows[0];
+ assert.equal(charged.comments,1024);assert.equal(Number(charged.comment_bytes),1048576);
+ await reconcile();
+ beforeCounts=await counts();await admin.query('update studio_git_collab_private.budget set events=8192');
+ await assert.rejects(()=>store.collaborate(b,quotaComment(id,quotaPull.pullId,'No unjournaled comment'),()=>true),{code:'CAPACITY'});
+ assert.deepEqual(await counts(),beforeCounts,'Audit exhaustion rolls back comment and quota mutations');
+ await reconcile();
+ await admin.query('update studio_git_collab_private.budget set event_bytes=2097152');
+ await assert.rejects(()=>store.collaborate(c,quotaComment(secondRepo.repositoryId,betaPull.pullId,'No oversized journal'),()=>true),{code:'CAPACITY'});
+ assert.deepEqual(await counts(),beforeCounts);await reconcile();
+ // Legal worst-case JSON escaping remains readable through fixed-size pages.
+ const foreignComment=await store.collaborate(c,quotaComment(secondRepo.repositoryId,betaPull.pullId,'Foreign cursor'),()=>true);
+ const priorComments=(await store.getPull(b,id,quotaPull.pullId)).comments.length;
+ const bodies=Array.from({length:34},(_,n)=>String(n).padStart(2,'0')+'\t'.repeat(1996)+'XY');
+ for(const body of bodies)await store.collaborate(b,quotaComment(id,quotaPull.pullId,body),()=>true);
+ const firstPage=await call('b',{action:'pullDetail',repositoryId:id,pullId:quotaPull.pullId,cursor:null});
+ assert.equal(firstPage.comments.length,32);assert.ok(firstPage.nextCursor);
+ assert.ok(Buffer.byteLength(JSON.stringify(firstPage))<262144,'Worst legal escaped page stays below response and browser bounds');
+ const secondPage=await call('b',{action:'pullDetail',repositoryId:id,pullId:quotaPull.pullId,cursor:firstPage.nextCursor});
+ assert.equal(secondPage.nextCursor,null);
+ const all=[...firstPage.comments,...secondPage.comments];assert.equal(all.length,priorComments+34);
+ assert.equal(new Set(all.map(v=>v.id)).size,all.length);
+ for(const body of bodies)assert.ok(all.some(v=>v.body===body));
+ await call('b',{action:'pullDetail',repositoryId:id,pullId:quotaPull.pullId,cursor:foreignComment.commentId},403);
+ await call('b',{action:'pullDetail',repositoryId:id,pullId:quotaPull.pullId,cursor:randomUUID()},403);
+ console.log('PASS global UTF-8 comment capacity has one winner across two repositories; journal exhaustion is atomic; worst legal comment pages are bounded and cursor-isolated');
+
+ // A stalled live verifier loses its connection and locks within the deadline.
+ const hanging=createCollaborativeNativeGitStore({pool:debugPool,verifyLiveSession:async()=>new Promise(()=>{})});
+ const began=performance.now();await assert.rejects(()=>hanging.get(b,id),{code:'ACCESS_DENIED'});
+ assert.ok(performance.now()-began<6500,'Live verifier deadline retires its private connection');
+ assert.equal((await store.get(b,id)).repositoryId,id);
+ console.log('PASS bounded private pool and stalled live verifier fail closed without retaining PostgreSQL locks');
+
  const drift=async(sql,undo)=>{
   await admin.query(sql);try{await assert.rejects(()=>store.list(b),{code:'ACCESS_DENIED'});}finally{await admin.query(undo);}
   assert.ok((await store.list(b)).some(v=>v.repositoryId===id));
@@ -288,9 +355,12 @@ try{
  await store.collaborate(a,{action:'accessGrant',repositoryId:raceRepo.repositoryId,accessRevision:1,kind:'subject',target:c.ownerId,role:'readonly'},()=>true);
  await admin.query('update studio_git_collab_private.resources set revision=256,event_count=2048 where repository_id=$1',[raceRepo.repositoryId]);
  await assert.rejects(()=>store.collaborate(a,{action:'accessGrant',repositoryId:raceRepo.repositoryId,accessRevision:256,kind:'subject',target:b.ownerId,role:'readonly'},()=>true),{code:'CAPACITY'});
+ await admin.query('update studio_git_collab_private.budget set events=12288,event_bytes=4194304');
  await store.collaborate(a,{action:'accessRevoke',repositoryId:raceRepo.repositoryId,accessRevision:256,kind:'subject',target:c.ownerId},()=>true);
+ assert.equal((await admin.query('select events from studio_git_collab_private.budget')).rows[0].events,12289);
+ await reconcile();
  await assert.rejects(()=>store.get(c,raceRepo.repositoryId),{code:'ACCESS_DENIED'});
- console.log('PASS real advisory-lock adoption race and reserved revocation capacity after ordinary ACL/audit limits');
+ console.log('PASS real advisory-lock adoption race and revoke-only global reserve after ordinary ACL and cleanup/audit limits');
 
  const preserve=(await admin.query('select repository_id,digest from studio_git_private.repositories order by repository_id')).rows;
  assert.equal((await createNativeGitApp({...options,enabled:false})(new Request('https://studio.veyrost.com/git-collaboration'))).status,503);

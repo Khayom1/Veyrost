@@ -79,8 +79,16 @@ create table studio_git_collab_private.events(
  occurred_at timestamptz not null default clock_timestamp(),
  primary key(repository_id,sequence)
 );
-do $$ declare n text; begin
- foreach n in array array['resources','grants','approvals','comments','events'] loop
+create table studio_git_collab_private.budget(
+ singleton boolean primary key default true check(singleton),
+ comments integer not null default 0 check(comments between 0 and 1024),
+ comment_bytes bigint not null default 0 check(comment_bytes between 0 and 1048576),
+ events integer not null default 0 check(events between 0 and 16384),
+ event_bytes bigint not null default 0 check(event_bytes between 0 and 6291456)
+);
+insert into studio_git_collab_private.budget(singleton) values(true);
+do $ declare n text; begin
+ foreach n in array array['resources','grants','approvals','comments','events','budget'] loop
   execute format('alter table studio_git_collab_private.%I owner to studio_git_collab_owner',n);
   execute format('alter table studio_git_collab_private.%I enable row level security',n);
   execute format('alter table studio_git_collab_private.%I force row level security',n);
@@ -230,8 +238,16 @@ begin
 end $$;
 create function studio_git_collab_private.event(r uuid,op text,target_id uuid,detail jsonb,security_tail boolean default false) returns void
 language plpgsql security invoker set search_path='' as $$
-declare n integer;
+declare n integer;charge integer;event_limit integer;byte_limit integer;
 begin
+ -- Every mutation already holds this global budget lock before its repository
+ -- row lock. Cleanup cannot consume the final access-revocation-only reserve.
+ event_limit:=case when op='accessRevoke' then 16384 when security_tail then 12288 else 8192 end;
+ byte_limit:=case when op='accessRevoke' then 6291456 when security_tail then 4194304 else 2097152 end;
+ charge:=octet_length(jsonb_build_object('actor',studio_git_collab_private.actor(),'action',op,'target',target_id,'details',detail)::text);
+ update studio_git_collab_private.budget set events=events+1,event_bytes=event_bytes+charge
+  where singleton and events<event_limit and event_bytes+charge<=byte_limit;
+ if not found then raise exception 'Global audit capacity' using errcode='54000';end if;
  update studio_git_collab_private.resources set event_count=event_count+1 where repository_id=r
   and event_count<case when security_tail then 4096 else 2048 end returning event_count into n;
  if not found then raise exception 'Collaboration audit capacity' using errcode='54000';end if;
@@ -285,7 +301,7 @@ end $$;
 
 create function studio_git_collab_private.command(act text,p jsonb) returns jsonb
 language plpgsql security definer set search_path='' set row_security=on as $$
-declare who uuid:=studio_git_collab_private.actor();needed text[];r uuid;pull_key uuid;subject uuid;o uuid;root_id uuid;
+declare who uuid:=studio_git_collab_private.actor();needed text[];r uuid;pull_key uuid;subject uuid;o uuid;root_id uuid;cursor_key uuid;cursor_at timestamptz;
  repo studio_git_private.repositories%rowtype;a jsonb;ctx jsonb;resource studio_git_collab_private.resources%rowtype;
  pull studio_git_private.pull_requests%rowtype;comment studio_git_collab_private.comments%rowtype;
  target_role text;grant_kind text;ref text;result jsonb;refs_value text[];reviewers_value uuid[];seq integer;fresh boolean;
@@ -298,7 +314,7 @@ begin
   when 'accessRevoke' then array['repositoryId','accessRevision','kind','target']
   when 'accessSettings' then array['repositoryId','accessRevision','requiredApprovals','protectedRefs']
   when 'pulls' then array['repositoryId']
-  when 'pull' then array['repositoryId','pullId']
+  when 'pull' then array['repositoryId','pullId','cursor']
   when 'pullOpen' then array['repositoryId','revision','sourceRef','title','authority']
   when 'pullApprove' then array['repositoryId','pullId','sourceOid','targetOid','revision','authority']
   when 'pullClose' then array['repositoryId','pullId']
@@ -317,6 +333,10 @@ begin
  r:=(p->>'repositoryId')::uuid;
  a:=studio_git_collab_private.authority(r,who);
  if a is null then raise exception 'Access denied' using errcode='42501';end if;
+ if act not in ('accessView','pulls','pull') then
+  perform singleton from studio_git_collab_private.budget where singleton for update;
+  if not found then raise exception 'Missing global budget' using errcode='42501';end if;
+ end if;
  if act in ('accessView','pulls','pull') then
   select * into repo from studio_git_private.repositories where repository_id=r for share;
  else
@@ -334,9 +354,19 @@ begin
   return jsonb_build_object('pulls',coalesce((select jsonb_agg(studio_git_collab_private.pull_view(r,pr.pull_id) order by pr.number desc) from studio_git_private.pull_requests pr where repository_id=r),'[]'::jsonb));
  end if;
  if act='pull' then
-  pull_key:=(p->>'pullId')::uuid;
-  return jsonb_build_object('pull',studio_git_collab_private.pull_view(r,pull_key),
-   'comments',coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'authorId',c.author_id,'parentId',c.parent_id,'body',c.body,'revision',c.revision,'resolved',c.resolved,'deleted',c.deleted,'createdAt',c.created_at) order by c.created_at,c.id) from studio_git_collab_private.comments c where c.repository_id=r and c.pull_id=pull_key),'[]'::jsonb));
+  pull_key:=(p->>'pullId')::uuid;cursor_key:=(p->>'cursor')::uuid;
+  if cursor_key is not null then
+   select c.created_at into cursor_at from studio_git_collab_private.comments c where c.id=cursor_key and c.repository_id=r and c.pull_id=pull_key;
+   if not found then raise exception 'Comment cursor denied' using errcode='42501';end if;
+  end if;
+  result:=jsonb_build_object('pull',studio_git_collab_private.pull_view(r,pull_key),
+   'comments',coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'authorId',c.author_id,'parentId',c.parent_id,'body',c.body,'revision',c.revision,'resolved',c.resolved,'deleted',c.deleted,'createdAt',c.created_at) order by c.created_at,c.id)
+    from (select x.* from studio_git_collab_private.comments x where x.repository_id=r and x.pull_id=pull_key
+     and (cursor_key is null or (x.created_at,x.id)>(cursor_at,cursor_key)) order by x.created_at,x.id limit 32) c),'[]'::jsonb));
+  return result||jsonb_build_object('nextCursor',case when
+   (select count(*) from studio_git_collab_private.comments c where c.repository_id=r and c.pull_id=pull_key
+    and (cursor_key is null or (c.created_at,c.id)>(cursor_at,cursor_key)))>32
+   then result->'comments'->31->>'id' else null end);
  end if;
  if act like 'access%' then
   if not (a->'permissions')?'manage' then raise exception 'Access denied' using errcode='42501';end if;
@@ -514,6 +544,9 @@ begin
    if not found then raise exception 'Thread capacity' using errcode='54000';end if;
   end if;
   if (select count(*) from studio_git_collab_private.comments where repository_id=r)>=128 then raise exception 'Comment capacity' using errcode='54000';end if;
+  update studio_git_collab_private.budget set comments=comments+1,comment_bytes=comment_bytes+octet_length(btrim(p->>'body'))
+   where singleton and comments<1024 and comment_bytes+octet_length(btrim(p->>'body'))<=1048576;
+  if not found then raise exception 'Global comment capacity' using errcode='54000';end if;
   insert into studio_git_collab_private.comments(custodian,repository_id,pull_id,author_id,parent_id,body) values(repo.owner_id,r,pull_key,who,root_id,btrim(p->>'body')) returning comments.id into subject;
   perform studio_git_collab_private.event(r,act,subject,jsonb_build_object('pullId',pull_key,'parentId',root_id));
   return jsonb_build_object('commentId',subject,'revision',1);
@@ -533,6 +566,9 @@ begin
   if comment.revision>=31 then raise exception 'Comment capacity' using errcode='54000';end if;
   if jsonb_typeof(p->'body') is distinct from 'string' or length(btrim(p->>'body')) not between 1 and 2000 or p->>'body'~'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]'
   then raise exception 'Invalid comment' using errcode='22023';end if;
+  update studio_git_collab_private.budget set comment_bytes=comment_bytes+octet_length(btrim(p->>'body'))-octet_length(comment.body)
+   where singleton and comment_bytes+octet_length(btrim(p->>'body'))-octet_length(comment.body) between 0 and 1048576;
+  if not found then raise exception 'Global comment capacity' using errcode='54000';end if;
   update studio_git_collab_private.comments set body=btrim(p->>'body'),revision=revision+1,resolved=false where comments.id=subject;
   if comment.parent_id is not null then
    update studio_git_collab_private.comments set resolved=false,revision=revision+1 where comments.id=comment.parent_id and revision<31 and not deleted;
@@ -540,6 +576,9 @@ begin
   end if;
  elsif act='reviewDeleteComment' then
   if who<>comment.author_id and not (a->'permissions')?'manage' then raise exception 'Comment denied' using errcode='42501';end if;
+  update studio_git_collab_private.budget set comment_bytes=comment_bytes-octet_length(comment.body)
+   where singleton and comment_bytes>=octet_length(comment.body);
+  if not found then raise exception 'Comment budget integrity' using errcode='42501';end if;
   update studio_git_collab_private.comments set body='',deleted=true,revision=revision+1 where comments.id=subject;
  else raise exception 'Invalid action' using errcode='22023';end if;
  perform studio_git_collab_private.event(r,act,subject,jsonb_build_object('pullId',pull_key,'revision',comment.revision+1),act='reviewDeleteComment');
@@ -556,6 +595,10 @@ begin
  if a is null or not ((a->'permissions')?(case when p is null then 'write' else 'merge' end))
  then raise exception 'Access denied' using errcode='42501';end if;
  if issued_authority is distinct from a->>'authority' then raise exception 'Authority changed' using errcode='40001';end if;
+ if (a->>'shared')::boolean then
+  perform singleton from studio_git_collab_private.budget where singleton for update;
+  if not found then raise exception 'Missing global budget' using errcode='42501';end if;
+ end if;
  select * into repo from studio_git_private.repositories where repository_id=r for update;
  if not found or repo.archived then raise exception 'Access denied' using errcode='42501';end if;
  if not (a->>'shared')::boolean then

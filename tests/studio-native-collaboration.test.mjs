@@ -1,3 +1,4 @@
+import {createCollaborativeNativeGitStore} from '../studio/native-git-collaboration-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -53,4 +54,12 @@ test('collaboration UI and API require a mounted private adapter and strict same
  assert.equal(calls,0);
  assert.equal((await api(request('https://studio.veyrost.com',JSON.stringify({action:'accessView',repositoryId:id})))).status,200);
  assert.equal(calls,1);
+});
+
+test('collaborative adapter rejects an unbounded private pool before acquiring a connection',()=>{
+ const pool={options:{max:2,connectionTimeoutMillis:5000,query_timeout:6500},connect(){throw Error('not called')}};
+ assert.doesNotThrow(()=>createCollaborativeNativeGitStore({pool,verifyLiveSession:async()=>true}));
+ for(const change of [{max:3},{max:0},{connectionTimeoutMillis:0},{connectionTimeoutMillis:5001},{query_timeout:0},{query_timeout:6501}]){
+  assert.throws(()=>createCollaborativeNativeGitStore({pool:{...pool,options:{...pool.options,...change}},verifyLiveSession:async()=>true}),/Bounded/);
+ }
 });

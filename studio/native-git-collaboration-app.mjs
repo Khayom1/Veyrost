@@ -52,9 +52,10 @@ function client(){
   const timer=setTimeout(()=>controller.abort(),20000);$('controls').inert=true;language.disabled=true;
   for(const id of ['access','pulls','detail','audit'])$(id).inert=true;$('status').textContent='…';
   try{await fn(c);if(live(c))$('status').textContent='';}
-  catch(error){if(live(c)){
+  catch(error){if(visible&&current===c){
    if(error.message==='access')clear();
-   $('status').textContent=error.message==='access'?t('Access was denied. Verify Account MFA, membership and repository permissions.','Доступ запрещён. Проверьте MFA Account, членство и права.','Дастрасӣ рад шуд. MFA-и Account, узвият ва иҷозатҳоро санҷед.'):
+   $('status').textContent=c.signal.aborted?t('The request timed out. Refresh to verify its outcome.','Время ожидания истекло. Обновите данные, чтобы проверить результат.','Муҳлати интизорӣ гузашт. Барои санҷидани натиҷа навсозӣ кунед.'):
+    error.message==='access'?t('Access was denied. Verify Account MFA, membership and repository permissions.','Доступ запрещён. Проверьте MFA Account, членство и права.','Дастрасӣ рад шуд. MFA-и Account, узвият ва иҷозатҳоро санҷед.'):
     error.message==='conflict'?t('The repository or permission revision changed. Refresh before trying again.','Ревизия или права изменились. Обновите данные перед повтором.','Нусха ё иҷозатҳо тағйир ёфтанд. Пеш аз такрор навсозӣ кунед.'):
     error.message==='quota'?t('The bounded resource limit was reached.','Достигнут лимит ресурсов.','Ба маҳдудияти захира расидед.'):
     t('Request failed. Refresh the current state.','Запрос не выполнен. Обновите состояние.','Дархост иҷро нашуд. Ҳолати ҷориро навсозӣ кунед.');
@@ -146,8 +147,8 @@ function client(){
   $('audit').replaceChildren();if(manage){$('audit').append(el('h2',t('Access and review history','История доступа и рецензирования','Таърихи дастрасӣ ва баррасӣ')));
    for(const event of audit)$('audit').append(el('p','#'+event.sequence+' · '+event.action+' · '+event.actor+' · '+event.at));}
  }
- async function detail(c){
-  const result=await call({action:'pullDetail',repositoryId:selected,pullId:selectedPull},c);
+ async function detail(c,cursor=null){
+  const result=await call({action:'pullDetail',repositoryId:selected,pullId:selectedPull,cursor},c);
   if(!live(c))return;
   const {repository:repo,pull,comments}=result,section=$('detail'),can=permission=>repo.permissions.includes(permission);
   section.replaceChildren(el('h2','#'+pull.number+' · '+pull.title),el('p',t('Author: ','Автор: ','Муаллиф: ')+pull.authorId),
@@ -182,6 +183,8 @@ function client(){
     return()=>({action:'reviewComment',pullId:pull.pullId,parentId:parent.value||null,body:body.value});
    });
   }
+  if(cursor)section.append(button(t('First comment page','Первая страница комментариев','Саҳифаи якуми шарҳҳо'),ctx=>detail(ctx,null)));
+  if(result.nextCursor)section.append(button(t('Next comment page','Следующая страница комментариев','Саҳифаи навбатии шарҳҳо'),ctx=>detail(ctx,result.nextCursor)));
   for(const comment of comments){
    const item=el('article');item.append(el('h3',comment.authorId),el('p',comment.deleted?t('Comment removed','Комментарий удалён','Шарҳ ҳазф шуд'):comment.body));
    if(comment.parentId)item.append(el('p',t('Reply to ','Ответ на ','Ҷавоб ба ')+comment.parentId));

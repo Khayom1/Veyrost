@@ -20,8 +20,8 @@ const catalog=String.raw`select
  and (select count(*)=5 and bool_and(c.relrowsecurity and c.relforcerowsecurity and c.relowner='studio_git_owner'::regrole
   and c.relname=any(array['repositories','audit','pull_requests','owner_budget','global_budget']))
   from pg_class c where c.relnamespace='studio_git_private'::regnamespace and c.relkind in('r','p'))
- and (select count(*)=5 and bool_and(c.relrowsecurity and c.relforcerowsecurity and c.relowner='studio_git_collab_owner'::regrole
-  and c.relname=any(array['resources','grants','approvals','comments','events']))
+ and (select count(*)=6 and bool_and(c.relrowsecurity and c.relforcerowsecurity and c.relowner='studio_git_collab_owner'::regrole
+  and c.relname=any(array['resources','grants','approvals','comments','events','budget']))
   from pg_class c where c.relnamespace='studio_git_collab_private'::regnamespace and c.relkind in('r','p'))
  and (select count(*)=6 and bool_and(c.relrowsecurity and c.relforcerowsecurity and c.relowner='studio_collab_owner'::regrole)
   from pg_class c where c.relnamespace='studio_collab_private'::regnamespace and c.relkind in('r','p'))
@@ -33,7 +33,7 @@ const catalog=String.raw`select
    or has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
    or ((c.relnamespace<>'studio_git_private'::regnamespace or c.relname in ('owner_budget','global_budget')) and
     (has_table_privilege(current_user,c.oid,'SELECT') or has_any_column_privilege(current_user,c.oid,'SELECT')))))
- and (select count(*)=5 and bool_and(polroles=array['studio_git_collab_owner'::regrole::oid] and polcmd='*' and polpermissive
+ and (select count(*)=6 and bool_and(polroles=array['studio_git_collab_owner'::regrole::oid] and polcmd='*' and polpermissive
   and pg_get_expr(polqual,polrelid)='true' and pg_get_expr(polwithcheck,polrelid)='true')
   from pg_policy where polrelid in(select oid from pg_class where relnamespace='studio_git_collab_private'::regnamespace))
  and (select count(*)=6 and bool_and(polroles=array['studio_collab_owner'::regrole::oid] and polcmd='*' and polpermissive
@@ -82,10 +82,29 @@ function snapshot(row,bytes){
 // This is a separate adapter. The Account actor is never changed to the
 // physical repository custodian; old personal stores are denied shared rows.
 export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
- if(typeof pool?.connect!=='function'||typeof verifyLiveSession!=='function')throw Error('Private native collaboration database required');
+ const poolBounded=()=>Number.isSafeInteger(pool?.options?.max)&&pool.options.max>=1&&pool.options.max<=2
+  &&Number.isSafeInteger(pool.options.connectionTimeoutMillis)&&pool.options.connectionTimeoutMillis>=1&&pool.options.connectionTimeoutMillis<=5000
+  &&Number.isSafeInteger(pool.options.query_timeout)&&pool.options.query_timeout>=1&&pool.options.query_timeout<=6500;
+ if(typeof pool?.connect!=='function'||typeof verifyLiveSession!=='function'||!poolBounded())throw Error('Bounded private native collaboration pool required');
  async function tx(session,operation,stillAllowed=()=>true){
-  const identity=nativeGitIdentity(session);if(!identity||stillAllowed()!==true)throw denied();
-  const c=await pool.connect();let committed=false;
+  const identity=nativeGitIdentity(session);if(!identity||stillAllowed()!==true||!poolBounded())throw denied();
+  const c=await pool.connect();let committed=false,released=false;
+  const deadline=performance.now()+8000,verified=[];
+  const check=async subject=>{
+   const remaining=Math.min(3500,Math.floor(deadline-performance.now()));
+   if(remaining<1||!nativeGitIdentity(subject)||stillAllowed()!==true)throw denied();
+   let timer;
+   try{
+    const accepted=await Promise.race([
+     Promise.resolve().then(()=>verifyLiveSession(c,subject)),
+     new Promise((_,reject)=>{timer=setTimeout(()=>{
+      released=true;try{c.release(true)}catch{};reject(denied());
+     },remaining)})
+    ]);
+    if(accepted!==true||!nativeGitIdentity(subject)||stillAllowed()!==true)throw denied();
+    verified.push(subject);
+   }finally{clearTimeout(timer)}
+  };
   try{
    requirePostgresTls(c);await c.query('begin');await c.query('set local role studio_git_runtime');
    await c.query("set local statement_timeout='5s'");await c.query("set local lock_timeout='2s'");await c.query("set local idle_in_transaction_session_timeout='10s'");
@@ -94,15 +113,16 @@ export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
     set_config('studio_git.session_id',$2,true),set_config('studio_collab.subject_id',$1,true),
     set_config('studio_collab.session_id',$2,true),set_config('studio_collab.expires_at',$3,true),set_config('studio_collab.mfa_at',$4,true)`,
     [identity.ownerId,identity.sessionId,String(identity.expiresAt),String(identity.mfaAt)]);
-   if(await verifyLiveSession(c,identity)!==true||!nativeGitIdentity(identity)||stillAllowed()!==true)throw denied();
-   const output=await operation(c,identity);
-   if(await verifyLiveSession(c,identity)!==true||!nativeGitIdentity(identity)||stillAllowed()!==true)throw denied();
+   await check(identity);
+   const output=await operation(c,identity,check);
+   await check(identity);
+   if(verified.some(subject=>!nativeGitIdentity(subject)))throw denied();
    await c.query('commit');committed=true;return output;
   }catch(error){
-   try{await c.query('rollback')}catch{}
+   if(!released)try{await c.query('rollback')}catch{}
    if(error instanceof GitStoreError)throw error;
    throw new GitStoreError(errors[error?.code]||'UNAVAILABLE');
-  }finally{c.release(committed?undefined:true)}
+  }finally{if(!released)c.release(committed?undefined:true)}
  }
  async function read(c,id,bytes=true){
   if(!gitUuid(id))throw denied();
@@ -114,7 +134,7 @@ export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
   if(!out||typeof out!=='object'||JSON.stringify(out).length>524288)throw new GitStoreError('INTEGRITY');
   return out;
  }
- async function proveReviewers(c,actor,proofs){
+ async function proveReviewers(c,actor,proofs,check){
   if(!Array.isArray(proofs)||proofs.length>8)throw new GitStoreError('INTEGRITY');
   try{
    for(const reviewer of proofs){
@@ -122,9 +142,10 @@ export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
     // Only the Account verifier's binding is switched to the actual persisted
     // reviewer. SQL authorization GUCs remain the current merger throughout.
     await c.query("select set_config('studio_repo.owner_id',$1,true)",[reviewer.ownerId]);
-    if(await verifyLiveSession(c,reviewer)!==true||!nativeGitIdentity(reviewer))throw denied();
+    await check(reviewer);
    }
-  }finally{await c.query("select set_config('studio_repo.owner_id',$1,true)",[actor.ownerId])}
+  }catch(error){try{await c.query("select set_config('studio_repo.owner_id',$1,true)",[actor.ownerId])}catch{};throw error;}
+  await c.query("select set_config('studio_repo.owner_id',$1,true)",[actor.ownerId]);
  }
  return Object.freeze({
   async list(session,query=''){
@@ -153,9 +174,9 @@ export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
   async listPulls(session,id){
    return tx(session,async c=>({repository:await read(c,id,false),...await cmd(c,'pulls',{repositoryId:id})}));
   },
-  async getPull(session,id,pullId){
-   if(!gitUuid(pullId))throw denied();
-   return tx(session,async c=>({repository:await read(c,id),...await cmd(c,'pull',{repositoryId:id,pullId})}));
+  async getPull(session,id,pullId,cursor=null){
+   if(!gitUuid(pullId)||(cursor!==null&&!gitUuid(cursor)))throw denied();
+   return tx(session,async c=>({repository:await read(c,id),...await cmd(c,'pull',{repositoryId:id,pullId,cursor})}));
   },
   async openPull(session,id,expected,ref,title,stillAllowed,authority='private'){
    if(!gitUuid(id)||!revision(expected)||!gitBranch(ref)||ref==='refs/heads/main'||!label(title,120))throw new GitStoreError('INVALID_ARGUMENTS');
@@ -175,10 +196,10 @@ export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
   },
   async mergePull(session,id,pullId,expected,sourceOid,targetOid,value,stillAllowed){
    if(!gitUuid(id)||!gitUuid(pullId)||!revision(expected)||!oid(sourceOid)||!oid(targetOid))throw denied();inspectGitBundle(value.bundle,value.refs);
-   return tx(session,async(c,actor)=>{
+   return tx(session,async(c,actor,check)=>{
     const out=(await c.query('select studio_git_collab_private.write_bundle($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10) as result',
      [id,expected,value.authority??'private','refs/heads/main',targetOid,value.refs['refs/heads/main'],value.bundle,JSON.stringify(value.refs),pullId,sourceOid])).rows[0].result;
-    await proveReviewers(c,actor,out.proofs);
+    await proveReviewers(c,actor,out.proofs,check);
     return {revision:out.revision,mergedOid:out.mergedOid};
    },stillAllowed);
   },

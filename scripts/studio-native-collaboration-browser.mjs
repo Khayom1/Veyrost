@@ -51,10 +51,21 @@ export async function nativeCollaborationBrowserAcceptance({app,store,users,acti
   await refresh(c);await c.getByRole('button',{name:'#2 · Browser acceptance review · open',exact:true}).click();await settle(c);
   const add=c.getByRole('group',{name:'Add review comment',exact:true}),body='<img src=x onerror=window.nativeCollabXss=1> Browser discussion';
   await add.getByLabel('Comment',{exact:true}).fill(body);await add.getByRole('button',{name:'Add review comment',exact:true}).click();await settle(c);
-  await c.getByText(body,{exact:true}).waitFor();
+  await c.locator('#detail').getByRole('article').getByText(body,{exact:true}).waitFor();
   assert.equal(await c.locator('img').count(),0);assert.equal(await c.evaluate(()=>window.nativeCollabXss),undefined);
   assert.equal((await store.getPull(users.b,id,pull.pullId)).comments[0].body,body);
-  await c.getByRole('button',{name:'Resolve conversation',exact:true}).click();await settle(c);
+  const rootComment=(await store.getPull(users.c,id,pull.pullId)).comments[0].id;
+  for(let n=0;n<17;n++)assert.equal((await api(c,{action:'reviewComment',repositoryId:id,pullId:pull.pullId,parentId:rootComment,body:'First thread reply '+n})).status,200);
+  const secondRoot=await api(c,{action:'reviewComment',repositoryId:id,pullId:pull.pullId,parentId:null,body:'Second browser conversation'});
+  assert.equal(secondRoot.status,200);
+  for(let n=0;n<17;n++)assert.equal((await api(c,{action:'reviewComment',repositoryId:id,pullId:pull.pullId,parentId:secondRoot.value.commentId,body:'Second thread reply '+n})).status,200);
+  await refresh(c);
+  await c.getByRole('button',{name:'Next comment page',exact:true}).click();await settle(c);
+  assert.equal(await c.locator('#detail > article').count(),4);
+  await c.getByRole('button',{name:'First comment page',exact:true}).click();await settle(c);
+  assert.equal(await c.locator('#detail > article').count(),32);
+  await c.locator('#detail > article').filter({hasText:body}).getByRole('button',{name:'Resolve conversation',exact:true}).click();await settle(c);
+  await c.locator('#detail > article').filter({hasText:'Second browser conversation'}).getByRole('button',{name:'Resolve conversation',exact:true}).click();await settle(c);
   await c.getByRole('button',{name:'Compare exact commits',exact:true}).click();await settle(c);
   await c.getByRole('button',{name:'Approve compared commits',exact:true}).click();await settle(c);
   assert.equal((await store.getPull(users.b,id,pull.pullId)).pull.status,'approved');
@@ -84,6 +95,11 @@ export async function nativeCollaborationBrowserAcceptance({app,store,users,acti
   assert.equal((await store.get(users.b,id)).revision,before.revision);
   active.delete(users.b.sessionId);
   assert.equal((await api(b,{action:'accessView',repositoryId:id})).status,401);active.add(users.b.sessionId);
+  const timeoutStarted=new Promise(resolve=>{markDelayed=resolve});
+  delayed=new Promise(resolve=>{releaseDelay=resolve});delayNext=true;
+  await c.getByRole('button',{name:'Refresh',exact:true}).click();await timeoutStarted;
+  await c.getByText('The request timed out. Refresh to verify its outcome.',{exact:true}).waitFor({timeout:25000});
+  await settle(c);releaseDelay();
   assert.equal(external,0);
   console.log('PASS Chromium → actual API/PostgreSQL: independent review/merge, assignments, stored XSS-safe conversations, revocation, three identities, TG/RU/EN, mobile and page restoration');
  }finally{releaseDelay?.();for(const context of contexts)await context.close();await browser?.close();await rm(scratch,{recursive:true,force:true});}

@@ -14,16 +14,16 @@ const shapes={
 };
 const fail=code=>{throw new GitStoreError(code)};
 export async function nativeGitReviewAction({store,session,data,stillAllowed}){
- const keys=shapes[data?.action];
+ const keys=data?.action==='pullDetail'&&Object.hasOwn(data,'cursor')?[...shapes.pullDetail,'cursor']:shapes[data?.action];
  if(!keys||!data||Array.isArray(data)||Object.keys(data).length!==keys.length||
   !keys.every(key=>Object.hasOwn(data,key))||!gitUuid(data.repositoryId)||
-  (keys.includes('pullId')&&!gitUuid(data.pullId)))fail('INVALID_ARGUMENTS');
+  (keys.includes('pullId')&&!gitUuid(data.pullId))||(keys.includes('cursor')&&data.cursor!==null&&!gitUuid(data.cursor)))fail('INVALID_ARGUMENTS');
  const {repositoryId:id,pullId}=data;
  if(stillAllowed()!==true)fail('ACCESS_DENIED');
  if(data.action==='pulls')return store.listPulls(session,id);
  if(data.action==='pullDetail'){
-  const {repository,pull,comments=[]}=await store.getPull(session,id,pullId);
-  const {bundle,digest,...view}=repository;return {repository:view,pull,comments};
+  const {repository,pull,comments=[],nextCursor=null}=await store.getPull(session,id,pullId,data.cursor??null);
+  const {bundle,digest,...view}=repository;return {repository:view,pull,comments,nextCursor};
  }
  if(data.action==='pullClose')return store.closePull(session,id,pullId,stillAllowed);
  if(data.action==='pullOpen'){
