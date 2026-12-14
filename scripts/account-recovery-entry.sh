@@ -22,6 +22,7 @@ stage=toolchain
 bash /opt/veyrost/scripts/account-postgres-recovery.sh --check-clients 17 >/dev/null
 [[ $(age --version) == v1.4.0 ]]
 stage=cluster
+start_cluster(){
 initdb -D /work/data -U supabase_admin --auth-local=trust --auth-host=reject --no-locale -E UTF8 >/dev/null
 cat >> /work/data/postgresql.conf <<'CONF'
 listen_addresses = ''
@@ -45,9 +46,11 @@ autovacuum = off
 log_statement = 'none'
 log_min_error_statement = panic
 CONF
+pg_ctl -D /work/data -l /work/postgres.log -o "-k $PGHOST -p $PGPORT" -w start >/dev/null
+}
 cleanup(){ pg_ctl -D /work/data -m immediate stop >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-pg_ctl -D /work/data -l /work/postgres.log -o "-k $PGHOST -p $PGPORT" -w start >/dev/null
+start_cluster
 sql(){ psql -XqAtw -v ON_ERROR_STOP=1 "$@"; }
 stage=extensions
 [[ $(sql -c "SELECT count(*)=5 FROM pg_available_extension_versions WHERE (name,version) IN
@@ -85,7 +88,15 @@ if [[ $1 == --fixture ]]; then
  pin=$(sha256sum < /work/recipient)
  PGDATABASE=fixture_source BACKUP_RECIPIENT_SHA256="${pin%% *}" \
    bash /opt/veyrost/scripts/account-postgres-recovery.sh backup "$archive" /work/recipient >/dev/null
- # Role inventory is cluster-global; roles already exist for this fixture.
+ # Recreate the target cluster so the real role generator is exercised, with
+ # no source roles, memberships or database objects surviving by coincidence.
+ stage=synthetic-clean-cluster
+ cleanup
+ rm -rf -- /work/data
+ start_cluster
+ createdb account_restore_fixture
+ python3 /opt/veyrost/scripts/account-recovery-metadata.py validate "$metadata"
+ python3 /opt/veyrost/scripts/account-recovery-metadata.py roles "$metadata" | sql >/dev/null
 else
  stage=metadata
  python3 /opt/veyrost/scripts/account-recovery-metadata.py validate "$metadata"
