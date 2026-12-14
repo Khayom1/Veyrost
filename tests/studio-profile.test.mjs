@@ -19,6 +19,7 @@ test('profile API rejects identity injection, mutable username, reserved names a
   {action:'get',subjectId:randomUUID()},null,[],{}
  ])assert.equal(validProfileAction(value),false);
  assert.equal(validProfileAction({action:'publish',revision:1,confirmation:'PUBLISH abc'}),true);
+ assert.equal(validProfileAction({action:'publish',revision:1,confirmation:'PUBLISH '+'x'.repeat(32)}),true);
  assert.equal(validProfileAction({action:'withdraw',revision:257}),true);
 });
 test('anonymous commands and result shape cannot carry Account or draft metadata',()=>{

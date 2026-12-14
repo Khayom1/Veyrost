@@ -130,7 +130,7 @@ begin
     update studio_profile_private.profiles set display_name=studio_profile_private.text_arg(p,'displayName',1,80),
      biography=studio_profile_private.text_arg(p,'biography',0,512,true),revision=revision+1 where subject_id=who returning * into r;
    elsif act='publish' then
-    if studio_profile_private.text_arg(p,'confirmation',10,39)<>('PUBLISH '||r.username)
+    if studio_profile_private.text_arg(p,'confirmation',11,40)<>('PUBLISH '||r.username)
     then raise exception 'Confirmation required' using errcode='22023'; end if;
     update studio_profile_private.profiles set published=true,public_name=display_name,public_biography=biography,
      revision=revision+1 where subject_id=who returning * into r;

@@ -44,19 +44,28 @@ export async function profileBrowserAcceptance({pool,verify,users,active}){
    assert.equal(response.headers()['content-security-policy'].includes('unsafe-inline'),false);
    await idle(page);
   }
-  const [a,b,c,anon]=pages;
+  const [a,b,c,anon]=pages,maximumUsername='maximum-'+'x'.repeat(24);assert.equal(maximumUsername.length,32);
   assert.match(await a.locator('#content').textContent(),/@developer-one/);
   assert.match(await b.locator('#content').textContent(),/@developer-two/);
   const create=c.getByRole('group',{name:'Create private profile',exact:true});
-  await create.getByLabel(/Permanent username/).fill('developer-three');
+  await create.getByLabel(/Permanent username/).fill(maximumUsername);
   await create.getByLabel('Display name',{exact:true}).fill('Third developer');
   await create.getByLabel('Biography',{exact:true}).fill('Private third profile');
   await create.getByRole('button',{name:'Create private profile',exact:true}).click();await idle(c);
-  assert.match(await c.locator('#content').textContent(),/@developer-three/);
+  assert.ok((await c.locator('#content').textContent()).includes('@'+maximumUsername));
   assert.match(await anon.locator('#content').textContent(),/No published profiles/);
   const publicFetch=(page,path)=>page.evaluate(async path=>{const r=await fetch(path,{credentials:'omit',cache:'no-store'});return {status:r.status,body:await r.json(),cache:r.headers.get('cache-control')}},path);
   const hidden=await publicFetch(anon,'/api/developers/developer-one'),missing=await publicFetch(anon,'/api/developers/unknown-person');
   assert.deepEqual(hidden,missing);assert.equal(hidden.status,404);assert.match(hidden.cache,/no-store/);
+  const maximumConsent=c.getByRole('group',{name:'Publish saved profile',exact:true});
+  await maximumConsent.getByLabel('Type exactly: PUBLISH '+maximumUsername,{exact:true}).fill('PUBLISH '+maximumUsername);
+  assert.equal(await maximumConsent.locator('input').inputValue(),'PUBLISH '+maximumUsername);
+  await maximumConsent.getByRole('button',{name:'Publish saved profile',exact:true}).click();await idle(c);
+  assert.equal((await publicFetch(anon,'/api/developers/'+maximumUsername)).body.profile.username,maximumUsername);
+  await c.getByRole('button',{name:'Withdraw profile',exact:true}).click();await idle(c);
+  assert.equal((await publicFetch(anon,'/api/developers/'+maximumUsername)).status,404);
+  console.log('PASS maximum 32-character username and exact 40-character typed publication through Chromium and PostgreSQL');
+
 
   const editor=a.getByRole('group',{name:'Edit private draft',exact:true});
   await editor.getByLabel('Display name',{exact:true}).fill('Public <img src=x onerror=window.profileXss=1>');

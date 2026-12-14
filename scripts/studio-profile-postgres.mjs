@@ -124,7 +124,7 @@ try{
  await profileBrowserAcceptance({pool,verify,users,active});
  // Exercise global limits with valid synthetic records, after browser acceptance.
  await edit(a,'save',{displayName:'A',biography:''});await edit(b,'save',{displayName:'B',biography:''});
- await edit(c,'publish',{confirmation:'PUBLISH developer-three'});
+ await edit(c,'publish',{confirmation:'PUBLISH '+(await get(c)).username});
  const burst=user();active.add(burst.sessionId);
  await admin.query('insert into studio_identity_private.subjects(id,issuer) values($1,$2)',[burst.ownerId,issuer]);
  await run(burst,{action:'create',username:'burst-profile',displayName:'Burst fixture',biography:''});
@@ -170,7 +170,7 @@ try{
  await admin.query("insert into studio_profile_private.events(subject_id,revision,action,occurred_at) select $1,n,'save',clock_timestamp()-interval '2 hours' from generate_series($2::int,256) n",[c.ownerId,cProfile.revision+1]);
  await admin.query('update studio_profile_private.profiles set revision=256 where subject_id=$1',[c.ownerId]);
  await assert.rejects(()=>edit(c,'save',{displayName:'Over cap',biography:''}),{code:'CAPACITY'});
- await edit(c,'withdraw');assert.equal((await get(c)).revision,257);assert.deepEqual(await lookup('developer-three'),{profile:null});
+ await edit(c,'withdraw');assert.equal((await get(c)).revision,257);assert.deepEqual(await lookup((await get(c)).username),{profile:null});
  // A global audit cap cannot trap an existing public snapshot online.
  const have=Number((await admin.query('select count(*) n from studio_profile_private.events')).rows[0].n),missing=8192-have;
  assert.ok(missing<bulk.length*200);
