@@ -210,7 +210,7 @@ case "$mode" in
   ;;
  restore)
   stage=isolation
-  check_recovery_target || fail
+  check_recovery_target || { false; }
   for file in "$archive" "$manifest" "$folder/SHA256SUMS"; do
    [[ -f $file && -O $file && ! -L $file ]] || { false; }
   done
