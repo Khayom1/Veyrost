@@ -73,7 +73,7 @@ create trigger protect_receipt before update or delete on studio_inbox_private.f
 -- Organization owners/administrators retain the existing discussion moderation
 -- scope; every other member must still belong to the current private team.
 create function studio_inbox_private.visible_events(scope_id uuid,viewer uuid,viewer_role text)
-returns table(kind text,source_id uuid,position integer,target_id uuid,action text,title text,context text,occurred_at timestamptz)
+returns table(kind text,source_id uuid,event_no integer,target_id uuid,action text,title text,context text,occurred_at timestamptz)
 language sql stable set search_path='' set row_security=on as $$
  select 'discussion'::text,d.id,m.seq,m.id,
   case when m.parent_id is null then 'post' else 'reply' end,d.name,d.name,m.created_at
@@ -156,24 +156,24 @@ begin
    cursor_kind:=p->'cursor'->>'kind';cursor_source:=studio_collab_private.arg_uuid(p->'cursor','sourceId');
    cursor_pos:=(p->'cursor'->>'position')::integer;
   end if;
-  with visible as materialized(select e.*,coalesce(r.position,0)>=e.position as was_read
+  with visible as materialized(select e.*,coalesce(r.position,0)>=e.event_no as was_read
    from studio_inbox_private.visible_events(scope_id,who,actor_role) e
    left join studio_inbox_private.read_state r on r.org_id=scope_id and r.subject_id=who and r.kind=e.kind and r.source_id=e.source_id),
   page as(select v.* from visible v where (filter_kind='all' or v.kind=filter_kind)
    and (not unread_only or not v.was_read)
    and (query_text='' or position(lower(query_text) in lower(v.title))>0 or position(lower(query_text) in lower(v.context))>0)
-   and (cursor_time is null or (v.occurred_at,v.kind,v.source_id,v.position)<(cursor_time,cursor_kind,cursor_source,cursor_pos))
-   order by v.occurred_at desc,v.kind desc,v.source_id desc,v.position desc limit 21)
+   and (cursor_time is null or (v.occurred_at,v.kind,v.source_id,v.event_no)<(cursor_time,cursor_kind,cursor_source,cursor_pos))
+   order by v.occurred_at desc,v.kind desc,v.source_id desc,v.event_no desc limit 21)
   select (select count(*) from visible where not was_read),
-   coalesce((select jsonb_agg(jsonb_build_object('kind',q.kind,'sourceId',q.source_id,'position',q.position,
+   coalesce((select jsonb_agg(jsonb_build_object('kind',q.kind,'sourceId',q.source_id,'position',q.event_no,
     'targetId',q.target_id,'action',q.action,'title',q.title,'context',q.context,
     'at',to_char(q.occurred_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'read',q.was_read)
-    order by q.occurred_at desc,q.kind desc,q.source_id desc,q.position desc)
-    from(select * from page order by occurred_at desc,kind desc,source_id desc,position desc limit 20) q),'[]'::jsonb),
+    order by q.occurred_at desc,q.kind desc,q.source_id desc,q.event_no desc)
+    from(select * from page order by occurred_at desc,kind desc,source_id desc,event_no desc limit 20) q),'[]'::jsonb),
    case when (select count(*) from page)>20 then (select jsonb_build_object(
     'at',to_char(q.occurred_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-    'kind',q.kind,'sourceId',q.source_id,'position',q.position)
-    from page q order by q.occurred_at desc,q.kind desc,q.source_id desc,q.position desc offset 19 limit 1) else null end
+    'kind',q.kind,'sourceId',q.source_id,'position',q.event_no)
+    from page q order by q.occurred_at desc,q.kind desc,q.source_id desc,q.event_no desc offset 19 limit 1) else null end
    into total,data,next_value;
   return jsonb_build_object('subjectId',who,'organizationId',scope_id,'items',data,'unreadCount',total,'nextCursor',next_value);
  end if;
@@ -188,7 +188,7 @@ begin
  then raise exception 'Invalid arguments' using errcode='22023'; end if;
  pos:=(p->>'position')::integer;
  if not exists(select from studio_inbox_private.visible_events(scope_id,who,actor_role) e
-  where e.kind=item_kind and e.source_id=source and e.position=pos)
+  where e.kind=item_kind and e.source_id=source and e.event_no=pos)
  then raise exception 'Access denied' using errcode='42501'; end if;
  perform pg_advisory_xact_lock(87125916,1);
  select * into saved from studio_inbox_private.read_state r
