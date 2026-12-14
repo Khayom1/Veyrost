@@ -1,3 +1,4 @@
+import {nativeGitCollaborationRoute} from './native-git-collaboration-app.mjs';
 import {nativeGitWorkspaceRoute} from './native-git-workspace-app.mjs';
 import {createNativeGitApi} from './native-git-service.mjs';
 
@@ -12,6 +13,7 @@ export function createNativeGitApp(options={}){
   const url=new URL(req.url);
   if(url.origin!=='https://studio.veyrost.com'||url.search)return new Response(null,{status:404,headers});
   if(url.pathname==='/api/native-git')return api(req);
+  const collaboration=nativeGitCollaborationRoute(req,options);if(collaboration)return collaboration;
   const workspace=nativeGitWorkspaceRoute(req);if(workspace)return workspace;
   if(req.method!=='GET'||!['/git-repositories','/native-git.js','/native-git.css'].includes(url.pathname))return new Response(null,{status:404,headers});
   if(url.pathname==='/native-git.js')return new Response('('+nativeGitClient.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
@@ -124,18 +126,19 @@ function nativeGitClient(){
    panel.append(el('h2',repo.name),el('a',t('Browse files and history','Файлы и история','Файлҳо ва таърих'),{href:'/git-workspace#'+repo.repositoryId}),el('p',repo.archived?t('Archived · read only','В архиве · только чтение','Дар бойгонӣ · танҳо хондан'):t('Private · main is protected','Приватный · main защищена','Хусусӣ · main ҳифз шудааст')),
     el('pre','git -c credential.helper= clone '+repo.cloneUrl),
     button(t('Read password · 2 min','Пароль чтения · 2 мин','Рамзи хондан · 2 дақ'),issue('read')));
+   if(repo.authority!==undefined)panel.append(el('a',t('Access, reviewers and conversations','Доступ, рецензенты и обсуждения','Дастрасӣ, баррасон ва муҳокимаҳо'),{href:'/git-collaboration#'+repo.repositoryId}));
    const label=el('label',t('Push branch: ','Ветка для push: ','Шоха барои push: '));label.append(branch);
    const pullArea=el('div',''),exportArea=el('div','');
    async function loadPulls(){
     const start=epoch,{repository,pulls}=await call({action:'pulls',repositoryId:repo.repositoryId});
     if(start!==epoch||!visible)return;
     clearTokens();pullArea.replaceChildren(el('h3',t('Pull requests','Запросы на слияние','Дархостҳои муттаҳидсозӣ')),
-     el('p',t('Review your changes before merging to main. Owner approval lasts up to five minutes while this session and its recent MFA remain valid; moving either branch requires a new review.',
+     el('p',repository.shared?t('Independent assigned reviewers approve the exact revision. New commits or permission changes invalidate approvals. Live reviewer sessions are rechecked during merge.','Независимые назначенные рецензенты одобряют точную ревизию. Коммиты и изменения доступа сбрасывают одобрение. При слиянии сессии проверяются повторно.','Баррасони мустақил нусхаи дақиқро тасдиқ мекунанд. Commit ё тағйири дастрасӣ тасдиқҳоро бекор мекунад. Ҳангоми merge сессияҳо аз нав санҷида мешаванд.'):t('Review your changes before merging to main. Owner approval lasts up to five minutes while this session and its recent MFA remain valid; moving either branch requires a new review.',
       'Проверьте изменения перед слиянием в main. Одобрение владельца действует до пяти минут, пока действуют сессия и недавнее подтверждение MFA; изменение любой ветки требует нового запроса.',
       'Пеш аз муттаҳидсозӣ ба main тағйиротро баррасӣ кунед. Тасдиқи соҳиб то панҷ дақиқа, дар ҳудуди муҳлати сессия ва MFA, эътибор дорад; тағйири ҳар шоха баррасии навро талаб мекунад.')));
     const source=el('select','',{ariaLabel:t('Source branch','Исходная ветка','Шохаи манбаъ')}),title=el('input','',{maxLength:120,autocomplete:'off',ariaLabel:t('Pull request title','Название запроса','Унвони дархост')});
     for(const ref of Object.keys(repository.refs).filter(ref=>ref!=='refs/heads/main'))source.append(el('option',ref.slice(11),{value:ref}));
-    if(source.options.length&&!repository.archived){
+    if(source.options.length&&!repository.archived&&(!repository.permissions||repository.permissions.includes('write'))){
      const create=el('fieldset',''),sourceLabel=el('label',t('Source branch','Исходная ветка','Шохаи манбаъ')),titleLabel=el('label',t('Title','Название','Унвон'));
      sourceLabel.append(source);titleLabel.append(title);
      create.append(el('legend',t('New pull request','Новый запрос','Дархости нав')),sourceLabel,titleLabel,
@@ -156,22 +159,22 @@ function nativeGitClient(){
        if(start!==epoch||!visible)return;
        comparison.replaceChildren(el('p',t('Commits: ','Коммитов: ','Commit-ҳо: ')+result.comparison.commits),
         el('pre',result.comparison.diff||t('No file changes; commit history differs.','Файлы не изменены; отличается история.','Файлҳо яксонанд; таърих фарқ мекунад.'),{tabIndex:0}));
-       if(!repository.archived)comparison.append(button(t('Approve these changes','Одобрить эти изменения','Тасдиқи ин тағйирот'),async()=>{
+       if(!repository.archived&&pull.canApprove!==false)comparison.append(button(t('Approve these changes','Одобрить эти изменения','Тасдиқи ин тағйирот'),async()=>{
          await call({action:'pullApprove',repositoryId:repo.repositoryId,pullId:pull.pullId,sourceOid:result.comparison.sourceOid,targetOid:result.comparison.targetOid});await loadPulls();
         }));
       }));
-      if(pull.status==='approved'&&!repository.archived)item.append(button(t('Merge approved changes','Объединить одобренные изменения','Муттаҳидсозии тағйироти тасдиқшуда'),async()=>{
+      if(pull.status==='approved'&&!repository.archived&&pull.canMerge!==false)item.append(button(t('Merge approved changes','Объединить одобренные изменения','Муттаҳидсозии тағйироти тасдиқшуда'),async()=>{
        await call({action:'pullMerge',repositoryId:repo.repositoryId,pullId:pull.pullId,revision:repository.revision,sourceOid:pull.sourceOid,targetOid:pull.targetOid});await load();
       }));
      }
-     if(pending&&!repository.archived)item.append(button(t('Close pull request','Закрыть запрос','Бастани дархост'),async()=>{
+     if(pending&&!repository.archived&&pull.canClose!==false)item.append(button(t('Close pull request','Закрыть запрос','Бастани дархост'),async()=>{
       await call({action:'pullClose',repositoryId:repo.repositoryId,pullId:pull.pullId});await loadPulls();
      }));
      if(pull.mergedOid)item.append(el('pre',pull.mergedOid,{tabIndex:0}));
      item.append(comparison);pullArea.append(item);
     }
    }
-   if(!repo.archived)panel.append(label,button(t('Single push password · 2 min','Пароль для одного push · 2 мин','Рамз барои як push · 2 дақ'),issue('write')));
+   if(!repo.archived&&(!repo.permissions||repo.permissions.includes('write')))panel.append(label,button(t('Single push password · 2 min','Пароль для одного push · 2 мин','Рамз барои як push · 2 дақ'),issue('write')));
    panel.append(button(t('Revoke all Git passwords','Отозвать все пароли Git','Бозхондани ҳамаи рамзҳои Git'),async()=>{
      await call({action:'revoke',repositoryId:repo.repositoryId});clearTokens();
     }),tokenArea,el('pre',Object.entries(repo.refs).map(([name,oid])=>name+' '+oid).join('\n'),{tabIndex:0}),
@@ -189,7 +192,7 @@ function nativeGitClient(){
     'Бойгонӣ таърихи Git-ро барои хондан нигоҳ медорад, сабтро манъ мекунад ва тасдиқи соҳиб ва рамзҳои Git-ро бекор мекунад. Баъди баровардан аз бойгонӣ тасдиқ ва рамзҳои нав лозиманд.')),
     button(repo.archived?t('Unarchive repository','Восстановить из архива','Баровардан аз бойгонӣ'):t('Archive repository','Архивировать репозиторий','Ба бойгонӣ гузоштан'),async()=>{
      await call({action:repo.archived?'repositoryUnarchive':'repositoryArchive',repositoryId:repo.repositoryId,revision:repo.revision});await load();
-    }));panel.append(settings);
+    }));if(!repo.permissions||repo.permissions.includes('manage'))panel.append(settings);
    $('repositories').append(panel);
   }
  }

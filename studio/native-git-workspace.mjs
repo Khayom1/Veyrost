@@ -1,3 +1,4 @@
+import {nativeRepositoryAuthority} from './native-git-collaboration.mjs';
 import {createHash} from 'node:crypto';
 import {GitStoreError,nativeGitIdentity} from './native-git-store.mjs';
 import {validateGitWorkspaceRead} from './native-git-workspace-policy.mjs';
@@ -18,7 +19,7 @@ export async function nativeGitWorkspaceAction({store,session,data,stillAllowed}
  if(!allowed())fail('ACCESS_DENIED');
  const latest=await store.get(session,data.repositoryId);
  if(latest.repositoryId!==data.repositoryId||!allowed())fail('ACCESS_DENIED');
- if(latest.revision!==snapshot.revision||latest.digest!==snapshot.digest||
+ if(latest.revision!==snapshot.revision||!nativeRepositoryAuthority(snapshot,latest)||latest.digest!==snapshot.digest||
   latest.refs[data.ref]!==snapshot.refs[data.ref])fail('CONFLICT');
  if(data.operation!=='raw')return {revision:snapshot.revision,ref:data.ref,oid:data.oid,...result};
  const bytes=result.bytes,digest=createHash('sha256').update(bytes).digest('hex');
