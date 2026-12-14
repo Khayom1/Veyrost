@@ -1,6 +1,29 @@
 # VEYROST open-PR reconciliation — 14 December 2026
 
-Baseline main: `0462376e4175be04044a2b43652cc98b18a8d1ea`. Live inventory contained 83 open PRs. This review excludes the four session branches #196–199 and covers all 79 preceding open PRs.
+## Advanced cycle reconciliation
+
+The advanced product cycle started from merged PR193–205 at
+`35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3`. New source work was split
+by independent ownership and integrated normally after exact-head CI and
+separate source review. The current checkpoints are in
+[company status](../PROJECT-STATUS.md) and the
+[engineering evidence record](ADVANCED-ENGINEERING-20261214.md).
+
+| Candidate | Current disposition | Reason |
+| --- | --- | --- |
+| PR206,207,208,210,211,212,213,215,216,217,218,219,220,221,222,223 | Advanced source increments, each with its own reviewed and tested checkpoint | Organizations, shared authorization/projects/discussions, profiles, Account intake, canonical editor/public/import, private inbox and combined acceptance. See the current evidence record; no old branch-wide merge was used. |
+| PR209 | Useful dated-document clarification selectively incorporated into this current documentation update; predecessor superseded, not merged wholesale | Preserve the mandatory read-current-status-first rule in AGENTS.md and all security/recovery/release gates. Its old status and capability snapshots predate this cycle and are not replayed. Historical hosting/acceptance records now identify their dates and refer to current source evidence. |
+| PR214 | Separate AI-infrastructure Draft, left unmerged and unmodified | Its twelve AI bridge/provider files were identified as a separate active change. The author did not request production/merge. It has not passed this cycle's independent source/release review; its providers are not reported as activated or free verified inference. |
+| The 79 predecessor PRs below | Historical dispositions retained against their recorded baseline | This cycle did not assert that every old semantic diff is redundant. No bulk closure, blind merge, force push or reopening of paused order intake. |
+
+The documentation update does not authorize production, provider activation,
+legal policy approval or spending. Its exact final head must pass its own
+applicable checks before merge. Closing a superseded documentation predecessor
+does not delete its branch or historical evidence.
+
+## Earlier recorded comparison
+
+Recorded baseline main: `0462376e4175be04044a2b43652cc98b18a8d1ea`. That earlier inventory contained 83 open PRs and excluded its four session branches #196–199, covering 79 preceding PRs. These counts describe that dated snapshot, not a continuously current open-PR total.
 
 Method: read live GitHub metadata; compare each PR merge-base changed path with main by exact Git blob and mode; inspect selected current/old security and corporate source. Exact path equality is evidence of source incorporation, not current production deployment. Partial differences are not automatically classified as obsolete. No old PR was merged, closed, force-pushed or deployed.
 

@@ -1,10 +1,10 @@
 # VEYROST Studio capabilities — 14 December 2026
 
-This document maps the complete Studio scope requested in phase G to actual
-source, persistence, authorization, interfaces and regression evidence. It is a
+This document maps the advanced Studio product scope to actual source,
+persistence, authorization, interfaces and regression evidence. It is a
 source inventory, not a production release attestation or a claim of GitHub
-parity. No provider mutation or repeated test execution was performed to write
-this inventory.
+parity. Its updated rows include the reviewed advanced-engineering increments and
+their actual isolated PostgreSQL, Git and browser evidence.
 
 ## Evidence and status definitions
 
@@ -15,20 +15,21 @@ this inventory.
 | **Missing** | The required connected backend, authorization, persistence and interface were not found. A card, schema primitive, proposal or similarly named local feature does not establish completion. |
 | **Live** | A behavior actually verified against the deployed service/provider. Source, a passing fixture and a deployed database schema alone are insufficient. |
 
-The reviewed source checkpoints relevant to this inventory are:
+The advanced cycle began from main `35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3`
+after PR193–205. [PROJECT-STATUS.md](../PROJECT-STATUS.md) records each new
+merged checkpoint, reviewed head, actual workflow and current production
+boundary. [The engineering evidence record](ADVANCED-ENGINEERING-20261214.md)
+contains the complete changed-path inventory and exact-head check accounting.
 
-| Scope | Reviewed local source | Remote candidate reference |
-| --- | --- | --- |
-| Canonical Git owner review, atomic protected-main merge and mobile title containment | `cc0104e5ec15ce72359472e0d63eeb331b5ecb4d` | [PR #198](https://github.com/Khayom1/Veyrost/pull/198) |
-| Canonical repository rename, search and reversible archive | `2b43073fd8b5b12d921aa6e21d35bd935d529414` | [PR #201](https://github.com/Khayom1/Veyrost/pull/201), head `22e4581eb40d108deffd4839260e69b0b932b5bc` |
-| Canonical offline Git bundle export | `1b210892e3439fa1b55b0bc15084807eedf1833d` | [PR #202](https://github.com/Khayom1/Veyrost/pull/202), head `6f0727a3b5f2adf81e7ee405f61d19f93a32abf8` |
-
-These commit IDs identify reviewed source scope, not deployed versions. The
-remote PR commits also include their integration bases. Consult
-[PROJECT-STATUS.md](../PROJECT-STATUS.md) and the exact remote-head checks for
-merge and release state. Historical statements in older acceptance documents,
-including statements that native push is unavailable, must not override the
-newer implementation and its verified boundaries.
+Earlier owner-review, rename/archive and original bundle-export work in
+[PR198](https://github.com/Khayom1/Veyrost/pull/198),
+[PR201](https://github.com/Khayom1/Veyrost/pull/201) and
+[PR202](https://github.com/Khayom1/Veyrost/pull/202) is retained. It was
+extended with independently authorized collaboration, a private canonical
+working copy, consented public snapshots and private original-bundle import.
+These are source and isolated acceptance milestones, not deployed versions.
+Older acceptance documents saying native push or collaboration is unavailable
+must not override the newer implementation and its actual limits.
 
 ### Live evidence boundary
 
@@ -37,6 +38,14 @@ Read-only Neon metadata inspected during this session showed PostgreSQL 17.12,
 remained NOLOGIN. The canonical native Git schema was not installed in that
 observation. This is database metadata evidence, not proof of an operating
 authenticated Studio backend. Recheck it before a production action.
+
+The combined [PR222 acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49246857391)
+on reviewed head `04baa550b5a7d1b28a7a380f9a04fb47f751d426` applied all optional
+migrations together:58 FORCE RLS tables across 12 schemas. It ran the actual
+backend, PostgreSQL 17/TLS, private and anonymous Git clients and Chromium,
+including local-file import, editor commits, cross-module revocation and
+retained-data shutdown. This isolated 58-table fixture is deliberately
+distinguished from the live 16-table Neon observation.
 
 This inventory establishes no new live completion for canonical Git, Studio
 Pages, Marketplace, MCP or external customer integrations. No production
@@ -51,12 +60,12 @@ evidence that the private backend candidates are active.
 | --- | --- | --- |
 | **Device snapshots** | IndexedDB repository records and bounded sessionStorage drafts; deliberately local/guest behavior | Functional local editor, snapshot history, branches, proposals, issues and tags. Browser storage is not a shared authenticated repository service or application-encrypted vault. |
 | **Private PostgreSQL snapshots** | `studio_repo_private`, restricted roles, FORCE RLS, verified owner, transactional live-session checks and fresh MFA for mutations | A real private text-snapshot backend and separate repository UI. Commit identifiers are snapshot UUIDs. Git interoperability reconstructs Git commits with synthetic provenance. |
-| **Canonical native Git** | `studio_git_private`, restricted PostgreSQL adapter, live owner/session/recent-MFA checks and actual Git bundles | Original Git object IDs, binary files and merge history. This includes the reviewed owner-review, lifecycle and offline-export increments. Production activation remains gated. |
+| **Canonical native Git** | `studio_git_private`, optional `studio_git_collab_private`, restricted PostgreSQL adapters, actual Account actor, current repository permission/live session/recent MFA, and actual Git bundles | Original Git objects, binary files and merge history. Shared organization/team/individual access and independent review extend the private owner model. Production activation remains gated. |
 
-The rich device IDE is not yet an editor for the canonical native Git namespace.
-Its existing functions cannot be counted as completed canonical Git browser
-workflows. There is no automatic conversion or synchronization among these
-models.
+The rich device IDE and the canonical web workspace/editor are separate interfaces.
+Canonical reads and explicit staged commits operate on actual Git objects;
+a local snapshot feature is not therefore a canonical workflow. There is no automatic conversion or
+synchronization among these models.
 
 Principal source paths:
 
@@ -77,16 +86,16 @@ Principal source paths:
 | Requested capability | Implemented scope and evidence | Missing behavior or dependency |
 | --- | --- | --- |
 | Private repositories; repository creation | **Source + isolated.** PostgreSQL snapshots have create/list/read/commit APIs, a private UI and owner isolation. Canonical Git has private creation/list, initialized protected `main`, PostgreSQL persistence and real Git-client acceptance. | No new production private repository service is established by this inventory. Private host-only Account sessions, backend bindings, recovery and release gates remain necessary. |
-| Public repositories; repository visibility | Owner-private access is enforced by the repository engines. Public GitHub import and public Pages artifacts are separate functions. | **Missing:** Studio public repositories, visibility transitions, public namespace/discovery and the associated access/moderation model. Public import or Pages publication does not change repository visibility. |
+| Public repositories; repository visibility | **Source + isolated:** owner-approved immutable public Git snapshots, developer namespace, public directory/search, README/file/history/branch views, verified downloads and anonymous HTTPS clone/fetch. Explicit full-history consent, recent MFA, bounded literal scanning and current owner authority precede publication. | Public gate defaults off. Publishing copies a pinned bundle; private pushes do not update it. Withdrawal closes future access but cannot recall downloaded copies. It is not arbitrary public visibility on every private object or a moderation operation. |
 | Rename; archive | Snapshot backend has revision-bound rename; local workspace names are editable. Canonical lifecycle has persisted rename and reversible archive/unarchive, UI, SQL guards, approval invalidation and revision audit. See [native-git-lifecycle.sql](../studio/native-git-lifecycle.sql) and [native-git-lifecycle.mjs](../studio/native-git-lifecycle.mjs). | Not every snapshot lifecycle backend action is exposed by its separate UI. Canonical lifecycle still requires its deployment gates. |
-| Search | Local library/name filtering, file-path search and literal project search exist. Snapshot backend has pinned content search. Canonical lifecycle adds owner-scoped normalized literal repository-name search and UI. | No public or organization-wide discovery index. Canonical repository content search/browser search is missing. |
-| Import/export | Local JSON/ZIP/file import/export and complete local snapshot backups exist. Public GitHub files can be imported. Device and PostgreSQL snapshots export Git fast-import. Canonical export returns a revision-pinned original `.bundle`, with browser length/revision/SHA-256 checks and real offline clone acceptance. | No arbitrary canonical repository/bundle import, remote mirror-import service or automatic model conversion. Existing text snapshot exports do not preserve original Git provenance. |
-| README rendering | Local Markdown preview renders a bounded safe subset: headings, paragraphs and fenced code as text. | No full GitHub-flavored README rendering or canonical repository README landing page. |
-| File browsing | Local folder/file tree and raw source viewer exist. Snapshot backend has tree/file-range operations; its UI has file selection and text editing. | Canonical UI exposes refs, review comparisons, credentials and export, not a complete file-tree browser/editor. |
-| File history | Snapshot backend implements owner/repository/commit-bound `file_history`. Device commit reviews expose changed files and selective historical-file recovery. | Dedicated per-file-history UI is not wired across the models. Canonical web file history is missing; ordinary Git clients can inspect preserved history. |
-| Commit history | Device commit history/UI and cloud basic commit lists exist. Cloud backend also has bounded ancestry pagination. Canonical storage preserves and exports real history. | Canonical web log/history navigation is missing. The cloud UI does not expose every advanced history API. |
-| Branch management | Device model supports create/checkout/rename/safe removal/protection and backups. Cloud backend supports create/rename/remove and pinned branch relation; its UI exposes create/select. Canonical branches can be created and fast-forwarded through ordinary push. | Canonical branch rename/delete and complete browser branch management are missing. Cloud backend/UI coverage is uneven. |
-| Repository permissions | **Source + isolated:** owner-only SQL/RLS/session/MFA boundaries and two-user negative acceptance. | **Missing:** collaborator grants, repository role hierarchy, organization ownership and ownership transfer. |
+| Search | Local library/name filtering and literal text search, snapshot pinned content search, canonical permission-scoped repository search and bounded actual Git content search are implemented. | No external search-index service; only currently authorized content is returned. Public discovery has its separate gate. |
+| Import/export | **Source + isolated:** canonical export preserves original revision-pinned bundles. A separately disabled private import validates a complete local SHA-1 version2 bundle, supported main/branch refs, bounded objects/expansion and exact digest; explicit confirmation creates a new personal private repository with original bytes/history/binary/OIDs and an immutable actor-bound retry receipt. Actual PostgreSQL/Git/Chromium covers stale Account switching, duplicate replay, quota races and clone integrity. Device/SQL snapshot formats remain separate. | No arbitrary remote clone/mirror service, incremental/v3 bundle import, tags, silent ref renaming, overwrite or model conversion. Unsupported bundles fail explicitly. Retaining original commit signatures does not verify their trust. |
+| README rendering | Canonical and local Markdown render a bounded safe headings/paragraphs/fenced-code subset as inert text. Canonical README reads are pinned to actual objects. | No full GitHub-flavored Markdown or executable customer HTML. |
+| File browsing | Canonical directory tree, branch selection, text/binary classification, file viewer and verified raw download are implemented in `/git-workspace`, alongside separate local/snapshot interfaces. | Symlinks and gitlinks are not followed. Size, path, revision, reachable OID, digest and live permission limits apply. |
+| File history | Canonical bounded per-file history and commit details operate on original Git commits. Snapshot history remains a separate implementation. | Rename detection and unlimited historical traversal are not claimed. |
+| Commit history | Canonical branch/commit log, details and selected-commit browsing preserve original IDs, parent structure and metadata. | This is bounded browsing, not an external indexed activity graph. |
+| Branch management | Device/snapshot branches remain separate. Canonical push can create/fast-forward supported branches. The canonical browser editor now creates a new unprotected branch from a pinned existing branch/OID, with current permission, ref quota and Git/authority CAS. | Canonical branch rename/delete remain missing. Protected main and configured protected refs cannot be updated through browser editing or direct push. |
+| Repository permissions | Private organization adoption, individual and intersected team grants, owner/admin/maintainer/developer/reviewer/read roles, read/write/review/merge separation and live revocation are implemented and tested. | Organization adoption retains a physical storage custodian without giving that former owner an authorization fallback. No generic ownership export/transfer or permission delegation beyond the implemented commands. |
 | Safe deletion | Device projects and historical versions have explicit deletion controls. Legacy cloud-project deletion uses project identity/revision checks. Canonical archive preserves data and is reversible. | Canonical/new PostgreSQL repository deletion, retention and recovery workflows are missing. Archive is not deletion. Removing a local/cloud working copy does not erase separately exported or historical Git copies. |
 
 Relevant evidence includes
@@ -107,13 +116,13 @@ Relevant evidence includes
 | --- | --- | --- |
 | Clone; fetch; push | **Source + isolated.** Canonical service accepts real smart HTTPS clone/fetch/single-branch push. Real TLS/SCRAM PostgreSQL and Git-client acceptance passed. | No production Git origin/backend is activated by this work. Arbitrary remote import and mirror operations are not implemented. |
 | Original object IDs; binary files; merge commits | Canonical bundles retain original object IDs and commit bytes. Real clone/push/export checks cover binary content, multiple parents and strict `fsck`. | Snapshot fast-import does not establish original Git author/time/signature provenance. Preserving a signature is not independently verifying its trust. |
-| Protected main; branch protection | Canonical direct push to `main` is denied; the owner-review path is required to update it. Device protection can apply to local branches. Snapshot SQL protects `main`. | No configurable canonical branch-rule engine, required CI status checks or organization policy. |
-| Pull requests; comparison; code review | Canonical requests persist exact source/target OID pins and expose bounded complete comparisons and review UI. Device proposals/diffs and cloud owner proposals/comparison APIs also exist. | None of these establishes multi-user review or shared collaboration. |
-| Review approvals | Canonical approval is explicit **owner confirmation**, bound to the same live session, recent MFA and exact OIDs. It lasts up to five minutes and ends earlier on session/MFA expiry. | **Missing:** independent reviewers, multiple required approvals, reviewer assignment and review conversations. |
+| Protected main; branch protection | Main remains protected. The collaborative store supports up to eight exact protected refs and one to three required independent approvals. Direct protected-branch push is denied in both broker and SQL. | No wildcard policy engine, required external CI-status rules or signed-commit policy. |
+| Pull requests; comparison; code review | Actual Account actors collaborate on pinned canonical pull requests. Current permission, current Git/ACL/org revisions, reviewer assignment and bounded full comparisons are checked. Review conversations persist in PostgreSQL. | No GitHub review-provider integration, inline line-anchor system or suggested-change editor. Personal owner-confirmation remains limited to unshared legacy repositories. |
+| Review approvals | Shared requests require independent authorized reviewers; the author cannot self-approve. Required approvals are exact OID/Git/ACL/org/assignment pins with current MFA and stored reviewer-session proof rechecked at merge. New commits or revoked membership invalidate prior authority. | Approval is not an external CI pass. No human GitHub approval is implied by repository source review. |
 | Atomic merge | Canonical fast-forward and clean divergent two-parent merge use SQL locks/CAS. Bundle, refs, quota, revision audit and approval consumption commit together. Concurrent and final-check rollback acceptance passed. Cloud snapshot merge is fast-forward-only; device snapshots support explicit divergent resolution. | Device divergent resolution must not be attributed to the cloud snapshot backend. |
 | Merge conflict handling | Device UI supports explicit source/target/delete/custom choices with bounded suggestions. Cloud backend has read-only three-way/resolution previews. Canonical rejects conflicts without mutation and requires local Git resolution followed by a new review. | No canonical browser conflict editor. Cloud resolution preview does not perform a divergent backend merge. |
 | Tags; releases | Device snapshots have immutable local tags, tagged ZIPs, release manifests and checksum verification. Cloud snapshot backend has tag/release-package actions. | **Canonical Git tags are unsupported.** No public release distribution, release-asset hosting or complete cloud release UI. |
-| Audit trail | Snapshot SQL records revision events. Canonical SQL records accepted Git/metadata revisions, bundle digest and refs; request state is persisted separately. | Not a complete immutable journal of every review, approval, comment and read. No independent-review event service exists. |
+| Audit trail | Canonical revision audit plus bounded ACL, grant, review, conversation and merge events are persisted. Global UTF-8/row budgets and reserved revocation capacity are tested across repositories. | Not a claim that every read is logged, that logs are publicly exposed, or that retained audit fulfills an approved legal retention policy. |
 | Git LFS; SSH | No implementations found. | Protocol, storage and key-management software remains, followed by an approved isolated zero-cost hosting/recovery arrangement before activation. |
 
 The canonical process contract bounds native concurrency, input, pack expansion,
@@ -143,28 +152,35 @@ Review evidence:
 
 | Requested capability | Implemented scope and evidence | Missing behavior |
 | --- | --- | --- |
-| Issues; labels | **Local implementation:** open/closed issues, descriptions, bounded labels, append-only local comments, commit/PR links and search. `nativeIssue*` and `nativeApply` in `ide-worker.mjs` persist this in IndexedDB and validate it in backups. | No cloud/shared issue service or canonical-Git issue integration. Local comments are not shared discussion or chat. |
-| Organizations; teams; members; invitations; role-based permissions; repository collaborators | No connected Studio ownership/membership schema, authorization model, endpoints and matching management UI were found. Provider organization selectors are unrelated. | **Missing source implementation.** These require shared membership, authorization, persistence and interfaces. |
-| Developer profiles | No Studio public developer profile/graph service was found. Account identity is not a public developer profile. | **Missing source implementation.** |
-| Milestones; projects/boards | Local coding project records exist, not shared project-management boards or milestone models. | **Missing shared milestone/board implementation.** |
-| Discussions; notifications; chat | No corresponding Studio backend, persistence and user interface were found. Accessibility status messages and webhook receipts are not a product notification center. | **Missing source implementation**, including delivery, moderation and retention decisions. |
+| Issues; labels | **Source + isolated:** shared PostgreSQL issues, descriptions, labels, priorities, status, assignees, revision-checked comments, search, pagination and activity exist under current organization roles. Three-identity/two-organization PG/browser acceptance passed. Local IndexedDB issues remain separate. | Commit/PR cross-links, mentions and repository-scoped issue authorization are not yet connected to this organization project service. |
+| Organizations; teams; members; invitations; role-based permissions; repository collaborators | **Source + isolated:** unique organization namespaces, settings, role-aware member lifecycle, owner safeguards, teams and identity-bound one-use invitations with expiry/revocation/replay denial; native repository collaboration uses these current memberships. | Invitations do not create an Account identity or prove real email delivery. Last-owner and concurrency guards remain mandatory. No billing or organization SAML administration. |
+| Developer profiles | **Source + isolated:** immutable unique username, private display-name/biography drafts, separate explicit public snapshot, public lookup/search and withdrawal. Three-field anonymous projection excludes Account UUID/email/security/org data. Current public gate defaults off. | No avatar upload, public organization-membership list, repository/activity aggregate or full profile erasure. |
+| Milestones; projects/boards | **Source + isolated:** shared projects, milestones, labels, assignees, four-state issue board, priorities, search and revision conflicts are persisted with current organization roles and an actual UI. | No arbitrary customizable workflow engine or cross-organization project aggregation. |
+| Discussions; notifications; chat | **Source + isolated:** private organization/team channels, persisted messages and one-level replies, CAS edits, moderated tombstones, manual refresh, paging/search, unread state, author hiding and private abuse reports. A private activity inbox combines current authorized discussion/project metadata with per-identity monotonic read watermarks and immutable first receipts. Revoked membership/team access is rechecked before rows, counts and acknowledgement. | Author hiding is a mute. No direct messages, repository-specific discussions, realtime or email/push delivery. Inbox is a manual-refresh feed, not a delivery service or complete per-read audit. Tombstones retain private bodies; retention/erasure remains gated. |
 
-The implemented local issue boundary is covered by
-[studio-native-issue-details.test.mjs](../tests/studio-native-issue-details.test.mjs).
-It must not be presented as multi-user collaboration.
+Current shared implementations and actual acceptance:
+[organizations](STUDIO-COLLABORATION.md),
+[projects](STUDIO-SHARED-PROJECTS.md),
+[discussions](STUDIO-DISCUSSIONS.md),
+[profiles](STUDIO-DEVELOPER-PROFILES.md),
+[private activity inbox](STUDIO-ACTIVITY-INBOX.md),
+[private original-bundle import](STUDIO-NATIVE-GIT-IMPORT.md), and
+[native collaboration](STUDIO-NATIVE-COLLABORATION.md).
+The older [local issue tests](../tests/studio-native-issue-details.test.mjs)
+still describe a separate device model.
 
 ## 4. Studio development tools
 
 | Requested capability | Implemented scope and evidence | Boundary |
 | --- | --- | --- |
-| Code editor; file tree; search and replace | Functional textarea editor with overlay highlighting, folder/file navigation, line navigation, duplicate/rename/remove, current-file/project-wide literal replacement, Undo/Redo and bounded storage. | No semantic language server or hosted IDE runtime. It is not connected to canonical native repositories. |
+| Code editor; file tree; search and replace | Device IDE supports highlighting, navigation, literal replacement and Undo/Redo. The separate canonical workspace browses actual Git; its private browser editor handles small UTF-8 files, creation/rename/removal and binary-preserving rename/removal. | No semantic language server, terminal or unified full IDE. Canonical content search is read-only; project-wide replacement remains in the device model. No silent model conversion. |
 | Syntax highlighting | Bounded token highlighting for JS/TS/JSX, JSON, CSS, HTML, Python, SQL and Markdown; source-preservation, accessibility and IME fallback checks exist. | Heuristic highlighting, not semantic diagnostics or IntelliSense. |
-| Autosave | Guest edits automatically save a bounded session draft to sessionStorage when allowed. Device IndexedDB and cloud saves are explicit. | Not durable cloud autosave. Authenticated private source is not automatically persisted to guest session drafts. |
-| Diff viewer; commit editor; Git workflow | Local snapshot diffs, commit messages, branches, proposals and explicit merge workflows exist. Separate cloud UI edits/commits text snapshots. Canonical UI supports temporary Git credentials, owner review and export. | No unified canonical working-copy editor, staging area or canonical commit composer. |
+| Autosave | **Source + isolated:** canonical editor debounces private PostgreSQL draft autosave with revision CAS, actor ownership, bounded bytes and explicit reload confirmation. A two-tab conflict preserves unsaved text. An editor awaiting a mutation is readonly to prevent lost concurrent input. Guest sessionStorage drafts remain separate. | Drafts are uncommitted, actor-private state; only explicit staged commit changes Git. No private source is placed in guest browser storage. |
+| Diff viewer; commit editor; Git workflow | Canonical whole-file staging, independent staged-subset validation, actual Git diff, commit composer and atomic bundle/ref/draft update are implemented. Original parents/OIDs/modes survive; unstaged blobs do not enter the bundle. Actual Git/PG/Chromium acceptance covers final-proof rollback and concurrent commit. | No partial-hunk staging or browser conflict resolver. New commits use disclosed privacy-safe fixed attribution; the actual actor is retained in private audit. |
 | Markdown preview | Safe local headings/paragraphs/fenced-code subset. HTML preview sanitizes content without executing customer scripts. | No full customer application runtime, terminal, Node/Python execution or debugger. |
 | Error handling | Bounded errors, capacity checks, revision/account guards and stale asynchronous-result rejection exist in the implemented flows. | Not evidence that all future provider/runtime failure modes are handled. |
 | Responsive interface; keyboard accessibility | Keyboard controls, focus handling, responsive layouts and browser/Node tests exist. Canonical mobile title overflow was fixed and verified. | No complete WCAG audit, all-browser/device certification or production-load acceptance. |
-| Tajik; Russian; English | Rich local IDE, snapshot repository UI and canonical lifecycle/review/export controls contain these locales. | Some separate provider interfaces remain predominantly English. Do not claim complete localization of every integration. |
+| Tajik; Russian; English | Shared organizations/projects/discussions/profile/inbox, canonical read/editor/import/review/publication controls and composed navigation provide these locales, with real Chromium checks. Device/snapshot interfaces remain separately localized. | Some provider interfaces remain predominantly English. Do not claim complete localization or all-browser certification. |
 
 Evidence paths:
 [editor history](../tests/studio-editor-history.test.mjs),
@@ -175,7 +191,10 @@ Evidence paths:
 [responsive accessibility](../tests/studio-responsive-accessibility.test.mjs),
 [accessibility CSS](../studio/accessibility-css.mjs),
 [local browser tools](../scripts/studio-local-tools-smoke.mjs), and
-[canonical browser acceptance](../scripts/studio-native-git-browser.mjs).
+[canonical browser acceptance](../scripts/studio-native-git-browser.mjs),
+[canonical editor](STUDIO-CANONICAL-GIT-DRAFTS.md),
+[public snapshots](STUDIO-PUBLIC-GIT-SNAPSHOTS.md), and
+[combined backend acceptance](STUDIO-PRODUCT-BACKEND.md).
 
 The guest-only [worker.mjs](../studio/worker.mjs) and
 [Studio Lab client](../assets/studio-lab.mjs) are a smaller preview surface.
@@ -248,13 +267,19 @@ establish live integrations, user authorization grants or secret management.
 
 ## Remaining dependencies and reporting rules
 
-Missing source work includes shared organizations/memberships, collaborators,
-shared issues, profiles, milestones/boards, discussions, notification/chat
-delivery, canonical browser editing/history/tags, public repository visibility,
-repository deletion/retention, custom-domain workflows and provider dispatch.
-These are further engineering tasks. This session already has code execution,
-Git, PostgreSQL, build and browser-automation tools; the gaps must not be called
-mandatory Codex work merely because they require substantial implementation.
+Remaining source work includes canonical branch rename/deletion, tags/releases,
+browser conflict resolution, repository deletion/retention/recovery,
+issue-to-commit/PR links and mentions, direct messages/repository discussions,
+profile avatars/public activity, native-Git-to-Pages publication,
+custom-domain workflows and complete customer provider dispatch/credential
+lifecycle. Public moderation and full Account processor erasure are not
+established by this inventory. These are further engineering tasks, not a
+claim that an unavailable terminal is their only blocker.
+
+This cycle used hosted GitHub editing and actual GitHub Actions Node,
+PostgreSQL, Git and Chromium execution. No local computer or originating
+Dashboard browser was attached. Source work is not inherently Codex-only;
+private operator access and production release gates are separate.
 
 External gates are separate:
 
@@ -272,6 +297,6 @@ External gates are separate:
   to shared/public features, followed by required owner release approval.
 
 The source has substantial functional local and isolated capabilities. It does
-not establish GitHub parity, full shared collaboration or a production-ready
-unified Studio platform. Report each completed increment within its actual
+not establish GitHub parity, every collaboration feature or an activated
+production Studio platform. Report each completed increment within its actual
 model and tested boundary, and record live activation separately.

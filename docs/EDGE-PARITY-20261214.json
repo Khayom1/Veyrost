@@ -1,0 +1,120 @@
+{
+  "sourceCommit": "93079c130277ad3ee53a646365867f9ce59b9ef7",
+  "deployedReadDate": "2026-12-14",
+  "productionChanged": false,
+  "functions": [
+    {
+      "slug": "veyrost-auth",
+      "version": 4,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "importMap": false,
+      "entrypoint": "source/index.ts",
+      "deployedBundleSha256": "bdcbbde48da243bc97117112d14170b64cb591126db6cc96ee8abd8496a1aecd",
+      "files": [
+        {
+          "path": "supabase/functions/_shared/breached-password.ts",
+          "sourceGitBlob": "7f99ff250dca0579496f1b2fc29db4d00ab3c8b5",
+          "deployedPath": "_shared/breached-password.ts",
+          "deployedPresent": false,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/_shared/browser-origins.ts",
+          "sourceGitBlob": "9cf087166d056ff59761d1523e28b9883f224096",
+          "deployedPath": "_shared/browser-origins.ts",
+          "deployedPresent": false,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/_shared/rate-limit.ts",
+          "sourceGitBlob": "9fa409730b4e05e12c4ad435408c301b37353ce5",
+          "deployedPath": "_shared/rate-limit.ts",
+          "deployedPresent": true,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/_shared/request-body.ts",
+          "sourceGitBlob": "a8359f2ba46c21864c5e3b67d1ed5fc7f32286b4",
+          "deployedPath": "_shared/request-body.ts",
+          "deployedPresent": true,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/veyrost-auth/auth-core.ts",
+          "sourceGitBlob": "95451a7d348d13c684ed031ceb37b541f2b2c85e",
+          "deployedPath": "source/auth-core.ts",
+          "deployedPresent": true,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/veyrost-auth/index.ts",
+          "sourceGitBlob": "f85e33e9737fca474145a59e1c1b9147721df1a5",
+          "deployedPath": "source/index.ts",
+          "deployedPresent": true,
+          "exactContentMatch": true
+        }
+      ],
+      "matched": 1,
+      "total": 6
+    },
+    {
+      "slug": "veyrost-proxy",
+      "version": 4,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "importMap": false,
+      "entrypoint": "source/index.ts",
+      "deployedBundleSha256": "20a72d26000159dffcd45d6e9e766f65737b267e03f377d8eb6e809a98fd2f7f",
+      "files": [
+        {
+          "path": "supabase/functions/_shared/browser-origins.ts",
+          "sourceGitBlob": "9cf087166d056ff59761d1523e28b9883f224096",
+          "deployedPath": "_shared/browser-origins.ts",
+          "deployedPresent": false,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/_shared/direct-session.ts",
+          "sourceGitBlob": "c4936190ed6e8c9bd1536a95266c1b0fa2ed8022",
+          "deployedPath": "_shared/direct-session.ts",
+          "deployedPresent": false,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/_shared/rate-limit.ts",
+          "sourceGitBlob": "9fa409730b4e05e12c4ad435408c301b37353ce5",
+          "deployedPath": "_shared/rate-limit.ts",
+          "deployedPresent": true,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/_shared/request-body.ts",
+          "sourceGitBlob": "a8359f2ba46c21864c5e3b67d1ed5fc7f32286b4",
+          "deployedPath": "_shared/request-body.ts",
+          "deployedPresent": true,
+          "exactContentMatch": false
+        },
+        {
+          "path": "supabase/functions/veyrost-proxy/index.ts",
+          "sourceGitBlob": "ec0de5bb376eb78e61d49dfb4492a8de1d1f8194",
+          "deployedPath": "source/index.ts",
+          "deployedPresent": true,
+          "exactContentMatch": true
+        },
+        {
+          "path": "supabase/functions/veyrost-proxy/proxy-core.ts",
+          "sourceGitBlob": "446790f2a1c27f2feab75b3512f854b23ed4df8e",
+          "deployedPath": "source/proxy-core.ts",
+          "deployedPresent": true,
+          "exactContentMatch": false
+        }
+      ],
+      "matched": 1,
+      "total": 6
+    }
+  ],
+  "scope": "Read-only deployed file comparison; no project identifier, secret value or customer record. Candidate source is already independently reviewed; deployment requires private restore, rollback, provider/RLS gates and approval.",
+  "runtimeParity": "BLOCKED",
+  "sourceChangesNeededForThisComparison": false
+}
