@@ -9,7 +9,10 @@ const base = "https://veyrost.com";
 const files = new Set(publishedPaths());
 const env = { ASSETS: { fetch(request) {
   const url = new URL(request.url);
-  return new Response(url.pathname + url.search, { status: files.has(url.pathname.slice(1)) ? 200 : 404 });
+  return new Response(url.pathname + url.search, {
+    status: files.has(url.pathname.slice(1)) ? 200 : 404,
+    headers: { "content-type": url.pathname.endsWith(".html") ? "text/html; charset=utf-8" : "text/plain" },
+  });
 } } };
 const get = (url, method = "GET") => worker.fetch(new Request(url, { method }), env);
 
@@ -153,7 +156,7 @@ test("portal removes callback and session credentials before fetching static doc
  const response=await worker.fetch(source,{ASSETS:{async fetch(request){
   assert.equal(new URL(request.url).search,"");
   for(const name of ["Cookie","Authorization","Referer"])assert.ok(!request.headers.has(name));
-  return new Response("fixture");
+  return new Response("fixture",{headers:{"content-type":"text/html; charset=utf-8"}});
  }}});
  assert.match(response.headers.get("strict-transport-security"),/max-age=31536000/);
  assert.match(response.headers.get("cache-control"),/no-store/);
