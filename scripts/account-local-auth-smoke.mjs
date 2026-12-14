@@ -37,6 +37,14 @@ const key=config.PUBLISHABLE_KEY||config.ANON_KEY;
 assert.equal(typeof key,"string");
 assert.ok(key.length>0);
 const directAuthFetch=globalThis.fetch;
+const {createProxyHandler}=await import('../supabase/functions/veyrost-proxy/proxy-core.ts');
+const proxy=createProxyHandler({env:{get:name=>({SUPABASE_URL:base.origin,SUPABASE_PUBLISHABLE_KEY:key})[name]},
+ authFetchImpl:(url,init)=>{
+  const target=new URL(url);assert.equal(target.origin,base.origin);assert.equal(target.pathname,'/auth/v1/user');
+  return directAuthFetch(target,init);
+ },fetchImpl:async()=>{throw Error('No provider calls in session admission fixture');}});
+const proxyHealth=token=>proxy(new Request('https://fixture.invalid/functions/v1/veyrost-proxy',{
+ method:'POST',headers:{apikey:key,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({action:'health'})}));
 async function request(path,method="GET",data){
  const url=new URL("/auth/v1"+path,base);
  const response=await directAuthFetch(url,{method,headers:{apikey:key,"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data),redirect:"error",signal:AbortSignal.timeout(10000)});
@@ -190,6 +198,13 @@ globalThis.fetch=async(url,init)=>{
  return actualFetch(local,{...init,headers,redirect:"error"});
 };
 const sessionRequest=(path,method="GET",cookie="",body,origin=accountOrigin)=>new Request(origin+path,{method,headers:{Origin:origin,Cookie:cookie,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+// Read only the private in-memory store belonging to this disposable fixture.
+// The actual Worker never exposes this binding or a token to the browser.
+async function fixtureAccessToken(cookie){
+ const handle=cookie.split('=')[1];assert.match(handle,/^[a-f0-9]{64}$/);
+ const saved=await env.ACCOUNT_SESSIONS.get(handle).fetch('https://internal/read');
+ assert.equal(saved.status,200);return (await saved.json()).accessToken;
+}
 try{
  const absent=await handleAccountSession(sessionRequest("/api/session"),env);
  assert.equal(absent.status,401);
@@ -272,6 +287,8 @@ try{
  });
  assert.ok([401,403].includes(deniedDeletion.status),"Public and ordinary user credentials cannot delete another identity");
  assert.equal((await manage("devices",otherCookie)).status,200);
+ const deletedUserToken=await fixtureAccessToken(otherCookie);
+ assert.equal((await proxyHealth(deletedUserToken)).status,200);
  const deleted=await actualFetch(removeUrl,{
   method:"DELETE",headers:adminHeaders,redirect:"error",signal:AbortSignal.timeout(10000)
  });
@@ -281,7 +298,9 @@ try{
  assert.equal((await manage("login","",{...otherSample,captchaToken:"local-fixture-only"})).status,401);
  assert.equal((await manage("devices",otherCookie)).status,401);
  assert.equal((await manage("devices",sessionCookie)).status,200);
+ assert.equal((await proxyHealth(deletedUserToken)).status,401,'Deleted identity cannot reuse an unexpired access JWT');
  console.log("PASS isolated operator deletion removes the fixture and invalidates its Account access only");
+ console.log("PASS proxy deleted-user admission against actual disposable Auth");
 
  const read=await handleAccountSession(sessionRequest("/api/session","GET",sessionCookie),env);
  assert.equal(read.status,200);
@@ -501,6 +520,15 @@ try{
  assert.equal(elevated.status,200,"TOTP sign-in");
  assert.equal((await elevated.json()).user.id,identity.id);
  const elevatedCookie=elevated.headers.get("set-cookie").split(";")[0];
+ const unelevated=await request('/token?grant_type=password','POST',{email:sample.email,password:replacement});
+ assert.equal(unelevated.status,200);
+ const limited=await proxyHealth(unelevated.result.access_token);
+ assert.equal(limited.status,403,'Proxy must honor current MFA enrollment');
+ assert.deepEqual(await limited.json(),{error:'additional_verification_required'});
+ assert.equal((await proxyHealth(await fixtureAccessToken(elevatedCookie))).status,200,'Real AAL2 session reaches proxy health');
+ assert.ok((await directAuthFetch(new URL('/auth/v1/logout?scope=local',base),{
+  method:'POST',headers:{apikey:key,authorization:'Bearer '+unelevated.result.access_token},redirect:'error',signal:AbortSignal.timeout(10000)})).ok);
+ console.log('PASS proxy current MFA enrollment rejects AAL1 and accepts actual AAL2');
  // Full pair on a separate networkless PostgreSQL 17 instance. The local
  // provider is mapped to the same reserved HTTPS fixture as the Account Worker.
  {

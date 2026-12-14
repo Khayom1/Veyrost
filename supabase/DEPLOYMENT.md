@@ -3,7 +3,7 @@
 VEYROST uses two Supabase Edge Functions:
 
 - `veyrost-auth` is the public authentication bootstrap for sign-up, sign-in, refresh and sign-out. The Supabase gateway must not require a user JWT for this function (`verify_jwt = false`).
-- `veyrost-proxy` requires a valid Supabase user JWT at the gateway (`verify_jwt = true`) and routes only allowlisted external APIs. The handler also validates the authenticated role and subject.
+- `veyrost-proxy` requires a valid Supabase user JWT at the gateway (`verify_jwt = true`) and routes only allowlisted external APIs. Before using a provider credential, the handler verifies the issuer, audience, nonzero session UUID and expiry, then calls the same fixed Auth project's `/user` endpoint to check the current identity/session and MFA enrollment. Scoped OAuth product tokens never qualify.
 
 The project reference is `ausqyjwouxfkbnzbyogf`, matching `supabase/config.toml`.
 
@@ -22,6 +22,7 @@ Set provider secrets in Supabase Dashboard → Edge Functions → Secrets, or wi
 - `GOOGLE_API_KEY`
 - `GOOGLE_CX`
 - Optional override: `VEYROST_ALLOWED_ORIGINS=https://veyrost.com`. The same origin is the code default. An isolated environment can supply its own exact origin. The retired origins are denied in either configuration.
+- Optional operational hold: `VEYROST_PROXY_DISABLED=true` makes all proxy POST requests return `503 proxy_unavailable` before any Auth or provider call. Set or remove it only under the production release/rollback authorization. It is not an authentication bypass and does not affect the separate Auth function.
 
 Supabase supplies `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEYS` automatically; the auth function reads the default publishable key and falls back to `SUPABASE_ANON_KEY` for legacy projects. The publishable key is intentionally embedded in the browser client because Supabase classifies it as safe for browser use. It is not a provider secret or service-role key.
 
@@ -70,7 +71,9 @@ Do not run the proxy deployment with `--no-verify-jwt`.
 
 Before approval, record the two hosted versions, their gateway JWT flags, and hashes of both entrypoints, cores and shared runtime imports. Compare with the candidate and confirm the correct code is running after deployment; a function name in the dashboard is not sufficient. This inspection is read-only. Keep provider credentials and exports outside Git. If a clean isolated environment is not available, leave the release blocked.
 
-The Auth bootstrap does not implement OTP, MFA, OAuth or SSO itself. Use the existing isolated Account evidence for unchanged flows and verify hosted Auth/Turnstile and session policy separately before any live rollout. Verify the proxy gateway rejects unauthenticated requests, that first-party authenticated calls still work, and that SSO-scoped sessions are not accepted for this proxy. Verify global and local sign-out independently: the browser can clear its local state even if the server cannot confirm session revocation. A successful Auth logout does not instantly expire previously issued access JWTs; keep the existing access-token expiry and service-side authorization protections.
+The Auth bootstrap does not implement OTP, MFA, OAuth or SSO itself. Use the existing isolated Account evidence for unchanged flows and verify hosted Auth/Turnstile and session policy separately before any live rollout. Verify the proxy gateway rejects unauthenticated requests, that first-party authenticated calls still work, and that SSO-scoped sessions are not accepted for this proxy. Verify global and local sign-out independently: the browser can clear its local state even if the server cannot confirm session revocation. A successful Auth logout does not instantly expire previously issued access JWTs. The new proxy checks current Auth state on each admitted request, without caching successful admission, so an already-revoked JWT cannot start a new provider call. An in-flight provider stream is still bounded by the existing request deadline and JWT expiry; this is not an instantaneous cancellation promise for work already admitted.
+
+The Auth check uses only the caller's access token and the project publishable key. It does not use a service-role key or read customer records directly. Handshake and decoded response body together have an independent eight-second maximum and a 256 KiB body cap. Auth timeouts, unexpected redirects, corrupt metadata and oversized responses fail closed with HTTP 503; missing/revoked sessions return 401, and existing MFA enrollment with an AAL1 JWT returns 403. The trusted `SUPABASE_URL` controls the lookup destination, never the JWT issuer claim. See [Supabase session semantics](https://supabase.com/docs/guides/auth/sessions) and [Auth bearer/session validation](https://github.com/supabase/auth/blob/master/internal/api/auth.go).
 
 ## Runtime protections
 

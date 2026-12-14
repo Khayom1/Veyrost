@@ -21,6 +21,7 @@ Use this checklist for the two Edge Functions. The corporate website is served a
 - [ ] Confirm the GitHub `production` environment restricts deployments to `main` and has required reviewers configured.
 - [ ] Confirm the environment contains `SUPABASE_ACCESS_TOKEN`. Never print or copy its value into workflow logs.
 - [ ] Confirm provider secrets are configured in Supabase Edge Function Secrets: `DEEPSEEK_API_KEY`, `SILICONFLOW_API_KEY`, `GOOGLE_API_KEY`, and `GOOGLE_CX` as required by the enabled providers.
+- [ ] Confirm the proxy's fixed `SUPABASE_URL` and publishable key resolve to the same reviewed Auth issuer. Verify a nonzero `session_id`, issuer, audience, current Auth identity and current MFA enrollment before proxy admission. Keep `VEYROST_PROXY_DISABLED=true` during an approved proxy quarantine; removing this hold requires the release gates again.
 
 ## Deploy
 
@@ -38,6 +39,7 @@ The workflow pins Supabase CLI `3.5.0`. It deploys `veyrost-auth` with `--no-ver
 - [ ] Confirm `veyrost-auth` and `veyrost-proxy` both appear in the Supabase function list.
 - [ ] Test sign-up and sign-in with a non-production test account.
 - [ ] Test refresh and sign-out; confirm no password is returned to the browser.
+- [ ] After sign-out, retry the still-unexpired access JWT and its refresh token. Both must be refused. Verify a revoked/deleted user and an AAL1 token after MFA enrollment cannot invoke a provider. Keep these checks within dedicated test identities.
 - [ ] Test proxy health with a valid authenticated session.
 - [ ] Test each configured provider route without exposing provider keys in browser requests or logs.
 - [ ] Confirm public GitHub repository GET requests work without an Authorization header being forwarded.
@@ -61,7 +63,7 @@ Rollback is a forward-only source change on `main`, followed by the same guarded
 
 1. Identify the exact main commit that introduced the faulty deployment behavior.
 2. Inspect the proposed revert diff before committing it.
-3. Verify the resulting source still keeps `veyrost-proxy` JWT verification enabled, the public-read-only GitHub boundary, bounded request bodies, and bounded rate limiting.
+3. Verify the resulting source still keeps `veyrost-proxy` JWT verification enabled, authoritative session and MFA admission, the public-read-only GitHub boundary, bounded request bodies, and bounded rate limiting.
 4. Never restore a shared `GITHUB_TOKEN` or any other credential shared across users. If a safe revert would reintroduce that design, do not deploy it; repair forward instead.
 5. Commit the reviewed rollback to `main`, run all CI checks, and dispatch the production workflow with `DEPLOY`.
 6. Repeat the post-deployment checks. Keep the legacy token removed once the secure proxy is confirmed deployed.
@@ -86,4 +88,6 @@ The entrypoint must resolve to the reviewed function's `index.ts`. Supported met
 
 A nonzero exit is a release blocker. Exit 1 means source, entrypoint or policy differs, including missing or extra dependencies; exit 2 means the export or Git data could not be verified. The report includes `entrypointMatches` separately from the source and JWT checks. This prints metadata and file paths, never source, tokens or provider secrets. Compare both functions separately so an inconsistent shared module cannot be masked by the other download.
 
-The Account integration CI starts a disposable local Auth stack and switches a stable loopback HTTP route from the candidate Edge handlers to the pinned, pre-change secure PR head. It checks real local password login and refresh revocation, verifies ES256 tokens against that stack's JWKS, and checks that a real product OAuth token for the same subject is denied by the proxy before and after the switch. The fixture does not use the hosted Edge gateway or replay a production account and is not a production deployment approval. A production rollback remains a separate reviewed, forward-only release.
+The Account integration CI starts a disposable local Auth stack and switches the Auth handler on a stable loopback HTTP route to its pinned predecessor while retaining the candidate's guarded proxy. It checks real local password login, rejects both revoked access JWTs and refresh tokens, verifies ES256 tokens against that stack's JWKS, and rejects a real product OAuth token for the same subject before and after the switch. It also activates the proxy maintenance switch and requires HTTP 503. This is a selective Auth rollback plus proxy quarantine rehearsal; it is not a full historical bundle rollback. The old proxy does not verify current sessions and must not return to service.
+
+If the new proxy itself fails after an approved release, set `VEYROST_PROXY_DISABLED=true` in its trusted Edge environment and confirm that a valid test JWT receives `503 proxy_unavailable`. Keep the guarded proxy source installed during the hold; reverting to an older proxy would also remove the switch. Repair forward or review a rollback that preserves the same session/MFA gate, then repeat the isolated and hosted checks before removing the hold. Record Auth and Proxy source SHAs separately when only one function rolls back. The fixture does not use the hosted Edge gateway or replay production accounts. Provider writes and production approval remain separate requirements.

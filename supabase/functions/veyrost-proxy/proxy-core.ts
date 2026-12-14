@@ -1,9 +1,10 @@
 import { readBoundedRequestBody } from "../_shared/request-body.ts";
 import { createWindowLimiter, createConcurrencyLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
+import { createDirectSessionVerifier } from "../_shared/direct-session.ts";
 export type Env = { get(name: string): string | undefined };
 type ProxyFetch = (url: string, init?: RequestInit) => Promise<Response>;
-type HandlerOptions = { env: Env; fetchImpl?: ProxyFetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number; maxResponseBytes?: number };
+type HandlerOptions = { env: Env; fetchImpl?: ProxyFetch; authFetchImpl?: ProxyFetch; authTimeoutMs?: number; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number; maxResponseBytes?: number };
 const SECURITY_HEADERS = {"cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox; frame-ancestors 'none'","x-frame-options":"DENY","referrer-policy":"no-referrer"};
 const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", ...SECURITY_HEADERS };
 function safeResponseType(value:string|null):string {
@@ -77,6 +78,8 @@ export function createProxyHandler(options:HandlerOptions) {
   const limit=Number.isSafeInteger(options.maxRequestsPerMinute)&&((options.maxRequestsPerMinute??0)>0)?options.maxRequestsPerMinute!:90;
   const limiter=createWindowLimiter({windowMs:WINDOW_MS,maxEntries:10_000});
   const concurrent=createConcurrencyLimiter();
+  const verifySession=createDirectSessionVerifier({origin:options.env.get("SUPABASE_URL"),key:projectPublishableKey(options.env),
+    now,fetchImpl:options.authFetchImpl,timeoutMs:options.authTimeoutMs});
   return async(req:Request):Promise<Response>=>{
     const origin=req.headers.get("origin");
     const allowedOrigin=allowedBrowserOrigin(origin,options.env.get("VEYROST_ALLOWED_ORIGINS"));
@@ -84,8 +87,9 @@ export function createProxyHandler(options:HandlerOptions) {
     if(origin!==null&&!allowedOrigin)return json({error:"origin_not_allowed"},403,ch);
     if(req.method==="OPTIONS")return new Response("ok",{status:200,headers:ch});
     if(req.method!=="POST")return json({error:"method_not_allowed"},405,ch);
+    if(options.env.get("VEYROST_PROXY_DISABLED")==="true")return json({error:"proxy_unavailable"},503,ch);
     const auth=req.headers.get("authorization")||"",match=auth.match(/^Bearer\s+([A-Za-z0-9._~-]+)$/);
-    if(!match)return json({error:"authentication_required"},401,ch);
+    if(!match||match[1].length>16384)return json({error:"authentication_required"},401,ch);
     // The Supabase gateway must enforce JWT signature validation (verify_jwt=true).
     const claims=decodeClaims(match[1]);
     if(!claims||Object.hasOwn(claims,"client_id")||claims.role!=="authenticated"||typeof claims.sub!=="string"||!claims.sub||
@@ -107,6 +111,9 @@ export function createProxyHandler(options:HandlerOptions) {
     if(!requestBody.ok)return json({error:requestBody.reason==="too_large"?"request_too_large":"invalid_body"},requestBody.reason==="too_large"?413:400,ch);
     let input:Record<string,unknown>;try{input=JSON.parse(requestBody.text);}catch{return json({error:"invalid_json"},400,ch);}
     if(!input||typeof input!=="object"||Array.isArray(input))return json({error:"invalid_payload"},400,ch);
+    const session=await verifySession(match[1],claims,req.signal);
+    if(session!=="allowed")return json({error:session==="denied"?"authenticated_user_required":session==="mfa_required"?"additional_verification_required":session==="limited"?"rate_limit_exceeded":"auth_upstream_unavailable"},
+      session==="denied"?401:session==="mfa_required"?403:session==="limited"?429:503,session==="limited"?{...ch,"retry-after":"60"}:ch);
     if(input.action==="health")return json({ok:true,authenticated:true,configured:{deepseek:!!options.env.get("DEEPSEEK_API_KEY"),siliconflow:!!options.env.get("SILICONFLOW_API_KEY"),github:false,google:!!options.env.get("GOOGLE_API_KEY")&&!!options.env.get("GOOGLE_CX")},capabilities:{github:"public-read-only",githubPrivateRepositories:false,githubWrites:false}},200,ch);
     const target=typeof input.target==="string"?validHttps(input.target):null;
     if(!target)return json({error:"target_not_allowed"},400,ch);
