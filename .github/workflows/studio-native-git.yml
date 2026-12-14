@@ -13,6 +13,7 @@ on:
       - 'tests/studio-native-git-review.test.mjs'
       - 'tests/studio-native-git-lifecycle.test.mjs'
       - 'tests/studio-native-git-bundle-export.test.mjs'
+      - 'tests/studio-native-git-workspace*.test.mjs'
       - '.github/workflows/studio-native-git.yml'
   workflow_dispatch:
 permissions:
@@ -33,7 +34,7 @@ jobs:
         with:
           node-version: 22
       - name: Check native Git protocol and pack admission
-        run: node --test tests/studio-native-git.test.mjs tests/studio-native-git-review.test.mjs tests/studio-native-git-lifecycle.test.mjs tests/studio-native-git-bundle-export.test.mjs
+        run: node --test tests/studio-native-git.test.mjs tests/studio-native-git-review.test.mjs tests/studio-native-git-lifecycle.test.mjs tests/studio-native-git-bundle-export.test.mjs tests/studio-native-git-workspace*.test.mjs
       - name: Prepare disposable PostgreSQL 17 runtime
         run: |
           set -euo pipefail
@@ -55,3 +56,4 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           node scripts/studio-native-git-browser.mjs
+          node scripts/studio-native-git-workspace-browser.mjs

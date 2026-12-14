@@ -7,6 +7,7 @@ import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
 import {createNativeGitStore} from '../studio/native-git-store.mjs';
 import {nativeGitReceive,nativeGitMerge} from '../studio/native-git-process.mjs';
 import {packetLine} from '../studio/native-git-pack.mjs';
+import {nativeGitWorkspaceSmoke} from './studio-native-git-workspace-smoke.mjs';
 import {nativeGitSmoke} from './studio-native-git-smoke.mjs';
 const {Pool}=createRequire(import.meta.url)('pg');
 const [root,port]=process.argv.slice(2);
@@ -40,6 +41,7 @@ try{
  for(const user of [a,b])await admin.query('insert into studio_identity_private.subjects(id,issuer) values($1,$2)',[user.ownerId,issuer]);
  const store=createNativeGitStore({pool,verifyLiveSession:async(_,i)=>active.has(i.sessionId)});
  const result=await nativeGitSmoke({store,a,b,active,report:message=>console.log(message)});
+ await nativeGitWorkspaceSmoke({store,a,b,active,repositoryId:result.repositoryId});
  const expiry=result.expiryPull,expiryRepo=await store.get(a,result.repositoryId);
  const expiryCandidate=await nativeGitMerge(expiryRepo,expiry);
  const expiryBudget=(await admin.query('select bytes from studio_git_private.global_budget')).rows[0].bytes;

@@ -4,6 +4,7 @@ import {gitUuid,nativeGitIdentity,GitStoreError} from './native-git-store.mjs';
 import {initialGitRepository,nativeGitRead,nativeGitAdvertise,nativeGitReceive} from './native-git-process.mjs';
 import {nativeGitReviewAction} from './native-git-review.mjs';
 import {nativeGitLifecycleAction} from './native-git-lifecycle.mjs';
+import {nativeGitWorkspaceAction} from './native-git-workspace.mjs';
 import {exportNativeGitBundle} from './native-git-export.mjs';
 
 const digest=value=>createHash('sha256').update(value).digest('hex');
@@ -190,6 +191,9 @@ export function createNativeGitApi({enabled=false,origin,store,broker,verifyBrow
     output=await broker.issue(session,data.repositoryId,data.scope,data.ref);
    }else if(data?.action==='revoke'&&exact(data,['action','repositoryId'])&&gitUuid(data.repositoryId)){
     broker.revoke(session.ownerId,data.repositoryId);output={revoked:true};
+   }else if(data?.action==='workspaceRead'){
+    output=await nativeGitWorkspaceAction({store,session,data,stillAllowed:()=>!req.signal.aborted});
+    if(output instanceof Response)return output;
    }else if(data?.action==='exportBundle'){
     return await exportNativeGitBundle({store,session,data,stillAllowed:()=>!req.signal.aborted});
    }else if(typeof data?.action==='string'&&data.action.startsWith('pull')){

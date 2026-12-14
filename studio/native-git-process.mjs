@@ -5,6 +5,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {gitLimits,gitRefs,inspectGitBundle,receiveCommand} from './native-git-pack.mjs';
 
+import {validateGitWorkspaceRead,gitWorkspacePath} from './native-git-workspace-policy.mjs';
+
 const flags=['-c','core.hooksPath=/dev/null','-c','core.logAllRefUpdates=false',
  '-c','gc.auto=0','-c','maintenance.auto=false','-c','pack.threads=1',
  '-c','pack.windowMemory=8m','-c','pack.deltaCacheSize=8m','-c','pack.window=0',
@@ -178,5 +180,121 @@ export function nativeGitMerge(snapshot,pull){
   if(Object.entries(snapshot.refs).some(([ref,id])=>ref!=='refs/heads/main'&&value.refs[ref]!==id)||
    Object.keys(value.refs).length!==Object.keys(snapshot.refs).length)throw Error('Merge ref boundary');
   return value;
+ });
+}
+
+const workspaceError=code=>Object.assign(Error('Git workspace request rejected'),{code});
+const workspaceText=bytes=>{
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+ catch{throw workspaceError('INVALID_ARGUMENTS')}
+};
+async function workspaceTree(dir,oid){
+ const bytes=await run(dir,['ls-tree','-r','-t','-z','-l',oid],undefined,{maxBuffer:512*1024});
+ const records=workspaceText(bytes).split('\0');if(records.pop()!=='')throw workspaceError('INTEGRITY');
+ if(records.length>2048)throw workspaceError('CAPACITY');
+ const entries=records.map(record=>{
+  const row=/^([0-7]{6}) (blob|tree|commit) ([0-9a-f]{40}) +(-|[0-9]+)\t([\s\S]+)$/.exec(record);
+  if(!row||!gitWorkspacePath(row[5]))throw workspaceError('INVALID_ARGUMENTS');
+  const size=row[4]==='-'?null:Number(row[4]);
+  if(size!==null&&(!Number.isSafeInteger(size)||size>gitLimits.object))throw workspaceError('CAPACITY');
+  return {path:row[5],name:row[5].split('/').at(-1),mode:row[1],type:row[2],oid:row[3],size,
+   kind:row[1]==='040000'?'directory':['100644','100755'].includes(row[1])?'file':
+    row[1]==='120000'?'symlink':row[1]==='160000'?'submodule':'unsupported'};
+ });
+ if(new Set(entries.map(row=>row.path)).size!==entries.length)throw workspaceError('INTEGRITY');
+ return entries;
+}
+async function workspaceCommit(dir,oid){
+ const raw=workspaceText(await run(dir,['cat-file','commit',oid],undefined,{maxBuffer:gitLimits.object}));
+ const split=raw.indexOf('\n\n');if(split<0)throw workspaceError('INTEGRITY');
+ const header=raw.slice(0,split).split('\n'),message=raw.slice(split+2);
+ const tree=header.find(line=>line.startsWith('tree '))?.slice(5);
+ const parents=header.filter(line=>line.startsWith('parent ')).map(line=>line.slice(7));
+ const person=prefix=>{
+  const value=header.find(line=>line.startsWith(prefix+' '))?.slice(prefix.length+1);
+  const match=/^(.*) <[^>]*> (-?[0-9]+) ([+-][0-9]{4})$/.exec(value||'');
+  if(!match||match[1].length>512||!Number.isSafeInteger(Number(match[2])))throw workspaceError('INVALID_ARGUMENTS');
+  // Git bytes are preserved in the repository; summary UI does not extract email.
+  return {name:match[1],time:Number(match[2]),zone:match[3]};
+ };
+ if(!/^[0-9a-f]{40}$/.test(tree)||parents.some(p=>!/^[0-9a-f]{40}$/.test(p)))throw workspaceError('INTEGRITY');
+ if(parents.length>32||Buffer.byteLength(message)>16384)throw workspaceError('CAPACITY');
+ return {oid,tree,parents,author:person('author'),committer:person('committer'),message};
+}
+async function workspaceDiff(dir,oid,base){
+ const common=['--no-ext-diff','--no-textconv','--no-renames','--no-color','--unified=3'];
+ const args=base?['diff',...common,base,oid,'--']:
+  ['diff-tree','--root','-r','--no-commit-id','-p',...common,oid,'--'];
+ return workspaceText(await run(dir,args,undefined,{maxBuffer:128*1024}));
+}
+export function nativeGitWorkspaceRead(snapshot,data){
+ validateGitWorkspaceRead(data);
+ const tip=snapshot?.refs?.[data.ref];
+ if(!/^[0-9a-f]{40}$/.test(tip))throw workspaceError('INVALID_ARGUMENTS');
+ return withRepository(snapshot,async dir=>{
+  // Never feed user rev expressions into Git or read an unreachable object.
+  await run(dir,['merge-base','--is-ancestor',data.oid,tip],undefined,{conflict:true});
+  if(data.operation==='history'){
+   const ids=workspaceText(await run(dir,['--literal-pathspecs','log','--format=%H','--full-history',
+    '--no-renames','--max-count=26','--skip='+data.offset,data.oid,'--',...(data.path?[data.path]:[])],undefined,{maxBuffer:2048}))
+    .trim().split('\n').filter(Boolean);
+   if(ids.some(id=>!/^[0-9a-f]{40}$/.test(id)))throw workspaceError('INTEGRITY');
+   const commits=[];
+   for(const id of ids.slice(0,25))commits.push(await workspaceCommit(dir,id));
+   return {commits,nextOffset:ids.length>25?data.offset+25:null};
+  }
+  if(data.operation==='commit'){
+   const commit=await workspaceCommit(dir,data.oid);
+   return {commit,diff:await workspaceDiff(dir,data.oid,commit.parents[0])};
+  }
+  if(data.operation==='compare'){
+   await run(dir,['merge-base','--is-ancestor',data.baseOid,data.oid],undefined,{conflict:true});
+   return {baseOid:data.baseOid,diff:await workspaceDiff(dir,data.oid,data.baseOid)};
+  }
+  const entries=await workspaceTree(dir,data.oid);
+  if(data.operation==='tree'){
+   if(data.path&&!entries.some(row=>row.path===data.path&&row.kind==='directory'))throw workspaceError('INVALID_ARGUMENTS');
+   const prefix=data.path?data.path+'/':'';
+   const children=entries.filter(row=>row.path.startsWith(prefix)&&!row.path.slice(prefix.length).includes('/'));
+   const page=children.slice(data.offset,data.offset+128);
+   return {path:data.path,entries:page,nextOffset:children.length>data.offset+128?data.offset+128:null,
+    total:children.length};
+  }
+  if(data.operation==='search'){
+   // Fixed-string object-store search never checks out files or invokes
+   // external filters. A NUL path list avoids ambiguous line/colon parsing.
+   let bytes;
+   try{
+    bytes=await run(dir,['grep','--no-textconv','--threads=1','--no-color','-I','-l','-z','-F','-e',data.query,data.oid,'--'],undefined,{maxBuffer:512*1024,conflict:true});
+   }catch(error){if(error.code==='CONFLICT')return {matches:[]};throw error}
+   const names=workspaceText(bytes).split('\0');if(names.pop()!=='')throw workspaceError('INTEGRITY');
+   if(names.length>200)throw workspaceError('CAPACITY');
+   const matches=[];
+   for(const name of names){
+    const prefix=data.oid+':';
+    if(!name.startsWith(prefix))throw workspaceError('INTEGRITY');
+    const path=name.slice(prefix.length),entry=entries.find(row=>row.path===path);
+    if(!entry)throw workspaceError('INTEGRITY');
+    if(entry.kind!=='file')continue;
+    const content=workspaceText(await run(dir,['cat-file','blob',entry.oid],undefined,{maxBuffer:gitLimits.object}));
+    let line=0;
+    for(const text of content.split('\n')){
+     line++;
+     if(!text.includes(data.query))continue;
+     if(matches.length>=200||Buffer.byteLength(text)>8192)throw workspaceError('CAPACITY');
+     matches.push({path,oid:entry.oid,line,text});
+    }
+   }
+   return {matches};
+  }
+  const entry=entries.find(row=>row.path===data.path);
+  if(!entry||entry.kind!=='file')throw workspaceError('INVALID_ARGUMENTS');
+  const bytes=await run(dir,['cat-file','blob',entry.oid],undefined,{maxBuffer:gitLimits.object});
+  if(bytes.length!==entry.size)throw workspaceError('INTEGRITY');
+  if(data.operation==='raw')return {oid:entry.oid,bytes};
+  let text=null,binary=bytes.includes(0);
+  if(!binary)try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{binary=true}
+  const renderable=!binary&&bytes.length<=256*1024;
+  return {entry,binary,renderable,text:renderable?text:null};
  });
 }
