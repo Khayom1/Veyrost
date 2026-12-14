@@ -15,10 +15,12 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
  }});
  const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
  const contexts=[],pages=[],errors=[];
+ const axe=readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
  const idle=page=>page.waitForFunction(()=>document.getElementById('status').textContent.includes('Saved and up to date.'));
  try{
   for(const token of tokens){
    const context=await browser.newContext({viewport:{width:360,height:850},locale:'en-US'});contexts.push(context);
+   await context.addInitScript({content:axe});
    await context.addCookies([{name:'__Host-studio-session',value:token,url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}]);
    await context.route('**/*',async route=>{
     const request=route.request();
@@ -31,7 +33,10 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
     try{await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body})}catch{}
    });
    const page=await context.newPage();pages.push(page);page.on('pageerror',error=>errors.push(error.message));
-   await page.goto('https://studio.veyrost.com/projects');await idle(page);
+   const navigation=await page.goto('https://studio.veyrost.com/projects');
+   assert.match(navigation.headers()['content-security-policy'],/script-src 'self'/);
+   assert.equal(navigation.headers()['content-security-policy'].includes('unsafe-inline'),false);
+   await idle(page);
   }
   const [a,b,c]=pages;
   await a.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(a);
@@ -83,7 +88,6 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   assert.equal(direct.status,403);
   admitted=false;assert.equal((await post(a,{action:'list',orgId:alpha})).status,429);admitted=true;
   assert.equal(external,0);
-  const axe=readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
   for(const locale of ['tg','ru','en']){
    await a.locator('#language').selectOption(locale);
    assert.equal(await a.locator('html').getAttribute('lang'),locale);
@@ -91,7 +95,6 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
     await a.setViewportSize({width,height:900});
     assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    }
-   await a.addScriptTag({content:axe});
    const result=await a.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
    assert.deepEqual(result.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length})),[]);
   }
