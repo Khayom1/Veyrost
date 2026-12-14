@@ -3,7 +3,9 @@
 -- Apply after collaboration, projects and discussions, while the backend is off.
 -- Rollback disables the inbox route and backend login; both tables are retained.
 begin;
-do $$ begin
+set local lock_timeout='2s';
+set local statement_timeout='15s';
+do $ begin
  if current_database()<>'veyrost_studio' or current_setting('server_version_num')::int<170000
   or to_regnamespace('auth') is not null
   or not exists(select from pg_roles where rolname='studio_collab_owner' and not(rolcanlogin or rolsuper or rolbypassrls))

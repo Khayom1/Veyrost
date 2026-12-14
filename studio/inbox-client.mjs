@@ -98,12 +98,12 @@ export function inboxClient(){
  function renderFilters(){
   const section=$('filters');section.replaceChildren();if(!state.org)return;
   const form=el('form'),field=el('fieldset'),legend=el('legend',t('filters'));field.append(legend);
-  const kind=el('select');kind.name='kind';
+  const kind=el('select');kind.name='kind';kind.setAttribute('aria-label',t('type'));
   for(const value of ['all','discussion','project']){const option=el('option',t(value));option.value=value;kind.append(option)}kind.value=state.kind;
   const kindLabel=el('label',t('type'));kindLabel.append(kind);
-  const query=el('input');query.name='query';query.type='search';query.maxLength=80;query.value=state.query;
+  const query=el('input');query.name='query';query.setAttribute('aria-label',t('search'));query.type='search';query.maxLength=80;query.value=state.query;
   const queryLabel=el('label',t('search'));queryLabel.append(query);
-  const unread=el('select');unread.name='unreadOnly';
+  const unread=el('select');unread.name='unreadOnly';unread.setAttribute('aria-label',t('unreadOnly'));
   for(const [value,key] of [['false','all'],['true','unreadOnly']]){const option=el('option',t(key));option.value=value;unread.append(option)}unread.value=String(state.unreadOnly);
   const unreadLabel=el('label',t('unreadOnly'));unreadLabel.append(unread);
   const submit=el('button',t('apply'));submit.type='submit';field.append(kindLabel,queryLabel,unreadLabel,submit);form.append(field);
