@@ -356,7 +356,7 @@ try{
   assert.equal(result.status,200,"OIDC exchange");
   const {id_token,access_token}=await result.json();
   assert.ok(access_token);
-  await rehearseEdgeRollback({authOrigin:base.origin,key,credentials:sample,subject:identity.id,productToken:access_token});
+  await rehearseEdgeRollback({authOrigin:base.origin,key,credentials:sample,subject:identity.id,productToken:access_token,localFetch:directAuthFetch});
   const api=(path,token,method="GET")=>actualFetch(new URL("/rest/v1/"+path,base),{method,redirect:"error",headers:{apikey:key,authorization:"Bearer "+token}});
   assert.equal((await api("orders?select=id",signed.result.access_token)).status,200,"Direct portal API available");
   for(const [path,method] of [["orders?select=id","GET"],["studio_projects?select=slot","GET"],["rpc/moderator_order_queue","POST"]]){

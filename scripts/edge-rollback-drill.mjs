@@ -12,7 +12,7 @@ const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const json = (status, value) => Response.json(value, { status });
 const importAt = (root, file) => import(pathToFileURL(resolve(root, "supabase/functions", file)));
 
-export async function rehearseEdgeRollback({ authOrigin, key, credentials, subject, productToken }) {
+export async function rehearseEdgeRollback({ authOrigin, key, credentials, subject, productToken, localFetch }) {
   assert.ok(["http://127.0.0.1:54321", "http://localhost:54321"].includes(authOrigin), "Disposable local Auth only");
   const issuer = authOrigin + "/auth/v1";
   const temporary = await mkdtemp(resolve(tmpdir(), "veyrost-edge-rollback-"));
@@ -33,7 +33,7 @@ export async function rehearseEdgeRollback({ authOrigin, key, credentials, subje
       const target = new URL(url);
       assert.equal(target.origin, authOrigin, "No hosted Auth calls");
       assert.ok(target.pathname.startsWith("/auth/v1/"), "No non-Auth calls");
-      return fetch(target, { ...options, redirect: "error" });
+      return localFetch(target, { ...options, redirect: "error" });
     };
     const jwks = await authFetch(issuer + "/.well-known/jwks.json", {
       headers: { apikey: key }, signal: AbortSignal.timeout(10_000)
@@ -94,7 +94,7 @@ export async function rehearseEdgeRollback({ authOrigin, key, credentials, subje
     await new Promise((ok, fail) => { server.once("error", fail); server.listen(0, "127.0.0.1", ok); });
     const addr = server.address();
     const endpoint = "http://127.0.0.1:" + addr.port;
-    const post = (path, body, token) => fetch(endpoint + path, {
+    const post = (path, body, token) => localFetch(endpoint + path, {
       method: "POST", signal: AbortSignal.timeout(15_000), redirect: "error",
       headers: { apikey: key, "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
       body: JSON.stringify(body),
