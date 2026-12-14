@@ -9,6 +9,7 @@ import {resolve} from "node:path";
 import {readFile} from "node:fs/promises";
 import {randomUUID,createHash,createHmac,createPublicKey,verify} from "node:crypto";
 import {execFileSync} from "node:child_process";
+import {DatabaseSync} from "node:sqlite";
 assert.equal(process.argv.length,4,"Required arguments: local status JSON and candidate bundle");
 const bundle=resolve(process.argv[3]);
 const head=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
@@ -18,7 +19,7 @@ async function verifiedWorker(version,commit){
  assert.equal(manifest.commit,commit);
  for(const [group,prefix] of [["worker","source/hosting"],["files","veyrost-account-pilot-release"]]){
   const expected=group==="worker"?
-   ["account-center-worker.mjs","account-server-session.mjs","portal-security.mjs","account-center-wrangler.example.jsonc",...(version==="candidate"?["account-privacy-requests.mjs"]:[])]:
+   ["account-center-worker.mjs","account-server-session.mjs","portal-security.mjs","account-center-wrangler.example.jsonc",...(version==="candidate"?["account-privacy-requests.mjs","account-recovery-requests.mjs"]:version==="recovery-rollback"?["account-privacy-requests.mjs"]:[])]:
    ["account.html","assets/account-pilot.mjs","assets/account-pilot.css","assets/veyrost-emblem.png","assets/veyrost-emblem.svg"];
   assert.deepEqual(manifest[group].map(entry=>entry.path).sort(),expected.sort(),"Exact version-specific manifest allowlist");
   for(const {path,sha256} of manifest[group]){
@@ -32,6 +33,8 @@ async function verifiedWorker(version,commit){
  return import(pathToFileURL(file));
 }
 const {handleAccountSession,AccountPilotSession,SESSION_COOKIE,studioAccountBinding}=await verifiedWorker("candidate",head);
+const {consumeRecoveryProof,AccountRecoveryLedger}=await import(pathToFileURL(resolve(bundle,"candidate/source/hosting/account-recovery-requests.mjs")));
+await verifiedWorker("recovery-rollback","70aad0155ef739036074991e84093da465d73e0a");
 const fallback=await verifiedWorker("fallback","cd14f93b468774de0cfac96f55564d92e17bfb52");
 const legacy=await verifiedWorker("rollback","2b4e2af4447b96b632c616c3b95d2c117db64ca1");
 const config=JSON.parse(await readFile(process.argv[2],"utf8"));
@@ -605,6 +608,48 @@ try{
  }
  assert.equal((await post("remove",elevatedCookie,{id,confirm:true})).status,400,"Removing verified TOTP requires fresh proof");
  await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
+ {
+  // The earlier reset and TOTP checks have crossed the real email resend
+  // interval. Use a new code delivered to this disposable mail catcher.
+  const emailProofStart=await post("recover","",{email:sample.email,captchaToken:"local-fixture-only"});
+  assert.equal(emailProofStart.status,202);
+  const otp=await readOtp(sample.email,"VEYROST_FIXTURE_RECOVERY_CODE",actualFetch);
+  let provisionalSession=null,closed=false;
+  const localRecoveryAuth=async(path,{method="GET",token,body}={})=>{
+   assert.ok(["/verify","/user","/logout?scope=local"].includes(path));
+   const headers={apikey:key,"content-type":"application/json"};if(token)headers.authorization="Bearer "+token;
+   const response=await actualFetch(new URL("/auth/v1"+path,base),{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(8000)});
+   if(path==="/verify"&&response.ok){
+    const issued=await response.clone().json();
+    provisionalSession=JSON.parse(Buffer.from(issued.access_token.split(".")[1],"base64url").toString()).session_id;
+    assert.match(provisionalSession,/^[a-f0-9-]{36}$/);
+   }
+   return response;
+  };
+  const input={email:sample.email,otp,captchaToken:"local-fixture-only"};
+  const proof=await consumeRecoveryProof(base.origin,input,localRecoveryAuth,async token=>{
+   closed=(await localRecoveryAuth("/logout?scope=local",{method:"POST",token})).ok;return closed;
+  });
+  assert.ok(proof.authority,"Actual recovery email proof is accepted only for request intake");
+  assert.equal(proof.authority.subject,identity.id);assert.equal(closed,true);
+  assert.equal(fixtureQuery("SELECT count(*) FROM auth.sessions WHERE id='"+provisionalSession+"'::uuid;"),"0","Temporary provider session was actually removed before ledger");
+  const db=new DatabaseSync(":memory:");db.exec("PRAGMA foreign_keys=ON");
+  try{
+   const storage={sql:{exec:(query,...args)=>db.prepare(query).all(...args)},transactionSync:fn=>{db.exec("BEGIN IMMEDIATE");try{const value=fn();db.exec("COMMIT");return value;}catch(error){db.exec("ROLLBACK");throw error;}}};
+   const ledger=new AccountRecoveryLedger({storage,blockConcurrencyWhile:fn=>fn()});
+   const recorded=await ledger.fetch(new Request("https://recovery.internal/dispatch",{method:"POST",body:JSON.stringify({authority:proof.authority,input:{operation:"create",confirmation:"REQUEST REVIEW",idempotencyKey:randomUUID()}})}));
+   assert.equal(recorded.status,200);const receipt=await recorded.json();assert.equal(receipt.request.status,"pending_review");
+   assert.equal(receipt.scope,"registered_email_request_only");assert.equal(receipt.execution,"private_review_required");assert.equal(recorded.headers.has("set-cookie"),false);
+   assert.equal(db.prepare("SELECT count(*) n FROM recovery_events").get().n,1);
+  }finally{db.close();}
+  const replay=await consumeRecoveryProof(base.origin,input,localRecoveryAuth,async()=>{throw Error("No token can issue from consumed OTP");});
+  assert.deepEqual(replay,{status:400,error:"invalid_code"});
+  const stillMfa=await post("login","",credentials);
+  assert.equal(stillMfa.status,403);assert.equal((await stillMfa.json()).error,"mfa_code_required");
+  assert.equal(stillMfa.headers.has("set-cookie"),false);
+  assert.equal(fixtureQuery("SELECT count(*) FROM auth.mfa_factors WHERE id='"+id+"'::uuid AND user_id='"+identity.id+"'::uuid AND status='verified';"),"1","Enrolled authenticator remains unchanged");
+  console.log("PASS lost-factor intake: actual disposable email OTP, same verified identity, confirmed provisional-session removal, private SQLite pending request, OTP replay denial and unchanged mandatory TOTP");
+ }
  assert.equal((await post("remove",elevatedCookie,{id,confirm:true,mfaCode:totp()})).status,200);
  assert.equal((await post("devices",elevatedCookie,{})).status,401);
  console.log("PASS local TOTP enrollment, activation, required second factor, elevated login and removal");

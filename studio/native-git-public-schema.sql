@@ -94,12 +94,15 @@ language plpgsql security invoker set search_path='' as $immutable$
 begin
  if tg_op='DELETE' or tg_table_name in ('namespaces','snapshots','events')
  then raise exception 'Approved retention process required' using errcode='42501'; end if;
- if tg_table_name='publications' and (new.id<>old.id or new.repository_id<>old.repository_id
-  or new.namespace<>old.namespace or new.slug<>old.slug or new.publisher<>old.publisher or new.created_at<>old.created_at)
- then raise exception 'Immutable publication binding' using errcode='42501'; end if;
- if tg_table_name='reports' and (new.id<>old.id or new.publication_id<>old.publication_id
-  or new.request_id<>old.request_id or new.reason<>old.reason or new.message<>old.message or new.created_at<>old.created_at)
- then raise exception 'Immutable abuse report' using errcode='42501'; end if;
+ if tg_table_name='publications' then
+  if new.id<>old.id or new.repository_id<>old.repository_id or new.namespace<>old.namespace
+   or new.slug<>old.slug or new.publisher<>old.publisher or new.created_at<>old.created_at
+  then raise exception 'Immutable publication binding' using errcode='42501';end if;
+ elsif tg_table_name='reports' then
+  if new.id<>old.id or new.publication_id<>old.publication_id or new.request_id<>old.request_id
+   or new.reason<>old.reason or new.message<>old.message or new.created_at<>old.created_at
+  then raise exception 'Immutable abuse report' using errcode='42501';end if;
+ end if;
  return new;
 end $immutable$;
 do $triggers$ declare n text; begin

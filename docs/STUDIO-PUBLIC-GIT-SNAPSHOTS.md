@@ -107,8 +107,8 @@ Before any production activation, approved recovery evidence and rollback rehear
 
 Rollback sequence:
 
-1. Disable public routes and new private publication admissions, stop the factory and drain active HTTP/Git requests and trusted host callbacks.
-2. Withdraw applicable publications through the authorized cleanup API while private Account access is still available. A disabled public release gate permits withdrawal.
+1. Disable public routes and new publication admissions. Stop and drain the old factory, using its activeRequests and pendingHostWork counters and the host's HTTP connection tracking.
+2. Keep an explicitly private cleanup instance with enabled=true and publicEnabled=false on the existing verified native pool. Withdraw applicable publications through its authorized API while private Account access is still available. The fixture verifies that this disabled public gate still permits a former publisher's withdrawal. Then stop and drain the cleanup instance.
 3. Close the reader/native pools and set the relevant backend login roles NOLOGIN; do not enable legacy owner-only fallback for adopted repositories.
 4. Preserve all five tables, immutable bundles, namespaces, reports and audit evidence. Do not drop or rewrite rows as a rollback shortcut.
 5. Restore or reopen only after exact reviewed-source migration, catalog/TLS checks, current owner/session proofs, approved public exposure and release review.

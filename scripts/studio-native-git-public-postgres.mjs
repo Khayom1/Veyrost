@@ -127,6 +127,8 @@ try{
  await call('a',{...payload(prepared,'a','personal'),namespace:namespaces.b,confirmation:'PUBLISH ALL HISTORY '+namespaces.b+'/personal'},403);
  await call('a',{...payload(prepared,'a','personal'),confirmation:'Publish'},400);
  const first=(await call('a',payload(prepared,'a','personal'))).publication;
+ await assert.rejects(()=>admin.query('update studio_git_public_private.snapshots set digest=digest where id=$1',[first.snapshotId]),{code:'42501'});
+ await assert.rejects(()=>admin.query('update studio_git_public_private.publications set publisher=$1 where id=$2',[users.b.ownerId,first.publicationId]),{code:'42501'});
  let published=await reader.lookup(namespaces.a,'personal');assert.equal(published.metadata.snapshotId,first.snapshotId);
  assert.deepEqual(published.bundle,initial.bundle);assert.deepEqual(published.refs,initial.refs);
  const anonymous=await reader.search('','');assert.equal(anonymous.repositories.length,1);
@@ -170,7 +172,8 @@ try{
  const bPublication=(await publish('b',orgRepo.repositoryId,'owned-before-removal')).publication;
  await orgEdit(users.a,alpha,'remove_member',{subjectId:users.b.ownerId});
  await call('b',{action:'prepare',repositoryId:orgRepo.repositoryId},403);
- await call('b',{action:'withdraw',publicationId:bPublication.publicationId,revision:bPublication.revision});
+ const cleanupOnly=createStudioPublicGitBackend({enabled:true,publicEnabled:false,nativePool,gateway,admit:async()=>true});
+ assert.equal((await cleanupOnly.fetch(req('b',{action:'withdraw',publicationId:bPublication.publicationId,revision:bPublication.revision}))).status,200);
  assert.equal(await reader.lookup(namespaces.b,'owned-before-removal'),null);
  await call('c',{action:'withdraw',publicationId:orgPublication.publicationId,revision:orgPublication.revision},403);
  console.log('PASS current organization owner publication and former-publisher cleanup after membership revocation');
