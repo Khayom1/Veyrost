@@ -31,7 +31,7 @@ const catalog=String.raw`select
    or has_any_column_privilege(session_user,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
    or has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
    or has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
-   or (c.relnamespace<>'studio_git_private'::regnamespace and
+   or ((c.relnamespace<>'studio_git_private'::regnamespace or c.relname in ('owner_budget','global_budget')) and
     (has_table_privilege(current_user,c.oid,'SELECT') or has_any_column_privilege(current_user,c.oid,'SELECT')))))
  and (select count(*)=5 and bool_and(polroles=array['studio_git_collab_owner'::regrole::oid] and polcmd='*' and polpermissive
   and pg_get_expr(polqual,polrelid)='true' and pg_get_expr(polwithcheck,polrelid)='true')
@@ -115,7 +115,7 @@ export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
   return out;
  }
  async function proveReviewers(c,actor,proofs){
-  if(!Array.isArray(proofs)||proofs.length>16)throw new GitStoreError('INTEGRITY');
+  if(!Array.isArray(proofs)||proofs.length>8)throw new GitStoreError('INTEGRITY');
   try{
    for(const reviewer of proofs){
     if(!nativeGitIdentity(reviewer))throw denied();

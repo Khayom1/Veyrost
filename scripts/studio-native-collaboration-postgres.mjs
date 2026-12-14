@@ -261,6 +261,34 @@ try{
  assert.equal((await admin.query("select not exists(select from studio_git_private.repositories r where r.revision<>(select count(*) from studio_git_private.audit a where a.owner_id=r.owner_id and a.repository_id=r.repository_id)) ok")).rows[0].ok,true);
  console.log('PASS FORCE RLS, role/function/policy drift rejection, no direct ACL SQL, exact bundle quota and audit continuity');
 
+
+ // Old personal reads keep their policy's shared lock through final live proof;
+ // a concurrent adoption must wait and cannot leave an owner fallback.
+ const raceRepo=await store.create(a,'Adoption ordering fixture',await initialGitRepository());
+ let readChecks=0,readAtFinal,releaseRead;
+ const readingFinal=new Promise(resolve=>{readAtFinal=resolve}),releaseReading=new Promise(resolve=>{releaseRead=resolve});
+ const heldPersonal=createNativeGitStore({pool:debugPool,verifyLiveSession:async(conn,i)=>{
+  if(++readChecks===2){readAtFinal();await releaseReading;}return verify(conn,i);
+ }});
+ const reading=heldPersonal.get(a,raceRepo.repositoryId);await readingFinal;
+ const adopting=store.collaborate(a,{action:'accessEnable',repositoryId:raceRepo.repositoryId,revision:1,confirmation:'Adoption ordering fixture'},()=>true);
+ let waits=false;
+ try{
+  for(let attempt=0;attempt<100;attempt++){
+   waits=(await admin.query("select exists(select from pg_locks where locktype='advisory' and classid=87125904 and objid=1 and mode='ExclusiveLock' and not granted) ok")).rows[0].ok;
+   if(waits)break;await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  assert.equal(waits,true,'Adoption waits for old personal read final proof');
+ }finally{releaseRead();}
+ assert.equal((await reading).repositoryId,raceRepo.repositoryId);await adopting;
+ await assert.rejects(()=>legacy.get(a,raceRepo.repositoryId),{code:'ACCESS_DENIED'});
+ await store.collaborate(a,{action:'accessGrant',repositoryId:raceRepo.repositoryId,accessRevision:1,kind:'subject',target:c.ownerId,role:'readonly'},()=>true);
+ await admin.query('update studio_git_collab_private.resources set revision=256,event_count=2048 where repository_id=$1',[raceRepo.repositoryId]);
+ await assert.rejects(()=>store.collaborate(a,{action:'accessGrant',repositoryId:raceRepo.repositoryId,accessRevision:256,kind:'subject',target:b.ownerId,role:'readonly'},()=>true),{code:'CAPACITY'});
+ await store.collaborate(a,{action:'accessRevoke',repositoryId:raceRepo.repositoryId,accessRevision:256,kind:'subject',target:c.ownerId},()=>true);
+ await assert.rejects(()=>store.get(c,raceRepo.repositoryId),{code:'ACCESS_DENIED'});
+ console.log('PASS real advisory-lock adoption race and reserved revocation capacity after ordinary ACL/audit limits');
+
  const preserve=(await admin.query('select repository_id,digest from studio_git_private.repositories order by repository_id')).rows;
  assert.equal((await createNativeGitApp({...options,enabled:false})(new Request('https://studio.veyrost.com/git-collaboration'))).status,503);
  await nativePool.end();nativePool=null;await orgPool.end();orgPool=null;
@@ -268,7 +296,7 @@ try{
  const rejected=new Pool({...config,user:'studio_git_runtime_backend',password:passwords.git,max:1});
  try{await assert.rejects(()=>rejected.query('select 1'));}finally{await rejected.end();}
  assert.deepEqual((await admin.query('select repository_id,digest from studio_git_private.repositories order by repository_id')).rows,preserve);
- assert.equal((await admin.query('select count(*)::int n from studio_git_collab_private.resources')).rows[0].n,2);
+ assert.equal((await admin.query('select count(*)::int n from studio_git_collab_private.resources')).rows[0].n,3);
  console.log('PASS rollback disables routes, drains pools and disables login while retaining Git bytes, ACL barriers and audit');
 }finally{
  if(server)await new Promise(resolve=>server.close(resolve));

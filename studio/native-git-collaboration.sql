@@ -354,7 +354,7 @@ begin
   end if;
   if jsonb_typeof(p->'accessRevision') is distinct from 'number' or (p->>'accessRevision')::int is distinct from coalesce(resource.revision,0)
   then raise exception 'Access changed' using errcode='40001';end if;
-  if not fresh and resource.revision>=case when act='accessRevoke' then 512 else 256 end
+  if not fresh and resource.revision>=(case when act='accessRevoke' then 512 else 256 end)
   then raise exception 'Access history capacity' using errcode='54000';end if;
   if act='accessAdopt' then
    if resource.org_id is not null or repo.owner_id<>who then raise exception 'Access denied' using errcode='42501';end if;
@@ -387,7 +387,7 @@ begin
      if ctx is null or (grant_kind='team' and not (ctx->'teamIds')?subject::text) then raise exception 'Access denied' using errcode='42501';end if;
     elsif grant_kind='team' then raise exception 'Organization team required' using errcode='42501';end if;
     if not exists(select from studio_git_collab_private.grants g where g.repository_id=r and g.kind=grant_kind and g.target=subject)
-     and (select count(*) from studio_git_collab_private.grants g where g.repository_id=r and g.kind=grant_kind)>=case when grant_kind='subject' then 16 else 8 end
+     and (select count(*) from studio_git_collab_private.grants g where g.repository_id=r and g.kind=grant_kind)>=(case when grant_kind='subject' then 16 else 8 end)
     then raise exception 'Grant capacity' using errcode='54000';end if;
     insert into studio_git_collab_private.grants(repository_id,kind,target,role,joined_at)
      values(r,grant_kind,subject,target_role,case when resource.org_id is not null and grant_kind='subject' then (ctx->>'joinedAt')::timestamptz else null end)
@@ -473,6 +473,11 @@ begin
   then raise exception 'Review changed' using errcode='40001';end if;
   if fresh then perform studio_git_private.approve_pull(r,id,p->>'sourceOid',p->>'targetOid');
   else
+   delete from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=id
+    and (v.git_revision<>repo.revision or v.authority<>a->>'authority' or v.review_epoch<>pull.review_epoch);
+   if not exists(select from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=id and v.reviewer=who)
+    and (select count(*) from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=id)>=8
+   then raise exception 'Approval capacity' using errcode='54000';end if;
    insert into studio_git_collab_private.approvals(custodian,repository_id,pull_id,reviewer,session_id,expires_at,mfa_at,source_oid,target_oid,git_revision,authority,review_epoch)
    values(repo.owner_id,r,id,who,current_setting('studio_git.session_id')::uuid,current_setting('studio_collab.expires_at')::bigint,
     current_setting('studio_collab.mfa_at')::bigint,pull.source_oid,pull.target_oid,repo.revision,a->>'authority',pull.review_epoch)
