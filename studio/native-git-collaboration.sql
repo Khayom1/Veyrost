@@ -285,7 +285,7 @@ end $$;
 
 create function studio_git_collab_private.command(act text,p jsonb) returns jsonb
 language plpgsql security definer set search_path='' set row_security=on as $$
-declare who uuid:=studio_git_collab_private.actor();needed text[];r uuid;id uuid;subject uuid;o uuid;root_id uuid;
+declare who uuid:=studio_git_collab_private.actor();needed text[];r uuid;pull_key uuid;subject uuid;o uuid;root_id uuid;
  repo studio_git_private.repositories%rowtype;a jsonb;ctx jsonb;resource studio_git_collab_private.resources%rowtype;
  pull studio_git_private.pull_requests%rowtype;comment studio_git_collab_private.comments%rowtype;
  target_role text;grant_kind text;ref text;result jsonb;refs_value text[];reviewers_value uuid[];seq integer;fresh boolean;
@@ -334,9 +334,9 @@ begin
   return jsonb_build_object('pulls',coalesce((select jsonb_agg(studio_git_collab_private.pull_view(r,pr.pull_id) order by pr.number desc) from studio_git_private.pull_requests pr where repository_id=r),'[]'::jsonb));
  end if;
  if act='pull' then
-  id:=(p->>'pullId')::uuid;
-  return jsonb_build_object('pull',studio_git_collab_private.pull_view(r,id),
-   'comments',coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'authorId',c.author_id,'parentId',c.parent_id,'body',c.body,'revision',c.revision,'resolved',c.resolved,'deleted',c.deleted,'createdAt',c.created_at) order by c.created_at,c.id) from studio_git_collab_private.comments c where c.repository_id=r and c.pull_id=id),'[]'::jsonb));
+  pull_key:=(p->>'pullId')::uuid;
+  return jsonb_build_object('pull',studio_git_collab_private.pull_view(r,pull_key),
+   'comments',coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'authorId',c.author_id,'parentId',c.parent_id,'body',c.body,'revision',c.revision,'resolved',c.resolved,'deleted',c.deleted,'createdAt',c.created_at) order by c.created_at,c.id) from studio_git_collab_private.comments c where c.repository_id=r and c.pull_id=pull_key),'[]'::jsonb));
  end if;
  if act like 'access%' then
   if not (a->'permissions')?'manage' then raise exception 'Access denied' using errcode='42501';end if;
@@ -444,22 +444,22 @@ begin
   then raise exception 'Review already open' using errcode='40001';end if;
   select coalesce(max(number),0)+1 into seq from studio_git_private.pull_requests where repository_id=r;
   if seq>64 then raise exception 'Review capacity' using errcode='54000';end if;
-  id:=gen_random_uuid();
+  pull_key:=gen_random_uuid();
   insert into studio_git_private.pull_requests(owner_id,repository_id,pull_id,number,title,source_ref,source_oid,target_oid,author_id)
-   values(repo.owner_id,r,id,seq,btrim(p->>'title'),ref,repo.refs->>ref,repo.refs->>'refs/heads/main',who);
-  perform studio_git_collab_private.event(r,act,id,jsonb_build_object('sourceOid',repo.refs->>ref,'targetOid',repo.refs->>'refs/heads/main'));
-  return jsonb_build_object('pullId',id);
+   values(repo.owner_id,r,pull_key,seq,btrim(p->>'title'),ref,repo.refs->>ref,repo.refs->>'refs/heads/main',who);
+  perform studio_git_collab_private.event(r,act,pull_key,jsonb_build_object('sourceOid',repo.refs->>ref,'targetOid',repo.refs->>'refs/heads/main'));
+  return jsonb_build_object('pullId',pull_key);
  end if;
- id:=(p->>'pullId')::uuid;
- select * into pull from studio_git_private.pull_requests where repository_id=r and pull_id=id for update;
+ pull_key:=(p->>'pullId')::uuid;
+ select * into pull from studio_git_private.pull_requests where repository_id=r and pull_id=pull_key for update;
  if not found then raise exception 'Access denied' using errcode='42501';end if;
  if act='pullClose' then
   if who<>pull.author_id and not (a->'permissions')?'merge' then raise exception 'Access denied' using errcode='42501';end if;
-  if fresh then perform studio_git_private.close_pull(r,id);
+  if fresh then perform studio_git_private.close_pull(r,pull_key);
   else
    if pull.status not in ('open','approved') then raise exception 'Review changed' using errcode='40001';end if;
-   update studio_git_private.pull_requests set status='closed',approved_session=null,approved_at=null,updated_at=clock_timestamp() where repository_id=r and pull_id=id;
-   perform studio_git_collab_private.event(r,act,id,'{}',true);
+   update studio_git_private.pull_requests set status='closed',approved_session=null,approved_at=null,updated_at=clock_timestamp() where repository_id=r and pull_id=pull_key;
+   perform studio_git_collab_private.event(r,act,pull_key,'{}',true);
   end if;
   return jsonb_build_object('closed',true);
  end if;
@@ -471,19 +471,19 @@ begin
    or p->>'sourceOid' is distinct from pull.source_oid or p->>'targetOid' is distinct from pull.target_oid
    or repo.refs->>pull.source_ref is distinct from pull.source_oid or repo.refs->>'refs/heads/main' is distinct from pull.target_oid
   then raise exception 'Review changed' using errcode='40001';end if;
-  if fresh then perform studio_git_private.approve_pull(r,id,p->>'sourceOid',p->>'targetOid');
+  if fresh then perform studio_git_private.approve_pull(r,pull_key,p->>'sourceOid',p->>'targetOid');
   else
-   delete from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=id
+   delete from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=pull_key
     and (v.git_revision<>repo.revision or v.authority<>a->>'authority' or v.review_epoch<>pull.review_epoch);
-   if not exists(select from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=id and v.reviewer=who)
-    and (select count(*) from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=id)>=8
+   if not exists(select from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=pull_key and v.reviewer=who)
+    and (select count(*) from studio_git_collab_private.approvals v where v.repository_id=r and v.pull_id=pull_key)>=8
    then raise exception 'Approval capacity' using errcode='54000';end if;
    insert into studio_git_collab_private.approvals(custodian,repository_id,pull_id,reviewer,session_id,expires_at,mfa_at,source_oid,target_oid,git_revision,authority,review_epoch)
-   values(repo.owner_id,r,id,who,current_setting('studio_git.session_id')::uuid,current_setting('studio_collab.expires_at')::bigint,
+   values(repo.owner_id,r,pull_key,who,current_setting('studio_git.session_id')::uuid,current_setting('studio_collab.expires_at')::bigint,
     current_setting('studio_collab.mfa_at')::bigint,pull.source_oid,pull.target_oid,repo.revision,a->>'authority',pull.review_epoch)
    on conflict(repository_id,pull_id,reviewer) do update set session_id=excluded.session_id,expires_at=excluded.expires_at,mfa_at=excluded.mfa_at,
     source_oid=excluded.source_oid,target_oid=excluded.target_oid,git_revision=excluded.git_revision,authority=excluded.authority,review_epoch=excluded.review_epoch,approved_at=clock_timestamp();
-   perform studio_git_collab_private.event(r,act,id,jsonb_build_object('sourceOid',pull.source_oid,'targetOid',pull.target_oid));
+   perform studio_git_collab_private.event(r,act,pull_key,jsonb_build_object('sourceOid',pull.source_oid,'targetOid',pull.target_oid));
   end if;
   return jsonb_build_object('approved',true);
  end if;
@@ -498,8 +498,8 @@ begin
    ctx:=studio_git_collab_private.authority(r,subject);
    if ctx is null or not (ctx->'permissions')?'review' or subject=pull.author_id then raise exception 'Reviewer denied' using errcode='42501';end if;
   end loop;
-  update studio_git_private.pull_requests set reviewers=reviewers_value,review_epoch=review_epoch+1 where repository_id=r and pull_id=id;
-  perform studio_git_collab_private.event(r,act,id,jsonb_build_object('reviewers',reviewers_value));
+  update studio_git_private.pull_requests set reviewers=reviewers_value,review_epoch=review_epoch+1 where repository_id=r and pull_id=pull_key;
+  perform studio_git_collab_private.event(r,act,pull_key,jsonb_build_object('reviewers',reviewers_value));
   return jsonb_build_object('reviewEpoch',pull.review_epoch+1);
  end if;
  if act='reviewComment' then
@@ -507,19 +507,19 @@ begin
   if jsonb_typeof(p->'body') is distinct from 'string' or length(btrim(p->>'body')) not between 1 and 2000 or p->>'body'~'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]'
   then raise exception 'Invalid comment' using errcode='22023';end if;
   root_id:=(p->>'parentId')::uuid;
-  if root_id is not null and not exists(select from studio_git_collab_private.comments c where c.id=root_id and c.repository_id=r and c.pull_id=id and c.parent_id is null and not c.deleted)
+  if root_id is not null and not exists(select from studio_git_collab_private.comments c where c.id=root_id and c.repository_id=r and c.pull_id=pull_key and c.parent_id is null and not c.deleted)
   then raise exception 'Thread denied' using errcode='42501';end if;
   if root_id is not null then
    update studio_git_collab_private.comments set resolved=false,revision=revision+1 where comments.id=root_id and revision<31;
    if not found then raise exception 'Thread capacity' using errcode='54000';end if;
   end if;
   if (select count(*) from studio_git_collab_private.comments where repository_id=r)>=128 then raise exception 'Comment capacity' using errcode='54000';end if;
-  insert into studio_git_collab_private.comments(custodian,repository_id,pull_id,author_id,parent_id,body) values(repo.owner_id,r,id,who,root_id,btrim(p->>'body')) returning comments.id into subject;
-  perform studio_git_collab_private.event(r,act,subject,jsonb_build_object('pullId',id,'parentId',root_id));
+  insert into studio_git_collab_private.comments(custodian,repository_id,pull_id,author_id,parent_id,body) values(repo.owner_id,r,pull_key,who,root_id,btrim(p->>'body')) returning comments.id into subject;
+  perform studio_git_collab_private.event(r,act,subject,jsonb_build_object('pullId',pull_key,'parentId',root_id));
   return jsonb_build_object('commentId',subject,'revision',1);
  end if;
  subject:=(p->>'commentId')::uuid;
- select * into comment from studio_git_collab_private.comments c where c.id=subject and c.repository_id=r and c.pull_id=id for update;
+ select * into comment from studio_git_collab_private.comments c where c.id=subject and c.repository_id=r and c.pull_id=pull_key for update;
  if not found then raise exception 'Comment denied' using errcode='42501';end if;
  if (p->>'commentRevision')::int is distinct from comment.revision or comment.deleted then raise exception 'Comment changed' using errcode='40001';end if;
  if act='reviewResolve' then
@@ -542,7 +542,7 @@ begin
   if who<>comment.author_id and not (a->'permissions')?'manage' then raise exception 'Comment denied' using errcode='42501';end if;
   update studio_git_collab_private.comments set body='',deleted=true,revision=revision+1 where comments.id=subject;
  else raise exception 'Invalid action' using errcode='22023';end if;
- perform studio_git_collab_private.event(r,act,subject,jsonb_build_object('pullId',id,'revision',comment.revision+1),act='reviewDeleteComment');
+ perform studio_git_collab_private.event(r,act,subject,jsonb_build_object('pullId',pull_key,'revision',comment.revision+1),act='reviewDeleteComment');
  return jsonb_build_object('revision',comment.revision+1);
 end $$;
 
