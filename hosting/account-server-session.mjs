@@ -304,7 +304,7 @@ export class AccountPilotSession{
     return json(401,{error:"reauthentication_required"});
    }
   }
-  if(path==="/revoke-device"&&request.method==="POST"){
+  if((path==="/revoke-device"||path==="/block-device")&&request.method==="POST"){
    const {owner}=await request.json();
    const session=await storage.get("session");
    if(!session)return json(200,{ok:true});
@@ -316,6 +316,9 @@ export class AccountPilotSession{
     const {refreshToken,...retained}=session;
     await storage.put("session",{...retained,revocationPending:true});
    }
+   // Bulk logout prepares every selected object before any upstream request.
+   // This shares the owner check and serialized refresh boundary above.
+   if(path==="/block-device")return json(200,{ok:true});
    try{
     if(!await revoke(this.env,session.accessToken))return json(503,{error:"unavailable"});
    }catch{return json(503,{error:"unavailable"});}
@@ -422,9 +425,17 @@ export async function handleAccountSession(request,env){
    if(input?.confirm!==true)return json(400,{error:"confirmation_required"});
    if(session.expiresAt<=Date.now())return clearCookie(json(401,{authenticated:false}));
    if(!recentLogin(session))return json(403,{error:"reauthentication_required"});
-   const result=await authRequest(env,"/logout?scope=others",{method:"POST",token:session.accessToken});
+   const selected=await blockOtherDevices(env,user.id,handle);
+   // A concurrent logout may have disabled this actor while targets drained
+   // in-flight renewal. Never authorize from the earlier session snapshot.
+   const current=await load(env,handle);
+   if(!current||current.userId!==user.id)return clearCookie(json(401,{authenticated:false}));
+   if(!recentLogin(current))return json(403,{error:"reauthentication_required"});
+   const result=await authRequest(env,"/logout?scope=others",{method:"POST",token:current.accessToken});
    if(!result.ok)return json(result.status===429?429:503,{error:result.status===429?"rate_limited":"unavailable"});
-   await closeDevices(env,user.id,handle);
+   // Clean only prepared handles. A newly created session was not in this
+   // revocation snapshot and must not silently lose its retry evidence.
+   for(const {handle:key} of selected){await remove(env,key);await directory(env,user.id,{drop:key});}
    return json(200,{otherSessionsRevoked:true});
   }
   return json(200,{authenticated:true,user:identity(user),expiresIn:Math.max(0,Math.floor((session.expiresAt-Date.now())/1000)),...(canRenew(env,session)?{refreshable:true}:{})});
@@ -469,6 +480,17 @@ async function closeDevices(env,userId,except,target){
   await directory(env,userId,{drop:handle});
  }
  return true;
+}
+
+async function blockOtherDevices(env,userId,except){
+ const selected=(await directory(env,userId)).filter(entry=>entry.handle!==except);
+ // The private directory holds at most twenty devices. Attempt every selected
+ // object even if another is unavailable, then fail before remote revocation.
+ const results=await Promise.allSettled(selected.map(async({handle})=>getObject(env,handle).fetch("https://internal/block-device",{
+  method:"POST",body:JSON.stringify({owner:userId})
+ })));
+ if(results.some(result=>result.status!=="fulfilled"||!result.value.ok))throw Error("local revocation unavailable");
+ return selected;
 }
 
 // Auth brokers the provider state. Bind our separate PKCE transaction to this browser.

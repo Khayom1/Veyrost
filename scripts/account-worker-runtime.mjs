@@ -50,7 +50,7 @@ async function checkRuntime(version,stale){
  }
 });
 try{
- const post=(op,cookie="",data={})=>mf.dispatchFetch(host+"/api/session/"+op,{method:"POST",headers:{"Content-Type":"application/json",Origin:host,Cookie:cookie,"CF-Connecting-IP":"192.0.2.15"},body:JSON.stringify(data)});
+ const post=(op,cookie="",data={},ip="192.0.2.15")=>mf.dispatchFetch(host+"/api/session/"+op,{method:"POST",headers:{"Content-Type":"application/json",Origin:host,Cookie:cookie,"CF-Connecting-IP":ip},body:JSON.stringify(data)});
  const login=async()=>{
   const result=await post("login","",{email:"user@example.invalid",password:"dummy-fixture",captchaToken:"dummy"});
   assert.equal(result.status,200);
@@ -104,7 +104,25 @@ try{
  assert.equal(live.status,200);
  const cookie=live.headers.get("set-cookie").split(";")[0];
  assert.equal((await mf.dispatchFetch(host+"/api/session",{headers:{Cookie:cookie}})).status,200);
- console.log("PASS workerd and SQLite Durable Objects: rotation concurrency, device revocation, logout and throttling");
+ const targets=[];
+ for(let i=0;i<2;i++){
+  const login=await post("login","",{email:"user@example.invalid",password:"dummy-fixture",captchaToken:"dummy"},"192.0.2.77");
+  assert.equal(login.status,200);targets.push(login.headers.get("set-cookie").split(";")[0]);
+ }
+ logoutUnavailable=true;
+ assert.equal((await post("logout-others",cookie,{confirm:true})).status,503);
+ for(const target of targets){
+  assert.equal((await mf.dispatchFetch(host+"/api/session",{headers:{Cookie:target}})).status,401);
+  assert.equal((await post("refresh",target)).status,401);
+ }
+ assert.equal((await mf.dispatchFetch(host+"/api/session",{headers:{Cookie:cookie}})).status,200);
+ const pending=await (await post("devices",cookie)).json();
+ assert.equal(pending.devices.filter(device=>device.revocationPending).length,2);
+ logoutUnavailable=false;
+ assert.equal((await post("logout-others",cookie,{confirm:true})).status,200);
+ assert.equal((await (await post("devices",cookie)).json()).devices.length,1);
+ assert.equal((await mf.dispatchFetch(host+"/api/session",{headers:{Cookie:cookie}})).status,200);
+ console.log("PASS workerd and SQLite Durable Objects: rotation concurrency, device revocation, current and other-session logout failure/retry, throttling");
  return cookie;
 }finally{await mf.dispose();}
 }
