@@ -165,7 +165,7 @@ jobs:
             path="hosting/$module"
             entry="$(git ls-tree "$SOURCE_SHA" -- "$path")"
             [[ "$entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]] ]]
-            git show "$GITHUB_SHA:$path" > "$RELEASE_DIR/worker/$module"
+            git show "$SOURCE_SHA:$path" > "$RELEASE_DIR/worker/$module"
             node --check "$RELEASE_DIR/worker/$module"
           done
           # Loading the entry point ensures the packaged module closure is complete.
