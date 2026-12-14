@@ -82,6 +82,13 @@ test('Git input yields to cancellation and enforces its deadline on ready tiny c
  const empty=new Request('https://fixture.invalid',{method:'POST',body:new ReadableStream({pull(c){c.enqueue(new Uint8Array())}}),duplex:'half'});
  await assert.rejects(()=>readNativeGitBody(empty,1024));
 });
+test('Git input cleanup cannot wait forever for an untrusted cancellation promise',{timeout:5000},async()=>{
+ let cancelled=false;
+ const body=new ReadableStream({pull(c){c.enqueue(new Uint8Array([1]))},cancel(){cancelled=true;return new Promise(()=>{})}});
+ const req=new Request('https://fixture.invalid',{method:'POST',body,duplex:'half'});
+ await assert.rejects(()=>readNativeGitBody(req,gitLimits.input,10));
+ assert.equal(cancelled,true);
+});
 test('grant revocation during the final live-store read prevents releasing Git bytes',async()=>{
  const a=user(),active=new Set([a.sessionId]),store=fixtureStore(active);
  const created=await store.create(a,'Fixture',await initialGitRepository()),id=created.repositoryId;
