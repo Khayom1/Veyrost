@@ -125,6 +125,29 @@ try{
  assert.deepEqual((await get(owner,alpha)).organization,before);
  console.log('PASS optimistic concurrency, final live-session rollback, revoked/expired MFA and aborted mutation');
 
+ const capped=(await run(owner,{action:'create',slug:'capacity-org',name:'Capacity fixture',description:''})).orgId;
+ const capMember=users.find(x=>x!==owner),capRecipient=users.find(x=>x!==owner&&x!==capMember);
+ const acceptedCap=await invite(owner,capped,capMember);await run(capMember,{action:'accept',token:acceptedCap.token});
+ const pendingCap=await invite(owner,capped,capRecipient);
+ const capTeam=(await edit(owner,capped,'create_team',{slug:'capacity-team',name:'Capacity team'})).teamId;
+ await edit(owner,capped,'team_member',{teamId:capTeam,subjectId:capMember.ownerId,role:'developer'});
+ const capStart=(await get(owner,capped)).organization.revision;
+ // Saturate only this disposable fixture's ordinary history while preserving
+ // one audit row per revision. The reserved tail must still remove authority.
+ await admin.query("insert into studio_collab_private.audit(org_id,revision,actor,action) select $1,n,$2,'settings' from generate_series($3::int,2048) n",[capped,owner.ownerId,capStart+1]);
+ await admin.query("update studio_collab_private.organizations set revision=2048 where id=$1",[capped]);
+ await assert.rejects(()=>edit(owner,capped,'settings',{name:'Over ordinary quota',description:''}),{code:'CAPACITY'});
+ await assert.rejects(()=>edit(owner,capped,'member_role',{subjectId:capMember.ownerId,role:'owner',confirmation:'capacity-org'}),{code:'CAPACITY'});
+ await assert.rejects(()=>edit(owner,capped,'leave'),{code:'INVALID_ARGUMENTS'});
+ await edit(owner,capped,'remove_team_member',{teamId:capTeam,subjectId:capMember.ownerId});
+ await edit(owner,capped,'revoke_invitation',{inviteId:pendingCap.inviteId});
+ await edit(owner,capped,'remove_member',{subjectId:capMember.ownerId});
+ await edit(owner,capped,'delete_team',{teamId:capTeam});
+ await denied(()=>get(capMember,capped));await denied(()=>run(capRecipient,{action:'accept',token:pendingCap.token}));
+ assert.equal((await get(owner,capped)).organization.revision,2052);
+ await assert.rejects(()=>edit(owner,capped,'leave'),{code:'INVALID_ARGUMENTS'});
+ console.log('PASS ordinary history saturation preserves bounded membership/invitation/team revocation and last-owner protection');
+
  const raw=await pool.connect();
  try{
   await raw.query('begin');await raw.query('set local role studio_collab_runtime');
@@ -140,6 +163,9 @@ try{
   ['alter table studio_collab_private.memberships disable row level security','alter table studio_collab_private.memberships enable row level security'],
   ['grant select on studio_collab_private.invitations to studio_collab_runtime','revoke select on studio_collab_private.invitations from studio_collab_runtime'],
   ['alter role studio_collab_runtime_backend inherit','alter role studio_collab_runtime_backend noinherit'],
+  ['alter role studio_collab_owner bypassrls','alter role studio_collab_owner nobypassrls'],
+  ['grant execute on function studio_collab_private.actor() to studio_collab_runtime_backend','revoke execute on function studio_collab_private.actor() from studio_collab_runtime_backend'],
+  ['grant execute on function studio_collab_private.command(text,jsonb) to studio_collab_runtime_backend','revoke execute on function studio_collab_private.command(text,jsonb) from studio_collab_runtime_backend'],
   ['grant execute on function studio_collab_private.actor() to public','revoke execute on function studio_collab_private.actor() from public']
  ]){
   await admin.query(introduce);await denied(()=>run(owner,{action:'list'}));await admin.query(restore);

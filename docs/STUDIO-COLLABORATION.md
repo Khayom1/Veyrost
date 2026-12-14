@@ -130,13 +130,20 @@ provider quota merely from a callback's existence.
 | Active members / lifetime membership rows per organization | 64 / 128 |
 | Teams per organization / members per team | 16 / 32 |
 | Lifetime invitations per organization | 128 |
-| Organization authority revisions and audit rows | 2,048 |
+| Ordinary authority revisions / maximum including reserved revocations | 2,048 / 4,096 |
 | Invitation validity | 1–168 hours |
 | Namespace / name / description | 4–40 ASCII namespace characters / 80 / 500 characters |
 | Inbox / visible audit entries | 100 / latest 100 |
 | API request / response | 4 KiB / 256 KiB |
 | PostgreSQL statement / lock / idle transaction | 5 seconds / 2 seconds / 10 seconds |
 | Recent MFA | Strictly less than five minutes |
+
+The final 2,048 revisions are reserved for membership/team removal, leaving,
+team deletion and invitation decline/revocation. These actions only reduce
+existing authority; their bounded finite objects fit within that reserve.
+Creation, acceptance, settings and role changes stop at the ordinary limit.
+The last-owner rule remains mandatory even in the reserve. Quota exhaustion
+must never force an owner to retain removable access.
 
 Lifetime limits include declined/revoked invitations and audit history. They
 bound pilot storage rather than deleting evidence to free quota. They are not

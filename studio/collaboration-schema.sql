@@ -23,7 +23,7 @@ create table studio_collab_private.organizations(
   ('account','admin','api','auth','billing','git','help','internal','organizations','root','security','settings','studio','support','system','veyrost','www')),
  name text not null check(length(btrim(name)) between 1 and 80 and name !~ '[[:cntrl:]]'),
  description text not null default '' check(length(description)<=500 and description !~ '[[:cntrl:]]'),
- revision integer not null default 1 check(revision between 1 and 2048),
+ revision integer not null default 1 check(revision between 1 and 4096),
  created_by uuid not null references studio_identity_private.subjects(id) on delete restrict,
  created_at timestamptz not null default clock_timestamp()
 );
@@ -116,7 +116,7 @@ create function studio_collab_private.arg_revision(p jsonb) returns integer
 language plpgsql immutable security invoker set search_path='' as $$
 begin
  if jsonb_typeof(p->'revision') is distinct from 'number' or (p->>'revision') !~ '^[1-9][0-9]{0,3}$'
- or (p->>'revision')::int>2048 then raise exception 'Invalid arguments' using errcode='22023'; end if;
+ or (p->>'revision')::int>4096 then raise exception 'Invalid arguments' using errcode='22023'; end if;
  return (p->>'revision')::int;
 end $$;
 create function studio_collab_private.command(act text,p jsonb) returns jsonb
@@ -185,8 +185,8 @@ begin
     'state',case when state='pending' and expires_at<=clock_timestamp() then 'expired' else state end,'expiresAt',expires_at)
     order by created_at desc,id) from studio_collab_private.invitations where org_id=o),'[]'::jsonb) else '[]'::jsonb end,
    'audit',case when manager then coalesce((select jsonb_agg(x order by (x->>'revision')::integer desc) from (
-    select jsonb_build_object('revision',revision,'actor',actor,'action',action,'target',target,'details',details,'at',occurred_at) x
-    from studio_collab_private.audit where org_id=o order by revision desc limit 100) q),'[]'::jsonb) else '[]'::jsonb end);
+    select jsonb_build_object('revision',ae.revision,'actor',ae.actor,'action',ae.action,'target',ae.target,'details',ae.details,'at',ae.occurred_at) x
+    from studio_collab_private.audit ae where ae.org_id=o order by ae.revision desc limit 100) q),'[]'::jsonb) else '[]'::jsonb end);
  end if;
  -- Bounded pilot serialization also makes global/subject quotas race-safe.
  -- All mutations acquire this before any org/team/invitation lock.
@@ -211,12 +211,13 @@ begin
  else o:=studio_collab_private.arg_uuid(p,'orgId'); end if;
  select * into r from studio_collab_private.organizations where id=o for update;
  if not found then raise exception 'Access denied' using errcode='42501'; end if;
- if r.revision>=2048 then raise exception 'Capacity reached' using errcode='54000'; end if;
- next_revision:=r.revision+1;
+  next_revision:=r.revision+1;
  if act in ('accept','decline') then
   select * into invitation from studio_collab_private.invitations where id=invite_id and org_id=o and recipient=who for update;
   if invitation.state is distinct from 'pending' or invitation.expires_at<=clock_timestamp()
   then raise exception 'Invitation unavailable' using errcode='42501'; end if;
+  if r.revision>=4096 or (r.revision>=2048 and act not in ('decline','revoke_invitation','remove_member','leave','remove_team_member','delete_team'))
+ then raise exception 'Capacity reached' using errcode='54000'; end if;
   if act='accept' then
    if studio_collab_private.arg_text(p,'tokenHash',64,64) is distinct from invitation.token_hash
    then raise exception 'Access denied' using errcode='42501'; end if;
@@ -239,6 +240,8 @@ begin
  else
   select role into actor_role from studio_collab_private.memberships where org_id=o and subject_id=who and state='active';
   if not found then raise exception 'Access denied' using errcode='42501'; end if;
+  if r.revision>=4096 or (r.revision>=2048 and act not in ('decline','revoke_invitation','remove_member','leave','remove_team_member','delete_team'))
+ then raise exception 'Capacity reached' using errcode='54000'; end if;
   if studio_collab_private.arg_revision(p)<>r.revision then raise exception 'Revision conflict' using errcode='40001'; end if;
   manager:=actor_role in ('owner','administrator');
   if act='leave' then target:=who;

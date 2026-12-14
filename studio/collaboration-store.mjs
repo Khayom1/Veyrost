@@ -9,7 +9,7 @@ const exact=(v,keys)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v
 const text=(v,min,max)=>typeof v==='string'&&v.isWellFormed()&&v.length>=min&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v);
 const slug=v=>text(v,4,40)&&/^[a-z][a-z0-9-]{2,38}[a-z0-9]$/.test(v);
 const named=v=>text(v,1,80)&&v.trim().length>0;
-const revision=v=>Number.isInteger(v)&&v>=1&&v<=2048;
+const revision=v=>Number.isInteger(v)&&v>=1&&v<=4096;
 const secret=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[A-Za-z0-9_-]{43}$/.test(v);
 export function validCollaborationAction(v){
  if(!v||typeof v!=='object')return false;
@@ -53,6 +53,8 @@ const catalog=String.raw`select
   and rolcanlogin=(rolname=session_user)) from pg_roles where rolname in (session_user,current_user))
  and not exists(select from pg_roles r where r.rolname not in (session_user,current_user) and pg_has_role(session_user,r.oid,'MEMBER'))
  and not pg_has_role(current_user,'studio_collab_owner','MEMBER')
+ and (select count(*)=1 and bool_and(not (rolcanlogin or rolsuper or rolinherit or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication))
+  from pg_roles where rolname='studio_collab_owner')
  and not has_database_privilege(session_user,current_database(),'CREATE')
  and not has_schema_privilege(current_user,'studio_collab_private','CREATE')
  and not has_schema_privilege(session_user,'studio_collab_private','CREATE')
@@ -68,6 +70,8 @@ const catalog=String.raw`select
   from pg_policy where polrelid in (select oid from pg_class where relnamespace='studio_collab_private'::regnamespace))
  and (select prosecdef and proowner='studio_collab_owner'::regrole and proconfig @> array['search_path=""','row_security=on']
   from pg_proc where oid='studio_collab_private.command(text,jsonb)'::regprocedure)
+ and not exists(select from pg_proc p where p.pronamespace='studio_collab_private'::regnamespace
+  and has_function_privilege(session_user,p.oid,'EXECUTE'))
  and not exists(select from pg_proc p where p.pronamespace='studio_collab_private'::regnamespace
   and has_function_privilege(current_user,p.oid,'EXECUTE') and p.oid<>'studio_collab_private.command(text,jsonb)'::regprocedure)
  and not exists(select from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
