@@ -31,7 +31,7 @@ class FixturePool extends Pool{
   assert.equal(o.enableChannelBinding,true);
   assert.equal(o.port,5432);
   assert.equal(o.database,database);
-  super({...o,...local,ssl:{...o.ssl,...tls}});
+  super({...o,...local,ssl:{...o.ssl,...tls,servername:o.host}});
  }
 }
 let db;

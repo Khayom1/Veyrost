@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {cloudIdentity} from './cloud-repository-store.mjs';
 import {inspectGitBundle,gitLimits} from './native-git-pack.mjs';
+import {requirePostgresTls} from './postgres-transport.mjs';
 export const gitUuid=value=>typeof value==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
 export class GitStoreError extends Error{
  constructor(code){super(code);this.code=code}
@@ -24,9 +25,8 @@ export function createNativeGitStore({pool,verifyLiveSession}){
   if(!identity||stillAllowed()!==true)throw denied();
   const c=await pool.connect();let done=false;
   try{
+   requirePostgresTls(c);
    await c.query('begin');
-   const transport=await c.query('select ssl from pg_stat_ssl where pid=pg_backend_pid()');
-   if(transport.rows[0]?.ssl!==true)throw denied();
    await c.query('set local role studio_git_runtime');
    await c.query("set local statement_timeout='5s'");
    await c.query("set local lock_timeout='2s'");
