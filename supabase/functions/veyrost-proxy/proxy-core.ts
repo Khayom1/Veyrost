@@ -2,7 +2,8 @@ import { readBoundedRequestBody } from "../_shared/request-body.ts";
 import { createWindowLimiter, createConcurrencyLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 export type Env = { get(name: string): string | undefined };
-type HandlerOptions = { env: Env; fetchImpl?: typeof fetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number; maxResponseBytes?: number };
+type ProxyFetch = (url: string, init?: RequestInit) => Promise<Response>;
+type HandlerOptions = { env: Env; fetchImpl?: ProxyFetch; now?: () => number; maxRequestsPerMinute?: number; upstreamTimeoutMs?: number; maxResponseBytes?: number };
 const SECURITY_HEADERS = {"cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox; frame-ancestors 'none'","x-frame-options":"DENY","referrer-policy":"no-referrer"};
 const JSON_HEADERS = { "content-type":"application/json; charset=utf-8", ...SECURITY_HEADERS };
 function safeResponseType(value:string|null):string {

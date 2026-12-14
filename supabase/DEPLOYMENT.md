@@ -36,11 +36,11 @@ Before using it:
 1. Restore the Supabase project in the Supabase Dashboard if it is paused.
 2. In GitHub repository Settings → Environments, create an environment named `production`.
 3. Configure required reviewers for that environment and restrict deployment branches to `main`.
-4. Add `SUPABASE_ACCESS_TOKEN` as a secret on the `production` environment. This is a Supabase personal access token used by the CLI; it is **not** an Edge Function secret, service-role key, or GitHub token.
+4. Add `SUPABASE_ACCESS_TOKEN` as a secret on the `production` GitHub Actions environment. This is a Supabase personal access token used by the CLI; it is **not** an Edge Function secret, service-role key, or GitHub token.
 5. Keep provider API keys in Supabase Edge Function Secrets, not GitHub Actions.
-6. Open Actions → Supabase Edge Functions production deploy, select the `main` branch, and explicitly choose `DEPLOY`. The default `NO` choice skips the deployment job.
+6. Open Actions → Supabase Edge Functions production deploy, select `main`, enter the full reviewed commit SHA and explicitly choose `DEPLOY`. Confirm the evidence checkbox only after isolated backup restore, rollback rehearsal and security review. The default skips deployment. The checkbox is an operator attestation, not proof; retain evidence privately for the reviewer.
 
-The workflow checks out `main` without persisting a repository write token, runs `node scripts/supabase-release-check.mjs`, installs Supabase CLI `3.5.0` through `supabase/setup-cli@v3.2.0`, deploys only the two named functions, and lists the deployed functions afterward. It is not triggered by pushes or pull requests. The production environment's reviewers provide the approval gate; the workflow itself has read-only repository permissions and does not print the access token.
+The workflow checks out the immutable dispatch SHA, which must match the operator-reviewed SHA and still be main immediately before deployment, without persisting a repository write token, runs `node scripts/supabase-release-check.mjs`, installs Supabase CLI `3.5.0` through `supabase/setup-cli@v3.2.0`, deploys only the two named functions, and lists the deployed functions afterward. It is not triggered by pushes or pull requests. The production environment's reviewers provide the approval gate; the workflow itself has read-only repository permissions and does not print the access token.
 
 Deployment policy is intentional:
 
@@ -54,17 +54,23 @@ See [the release checklist](RELEASE-CHECKLIST.md) for the operational sequence a
 
 ## CLI fallback
 
-If the GitHub Actions environment is not configured, an operator can deploy from a trusted local machine:
+Use the CLI only under the same backup, rollback, review and explicit production authorization gates. From a trusted local machine:
 
 1. Install Supabase CLI `3.5.0` and authenticate with `supabase login`.
 2. Link the project: `supabase link --project-ref ausqyjwouxfkbnzbyogf`.
 3. Set the provider secrets listed above in the Supabase Dashboard or with a local gitignored `.env` file and `supabase secrets set --env-file .env`. Never commit that file or paste secret values into chat.
-4. From the repository root, run `node scripts/supabase-release-check.mjs`.
+4. From a clean checkout of the exact approved SHA, run `node scripts/supabase-release-check.mjs` and compare the result with the private release record.
 5. Deploy auth: `supabase functions deploy veyrost-auth --remote=ausqyjwouxfkbnzbyogf --no-verify-jwt --yes`.
 6. Deploy proxy: `supabase functions deploy veyrost-proxy --remote=ausqyjwouxfkbnzbyogf --yes`.
 7. Confirm both names with `supabase functions list --remote=ausqyjwouxfkbnzbyogf` and complete the post-deployment checks above.
 
 Do not run the proxy deployment with `--no-verify-jwt`.
+
+## Verify the Cloud runtime, not just the source
+
+Before approval, record the two hosted versions, their gateway JWT flags, and hashes of both entrypoints, cores and shared runtime imports. Compare with the candidate and confirm the correct code is running after deployment; a function name in the dashboard is not sufficient. This inspection is read-only. Keep provider credentials and exports outside Git. If a clean isolated environment is not available, leave the release blocked.
+
+The Auth bootstrap does not implement OTP, MFA, OAuth or SSO itself. Use the existing isolated Account evidence for unchanged flows and verify hosted Auth/Turnstile and session policy separately before any live rollout. Verify the proxy gateway rejects unauthenticated requests, that first-party authenticated calls still work, and that SSO-scoped sessions are not accepted for this proxy. Verify global and local sign-out independently: the browser can clear its local state even if the server cannot confirm session revocation. A successful Auth logout does not instantly expire previously issued access JWTs; keep the existing access-token expiry and service-side authorization protections.
 
 ## Runtime protections
 

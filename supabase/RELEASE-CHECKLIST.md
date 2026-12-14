@@ -13,7 +13,7 @@ Use this checklist for the two Edge Functions. The corporate website is served a
 
 ## Before deployment
 
-- [ ] Confirm the intended release is committed to `main`.
+- [ ] Confirm the exact intended commit is on `main` and required checks passed for that commit. A green PR for another SHA does not qualify.
 - [ ] Review the source diff for `supabase/functions/veyrost-auth/`, `supabase/functions/veyrost-proxy/`, shared helpers, and `supabase/config.toml`.
 - [ ] Confirm `veyrost-auth` has `verify_jwt = false` and `veyrost-proxy` has `verify_jwt = true`.
 - [ ] Confirm the proxy contains no shared GitHub token or app private key and that public-read-only GitHub behavior remains covered by Deno tests.
@@ -26,7 +26,7 @@ Use this checklist for the two Edge Functions. The corporate website is served a
 
 1. Open Actions → **Supabase Edge Functions production deploy**.
 2. Select `main`.
-3. Select `DEPLOY` (the default `NO` choice skips the job).
+3. Select `DEPLOY` (default `NO`). Enter the full reviewed main SHA and enable the evidence attestation only after the backup restore, rollback rehearsal and security review are recorded. A differing dispatch or checkout SHA aborts without deploying.
 4. Approve the `production` environment deployment when GitHub requests reviewer approval.
 5. Confirm the preflight passes before the CLI deployment steps run.
 6. Confirm both deploy steps and the final function-list verification pass.
@@ -66,6 +66,10 @@ Rollback is a forward-only source change on `main`, followed by the same guarded
 5. Commit the reviewed rollback to `main`, run all CI checks, and dispatch the production workflow with `DEPLOY`.
 6. Repeat the post-deployment checks. Keep the legacy token removed once the secure proxy is confirmed deployed.
 
+Record each function's pre-change version and normalized source hashes in a private release record. Keep the reviewed candidate and a separate reviewed, secure rollback tree. Rehearse that rollback tree in a disposable environment with synthetic accounts and verify ordinary sign-in, session revocation, JWT enforcement and the proxy permissions. Do not use the pre-change hosted bundle as an automatic fallback: it can be older than protected main even when gateway flags match. If only one function updates, track the two states independently and prefer a reviewed forward repair. Do not restore customer data or relax JWT, CAPTCHA, origin restrictions or throttling to recover an Edge-only release.
+
+For this candidate the source baseline before the changes is `588f69d786c5d8d739a26a5481312c63d702a81c`; it is provenance, not blanket approval to deploy or revert that tree.
+
 Verify the deployed source and version of both functions independently of the corporate website.
 
 ## Evidence to retain privately
@@ -73,3 +77,11 @@ Verify the deployed source and version of both functions independently of the co
 - Compare deployed module hashes with the reviewed commit. Verify current origin configuration and denial of retired origins before and after deployment.
 - Reconcile migration names, versions and schemas in isolation. Require an encrypted backup with an isolated restore test.
 - Exercise verification, recovery, OAuth and two-account ownership checks with dedicated identities. Keep all credentials, customer data and database exports out of Git and CI artifacts.
+
+### Machine-check the approved Edge revision
+
+Run `node scripts/supabase-edge-parity.mjs FULL_REVIEWED_COMMIT_SHA PRIVATE_EXPORT.json` from a checkout containing the approved commit. Obtain both authenticated [Management API function body exports](https://supabase.com/docs/reference/api/v1-get-a-function-body) and their matching function metadata using read-only access. Collect the active version metadata before and after download; discard the sample if the version changed. Save a private UTF-8 JSON array with one entry per function: `slug`, `version`, `verify_jwt`, `import_map`, and `files` (entries with `name` and exact UTF-8 `content`). Preserve the source paths from the export, not temporary directories outside the function bundle. Do not save that JSON in the repository or upload it with CI.
+
+A nonzero exit is a release blocker. Exit 1 means source or policy differs, including missing or extra dependencies; exit 2 means the export or Git data could not be verified. This prints metadata and file paths, never source, tokens or provider secrets. Compare both functions separately so an inconsistent shared module cannot be masked by the other download.
+
+The Account integration CI starts a disposable local Auth stack and switches a stable loopback HTTP route from the candidate Edge handlers to the pinned, pre-change secure PR head. It checks real local password login and refresh revocation, verifies ES256 tokens against that stack's JWKS, and checks that a real product OAuth token for the same subject is denied by the proxy before and after the switch. The fixture does not use the hosted Edge gateway or replay a production account and is not a production deployment approval. A production rollback remains a separate reviewed, forward-only release.

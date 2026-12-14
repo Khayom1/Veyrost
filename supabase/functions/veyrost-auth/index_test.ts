@@ -89,9 +89,9 @@ Deno.test("auth rejects a malformed explicit origin allowlist instead of enablin
 
 
 Deno.test("auth keeps default origins when the explicit allowlist is blank",async()=>{
-  const h=createAuthHandler({env:env({VEYROST_ALLOWED_ORIGINS:" "}),fetchImpl:async()=>{throw Error("unexpected upstream call");}});
+  const h=createAuthHandler({env:env({VEYROST_ALLOWED_ORIGINS:" ",SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>{throw Error("unexpected upstream call");}});
   const r=await h(new Request("https://edge.test",{method:"POST",headers:{
-    origin:"https://veyrost.com","content-type":"application/json"
+    origin:"https://veyrost.com","content-type":"application/json",apikey:"anon"
   },body:JSON.stringify({action:"unsupported"})}));
   assertEquals(r.status,400);
   assertEquals(await r.json(),{error:"unsupported_auth_action"});
@@ -128,14 +128,15 @@ Deno.test("sign-out rejects unsupported scopes before calling Supabase",async()=
   assertEquals(r.status,400);
   assertEquals(called,false);
 });
-Deno.test("sign-out treats already-invalid sessions as successful global sign-out",async()=>{
-  for(const status of [401,403,404]){
-    const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>new Response(null,{status})});
-    const r=await h(new Request("https://edge.test",{method:"POST",headers:{
-      apikey:"anon","content-type":"application/json"
-    },body:JSON.stringify({action:"sign_out",access_token:"expired-or-revoked.jwt"})}));
-    assertEquals(r.status,200,"already-invalid session status "+status+" should be idempotent");
-    assertEquals(await r.json(),{ok:true});
+Deno.test("sign-out reports unconfirmed server-side revocation without provider details",async()=>{
+  for(const status of [401,403,404,429]){
+    for(const scope of ["global","local"]){
+      const h=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>new Response("private provider fixture",{status})});
+      const r=await h(new Request("https://edge.test",{method:"POST",headers:{apikey:"anon"},body:JSON.stringify({action:"sign_out",access_token:"fixture.access",scope})}));
+      assertEquals(r.status,status===429?429:502);
+      assertEquals(r.headers.get("retry-after"),status===429?"60":null);
+      assertEquals(await r.json(),{error:status===429?"rate_limit_exceeded":"auth_sign_out_failed"});
+    }
   }
 });
 
@@ -344,4 +345,14 @@ Deno.test("auth caps simultaneous requests from one ingress and releases on canc
   controllers[0].abort();assertEquals((await pending[0]).status,502);
   assertEquals((await send(6)).status,200);assertEquals(started,6);
  }finally{for(const c of controllers)c.abort();await Promise.allSettled(pending);}
+});
+
+Deno.test("auth rejects missing project context before reading a request body",async()=>{
+  const handler=createAuthHandler({env:env({SUPABASE_URL:"https://project.supabase.co",SUPABASE_ANON_KEY:"anon"}),fetchImpl:async()=>{throw Error("unexpected upstream request");}});
+  let closed=false;
+  const body=new ReadableStream<Uint8Array>({cancel(){closed=true;}},{highWaterMark:0});
+  const request=new Request("https://edge.test",{method:"POST",body,duplex:"half"} as RequestInit);
+  const response=await handler(request);
+  assertEquals(response.status,401);
+  assertEquals(closed,true);
 });

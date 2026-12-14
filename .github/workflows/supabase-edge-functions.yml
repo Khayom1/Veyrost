@@ -11,6 +11,15 @@ on:
           - NO
           - DEPLOY
         default: NO
+      reviewed_sha:
+        description: Full SHA of the reviewed main commit
+        required: true
+        type: string
+      release_evidence_confirmed:
+        description: Backup restored in isolation, rollback rehearsed, security review complete
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +30,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production == 'DEPLOY' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production == 'DEPLOY' && inputs.release_evidence_confirmed }}
     name: Deploy authenticated Edge Functions
     environment:
       name: production
@@ -31,10 +40,10 @@ jobs:
     env:
       SUPABASE_PROJECT_REF: ausqyjwouxfkbnzbyogf
     steps:
-      - name: Check out main without persisting a write token
+      - name: Check out the immutable dispatch commit
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Set up Node.js for release preflight
@@ -49,6 +58,24 @@ jobs:
         uses: supabase/setup-cli@v3.2.0
         with:
           version: 3.5.0
+
+      - name: Require the reviewed SHA to match the checked-out dispatch commit
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+             [[ "$REVIEWED_SHA" != "$GITHUB_SHA" ]] ||
+             [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "::error::Reviewed SHA, dispatch SHA, and checkout SHA must match"
+            exit 1
+          fi
+          current_main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if [[ "$current_main" != "$GITHUB_SHA" ]]; then
+            echo "::error::Main advanced; review the new commit and dispatch again"
+            exit 1
+          fi
+          printf 'Reviewed Edge release: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy public authentication bootstrap
         env:
