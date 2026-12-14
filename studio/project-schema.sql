@@ -111,13 +111,13 @@ begin
  return v::integer;
 end $$;
 create function studio_project_private.stored_bytes() returns bigint
-language sql volatile security invoker set search_path='' as $
+language sql volatile security invoker set search_path='' as $stored_bytes$
  select coalesce((select sum(octet_length(x.title)+octet_length(x.body)) from studio_project_private.issues x),0)
  +coalesce((select sum(octet_length(x.body)) from studio_project_private.comments x),0)
  +coalesce((select sum(octet_length(x.name)+octet_length(x.description)) from studio_project_private.projects x),0)
  +coalesce((select sum(octet_length(x.name)+octet_length(x.color)) from studio_project_private.labels x),0)
  +coalesce((select sum(octet_length(x.title)) from studio_project_private.milestones x),0)
-$;
+$stored_bytes$;
 create function studio_project_private.command(act text,p jsonb) returns jsonb
 language plpgsql security definer set search_path='' set row_security=on as $$
 declare
