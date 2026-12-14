@@ -23,10 +23,15 @@ Deno.test("proxy keeps the upstream timeout active while a streamed response bod
   assertEquals(r.status,200);
   const reader=r.body!.getReader();
   const pending=reader.read().then(()=>"resolved",()=>"rejected");
-  await new Promise(resolve=>setTimeout(resolve,40));
-  assertEquals(signal?.aborted,true);
-  const outcome=await Promise.race([pending,new Promise(resolve=>setTimeout(()=>resolve("still_pending"),40))]);
-  assertEquals(outcome,"rejected");
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const outcome=await Promise.race([pending,new Promise(resolve=>{watchdog=setTimeout(()=>resolve("still_pending"),500);})]);
+    assertEquals(outcome,"rejected");
+    assertEquals(signal?.aborted,true);
+  } finally {
+    clearTimeout(watchdog);
+    reader.releaseLock();
+  }
 });
 Deno.test("proxy aborts and cancels the upstream stream when the client disconnects",async()=>{
   let signal:AbortSignal|undefined,upstreamCancelled=false;

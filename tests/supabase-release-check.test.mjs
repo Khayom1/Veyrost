@@ -34,6 +34,9 @@ function fixture() {
     "        type: choice",
     "        options: [NO, DEPLOY]",
     "        default: NO",
+    "      release_evidence_confirmed:",
+    "        type: boolean",
+    "        default: false",
     "permissions:",
     "  contents: read",
     "concurrency:",
@@ -41,10 +44,17 @@ function fixture() {
     "  cancel-in-progress: false",
     "jobs:",
     "  deploy:",
-    "    if: " + "$" + "{{ github.ref == 'refs/heads/main' && inputs.confirm_production == 'DEPLOY' }}",
+    "    if: " + "$" + "{{ github.ref == 'refs/heads/main' && inputs.confirm_production == 'DEPLOY' && inputs.release_evidence_confirmed }}",
     "    environment:",
     "      name: production",
     "    steps:",
+    "      - uses: actions/checkout@v7",
+    "        with:",
+    "          ref: ${{ github.sha }}",
+    "      - run: |",
+    '          [[ "$REVIEWED_SHA" != "$GITHUB_SHA" ]]',
+    '          [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]',
+    '          [[ "$current_main" != "$GITHUB_SHA" ]]',
     "      - uses: supabase/setup-cli@v3.2.0",
     "        with:",
     "          version: 3.5.0",
@@ -136,4 +146,15 @@ test("release preflight requires local Supabase state and secret files to remain
   const report = inspectSupabaseRelease({ rootDir: root });
   assert.equal(report.ok, false);
   assert.ok(report.errors.some((error) => error.startsWith("local Supabase state is ignored")));
+});
+
+test("release preflight rejects a moving checkout or missing evidence gate", (t) => {
+  const root = fixture();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, ".github/workflows/supabase-edge-functions.yml");
+  const safe = readFileSync(path, "utf8");
+  writeFileSync(path, safe.replace("ref: ${{ github.sha }}", "ref: main"));
+  assert.ok(inspectSupabaseRelease({ rootDir: root }).errors.includes("immutable reviewed checkout"));
+  writeFileSync(path, safe.replace(" && inputs.release_evidence_confirmed", ""));
+  assert.ok(inspectSupabaseRelease({ rootDir: root }).errors.includes("release evidence attestation"));
 });

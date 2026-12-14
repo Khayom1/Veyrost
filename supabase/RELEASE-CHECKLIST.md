@@ -13,7 +13,7 @@ Use this checklist for the two Edge Functions. The corporate website is served a
 
 ## Before deployment
 
-- [ ] Confirm the intended release is committed to `main`.
+- [ ] Confirm the exact intended commit is on `main` and required checks passed for that commit. A green PR for another SHA does not qualify.
 - [ ] Review the source diff for `supabase/functions/veyrost-auth/`, `supabase/functions/veyrost-proxy/`, shared helpers, and `supabase/config.toml`.
 - [ ] Confirm `veyrost-auth` has `verify_jwt = false` and `veyrost-proxy` has `verify_jwt = true`.
 - [ ] Confirm the proxy contains no shared GitHub token or app private key and that public-read-only GitHub behavior remains covered by Deno tests.
@@ -26,7 +26,7 @@ Use this checklist for the two Edge Functions. The corporate website is served a
 
 1. Open Actions → **Supabase Edge Functions production deploy**.
 2. Select `main`.
-3. Select `DEPLOY` (the default `NO` choice skips the job).
+3. Select `DEPLOY` (default `NO`). Enter the full reviewed main SHA and enable the evidence attestation only after the backup restore, rollback rehearsal and security review are recorded. A differing dispatch or checkout SHA aborts without deploying.
 4. Approve the `production` environment deployment when GitHub requests reviewer approval.
 5. Confirm the preflight passes before the CLI deployment steps run.
 6. Confirm both deploy steps and the final function-list verification pass.
@@ -65,6 +65,10 @@ Rollback is a forward-only source change on `main`, followed by the same guarded
 4. Never restore a shared `GITHUB_TOKEN` or any other credential shared across users. If a safe revert would reintroduce that design, do not deploy it; repair forward instead.
 5. Commit the reviewed rollback to `main`, run all CI checks, and dispatch the production workflow with `DEPLOY`.
 6. Repeat the post-deployment checks. Keep the legacy token removed once the secure proxy is confirmed deployed.
+
+Record each function's pre-change version and normalized source hashes in a private release record. Keep the reviewed candidate and a separate reviewed, secure rollback tree. Rehearse that rollback tree in a disposable environment with synthetic accounts and verify ordinary sign-in, session revocation, JWT enforcement and the proxy permissions. Do not use the pre-change hosted bundle as an automatic fallback: it can be older than protected main even when gateway flags match. If only one function updates, track the two states independently and prefer a reviewed forward repair. Do not restore customer data or relax JWT, CAPTCHA, origin restrictions or throttling to recover an Edge-only release.
+
+For this candidate the source baseline before the changes is `588f69d786c5d8d739a26a5481312c63d702a81c`; it is provenance, not blanket approval to deploy or revert that tree.
 
 Verify the deployed source and version of both functions independently of the corporate website.
 

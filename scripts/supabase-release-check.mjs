@@ -72,6 +72,13 @@ export function inspectSupabaseRelease({ rootDir = ROOT, projectRef = process.en
     !/^\s*(push|pull_request):/m.test(triggerBlock);
   record("manual-only deployment trigger", manualOnly, "production deployment must not run on push or pull_request");
   record("main-only deployment gate", workflow.includes("github.ref == 'refs/heads/main'") && workflow.includes("inputs.confirm_production == 'DEPLOY'"));
+  record("immutable reviewed checkout", workflow.includes("ref: ${{ github.sha }}") &&
+    !/^\s*ref:\s*main\s*$/m.test(workflow) &&
+    workflow.includes('[[ "$REVIEWED_SHA" != "$GITHUB_SHA" ]]') &&
+    workflow.includes('[[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]') &&
+    workflow.includes('[[ "$current_main" != "$GITHUB_SHA" ]]'));
+  record("release evidence attestation", /^\s*if:.*&& inputs\.release_evidence_confirmed\s*}}\s*$/m.test(workflow) &&
+    /^\s*release_evidence_confirmed:\s*$[\s\S]*?^\s*default:\s*false\s*$/m.test(triggerBlock));
   record("protected production environment", /environment:\s*\n\s+name:\s*production/m.test(workflow));
   record("least-privilege workflow token", /permissions:\s*\n\s+contents:\s*read/m.test(workflow) && !/write-all|contents:\s*write/.test(workflow));
   record("deployment concurrency", workflow.includes("cancel-in-progress: false") && workflow.includes("supabase-production"));

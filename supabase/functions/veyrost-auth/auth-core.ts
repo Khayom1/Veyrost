@@ -3,7 +3,8 @@ import { screenNewPassword } from "../_shared/breached-password.ts";
 import { createWindowLimiter, createConcurrencyLimiter } from "../_shared/rate-limit.ts";
 import { allowedBrowserOrigin } from "../_shared/browser-origins.ts";
 type Env = { get(name:string):string|undefined };
-type Options = { env:Env; fetchImpl?:typeof fetch; breachFetchImpl?:typeof fetch; now?:()=>number; upstreamTimeoutMs?:number };
+type AuthFetch = (url: string, init?: RequestInit) => Promise<Response>;
+type Options = { env:Env; fetchImpl?: AuthFetch; breachFetchImpl?:typeof fetch; now?:()=>number; upstreamTimeoutMs?:number };
 function json(data:unknown,status:number,headers:HeadersInit={}){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff",...headers}});}
 function publicKey(env:Env):string{
   const direct=env.get("SUPABASE_PUBLISHABLE_KEY")||env.get("VEYROST_SUPABASE_PUBLISHABLE_KEY");if(direct)return direct;
@@ -19,7 +20,7 @@ function discardResponse(response:Response){
   try{void response.body?.cancel().catch(()=>{});}catch{/* best effort */}
 }
 async function withAuthUpstream<T>(
-  fetchImpl:typeof fetch,url:string,init:RequestInit,signal:AbortSignal,timeoutMs:number,
+  fetchImpl:AuthFetch,url:string,init:RequestInit,signal:AbortSignal,timeoutMs:number,
   consume:(response:Response,signal:AbortSignal,remaining:()=>number)=>Promise<T>,
 ):Promise<T>{
   const controller=new AbortController(),expires=performance.now()+timeoutMs;
@@ -116,7 +117,10 @@ export function createAuthHandler(options:Options){
       if(access){
         try{
           const status=await withAuthUpstream(fetchImpl,base+"/auth/v1/logout"+(scope==="local"?"?scope=local":""),{method:"POST",headers:{"apikey":key,"authorization":"Bearer "+access}},req.signal,Math.min(upstreamTimeoutMs,15_000),async response=>{discardResponse(response);return response.status;});
-          if(!(status>=200&&status<300)&&![401,403,404].includes(status))return json({error:"auth_sign_out_failed"},502,ch);
+          // An invalid or expired access token does not prove that server-side
+          // refresh sessions (particularly other devices) have been revoked.
+          if(status===429)return json({error:"rate_limit_exceeded"},429,{...ch,"retry-after":"60"});
+          if(status<200||status>=300)return json({error:"auth_sign_out_failed"},502,ch);
         }catch{return json({error:"auth_upstream_unavailable"},502,ch);}
       }
       return json({ok:true},200,ch);
