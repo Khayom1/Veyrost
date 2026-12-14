@@ -64,7 +64,99 @@ The encrypted rows-access-v2 receipt binds row contents, identity mappings and o
 
 Run `bash scripts/account-recovery-acceptance.sh` on Linux as a non-root user with PostgreSQL server and client binaries, pg_config, age and coreutils. It creates a temporary local socket cluster with no TCP listener and disposable keys. It exercises a managed-reader role, UUID and MFA changes, an owner change with identical counts, policy and grant changes, FORCE RLS, allowed and denied column access, a damaged archive, a clean restore, an occupied target and nonempty Storage. No credentials are needed.
 
-### Private Android operator
+### Compatible, disposable recovery container
+
+The `recovery/Dockerfile` and `scripts/account-recovery-container.sh` provide a
+separate Linux recovery environment. They do not access the owner's device or
+activate a hosted service. Build and rehearse on a trusted private Linux host
+with an already available local Docker engine; a PRoot userland is insufficient.
+No paid host, external Docker context, or customer-data CI job is supported.
+
+The image pins Debian's multi-architecture base digest, PostgreSQL 17.12 packages,
+Vault 0.3.2 source commit and age 1.4.0 release checksums for amd64/arm64. The image
+contains binaries for plpgsql 1.0, pg_stat_statements 1.11, pgcrypto 1.3,
+uuid-ossp 1.1 and supabase_vault 0.3.2. Build happens before any private mount.
+The launcher records the immutable local image ID and source commit; subsequent
+runs never pull a replacement. Host preparation and image build are not proof
+of restore. A failed build or missing capability is a stop, not an invitation
+to use ordinary PostgreSQL with missing extensions.
+
+Every execution uses no network, no published port, no added Linux capability,
+no privilege escalation, a read-only image and read-only selected inputs. It has
+2 CPU, 2 GiB RAM (no additional swap allowance), 96 processes, 256 file descriptors,
+a 1 GiB temporary recovery filesystem, and a 15-minute deadline. The launcher
+checks Docker's effective settings, and the entrypoint checks network interfaces,
+routes, capabilities and no-new-privileges again. It starts only PostgreSQL over
+a local socket. Database roles are recreated from password-free metadata;
+provider logins remain NOLOGIN and no provider password is imported. Only the
+local bootstrap role connects. Preloads, replication, archiving and autovacuum
+are disabled; event_triggers is off (including ALWAYS/REPLICA/login events),
+session_replication_role is replica, and restored event triggers
+are disabled after their metadata comparison. Container logs are disabled.
+The container and restored database are removed on success or failure.
+
+Use the exact reviewed source commit and run these preparation/rehearsal steps
+before moving any private recovery material:
+
+```bash
+bash scripts/account-recovery-container.sh --build "$PRIVATE_IMAGE_RECORD"
+bash scripts/account-recovery-container.sh --check "$PRIVATE_IMAGE_RECORD"
+bash scripts/account-recovery-container.sh --fixture "$PRIVATE_IMAGE_RECORD"
+```
+
+The image record must be outside the repository. The synthetic rehearsal uses
+real extension binaries, six event triggers, two synthetic owners, UUIDs, MFA
+markers, grants and FORCE RLS. It also runs the existing damaged/truncated-archive
+and metadata-fingerprint rejection tests. It never downloads a production dump.
+
+Collect `scripts/account-recovery-metadata.sql` through an authorized **read-only**
+source connection into a private JSON file, mode 0600. It exports role attributes,
+memberships, extension versions, schema owners/grants, function definition hashes
+(not function bodies), function/default privileges and event metadata. It reads
+no passwords or customer rows. Reconcile its time with the existing archive:
+metadata taken after schema/permission changes must not be silently accepted as
+the archive's historical state. The launcher fails on incompatible metadata.
+No new backup is needed solely to run this procedure.
+
+The owner's single final local command is:
+
+```bash
+bash scripts/account-recovery-container.sh --restore "$PRIVATE_IMAGE_RECORD" \
+  "$PRIVATE_METADATA_JSON" "$PRIVATE_ARCHIVE_DIRECTORY" \
+  "$PROTECTED_IDENTITY_AGE" "$PRIVATE_MANIFEST_PIN_FILE"
+```
+
+The archive directory must have mode 0700; the three input files must have mode
+0600. The manifest pin file contains only the independently retained 64-character
+SHA-256 digest plus a newline. The passphrase is entered at age's hidden terminal
+prompt inside the isolated container. No token or database password is required.
+Do not send any of these materials to chat, GitHub, CI, or an unapproved host.
+
+The existing rows-access-v2 archive format is unchanged. The receipt must match
+before restoration; table/column grants, RLS/FORCE RLS, policies and row contents
+are compared by the existing operator. Additional metadata and validated
+constraints/indexes are checked after restore. Empty **restored** Vault is required:
+Vault's root encryption key is outside a logical dump, so a nonempty vault stops
+the run rather than generating a replacement key. An empty live Vault observed
+later cannot establish that an earlier archive was empty.
+
+PostgreSQL logical dumps do not restore extension ownership. The isolated
+bootstrap superuser owns newly installed extensions; the comparison explicitly
+requires that constrained owner while preserving application table/schema/function
+ownership. Do not rewrite pg_extension to conceal this difference. Provider
+extension ownership and managed extension privileges require review before any
+hosted recovery/cutover. Extension-managed object ACLs and external Vault key
+usability are not covered by the metadata comparison.
+
+Success verifies a private logical recovery rehearsal. It does **not** approve
+production, restore the original provider's secrets/configuration, establish
+live password/MFA usability, or complete erased-record suppression. The separate
+suppression/hold gate in `scripts/account-restore-gate.mjs` remains mandatory,
+including a complete independently verified zero-case inventory when applicable.
+Never infer an empty suppression inventory from the absence of a file. Stop and
+discard the temporary database if suppression or metadata is incomplete.
+
+### Private Android backup operator
 
 Only the recovery owner should run `bash scripts/account-termux-backup.sh` on a trusted, updated device. Use Termux private storage with Bash, PostgreSQL clients, age, jq, curl, CA certificates and coreutils. Verify the exact script hashes independently before running. Do not run this on CI, a shared device, in shared storage or under screen recording. No hosted backup takes place during repository tests.
 
