@@ -52,8 +52,9 @@ Its transaction rechecks the deadline after all asynchronous hashing. The
 deadline is at most ten seconds and never exceeds the session, login, MFA or
 access-token expiration. Logout is serialized with the full admitted operation;
 later operations cannot reuse its old snapshot. The private transport has the
-same deadline and a 128 KiB response cap. A hanging response releases the session
-queue only after its write lease expires, so late SQL cannot mutate after logout.
+same deadline and a 128 KiB response cap. Any ambiguous dispatch/read failure, including an early rejected fetch, a 5xx,
+malformed response or hanging response, releases the session queue only after
+its write lease expires. Abort is advisory; late SQL must not mutate after logout.
 An ambiguous timeout keeps idempotent retry evidence instead of claiming success.
 
 A remote provider revocation occurring just after its successful live response

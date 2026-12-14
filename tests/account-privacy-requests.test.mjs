@@ -162,7 +162,7 @@ test("already revoked local session cannot reach Auth or ledger and failed stora
  });
  const broken={...env,ACCOUNT_PRIVACY:{idFromName:key=>key,get:()=>({fetch:async()=>{throw Error("offline");}})}};
  const other="b".repeat(64);namespaceSession(broken);
- await broken.ACCOUNT_SESSIONS.get(other).fetch("https://internal/create",{method:"POST",body:JSON.stringify(session())});
+ await broken.ACCOUNT_SESSIONS.get(other).fetch("https://internal/create",{method:"POST",body:JSON.stringify({...session(),expiresAt:Date.now()+800})});
  assert.equal((await handleAccountSession(request(SESSION_COOKIE+"="+other,create()),broken)).status,503);
  assert.equal((await env.ACCOUNT_SESSIONS.get(handle).fetch("https://internal/revoke-device",{method:"POST",body:JSON.stringify({owner:ownerA})})).status,503);
  assert.equal((await handleAccountSession(request(cookie,create()),env)).status,401);assert.equal(ledgers.size,0);
@@ -189,13 +189,15 @@ test("ledger rechecks authorization deadline inside the write transaction after 
 test("full ledger refuses new requests without pruning previous cases or blocking status and cancellation",async t=>{
  const {ledger,db}=fixture(t);
  await send(ledger,{operation:"list"});
- const insert=db.prepare("INSERT INTO privacy_requests(id,kind,products,status,created_at,updated_at,revision,idempotency_hash,payload_hash,login_at,mfa_at) VALUES(?,'export','[\"account\"]','cancelled',1,2,2,?, ?,1,1)");
+ const insert=db.prepare("INSERT INTO privacy_requests(id,kind,products,status,created_at,updated_at,revision,idempotency_hash,payload_hash,login_at,mfa_at) VALUES(?,'export','[\"account\"]',?,1,?,?,?,?,1,1)");
  const ids=[];
- for(let i=0;i<100;i++){const id=randomUUID();ids.push(id);insert.run(id,i.toString(16).padStart(64,"0"),"c".repeat(64));}
+ for(let i=0;i<100;i++){const id=randomUUID(),pending=i===99;ids.push(id);insert.run(id,pending?"pending_review":"cancelled",pending?1:2,pending?1:2,i.toString(16).padStart(64,"0"),"c".repeat(64));}
  const result=await send(ledger,create());
  assert.equal(result.status,429);assert.equal((await result.json()).error,"privacy_capacity");
  assert.equal((await (await send(ledger,{operation:"list"})).json()).requests.length,100);
- assert.equal((await send(ledger,{operation:"cancel",id:ids[0],revision:1,confirmation:"CANCEL REQUEST"})).status,200);
+ assert.equal((await send(ledger,{operation:"cancel",id:ids[99],revision:1,confirmation:"CANCEL REQUEST"})).status,200);
+ const closed=db.prepare("SELECT status,revision FROM privacy_requests WHERE id=?").get(ids[99]);assert.equal(closed.status,"cancelled");assert.equal(closed.revision,2);
+ assert.equal(db.prepare("SELECT count(*) AS n FROM privacy_events WHERE action='cancelled'").get().n,1);
  assert.equal((await send(ledger,{operation:"receipt",id:ids[0]})).status,200);
  assert.equal(db.prepare("SELECT count(*) AS n FROM privacy_requests").get().n,100);
 });
@@ -215,4 +217,38 @@ test("unresponsive private transport releases the session queue only when its le
  const logout=object.fetch("https://internal/revoke-device",{method:"POST",body:JSON.stringify({owner:ownerA})});
  assert.equal((await operation).status,503);assert.ok(authoritySent.validUntil<=Date.now());
  assert.equal((await logout).status,200);
+});
+
+test("early ambiguous private transport failures cannot let logout overtake a late ledger write", {timeout:8000},async t=>{
+ for(const mode of ["reject","invalid-json","wrong-owner","gateway-503"]){
+  await t.test(mode,async child=>{
+   const {env,handle}=await appFixture(child),object=env.ACCOUNT_SESSIONS.get(handle),{ledger,db}=fixture(child);
+   await object.fetch("https://internal/delete",{method:"POST"});
+   await object.fetch("https://internal/create",{method:"POST",body:JSON.stringify({...session(),expiresAt:Date.now()+650})});
+   let dispatched,writeComplete=false,logoutAt=0,lateResult,proof;
+   const remote=new Promise(resolve=>{dispatched=resolve;});
+   env.ACCOUNT_PRIVACY={idFromName:key=>key,get:()=>({fetch:async(_url,init)=>{
+    const envelope=JSON.parse(init.body);proof=envelope.authority;
+    // Model delivery to the real ledger even though the reply is lost/corrupt.
+    setTimeout(async()=>{lateResult=await send(ledger,envelope.input,envelope.authority);writeComplete=true;dispatched();},60);
+    if(mode==="reject")throw Error("reply lost after dispatch");
+    if(mode==="invalid-json")return new Response("{broken",{status:200});
+    if(mode==="wrong-owner")return Response.json({subject:ownerB},{status:200});
+    return Response.json({error:"unavailable"},{status:503});
+   }})};
+   child.mock.method(globalThis,"fetch",async(url)=>{
+    if(url===auth+"/auth/v1/user")return Response.json(user());
+    if(url===auth+"/auth/v1/logout?scope=local"){logoutAt=Date.now();assert.equal(writeComplete,true,"remote write orders before logout");return new Response(null,{status:204});}
+    throw Error("unexpected");
+   });
+   const input=create(),operation=object.fetch("https://internal/privacy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});
+   const logout=object.fetch("https://internal/revoke-device",{method:"POST",body:JSON.stringify({owner:ownerA})});
+   await remote;assert.equal(lateResult.status,200);assert.equal(logoutAt,0);
+   assert.equal((await operation).status,503);assert.equal((await logout).status,200);
+   assert.ok(logoutAt>=proof.validUntil,"do not release the queue while a write lease is valid");
+   assert.equal(db.prepare("SELECT count(*) AS n FROM privacy_requests").get().n,1);
+   assert.equal((await send(ledger,create("export"),proof)).status,403,"no mutation after logout under expired authorization");
+   assert.equal(db.prepare("SELECT count(*) AS n FROM privacy_requests").get().n,1);
+  });
+ }
 });
