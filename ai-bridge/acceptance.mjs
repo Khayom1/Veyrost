@@ -39,3 +39,49 @@ try {
 } finally {
   await runtime.dispose()
 }
+
+// Exercise the write path with a private synthetic registry in a separate
+// runtime. The service intercepts every outbound fetch, including mistakes.
+const gate = { GATEWAY_ACCOUNT_ID: 'e'.repeat(32), AI_POLICY_REVISION: 'isolated',
+  GATEWAY_RUN_TOKEN: randomBytes(16).toString('hex') }
+const model = {
+  provider: 'groq', id: 'isolated-test', enabled: true, available: true,
+  price: 'zero', accountVerified: true, hardStop: true, noPaidFallback: true,
+  privacy: 'synthetic', verifiedAt: Date.now() - 1000, expiresAt: Date.now() + 60000,
+  requests: 1, tokens: 200, rpm: 1, inputBound: 128, outputBound: 16, templateOverhead: 32,
+  inputLimit: 128, outputLimit: 16, context: 256, capabilities: ['text'], gatewayVerified: true
+}
+const { bindingPin } = await import(process.cwd() + '/ai-bridge/policy.mjs')
+model.bindingPin = await bindingPin(gate, model)
+const fixture = new Miniflare({
+  modules: true, compatibilityDate: '2026-06-01', scriptPath: 'ai-bridge/fixture.mjs',
+  script: `import { createBridge } from './worker.mjs'
+    import { quotaClass } from './quota.mjs'
+    const models = [${JSON.stringify(model)}]
+    export class Quota extends quotaClass(models) {}
+    export default { fetch: createBridge(models) }`,
+  durableObjects: { QUOTA: { className: 'Quota', useSQLite: true } },
+  bindings: { ...gate, BRIDGE_TOKEN_SHA256: digest, BRIDGE_ENABLED: 'yes',
+    ENABLED_PROFILES: 'fast', BRIDGE_GRANT: JSON.stringify(grant) },
+  outboundService: () => {
+    upstream++
+    return Response.json({ model: model.id, choices: [{ finish_reason: 'stop',
+      message: { role: 'assistant', content: 'VEYROST_OK' } }] })
+  }
+})
+try {
+  const endpoint = 'https://bridge.invalid/v1/'
+  const headers = { authorization: 'Bearer ' + token }
+  const submit = () => fixture.dispatchFetch(endpoint + 'advice', { method: 'POST',
+    headers: { ...headers, 'content-type': 'application/json', 'idempotency-key': randomUUID() },
+    body: JSON.stringify({ mode: 'smoke', profile: 'fast' }) })
+  const responses = await Promise.all([submit(), submit(), submit()])
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 409, 409])
+  const usage = await (await fixture.dispatchFetch(endpoint + 'usage', { headers })).json()
+  assert.equal(usage.usage[0].state, 'ok')
+  assert.equal(usage.usage[0].usage.total, null)
+  assert.equal(upstream, 1)
+  console.log('SQLite concurrent reservation and settlement passed with one intercepted mock dispatch.')
+} finally {
+  await fixture.dispose()
+}

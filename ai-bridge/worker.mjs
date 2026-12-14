@@ -1,5 +1,5 @@
 import { digest, encoder, equal, hex, readJson } from './io.mjs'
-import { APPROVED, eligibility, parseTask, safeOutput } from './policy.mjs'
+import { APPROVED, bindingPin, eligibility, parseTask, safeOutput } from './policy.mjs'
 import { dispatch, PROVIDERS } from './providers.mjs'
 export { Quota } from './quota.mjs'
 
@@ -21,7 +21,8 @@ async function authorize(env, token, scope, assertion) {
   if (!/^Bearer [a-f0-9]{64}$/.test(token) ||
       !equal(await digest(token.slice(7)), env.BRIDGE_TOKEN_SHA256)) return { status: 401 }
   const grant = JSON.parse(env.BRIDGE_GRANT)
-  if (!grant || grant.aud !== 'veyrost-ai' || grant.revoked !== false ||
+  if (!grant || (grant.delegated !== undefined && typeof grant.delegated !== 'boolean') ||
+      grant.aud !== 'veyrost-ai' || grant.revoked !== false ||
       !subject(grant.tenant) || !subject(grant.sub) ||
       !Number.isSafeInteger(grant.exp) || grant.exp <= Date.now() ||
       grant.digest !== env.BRIDGE_TOKEN_SHA256) return { status: 401 }
@@ -81,11 +82,12 @@ async function infer(request, env, grant, models, fetcher, id, send, fail, timeo
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const fp = hex(await crypto.subtle.sign('HMAC', key, encoder.encode(JSON.stringify([grant.owner, task]))))
   const { profile, mode } = task
-  const q = await ledger(env, { ...grant, id, profile, mode, fp, key: await digest(grant.owner + idem) })
+  const q = await ledger(env, { ...grant, id, profile, mode, fp, inputBytes: encoder.encode(task.prompt).length, key: await digest(grant.owner + idem) })
   if (q.error) return fail(q.status, q.error)
   const m = models[q.index]
+  const pin = m && await bindingPin(env, m)
   const start = Date.now()
-  if (q.id !== id || !m || m.id !== q.model || m.provider !== q.provider ||
+  if (!pin || m.bindingPin !== pin || q.id !== id || !m || m.id !== q.model || m.provider !== q.provider ||
       eligibility(m, env, start) !== 'available' || start >= grant.exp ||
       !Number.isSafeInteger(q.maxTokens) || q.maxTokens < 1 ||
       q.maxTokens > Math.min(m.outputBound, mode === 'smoke' ? 16 : 256)) return fail(503, 'disabled')

@@ -1,4 +1,4 @@
-import { APPROVED, DAILY, DAY, eligibility, PROFILES } from './policy.mjs'
+import { APPROVED, bindingPin, DAILY, DAY, eligibility, PROFILES } from './policy.mjs'
 import { PROVIDERS } from './providers.mjs'
 
 const MONTH = 30 * DAY
@@ -59,7 +59,8 @@ function reserve(rows, models, env, x, now) {
   }
   const pinned = PROFILES[x.profile]
   const routes = models.map((m, index) => ({ m, index, ...stateFor(rows, m, env, now) }))
-    .filter(({ m }) => x.providers.includes(m.provider) && (!pinned || pinned === m.provider))
+    .filter(({ m }) => x.inputBytes + m.templateOverhead <= m.inputBound &&
+      x.providers.includes(m.provider) && (!pinned || pinned === m.provider))
   const candidates = routes.filter(r => ['available', 'degraded'].includes(r.health))
     .sort((a, b) => Number(a.health === 'degraded') - Number(b.health === 'degraded') ||
       a.latency - b.latency || b.remaining - a.remaining)
@@ -91,12 +92,16 @@ export function quotaClass(models) {
     }
     async fetch(request) {
       const x = await request.json()
+      const registry = await Promise.all(models.map(async m => {
+        const pin = await bindingPin(this.env, m)
+        return pin && pin === m.bindingPin ? m : { ...m, enabled: false }
+      }))
       const result = this.storage.transactionSync(() => {
         const now = Date.now()
         const history = this.storage.kv.get('attempts') ?? []
         if (history.some(r => !Number.isSafeInteger(r.ts) || r.ts > now)) throw Error('ledger')
         const rows = time(history, now, MONTH)
-        if (x.view) return inspect(rows, models, this.env, x, now)
+        if (x.view) return inspect(rows, registry, this.env, x, now)
         let out
         if (x.finish) {
           const row = rows.find(r => r.id === x.id && r.state === 'pending')
@@ -109,7 +114,7 @@ export function quotaClass(models) {
           if (x.usage) row.usage = x.usage
           out = { saved: true }
         } else {
-          out = reserve(rows, models, this.env, x, now)
+          out = reserve(rows, registry, this.env, x, now)
         }
         if (!out.error) this.storage.kv.put('attempts', rows)
         return out

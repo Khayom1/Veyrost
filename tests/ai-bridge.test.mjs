@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import worker, { createBridge } from '../ai-bridge/worker.mjs'
 import { quotaClass } from '../ai-bridge/quota.mjs'
+import { bindingPin } from '../ai-bridge/policy.mjs'
 import { digest } from '../ai-bridge/io.mjs'
 import { createBridgeClient } from '../ai-bridge/client.mjs'
 
@@ -22,6 +23,9 @@ const policy = {
   requests: 5, tokens: 5000, rpm: 3, inputBound: 512, outputBound: 32,
   inputLimit: 1024, outputLimit: 64, context: 2048, capabilities: ['text'], gatewayVerified: true
 }
+const deployment = { GATEWAY_ACCOUNT_ID: 'b'.repeat(32), GATEWAY_RUN_TOKEN: secret, AI_POLICY_REVISION: 'isolated' }
+policy.bindingPin = await bindingPin(deployment, policy)
+policy.templateOverhead = 32
 const grant = {
   aud: 'veyrost-ai', tenant: 'alpha', sub: 'service', exp: now + 60000,
   revoked: false, digest: hash, daily: 3, providers: ['groq'],
@@ -33,7 +37,7 @@ function setup({ models = [policy], upstream = () => answer(), timeout, history 
   const calls = []
   const env = {
     BRIDGE_ENABLED: 'yes', BRIDGE_GRANT: JSON.stringify(grant), BRIDGE_TOKEN_SHA256: hash,
-    GATEWAY_ACCOUNT_ID: 'b'.repeat(32), GATEWAY_RUN_TOKEN: secret,
+    ...deployment,
     ENABLED_PROFILES: 'fast,auto,paid,analysis,openrouter'
   }
   const storage = {
@@ -67,7 +71,7 @@ test('service, audience, expiry, revocation, scopes and fail-closed bindings', a
   for (const authorization of ['', 'Bearer ' + 'b'.repeat(64), 'Bearer bad']) {
     assert.equal((await run('status', null, { authorization })).status, 401)
   }
-  for (const patch of [{ exp: now - 1 }, { revoked: true }, { aud: 'other' }, { digest: 'x' }]) {
+  for (const patch of [{ exp: now - 1 }, { revoked: true }, { aud: 'other' }, { digest: 'x' }, { delegated: 'true' }]) {
     env.BRIDGE_GRANT = JSON.stringify({ ...grant, ...patch })
     assert.equal((await post(payload)).status, 401)
   }
@@ -106,7 +110,7 @@ test('unverified pricing, missing limits, disabled, expired and exhausted entrie
   for (const patch of [{ price: 'paid' }, { price: undefined }, { accountVerified: false },
     { verifiedAt: now + 10000 }, { expiresAt: now }, { hardStop: false }, { requests: null },
     { tokens: 1 }, { rpm: 0 }, { available: false }, { enabled: false }, { privacy: 'unknown' },
-    { context: 512 }, { capabilities: [] }, { id: 'auto' }, { noPaidFallback: false }]) {
+    { inputBound: 33 }, { bindingPin: 'other' }, { context: 512 }, { capabilities: [] }, { id: 'auto' }, { noPaidFallback: false }]) {
     const { post, calls } = setup({ models: [{ ...policy, ...patch }] })
     assert.ok([403, 429].includes((await post(payload)).status))
     assert.equal(calls.length, 0)
@@ -138,6 +142,7 @@ test('end-to-end client, smoke gate, normalized usage and replay protection', as
   const r = await post(payload, key)
   assert.equal(r.status, 200)
   assert.equal((await post(advice, key)).status, 409)
+  assert.equal((await post({ mode: 'smoke', profile: 'fast' })).status, 409)
   assert.equal((await post(payload)).status, 409)
   assert.equal((await client.advice(advice)).untrusted, true)
   const { usage } = await client.usage()

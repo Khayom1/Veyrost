@@ -20,7 +20,7 @@ export async function readJson(message, limit, signal) {
       signal.throwIfAborted()
       if (done) {
         complete = true
-        if (length !== null && Number(length) !== size) throw Error('length')
+        if (length !== null && !message.headers.has('content-encoding') && Number(length) !== size) throw Error('length')
         return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
       }
       if (size + value.byteLength > limit) throw Error('size')

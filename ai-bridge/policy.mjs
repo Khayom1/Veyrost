@@ -1,5 +1,5 @@
 import { validId } from './providers.mjs'
-import { encoder } from './io.mjs'
+import { digest, encoder } from './io.mjs'
 
 // Retain the deployed broker's content checks and fixed smoke challenge.
 const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[\w-]{16,}|gh[pousr]_[\w]{20,}|github_pat_[\w]{20,}|AIza[\w-]{25,}|AKIA[A-Z0-9]{16}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,})\b|\b(?:bearer|api[_ -]?key|access[_ -]?token|password|client[_ -]?secret|service[_ -]?role|secret[_ -]?key)\s*[:= ]\s*["']?[\w./+=-]{8,}|(?:postgres(?:ql)?|mysql|redis):\/\/|[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}|\b[A-Fa-f0-9]{40,}\b/i;
@@ -27,7 +27,7 @@ const synthetic = new Set([
 export function parseTask(x) {
   if (!x || typeof x.profile !== 'string' || !Object.hasOwn(PROFILES, x.profile)) return
   const keys = Object.keys(x).sort().join(',')
-  if (x.mode === 'smoke' && keys === 'mode,profile') return { ...x, prompt: SMOKE }
+  if (x.mode === 'smoke' && keys === 'mode,profile') return { profile: x.profile, mode: 'smoke', prompt: SMOKE }
   if (x.mode !== 'advice' || keys !== 'classification,mode,profile,task' ||
       x.classification !== 'public_or_synthetic' || typeof x.task !== 'string') return
   const task = x.task.normalize('NFKC').trim()
@@ -42,13 +42,23 @@ export function safeOutput(text, mode, secrets) {
     (mode !== 'smoke' || text.trim() === 'VEYROST_OK')
 }
 
+// Pin each private approval to its exact deployment and key revision. The
+// revision must change on any Gateway alias, billing or provider-key change.
+export async function bindingPin(env, model) {
+  if (!/^[a-f0-9]{32}$/.test(env.GATEWAY_ACCOUNT_ID) ||
+      typeof env.AI_POLICY_REVISION !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(env.AI_POLICY_REVISION)) return null
+  return digest(JSON.stringify([env.GATEWAY_ACCOUNT_ID, env.AI_POLICY_REVISION,
+    model.provider, model.id, model.upstream, model.provider === 'workers' ? null : env.GATEWAY_RUN_TOKEN]))
+}
+
 const positive = n => Number.isSafeInteger(n) && n > 0
 export function eligibility(m, env, now) {
   if (!validId(m.provider, m.id) || /(^|\/)(auto|free|latest)$/.test(m.id) ||
       m.enabled !== true || m.available !== true) return 'disabled'
   if (m.provider === 'openrouter' && (!m.id.endsWith(':free') ||
       typeof m.upstream !== 'string' || !/^[a-z0-9-]+$/.test(m.upstream))) return 'disabled'
-  if (m.price !== 'zero' || m.accountVerified !== true || m.hardStop !== true ||
+  if (!positive(m.templateOverhead) || m.templateOverhead >= m.inputBound ||
+      m.price !== 'zero' || m.accountVerified !== true || m.hardStop !== true ||
       m.noPaidFallback !== true || m.privacy !== 'synthetic' ||
       !positive(m.verifiedAt) || !positive(m.expiresAt) || now < m.verifiedAt ||
       now >= m.expiresAt || m.expiresAt - m.verifiedAt > DAY ||
