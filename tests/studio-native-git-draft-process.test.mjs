@@ -31,7 +31,7 @@ test('real Git drafts preserve binary OIDs/history/modes and publish only staged
   await git(source,['checkout','--quiet','work']);await git(source,['merge','--quiet','--no-ff','topic','-m','Original two-parent merge']);
   const oid=(await git(source,['rev-parse','HEAD'])).toString().trim(),ref='refs/heads/work';
   const refs=Object.fromEntries((await git(source,['for-each-ref','--format=%(refname) %(objectname)'])).toString().trim().split('\n').map(v=>v.split(' ')));
-  await git(source,['bundle','create',join(root,'base.bundle'),'--all']);
+  await git(source,['bundle','create','--version=2',join(root,'base.bundle'),...Object.keys(refs)]);
   const snapshot={bundle:await readFile(join(root,'base.bundle')),refs};
   const created=await nativeGitDraftBranch(snapshot,{ref:'refs/heads/browser',baseRef:'refs/heads/main',baseOid:main});
   assert.equal(created.refs['refs/heads/browser'],main);assert.equal(created.refs['refs/heads/main'],main);
