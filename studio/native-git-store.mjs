@@ -9,7 +9,7 @@ export class GitStoreError extends Error{
 const denied=()=>new GitStoreError('ACCESS_DENIED');
 const sqlErrors={'40001':'CONFLICT','23505':'CONFLICT','54000':'CAPACITY','42501':'ACCESS_DENIED',
  '23514':'INVALID_ARGUMENTS','23503':'ACCESS_DENIED','22023':'INVALID_ARGUMENTS'};
-const snapshot=row=>({repositoryId:row.repository_id,name:row.name,revision:row.revision,refs:row.refs,
+const snapshot=row=>({repositoryId:row.repository_id,name:row.name,archived:row.archived,revision:row.revision,refs:row.refs,
  ...(row.bundle?{bundle:row.bundle,digest:row.digest}:{})});
 const oid=value=>typeof value==='string'&&/^[0-9a-f]{40}$/.test(value);
 const pullView=(row,refs)=>({pullId:row.pull_id,number:row.number,title:row.title,sourceRef:row.source_ref,
@@ -46,6 +46,9 @@ export function createNativeGitStore({pool,verifyLiveSession}){
     and not exists(select from pg_roles r where r.rolname not in (session_user,current_user) and pg_has_role(session_user,r.oid,'MEMBER'))
     and (select count(*)=5 and bool_and(c.relrowsecurity and c.relforcerowsecurity)
       from pg_class c where c.relnamespace='studio_git_private'::regnamespace and c.relkind='r')
+    and (select count(*)=2 from pg_trigger t where not t.tgisinternal and t.tgenabled='O' and (
+      (t.tgrelid='studio_git_private.repositories'::regclass and t.tgname='archived_repository_guard' and t.tgfoid='studio_git_private.guard_archived_repository()'::regprocedure)
+      or (t.tgrelid='studio_git_private.pull_requests'::regclass and t.tgname='archived_review_guard' and t.tgfoid='studio_git_private.guard_archived_review()'::regprocedure)))
     and not has_database_privilege(session_user,current_database(),'CREATE')
     and not has_schema_privilege(current_user,'studio_git_private','CREATE')
     and not has_schema_privilege(session_user,'studio_git_private','CREATE')
@@ -68,14 +71,18 @@ export function createNativeGitStore({pool,verifyLiveSession}){
   }finally{c.release(done?undefined:true)}
  }
  return Object.freeze({
-  async list(session){return transaction(session,async(c,i)=>{
-   const {rows}=await c.query('select repository_id,name,revision,refs from studio_git_private.repositories where owner_id=$1 order by created_at,repository_id limit 8',[i.ownerId]);
-   return rows.map(snapshot);
-  })},
+  async list(session,query=''){
+   if(typeof query!=='string'||!query.isWellFormed()||query.length>60||/[\x00-\x1f\x7f]/.test(query))throw new GitStoreError('INVALID_ARGUMENTS');
+   const needle=query.normalize('NFKC').toLowerCase().trim();
+   return transaction(session,async(c,i)=>{
+    const {rows}=await c.query('select repository_id,name,archived,revision,refs from studio_git_private.repositories where owner_id=$1 order by created_at,repository_id limit 8',[i.ownerId]);
+    return rows.map(snapshot).filter(row=>row.name.normalize('NFKC').toLowerCase().includes(needle));
+   });
+  },
   async get(session,id){
    if(!gitUuid(id))throw denied();
    return transaction(session,async(c,i)=>{
-    const {rows}=await c.query('select repository_id,name,revision,refs,bundle,digest from studio_git_private.repositories where owner_id=$1 and repository_id=$2',[i.ownerId,id]);
+    const {rows}=await c.query('select repository_id,name,archived,revision,refs,bundle,digest from studio_git_private.repositories where owner_id=$1 and repository_id=$2',[i.ownerId,id]);
     return checkedSnapshot(rows[0]);
    });
   },
@@ -101,7 +108,7 @@ export function createNativeGitStore({pool,verifyLiveSession}){
   async listPulls(session,id){
    if(!gitUuid(id))throw denied();
    return transaction(session,async(c,i)=>{
-    const result=await c.query('select repository_id,name,revision,refs from studio_git_private.repositories where owner_id=$1 and repository_id=$2',[i.ownerId,id]);
+    const result=await c.query('select repository_id,name,archived,revision,refs from studio_git_private.repositories where owner_id=$1 and repository_id=$2',[i.ownerId,id]);
     const repo=result.rows[0];if(!repo)throw denied();
     const {rows}=await c.query('select * from studio_git_private.pull_requests where owner_id=$1 and repository_id=$2 order by number desc limit 64',[i.ownerId,id]);
     return {repository:snapshot(repo),pulls:rows.map(row=>pullView(row,repo.refs))};
@@ -110,7 +117,7 @@ export function createNativeGitStore({pool,verifyLiveSession}){
   async getPull(session,id,pullId){
    if(!gitUuid(id)||!gitUuid(pullId))throw denied();
    return transaction(session,async(c,i)=>{
-    const result=await c.query('select repository_id,name,revision,refs,bundle,digest from studio_git_private.repositories where owner_id=$1 and repository_id=$2',[i.ownerId,id]);
+    const result=await c.query('select repository_id,name,archived,revision,refs,bundle,digest from studio_git_private.repositories where owner_id=$1 and repository_id=$2',[i.ownerId,id]);
     const repository=checkedSnapshot(result.rows[0]);
     const {rows}=await c.query('select * from studio_git_private.pull_requests where owner_id=$1 and repository_id=$2 and pull_id=$3',[i.ownerId,id,pullId]);
     if(!rows[0])throw denied();
@@ -145,6 +152,14 @@ export function createNativeGitStore({pool,verifyLiveSession}){
     const {rows}=await c.query('select studio_git_private.merge_pull($1,$2,$3,$4,$5,$6,$7,$8::jsonb) as revision',
      [id,pullId,revision,sourceOid,targetOid,value.refs['refs/heads/main'],value.bundle,JSON.stringify(value.refs)]);
     return {revision:rows[0].revision,mergedOid:value.refs['refs/heads/main']};
+   },stillAllowed);
+  },
+  async editRepository(session,id,revision,operation,name,stillAllowed){
+   if(!gitUuid(id)||!Number.isSafeInteger(revision)||revision<1||!['rename','archive','unarchive'].includes(operation)||
+     (operation==='rename'?(typeof name!=='string'||!name.isWellFormed()||!name.trim()||name.length>60||/[\x00-\x1f\x7f]/.test(name)):name!==null))throw new GitStoreError('INVALID_ARGUMENTS');
+   return transaction(session,async c=>{
+    const {rows}=await c.query('select studio_git_private.edit_repository($1,$2,$3,$4) as revision',[id,revision,operation,name]);
+    return {revision:rows[0].revision};
    },stillAllowed);
   }
  });

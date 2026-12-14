@@ -24,11 +24,13 @@ export async function nativeGitReviewAction({store,session,data,stillAllowed}){
   if(!Number.isSafeInteger(data.revision)||data.revision<1||!gitBranch(data.sourceRef)||
     typeof data.title!=='string'||!data.title.isWellFormed()||!data.title.trim()||data.title.length>120||/[\x00-\x1f\x7f]/.test(data.title))fail('INVALID_ARGUMENTS');
   const repo=await store.get(session,id);
+  if(repo.archived===true)fail('ACCESS_DENIED');
   if(repo.revision!==data.revision)fail('CONFLICT');
   await nativeGitCompare(repo,{sourceRef:data.sourceRef,sourceOid:repo.refs[data.sourceRef],targetOid:repo.refs['refs/heads/main']});
   return store.openPull(session,id,data.revision,data.sourceRef,data.title,stillAllowed);
  }
  const {repository,pull}=await store.getPull(session,id,pullId);
+ if(repository.archived===true&&data.action!=='pullCompare')fail('ACCESS_DENIED');
  if(pull.stale||!['open','approved'].includes(pull.status))fail('CONFLICT');
  if(data.action==='pullCompare'){
   const comparison=await nativeGitCompare(repository,pull);

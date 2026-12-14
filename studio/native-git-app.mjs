@@ -16,7 +16,7 @@ export function createNativeGitApp(options={}){
   if(url.pathname==='/native-git.css')return new Response(nativeGitCss,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
   return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
    '<title>Git · VEYROST Studio</title><link rel="stylesheet" href="/native-git.css"><body><header><a href="/">VEYROST Studio</a> <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></header>'+
-   '<main><h1>Git</h1><p id="description"></p><p id="status" role="status" aria-live="polite"></p><fieldset id="controls"><legend id="create-label"></legend><label id="name-label" for="name"></label> <input id="name" maxlength="60" autocomplete="off"><button id="create" type="button"></button><button id="refresh" type="button"></button></fieldset><div id="repositories"></div></main><script src="/native-git.js" defer></script></body></html>',
+   '<main><h1>Git</h1><p id="description"></p><p id="status" role="status" aria-live="polite"></p><fieldset id="controls"><legend id="create-label"></legend><label id="name-label" for="name"></label> <input id="name" maxlength="60" autocomplete="off"><button id="create" type="button"></button><label id="search-label" for="search"></label><input id="search" type="search" maxlength="60" autocomplete="off"><button id="refresh" type="button"></button></fieldset><div id="repositories"></div></main><script src="/native-git.js" defer></script></body></html>',
    {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  };
 }
@@ -40,7 +40,7 @@ function nativeGitClient(){
   for(const node of document.querySelectorAll('input[type="password"]'))node.value='';
   $('repositories').replaceChildren();
  };
- const clearPrivate=()=>{clearPanels();$('name').value=''};
+ const clearPrivate=()=>{clearPanels();$('name').value='';$('search').value=''};
  window.addEventListener('pagehide',()=>{epoch++;visible=false;busy=false;clearPrivate()});
  window.addEventListener('pageshow',event=>{visible=true;if(event.persisted)task(load)});
  async function call(data){
@@ -55,18 +55,19 @@ function nativeGitClient(){
   try{await fn();if(start===epoch)$('status').textContent=''}
   catch(error){if(start!==epoch)return;if(error.message==='signin')clearPrivate();$('status').textContent=error.message==='signin'?t('Sign in and verify MFA in Account.','Войдите и подтвердите MFA в Account.','Дар Account ворид шавед ва MFA-ро тасдиқ кунед.'):
    error.message==='quota'?t('Repository or complete comparison exceeds its resource limit.','Превышен лимит репозитория или полного сравнения.','Репозиторий ё муқоисаи пурра аз маҳдудият гузашт.'):
-   error.message==='conflict'?t('The review changed or has merge conflicts. Refresh; resolve conflicts on the source branch and open a new review.',
-    'Изменения устарели или конфликтуют. Обновите список; исправьте конфликты в исходной ветке и откройте новый запрос.',
-    'Баррасӣ тағйир ёфт ё ихтилофи merge дорад. Навсозӣ кунед; ихтилофро дар шохаи манбаъ ҳал карда, дархости нав кушоед.'):
+   error.message==='conflict'?t('Repository state changed or the review has merge conflicts. Refresh before retrying. Resolve merge conflicts on the source branch and open a new review.',
+    'Состояние репозитория изменилось или слияние конфликтует. Обновите список перед повтором. Исправьте конфликты в исходной ветке и откройте новый запрос.',
+    'Ҳолати репозиторий тағйир ёфт ё ихтилофи merge вуҷуд дорад. Пеш аз такрор навсозӣ кунед. Ихтилофро дар шохаи манбаъ ҳал карда, дархости нав кушоед.'):
    t('Request failed. Refresh the repository before trying again.','Ошибка. Обновите репозиторий перед повтором.','Дархост иҷро нашуд. Пеш аз такрор репозиторийро навсозӣ кунед.')}
   finally{if(start===epoch){busy=false;select.disabled=false;$('controls').disabled=false;$('repositories').inert=false}}
  }
  const button=(text,fn)=>el('button',text,{type:'button',onclick:()=>task(fn)});
  async function load(){
   const start=epoch;
-  const {repositories}=await call({action:'list'});
+  const {repositories}=await call({action:'list',query:$('search').value});
   if(start!==epoch||!visible)return;
   clearPanels();
+  if(!repositories.length)$('repositories').append(el('p',t('No repositories match this view.','В этом списке нет репозиториев.','Дар ин рӯйхат репозиторий вуҷуд надорад.')));
   for(const repo of repositories){
    const panel=el('section',''),tokenArea=el('div',''),branch=el('input','',{value:'work',maxLength:48,autocomplete:'off'});
    const clearTokens=()=>{for(const node of tokenArea.querySelectorAll('input'))node.value='';tokenArea.replaceChildren()};
@@ -79,7 +80,7 @@ function nativeGitClient(){
     clearTokens();tokenArea.replaceChildren(el('p',t('Username: studio. Copy the temporary password.','Логин: studio. Скопируйте временный пароль.','Номи корбар: studio. Рамзи муваққатиро нусха гиред.')),token);
     setTimeout(()=>{token.value='';if(token.parentNode===tokenArea)tokenArea.replaceChildren()},Math.max(0,grant.expiresAt-Date.now()));
    };
-   panel.append(el('h2',repo.name),el('p',t('Private · main is protected','Приватный · main защищена','Хусусӣ · main ҳифз шудааст')),
+   panel.append(el('h2',repo.name),el('p',repo.archived?t('Archived · read only','В архиве · только чтение','Дар бойгонӣ · танҳо хондан'):t('Private · main is protected','Приватный · main защищена','Хусусӣ · main ҳифз шудааст')),
     el('pre','git -c credential.helper= clone '+repo.cloneUrl),
     button(t('Read password · 2 min','Пароль чтения · 2 мин','Рамзи хондан · 2 дақ'),issue('read')));
    const label=el('label',t('Push branch: ','Ветка для push: ','Шоха барои push: '));label.append(branch);
@@ -93,7 +94,7 @@ function nativeGitClient(){
       'Пеш аз муттаҳидсозӣ ба main тағйиротро баррасӣ кунед. Тасдиқи соҳиб то панҷ дақиқа, дар ҳудуди муҳлати сессия ва MFA, эътибор дорад; тағйири ҳар шоха баррасии навро талаб мекунад.')));
     const source=el('select','',{ariaLabel:t('Source branch','Исходная ветка','Шохаи манбаъ')}),title=el('input','',{maxLength:120,autocomplete:'off',ariaLabel:t('Pull request title','Название запроса','Унвони дархост')});
     for(const ref of Object.keys(repository.refs).filter(ref=>ref!=='refs/heads/main'))source.append(el('option',ref.slice(11),{value:ref}));
-    if(source.options.length){
+    if(source.options.length&&!repository.archived){
      const create=el('fieldset',''),sourceLabel=el('label',t('Source branch','Исходная ветка','Шохаи манбаъ')),titleLabel=el('label',t('Title','Название','Унвон'));
      sourceLabel.append(source);titleLabel.append(title);
      create.append(el('legend',t('New pull request','Новый запрос','Дархости нав')),sourceLabel,titleLabel,
@@ -113,27 +114,40 @@ function nativeGitClient(){
        const start=epoch,result=await call({action:'pullCompare',repositoryId:repo.repositoryId,pullId:pull.pullId});
        if(start!==epoch||!visible)return;
        comparison.replaceChildren(el('p',t('Commits: ','Коммитов: ','Commit-ҳо: ')+result.comparison.commits),
-        el('pre',result.comparison.diff||t('No file changes; commit history differs.','Файлы не изменены; отличается история.','Файлҳо яксонанд; таърих фарқ мекунад.'),{tabIndex:0}),
-        button(t('Approve these changes','Одобрить эти изменения','Тасдиқи ин тағйирот'),async()=>{
+        el('pre',result.comparison.diff||t('No file changes; commit history differs.','Файлы не изменены; отличается история.','Файлҳо яксонанд; таърих фарқ мекунад.'),{tabIndex:0}));
+       if(!repository.archived)comparison.append(button(t('Approve these changes','Одобрить эти изменения','Тасдиқи ин тағйирот'),async()=>{
          await call({action:'pullApprove',repositoryId:repo.repositoryId,pullId:pull.pullId,sourceOid:result.comparison.sourceOid,targetOid:result.comparison.targetOid});await loadPulls();
         }));
       }));
-      if(pull.status==='approved')item.append(button(t('Merge approved changes','Объединить одобренные изменения','Муттаҳидсозии тағйироти тасдиқшуда'),async()=>{
+      if(pull.status==='approved'&&!repository.archived)item.append(button(t('Merge approved changes','Объединить одобренные изменения','Муттаҳидсозии тағйироти тасдиқшуда'),async()=>{
        await call({action:'pullMerge',repositoryId:repo.repositoryId,pullId:pull.pullId,revision:repository.revision,sourceOid:pull.sourceOid,targetOid:pull.targetOid});await load();
       }));
      }
-     if(pending)item.append(button(t('Close pull request','Закрыть запрос','Бастани дархост'),async()=>{
+     if(pending&&!repository.archived)item.append(button(t('Close pull request','Закрыть запрос','Бастани дархост'),async()=>{
       await call({action:'pullClose',repositoryId:repo.repositoryId,pullId:pull.pullId});await loadPulls();
      }));
      if(pull.mergedOid)item.append(el('pre',pull.mergedOid,{tabIndex:0}));
      item.append(comparison);pullArea.append(item);
     }
    }
-   panel.append(label,button(t('Single push password · 2 min','Пароль для одного push · 2 мин','Рамз барои як push · 2 дақ'),issue('write')),
-    button(t('Revoke all Git passwords','Отозвать все пароли Git','Бозхондани ҳамаи рамзҳои Git'),async()=>{
+   if(!repo.archived)panel.append(label,button(t('Single push password · 2 min','Пароль для одного push · 2 мин','Рамз барои як push · 2 дақ'),issue('write')));
+   panel.append(button(t('Revoke all Git passwords','Отозвать все пароли Git','Бозхондани ҳамаи рамзҳои Git'),async()=>{
      await call({action:'revoke',repositoryId:repo.repositoryId});clearTokens();
     }),tokenArea,el('pre',Object.entries(repo.refs).map(([name,oid])=>name+' '+oid).join('\n'),{tabIndex:0}),
     button(t('Pull requests','Запросы на слияние','Дархостҳои муттаҳидсозӣ'),loadPulls),pullArea);
+   const settings=el('fieldset','');settings.append(el('legend',t('Repository settings','Настройки репозитория','Танзимоти репозиторий')));
+   if(!repo.archived){
+    const name=el('input','',{value:repo.name,maxLength:60,autocomplete:'off'}),nameLabel=el('label',t('Repository name','Название репозитория','Номи репозиторий'));
+    nameLabel.append(name);settings.append(nameLabel,button(t('Rename repository','Переименовать репозиторий','Иваз кардани номи репозиторий'),async()=>{
+     await call({action:'repositoryRename',repositoryId:repo.repositoryId,revision:repo.revision,name:name.value});await load();
+    }));
+   }
+   settings.append(el('p',t('Archiving keeps Git history readable, blocks writes and clears owner approvals and Git passwords. Unarchiving requires new approvals and passwords.',
+    'Архив сохраняет историю для чтения, запрещает запись и сбрасывает одобрения владельца и пароли Git. После восстановления нужны новые одобрения и пароли.',
+    'Бойгонӣ таърихи Git-ро барои хондан нигоҳ медорад, сабтро манъ мекунад ва тасдиқи соҳиб ва рамзҳои Git-ро бекор мекунад. Баъди баровардан аз бойгонӣ тасдиқ ва рамзҳои нав лозиманд.')),
+    button(repo.archived?t('Unarchive repository','Восстановить из архива','Баровардан аз бойгонӣ'):t('Archive repository','Архивировать репозиторий','Ба бойгонӣ гузоштан'),async()=>{
+     await call({action:repo.archived?'repositoryUnarchive':'repositoryArchive',repositoryId:repo.repositoryId,revision:repo.revision});await load();
+    }));panel.append(settings);
    $('repositories').append(panel);
   }
  }
@@ -144,11 +158,14 @@ function nativeGitClient(){
    'Таърихи аслии Git. Репозиторийҳои хусусӣ то 4 MiB. Пеш аз push шоха созед; сабти мустақим ба main манъ аст.');
   $('create-label').textContent=t('New Git repository','Новый Git-репозиторий','Репозиторийи нави Git');
   $('name-label').textContent=t('Name','Название','Ном');
+  $('search-label').textContent=t('Search your repositories','Поиск ваших репозиториев','Ҷустуҷӯи репозиторийҳои шумо');
   $('create').textContent=t('Create private repository','Создать приватный репозиторий','Сохтани репозиторийи хусусӣ');
   $('refresh').textContent=t('Refresh','Обновить','Навсозӣ');
  }
  select.onchange=()=>{labels();task(load)};
  $('refresh').onclick=()=>task(load);
- $('create').onclick=()=>task(async()=>{await call({action:'create',name:$('name').value});$('name').value='';await load()});
+ $('search').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();task(load)}};
+ $('search').onsearch=()=>task(load);
+ $('create').onclick=()=>task(async()=>{await call({action:'create',name:$('name').value});$('name').value='';$('search').value='';await load()});
  labels();task(load);
 }

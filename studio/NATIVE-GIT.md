@@ -17,8 +17,8 @@ This is a separate native Git repository namespace. Existing UUID snapshot
 repositories and the review remote helper are unchanged. There is no automatic
 migration, silent history conversion or simultaneous browser snapshot writer.
 
-Owners can create and list private Git repositories at `/git-repositories`,
-select a branch and issue/revoke temporary credentials. The page supports
+Owners can create, list, search, rename and archive private Git repositories at
+`/git-repositories`, select a branch and issue/revoke temporary credentials. The page supports
 Tajik, Russian and English. Passwords expire, disappear after authentication
 denial and are cleared when leaving the page. Responses from a previous page
 lifetime cannot restore private panels or credentials.
@@ -36,7 +36,9 @@ Do not describe this bounded increment as the entire Studio Git platform.
 1. Review and apply `native-git-storage.sql` only to the dedicated Studio
    PostgreSQL 17 database after identity enrollment exists. Then review and apply
    `native-git-review.sql`, which adds the fifth FORCE RLS table and the explicit
-   protected-main review functions. The adapter rejects an incomplete catalog.
+   protected-main review functions. Apply `native-git-lifecycle.sql` next for
+   archive guards, metadata mutation and audit columns. The adapter rejects an
+   incomplete catalog, disabled archive triggers and missing RLS protection.
    It creates a separate schema and roles. The backend role is initially `NOLOGIN`; the files contain
    no password. Existing identity and snapshot schemas are not changed.
 2. Privately provision `studio_git_runtime_backend` with a distinct credential
@@ -130,6 +132,31 @@ Bundle replacement, quota adjustment, revision audit and review consumption
 commit atomically only after the final live-session check. A lost response after
 commit requires refreshing the current refs and review state before a retry.
 
+## Repository names, search and reversible archive
+
+Names are persisted metadata, limited to 60 characters. Renaming keeps the same
+repository UUID, clone URL, Git object IDs, refs and bundle bytes. Search runs
+only over the current owner's bounded repository list; it compares literal,
+Unicode-normalized case-insensitive names. SQL wildcard and regular-expression
+characters have no special meaning. Archived repositories remain searchable.
+
+Archiving preserves clone/fetch and comparison access while blocking pushes,
+renames and review mutations. It clears all outstanding owner approvals and
+revokes temporary Git passwords, including in-flight writes before their final
+database check. A freshly issued read password can fetch an archived repository.
+Unarchiving restores write eligibility; it does not restore a prior approval or
+password. The owner must obtain new credentials and explicitly approve a review
+again. Archiving is reversible and does not delete repository data.
+
+Rename, archive and unarchive require the same live, recent-MFA owner session as
+Git operations. Each action locks the repository and compares the displayed
+revision. Concurrent edits have one winner; stale edits require a refresh. The
+name/archive state, new revision, approval invalidation and audit entry commit
+in one transaction after the final session check. SQL triggers also enforce
+archived read-only behavior independently of the HTTP checks. Metadata edits
+use the existing bounded revision budget without changing stored bundle quota.
+Repeating an unchanged name or archive state does not consume a revision.
+
 ## Persistence and resource contract
 
 | Boundary | Enforced limit |
@@ -141,7 +168,7 @@ commit requires refreshing the current refs and review state before a retry.
 | Total expanded object contents | 16 MiB |
 | Cumulative inflated delta instructions and ordinary objects | 16 MiB per pack |
 | Objects / branch refs | 2,048 / 16 |
-| Accepted revisions per repository | 128 |
+| Accepted Git or metadata revisions per repository | 128 |
 | Pull requests per repository, including closed/merged requests | 64 |
 | Complete textual comparison | 128 KiB |
 | Per-owner repositories / active bundle bytes | 8 / 16 MiB |
@@ -166,13 +193,14 @@ private temporary storage. Strict fsck, the branch manifest and ancestry must
 pass. PostgreSQL then reserves quota and compares the old revision/ref under a
 lock. Only a committed transaction releases the successful receive-pack response.
 Rejected writes preserve both refs and quotas. The audit table stores revision,
-bundle digest and ref manifests; the current full bundle retains reachable Git
+bundle digest and ref manifests, with operation/name/archive values for metadata
+edits; the current full bundle retains reachable Git
 history. It is not a backup of every historical server ref state.
 
 ## Executable isolated acceptance
 
 ```bash
-node --test tests/studio-native-git.test.mjs
+node --test tests/studio-native-git.test.mjs tests/studio-native-git-review.test.mjs tests/studio-native-git-lifecycle.test.mjs
 bash scripts/studio-native-git-postgres.sh
 node scripts/studio-native-git-browser.mjs
 ```
@@ -192,7 +220,10 @@ persistence, final-check SQL rollback, shrinking budget accounting and privilege
 drift. Protected-main acceptance also verifies exact comparison pins, mandatory
 approval, session binding, final-check rollback, stale source/target denial,
 one-winner merges, clean divergent two-parent history, retained target files,
-closed requests and conflicts without mutation. The browser covers the same
+closed requests and conflicts without mutation. Lifecycle acceptance verifies
+stable clone URLs and object bytes, owner-scoped Unicode search, concurrent/stale
+renames, transactional rollback, archived SQL write denial, approval/password
+invalidation, reversible unarchive and archive-trigger drift. The browser covers the same
 controls, literal source rendering, mobile overflow and private-state cleanup.
 These are isolated fixtures, not evidence of active production Account or
 Git services.

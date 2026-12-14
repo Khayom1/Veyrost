@@ -3,6 +3,7 @@ import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {nativeGitMerge} from '../studio/native-git-process.mjs';
+import {nativeGitLifecycleSmoke} from './studio-native-git-lifecycle-smoke.mjs';
 
 // Called only with disposable PostgreSQL fixtures and real loopback TLS Git.
 export async function nativeGitReviewSmoke({store,a,b,active,id,client,git,grant,remote,control,report}){
@@ -96,6 +97,7 @@ export async function nativeGitReviewSmoke({store,a,b,active,id,client,git,grant
  await action('pulls',{},401);a.mfaAt=beforeMfa;
  active.delete(a.sessionId);await action('pulls',{},403);active.add(a.sessionId);
  report('PASS native review conflicts leave refs/reviews unchanged; expired MFA and revoked sessions cannot read reviews');
+ if(typeof store.editRepository==='function')await nativeGitLifecycleSmoke({store,a,b,id,client,git,grant,remote,control,report});
  const expiryPull=await open('stale','Approval expiry fixture');await approve(expiryPull);
  return {repositoryId:id,revision:(await current()).revision,expiryPull};
 }

@@ -11,6 +11,7 @@ on:
       - 'scripts/studio-standalone-postgres-plan.mjs'
       - 'tests/studio-native-git.test.mjs'
       - 'tests/studio-native-git-review.test.mjs'
+      - 'tests/studio-native-git-lifecycle.test.mjs'
       - '.github/workflows/studio-native-git.yml'
   workflow_dispatch:
 permissions:
@@ -31,7 +32,7 @@ jobs:
         with:
           node-version: 22
       - name: Check native Git protocol and pack admission
-        run: node --test tests/studio-native-git.test.mjs tests/studio-native-git-review.test.mjs
+        run: node --test tests/studio-native-git.test.mjs tests/studio-native-git-review.test.mjs tests/studio-native-git-lifecycle.test.mjs
       - name: Prepare disposable PostgreSQL 17 runtime
         run: |
           set -euo pipefail

@@ -25,10 +25,10 @@ try{
    const input=request.postDataJSON();
    if(denied){await route.fulfill({status:401,body:''});return}
    let value;
-   if(input.action==='list')value={repositories:repos};
+   if(input.action==='list')value={repositories:repos.filter(r=>r.name.normalize('NFKC').toLowerCase().includes(input.query.normalize('NFKC').toLowerCase().trim()))};
    else if(input.action==='create'){
     const repositoryId='11111111-1111-4111-8111-111111111111';
-    repos.push({repositoryId,name:input.name,revision:1,cloneUrl:'https://git.example.invalid/git/'+repositoryId+'.git',refs:{'refs/heads/main':'1'.repeat(40)}});
+    repos.push({repositoryId,name:input.name,archived:false,revision:1,cloneUrl:'https://git.example.invalid/git/'+repositoryId+'.git',refs:{'refs/heads/main':'1'.repeat(40)}});
     value={repositoryId,revision:1};
    }else if(input.action==='grant'){
     lastGrant=input;issued++;value={secret:String.fromCharCode(64+issued).repeat(43),expiresAt:Date.now()+60000,revision:1};
@@ -48,6 +48,14 @@ try{
     const pull=pulls.find(p=>p.pullId===input.pullId);assert.equal(input.revision,repos[0].revision);
     assert.equal(pull.status,'approved');pull.status='merged';pull.mergedOid=pull.sourceOid;
     repos[0].refs['refs/heads/main']=pull.sourceOid;repos[0].revision++;value={mergedOid:pull.sourceOid,revision:repos[0].revision};
+   }else if(input.action.startsWith('repository')){
+    const repo=repos.find(r=>r.repositoryId===input.repositoryId);assert.equal(input.revision,repo.revision);
+    if(input.action==='repositoryRename')repo.name=input.name.trim();
+    else{
+     repo.archived=input.action==='repositoryArchive';
+     if(repo.archived)for(const pull of pulls)if(pull.status==='approved')pull.status='open';
+    }
+    value={revision:++repo.revision};
    }else if(input.action==='pullClose'){
     pulls.find(p=>p.pullId===input.pullId).status='closed';value={closed:true};
    }else value={revoked:true};
@@ -91,11 +99,40 @@ try{
  assert.equal(await page.getByRole('button',{name:'Review changes',exact:true}).count(),0);
  await page.getByRole('button',{name:'Close pull request',exact:true}).click();await ready();
  assert.match(await page.locator('article').first().textContent(),/Closed/);
+ const cloneUrl=repos[0].cloneUrl;
+ await page.getByLabel('Repository name',{exact:true}).fill('Renamed <script>');
+ await page.getByRole('button',{name:'Rename repository',exact:true}).click();await ready();
+ assert.equal(await page.locator('#repositories h2').textContent(),'Renamed <script>');
+ assert.equal(await page.locator('#repositories h2 script').count(),0);assert.equal(repos[0].cloneUrl,cloneUrl);
+ await page.locator('#search').fill('Missing repository');await page.locator('#search').press('Enter');await ready();
+ assert.equal(await page.locator('#repositories h2').count(),0);
+ await page.locator('#search').fill('Ｒｅｎａｍｅｄ');await page.locator('#search').press('Enter');await ready();
+ assert.equal(await page.locator('#repositories h2').count(),1);
+ await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
+ await page.getByRole('textbox',{name:'Pull request title',exact:true}).fill('Before archive');
+ await page.getByRole('button',{name:'Open pull request',exact:true}).click();await ready();
+ await page.getByRole('button',{name:'Review changes',exact:true}).click();await ready();
+ await page.getByRole('button',{name:'Approve these changes',exact:true}).click();await ready();
+ await page.getByRole('button',{name:'Archive repository',exact:true}).click();await ready();
+ assert.equal(await page.getByRole('button',{name:'Single push password · 2 min',exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Rename repository',exact:true}).count(),0);
+ assert.match(await page.locator('section').textContent(),/Archived · read only/);
+ await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
+ assert.equal(await page.getByRole('button',{name:'Open pull request',exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Close pull request',exact:true}).count(),0);
+ await page.getByRole('button',{name:'Review changes',exact:true}).click();await ready();
+ assert.equal(await page.getByRole('button',{name:'Approve these changes',exact:true}).count(),0);
+ await page.getByRole('button',{name:'Unarchive repository',exact:true}).click();await ready();
+ await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
+ assert.equal(await page.getByRole('button',{name:'Merge approved changes',exact:true}).count(),0);
+ await page.getByRole('button',{name:'Close pull request',exact:true}).click();await ready();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Repository lifecycle controls must fit on mobile');
+ await page.locator('#search').fill('');
  await page.locator('#refresh').click();await ready();
  await page.getByRole('button',{name:'Read password · 2 min',exact:true}).click();await ready();
  const old=await page.locator('input[type=password]').elementHandle();
  assert.equal(await old.evaluate(node=>node.value),'A'.repeat(43));
- await page.locator('section label input').fill('review');
+ await page.getByLabel('Push branch:',{exact:true}).fill('review');
  await page.getByRole('button',{name:'Single push password · 2 min',exact:true}).click();await ready();
  assert.equal(lastGrant.ref,'refs/heads/review');
  assert.equal(await old.evaluate(node=>node.value),'');
@@ -122,5 +159,5 @@ try{
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await page.locator('#repositories').textContent(),'');
  assert.equal(await page.locator('input[type=password]').count(),0);
- console.log('PASS native Git browser create/list, TG/RU/EN, pinned review/approve/merge/close, stale review, literal source rendering, mobile overflow, scoped grant and private-state cleanup');
+ console.log('PASS native Git browser create/list/search/rename/archive/unarchive, TG/RU/EN, pinned review/approve/merge/close, stale review, literal source rendering, mobile overflow, scoped grant and private-state cleanup');
 }finally{await browser.close()}
