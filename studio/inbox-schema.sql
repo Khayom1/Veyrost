@@ -152,6 +152,7 @@ begin
     or jsonb_typeof(p->'cursor'->'position') is distinct from 'number'
     or (p->'cursor'->>'position') !~ '^[1-9][0-9]{0,3}$'
     or (p->'cursor'->>'position')::integer>4096
+    or ((p->'cursor'->>'kind')='discussion' and (p->'cursor'->>'position')::integer>128)
    then raise exception 'Invalid arguments' using errcode='22023'; end if;
    begin cursor_time:=(p->'cursor'->>'at')::timestamptz;
     exception when datetime_field_overflow or invalid_datetime_format then raise exception 'Invalid arguments' using errcode='22023'; end;
@@ -186,7 +187,41 @@ begin
  item_kind:=studio_collab_private.arg_text(p,'kind',7,10);
  source:=studio_collab_private.arg_uuid(p,'sourceId');
  if item_kind not in('discussion','project') or jsonb_typeof(p->'position') is distinct from 'number'
-  or (p->>'position') !~ '^[1-9][0-9]{0,3}$' or (p->>'position')::integer>4096
+  or (p->>'position') !~ '^[1-9][0-9]{0,3} then raise exception 'Invalid arguments' using errcode='22023'; end if;
+ pos:=(p->>'position')::integer;
+ if not exists(select from studio_inbox_private.visible_events(scope_id,who,actor_role) e
+  where e.kind=item_kind and e.source_id=source and e.event_no=pos)
+ then raise exception 'Access denied' using errcode='42501'; end if;
+ perform pg_advisory_xact_lock(87125916,1);
+ select * into saved from studio_inbox_private.read_state r
+  where r.subject_id=who and r.kind=item_kind and r.source_id=source for update;
+ if found then
+  if pos>saved.position then
+   update studio_inbox_private.read_state r set position=pos,revision=r.revision+1,updated_at=clock_timestamp()
+    where r.subject_id=who and r.kind=item_kind and r.source_id=source returning * into saved;
+  end if;
+ else
+  if (select count(*) from studio_inbox_private.read_state r where r.subject_id=who)>=384
+   or (select count(*) from studio_inbox_private.read_state)>=32768
+  then raise exception 'Capacity reached' using errcode='54000'; end if;
+  insert into studio_inbox_private.read_state(org_id,subject_id,kind,source_id,position)
+   values(scope_id,who,item_kind,source,pos) returning * into saved;
+  insert into studio_inbox_private.first_reads(org_id,subject_id,kind,source_id,initial_position)
+   values(scope_id,who,item_kind,source,pos);
+ end if;
+ return jsonb_build_object('subjectId',who,'kind',saved.kind,'sourceId',saved.source_id,
+  'position',saved.position,'revision',saved.revision,'firstAcknowledgedAt',(select f.acknowledged_at from studio_inbox_private.first_reads f
+   where f.subject_id=who and f.kind=item_kind and f.source_id=source),'updatedAt',saved.updated_at);
+end $$;
+alter function studio_inbox_private.protect_state() owner to studio_collab_owner;
+alter function studio_inbox_private.protect_receipt() owner to studio_collab_owner;
+alter function studio_inbox_private.visible_events(uuid,uuid,text) owner to studio_collab_owner;
+alter function studio_inbox_private.command(text,jsonb) owner to studio_collab_owner;
+revoke all on all functions in schema studio_inbox_private from public,studio_collab_runtime,studio_collab_runtime_backend;
+grant execute on function studio_inbox_private.command(text,jsonb) to studio_collab_runtime;
+commit;
+ or (p->>'position')::integer>4096
+  or (item_kind='discussion' and (p->>'position')::integer>128)
  then raise exception 'Invalid arguments' using errcode='22023'; end if;
  pos:=(p->>'position')::integer;
  if not exists(select from studio_inbox_private.visible_events(scope_id,who,actor_role) e

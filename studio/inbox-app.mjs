@@ -1,4 +1,4 @@
-import {createInboxStore,validInboxAction} from './inbox-store.mjs';
+import {createInboxStore,validInboxAction,createInboxControl,isInboxControl,inboxErrorCode} from './inbox-store.mjs';
 import {collaborationIdentity} from './collaboration-store.mjs';
 import {readBoundedUtf8Body} from './cloud-repository-admission.mjs';
 import {inboxClient} from './inbox-client.mjs';
@@ -11,36 +11,37 @@ const json=(code,value)=>{
  if(new TextEncoder().encode(body).length>65536)return new Response(null,{status:503,headers});
  return new Response(body,{status:code,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
 };
-async function bounded(work){
- let timer;
- try{return await Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Admission unavailable')),3500)})])}
- finally{clearTimeout(timer)}
-}
-export function createInboxApp({enabled=false,store,verifyBrowserSession,admit,origin='https://studio.veyrost.com'}={}){
- if(enabled&&(typeof store?.run!=='function'||typeof verifyBrowserSession!=='function'||typeof admit!=='function'||
+export function createInboxApp({enabled=false,store,verifyBrowserSession,admit,origin='https://studio.veyrost.com',control=createInboxControl()}={}){
+ if(!isInboxControl(control))throw Error('Private retained admission budget required');
+ if(enabled===true&&(typeof store?.run!=='function'||typeof verifyBrowserSession!=='function'||typeof admit!=='function'||
   new URL(origin).origin!==origin||!origin.startsWith('https://')))throw Error('Private collaboration admission required');
  return async request=>{
-  if(enabled!==true)return new Response(null,{status:503,headers});
+  if(enabled!==true||!control.allowed())return new Response(null,{status:503,headers});
   const url=new URL(request.url);
   if(url.origin!==origin||url.search||request.url.length>2048)return new Response(null,{status:404,headers});
   if(url.pathname==='/api/inbox'){
    if(request.method!=='POST'||request.headers.get('origin')!==origin||request.headers.has('authorization')||
     (request.headers.get('sec-fetch-site')&&!['same-origin','none'].includes(request.headers.get('sec-fetch-site'))))return json(403,{error:'ACCESS_DENIED'});
    if(request.headers.has('content-encoding')||!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')||''))return json(400,{error:'INVALID_ARGUMENTS'});
+   let release;
    try{
-    if(await bounded(()=>admit(request))!==true)return json(429,{error:'CAPACITY'});
-    const identity=collaborationIdentity(await bounded(()=>verifyBrowserSession(request.headers.get('cookie'))));
+    release=control.enter();
+    if(await control.work(()=>admit(request),3500)!==true)return json(429,{error:'CAPACITY'});
+    const identity=collaborationIdentity(await control.work(()=>verifyBrowserSession(request.headers.get('cookie')),3500));
+    if(!control.allowed())return json(503,{error:'UNAVAILABLE'});
     if(!identity)return json(401,{error:'ACCESS_DENIED'});
     const body=await readBoundedUtf8Body(request,{maxBytes:2048,deadlineMs:3000});
     if(!body.ok)return json(body.status,{error:body.code});
     let value;try{value=JSON.parse(body.value)}catch{return json(400,{error:'INVALID_ARGUMENTS'})}
     if(!validInboxAction(value))return json(400,{error:'INVALID_ARGUMENTS'});
+    if(!control.allowed())return json(503,{error:'UNAVAILABLE'});
     const expires=Date.now()+8000;let timer;
     try{return await Promise.race([
-     store.run(identity,value,()=>!request.signal.aborted&&Date.now()<expires).then(result=>json(200,result)),
+     store.run(identity,value,()=>control.allowed()&&!request.signal.aborted&&Date.now()<expires).then(result=>json(200,result)),
      new Promise(resolve=>{timer=setTimeout(()=>resolve(json(503,{error:'UNAVAILABLE'})),8000)})
     ]);}finally{clearTimeout(timer)}
-   }catch(error){const code=Object.hasOwn(status,error?.code)?error.code:'UNAVAILABLE';return json(status[code],{error:code})}
+   }catch(error){const raw=inboxErrorCode(error),code=raw&&Object.hasOwn(status,raw)?raw:'UNAVAILABLE';return json(status[code],{error:code})}
+   finally{release?.()}
   }
   if(request.method!=='GET'||!['/inbox','/inbox.js','/inbox.css'].includes(url.pathname))return new Response(null,{status:404,headers});
   if(url.pathname==='/inbox.js')return new Response('('+inboxClient.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
@@ -51,10 +52,14 @@ export function createInboxApp({enabled=false,store,verifyBrowserSession,admit,o
 // Mount these four exact paths on the private Node host. This factory has no
 // fallback router and does not mount itself or provision a runtime.
 export function createStudioInboxBackend({enabled=false,pool,gateway,admit,origin}={}){
- if(!enabled)return Object.freeze({fetch:createInboxApp()});
+ const control=createInboxControl();
+ if(enabled!==true)return Object.freeze({fetch:createInboxApp({control}),stop:()=>control.stop(),
+  get activeRequests(){return control.activeRequests},get pendingHostWork(){return control.pendingHostWork},get activeStoreCommands(){return 0}});
  if(typeof gateway?.verifyLiveSession!=='function'||typeof gateway?.verifyBrowserSession!=='function')throw Error('Account-bound Studio gateway required');
- const store=createInboxStore({pool,verifyLiveSession:gateway.verifyLiveSession});
- return Object.freeze({store,fetch:createInboxApp({enabled:true,store,verifyBrowserSession:gateway.verifyBrowserSession,admit,origin})});
+ const store=createInboxStore({pool,verifyLiveSession:gateway.verifyLiveSession,control});
+ return Object.freeze({store,fetch:createInboxApp({enabled:true,store,verifyBrowserSession:gateway.verifyBrowserSession,admit,origin,control}),
+  stop:()=>control.stop(),get activeRequests(){return control.activeRequests},get pendingHostWork(){return control.pendingHostWork},
+  get activeStoreCommands(){return store.activeCommands}});
 }
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activity inbox · VEYROST Studio</title><link rel="stylesheet" href="/inbox.css"></head><body>'+
  '<header><a href="/">VEYROST Studio</a><label>Language <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+

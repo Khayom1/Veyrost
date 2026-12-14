@@ -197,16 +197,65 @@ try{
  assert.equal((await admin.query("select bool_and(relrowsecurity and relforcerowsecurity) safe from pg_class where relnamespace='studio_inbox_private'::regnamespace and relkind='r'")).rows[0].safe,true);
  console.log('PASS two FORCE RLS tables, runtime direct-table denial and source/column/helper grant drift gates');
 
- let resumeVerifier,lateFinished;
- const pauseVerifier=new Promise(resolve=>{resumeVerifier=resolve}),lateDone=new Promise(resolve=>{lateFinished=resolve});
+ // Direct function calls must reject discussion positions beyond128, even
+ // when the JavaScript validator is deliberately bypassed by this fixture.
+ for(const value of [
+  {action:'mark',orgId:alpha,kind:'discussion',sourceId:general,position:129,expectedSubject:a.ownerId},
+  {action:'list',orgId:alpha,kind:'all',query:'',unreadOnly:false,cursor:{at:'2026-12-14T12:00:00.123456Z',kind:'discussion',sourceId:general,position:129}}
+ ]){
+  const raw=await pool.connect();
+  try{
+   await raw.query('begin');await raw.query('set local role studio_collab_runtime');
+   await raw.query("select set_config('studio_collab.subject_id',$1,true),set_config('studio_repo.owner_id',$1,true),set_config('studio_collab.session_id',$2,true),set_config('studio_collab.expires_at',$3,true),set_config('studio_collab.mfa_at',$4,true)",
+    [a.ownerId,a.sessionId,String(a.expiresAt),String(a.mfaAt)]);
+   const {action,...input}=value;
+   await assert.rejects(()=>raw.query('select studio_inbox_private.command($1,$2::jsonb)',[action,JSON.stringify(input)]),{code:'22023'});
+  }finally{await raw.query('rollback');raw.release()}
+ }
+ let getterCalls=0;
+ for(const error of [{code:'constructor'},{code:'__proto__'},Object.create({code:'ACCESS_DENIED'}),
+  Object.defineProperty({},'code',{get(){getterCalls++;throw Error('Private callback details')}}),
+  new Proxy({},{getOwnPropertyDescriptor(){throw Error('Private callback details')}})]){
+  const throwing=createInboxStore({pool,verifyLiveSession:async()=>{throw error}});
+  await assert.rejects(()=>throwing.run(a,{action:'organizations'}),{code:'UNAVAILABLE'});
+ }
+ assert.equal(getterCalls,0);
+ console.log('PASS direct SQL discussion bounds and safe own-string errors reject accessor/prototype traps');
+
+ const resumptions=[],lateChecks=[];
  const hanging=createInboxStore({pool,verifyLiveSession:async conn=>{
-  await pauseVerifier;
-  try{await assert.rejects(()=>conn.query('select 1'));lateFinished(true)}catch{lateFinished(false)}
-  return true;
+  await new Promise(resolve=>{resumptions.push(resolve)});
+  let rejected=false;try{await conn.query('select 1')}catch{rejected=true}lateChecks.push(rejected);return true;
  }});
+ const hungBatch=()=>[hanging.run(a,{action:'organizations'}),hanging.run(b,{action:'organizations'})];
+ for(let n=0;n<2;n++){
+  const results=await Promise.allSettled(hungBatch());
+  assert.equal(results.filter(x=>x.status==='rejected'&&x.reason.code==='UNAVAILABLE').length,2);
+  assert.equal(hanging.activeCommands,0);assert.equal(hanging.pendingHostWork,(n+1)*2);
+ }
+ await assert.rejects(()=>hanging.run(a,{action:'organizations'}),{code:'CAPACITY'});
+ assert.equal(resumptions.length,4);hanging.stop();assert.equal(hanging.pendingHostWork,4);
+ for(const resume of resumptions)resume();
+ for(let n=0;n<100&&hanging.pendingHostWork;n++)await new Promise(resolve=>setTimeout(resolve,5));
+ assert.equal(hanging.pendingHostWork,0);assert.deepEqual(lateChecks,[true,true,true,true]);
  await assert.rejects(()=>hanging.run(a,{action:'organizations'}),{code:'UNAVAILABLE'});
- resumeVerifier();assert.equal(await lateDone,true);
- console.log('PASS verifier deadline destroys the failed connection before a late provider continuation can reuse it');
+ console.log('PASS four retained timed-out live proofs block further callbacks and late continuations cannot reuse destroyed connections');
+
+ let atFinal,releaseFinal,stopProofs=0;
+ const finalEntered=new Promise(resolve=>{atFinal=resolve}),finalGate=new Promise(resolve=>{releaseFinal=resolve});
+ const stopping=createStudioInboxBackend({enabled:true,pool,admit:async()=>true,gateway:{
+  verifyBrowserSession:async()=>a,verifyLiveSession:async(conn,i)=>{if(++stopProofs===2){atFinal();await finalGate}return verify(conn,i)}
+ }});
+ const rowsBeforeStop=(await admin.query('select count(*)::int n from studio_inbox_private.read_state')).rows[0].n;
+ const stopRequest=stopping.fetch(new Request('https://studio.veyrost.com/api/inbox',{method:'POST',
+  headers:{Origin:'https://studio.veyrost.com','Content-Type':'application/json'},
+  body:JSON.stringify({action:'mark',orgId:alpha,kind:'project',sourceId:projectId,position:2,expectedSubject:a.ownerId})}));
+ await finalEntered;assert.equal(stopping.activeRequests,1);assert.equal(stopping.activeStoreCommands,1);assert.equal(stopping.pendingHostWork,1);
+ stopping.stop();assert.equal((await stopping.fetch(new Request('https://studio.veyrost.com/inbox'))).status,503);
+ assert.equal(stopping.pendingHostWork,1);releaseFinal();assert.equal((await stopRequest).status,403);
+ assert.equal(stopping.activeRequests,0);assert.equal(stopping.activeStoreCommands,0);assert.equal(stopping.pendingHostWork,0);
+ assert.equal((await admin.query('select count(*)::int n from studio_inbox_private.read_state')).rows[0].n,rowsBeforeStop);
+ console.log('PASS one-way factory stop reaches admitted SQL final proof, rolls back marks and reports real drain counters');
 
  for(const user of users){user.mfaAt=Date.now();user.expiresAt=Date.now()+240000}
  const browserPost=await post(c,general,'Browser body is never an inbox payload');

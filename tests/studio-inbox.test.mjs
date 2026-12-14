@@ -22,7 +22,8 @@ test('inbox cannot activate without bounded private pool, Account gateway and ex
   {max:2,connectionTimeoutMillis:5000,query_timeout:0}])
   assert.throws(()=>createInboxStore({pool:{connect:async()=>{},options},verifyLiveSession:async()=>true}));
  assert.throws(()=>createStudioInboxBackend({enabled:true}));
- for(const path of ['/inbox','/inbox.js','/inbox.css','/api/inbox'])assert.equal((await createStudioInboxBackend().fetch(new Request('https://studio.veyrost.com'+path))).status,503);
+ for(const enabled of [false,1,'true',{},[]])for(const path of ['/inbox','/inbox.js','/inbox.css','/api/inbox'])
+  assert.equal((await createStudioInboxBackend({enabled}).fetch(new Request('https://studio.veyrost.com'+path))).status,503);
 });
 test('CSRF, bearer headers, failed admission, revoked sessions and malformed bodies never reach persistence',async()=>{
  let calls=0,admitted=true,session=identity();
@@ -48,4 +49,49 @@ test('private response bounds, exact router ownership and sanitized errors prese
  const page=await app(new Request('https://studio.veyrost.com/inbox'));
  assert.equal(page.headers.get('referrer-policy'),'no-referrer');assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
  assert.doesNotMatch(await page.text(),new RegExp(id));
+});
+
+test('thrown getters, proxies and prototype-looking codes are sanitized without evaluating attacker-controlled accessors',async()=>{
+ let accessed=0;
+ const errors=[{code:'constructor'},{code:'__proto__'},Object.create({code:'ACCESS_DENIED'}),
+  Object.defineProperty({},'code',{get(){accessed++;throw Error('private detail')}}),
+  new Proxy({},{getOwnPropertyDescriptor(){throw Error('private detail')}})];
+ for(const error of errors){
+  const app=createInboxApp({enabled:true,store:{run:async()=>{throw error}},admit:async()=>true,verifyBrowserSession:async()=>identity()});
+  const response=await app(request());assert.equal(response.status,503);assert.deepEqual(await response.json(),{error:'UNAVAILABLE'});
+ }
+ assert.equal(accessed,0);
+});
+test('retained host-work slots cap timed-out callbacks; stop is one-way and reports genuine pending work',async()=>{
+ const held=[];let downstream=0;
+ const backend=createStudioInboxBackend({enabled:true,pool:{options:{max:2,connectionTimeoutMillis:5000,query_timeout:6500},
+  connect:async()=>{downstream++;throw Error('Unexpected database call')}},
+  gateway:{verifyBrowserSession:async()=>{downstream++;return identity()},verifyLiveSession:async()=>true},
+  admit:()=>new Promise(resolve=>{held.push(resolve)})});
+ const batch=()=>[backend.fetch(request()),backend.fetch(request())];
+ const first=batch();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(backend.activeRequests,2);assert.equal(backend.pendingHostWork,2);
+ assert.equal((await backend.fetch(request())).status,429);
+ assert.deepEqual((await Promise.all(first)).map(x=>x.status),[503,503]);
+ assert.equal(backend.activeRequests,0);assert.equal(backend.pendingHostWork,2);
+ assert.deepEqual((await Promise.all(batch())).map(x=>x.status),[503,503]);
+ assert.equal(backend.activeRequests,0);assert.equal(backend.pendingHostWork,4);assert.equal(held.length,4);
+ assert.equal((await backend.fetch(request())).status,429);assert.equal(held.length,4);
+ backend.stop();assert.equal((await backend.fetch(request())).status,503);assert.equal(backend.pendingHostWork,4);
+ for(const resolve of held)resolve(true);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(backend.pendingHostWork,0);assert.equal(backend.activeRequests,0);assert.equal(backend.activeStoreCommands,0);assert.equal(downstream,0);
+ backend.stop();assert.equal((await backend.fetch(request())).status,503);
+});
+test('stop during a held browser-session proof keeps its slot until settlement and denies continuation',async()=>{
+ let release,entered,downstream=0;
+ const started=new Promise(resolve=>{entered=resolve});
+ const backend=createStudioInboxBackend({enabled:true,pool:{options:{max:2,connectionTimeoutMillis:5000,query_timeout:6500},
+  connect:async()=>{downstream++;throw Error('Unexpected database call')}},
+  gateway:{verifyBrowserSession:()=>new Promise(resolve=>{release=resolve;entered()}),verifyLiveSession:async()=>true},admit:async()=>true});
+ const pending=backend.fetch(request());await started;
+ assert.equal(backend.activeRequests,1);assert.equal(backend.pendingHostWork,1);backend.stop();
+ assert.equal((await backend.fetch(request())).status,503);assert.equal(backend.pendingHostWork,1);
+ release(identity());assert.equal((await pending).status,503);
+ assert.equal(backend.activeRequests,0);assert.equal(backend.pendingHostWork,0);assert.equal(downstream,0);
 });

@@ -18,10 +18,46 @@ export function validInboxAction(v){
 }
 const fail=code=>new CollaborationError(code);
 const errors={'40001':'CONFLICT','23505':'CONFLICT','54000':'CAPACITY','42501':'ACCESS_DENIED','23503':'ACCESS_DENIED','23514':'INVALID_ARGUMENTS','22023':'INVALID_ARGUMENTS'};
-async function timeout(work,ms){
- let timer;
- try{return await Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{timer=setTimeout(()=>reject(fail('UNAVAILABLE')),ms)})])}
- finally{clearTimeout(timer)}
+const domainErrors=new Set(['CONFLICT','CAPACITY','ACCESS_DENIED','INVALID_ARGUMENTS','UNAVAILABLE','INTEGRITY']);
+// Do not evaluate a thrown object's code getter or inherited property.
+export function inboxErrorCode(error){
+ try{
+  if(error===null||!['object','function'].includes(typeof error))return null;
+  const descriptor=Object.getOwnPropertyDescriptor(error,'code');
+  return descriptor&&Object.hasOwn(descriptor,'value')&&typeof descriptor.value==='string'?descriptor.value:null;
+ }catch{return null}
+}
+const controls=new WeakSet();
+export const isInboxControl=value=>!!value&&controls.has(value);
+// Timeout bounds the caller, not the dependency. Slots remain charged until the
+// underlying work settles, even after timeout/stop. No callback is "cancelled"
+// by pretending its Promise disappeared.
+export function createInboxControl(){
+ let stopped=false,activeRequests=0,pendingHostWork=0;
+ const control={
+  allowed:()=>!stopped,
+  enter(){
+   if(stopped)throw fail('UNAVAILABLE');
+   if(activeRequests>=2||pendingHostWork>=4)throw fail('CAPACITY');
+   activeRequests++;let released=false;
+   return ()=>{if(!released){released=true;activeRequests--}};
+  },
+  async work(callback,milliseconds){
+   if(stopped)throw fail('UNAVAILABLE');
+   if(pendingHostWork>=4)throw fail('CAPACITY');
+   pendingHostWork++;
+   const pending=Promise.resolve().then(()=>{if(stopped)throw fail('UNAVAILABLE');return callback()});
+   pending.then(()=>{pendingHostWork--},()=>{pendingHostWork--});
+   let timer;
+   try{return await Promise.race([pending,new Promise((_,reject)=>{timer=setTimeout(()=>reject(fail('UNAVAILABLE')),milliseconds)})])}
+   finally{clearTimeout(timer)}
+  },
+  stop(){stopped=true},
+  get activeRequests(){return activeRequests},
+  get pendingHostWork(){return pendingHostWork},
+  get stopped(){return stopped}
+ };
+ controls.add(control);return Object.freeze(control);
 }
 const domains=[
  ['studio_collab_private',['organizations','memberships','teams','team_members','invitations','audit']],
@@ -58,7 +94,8 @@ const catalog="select session_user='studio_collab_runtime_backend' and current_u
 
 // One small shared collaboration pool. Final verification uses the same TLS
 // connection and transaction; all source/membership locks remain held until it.
-export function createInboxStore({pool,verifyLiveSession}={}){
+export function createInboxStore({pool,verifyLiveSession,control=createInboxControl()}={}){
+ if(!isInboxControl(control))throw Error('Private retained admission budget required');
  const options=pool?.options;
  if(typeof pool?.connect!=='function'||typeof verifyLiveSession!=='function'||!options||
   !Number.isInteger(options.max)||options.max<1||options.max>2||
@@ -69,14 +106,16 @@ export function createInboxStore({pool,verifyLiveSession}={}){
  async function run(session,value,stillAllowed=()=>true){
   if(!validInboxAction(value))throw fail('INVALID_ARGUMENTS');
   const identity=collaborationIdentity(session);
+  if(!control.allowed())throw fail('UNAVAILABLE');
   if(!identity||stillAllowed()!==true)throw fail('ACCESS_DENIED');
   if(inFlight>=2)throw fail('CAPACITY');
   inFlight++;
   let connection,committed=false,abandoned=false;
-  const pending=Promise.resolve().then(()=>pool.connect());
-  pending.then(c=>{if(abandoned)c.release(true)},()=>{});
   try{
-   connection=await timeout(()=>pending,5000);requirePostgresTls(connection);
+   connection=await control.work(()=>{
+    const pending=Promise.resolve().then(()=>pool.connect());
+    pending.then(c=>{if(abandoned)try{c.release(true)}catch{}},()=>{});return pending;
+   },5000);requirePostgresTls(connection);
    await connection.query('begin');await connection.query('set local role studio_collab_runtime');
    await connection.query("set local statement_timeout='5s'");
    await connection.query("set local lock_timeout='2s'");
@@ -84,17 +123,17 @@ export function createInboxStore({pool,verifyLiveSession}={}){
    if((await connection.query(catalog)).rows[0]?.safe!==true)throw fail('ACCESS_DENIED');
    await connection.query("select set_config('studio_collab.subject_id',$1,true),set_config('studio_repo.owner_id',$1,true),set_config('studio_collab.session_id',$2,true),set_config('studio_collab.expires_at',$3,true),set_config('studio_collab.mfa_at',$4,true)",
     [identity.ownerId,identity.sessionId,String(identity.expiresAt),String(identity.mfaAt)]);
-   if(await timeout(()=>verifyLiveSession(connection,identity),3500)!==true||!collaborationIdentity(identity)||stillAllowed()!==true)throw fail('ACCESS_DENIED');
+   if(await control.work(()=>verifyLiveSession(connection,identity),3500)!==true||!control.allowed()||!collaborationIdentity(identity)||stillAllowed()!==true)throw fail('ACCESS_DENIED');
    const {action,...input}=value;
    const result=(await connection.query('select studio_inbox_private.command($1,$2::jsonb) as result',[action,JSON.stringify(input)])).rows[0]?.result;
    if(!result||result.subjectId!==identity.ownerId||new TextEncoder().encode(JSON.stringify(result)).length>65536)throw fail('INTEGRITY');
-   if(await timeout(()=>verifyLiveSession(connection,identity),3500)!==true||!collaborationIdentity(identity)||stillAllowed()!==true)throw fail('ACCESS_DENIED');
+   if(await control.work(()=>verifyLiveSession(connection,identity),3500)!==true||!control.allowed()||!collaborationIdentity(identity)||stillAllowed()!==true)throw fail('ACCESS_DENIED');
    await connection.query('commit');committed=true;return result;
   }catch(error){
    if(connection)try{await connection.query('rollback')}catch{}
-   if(error instanceof CollaborationError)throw error;
-   throw fail(errors[error?.code]||'UNAVAILABLE');
+   const code=inboxErrorCode(error);
+   throw fail(domainErrors.has(code)?code:code&&Object.hasOwn(errors,code)?errors[code]:'UNAVAILABLE');
   }finally{abandoned=true;connection?.release(committed?undefined:true);inFlight--}
  }
- return Object.freeze({run});
+ return Object.freeze({run,stop:()=>control.stop(),get activeCommands(){return inFlight},get pendingHostWork(){return control.pendingHostWork}});
 }
