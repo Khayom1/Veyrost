@@ -1,14 +1,16 @@
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
  'X-Robots-Tag':'noindex, nofollow','Cross-Origin-Resource-Policy':'same-origin',
  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
-export function productNavigation(request,{publicProfiles=false}={}){
+export function productNavigation(request,{publicProfiles=false,publicGit=false}={}){
  const path=new URL(request.url).pathname;
  if(path==='/product-navigation.js')return new Response('('+navigation.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
  if(path==='/product-navigation.css')return new Response(css,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
  const links=[
   ['/git-repositories','repositories','Repositories'],['/git-workspace','workspace','Git workspace'],
-  ['/git-collaboration','review','Code review and access'],['/organizations','organizations','Organizations and teams'],
-  ['/projects','projects','Projects and issues'],['/discussions','discussions','Discussions'],['/profile','profile','Developer profile'],
+  ['/git-editor','editor','Canonical Git editor'],['/git-collaboration','review','Code review and access'],['/organizations','organizations','Organizations and teams'],
+  ['/inbox','inbox','Private activity inbox'],['/projects','projects','Projects and issues'],['/discussions','discussions','Discussions'],['/profile','profile','Developer profile'],
+  ['/git-publication','publication','Git publication controls'],
+  ...(publicGit?[['/public-repositories','publicGit','Public Git snapshots']]:[]),
   ...(publicProfiles?[['/developers','developers','Public developer directory']]:[])
  ];
  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
@@ -30,6 +32,10 @@ function navigation(){
   heading:['Developer workspace','Среда разработчика','Муҳити таҳиягар'],
   intro:['Manage repositories and work with your organization.','Управляйте репозиториями и работайте с организацией.','Репозиторийҳоро идора кунед ва бо ташкилот ҳамкорӣ намоед.'],
   repositories:['Repositories','Репозитории','Репозиторийҳо'],workspace:['Git workspace','Рабочая область Git','Муҳити Git'],
+  editor:['Canonical Git editor','Редактор канонического Git','Муҳаррири Git-и аслӣ'],
+  inbox:['Private activity inbox','Личная лента активности','Паёмдони хусусии фаъолият'],
+  publication:['Git publication controls','Управление публикацией Git','Идоракунии нашри Git'],
+  publicGit:['Public Git snapshots','Публичные снимки Git','Нусхаҳои оммавии Git'],
   review:['Code review and access','Рецензирование кода и доступ','Баррасии код ва дастрасӣ'],
   organizations:['Organizations and teams','Организации и команды','Ташкилотҳо ва дастаҳо'],
   projects:['Projects and issues','Проекты и задачи','Лоиҳаҳо ва масъалаҳо'],discussions:['Discussions','Обсуждения','Муҳокимаҳо'],
