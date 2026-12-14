@@ -17,9 +17,85 @@ test("server-only session never returns tokens and local logout removes access",
  assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,200);
  assert.equal((await handleAccountSession(request("/api/session/login","POST",handle,login),env)).status,409);
  assert.equal((await handleAccountSession(request("/api/session","GET",handle+"; "+handle),env)).status,401);
- unavailable=true;assert.equal((await handleAccountSession(request("/api/session/logout","POST",handle),env)).status,503);assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,200);
+ unavailable=true;assert.equal((await handleAccountSession(request("/api/session/logout","POST",handle),env)).status,503);assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,401);
  unavailable=false;const logout=await handleAccountSession(request("/api/session/logout","POST",handle),env);assert.equal(logout.status,200);assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);assert.equal((await handleAccountSession(request("/api/session","GET",handle),env)).status,401);assert.equal(revoked,2);
  user={...user,factors:[{status:"verified"}]};const mfa=await handleAccountSession(request("/api/session/login","POST","",login),env);assert.equal(mfa.status,403);assert.equal(mfa.headers.has("set-cookie"),false);assert.equal(revoked,3);
+});
+
+test("self logout blocks access and refresh after a network failure and retains a scoped retry",async t=>{
+ const {env}=fixture();env.ACCOUNT_TEST_REFRESH="true";
+ const handle="e".repeat(64),cookie=SESSION_COOKIE+"="+handle,now=Date.now();
+ const obj=env.ACCOUNT_SESSIONS.get(handle);
+ await obj.fetch("https://internal/create",{method:"POST",body:JSON.stringify({
+  createdAt:now,userId:"fixture-logout-owner",accessToken:"fixture-current-access",refreshToken:"fixture-current-refresh",
+  expiresAt:now+30000,absoluteExpiresAt:now+3600000
+ })});
+ let unavailable=true,revoked=0,unexpected=0;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  if(url.endsWith("/logout?scope=local")){
+   revoked++;assert.equal(init.headers.get("Authorization"),"Bearer fixture-current-access");
+   if(unavailable)throw Error("fixture network unavailable");
+   return new Response(null,{status:204});
+  }
+  unexpected++;throw Error("pending logout must not authorize or refresh");
+ });
+ const send=action=>handleAccountSession(request("/api/session/"+action,"POST",cookie,{}),env);
+ const failed=await send("logout");
+ assert.equal(failed.status,503);
+ assert.equal(failed.headers.has("Set-Cookie"),false);
+ assert.deepEqual(await failed.json(),{error:"unavailable"});
+ const pending=await (await obj.fetch("https://internal/read")).json();
+ assert.equal(pending.revocationPending,true);
+ assert.equal("refreshToken" in pending,false);
+ assert.equal((await handleAccountSession(request("/api/session","GET",cookie),env)).status,401);
+ assert.equal((await send("refresh")).status,401);
+ assert.equal((await send("devices")).status,401);
+ assert.equal(unexpected,0);
+ unavailable=false;
+ const retried=await send("logout");
+ assert.equal(retried.status,200);
+ assert.match(retried.headers.get("Set-Cookie"),/Max-Age=0/);
+ assert.equal(revoked,2);
+ assert.equal((await obj.fetch("https://internal/read")).status,404);
+});
+
+for(const order of ["refresh-first","logout-first"])test("self logout serializes with refresh: "+order,async t=>{
+ const {env}=fixture();env.ACCOUNT_TEST_REFRESH="true";
+ const handle="f".repeat(64),cookie=SESSION_COOKIE+"="+handle,now=Date.now();
+ await env.ACCOUNT_SESSIONS.get(handle).fetch("https://internal/create",{method:"POST",body:JSON.stringify({
+  createdAt:now,userId:"fixture-racing-owner",accessToken:"fixture-original-access",refreshToken:"fixture-original-refresh",
+  expiresAt:now+30000,absoluteExpiresAt:now+3600000
+ })});
+ let started,resume;
+ const entered=new Promise(resolve=>{started=resolve});
+ const held=new Promise(resolve=>{resume=resolve});
+ const revoked=[];let rotations=0;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  if(url.endsWith("/token?grant_type=refresh_token")){
+   rotations++;
+   if(order==="refresh-first"){started();await held;}
+   return Response.json({access_token:"fixture-rotated-access",refresh_token:"fixture-rotated-refresh",expires_in:3600});
+  }
+  if(url.endsWith("/user"))return Response.json({id:"fixture-racing-owner",email:login.email,email_confirmed_at:"2026-12-12"});
+  if(url.endsWith("/logout?scope=local")){
+   revoked.push(init.headers.get("Authorization"));
+   if(order==="logout-first"){started();await held;}
+   return new Response(null,{status:503});
+  }
+  throw Error("unexpected fixture route");
+ });
+ const send=action=>handleAccountSession(request("/api/session/"+action,"POST",cookie,{}),env);
+ const first=send(order==="refresh-first"?"refresh":"logout");
+ await entered;
+ const second=send(order==="refresh-first"?"logout":"refresh");
+ resume();
+ const result=await Promise.all([first,second]);
+ assert.deepEqual(result.map(r=>r.status),order==="refresh-first"?[200,503]:[503,401]);
+ assert.equal(rotations,order==="refresh-first"?1:0);
+ assert.deepEqual(revoked,["Bearer "+(order==="refresh-first"?"fixture-rotated-access":"fixture-original-access")]);
+ assert.equal((await handleAccountSession(request("/api/session","GET",cookie),env)).status,401);
+ assert.equal((await send("refresh")).status,401);
+ assert.equal(rotations,order==="refresh-first"?1:0);
 });
 
 test("existing TOTP factors require an Auth-issued and server-verified aal2 session",async t=>{
