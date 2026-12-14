@@ -5,9 +5,9 @@
   "compatibility_date": "2026-12-06",
   "workers_dev": false,
   "preview_urls": false,
-  "vars": {"ACCOUNT_ISOLATED_TEST": "false", "ACCOUNT_SERVER_PILOT": "false", "ACCOUNT_TEST_EMAIL_OPS": "false", "ACCOUNT_TEST_BREACH_SCREEN": "false", "ACCOUNT_TEST_REFRESH": "false", "ACCOUNT_TEST_OAUTH": "false", "ACCOUNT_TEST_MFA": "false", "ACCOUNT_TEST_SSO": "false", "ACCOUNT_TEST_CLIENT_EMAIL": "false", "ACCOUNT_TEST_PRIVACY": "false"},
-  "durable_objects": {"bindings":[{"name":"ACCOUNT_SESSIONS","class_name":"AccountPilotSession"},{"name":"ACCOUNT_PRIVACY","class_name":"AccountPrivacyLedger"}]},
-  "migrations":[{"tag":"account-pilot-v1","new_sqlite_classes":["AccountPilotSession"]},{"tag":"account-privacy-v1","new_sqlite_classes":["AccountPrivacyLedger"]}],
+  "vars": {"ACCOUNT_ISOLATED_TEST": "false", "ACCOUNT_SERVER_PILOT": "false", "ACCOUNT_TEST_EMAIL_OPS": "false", "ACCOUNT_TEST_BREACH_SCREEN": "false", "ACCOUNT_TEST_REFRESH": "false", "ACCOUNT_TEST_OAUTH": "false", "ACCOUNT_TEST_MFA": "false", "ACCOUNT_TEST_SSO": "false", "ACCOUNT_TEST_CLIENT_EMAIL": "false", "ACCOUNT_TEST_PRIVACY": "false", "ACCOUNT_TEST_RECOVERY_REQUESTS": "false"},
+  "durable_objects": {"bindings":[{"name":"ACCOUNT_SESSIONS","class_name":"AccountPilotSession"},{"name":"ACCOUNT_PRIVACY","class_name":"AccountPrivacyLedger"},{"name":"ACCOUNT_RECOVERY","class_name":"AccountRecoveryLedger"}]},
+  "migrations":[{"tag":"account-pilot-v1","new_sqlite_classes":["AccountPilotSession"]},{"tag":"account-privacy-v1","new_sqlite_classes":["AccountPrivacyLedger"]},{"tag":"account-recovery-v1","new_sqlite_classes":["AccountRecoveryLedger"]}],
   "assets": {
     "directory": "../../veyrost-account-pilot-release",
     "binding": "ASSETS",

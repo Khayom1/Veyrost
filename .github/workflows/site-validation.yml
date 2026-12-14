@@ -21,11 +21,14 @@ jobs:
     name: Static site checks
     timeout-minutes: 20
     runs-on: ubuntu-24.04
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ env.SOURCE_SHA }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -76,9 +79,9 @@ jobs:
         id: portal
         run: |
           set -euo pipefail
-          [[ "$GITHUB_SHA" == "$(git rev-parse HEAD)" ]]
+          [[ "$SOURCE_SHA" == "$(git rev-parse HEAD)" ]]
           dir="$(mktemp -d "$RUNNER_TEMP/veyrost-release.XXXXXXXX")"
-          node scripts/portal-release.mjs "$dir/site" "$GITHUB_SHA" | tee "$dir/release.json"
+          node scripts/portal-release.mjs "$dir/site" "$SOURCE_SHA" | tee "$dir/release.json"
           node scripts/isolated-release-smoke.mjs "$dir/site"
           printf 'dir=%s\n' "$dir" >> "$GITHUB_OUTPUT"
 
@@ -119,7 +122,7 @@ jobs:
       - name: Install Chromium for responsive browser testing
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3 pg@8.23.1
-          npx playwright install --with-deps chromium
+          bash scripts/ci-browser-dependencies.sh
 
       - name: Verify Studio repository and Pages on disposable PostgreSQL
         run: bash scripts/studio-pages-smoke.sh
@@ -155,14 +158,14 @@ jobs:
           RELEASE_DIR: ${{ steps.portal.outputs.dir }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_SHA" == "$(git rev-parse HEAD)" ]]
+          [[ "$SOURCE_SHA" == "$(git rev-parse HEAD)" ]]
           mkdir "$RELEASE_DIR/worker" "$RELEASE_DIR/upload"
           # Read exactly the four tracked Worker modules from the verified commit.
           for module in portal-worker.mjs portal-routes.mjs portal-assets.mjs portal-security.mjs; do
             path="hosting/$module"
-            entry="$(git ls-tree "$GITHUB_SHA" -- "$path")"
+            entry="$(git ls-tree "$SOURCE_SHA" -- "$path")"
             [[ "$entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]] ]]
-            git show "$GITHUB_SHA:$path" > "$RELEASE_DIR/worker/$module"
+            git show "$SOURCE_SHA:$path" > "$RELEASE_DIR/worker/$module"
             node --check "$RELEASE_DIR/worker/$module"
           done
           # Loading the entry point ensures the packaged module closure is complete.

@@ -41,6 +41,7 @@ jobs:
           npm install --ignore-scripts --prefix "$RUNNER_TEMP/runtime" --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
           "$RUNNER_TEMP/runtime/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/runtime/node_modules" node scripts/account-privacy-runtime.mjs "$RUNNER_TEMP/account-release"
+          NODE_PATH="$RUNNER_TEMP/runtime/node_modules" node scripts/account-recovery-request-runtime.mjs "$RUNNER_TEMP/account-release"
 
       - name: Install pinned Supabase CLI
         run: |
@@ -141,13 +142,13 @@ jobs:
       - name: Verify evidence for this exact head
         run: |
           set -euo pipefail
-          for check in 'two Studio owners' 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery' 'synthetic OTP rejection' 'password length enforced' 'two isolated accounts' 'isolated operator deletion' 'Edge rollback'; do
+          for check in 'two Studio owners' 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery' 'synthetic OTP rejection' 'password length enforced' 'two isolated accounts' 'isolated operator deletion' 'Edge rollback' 'lost-factor intake'; do
             grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
           done
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           grep '^PASS ' "$RUNNER_TEMP/account-integration.log" >> "$GITHUB_STEP_SUMMARY"
           cd "$RUNNER_TEMP/account-release"
-          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' --format=gnu -cf - ACCOUNT-RELEASE.md candidate fallback foundation rollback rollback-workerd | gzip -n > ../account-release.tar.gz
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' --format=gnu -cf - ACCOUNT-RELEASE.md candidate fallback foundation rollback rollback-workerd recovery-rollback | gzip -n > ../account-release.tar.gz
           cd ..
           sha256sum account-release.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Stop disposable stack
