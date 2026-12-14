@@ -35,7 +35,7 @@ test('real Git drafts preserve binary OIDs/history/modes and publish only staged
   const snapshot={bundle:await readFile(join(root,'base.bundle')),refs};
   const created=await nativeGitDraftBranch(snapshot,{ref:'refs/heads/browser',baseRef:'refs/heads/main',baseOid:main});
   assert.equal(created.refs['refs/heads/browser'],main);assert.equal(created.refs['refs/heads/main'],main);
-  await assert.rejects(()=>nativeGitDraftBranch(snapshot,{ref,baseRef:'refs/heads/main',baseOid:main}),{code:'CONFLICT'});
+  assert.throws(()=>nativeGitDraftBranch(snapshot,{ref,baseRef:'refs/heads/main',baseOid:main}),{code:'CONFLICT'});
   const changes=[raw('write','README.md','Changed from canonical draft\n'),raw('rename','binary.bin',null,'renamed.bin'),
    raw('write','run.sh','#!/bin/sh\nexit 7\n'),raw('create','--literal.txt','Literal path; no shell $(touch /tmp/never)\n'),
    raw('create','private-uncommitted.txt','Never publish this unstaged text\n')];
