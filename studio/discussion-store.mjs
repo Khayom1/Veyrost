@@ -25,7 +25,8 @@ export function validDiscussionAction(v){
   case 'mark_read':return shape('channelId','cursor')&&ch()&&cursor(v.cursor);
   case 'channel_settings':return shape('channelId','revision','name','archived')&&ch()&&revision(v.revision)&&name(v.name)&&typeof v.archived==='boolean';
   case 'report':return shape('channelId','messageId','reason')&&ch()&&uuid(v.messageId)&&['spam','harassment','other'].includes(v.reason);
-  case 'reports':case 'audit':return shape('channelId')&&ch();
+  case 'reports':return shape('channelId','cursor')&&ch()&&cursor(v.cursor);
+  case 'audit':return shape('channelId')&&ch();
   case 'resolve_report':return shape('channelId','reportId','state')&&ch()&&uuid(v.reportId)&&['resolved','dismissed'].includes(v.state);
   default:return false;
  }

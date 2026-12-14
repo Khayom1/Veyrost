@@ -7,7 +7,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 
 export async function discussionBrowserAcceptance({store,organizations,users,active,orgId}){
  const sessions=new Map(users.map(user=>[randomBytes(32).toString('base64url'),user]));
- let admitted=true,external=0,dropPost=false,delayNext=false,pendingResolve,releaseDelay,delayed;
+ let lastFailure=null;let admitted=true,external=0,dropPost=false,delayNext=false,pendingResolve,releaseDelay,delayed;
  const app=createDiscussionApp({enabled:true,store,organizations,admit:async()=>admitted,verifyBrowserSession:async header=>{
   const match=/^__Host-studio-session=([A-Za-z0-9_-]{43})$/.exec(header||'');return match?sessions.get(match[1])||null:null;
  }});
@@ -25,6 +25,7 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
     const post=req.postData(),value=post?JSON.parse(post):null;
     const response=await app(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(post!==null?{body:post}:{}),redirect:'manual'}));
     const bytes=Buffer.from(await response.arrayBuffer());
+    if(response.status>=400)lastFailure={action:value?.action,status:response.status,error:bytes.toString('utf8')};
     if(dropPost&&value?.action==='post'){dropPost=false;await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'UNAVAILABLE'})});return}
     if(delayNext&&value?.action==='messages'){delayNext=false;pendingResolve?.();await delayed}
     try{await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:bytes})}catch{}
@@ -33,7 +34,11 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
    await page.getByText('Up to date.',{exact:true}).waitFor();pages.push(page);
   }
   const [a,b,c]=pages,[actor,second]=users;
-  const settle=p=>p.getByText('Up to date.',{exact:true}).waitFor();
+  const settle=async p=>{
+   await p.waitForFunction(()=>document.getElementById('status').textContent!=='Working…');
+   const status=await p.locator('#status').textContent();
+   assert.equal(status,'Up to date.',JSON.stringify({status,lastFailure}));
+  };
   const api=(page,value)=>page.evaluate(async data=>{
    const r=await fetch('/api/discussions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
    return {status:r.status,data:await r.json()};

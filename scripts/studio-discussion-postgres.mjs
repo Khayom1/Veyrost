@@ -60,6 +60,9 @@ try{
  console.log('PASS three identities, two organizations, explicit administrator moderation and current team-channel boundaries');
 
  const requestKey=randomUUID(),rootMessage=await post(a,general,'Root message',null,requestKey);
+ const ownerAudit=await run(a,{action:'audit',channelId:general});
+ assert.ok(ownerAudit.audit.some(e=>e.action==='post'&&e.target===rootMessage.messageId));
+ assert.equal(JSON.stringify(ownerAudit).includes('Root message'),false);
  const duplicate=await Promise.all([post(a,general,'Root message',null,requestKey),post(a,general,'Root message',null,requestKey)]);
  assert.ok(duplicate.every(x=>x.messageId===rootMessage.messageId));assert.equal((await feed(a,general)).messages.length,1);
  await assert.rejects(()=>post(a,general,'Different payload',null,requestKey),{code:'CONFLICT'});
@@ -92,11 +95,11 @@ try{
 
  const report=await run(c,{action:'report',channelId:general,messageId:reply.messageId,reason:'spam'});
  assert.equal((await run(c,{action:'report',channelId:general,messageId:reply.messageId,reason:'spam'})).reportId,report.reportId);
- assert.equal((await run(b,{action:'reports',channelId:general})).reports.length,0);
- assert.equal((await run(a,{action:'reports',channelId:general})).reports.length,1);
+ assert.equal((await run(b,{action:'reports',channelId:general,cursor:0})).reports.length,0);
+ assert.equal((await run(a,{action:'reports',channelId:general,cursor:0})).reports.length,1);
  await denied(()=>run(b,{action:'resolve_report',channelId:general,reportId:report.reportId,state:'resolved'}));
  await run(a,{action:'resolve_report',channelId:general,reportId:report.reportId,state:'resolved'});
- assert.equal((await run(c,{action:'reports',channelId:general})).reports[0].state,'resolved');
+ assert.equal((await run(c,{action:'reports',channelId:general,cursor:0})).reports[0].state,'resolved');
  await run(a,{action:'block',orgId:alpha,subjectId:b.ownerId});
  assert.equal((await feed(a,general)).messages.some(x=>x.author===b.ownerId),false);
  const hiddenSearch=await run(a,{action:'search',channelId:general,cursor:0,query:'second'});assert.equal(hiddenSearch.messages.length,0);assert.equal(hiddenSearch.nextCursor,hiddenSearch.latestSeq);
@@ -118,7 +121,7 @@ try{
  await editOrg(a,alpha,'remove_member',{subjectId:b.ownerId});
  for(const value of [{action:'channels',orgId:alpha},{action:'messages',channelId:general,cursor:1,threadId:rootMessage.messageId},
   {action:'search',channelId:general,cursor:0,query:'Reply'},{action:'mark_read',channelId:general,cursor:2},
-  {action:'reports',channelId:general}])await denied(()=>run(b,value));
+  {action:'reports',channelId:general,cursor:0}])await denied(()=>run(b,value));
  await join(a,alpha,b);
  await editOrg(a,alpha,'delete_team',{teamId:team});
  assert.equal((await list(b,alpha)).channels.some(x=>x.id===privateTeam),false);
@@ -153,20 +156,46 @@ try{
  for(let i=0;i<6;i++)await post(a,spam,'Rate fixture '+i);
  await assert.rejects(()=>post(a,spam,'Seventh post denied'),{code:'CAPACITY'});
  await admin.query("update studio_discussion_private.messages set created_at=clock_timestamp()-interval '2 days'");
+ const worstBody=('"\n\\').repeat(682)+'XY';assert.equal(Buffer.byteLength(worstBody),2048);
  const pages=await channel(a,alpha,'pagination');
  for(let i=0;i<32;i++){
   if(i%6===0)await admin.query("update studio_discussion_private.messages set created_at=clock_timestamp()-interval '2 days'");
-  await post(a,pages,'Page message '+i);
+  await post(a,pages,worstBody);
  }
  const firstPage=await feed(b,pages),secondPage=await feed(b,pages,firstPage.nextCursor);
- assert.equal(firstPage.messages.length,30);assert.equal(secondPage.messages.length,2);
+ assert.equal(firstPage.messages.length,20);assert.equal(secondPage.messages.length,12);
+ assert.ok(Buffer.byteLength(JSON.stringify(firstPage))<=131072);assert.ok(Buffer.byteLength(JSON.stringify(secondPage))<=131072);
  assert.equal(new Set([...firstPage.messages,...secondPage.messages].map(x=>x.id)).size,32);
  assert.equal((await feed(b,pages,secondPage.nextCursor)).messages.length,0);
  const pageInfo=(await list(a,alpha)).channels.find(x=>x.id===pages);
  await run(a,{action:'channel_settings',channelId:pages,revision:pageInfo.revision,name:'Pagination archived',archived:true});
  await denied(()=>post(a,pages,'Archived denied'));
- assert.equal((await feed(b,pages)).messages.length,30);
+ assert.equal((await feed(b,pages)).messages.length,20);
  console.log('PASS real post spam limit, bounded no-duplicate pagination and archived-channel read-only behavior');
+
+ await join(c,beta,a);await join(c,beta,b);
+ const reported=await channel(c,beta,'report-pages');
+ for(let i=0;i<64;i++){
+  if(i%6===0)await admin.query("update studio_discussion_private.messages set created_at=clock_timestamp()-interval '2 days'");
+  if(i%8===0)await admin.query("update studio_discussion_private.reports set created_at=clock_timestamp()-interval '2 days'");
+  const message=await post(c,reported,worstBody);
+  await run(a,{action:'report',channelId:reported,messageId:message.messageId,reason:'other'});
+  await run(b,{action:'report',channelId:reported,messageId:message.messageId,reason:'other'});
+ }
+ const moderatorCases=[],ownCases=[];
+ for(const [actor,output,expected] of [[c,moderatorCases,128],[a,ownCases,64]]){
+  let cursor=0,more=true;
+  while(more){
+   const page=await run(actor,{action:'reports',channelId:reported,cursor});
+   assert.ok(page.reports.length<=20);assert.ok(Buffer.byteLength(JSON.stringify(page))<=131072);
+   output.push(...page.reports);assert.ok(page.nextCursor>cursor||!page.more);cursor=page.nextCursor;more=page.more;
+  }
+  assert.equal(output.length,expected);assert.equal(new Set(output.map(x=>x.id)).size,expected);
+ }
+ assert.ok(ownCases.every(x=>x.reporter===a.ownerId));
+ assert.equal((await run(b,{action:'reports',channelId:reported,cursor:0})).reports.every(x=>x.reporter===b.ownerId),true);
+ console.log('PASS worst escaped UTF-8 message pages and 128 full-size reports stay within 128 KiB with complete owner/reporter pagination');
+
 
  const raw=await pool.connect();
  try{
@@ -190,12 +219,20 @@ try{
  await discussionBrowserAcceptance({store,organizations,users,active,orgId:alpha});
 
  const keep=await post(a,general,'Capacity cancellation fixture');
+ const reserveReport=await run(c,{action:'report',channelId:general,messageId:keep.messageId,reason:'other'});
  const count=Number((await admin.query('select count(*) as n from studio_discussion_private.audit where org_id=$1',[alpha])).rows[0].n);
  await admin.query("insert into studio_discussion_private.audit(org_id,actor,action) select $1,$2,'post' from generate_series($3::int,2048)",[alpha,a.ownerId,count+1]);
  await assert.rejects(()=>post(a,general,'Ordinary history full'),{code:'CAPACITY'});
  await run(a,{action:'tombstone',channelId:general,messageId:keep.messageId,revision:1});
  assert.equal((await feed(a,general)).messages.find(x=>x.id===keep.messageId).deleted,true);
- assert.equal((await admin.query('select count(*)::int as n from studio_discussion_private.audit where org_id=$1',[alpha])).rows[0].n,2049);
+ await run(a,{action:'block',orgId:alpha,subjectId:c.ownerId});
+ await run(a,{action:'unblock',orgId:alpha,subjectId:c.ownerId});
+ const archiveInfo=(await list(a,alpha)).channels.find(x=>x.id===general);
+ await run(a,{action:'channel_settings',channelId:general,revision:archiveInfo.revision,name:archiveInfo.name,archived:true});
+ assert.equal((await list(a,alpha)).channels.find(x=>x.id===general).archived,true);
+ await run(a,{action:'resolve_report',channelId:general,reportId:reserveReport.reportId,state:'resolved'});
+ assert.equal((await run(c,{action:'reports',channelId:general,cursor:0})).reports.find(x=>x.id===reserveReport.reportId).state,'resolved');
+ assert.equal((await admin.query('select count(*)::int as n from studio_discussion_private.audit where org_id=$1',[alpha])).rows[0].n,2053);
  const totals=(await admin.query("select (select count(*) from studio_discussion_private.messages)::int as messages,(select count(*) from studio_discussion_private.audit)::int as audit")).rows[0];
  const disabled=createDiscussionApp();
  for(const path of ['/discussions','/discussion.js','/discussion.css','/api/discussions'])assert.equal((await disabled(new Request('https://studio.veyrost.com'+path))).status,503);
@@ -203,6 +240,6 @@ try{
  const refused=new Pool({...base,database:'veyrost_studio',user:'studio_collab_runtime_backend',password:secret,max:1,connectionTimeoutMillis:3000});
  try{await assert.rejects(()=>refused.query('select 1'),{code:'28000'})}finally{await refused.end()}
  assert.deepEqual((await admin.query("select (select count(*) from studio_discussion_private.messages)::int as messages,(select count(*) from studio_discussion_private.audit)::int as audit")).rows[0],totals);
- console.log('PASS ordinary history capacity preserves tombstones; disabled-route/drained-pool/NOLOGIN rollback retains records');
+ console.log('PASS ordinary history capacity preserves tombstones, mute/unmute, archive and report closure; disabled-route/drained-pool/NOLOGIN rollback retains records');
  console.log('PASS discussion source acceptance; no real conversations, provider writes, production activation or outbound delivery');
 }finally{await pool?.end();await admin.end()}

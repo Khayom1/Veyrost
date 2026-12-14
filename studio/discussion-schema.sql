@@ -116,7 +116,7 @@ begin
  when 'mark_read' then array['channelId','cursor']
  when 'channel_settings' then array['channelId','revision','name','archived']
  when 'report' then array['channelId','messageId','reason']
- when 'reports' then array['channelId']
+ when 'reports' then array['channelId','cursor']
  when 'resolve_report' then array['channelId','reportId','state']
  when 'audit' then array['channelId']
  else null end;
@@ -165,7 +165,7 @@ begin
   return jsonb_build_object('subjectId',who,'blocks',coalesce((select jsonb_agg(blocked_id order by blocked_id)
    from studio_discussion_private.blocks where org_id=o and subject_id=who and active),'[]'::jsonb));
  end if;
- if act in ('messages','search','mark_read') then
+ if act in ('messages','search','mark_read','reports') then
   if jsonb_typeof(p->'cursor') is distinct from 'number' or (p->>'cursor') !~ '^(0|[1-9][0-9]{0,2})$'
    or (p->>'cursor')::int>128 then raise exception 'Invalid arguments' using errcode='22023'; end if;
   cursor_value:=(p->>'cursor')::int;
@@ -186,21 +186,26 @@ begin
     and (thread is null or msg.id=thread or msg.parent_id=thread)
     and not exists(select from studio_discussion_private.blocks b where b.org_id=o and b.subject_id=who and b.blocked_id=msg.author and b.active)
     and (act<>'search' or not msg.deleted and position(lower(detail) in lower(msg.body))>0)
-   order by msg.seq limit 30) q;
+   order by msg.seq limit 20) q;
   return jsonb_build_object('subjectId',who,'channelId',ch,'latestSeq',c.next_seq,'messages',data,
    'nextCursor',coalesce((select max((v->>'seq')::int) from jsonb_array_elements(data) v),c.next_seq));
  end if;
  if act='reports' then
-  return jsonb_build_object('subjectId',who,'reports',coalesce((select jsonb_agg(jsonb_build_object('id',r.id,'messageId',r.message_id,'reason',r.reason,'state',r.state,'at',r.created_at,
-   'reporter',r.reporter,'author',msg.author,'body',case when msg.deleted then null else msg.body end) order by r.created_at,r.id)
+  select coalesce(jsonb_agg(x order by x->>'at',x->>'id'),'[]'::jsonb) into data from(
+   select jsonb_build_object('id',r.id,'messageId',r.message_id,'reason',r.reason,'state',r.state,'at',r.created_at,
+    'reporter',r.reporter,'author',msg.author,'body',case when msg.deleted then null else msg.body end) x
    from studio_discussion_private.reports r join studio_discussion_private.messages msg on msg.id=r.message_id
-   where r.channel_id=ch and (manager or r.reporter=who)),'[]'::jsonb),'manage',manager);
+   where r.channel_id=ch and (manager or r.reporter=who)
+   order by r.created_at,r.id limit 20 offset cursor_value) q;
+  return jsonb_build_object('subjectId',who,'reports',data,'manage',manager,'nextCursor',cursor_value+jsonb_array_length(data),
+   'more',exists(select from studio_discussion_private.reports r where r.channel_id=ch and (manager or r.reporter=who)
+    order by r.created_at,r.id offset cursor_value+jsonb_array_length(data) limit 1));
  end if;
  if act='audit' then
   if not manager then raise exception 'Access denied' using errcode='42501'; end if;
   return jsonb_build_object('subjectId',who,'audit',coalesce((select jsonb_agg(x order by (x->>'id')::bigint desc) from(
-   select jsonb_build_object('id',id,'actor',actor,'action',action,'target',target,'at',occurred_at) x
-   from studio_discussion_private.audit where channel_id=ch order by id desc limit 50) q),'[]'::jsonb));
+   select jsonb_build_object('id',e.id,'actor',e.actor,'action',e.action,'target',e.target,'at',e.occurred_at) x
+   from studio_discussion_private.audit e where e.channel_id=ch order by e.id desc limit 50) q),'[]'::jsonb));
  end if;
  if act='mark_read' then
   if cursor_value>c.next_seq then raise exception 'Invalid arguments' using errcode='22023'; end if;

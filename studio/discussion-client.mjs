@@ -2,11 +2,11 @@ export function discussionClient(){
  const $=id=>document.getElementById(id),locale=()=>$('language').value,t=(en,ru,tg)=>({en,ru,tg}[locale()]||en);
  const el=(tag,label,props={})=>Object.assign(document.createElement(tag),{textContent:label,...props});
  let epoch=0,serial=0,busy=false,visible=true,controller=new AbortController(),subject='',orgId=null,channelId=null;
- let organizations=[],organization=null,channels=[],messages=[],reports=[],blocks=[],audit=[],nextCursor=0,latestSeq=0,threadId=null,query='',replyId=null,pendingPost=null;
+ let organizations=[],organization=null,channels=[],messages=[],reports=[],blocks=[],audit=[],nextCursor=0,latestSeq=0,threadId=null,query='',replyId=null,pendingPost=null,reportCursor=0,reportMore=false;
  const areas=['organizations','channels','channel-create','channel-settings','search','messages','composer','reports','blocks','audit'];
  function clearPrivate(){
   subject='';orgId=channelId=null;organizations=[];organization=null;channels=messages=reports=blocks=audit=[];
-  nextCursor=latestSeq=0;threadId=replyId=null;query='';pendingPost=null;$('identity').textContent='';
+  nextCursor=latestSeq=0;threadId=replyId=null;query='';pendingPost=null;reportCursor=0;reportMore=false;$('identity').textContent='';
   areas.forEach(id=>$(id).replaceChildren());document.querySelectorAll('input,textarea').forEach(n=>n.value='');
  }
  window.addEventListener('pagehide',()=>{epoch++;serial++;visible=false;busy=false;controller.abort();clearPrivate()});
@@ -89,11 +89,17 @@ export function discussionClient(){
   const start=epoch,id=channelId;
   const value=await call(query?{action:'search',channelId:id,cursor:more?nextCursor:0,query}:
    {action:'messages',channelId:id,cursor:more?nextCursor:0,threadId});
-  const cases=await call({action:'reports',channelId:id});
+  const cases=await call({action:'reports',channelId:id,cursor:0});
   const history=chosen()?.manage?await call({action:'audit',channelId:id}):{audit:[]};
   if(start!==epoch||!visible||channelId!==id)throw Error('STALE');
   messages=more?[...messages,...value.messages]:value.messages;
-  nextCursor=value.nextCursor;latestSeq=value.latestSeq;reports=cases.reports;audit=history.audit;render();
+  nextCursor=value.nextCursor;latestSeq=value.latestSeq;reports=cases.reports;reportCursor=cases.nextCursor;reportMore=cases.more;audit=history.audit;render();
+ }
+ async function moreReports(){
+  const start=epoch,id=channelId;
+  const cases=await call({action:'reports',channelId:id,cursor:reportCursor});
+  if(start!==epoch||!visible||channelId!==id)throw Error('STALE');
+  reports=[...reports,...cases.reports];reportCursor=cases.nextCursor;reportMore=cases.more;render();
  }
  async function change(value){
   const start=epoch;const result=await call(value);
@@ -117,8 +123,9 @@ export function discussionClient(){
    channelId=ch.id;threadId=replyId=null;query='';await loadMessages(false);
   }));
   const orgManage=['owner','administrator'].includes(organization.organization.role);
-  const teams=organization.teams.filter(t=>orgManage||t.manage);
+  const teams=organization.teams.filter(team=>orgManage||organization.organization.role!=='readonly'&&team.manage);
   if(orgManage||teams.length){
+   $('channel-create').append(el('p',t('Owners and administrators may moderate all channels, including team channels.','Владельцы и администраторы могут модерировать все каналы, включая командные.','Соҳибон ва мудирон метавонанд ҳамаи каналҳо, аз ҷумла каналҳои гурӯҳиро назорат кунанд.')));
    const choices=[...(orgManage?[{value:'',label:t('Organization members','Участники организации','Аъзои ташкилот')}]:[]),
     ...teams.map(team=>({value:team.id,label:team.name}))];
    $('channel-create').append(form(t('Create channel','Создать канал','Сохтани канал'),[
@@ -191,6 +198,7 @@ export function discussionClient(){
     ()=>change({action:'resolve_report',channelId,reportId:report.id,state})));
    $('reports').append(article);
   }
+  if(reportMore)$('reports').append(button(t('Load more reports','Загрузить ещё жалобы','Бор кардани шикоятҳои бештар'),moreReports));
   if(ch.manage){
    $('audit').append(el('h2',t('Recent audit','Последние события','Рӯйдодҳои охир')));
    for(const entry of audit)$('audit').append(el('p',({

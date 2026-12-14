@@ -90,7 +90,7 @@ automatically advance the channel cursor. No notification delivery is implied.
 | Message body | 2,048 UTF-8 bytes |
 | Posts per actor and organization | 6 per minute, 30 per day |
 | Edits per message / actor per minute | 10 / 12 |
-| Response page | 30 messages, at most 128 KiB |
+| Response page | 20 messages or reports, at most 128 KiB |
 | Search text | 2–80 characters, literal text |
 | Reports per actor per day / organization / globally | 8 / 128 / 8,192 |
 | Retained mute pairs per organization / globally | 128 / 2,048 |
@@ -163,7 +163,7 @@ The database tests use three distinct Account identities and two organizations,
 real separate SQL connections, current team and membership revocation, strict
 read-only roles, one-use posts, edit races, final live-session rollback, thread
 and search isolation, monotonic unread state, private reports/mutes, spam limits,
-pagination, catalog drift, direct SQL denial and rollback. Artificial timestamp
+pagination (including 128 full-size report cases and worst-case JSON escaping), catalog drift, direct SQL denial and rollback. Artificial timestamp
 changes model elapsed fixture time when testing pagination without sleeping;
 the rate-limit rejection itself is tested before that reset.
 
