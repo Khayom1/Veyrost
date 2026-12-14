@@ -61,11 +61,11 @@ test('one composed instance bounds total control admissions and Git separately; 
  o.gitAdmit=async()=>{gitEntered++;await gitGate;return false;};
  const app=createStudioProductBackend(o);
  const requests=Array.from({length:4},()=>app.fetch(new Request(origin+'/auth/start',{method:'POST'})));
- await Promise.resolve();assert.equal(entered,4);assert.equal(app.activeRequests,4);
+ await new Promise(setImmediate);assert.equal(entered,4);assert.equal(app.activeRequests,4);
  assert.equal((await app.fetch(new Request(origin+'/auth/start',{method:'POST'}))).status,503);
  const gitRequest=()=>new Request(gitOrigin+'/git/12345678-1234-1234-1234-123456789abc.git/info/refs?service=git-upload-pack');
  const gitRequests=[app.gitFetch(gitRequest()),app.gitFetch(gitRequest())];
- await Promise.resolve();assert.equal(gitEntered,2);assert.equal(app.activeRequests,6);
+ await new Promise(setImmediate);assert.equal(gitEntered,2);assert.equal(app.activeRequests,6);
  assert.equal((await app.gitFetch(gitRequest())).status,503);
  app.stop();
  assert.equal((await app.fetch(new Request(origin+'/auth/logout',{method:'POST'}))).status,503);
@@ -76,10 +76,36 @@ test('one composed instance bounds total control admissions and Git separately; 
  assert.equal(app.activeRequests,0);
 });
 
-test('a stalled host admission has a finite deadline and cannot retain a Git ingress slot',async()=>{
- const o=options();o.gitAdmit=async()=>new Promise(()=>{});
+test('a stalled host admission has a finite response deadline and remains visible until real settlement',async()=>{
+ const o=options();let release;
+ o.gitAdmit=()=>new Promise(resolve=>{release=resolve;});
  const app=createStudioProductBackend(o),began=performance.now();
  const response=await app.gitFetch(new Request(gitOrigin+'/git/12345678-1234-1234-1234-123456789abc.git/info/refs?service=git-upload-pack'));
  assert.equal(response.status,503);assert.ok(performance.now()-began<5500);
- assert.equal(app.activeRequests,0);app.stop();
+ assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,1);
+ app.stop();release(false);await new Promise(setImmediate);
+ assert.equal(app.pendingHostWork,0);
+});
+
+test('auth uses trusted admission and bounded underlying work even after response timeouts',async()=>{
+ const o=options(),releases=[];let calls=0,admissionScope;
+ o.admit=async(_request,scope)=>{admissionScope=scope;return true;};
+ o.gateway.auth=()=>{calls++;return new Promise(resolve=>{releases.push(()=>resolve(new Response(null,{status:204})));});};
+ const app=createStudioProductBackend(o),request=()=>new Request(origin+'/auth/start',{method:'POST'});
+ const began=performance.now();
+ const first=await Promise.all(Array.from({length:4},()=>app.fetch(request())));
+ assert.deepEqual(first.map(r=>r.status),[503,503,503,503]);assert.equal(admissionScope,'auth');
+ assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,4);assert.equal(calls,4);
+ const second=await Promise.all([app.fetch(request()),app.fetch(request())]);
+ assert.deepEqual(second.map(r=>r.status),[503,503]);
+ assert.equal(app.pendingHostWork,6);assert.equal(calls,6);
+ for(let i=0;i<12;i++)assert.equal((await app.fetch(request())).status,503);
+ assert.equal(calls,6);assert.ok(performance.now()-began<10000);
+ app.stop();assert.equal((await app.fetch(request())).status,503);
+ for(const release of releases)release();
+ await new Promise(setImmediate);
+ assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
+ const denied=options();denied.admit=async()=>false;
+ assert.equal((await createStudioProductBackend(denied).fetch(request())).status,429);
+ assert.deepEqual(denied.auth,[]);
 });

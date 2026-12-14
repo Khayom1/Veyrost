@@ -48,10 +48,21 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,c
   !validPool(nativePool,'studio_git_runtime_backend')||
   [gateway?.auth,gateway?.verifyBrowserSession,gateway?.verifyLiveSession,admit,gitAdmit].some(fn=>typeof fn!=='function')||
   !gateway?.revocation)throw Error('Separate verified private pools, Account gateway and Git ingress required');
- const verifyBrowserSession=header=>bounded(()=>gateway.verifyBrowserSession(header));
- const verifyLiveSession=(connection,identity)=>bounded(()=>gateway.verifyLiveSession(connection,identity));
- const controlAdmission=(request,scope)=>bounded(()=>admit(request,scope));
- const gitAdmission=request=>bounded(()=>gitAdmit(request));
+ // Deadlines bound HTTP responses; they do not prove cancellation of a trusted
+ // host callback. Keep its slot until actual settlement, including after a
+ // timeout, so retries cannot create an unbounded queue of invisible work.
+ let pendingHostWork=0;
+ function hostBounded(work){
+  if(pendingHostWork>=6)return Promise.reject(new GitStoreError('UNAVAILABLE'));
+  pendingHostWork++;
+  const task=Promise.resolve().then(work);
+  task.then(()=>{pendingHostWork--;},()=>{pendingHostWork--;});
+  return bounded(()=>task);
+ }
+ const verifyBrowserSession=header=>hostBounded(()=>gateway.verifyBrowserSession(header));
+ const verifyLiveSession=(connection,identity)=>hostBounded(()=>gateway.verifyLiveSession(connection,identity));
+ const controlAdmission=(request,scope)=>hostBounded(()=>admit(request,scope));
+ const gitAdmission=request=>hostBounded(()=>gitAdmit(request));
  const boundGateway=Object.freeze({verifyBrowserSession,verifyLiveSession});
  const projects=createStudioProjectBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission,origin});
  const discussions=createStudioDiscussionBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission});
@@ -68,7 +79,10 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,c
   // Git wire protocol is exclusively available through gitFetch on its own
   // origin. Neither this route nor any prefix fallback exposes private RPCs.
   let handler;
-  if(authRoutes.has(path))handler=req=>gateway.auth(req);
+  if(authRoutes.has(path))handler=async req=>{
+   if(!(await controlAdmission(req,'auth')))return answer(429);
+   return hostBounded(()=>gateway.auth(req));
+  };
   else if(sharedRoutes.has(path))handler=projects.fetch;
   else if(discussionRoutes.has(path))handler=discussions.fetch;
   else if(nativeRoutes.has(path))handler=native;
@@ -98,6 +112,7 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,c
   // NOLOGIN; this method deliberately never drops data or reenables a legacy
   // owner-only adapter. Existing requests retain their normal final live checks.
   stop(){accepting=false;},
-  get activeRequests(){return inFlight+gitInFlight;}
+  get activeRequests(){return inFlight+gitInFlight;},
+  get pendingHostWork(){return pendingHostWork;}
  });
 }

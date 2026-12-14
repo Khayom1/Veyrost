@@ -34,7 +34,8 @@ The host must supply:
 - `admit(request, scope)` for the Studio control origin and `gitAdmit(request)`
   for the separate Git origin. These are real host-owned trusted-ingress and
   bounded rate/quota controls. An always-true callback belongs only in
-  synthetic acceptance. Public profile requests carry their own scope. No
+  synthetic acceptance. Auth requests use the `auth` scope; public profile
+  requests carry their own scope. No
   user-selected proxy header can replace an authenticated identity.
 - A dedicated cookie-free HTTPS `gitOrigin` and `isolatedGit: true`. These
   are assertions from an approved host configuration, not evidence that a
@@ -48,7 +49,13 @@ Do not pass an identity-enrollment pool, owner role, superuser, plaintext
 connection, browser-selected connection string or provider secret to a client.
 The factory accepts no environment variables or credentials over HTTP.
 
-Admission and session-verifier callbacks have a 3.5-second bound. The existing
+Admission, session-verifier and gateway auth callbacks have a 3.5-second
+response deadline. A deadline does not prove cancellation: at most six
+underlying host callbacks may remain pending, and their slots are retained
+until actual settlement even after a 503 response. Further work fails closed
+when this cap is reached. `pendingHostWork` exposes these outstanding callbacks
+for shutdown; the host must close a permanently stuck serving process in its
+approved shutdown procedure instead of assuming a timeout completed its work. The existing
 stores retain their SQL deadlines, final live check, current MFA, catalog
 checks and transaction rollback. A failed final verification cannot commit a
 mutation. Each factory instance admits at most four concurrent control
@@ -154,8 +161,9 @@ Source presence and syntax parsing are not acceptance evidence.
 ## Rollback
 
 1. Stop new admissions on both origins. `backend.stop()` is one-way and
-   prevents new control and Git requests; `activeRequests` reports both kinds.
-2. Drain admitted requests and the two private pools. Existing in-flight
+   prevents new control and Git requests; `activeRequests` reports both kinds
+   and `pendingHostWork` also includes host callbacks whose response timed out.
+2. Drain admitted requests, pending host callbacks and the two private pools. Existing in-flight
    operations retain their final live checks; stopping new admission alone
    is not termination of an existing SQL session.
 3. Disable both backend logins and terminate any remaining serving sessions
