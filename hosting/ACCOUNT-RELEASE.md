@@ -133,3 +133,10 @@ Preserve the ledger class and binding when rolling back its feature flag. Never
 delete privacy evidence with a session namespace, expiry alarm or deleted_classes
 migration. This new store needs independent private backup/recovery and approved
 retention before live activation. Existing recovery and deployment gates remain.
+
+
+## Lost-authenticator request candidate
+
+The opt-in request-only intake is documented in [ACCOUNT-LOST-FACTOR-REQUESTS](../docs/ACCOUNT-LOST-FACTOR-REQUESTS.md). Keep `ACCOUNT_TEST_RECOVERY_REQUESTS=false` until the existing isolated/release gates are satisfied. A configured test Turnstile secret and separate private `ACCOUNT_RECOVERY` SQLite binding are mandatory. Request creation, latest status and cancellation require fresh registered-email proof; no operation restores MFA or creates an Account/product session.
+
+Bundle graphs are exact: candidate six Worker modules; reviewed `recovery-rollback` at `70aad0155ef739036074991e84093da465d73e0a` five; the existing historical fallback/rollback four. Disable the route first, retain all private request/audit storage, and use the reviewed pinned predecessor only within the approved rollback procedure. Dropping a DO namespace or pretending a pending request is an approved recovery is not rollback.
