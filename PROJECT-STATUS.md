@@ -48,7 +48,7 @@ any further action.
 | [#222](https://github.com/Khayom1/Veyrost/pull/222) — Combined canonical editor/import, immutable public snapshots and private activity inbox | [04baa550b5a7d1b28a7a380f9a04fb47f751d426](https://github.com/Khayom1/Veyrost/commit/04baa550b5a7d1b28a7a380f9a04fb47f751d426) | [e1f603033a8569860e3d9c5db28e51a3b724808b](https://github.com/Khayom1/Veyrost/commit/e1f603033a8569860e3d9c5db28e51a3b724808b) | [7/7](https://github.com/Khayom1/Veyrost/actions/runs/49246857391) |
 
 The source changes affect 145 distinct paths relative to the initial main
-(123 added, 22 modified, zero removed; 11,634 added and 42 deleted lines).
+(123 added, 22 modified, zero removed), verified from full Git trees by blob SHA and mode.
 This count excludes the eight accompanying documentation paths.
 The [complete evidence and changed-path inventory](docs/ADVANCED-ENGINEERING-20261214.md)
 records the actual acceptance and per-PR file sets.
@@ -71,7 +71,7 @@ authentication or new canonical backend acceptance.
 | Organizations and teams | Unique namespaces, settings, owner/member lifecycle, six roles, teams, identity-bound hashed invitations with expiration/revocation/one-use consumption, last-owner concurrency guard and audit | Invitations target an existing verified Account identity; no actual email delivery or organization SAML service is claimed. |
 | Native collaboration | Separate actor and storage custodian, organization adoption, individual/team grants, read/write/review/merge separation, assigned independent reviewers, required approvals, comments/conversations, protected refs and atomic merge | Old grants/approvals are checked against current session, membership, Git and authority revisions. No owner-only fallback for an adopted repository. |
 | Canonical web workspace | Actual Git tree, safe README/file/raw/binary views, history, comparison and literal search; private branch-bound drafts, CAS autosave, file creation/rename/removal, whole-file staging and atomic Git commits | Bounded UTF-8 editor, not a full language-server IDE. Binary rename/removal preserves objects. New commits use fixed Studio author metadata; actual Account identity stays in private audit. |
-| Private import/export | Original accepted full Git bundles retain bytes, supported refs, authorship, binary/merge history and OIDs. New personal private import has explicit confirmation and immutable actor-bound idempotency receipts | Import is separately disabled by default. SHA-1 v2 full bundles only, supported main/branch refs, 4 MiB pack, 2,048 objects, 16 MiB expanded; unsupported refs/tags/incremental/v3 input fail explicitly. No overwrite or remote mirror service. |
+| Private import/export | Original accepted full Git bundles retain bytes, supported refs, authorship, binary/merge history and OIDs. New personal private import has explicit confirmation and immutable actor-bound idempotency receipts | Import is separately disabled by default. SHA-1 v2 full bundles only, supported main/branch refs, 4 MiB bundle, 2,048 objects, 16 MiB expanded; unsupported refs/tags/incremental/v3 input fail explicitly. No overwrite or remote mirror service. |
 | Public repositories | Owner-approved immutable complete-bundle snapshots, public username namespace, directory/search, README/files/branches/history and anonymous HTTPS clone/fetch; current owner/recent MFA and full-history disclosure checks; withdrawal and private abuse reporting | Default public gate off. Private pushes do not update a published snapshot. Withdrawal cannot recall downloaded copies. Literal credential screening is supplementary, not a guarantee that history is safe to disclose. |
 | Shared projects | Persistent projects/issues, assignees, labels, milestones, priorities, four-state board, comments, search and revision/audit history | No complete issue-to-commit/PR links, mentions or custom workflow designer. |
 | Discussions and inbox | Organization/team channels, persisted posts and one-level replies, edit/tombstone workflow, manual refresh, paging/search/unread state, author hiding and private reports. Inbox reads current authorized source metadata with monotonic read state | Author hiding is a mute; no direct messages, repository-specific channels, realtime or email/push delivery. Tombstones retain private bodies. Inbox is not a complete history of every read. |
@@ -125,6 +125,11 @@ A historical credential-scanner false positive was resolved by an exact
 reviewed immutable-object hash/classification, not a filename-wide exemption.
 The full-history audit passed; shallow-checkout skips in the general suite
 must be reported separately from that complete-history gate.
+
+Dependency manifests/lockfiles were unchanged in this cycle. A read of the
+current Dependabot alert endpoint was attempted, but the connector does not
+permit that endpoint. No current complete dependency/OS advisory clearance is
+claimed from this limitation or from an earlier unchanged-lock scan.
 
 Independent review is actual separate-agent source review, not a claimed
 human GitHub approval. Main still requires strict Static site checks,

@@ -12,8 +12,10 @@ PRs. Their selected final heads passed 124 applicable workflow runs. These
 are workflow-run counts, not124 unique tests. The previous193–205 cycle is
 the baseline and is not counted as new work.
 
-Feature changes:145 distinct net changed paths, 123 added/22 modified/no
-removed,11,634 additions/42 deletions. This documentation update affects
+Feature changes: 145 distinct net changed paths, 123 added/22 modified/no
+removed, independently verified from full Git trees by blob SHA and mode.
+The large compare response omitted some per-file line statistics; no
+incomplete line-count total is presented. This documentation update affects
 eight additional distinct paths, giving the 153-path inventory below.
 Per-PR file counts overlap and must not be summed as distinct files.
 
@@ -88,6 +90,18 @@ which passed. The actual responsive audit passed 60 pages × 15 viewports
 (900 checks). The existing site workflow also contains explicitly labelled
 mock/device-model checks; those are not relabelled as new canonical or live
 production verification.
+
+At the final feature head, the historical credential audit inspected
+17,908 reachable objects from locally fetched refs, totaling204,253,631bytes,
+with zero findings; its seven focused tests ran without skips. Unreachable
+or unfetched objects and provider secret stores are outside that scan.
+No secret values were retrieved for an additional scanner.
+
+Dependency manifests and the synthetic-runtime lockfile did not change.
+The connector rejected a read of the current Dependabot alert endpoint as
+unsupported. This does not establish that there are no dependency alerts.
+An earlier scan of an unchanged lockfile is historical evidence, not a new
+complete dependency or operating-system vulnerability assessment.
 
 Separate feature evidence remains necessary for deeper authorization,
 capacity, concurrency and UI boundaries. Examples include the actual
@@ -498,7 +512,8 @@ Changed paths (7):
 ## Complete distinct changed-path inventory
 
 The source entries are the actual GitHub comparison from the initial main
-to the verified feature checkpoint. The eight documentation entries are
+to the verified feature checkpoint, independently matched against complete
+Git trees by path, blob SHA and mode. The eight documentation entries are
 this narrowly scoped follow-up. Links identify repository files, not live
 deployed features.
 
