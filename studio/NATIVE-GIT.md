@@ -23,19 +23,21 @@ Tajik, Russian and English. Passwords expire, disappear after authentication
 denial and are cleared when leaving the page. Responses from a previous page
 lifetime cannot restore private panels or credentials.
 
-Only repository owners have access. The backend stores real Git history. This
-increment does not implement public access, shared
-membership, tags, ref deletion, force push, Git LFS, SSH or a protected-main
-merge/review service. `main` is initialized with a README and cannot be pushed
-directly. A push may create another branch from main or fast-forward an existing
+Only repository owners have access. The backend stores real Git history and
+persisted pull requests for protected `main`. This increment does not implement
+public access, shared membership, independent reviewer requirements, tags, ref
+deletion, force push, Git LFS or SSH. `main` is initialized with a README and
+cannot be pushed directly. A push may create another branch from main or fast-forward an existing
 branch, including a merge commit. One HTTP push contains exactly one ref update.
 Do not describe this bounded increment as the entire Studio Git platform.
 
 ## Private server integration
 
 1. Review and apply `native-git-storage.sql` only to the dedicated Studio
-   PostgreSQL 17 database after identity enrollment exists. It creates a separate
-   schema and roles. The backend role is initially `NOLOGIN`; the file contains
+   PostgreSQL 17 database after identity enrollment exists. Then review and apply
+   `native-git-review.sql`, which adds the fifth FORCE RLS table and the explicit
+   protected-main review functions. The adapter rejects an incomplete catalog.
+   It creates a separate schema and roles. The backend role is initially `NOLOGIN`; the files contain
    no password. Existing identity and snapshot schemas are not changed.
 2. Privately provision `studio_git_runtime_backend` with a distinct credential
    and a small TLS/SCRAM pool. Do not use the database owner, a pooler that loses
@@ -92,6 +94,42 @@ in-progress grants before the database commit. If a connection is lost near
 commit, read the current ref before retrying; no response can undo an already
 committed database transaction.
 
+## Owner review and protected-main merge
+
+After pushing a source branch, open **Pull requests** on the repository page.
+Create a request against `main`, inspect the complete bounded comparison, and
+approve those exact source and target object IDs. The same live MFA session can
+merge the approval for up to five minutes, ending earlier if that session or
+its recent MFA expires. This is an owner's explicit review and
+confirmation; it is not an approval from an independent collaborator.
+
+Each request persists its title, number, source ref, source/target IDs and state
+in PostgreSQL. Comparison includes the result of the actual clean merge against
+the pinned target, so unrelated files already on `main` are not shown as deleted.
+Text is rendered literally. Binary changes use Git's binary summary; inspect
+binary contents with the Git client before approval. Invalid UTF-8 or output
+above 128 KiB is not silently replaced or truncated. Split large changes before
+opening a browser review.
+
+Approval cannot be submitted for different IDs. Changing either ref invalidates
+the existing request, including an approved one. Close it and open a new review.
+A revoked session, expired MFA, another session or a consumed approval cannot
+merge. The first merge wins concurrent requests; a stale attempt does not change
+refs or consume its review. A fast-forward retains the exact source commit ID.
+A clean divergent merge creates a native commit with the target and source as
+its two parents, attributed to the Studio merge service. All submitted commits
+remain unchanged.
+
+Conflicting changes return a conflict without altering the stored bundle, refs,
+review state or quotas. Merge current `main` into the source branch with a Git
+client, resolve conflicts there, push the source update, and open a new review.
+There is no automatic conflict resolution or public direct push to `main`.
+
+The approved inputs are checked again while locking the repository and review.
+Bundle replacement, quota adjustment, revision audit and review consumption
+commit atomically only after the final live-session check. A lost response after
+commit requires refreshing the current refs and review state before a retry.
+
 ## Persistence and resource contract
 
 | Boundary | Enforced limit |
@@ -104,9 +142,11 @@ committed database transaction.
 | Cumulative inflated delta instructions and ordinary objects | 16 MiB per pack |
 | Objects / branch refs | 2,048 / 16 |
 | Accepted revisions per repository | 128 |
+| Pull requests per repository, including closed/merged requests | 64 |
+| Complete textual comparison | 128 KiB |
 | Per-owner repositories / active bundle bytes | 8 / 16 MiB |
 | Global pilot repositories / active bundle bytes | 100 / 64 MiB |
-| Native operations per service instance | 2 concurrently |
+| Native operations across Git and control API in one Node process | 2 concurrently |
 | HTTP body deadline / chunk count | 5 seconds / 8,192 chunks |
 | Native operation / subprocess deadlines | 30 seconds total / 10 seconds each |
 | Native subprocess address space / CPU / individual file | 512 MiB / 8 seconds / 32 MiB |
@@ -117,6 +157,7 @@ Confirm real database storage, compute and egress headroom before activation.
 The operator must still isolate the native process and temporary disk from
 Account, customer jobs and other services. User code is never checked out or
 executed; hooks, prompts, user Git config and external Git protocols are disabled.
+Subprocess timeouts kill the private process group, including Git's pack helpers.
 
 The pack gate verifies the checksum and object-count header, bounds each
 inflation and delta result, and caps cumulative inflation before invoking Git.
@@ -148,5 +189,10 @@ Git clients to verify binary and merge history, exact object IDs, clone/push/fet
 fsck, owner isolation, a one-winner concurrent CAS race, revoked sessions,
 in-flight revoke, force/delete/protected-main denial, expansion limits, restart
 persistence, final-check SQL rollback, shrinking budget accounting and privilege
-drift. These are isolated fixtures, not evidence of active production Account or
+drift. Protected-main acceptance also verifies exact comparison pins, mandatory
+approval, session binding, final-check rollback, stale source/target denial,
+one-winner merges, clean divergent two-parent history, retained target files,
+closed requests and conflicts without mutation. The browser covers the same
+controls, literal source rendering, mobile overflow and private-state cleanup.
+These are isolated fixtures, not evidence of active production Account or
 Git services.

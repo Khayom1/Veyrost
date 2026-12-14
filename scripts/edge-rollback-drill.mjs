@@ -24,7 +24,9 @@ export async function rehearseEdgeRollback({ authOrigin, key, credentials, subje
     execFileSync("tar", ["-xf", "-", "-C", temporary], { input: archive });
     const runtimePath = "supabase/functions/veyrost-auth/auth-core.ts";
     const candidateBytes = await readFile(runtimePath);
-    assert.equal(hash(candidateBytes), hash(execFileSync("git", ["show", sha + ":" + runtimePath])));
+    for (const path of [runtimePath,"supabase/functions/veyrost-proxy/proxy-core.ts","supabase/functions/_shared/direct-session.ts"]) {
+      assert.equal(hash(await readFile(path)), hash(execFileSync("git", ["show", sha + ":" + path])));
+    }
     assert.notEqual(hash(candidateBytes), hash(await readFile(resolve(temporary, runtimePath))), "Need distinct candidate and rollback runtimes");
 
     const settings = { SUPABASE_URL: authOrigin, SUPABASE_PUBLISHABLE_KEY: key };
@@ -55,16 +57,20 @@ export async function rehearseEdgeRollback({ authOrigin, key, credentials, subje
       } catch { return null; }
     }
 
-    async function runtime(root) {
+    async function runtime(root, { proxyRoot = root, disabled = false } = {}) {
       const { createAuthHandler } = await importAt(root, "veyrost-auth/auth-core.ts");
-      const { createProxyHandler } = await importAt(root, "veyrost-proxy/proxy-core.ts");
+      const { createProxyHandler } = await importAt(proxyRoot, "veyrost-proxy/proxy-core.ts");
+      const proxyEnv = { get: name => name === "VEYROST_PROXY_DISABLED" && disabled ? "true" : env.get(name) };
       return {
         auth: createAuthHandler({ env, fetchImpl: authFetch }),
-        proxy: createProxyHandler({ env, fetchImpl: async () => { throw Error("External provider is outside this drill"); } }),
+        proxy: createProxyHandler({ env: proxyEnv, authFetchImpl: authFetch, fetchImpl: async () => { throw Error("External provider is outside this drill"); } }),
       };
     }
     const candidate = await runtime(process.cwd());
-    const rollback = await runtime(temporary);
+    // Roll back Auth independently. The historical proxy only checks a JWT and
+    // cannot satisfy revoked-session admission, so never put it back in service.
+    const rollback = await runtime(temporary, { proxyRoot: process.cwd() });
+    const quarantine = await runtime(temporary, { proxyRoot: process.cwd(), disabled: true });
     let active = candidate;
     server = createServer(async (incoming, outgoing) => {
       try {
@@ -117,15 +123,21 @@ export async function rehearseEdgeRollback({ authOrigin, key, credentials, subje
       assert.equal((await scoped.json()).error, "authenticated_user_required", label + ": denial at handler, not ingress");
       const end = await post("/auth", { action: "sign_out", access_token: session.access_token, scope: "local" });
       assert.equal(end.status, 200, label + ": upstream logout confirmed");
+      assert.equal((await health(session.access_token)).status, 401, label + ": revoked access JWT refused before expiry");
       assert.ok([400, 401, 403].includes((await refresh(session)).status), label + ": revoked refresh refused");
       return session;
     }
 
     const stopped = await phase("candidate");
+    active = quarantine;
+    const held = await health(stopped.access_token);
+    assert.equal(held.status, 503, "Proxy maintenance must refuse a gateway-valid token");
+    assert.deepEqual(await held.json(), { error: "proxy_unavailable" });
     active = rollback;
     assert.ok([400, 401, 403].includes((await refresh(stopped)).status), "Rollback must not restore a revoked session");
-    await phase("rollback");
-    console.log("PASS Edge rollback " + sha + " -> " + rollbackCommit + ": same loopback route, real Auth login and logout, signed JWT, scoped product denial, revoked refresh remains denied");
+    assert.equal((await health(stopped.access_token)).status, 401, "Auth rollback must retain revoked-access denial");
+    await phase("Auth rollback with retained guarded proxy");
+    console.log("PASS Edge rollback Auth " + sha + " -> " + rollbackCommit + "; proxy retained at " + sha + ": same loopback route, real Auth login and logout, signed JWT, scoped product denial, revoked access and refresh refused, proxy quarantine verified");
   } finally {
     try { if (server?.listening) await new Promise(ok => server.close(ok)); }
     finally { await rm(temporary, { recursive: true, force: true }); }

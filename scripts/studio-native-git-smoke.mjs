@@ -8,6 +8,7 @@ import {createServer} from 'node:https';
 import {request as httpsRequest} from 'node:https';
 import {createNativeGitGrants,createNativeGitService,createNativeGitApi} from '../studio/native-git-service.mjs';
 import {gitLimits} from '../studio/native-git-pack.mjs';
+import {nativeGitReviewSmoke} from './studio-native-git-review-smoke.mjs';
 
 function command(file,args,{cwd,env,input}={}){
  return new Promise((resolve,reject)=>{
@@ -47,7 +48,10 @@ export async function nativeGitSmoke({store,a,b,active,report=()=>{}}){
   async function control(user,data,expected=200){
    const response=await api(new Request('https://studio.veyrost.com/api/native-git',{method:'POST',
     headers:{origin:'https://studio.veyrost.com','content-type':'application/json',cookie:'fixture='+user},body:JSON.stringify(data)}));
-   assert.equal(response.status,expected);
+   if(Array.isArray(expected)){
+    assert.ok(expected.includes(response.status));return {status:response.status};
+   }
+   assert.equal(response.status,expected,'Control action '+data.action);
    return expected===200?response.json():null;
   }
   const created=await control('a',{action:'create',name:'Native fixture A'}),id=created.repositoryId;
@@ -149,6 +153,7 @@ export async function nativeGitSmoke({store,a,b,active,report=()=>{}}){
   });
   assert.equal(direct,404);
   report('PASS native Git persisted history after broker restart, CSRF and cookie isolation');
+  if(typeof store.openPull==='function')return await nativeGitReviewSmoke({store,a,b,active,id,client,git,grant,remote,control,report});
   return {repositoryId:id,revision:afterRace.revision};
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true})}
 }

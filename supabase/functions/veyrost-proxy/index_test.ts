@@ -1,8 +1,22 @@
 function assertEquals(actual:unknown,expected:unknown,message="values differ"){if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(message+": "+JSON.stringify(actual)+" !== "+JSON.stringify(expected));}
 function assertStringIncludes(actual:string,expected:string){if(!actual.includes(expected))throw new Error("expected string to include "+expected);}
-import { createProxyHandler } from "./proxy-core.ts";
-const token=(role="authenticated",sub="user-123",exp=2_000_000_000)=>"h."+btoa(JSON.stringify({role,sub,exp})).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_")+".s";
-const env=(v:Record<string,string>={})=>({get:(k:string)=>v[k]??(k==="SUPABASE_PUBLISHABLE_KEY"?"public-key":undefined)});
+import { createProxyHandler as createRealProxyHandler } from "./proxy-core.ts";
+const authOrigin="https://fixture.supabase.co";
+const owner="11111111-1111-4111-8111-111111111111";
+const otherOwner="22222222-2222-4222-8222-222222222222";
+const sessionId="33333333-3333-4333-8333-333333333333";
+const claimsToken=(claims:Record<string,unknown>)=>"h."+btoa(JSON.stringify(claims)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_")+".s";
+const token=(role="authenticated",sub=owner,exp=2_000_000_000)=>claimsToken({role,sub:sub==="other-user"?otherOwner:["fixture","user-123"].includes(sub)?owner:sub,exp,iss:authOrigin+"/auth/v1",aud:"authenticated",session_id:sessionId,aal:"aal1"});
+const env=(v:Record<string,string>={})=>({get:(k:string)=>v[k]??({SUPABASE_PUBLISHABLE_KEY:"public-key",SUPABASE_URL:authOrigin} as Record<string,string>)[k]});
+const healthyUser=(id=owner)=>({id,role:"authenticated",email_confirmed_at:"2026-01-01T00:00:00Z",is_anonymous:false});
+// Ordinary provider-route regressions still pass through live-session admission,
+// with a separate synthetic Auth transport. Provider mocks never validate identity.
+const createProxyHandler=(options:Parameters<typeof createRealProxyHandler>[0])=>createRealProxyHandler({...options,authFetchImpl:options.authFetchImpl||(async(url,init)=>{
+  assertEquals(url,authOrigin+"/auth/v1/user");
+  const bearer=new Headers(init?.headers).get("authorization")!.split(" ")[1];
+  const claims=JSON.parse(atob(bearer.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+  return Response.json(healthyUser(claims.sub));
+})});
 const req=(body:unknown,bearer=token())=>new Request("https://edge.test/functions/v1/veyrost-proxy",{method:"POST",headers:{"content-type":"application/json","authorization":bearer?"Bearer "+bearer:"","apikey":"public-key"},body:JSON.stringify(body)});
 Deno.test("requires an authenticated Supabase user",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>new Response("no")});assertEquals((await h(req({action:"health"},""))).status,401);assertEquals((await h(req({action:"health"},token("anon")))).status,401);});
 Deno.test("rejects a missing or incorrect project publishable key",async()=>{
@@ -10,7 +24,7 @@ Deno.test("rejects a missing or incorrect project publishable key",async()=>{
   const r=new Request("https://edge.test/functions/v1/veyrost-proxy",{method:"POST",headers:{"authorization":"Bearer "+token(),"apikey":"wrong","content-type":"application/json"},body:JSON.stringify({action:"health"})});
   assertEquals((await h(r)).status,401);
 });
-Deno.test("health works without external calls",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>{throw Error("unexpected");}});const r=await h(req({action:"health"}));assertEquals(r.status,200);assertEquals(await r.json(),{ok:true,authenticated:true,configured:{deepseek:false,siliconflow:false,github:false,google:false},capabilities:{github:"public-read-only",githubPrivateRepositories:false,githubWrites:false}});});
+Deno.test("health verifies Auth without calling external providers",async()=>{const h=createProxyHandler({env:env(),fetchImpl:async()=>{throw Error("unexpected provider call");}});const r=await h(req({action:"health"}));assertEquals(r.status,200);assertEquals(await r.json(),{ok:true,authenticated:true,configured:{deepseek:false,siliconflow:false,github:false,google:false},capabilities:{github:"public-read-only",githubPrivateRepositories:false,githubWrites:false}});});
 Deno.test("DeepSeek secret is injected by server",async()=>{let init:RequestInit|undefined;const h=createProxyHandler({env:env({DEEPSEEK_API_KEY:"server-secret"}),fetchImpl:async(_u,i)=>{init=i;return new Response("data: [DONE]",{headers:{"content-type":"text/event-stream"}});}});const r=await h(req({target:"https://api.deepseek.com/chat/completions",method:"POST",headers:{authorization:"Bearer attacker"},body:"{}"}));assertEquals(r.status,200);assertEquals(new Headers(init?.headers).get("authorization"),"Bearer server-secret");assertStringIncludes(r.headers.get("content-type")||"","text/event-stream");assertEquals(await r.text(),"data: [DONE]");});
 Deno.test("proxy keeps the upstream timeout active while a streamed response body is pending",async()=>{
   let signal:AbortSignal|undefined;
@@ -310,4 +324,115 @@ Deno.test("proxy releases admission on provider failures and malformed requests"
  for(let i=0;i<8;i++)assertEquals((await handler(req({target:"https://s.jina.ai/example"}))).status,502);
  for(let i=0;i<8;i++)assertEquals((await handler(req({target:"invalid"}))).status,400);
  assertEquals(calls,8);
+});
+
+Deno.test("proxy checks the fixed Auth session before spending a provider credential",async()=>{
+ const events:string[]=[];
+ const handler=createRealProxyHandler({env:env({DEEPSEEK_API_KEY:"fixture-provider-secret"}),authFetchImpl:async(url,init)=>{
+  events.push("auth");assertEquals(url,authOrigin+"/auth/v1/user");
+  assertEquals(init?.method,"GET");assertEquals(init?.redirect,"manual");assertEquals(init?.credentials,"omit");assertEquals(init?.cache,"no-store");
+  assertEquals(new Headers(init?.headers).get("authorization"),"Bearer "+token());
+  assertEquals(new Headers(init?.headers).get("apikey"),"public-key");
+  return Response.json(healthyUser());
+ },fetchImpl:async(_url,init)=>{events.push("provider");assertEquals(new Headers(init?.headers).get("authorization"),"Bearer fixture-provider-secret");return Response.json({ok:true});}});
+ const response=await handler(req({target:"https://api.deepseek.com/chat/completions",method:"POST",body:"{}"}));
+ assertEquals(response.status,200);assertEquals(await response.json(),{ok:true});assertEquals(events,["auth","provider"]);
+});
+Deno.test("proxy refuses a revoked session on the next request without cached admission",async()=>{
+ let active=true,probes=0,calls=0;
+ const handler=createProxyHandler({env:env(),authFetchImpl:async()=>{probes++;return active?Response.json(healthyUser()):Response.json({error_code:"session_not_found",private_detail:"fixture"},{status:403});},fetchImpl:async()=>{calls++;return Response.json({ok:true});}});
+ const payload={target:"https://s.jina.ai/example"};
+ const before=await handler(req(payload));assertEquals(before.status,200);await before.json();
+ active=false;
+ const after=await handler(req(payload));assertEquals(after.status,401);assertEquals(await after.json(),{error:"authenticated_user_required"});
+ assertEquals(calls,1);assertEquals(probes,2);
+});
+Deno.test("proxy requires issuer audience and a nonzero first-party session ID before an Auth call",async()=>{
+ let probes=0;
+ const handler=createProxyHandler({env:env(),authFetchImpl:async()=>{probes++;return Response.json(healthyUser());}});
+ const original=JSON.parse(atob(token().split(".")[1]));
+ for(const patch of [{iss:"https://other.supabase.co/auth/v1"},{aud:"other-product"},{aud:["authenticated"]},{session_id:undefined},{session_id:""},{session_id:"00000000-0000-0000-0000-000000000000"},{session_id:owner+"/"},{sub:"not-a-uuid"},{client_id:null},{aal:"unknown"},{nbf:3_000_000_000}]){
+  const response=await handler(req({action:"health"},claimsToken({...original,...patch})));
+  assertEquals(response.status,401,JSON.stringify(patch));
+ }
+ assertEquals(probes,0);
+});
+Deno.test("proxy checks current MFA enrollment and permits only an elevated token when required",async()=>{
+ const handler=createProxyHandler({env:env(),authFetchImpl:async()=>Response.json({...healthyUser(),factors:[{id:sessionId,factor_type:"totp",status:"verified"}]})});
+ const response=await handler(req({action:"health"}));assertEquals(response.status,403);assertEquals(await response.json(),{error:"additional_verification_required"});
+ const claims=JSON.parse(atob(token().split(".")[1]));
+ const elevated=await handler(req({action:"health"},claimsToken({...claims,aal:"aal2"})));
+ assertEquals(elevated.status,200);await elevated.json();
+});
+Deno.test("proxy denies mismatched unverified anonymous and invalid Auth identities",async()=>{
+ for(const user of [{...healthyUser(),id:otherOwner},{...healthyUser(),email_confirmed_at:null},{...healthyUser(),email_confirmed_at:"invalid"},{...healthyUser(),is_anonymous:true},{...healthyUser(),role:"service_role"},null,[]]){
+  let calls=0;
+  const handler=createProxyHandler({env:env(),authFetchImpl:async()=>Response.json(user),fetchImpl:async()=>{calls++;return Response.json({});}});
+  const response=await handler(req({target:"https://s.jina.ai/example"}));assertEquals(response.status,401);assertEquals(calls,0);
+ }
+});
+Deno.test("proxy treats malformed MFA metadata as an unavailable verifier",async()=>{
+ for(const factors of [null,{},[null],[{status:"unexpected"}],[["verified"]]]){
+  const handler=createProxyHandler({env:env(),authFetchImpl:async()=>Response.json({...healthyUser(),factors})});
+  const response=await handler(req({action:"health"}));assertEquals(response.status,503);assertEquals(await response.json(),{error:"auth_upstream_unavailable"});
+ }
+});
+Deno.test("proxy suppresses Auth errors redirects and rate-limit bodies",async()=>{
+ for(const status of [301,302,400,401,403,404,429,500]){
+  let calls=0,cancelled=false;
+  const handler=createProxyHandler({env:env(),authFetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({cancel(){cancelled=true;}}),{status,headers:{location:"https://untrusted.invalid"}}),fetchImpl:async()=>{calls++;return Response.json({});}});
+  const response=await handler(req({target:"https://s.jina.ai/example"}));
+  assertEquals(response.status,status===401||status===403?401:status===429?429:503);
+  assertEquals(await response.json(),{error:status===401||status===403?"authenticated_user_required":status===429?"rate_limit_exceeded":"auth_upstream_unavailable"});
+  assertEquals(calls,0);assertEquals(cancelled,true);
+ }
+});
+Deno.test("proxy independently bounds an Auth handshake that ignores cancellation",async()=>{
+ let probes=0;
+ const handler=createProxyHandler({env:env(),authTimeoutMs:15,authFetchImpl:()=>{probes++;return new Promise<Response>(()=>{});}});
+ for(let i=0;i<5;i++){
+  const response=await handler(req({action:"health"}));assertEquals(response.status,503);assertEquals(await response.json(),{error:"auth_upstream_unavailable"});
+ }
+ assertEquals(probes,5,"timed-out verification must release the concurrency lease");
+});
+Deno.test("proxy cancels stalled and oversized decoded Auth bodies without awaiting cleanup",async()=>{
+ for(const oversized of [false,true]){
+  let cancelled=false;
+  const handler=createProxyHandler({env:env(),authTimeoutMs:15,authFetchImpl:async()=>new Response(new ReadableStream<Uint8Array>({
+   start(c){if(oversized)c.enqueue(new Uint8Array(262145));},
+   cancel(){cancelled=true;return new Promise<void>(()=>{});}
+  }),{headers:{"content-length":"1","content-encoding":"gzip"}})});
+  const response=await handler(req({action:"health"}));assertEquals(response.status,503);assertEquals(cancelled,true);
+ }
+});
+Deno.test("proxy refuses malformed Auth JSON and invalid UTF-8",async()=>{
+ for(const body of ["{",new Uint8Array([0xc3,0x28])]){
+  const handler=createProxyHandler({env:env(),authFetchImpl:async()=>new Response(body)});
+  const response=await handler(req({action:"health"}));assertEquals(response.status,503);
+ }
+});
+Deno.test("proxy rechecks access expiry after authoritative session verification",async()=>{
+ let clock=1000,calls=0;
+ const handler=createProxyHandler({env:env(),now:()=>clock,authFetchImpl:async()=>{clock=3000;return Response.json(healthyUser());},fetchImpl:async()=>{calls++;return Response.json({});}});
+ const response=await handler(req({target:"https://s.jina.ai/example"},token("authenticated",owner,3)));
+ assertEquals(response.status,401);assertEquals(calls,0);
+});
+Deno.test("proxy rejects an unconfigured Auth origin without sending the user token",async()=>{
+ for(const origin of ["","https://fixture.supabase.co/path","https://name:password@fixture.supabase.co","https://fixture.supabase.co?query=1","http://public.example"]){
+  let calls=0;
+  const handler=createProxyHandler({env:env({SUPABASE_URL:origin}),authFetchImpl:async()=>{calls++;return Response.json(healthyUser());}});
+  const response=await handler(req({action:"health"}));assertEquals(response.status,503);assertEquals(calls,0);
+ }
+});
+Deno.test("proxy maintenance switch denies traffic before Auth and provider access",async()=>{
+ let calls=0;
+ const handler=createProxyHandler({env:env({VEYROST_PROXY_DISABLED:"true"}),authFetchImpl:async()=>{calls++;return Response.json(healthyUser());},fetchImpl:async()=>{calls++;return Response.json({});}});
+ const response=await handler(req({action:"health"}));assertEquals(response.status,503);assertEquals(await response.json(),{error:"proxy_unavailable"});assertEquals(calls,0);
+});
+Deno.test("proxy cancels an authoritative session probe with its incoming request",async()=>{
+ let cancelled=false;
+ const abort=new AbortController();
+ const handler=createProxyHandler({env:env(),authFetchImpl:async()=>{abort.abort();return new Response(new ReadableStream<Uint8Array>({cancel(){cancelled=true;}}));}});
+ const request=new Request("https://edge.test",{method:"POST",headers:{authorization:"Bearer "+token(),apikey:"public-key"},body:JSON.stringify({action:"health"}),signal:abort.signal});
+ const response=await handler(request);assertEquals(response.status,503);assertEquals(cancelled,true);
 });
