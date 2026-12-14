@@ -63,6 +63,11 @@ export function createAuthHandler(options:Options){
     if(origin!==null&&!ch["access-control-allow-origin"])return json({error:"origin_not_allowed"},403,ch);
     if(req.method==="OPTIONS")return new Response("ok",{status:200,headers:ch});
     if(req.method!=="POST")return json({error:"method_not_allowed"},405,ch);
+    const base=(options.env.get("SUPABASE_URL")||"").replace(/\/+$/,""),key=publicKey(options.env);
+    if(!base||!key||req.headers.get("apikey")!==key){
+      try{void req.body?.cancel().catch(()=>{});}catch{/* best effort */}
+      return !base||!key?json({error:"auth_service_not_configured"},503,ch):json({error:"invalid_publishable_key"},401,ch);
+    }
     const forwarded=req.headers.get("x-forwarded-for")||"";
     const ip=(req.headers.get("cf-connecting-ip")||forwarded.split(",").pop()||"unknown").trim().slice(0,80)||"unknown";
     const rate=limiter.consume(ip,now(),8);
@@ -82,9 +87,6 @@ export function createAuthHandler(options:Options){
     if(typeof action!=="string"||!["sign_up","sign_in","refresh","sign_out"].includes(action))return json({error:"unsupported_auth_action"},400,ch);
     if(!["refresh","sign_out"].includes(String(action))&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return json({error:"invalid_email"},400,ch);
     if(!["refresh","sign_out"].includes(String(action))&&password.length<8)return json({error:"invalid_password"},400,ch);
-    const base=(options.env.get("SUPABASE_URL")||"").replace(/\/+$/,""),key=publicKey(options.env);
-    if(!base||!key)return json({error:"auth_service_not_configured"},503,ch);
-    if(req.headers.get("apikey")!==key)return json({error:"invalid_publishable_key"},401,ch);
     let endpoint="",body:Record<string,unknown>={};
     if(action==="sign_up"||action==="sign_in"){
       if(/[\u0000\uD800-\uDFFF]/u.test(password)||new TextEncoder().encode(password).length>72)return json({error:"invalid_password"},400,ch);

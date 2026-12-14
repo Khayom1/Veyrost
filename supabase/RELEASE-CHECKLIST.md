@@ -77,3 +77,11 @@ Verify the deployed source and version of both functions independently of the co
 - Compare deployed module hashes with the reviewed commit. Verify current origin configuration and denial of retired origins before and after deployment.
 - Reconcile migration names, versions and schemas in isolation. Require an encrypted backup with an isolated restore test.
 - Exercise verification, recovery, OAuth and two-account ownership checks with dedicated identities. Keep all credentials, customer data and database exports out of Git and CI artifacts.
+
+### Machine-check the approved Edge revision
+
+Run `node scripts/supabase-edge-parity.mjs FULL_REVIEWED_COMMIT_SHA PRIVATE_EXPORT.json` from a checkout containing the approved commit. Obtain both authenticated [Management API function body exports](https://supabase.com/docs/reference/api/v1-get-a-function-body) and their matching function metadata using read-only access. Collect the active version metadata before and after download; discard the sample if the version changed. Save a private UTF-8 JSON array with one entry per function: `slug`, `version`, `verify_jwt`, `import_map`, and `files` (entries with `name` and exact UTF-8 `content`). Preserve the source paths from the export, not temporary directories outside the function bundle. Do not save that JSON in the repository or upload it with CI.
+
+A nonzero exit is a release blocker. Exit 1 means source or policy differs, including missing or extra dependencies; exit 2 means the export or Git data could not be verified. This prints metadata and file paths, never source, tokens or provider secrets. Compare both functions separately so an inconsistent shared module cannot be masked by the other download.
+
+The Account integration CI starts a disposable local Auth stack and switches a stable loopback HTTP route from the candidate Edge handlers to the pinned, pre-change secure PR head. It checks real local password login and refresh revocation, verifies ES256 tokens against that stack's JWKS, and checks that a real product OAuth token for the same subject is denied by the proxy before and after the switch. The fixture does not use the hosted Edge gateway or replay a production account and is not a production deployment approval. A production rollback remains a separate reviewed, forward-only release.

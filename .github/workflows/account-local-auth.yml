@@ -130,11 +130,11 @@ jobs:
             sleep 1
           done
           docker exec studio-account-pair pg_isready -U postgres -d studio_fixture
-          node scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json" "$RUNNER_TEMP/account-release" | tee "$RUNNER_TEMP/account-integration.log"
+          node --experimental-strip-types scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json" "$RUNNER_TEMP/account-release" | tee "$RUNNER_TEMP/account-integration.log"
       - name: Verify evidence for this exact head
         run: |
           set -euo pipefail
-          for check in 'two Studio owners' 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery' 'synthetic OTP rejection' 'password length enforced' 'two isolated accounts' 'isolated operator deletion'; do
+          for check in 'two Studio owners' 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery' 'synthetic OTP rejection' 'password length enforced' 'two isolated accounts' 'isolated operator deletion' 'Edge rollback'; do
             grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
           done
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
