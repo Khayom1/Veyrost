@@ -16,6 +16,10 @@ Object.assign(copy.tg,{title:"Ҳисоби шумо",notice:"Муҳити озм
 Object.assign(copy.en,{personalData:"Personal data",scopeNote:"The JSON file includes your account ID, email and name only. Save it on a private device.",download:"Download profile",requestNote:"For a fuller copy or account deletion, contact support. Requests require review. Never send a password or verification code.",requestData:"Contact support about my data"});
 Object.assign(copy.ru,{personalData:"Личные данные",scopeNote:"В JSON-файле будут только идентификатор аккаунта, адрес почты и имя. Сохраните его на личном устройстве.",download:"Скачать профиль",requestNote:"Чтобы получить более полную копию или удалить аккаунт, обратитесь в поддержку. Запрос требует проверки. Не отправляйте пароль или код подтверждения.",requestData:"Обратиться в поддержку по поводу данных"});
 Object.assign(copy.tg,{personalData:"Маълумоти шахсӣ",scopeNote:"Файли JSON танҳо рақами мушаххаси ҳисоб, суроғаи почта ва номи шуморо дар бар мегирад. Онро дар дастгоҳи шахсӣ нигоҳ доред.",download:"Боргирии профил",requestNote:"Барои гирифтани нусхаи пурратар ё ҳазфи ҳисоб ба бахши дастгирӣ муроҷиат кунед. Дархост санҷида мешавад. Парол ё рамзи тасдиқро нафиристед.",requestData:"Муроҷиат ба бахши дастгирӣ"});
+Object.assign(copy.en,{"privacyRequests":"Privacy requests","privacyScope":"Requests wait for private review. Submitting a request does not erase data or deliver a full export. Product coverage must be verified; existing contract records and legal holds require review.","privacyAssurance":"Sign in with an authenticator within the last five minutes for submission, cancellation or receipt download.","privacyKind":"Request type","privacyExport":"Data export request","privacyErasure":"Account erasure request","privacyProducts":"Products to review","privacyAccount":"Account identity and security","privacyStudio":"Studio data and shared ownership","privacyOrders":"Orders and contract records","privacyProcessors":"Processors and backups","privacyConfirmation":"Type the confirmation phrase","privacySubmit":"Submit for review","privacyRefresh":"Refresh requests","privacyEmpty":"No privacy requests.","privacyPending":"Waiting for private review","privacyCancelled":"Cancelled; audit record retained","privacyReceipt":"Download request receipt","privacyCancel":"Cancel request","privacyCancelWarning":"Cancel this pending request? The request and audit record will be retained.","privacyCreated":"Request recorded for review. No data was erased and no full export was created.","privacyCancelDone":"Request cancelled. The audit record remains.","privacyType":"Type exactly: ","privacyReceiptNote":"Receipt contains request metadata only, not your product data.","privacy_mfa_required":"Add an authenticator, then sign out and sign in with it before this sensitive request.","privacy_capacity":"Request history is at its limit. Existing requests can still be viewed or cancelled. Contact support for reviewed retention.","request_pending":"A request of this type is already waiting for review. Refresh the list.","idempotency_conflict":"This retry belongs to a different request. Refresh before submitting again.","invalid_revision":"The request changed. Refresh its status.","not_found":"This request is unavailable."});
+Object.assign(copy.ru,{"privacyRequests":"Запросы о данных","privacyScope":"Запрос ожидает закрытой проверки. Отправка не удаляет данные и не создаёт полный экспорт. Состав данных нужно проверить; договорные записи и правовые ограничения требуют отдельного рассмотрения.","privacyAssurance":"Для отправки, отмены или скачивания квитанции войдите с аутентификатором в течение последних пяти минут.","privacyKind":"Тип запроса","privacyExport":"Запрос экспорта данных","privacyErasure":"Запрос удаления аккаунта","privacyProducts":"Продукты для проверки","privacyAccount":"Идентификация и безопасность Account","privacyStudio":"Данные Studio и совместное владение","privacyOrders":"Заказы и договорные записи","privacyProcessors":"Обработчики и резервные копии","privacyConfirmation":"Введите фразу подтверждения","privacySubmit":"Отправить на проверку","privacyRefresh":"Обновить запросы","privacyEmpty":"Запросов о данных нет.","privacyPending":"Ожидает закрытой проверки","privacyCancelled":"Отменён; запись аудита сохранена","privacyReceipt":"Скачать квитанцию запроса","privacyCancel":"Отменить запрос","privacyCancelWarning":"Отменить ожидающий запрос? Запрос и запись аудита будут сохранены.","privacyCreated":"Запрос зарегистрирован для проверки. Данные не удалены, полный экспорт не создан.","privacyCancelDone":"Запрос отменён. Запись аудита сохранена.","privacyType":"Введите точно: ","privacyReceiptNote":"Квитанция содержит только сведения о запросе, а не данные продуктов.","privacy_mfa_required":"Добавьте аутентификатор, затем выйдите и войдите с ним перед этим запросом.","privacy_capacity":"Достигнут предел истории запросов. Их можно просмотреть или отменить. Обратитесь в поддержку для проверки срока хранения.","request_pending":"Запрос этого типа уже ожидает проверки. Обновите список.","idempotency_conflict":"Повтор относится к другому запросу. Обновите список перед отправкой.","invalid_revision":"Запрос изменился. Обновите статус.","not_found":"Этот запрос недоступен."});
+Object.assign(copy.tg,{"privacyRequests":"Дархостҳои маълумоти шахсӣ","privacyScope":"Дархост мунтазири санҷиши хусусӣ мемонад. Фиристодан маълумотро ҳазф намекунад ва нусхаи пурра намесозад. Фарогирии маҳсулот, сабтҳои шартнома ва маҳдудиятҳои ҳуқуқӣ бояд санҷида шаванд.","privacyAssurance":"Барои фиристодан, бекор кардан ё гирифтани расид дар панҷ дақиқаи охир бо тасдиқкунанда ворид шавед.","privacyKind":"Навъи дархост","privacyExport":"Дархости нусхаи маълумот","privacyErasure":"Дархости ҳазфи ҳисоб","privacyProducts":"Маҳсулот барои санҷиш","privacyAccount":"Шахсият ва амнияти Account","privacyStudio":"Маълумоти Studio ва моликияти муштарак","privacyOrders":"Фармоишҳо ва сабтҳои шартнома","privacyProcessors":"Коркардкунандаҳо ва нусхаҳои эҳтиётӣ","privacyConfirmation":"Ибораи тасдиқро ворид кунед","privacySubmit":"Барои санҷиш фиристодан","privacyRefresh":"Нав кардани дархостҳо","privacyEmpty":"Дархости маълумоти шахсӣ нест.","privacyPending":"Мунтазири санҷиши хусусӣ","privacyCancelled":"Бекор шуд; сабти аудит нигоҳ дошта шуд","privacyReceipt":"Боргирии расиди дархост","privacyCancel":"Бекор кардани дархост","privacyCancelWarning":"Дархости дар интизориро бекор мекунед? Дархост ва сабти аудит нигоҳ дошта мешаванд.","privacyCreated":"Дархост барои санҷиш сабт шуд. Маълумот ҳазф нашуд ва нусхаи пурра сохта нашуд.","privacyCancelDone":"Дархост бекор шуд. Сабти аудит боқӣ мемонад.","privacyType":"Айнан ворид кунед: ","privacyReceiptNote":"Расид танҳо маълумоти дархостро дар бар мегирад, на маълумоти маҳсулотро.","privacy_mfa_required":"Тасдиқкунандаро илова кунед, сипас бароед ва бо он аз нав ворид шавед.","privacy_capacity":"Ҳадди таърихи дархостҳо расид. Дидани онҳо ва бекор кардан ҳанӯз мумкин аст. Барои санҷиши муҳлати нигоҳдорӣ ба дастгирӣ муроҷиат кунед.","request_pending":"Дархости ин навъ аллакай мунтазири санҷиш аст. Рӯйхатро нав кунед.","idempotency_conflict":"Ин такрор ба дархости дигар тааллуқ дорад. Пеш аз фиристодан рӯйхатро нав кунед.","invalid_revision":"Дархост тағйир ёфт. Ҳолатро нав кунед.","not_found":"Ин дархост дастнорас аст."});
+let privacyRows=[],privacyRetry=null,privacyDownloads=new Set(),privacyGeneration=0,privacySuspended=false;
 let logoutPending=false;
 let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
 const emailEnabled=document.body.dataset.emailOps==="true";
@@ -76,11 +80,12 @@ function setMode(next){
 for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy){setMode(button.dataset.mode);$("login").elements.email.focus();}});
 
 function status(key=""){message=key;$("status").textContent=copy[lang][key]||copy[lang].unavailable;if(!key)$("status").textContent="";}
-function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);}
+function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);renderPrivacy();privacyHint();}
 $("language").addEventListener("change",language);
 function ready(){
  // Finish cookie rotation or a pending account operation before revoking the session.
  if(logoutPending&&!busy){void finishLogout();return;}
+ privacyReady();
  $("submit").disabled=busy||!captcha;
  $("change-submit").disabled=busy||!changeCaptcha;
  for(const el of document.querySelectorAll("[data-provider]"))el.disabled=busy||!captcha;
@@ -90,7 +95,7 @@ function ready(){
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
 function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,size:$("login").clientWidth<300?"compact":"flexible",callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}$("codes").hidden=true;$("credentials").hidden=!emailEnabled;$("permissions").hidden=flags.sso!=="true";
+function showUser(data){$("privacy-requests").hidden=document.body.dataset.privacy!=="true";if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}$("codes").hidden=true;$("credentials").hidden=!emailEnabled;$("permissions").hidden=flags.sso!=="true";
  step=false;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
 function showLogin(){ clearExpiry();clearSecurity();$("codes").hidden=!emailEnabled;$("providers").hidden=!oauthEnabled;$("step").hidden=!step;$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;setMode("login");captchaInit();reset();}
 async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();clearSecurity();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;$("providers").hidden=true;$("step").hidden=true;$("other-confirmation").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
@@ -160,6 +165,7 @@ const query=new URLSearchParams(location.search);
 const authorizationId=flags.sso==="true"&&query.get("authorization_id");
 let step=oauthEnabled&&query.get("mfa")==="1",pendingId,subject,securityGeneration=0,activeSubject=null;
 function clearSecurity(){
+ clearPrivacy();
  securityGeneration++;activeSubject=null;
  for(const id of ["credentials","profile","permissions","codes","personal-data"])$(id).open=false;
  $("edit-profile").reset();$("change-password").reset();$("grants").replaceChildren();$("codes").hidden=true;
@@ -303,4 +309,86 @@ $("permissions").ontoggle=()=>{
   }
  });
 };
+
+function privacyReady(){
+ for(const el of $("privacy-request").querySelectorAll("input,select,button"))el.disabled=busy;
+ $("privacy-products").disabled=busy||$("privacy-kind").value==="erasure";
+ $("privacy-refresh").disabled=busy;
+ for(const el of $("privacy-list").querySelectorAll("button"))el.disabled=busy;
+}
+function privacyHint(){
+ const erasure=$("privacy-kind").value==="erasure";
+ $("privacy-confirm-hint").textContent=copy[lang].privacyType+(erasure?"REQUEST ERASURE":"REQUEST EXPORT");
+ $("privacy-request").elements.confirmation.pattern=erasure?"REQUEST ERASURE":"REQUEST EXPORT";
+ privacyReady();
+}
+function clearPrivacy(){
+ privacyGeneration++;
+ privacyRows=[];privacyRetry=null;
+ for(const url of privacyDownloads)URL.revokeObjectURL(url);
+ privacyDownloads.clear();
+ $("privacy-request").reset();$("privacy-list").replaceChildren();
+}
+function requestLabel(row){return copy[lang][row.kind==="erasure"?"privacyErasure":"privacyExport"]+" · "+copy[lang][row.status==="pending_review"?"privacyPending":"privacyCancelled"]+" · "+new Date(row.updatedAt).toLocaleString(lang);}
+function renderPrivacy(){
+ const list=$("privacy-list");list.replaceChildren();
+ if(!privacyRows.length){list.textContent=copy[lang].privacyEmpty;return;}
+ for(const row of privacyRows){
+  const item=document.createElement("section"),label=document.createElement("p"),id=document.createElement("small");
+  label.textContent=requestLabel(row);id.textContent=row.id;item.append(label,id);
+  const receipt=document.createElement("button");receipt.type="button";receipt.textContent=copy[lang].privacyReceipt;receipt.setAttribute("aria-label",copy[lang].privacyReceipt+" · "+row.id);
+  receipt.onclick=()=>privacyAction({operation:"receipt",id:row.id},data=>{
+   if(data.receipt?.scope!=="request_metadata_only"||data.receipt.subject!==activeSubject||data.receipt.request?.id!==row.id)return;
+   const url=URL.createObjectURL(new Blob([JSON.stringify(data.receipt,null,2)],{type:"application/json"}));
+   privacyDownloads.add(url);const link=document.createElement("a");link.href=url;link.download="veyrost-privacy-"+row.id+".json";
+   try{link.click();}finally{setTimeout(()=>{URL.revokeObjectURL(url);privacyDownloads.delete(url);},1000);}
+   status("privacyReceiptNote");
+  });
+  item.append(receipt);
+  if(row.status==="pending_review"){
+   const cancel=document.createElement("button");cancel.type="button";cancel.textContent=copy[lang].privacyCancel;cancel.setAttribute("aria-label",copy[lang].privacyCancel+" · "+row.id);
+   cancel.onclick=()=>{if(!busy&&confirm(copy[lang].privacyCancelWarning))privacyAction({operation:"cancel",id:row.id,revision:row.revision,confirmation:"CANCEL REQUEST"},data=>{upsertPrivacy(data.request);status("privacyCancelDone");});};
+   item.append(cancel);
+  }
+  list.append(item);
+ }
+ privacyReady();
+}
+function upsertPrivacy(row){
+ if(!row||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(row.id)||!["erasure","export"].includes(row.kind)||!["pending_review","cancelled"].includes(row.status))return;
+ privacyRows=[row,...privacyRows.filter(item=>item.id!==row.id)].slice(0,100);renderPrivacy();
+}
+function privacyAction(input,success){
+ if(privacySuspended||document.body.dataset.privacy!=="true"||!activeSubject||$("signed").hidden||busy)return;
+ const owner=activeSubject,generation=securityGeneration,epoch=privacyGeneration;
+ void perform("privacy",input,data=>{
+  if(privacySuspended||epoch!==privacyGeneration||generation!==securityGeneration||owner!==activeSubject||data.subject!==owner||$("signed").hidden)return;
+  success(data);
+ });
+}
+function refreshPrivacy(){privacyAction({operation:"list"},data=>{
+ if(!Array.isArray(data.requests)||data.requests.length>100)return;
+ privacyRows=[];for(const row of [...data.requests].reverse())upsertPrivacy(row);renderPrivacy();
+});}
+$("personal-data").ontoggle=()=>{if($("personal-data").open&&document.body.dataset.privacy==="true")refreshPrivacy();};
+$("privacy-refresh").onclick=refreshPrivacy;
+$("privacy-kind").onchange=()=>{
+ if($("privacy-kind").value==="erasure")for(const box of $("privacy-products").querySelectorAll("input"))box.checked=true;
+ privacyRetry=null;$("privacy-request").elements.confirmation.value="";privacyHint();
+};
+$("privacy-request").onsubmit=e=>{
+ e.preventDefault();if(busy)return;
+ const form=e.currentTarget,kind=form.elements.kind.value;
+ const chosen=[...$("privacy-products").querySelectorAll("input:checked")].map(box=>box.value).sort();
+ if(!chosen.length){status("invalid_request");return;}
+ const payload={operation:"create",kind,products:chosen,confirmation:form.elements.confirmation.value};
+ const fingerprint=JSON.stringify(payload);
+ if(!privacyRetry||privacyRetry.fingerprint!==fingerprint)privacyRetry={fingerprint,key:crypto.randomUUID()};
+ privacyAction({...payload,idempotencyKey:privacyRetry.key},data=>{
+  upsertPrivacy(data.request);privacyRetry=null;form.elements.confirmation.value="";status(data.request?.status==="cancelled"?"privacyCancelDone":"privacyCreated");
+ });
+};
+window.addEventListener("pagehide",()=>{privacySuspended=true;clearPrivacy();});
+window.addEventListener("pageshow",()=>{privacySuspended=false;});
+
 language();void load();

@@ -25,7 +25,7 @@ for(const [name,sha] of Object.entries({candidate:commit,fallback,rollback,"roll
  await mkdir(worker,{recursive:true});
  const manifest=await buildAccountPilot({root,destination:join(dir,"veyrost-account-pilot-release"),commit:sha});
  manifest.worker=[];
- for(const path of ["account-center-worker.mjs","account-server-session.mjs","portal-security.mjs","account-center-wrangler.example.jsonc"]){
+ for(const path of ["account-center-worker.mjs","account-server-session.mjs","portal-security.mjs","account-center-wrangler.example.jsonc",...(name==="candidate"?["account-privacy-requests.mjs"]:[])]){
   let bytes=git("cat-file","blob",sha+":hosting/"+path);
   if(name==="rollback-workerd"&&path==="account-server-session.mjs"){
    // Keep the original predecessor byte-for-byte under rollback/. This extra
