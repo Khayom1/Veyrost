@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {mkdtemp,mkdir,rm} from 'node:fs/promises';
 const require=createRequire(import.meta.url),{chromium}=require('playwright');
-export async function importBrowserAcceptance({app,users,active,bundle,candidate,listing,evidence}){
+export async function importBrowserAcceptance({app,nativeApp,users,active,bundle,candidate,listing,evidence}){
  const root=await mkdtemp('/tmp/native-import-browser-');await mkdir(root+'/config');await mkdir(root+'/cache');
  const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',
   env:{...process.env,XDG_CONFIG_HOME:root+'/config',XDG_CACHE_HOME:root+'/cache'},args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -34,8 +34,9 @@ export async function importBrowserAcceptance({app,users,active,bundle,candidate
    await context.addCookies([{name:'fixture',value:who,url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}]);
    await context.route('**/*',async route=>{
     const req=route.request();if(new URL(req.url()).origin!=='https://studio.veyrost.com'){external++;return route.abort();}
-    const raw=req.postDataBuffer(),metadata=raw&&raw.length>4?JSON.parse(raw.subarray(4,4+raw.readUInt32BE(0)).toString('utf8')):null;
-    const response=await app.fetch(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(raw?{body:raw}:{})}));
+    const path=new URL(req.url()).pathname,raw=req.postDataBuffer(),metadata=path==='/api/native-import'&&raw&&raw.length>4?JSON.parse(raw.subarray(4,4+raw.readUInt32BE(0)).toString('utf8')):null;
+    const handler=['/git-repositories','/native-git.js','/native-git.css','/api/native-git'].includes(path)?nativeApp:app.fetch;
+    const response=await handler(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(raw?{body:raw}:{})}));
     let body=Buffer.from(await response.arrayBuffer());
     if(who==='c'&&metadata?.action==='create'){
      createBodies.push(metadata);if(dropCreate){dropCreate=false;return route.abort('failed');}
@@ -53,6 +54,32 @@ export async function importBrowserAcceptance({app,users,active,bundle,candidate
    document.querySelector('#status')?.textContent.startsWith('Private repository created.')||
    document.querySelector('#status')?.textContent.startsWith('The prior import receipt was recovered;'));
   await Promise.all(Object.values(pages).map(idle));const page=pages.c;
+  // Inspection is bound to a server-verified Account identity. Switching the
+  // HttpOnly Studio cookie in another tab must not submit the old candidate
+  // under the new actor, even though both sessions and MFA are live.
+  const switched=pages.a,switchName='Account switch fixture';
+  await switched.getByLabel('New private repository name',{exact:true}).fill(switchName);
+  await switched.getByLabel('Local Git bundle',{exact:true}).setInputFiles({name:'identity.bundle',mimeType:'application/octet-stream',buffer:bundle});
+  await switched.getByRole('button',{name:'Inspect bundle',exact:true}).click();await idle(switched);
+  await switched.getByLabel('Type the exact confirmation',{exact:true}).fill('IMPORT PRIVATE '+switchName);
+  const beforeSwitch=await evidence(),bBefore=(await listing('b')).imports.length;
+  await contexts[0].addCookies([{name:'fixture',value:'b',url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}]);
+  await switched.getByRole('button',{name:'Create private repository',exact:true}).click();
+  await switched.getByText('The signed-in Account changed. Select the file and inspect it again in the intended account before importing.',{exact:true}).waitFor();
+  assert.deepEqual(await evidence(),beforeSwitch);assert.equal((await listing('b')).imports.length,bBefore);
+  assert.equal(await switched.locator('#candidate').innerText(),'');assert.equal(await switched.locator('#receipts article').count(),0);
+  const explicitName='Explicit current Account import';
+  await switched.getByLabel('New private repository name',{exact:true}).fill(explicitName);
+  await switched.getByLabel('Local Git bundle',{exact:true}).setInputFiles({name:'identity.bundle',mimeType:'application/octet-stream',buffer:bundle});
+  await switched.getByRole('button',{name:'Inspect bundle',exact:true}).click();await idle(switched);
+  await switched.getByLabel('Type the exact confirmation',{exact:true}).fill('IMPORT PRIVATE '+explicitName);
+  await switched.getByRole('button',{name:'Create private repository',exact:true}).click();await idle(switched);
+  assert.equal((await listing('b')).imports.length,bBefore+1);
+  const explicit=(await listing('b')).imports.find(r=>r.name===explicitName);assert.ok(explicit);
+  assert.equal((await listing('a')).imports.some(r=>r.repositoryId===explicit.repositoryId),false);
+  await contexts[0].addCookies([{name:'fixture',value:'a',url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}]);
+  await switched.goto('https://studio.veyrost.com/git-import');await idle(switched);
+  console.log('PASS actual browser Account A inspection then live Account B switch rejects without persistence; fresh explicit B inspection creates only B repository');
   const otherIds=[...(await listing('a')).imports,...(await listing('b')).imports].map(r=>r.repositoryId);
   for(const id of otherIds)assert.equal((await page.locator('body').innerText()).includes(id),false);
   const name='Browser <img src=x> import';
@@ -90,6 +117,11 @@ export async function importBrowserAcceptance({app,users,active,bundle,candidate
   }
   await page.getByRole('button',{name:'Refresh import receipts',exact:true}).focus();await page.keyboard.press('Enter');await idle(page);
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  const repositoriesLink=page.getByRole('link',{name:'Open repositories',exact:true});assert.equal(await repositoriesLink.getAttribute('href'),'/git-repositories');
+  const navigation=page.waitForResponse(r=>new URL(r.url()).pathname==='/git-repositories'&&r.request().isNavigationRequest());
+  await repositoriesLink.click();assert.equal((await navigation).status(),200);await page.getByRole('heading',{level:1,name:'Git',exact:true}).waitFor();
+  await page.getByRole('heading',{level:2,name,exact:true}).waitFor();
+  await page.goto('https://studio.veyrost.com/git-import');await idle(page);
   const beforeCorrupt=await evidence();
   await page.getByLabel('Local Git bundle',{exact:true}).setInputFiles({name:'corrupt.bundle',mimeType:'text/plain',buffer:Buffer.alloc(32)});
   await page.getByRole('button',{name:'Inspect bundle',exact:true}).click();

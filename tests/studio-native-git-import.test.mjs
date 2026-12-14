@@ -10,11 +10,11 @@ import {decodeNativeImport,importBundleRefs,inspectNativeImport,nativeGitImportA
 import {createNativeGitImportBackend} from '../studio/native-git-import-app.mjs';
 import {initialGitRepository} from '../studio/native-git-process.mjs';
 const exec=promisify(execFile),uuid=randomUUID();
-const metadata={action:'create',requestId:uuid,name:'Private fixture',digest:'a'.repeat(64),confirmation:'IMPORT PRIVATE Private fixture'};
+const metadata={action:'create',requestId:uuid,expectedSubject:uuid,name:'Private fixture',digest:'a'.repeat(64),confirmation:'IMPORT PRIVATE Private fixture'};
 const encode=(value,bundle=Buffer.alloc(0))=>{const data=Buffer.from(JSON.stringify(value)),head=Buffer.alloc(4);head.writeUInt32BE(data.length);return Buffer.concat([head,data,bundle]);};
 test('binary envelope rejects coercion, authority fields, invalid UTF-8, lengths and extra bytes',()=>{
  assert.equal(validNativeImport(metadata),true);
- for(const change of [{role:'owner'},{ownerId:uuid},{requestId:[uuid]},{name:' space '},{name:'\0'},{digest:'A'.repeat(64)},{confirmation:'yes'}])
+ for(const change of [{role:'owner'},{ownerId:uuid},{requestId:[uuid]},{expectedSubject:[uuid]},{name:' space '},{name:'\0'},{digest:'A'.repeat(64)},{confirmation:'yes'}])
   assert.equal(validNativeImport({...metadata,...change}),false);
  for(const action of ['constructor','toString',{},null])assert.equal(validNativeImport({action}),false);
  assert.deepEqual(decodeNativeImport(encode({action:'list'})).data,{action:'list'});
@@ -76,7 +76,9 @@ test('imports require live proof before validation and never accept a stale dige
  const source=await initialGitRepository(),session={ownerId:randomUUID(),sessionId:randomUUID(),mfaAt:Date.now(),expiresAt:Date.now()+120000,aal:'aal2',anonymous:false,revoked:false};
  let calls=0;
  const store={run:async(_s,d)=>{calls++;if(d.action!=='check')throw Error('Unexpected persistence');return {ready:true};}};
- await assert.rejects(()=>nativeGitImportAction({store,session,data:{...metadata,digest:'b'.repeat(64)},bundle:source.bundle,stillAllowed:()=>true}),{code:'CONFLICT'});
+ await assert.rejects(()=>nativeGitImportAction({store,session,data:{...metadata,expectedSubject:session.ownerId,digest:'b'.repeat(64)},bundle:source.bundle,stillAllowed:()=>true}),{code:'CONFLICT'});
+ assert.equal(calls,1);
+ await assert.rejects(()=>nativeGitImportAction({store,session,data:{...metadata,expectedSubject:randomUUID()},bundle:source.bundle,stillAllowed:()=>true}),{code:'ACCOUNT_CHANGED'});
  assert.equal(calls,1);
  await assert.rejects(()=>nativeGitImportAction({store,session:{...session,revoked:true},data:{action:'inspect'},bundle:source.bundle,stillAllowed:()=>true}),{code:'ACCESS_DENIED'});
  assert.equal(calls,1);

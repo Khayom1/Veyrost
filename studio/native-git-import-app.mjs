@@ -8,7 +8,7 @@ const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nos
  'X-Robots-Tag':'noindex, nofollow','Cross-Origin-Resource-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()',
  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
 const statuses={ACCESS_DENIED:403,AUTHENTICATION_REQUIRED:401,INVALID_ARGUMENTS:400,INVALID_BUNDLE:400,UNSUPPORTED_BUNDLE:400,
- CONFLICT:409,CAPACITY:413,BUSY:429,UNAVAILABLE:503,INTEGRITY:503};
+ CONFLICT:409,ACCOUNT_CHANGED:409,CAPACITY:413,BUSY:429,UNAVAILABLE:503,INTEGRITY:503};
 function answer(value,status=200){
  const body=JSON.stringify(value);
  return Buffer.byteLength(body)>importLimits.response?new Response(null,{status:503,headers}):

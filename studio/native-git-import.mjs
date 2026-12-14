@@ -9,7 +9,7 @@ export const importName=v=>typeof v==='string'&&v.isWellFormed()&&v.length>=1&&v
 export function validNativeImport(v){
  if(!v||typeof v!=='object')return false;
  if(['check','list','inspect'].includes(v.action))return exact(v,['action']);
- return v.action==='create'&&exact(v,['action','requestId','name','digest','confirmation'])&&gitUuid(v.requestId)&&importName(v.name)&&
+ return v.action==='create'&&exact(v,['action','requestId','expectedSubject','name','digest','confirmation'])&&gitUuid(v.requestId)&&gitUuid(v.expectedSubject)&&importName(v.name)&&
   typeof v.digest==='string'&&/^[a-f0-9]{64}$/.test(v.digest)&&v.confirmation==='IMPORT PRIVATE '+v.name;
 }
 export function decodeNativeImport(bytes){
@@ -54,13 +54,14 @@ export async function nativeGitImportAction({store,session,data,bundle,stillAllo
  if(!validNativeImport(data)||typeof stillAllowed!=='function')fail('INVALID_ARGUMENTS');
  const alive=()=>stillAllowed()===true&&!!nativeGitIdentity(session);
  if(!alive())fail('ACCESS_DENIED');
+ if(data.action==='create'&&data.expectedSubject!==session.ownerId)fail('ACCOUNT_CHANGED');
  if(data.action==='check'||data.action==='list')return store.run(session,data,null,null,alive);
  await store.run(session,{action:'check'},null,null,alive);
  const candidate=await inspectNativeImport(bundle);
  if(!alive())fail('ACCESS_DENIED');
  if(data.action==='inspect'){
   await store.run(session,{action:'check'},null,null,alive);
-  return {candidate};
+  return {candidate:{...candidate,subjectId:session.ownerId}};
  }
  if(candidate.digest!==data.digest)fail('CONFLICT');
  return store.run(session,data,bundle,candidate,alive);

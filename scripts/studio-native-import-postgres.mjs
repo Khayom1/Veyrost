@@ -12,6 +12,7 @@ import {createCollaborationStore} from '../studio/collaboration-store.mjs';
 import {createCollaborativeNativeGitStore} from '../studio/native-git-collaboration-store.mjs';
 import {createNativeGitImportStore} from '../studio/native-git-import-store.mjs';
 import {createNativeGitImportBackend} from '../studio/native-git-import-app.mjs';
+import {createNativeGitApp} from '../studio/native-git-app.mjs';
 import {inspectNativeImport} from '../studio/native-git-import.mjs';
 import {createNativeGitGrants,createNativeGitService} from '../studio/native-git-service.mjs';
 import {importBrowserAcceptance} from './studio-native-import-browser.mjs';
@@ -105,7 +106,7 @@ try{
  const bundle=await readFile(join(clientRoot,'full.bundle')),candidate=(await api('a',{action:'inspect'},bundle)).candidate;
  assert.deepEqual(candidate.refs,{'refs/heads/feature':featureOid,'refs/heads/main':mainOid});
  assert.equal(JSON.stringify(candidate).includes(privateText),false);
- const payload=(name='Imported private fixture',requestId=randomUUID(),digest=candidate.digest)=>({action:'create',name,requestId,digest,confirmation:'IMPORT PRIVATE '+name});
+ const payload=(name='Imported private fixture',requestId=randomUUID(),digest=candidate.digest,expectedSubject=a.ownerId)=>({action:'create',name,requestId,expectedSubject,digest,confirmation:'IMPORT PRIVATE '+name});
  const data=payload(),created=await api('a',data,bundle);
  assert.equal(created.replayed,false);const id=created.import.repositoryId;
  const saved=await native.get(a,id);assert.deepEqual(saved.bundle,bundle);assert.deepEqual(saved.refs,candidate.refs);assert.equal(saved.revision,1);
@@ -146,7 +147,9 @@ try{
  assert.equal(concurrent[0].import.repositoryId,concurrent[1].import.repositoryId);
  const afterRace=await evidence();assert.equal(afterRace.receipts,beforeRace.receipts+1);assert.equal(afterRace.audit,beforeRace.audit+1);
  assert.equal(afterRace.global_budget.repositories,beforeRace.global_budget.repositories+1);
- const scoped=await api('b',raceData,bundle);assert.notEqual(scoped.import.repositoryId,concurrent[0].import.repositoryId);
+ const boundB=(await api('b',{action:'inspect'},bundle)).candidate;assert.equal(boundB.subjectId,b.ownerId);
+ const bData={...raceData,expectedSubject:boundB.subjectId};
+ const scoped=await api('b',bData,bundle);assert.notEqual(scoped.import.repositoryId,concurrent[0].import.repositoryId);
  let proofCalls=0;
  const late=createNativeGitImportStore({pool:debug,verifyLiveSession:async(conn,user)=>++proofCalls===1&&await verify(conn,user)});
  const beforeFailed=await evidence();
@@ -155,6 +158,8 @@ try{
  console.log('PASS actor-scoped idempotency, same-request concurrency one repository/one receipt, changed replay denial and final live-proof atomic rollback');
 
  const beforeBad=await evidence(),corrupt=Buffer.from(bundle);corrupt[corrupt.length-1]^=1;
+ await assert.rejects(()=>imports.run(a,{...payload('Wrong expected actor'),expectedSubject:b.ownerId},bundle,candidate,()=>true),{code:'ACCESS_DENIED'});
+ await api('b',payload('Stale inspected actor'),bundle,409);
  await api('a',{action:'inspect'},corrupt,400);
  await api('a',payload('Wrong digest',randomUUID(),'b'.repeat(64)),bundle,409);
  await api('a',{...payload(),ownerId:b.ownerId},bundle,400);
@@ -171,7 +176,7 @@ try{
  await assert.rejects(()=>native.get(c,scoped.import.repositoryId),{code:'ACCESS_DENIED'});
  await orgEdit(a,alpha,'remove_member',{subjectId:b.ownerId});
  await assert.rejects(()=>native.get(b,scoped.import.repositoryId),{code:'ACCESS_DENIED'});
- const removedReplay=await api('b',raceData,bundle);assert.equal(removedReplay.replayed,true);
+ const removedReplay=await api('b',bData,bundle);assert.equal(removedReplay.replayed,true);
  await assert.rejects(()=>native.get(b,scoped.import.repositoryId),{code:'ACCESS_DENIED'});
  assert.deepEqual(removedReplay.import.refs,candidate.refs);
  console.log('PASS subsequent organization adoption and revoked membership remain authoritative; own immutable import receipts never restore Git access');
@@ -181,6 +186,7 @@ try{
   ['grant select(name) on studio_git_import_private.receipts to studio_git_runtime','revoke select(name) on studio_git_import_private.receipts from studio_git_runtime'],
   ['grant execute on function studio_git_import_private.shape(studio_git_import_private.receipts) to studio_git_runtime_backend','revoke execute on function studio_git_import_private.shape(studio_git_import_private.receipts) from studio_git_runtime_backend'],
   ['grant execute on function studio_git_private.reserve(uuid,bigint,integer) to studio_git_runtime','revoke execute on function studio_git_private.reserve(uuid,bigint,integer) from studio_git_runtime'],
+  ['grant execute on function studio_git_private.reserve(uuid,bigint,integer) to studio_git_runtime_backend','revoke execute on function studio_git_private.reserve(uuid,bigint,integer) from studio_git_runtime_backend'],
   ['alter table studio_git_import_private.receipts disable trigger retained_import','alter table studio_git_import_private.receipts enable trigger retained_import']
  ]){
   await admin.query(bad);await assert.rejects(()=>imports.run(a,{action:'list'},null,null,()=>true),{code:'ACCESS_DENIED'});await admin.query(repair);
@@ -205,7 +211,8 @@ try{
  console.log('PASS stop during real final Account proof rolls back import, native byte budgets, initial audit and receipt');
 
  for(const u of Object.values(users)){u.mfaAt=Date.now();u.expiresAt=Date.now()+240000;}
- const browserImported=await importBrowserAcceptance({app,users,active,bundle,candidate,listing,evidence});
+ const nativeApp=createNativeGitApp({enabled:true,origin:gitOrigin,store:native,broker,verifyBrowserSession:gateway.verifyBrowserSession,admit:async()=>true});
+ const browserImported=await importBrowserAcceptance({app,nativeApp,users,active,bundle,candidate,listing,evidence});
  const browserSaved=await native.get(c,browserImported.repositoryId);assert.deepEqual(browserSaved.bundle,bundle);assert.deepEqual(browserSaved.refs,candidate.refs);
  const browserGrant=await broker.issue(c,browserImported.repositoryId,'read'),browserClone=join(clientRoot,'browser-clone');
  await git(clientRoot,['clone','--quiet',gitOrigin+'/git/'+browserImported.repositoryId+'.git',browserClone],browserGrant);
@@ -222,7 +229,7 @@ try{
  assert.ok(largeBundle.length>2600000&&largeBundle.length<2900000);
  await admin.query('update studio_git_private.global_budget set bytes=$1',[67108864-largeBundle.length]);
  const beforeQuota=await evidence(),quota=await Promise.allSettled([
-  imports.run(c,payload('Capacity race import',randomUUID(),largeCandidate.digest),largeBundle,largeCandidate,()=>true),
+  imports.run(c,payload('Capacity race import',randomUUID(),largeCandidate.digest,c.ownerId),largeBundle,largeCandidate,()=>true),
   native.create(b,'Capacity race native create',{bundle:largeBundle,refs:largeCandidate.refs})
  ]);
  assert.equal(quota.filter(r=>r.status==='fulfilled').length,1);assert.equal(quota.find(r=>r.status==='rejected').reason.code,'CAPACITY');

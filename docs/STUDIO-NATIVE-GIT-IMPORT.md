@@ -4,7 +4,7 @@ This optional source increment imports a local bundle into a **new personal priv
 
 ## User flow
 
-Open /git-import, choose a local bundle, provide a repository name and inspect the file. The server validates the complete bundle using the existing constrained Linux/Git sandbox. The browser compares the returned digest with its own SHA-256 of the selected bytes. The preview shows supported original refs, digest, bundle size, object count and expanded size; it never returns file contents or source paths.
+Open /git-import, choose a local bundle, provide a repository name and inspect the file. The server validates the complete bundle using the existing constrained Linux/Git sandbox. The browser compares the returned digest with its own SHA-256 of the selected bytes. The preview shows supported original refs, digest, bundle size, object count and expanded size; it never returns file contents or source paths. The server also binds the candidate to its verified Account subject. Creation supplies expectedSubject only as an equality guard against the current verified actor; it never selects the owner. Switching accounts in another tab invalidates the old confirmation and clears the private candidate. The user must select and explicitly inspect the file again in the intended account.
 
 Type exactly IMPORT PRIVATE followed by the repository name, then create the repository. The server repeats full validation and stores the **original bundle bytes** and every supported ref. Original object IDs, binary contents, author metadata, merge commits and history remain unchanged. No IndexedDB/text-snapshot conversion, Git reinitialization, silent branch rename, dropped ref or existing repository overwrite occurs.
 
@@ -36,7 +36,7 @@ The new receipt is immutable under UPDATE/DELETE and is bound by a composite for
 
 The server uses the reviewed createNativeGitTransaction contract with actual Account subject, product session, recent MFA, verified TLS, bounded pool, catalog checks and live proof before and after each transaction. Identity never comes from the envelope. Before Git processing, the store verifies the live actor and catalog. Final creation verifies them again and commits repository bytes, existing native byte budgets, initial audit and receipt in one transaction. A failed final proof, stopped backend or expired permission rolls back all four.
 
-The schema grants the unchanged reserve(uuid,bigint,integer) helper only to the existing NOLOGIN native collaboration owner, which already has internal native table permissions. Runtime and backend do not receive helper execution. The import catalog explicitly rejects runtime helper access. Existing core owner policies, FORCE RLS, one-ref creation, protected branches and grant boundaries are unchanged.
+The schema grants the unchanged reserve(uuid,bigint,integer) helper only to the existing NOLOGIN native collaboration owner, which already has internal native table permissions. Runtime and backend do not receive helper execution. The import catalog explicitly rejects helper access for both runtime and backend. Existing core owner policies, FORCE RLS, one-ref creation, protected branches and grant boundaries are unchanged.
 
 An import receipt is historical evidence owned by its importing Account identity. If the repository is later adopted by an organization and that actor loses membership, they may still see their original receipt and replay that exact request. This returns only their old receipt; current private Git content, new refs, organization metadata and grants remain inaccessible. Replay never restores ownership or permission.
 
@@ -95,9 +95,9 @@ The POST content type is exactly application/vnd.veyrost.git-import. The binary 
 
 - list: action only; no trailing bytes.
 - inspect: action only; one full bundle.
-- create: action,requestId,name,digest,confirmation; one full bundle.
+- create: action,requestId,expectedSubject,name,digest,confirmation; one full bundle.
 
-check is an internal server-only store operation and is rejected by HTTP envelope admission. The HTTP boundary requires the exact Studio origin, current private cookie session, no Authorization header, no cross-site request, no URL query and no content encoding. No web request can select a SQL function, actor, role, provider, URL, filesystem path or Git command.
+check is an internal server-only store operation and is rejected by HTTP envelope admission. The HTTP boundary requires the exact Studio origin, current private cookie session, no Authorization header, no cross-site request, no URL query and no content encoding. No web request can select a SQL function, actor, role, provider, URL, filesystem path or Git command. expectedSubject is only compared with the server actor and is never used as an ownership argument.
 
 Client state uses memory only. There are no localStorage, sessionStorage, IndexedDB or external requests. DOM text rendering handles names/refs safely. File bytes and private receipts are cleared on pagehide and authentication failure. Inputs are locked while work is in progress; an uncertain submitted payload cannot silently change before retry. Streamed response limits and finite browser deadlines cancel rejected bodies and suppress stale delivery.
 
@@ -106,12 +106,12 @@ Client state uses memory only. There are no localStorage, sessionStorage, Indexe
 The dedicated workflow uses only disposable synthetic data, a PostgreSQL17 container with loopback TLS/SCRAM, actual Git and Chromium, external network disabled, read-only source mount, CPU/RAM/PID limits and no production credentials. Coverage includes:
 
 - Complete original bundle bytes, multiple refs, binary objects, original author identity and merge history; actual HTTPS native clone/fetch/push.
-- Three Account subjects/two organizations; personal privacy, original one-ref-create denial, subsequent organization adoption/revocation and no replay-based access restoration.
+- Three Account subjects/two organizations; personal privacy, original one-ref-create denial, subsequent organization adoption/revocation and no replay-based access restoration. Actual browser A-inspection/B-cookie-switch denial requires fresh explicit B inspection before any B persistence.
 - Duplicate concurrent request, changed-payload replay, actor-scoped UUIDs, lost HTTP response recovery and replay after a later native push.
 - Final live-proof rollback, stop during a held final proof, immutable receipts and direct SQL/catalog drift denial.
 - Corruption, truncation, unsupported tags/prerequisites/version3/refs, wrong digest, forged actor, revoked session and expired MFA.
 - A genuine large binary bundle quota race between import and existing native creation, with one durable winner and atomic budget/audit/receipt accounting.
-- Real TG/RU/EN upload/inspect/confirm/retry interface, literal XSS names, keyboard/mobile/axe, bounded/oversized response streams, actual65-second task deadline, page restoration and privacy clearing.
+- Real TG/RU/EN upload/inspect/confirm/retry interface, literal XSS names, keyboard/mobile/axe, bounded/oversized response streams, actual65-second task deadline, page restoration, privacy clearing and real navigation into the existing /git-repositories UI.
 - Stop/drain/NOLOGIN rollback preserving original bundles and immutable evidence.
 
 Actual PASS evidence must name the immutable commit and workflow result. Source construction or an open PR alone is not acceptance.

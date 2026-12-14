@@ -62,8 +62,9 @@ begin
   return jsonb_build_object('imports',coalesce((select jsonb_agg(studio_git_import_private.shape(r) order by r.created_at desc,r.request_id)
    from studio_git_import_private.receipts r where r.subject_id=who),'[]'::jsonb));
  end if;
- if (select count(*) from jsonb_object_keys(p))<>4 or not p ?& array['requestId','name','digest','confirmation']
+ if (select count(*) from jsonb_object_keys(p))<>5 or not p ?& array['requestId','expectedSubject','name','digest','confirmation']
   or jsonb_typeof(p->'requestId') is distinct from 'string' or (p->>'requestId')!~'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+  or jsonb_typeof(p->'expectedSubject') is distinct from 'string' or (p->>'expectedSubject')!~'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
   or jsonb_typeof(p->'name') is distinct from 'string' or length(p->>'name') not between 1 and 60
   or (p->>'name')<>btrim(p->>'name') or (p->>'name')~'[[:cntrl:]]'
   or jsonb_typeof(p->'digest') is distinct from 'string' or (p->>'digest')!~'^[0-9a-f]{64}$'
@@ -71,6 +72,7 @@ begin
   or b is null or octet_length(b) not between 32 and 4194304 or studio_git_private.valid_refs(f) is not true
   or octet_length(f::text)>4096
  then raise exception 'Invalid import' using errcode='22023';end if;
+ if (p->>'expectedSubject')::uuid is distinct from who then raise exception 'Account identity changed' using errcode='42501';end if;
  key:=(p->>'requestId')::uuid;n:=p->>'name';d:=encode(sha256(b),'hex');
  if d is distinct from p->>'digest' then raise exception 'Bundle changed' using errcode='40001';end if;
  if jsonb_typeof(proof) is distinct from 'object' or (select count(*) from jsonb_object_keys(proof))<>2
