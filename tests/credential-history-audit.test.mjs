@@ -1,10 +1,12 @@
 import test from "node:test";
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {auditHistory,isReviewedHistoricalParser} from "../scripts/credential-history-audit.mjs";
+import {auditHistory,isReviewedHistoricalParser,isReviewedHistoricalScanner} from "../scripts/credential-history-audit.mjs";
+import {scanCredentialBytes} from "../scripts/credential-audit.mjs";
 const marker="gh"+"p_"+"Z".repeat(36);
 function withRepo(fn){
  const root=mkdtempSync(join(tmpdir(),"history-audit-"));
@@ -52,4 +54,46 @@ test("review applies only to exact historical bytes, blob type and sole marker l
  assert.equal(isReviewedHistoricalParser("commit",reviewed,["PRIVATE_KEY"]),false);
  assert.equal(isReviewedHistoricalParser("blob",reviewed,["PRIVATE_KEY","GITHUB_TOKEN"]),false);
  assert.equal(isReviewedHistoricalParser("blob",Buffer.concat([reviewed,Buffer.from("\n")]),["PRIVATE_KEY"]),false);
+});
+
+
+test("literal scanner classification pins exact reviewed historical bytes and never exempts changed or key-bearing content",t=>{
+ const object="6f836341582970c5da16cc6d26ef70d52cb5694f";
+ const digest="14c6e0e8a1284fec73f485609d710af9be7d6022bab44872ef68ea9f015cecc3";
+ let reviewed;
+ try{reviewed=execFileSync("git",["cat-file","blob",object],{stdio:["ignore","pipe","ignore"]});}
+ catch(error){
+  const shallow=execFileSync("git",["rev-parse","--is-shallow-repository"],{encoding:"utf8"}).trim()==="true";
+  if(shallow){t.skip("Exact historical source is required; the full-history gate must execute this test");return;}
+  throw error;
+ }
+ assert.equal(reviewed.length,2265);
+ assert.equal(createHash("sha256").update(reviewed).digest("hex"),digest);
+ assert.deepEqual(scanCredentialBytes(reviewed),["PRIVATE_KEY"]);
+ assert.equal(isReviewedHistoricalScanner("blob",reviewed,["PRIVATE_KEY"]),true);
+ assert.equal(isReviewedHistoricalScanner("commit",reviewed,["PRIVATE_KEY"]),false);
+ for(const labels of [[],["GITHUB_TOKEN"],["PRIVATE_KEY","GITHUB_TOKEN"],["PRIVATE_KEY","PRIVATE_KEY"]])
+  assert.equal(isReviewedHistoricalScanner("blob",reviewed,labels),false);
+ const edited=Buffer.concat([reviewed,Buffer.from("\n// changed source\n")]);
+ assert.equal(isReviewedHistoricalScanner("blob",edited,scanCredentialBytes(edited)),false);
+ const start="-----BEGIN "+"PRIVATE KEY-----",end="-----END "+"PRIVATE KEY-----";
+ const material=Buffer.from(start+"\n"+"A".repeat(64)+"\n"+end+"\n");
+ assert.equal(isReviewedHistoricalScanner("blob",material,scanCredentialBytes(material)),false);
+ const withMaterial=Buffer.concat([reviewed,material]);
+ assert.equal(isReviewedHistoricalScanner("blob",withMaterial,scanCredentialBytes(withMaterial)),false);
+ withRepo((root,git,commit)=>{
+  writeFileSync(join(root,"scanner.mjs"),reviewed);commit("reviewed literal-only source");
+  const clean=auditHistory(root);assert.equal(clean.status,"PASS");
+  assert.equal(clean.reviewedScannerObjects,1);assert.equal(clean.reviewedParserObjects,0);
+  writeFileSync(join(root,"scanner.mjs"),withMaterial);commit("edited source with synthetic key-shaped material");
+  const detected=auditHistory(root);assert.equal(detected.status,"FINDINGS");
+  assert.equal(detected.reviewedScannerObjects,1);assert.equal(detected.findings,1);
+  assert.equal(detected.labels.PRIVATE_KEY,1);
+  assert.equal(JSON.stringify(detected).includes("scanner.mjs"),false);
+ });
+});
+test("current publication scanner splits marker literals without disabling runtime detection",()=>{
+ const source=readFileSync(new URL("../studio/native-git-public-scan.mjs",import.meta.url));
+ assert.deepEqual(scanCredentialBytes(source),[]);
+ assert.equal(isReviewedHistoricalScanner("blob",source,["PRIVATE_KEY"]),false);
 });

@@ -20,12 +20,24 @@ export function isReviewedHistoricalParser(type,bytes,labels){
  return type==="blob"&&labels.length===1&&labels[0]==="PRIVATE_KEY"
    &&REVIEWED_PEM_PARSER_BLOBS.has(createHash("sha256").update(bytes).digest("hex"));
 }
+
+// The exact 2,265-byte literal-signature scanner introduced in a8906a1a was
+// reviewed in full: it stores marker strings and length thresholds, no key
+// value. Future source splits these delimiters. This immutable old blob alone
+// may classify its sole PRIVATE_KEY finding as reviewed scanner source.
+// No path, prefix, edited source or additional finding receives an exemption.
+const REVIEWED_LITERAL_SCANNER_SHA256="14c6e0e8a1284fec73f485609d710af9be7d6022bab44872ef68ea9f015cecc3";
+export function isReviewedHistoricalScanner(type,bytes,labels){
+ return type==="blob"&&labels.length===1&&labels[0]==="PRIVATE_KEY"
+  &&createHash("sha256").update(bytes).digest("hex")===REVIEWED_LITERAL_SCANNER_SHA256;
+}
+
 function git(root,args,options={}){
  return execFileSync("git",args,{cwd:root,env:{...process.env,GIT_NO_REPLACE_OBJECTS:"1",GIT_NO_LAZY_FETCH:"1"},stdio:["pipe","pipe","ignore"],timeout:60000,maxBuffer:8*1024*1024,...options});
 }
 export function auditHistory(root=process.cwd(),{maxObjects=MAX_OBJECTS,maxBytes=MAX_TOTAL_BYTES}={}){
  if(!Number.isSafeInteger(maxObjects)||maxObjects<1||maxObjects>MAX_OBJECTS||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>MAX_TOTAL_BYTES)throw Error("Invalid audit budget");
- const result={scope:"reachable objects from locally fetched refs; excludes unreachable and unfetched objects",checked:0,bytes:0,findings:0,reviewedParserObjects:0,labels:{},issues:0,status:"UNVERIFIED"};
+ const result={scope:"reachable objects from locally fetched refs; excludes unreachable and unfetched objects",checked:0,bytes:0,findings:0,reviewedParserObjects:0,reviewedScannerObjects:0,labels:{},issues:0,status:"UNVERIFIED"};
  const issue=()=>{result.issues++};
  try{
   if(git(root,["rev-parse","--is-shallow-repository"]).toString("ascii").trim()!=="false")issue();
@@ -52,6 +64,7 @@ export function auditHistory(root=process.cwd(),{maxObjects=MAX_OBJECTS,maxBytes
      const bytes=data.subarray(start,end);
      const labels=scanCredentialBytes(bytes);
      if(isReviewedHistoricalParser(item.type,bytes,labels))result.reviewedParserObjects++;
+     else if(isReviewedHistoricalScanner(item.type,bytes,labels))result.reviewedScannerObjects++;
      else{
       for(const label of labels)result.labels[label]=(result.labels[label]??0)+1;
       if(labels.length)result.findings++;
