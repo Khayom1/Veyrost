@@ -8,6 +8,7 @@ export async function draftBrowserAcceptance({app,users,active,repositoryId,brow
  const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',
   env:{...process.env,XDG_CONFIG_HOME:root+'/config',XDG_CACHE_HOME:root+'/cache'},args:['--no-sandbox','--disable-dev-shm-usage']});
  const contexts=[],pages={},errors=[];let external=0,delayNext=false,releaseDelay,announceDelay,delay;
+ let holdStage=false,releaseStage,announceStage,stageDelay;
  const axe=readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
  try{
   for(const who of ['a','b','c']){
@@ -18,6 +19,7 @@ export async function draftBrowserAcceptance({app,users,active,repositoryId,brow
     const req=route.request();if(new URL(req.url()).origin!=='https://studio.veyrost.com'){external++;return route.abort();}
     const raw=req.postDataBuffer(),response=await app.fetch(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(raw?{body:raw}:{})}));
     const body=Buffer.from(await response.arrayBuffer());
+    if(who==='a'&&holdStage&&raw&&JSON.parse(raw).action==='stage'){holdStage=false;announceStage();await stageDelay;}
     if(who==='b'&&delayNext&&raw&&JSON.parse(raw).action==='get'){delayNext=false;announceDelay?.();await delay;}
     try{await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});}catch{}
    });
@@ -46,7 +48,17 @@ export async function draftBrowserAcceptance({app,users,active,repositoryId,brow
   await a.getByRole('button',{name:'README.md',exact:true}).click();await idle(a);
   const createdText='# From main-only repository through browser branch creation\n';
   await a.getByLabel('File content',{exact:true}).fill(createdText);await idle(a);
-  await a.locator('article.change').getByRole('button',{name:'Stage change',exact:true}).click();await idle(a);
+  stageDelay=new Promise(resolve=>{releaseStage=resolve;});
+  const stageEntered=new Promise(resolve=>{announceStage=resolve;});holdStage=true;
+  await a.locator('article.change').getByRole('button',{name:'Stage change',exact:true}).click();await stageEntered;
+  const heldEditor=a.getByLabel('File content',{exact:true});
+  assert.equal(await heldEditor.evaluate(element=>element.readOnly),true);
+  await heldEditor.focus();await a.keyboard.press('End');await a.keyboard.type('MUST NOT ENTER A HELD MUTATION');
+  assert.equal(await heldEditor.inputValue(),createdText);
+  assert.equal((await api('a',{action:'get',draftId:ownA})).draft.changes[0].content,createdText);
+  releaseStage();await idle(a);
+  assert.equal(await heldEditor.evaluate(element=>element.readOnly),false);
+  assert.equal(await heldEditor.inputValue(),createdText);
   await a.getByLabel('Commit message',{exact:true}).fill('First browser branch commit');
   await a.getByRole('button',{name:'Commit staged changes',exact:true}).click();await idle(a);
   const createdSnapshot=await native.get(users.a,browserRepositoryId),createdOid=createdSnapshot.refs['refs/heads/browser-work'];
@@ -126,7 +138,7 @@ export async function draftBrowserAcceptance({app,users,active,repositoryId,brow
   assert.equal(await b.locator('#editor').count(),0);assert.equal(await b.locator('article.change').count(),0);
   active.add(users.b.sessionId);
   assert.equal(external,0);assert.deepEqual(errors,[]);
-  console.log('PASS actual Chromium/private PostgreSQL autosave persistence and two-tab CAS; create/rename/remove/staging/diff/canonical commit; three identities, XSS literals, TG/RU/EN/axe/mobile/keyboard, page restoration and session revocation');
+  console.log('PASS actual Chromium/private PostgreSQL autosave persistence, two-tab CAS and readonly editor during held mutations; create/rename/remove/staging/diff/canonical commit; three identities, XSS literals, TG/RU/EN/axe/mobile/keyboard, page restoration and session revocation');
   return {oid:after,readme:winning,text:browserText,createdOid,createdText};
- }finally{releaseDelay?.();for(const context of contexts)await context.close();await browser.close();await rm(root,{recursive:true,force:true});}
+ }finally{releaseDelay?.();releaseStage?.();for(const context of contexts)await context.close();await browser.close();await rm(root,{recursive:true,force:true});}
 }

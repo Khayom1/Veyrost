@@ -115,7 +115,9 @@ export function draftClient(){
  const changeFor=path=>changes.find(c=>c.path===path);
  function currentContent(){const c=selected&&changeFor(selected.path);return c&&typeof c.content==='string'?c.content:selected?.content??'';}
  function editContent(value){
+  if(busy||!current||!selected?.editable||conflicted||current.draft.stale)return;
   const old=changeFor(selected.path);
+  if(old?.kind==='remove')return;
   if(old){old.content=value;old.staged=false;if(old.kind==='write'&&!selected.fromChange&&value===selected.content)changes=changes.filter(c=>c!==old);}
   else if(value!==selected.content)changes.push({id:crypto.randomUUID(),kind:'write',path:selected.path,target:null,content:value,mode:selected.entry.mode,baseOid:selected.entry.oid,staged:false});
   changed();drawChanges();
@@ -211,7 +213,7 @@ export function draftClient(){
    editorGroup.append(node('h3',path));
    if(!selected.editable)editorGroup.append(node('p',t('readonly')));
    const label=node('label',t('editor')),editor=node('textarea',null,{id:'editor','aria-label':t('editor'),spellcheck:'false'});
-   editor.value=currentContent();editor.readOnly=locked||!selected.editable||change?.kind==='remove';
+   editor.value=currentContent();editor.readOnly=busy||locked||!selected.editable||change?.kind==='remove';
    editor.oninput=()=>editContent(editor.value);label.append(editor);editorGroup.append(label);
    if(form['rename-source']!==selected.path){form['rename-source']=selected.path;form['rename-target']=path;}
    const rename=group('rename'),target=field('target','rename-target');target.input.disabled=busy||locked;
