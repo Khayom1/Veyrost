@@ -112,3 +112,24 @@ The only candidate host is account.veyrost.com. The immutable predecessor uses a
 The separate fallback directory pins cd14f93 for a same-host drill in isolated Auth and workerd. Use fresh session storage. Reject a previously live cookie, sign in with the latest password, check the same UUID and sign out. This rehearsal does not authorize production use. Keep the earlier two rollback directories for historical compatibility tests only.
 
 A recent sign-in is required to export the current Account ID, email and name. The profile file excludes customer history, product data and provider logs. Keep the existing corporate export available. The localized contact link opens the support channel for fuller access and deletion requests. It does not submit a request or delete data. Verify identity and linked records and obtain the required retention and deletion decisions before processing a real request.
+
+
+## Private privacy-request candidate
+
+The additive AccountPrivacyLedger SQLite class is separate from the short-lived
+session namespace. Its ACCOUNT_TEST_PRIVACY flag is disabled in the example.
+The [request contract](../docs/ACCOUNT-PRIVACY-REQUESTS.md) covers request-only
+submission, status, cancellation, idempotency, recent TOTP and audit retention.
+A receipt is request metadata, not a full product export. No real erasure or
+retention policy is activated.
+
+The Auth workflow executes the exact candidate module graph in real
+workerd/SQLite, restarts the persisted namespace, rehearses a disabled-flag
+rollback, and uses Chromium against the bundled UI in all three locales. These
+tests use synthetic identities and intercepted Auth, in addition to the
+workflow's separate disposable real Auth checks.
+
+Preserve the ledger class and binding when rolling back its feature flag. Never
+delete privacy evidence with a session namespace, expiry alarm or deleted_classes
+migration. This new store needs independent private backup/recovery and approved
+retention before live activation. Existing recovery and deployment gates remain.
