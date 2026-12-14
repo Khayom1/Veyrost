@@ -49,11 +49,13 @@ export function publicGitClient(){
    }
   }finally{clearTimeout(timer);if(ticket===epoch)busy=false}
  }
+ function cancelResponse(response){try{void response.body?.cancel()?.catch(()=>{})}catch{}}
  async function boundedBytes(response,max,ticket){
   const task=tasks.get(ticket),declared=response.headers.get('content-length');
   if(!task||!Number.isSafeInteger(max)||max<0||max>4194304||
-   (declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>max)))throw Error('Response budget');
-  const reader=response.body?.getReader();if(!reader)throw Error('Missing response');
+   (declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>max))){cancelResponse(response);throw Error('Response budget')}
+  let reader;try{reader=response.body?.getReader()}catch(error){cancelResponse(response);throw error}
+  if(!reader){cancelResponse(response);throw Error('Missing response')}
   const chunks=[];let total=0,count=0,empty=0;
   try{
    for(;;){
@@ -181,8 +183,8 @@ export function publicGitClient(){
  async function verifiedDownload(response,{expectedDigest,expectedOid,expectedSize,extension},ticket){
   const declared=response.headers.get('content-length'),hash=response.headers.get('x-veyrost-content-sha256'),oid=response.headers.get('x-veyrost-git-oid');
   if(!declared||!/^\d+$/.test(declared)||Number(declared)>4194304||!/^[a-f0-9]{64}$/.test(hash||'')||
-   (expectedDigest&&hash!==expectedDigest)||(expectedOid&&oid!==expectedOid)||(expectedSize!==undefined&&Number(declared)!==expectedSize))throw Error('Unverified download');
-  if(expectedOid&&(!Number.isSafeInteger(expectedSize)||expectedSize<0||expectedSize>1048576))throw Error('Invalid selected file size');
+   (expectedDigest&&hash!==expectedDigest)||(expectedOid&&oid!==expectedOid)||(expectedSize!==undefined&&Number(declared)!==expectedSize)){cancelResponse(response);throw Error('Unverified download')}
+  if(expectedOid&&(!Number.isSafeInteger(expectedSize)||expectedSize<0||expectedSize>1048576)){cancelResponse(response);throw Error('Invalid selected file size')}
   const bytes=await boundedBytes(response,expectedOid?expectedSize:Math.min(4194304,Number(declared)),ticket),data=bytes.buffer;
   if(!current(ticket)||data.byteLength!==Number(declared))throw Error('Unverified download');
   const hex=value=>Array.from(new Uint8Array(value),n=>n.toString(16).padStart(2,'0')).join('');

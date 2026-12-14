@@ -23,8 +23,8 @@ export async function publicGitBrowserAcceptance({backend,users,active,ownId,nam
      let body;try{body=JSON.parse(init?.body||'null')}catch{}
      const url=String(input);
      const targeted=response.ok&&(
-      (['json-overflow','invalid-utf8','hold'].includes(fault.kind)&&body?.action==='list')||
-      (fault.kind==='raw-overflow'&&body?.operation==='raw')||
+      (['json-overflow','json-length','invalid-utf8','hold'].includes(fault.kind)&&body?.action==='list')||
+      (['raw-overflow','raw-length'].includes(fault.kind)&&body?.operation==='raw')||
       (fault.kind==='bundle-overflow'&&url.endsWith('/bundle')));
      if(!targeted)return response;
      const kind=fault.kind;fault.kind=null;fault.pulls=0;fault.cancelled=0;
@@ -38,7 +38,9 @@ export async function publicGitBrowserAcceptance({backend,users,active,ownId,nam
       return new Response(bytes,{headers});
      }
      if(kind==='json-overflow')headers.delete('content-length');
-     const size=kind==='json-overflow'?65536:kind==='bundle-overflow'?1048576:Number(headers.get('content-length'));
+     if(kind==='json-length')headers.set('content-length','524289');
+     if(kind==='raw-length')headers.set('content-length','4194305');
+     const size=kind==='json-overflow'?65536:kind==='bundle-overflow'?1048576:['json-length','raw-length'].includes(kind)?64:Number(headers.get('content-length'));
      return new Response(new ReadableStream({
       pull(controller){fault.pulls++;if(fault.pulls>20){controller.close();return}controller.enqueue(new Uint8Array(size).fill(32))},
       cancel(){fault.cancelled++}
@@ -137,6 +139,11 @@ export async function publicGitBrowserAcceptance({backend,users,active,ownId,nam
   await anon.p.getByRole('button',{name:'Refresh',exact:true}).click();await idle(anon.p);
   await anon.p.getByRole('button',{name:'README.md',exact:true}).click();await idle(anon.p);
   const beforeFaults=downloads;
+  await anon.p.evaluate(()=>{window.publicGitFixtureFault.kind='raw-length'});
+  await anon.p.getByRole('button',{name:'Download verified raw file',exact:true}).click();
+  await anon.p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
+  assert.ok(await anon.p.evaluate(()=>window.publicGitFixtureFault.cancelled>0));
+  assert.equal(downloads,beforeFaults);
   await anon.p.evaluate(()=>{window.publicGitFixtureFault.kind='raw-overflow'});
   await anon.p.getByRole('button',{name:'Download verified raw file',exact:true}).click();
   await anon.p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
@@ -148,6 +155,11 @@ export async function publicGitBrowserAcceptance({backend,users,active,ownId,nam
   await anon.p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
   fault=await anon.p.evaluate(()=>({pulls:window.publicGitFixtureFault.pulls,cancelled:window.publicGitFixtureFault.cancelled}));
   assert.ok(fault.cancelled>0&&fault.pulls<8);assert.equal(downloads,beforeFaults);
+  await page.evaluate(()=>{window.publicGitFixtureFault.kind='json-length'});
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
+  assert.ok(await page.evaluate(()=>window.publicGitFixtureFault.cancelled>0));
+  assert.equal(await page.locator('#content').innerText(),'');
   await page.evaluate(()=>{window.publicGitFixtureFault.kind='json-overflow'});
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
