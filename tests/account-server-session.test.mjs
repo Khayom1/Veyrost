@@ -184,6 +184,158 @@ test("other-session sign-out is scoped to the verified current identity and requ
  assert.equal((await handleAccountSession(request("/api/session","GET",cookie),env)).status,200);
 });
 
+async function otherSessionFixture(){
+ const {env}=fixture();env.ACCOUNT_TEST_REFRESH="true";
+ const now=Date.now(),handles=["1","2","3","4"].map(x=>x.repeat(64));
+ for(const [i,handle] of handles.entries()){
+  const owner=i===3?"unrelated-owner":"bulk-owner";
+  await env.ACCOUNT_SESSIONS.get(handle).fetch("https://internal/create",{method:"POST",body:JSON.stringify({
+   createdAt:now,userId:owner,accessToken:"access-"+i,refreshToken:"refresh-"+i,
+   expiresAt:now+30000,absoluteExpiresAt:now+3600000
+  })});
+  await env.ACCOUNT_SESSIONS.get("owner:"+owner).fetch("https://internal/directory",{method:"POST",body:JSON.stringify({add:{
+   handle,id:crypto.randomUUID(),device:"Fixture",createdAt:now,until:now+3600000
+  }})});
+ }
+ const send=(i,action,body={confirm:true})=>handleAccountSession(request("/api/session/"+action,"POST",SESSION_COOKIE+"="+handles[i],body),env);
+ const read=async i=>{const response=await env.ACCOUNT_SESSIONS.get(handles[i]).fetch("https://internal/read");return response.status===200?response.json():null;};
+ const info=i=>handleAccountSession(request("/api/session","GET",SESSION_COOKIE+"="+handles[i]),env);
+ const user=owner=>({id:owner,email:owner+"@example.invalid",email_confirmed_at:"2026-12-14",factors:[]});
+ return {env,handles,send,read,info,user};
+}
+
+for(const failure of [503,429,"network"])test("other-session logout disables every selected device before upstream failure: "+failure,async t=>{
+ const {send,read,info,user}=await otherSessionFixture();
+ let unavailable=true,logouts=0,refreshes=0;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  if(url.endsWith("/user"))return Response.json(user(init.headers.get("Authorization")==="Bearer access-3"?"unrelated-owner":"bulk-owner"));
+  if(url.includes("grant_type=refresh_token")){refreshes++;throw Error("blocked grant must not rotate");}
+  assert.ok(url.endsWith("/logout?scope=others"));
+  assert.equal(init.headers.get("Authorization"),"Bearer access-0");logouts++;
+  for(const i of [1,2]){const pending=await read(i);assert.equal(pending.revocationPending,true);assert.equal("refreshToken" in pending,false);}
+  for(const i of [0,3]){const active=await read(i);assert.equal(active.revocationPending,undefined);assert.equal(typeof active.refreshToken,"string");}
+  if(unavailable&&failure==="network")throw Error("synthetic Auth outage");
+  return new Response(null,{status:unavailable?failure:204});
+ });
+ const failed=await send(0,"logout-others");
+ assert.equal(failed.status,failure===429?429:503);assert.equal(failed.headers.has("Set-Cookie"),false);
+ for(const i of [1,2]){assert.equal((await info(i)).status,401);assert.equal((await send(i,"refresh")).status,401);}
+ for(const i of [0,3])assert.equal((await info(i)).status,200);
+ const {devices}=await (await send(0,"devices",{})).json();
+ assert.equal(devices.filter(d=>d.revocationPending).length,2);
+ unavailable=false;
+ assert.deepEqual(await (await send(0,"logout-others")).json(),{otherSessionsRevoked:true});
+ for(const i of [1,2])assert.equal(await read(i),null);
+ for(const i of [0,3])assert.equal((await info(i)).status,200);
+ assert.equal(logouts,2);assert.equal(refreshes,0);
+});
+
+for(const order of ["refresh-first","logout-first"])test("other-session logout serializes all targets with refresh: "+order,async t=>{
+ const {send,read,info,user}=await otherSessionFixture();
+ let entered,release;
+ const started=new Promise(resolve=>{entered=resolve}),held=new Promise(resolve=>{release=resolve});
+ let rotations=0,logouts=0;
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  if(url.endsWith("/user"))return Response.json(user("bulk-owner"));
+  if(url.includes("grant_type=refresh_token")){
+   rotations++;assert.equal(JSON.parse(init.body).refresh_token,"refresh-1");
+   if(order==="refresh-first"){entered();await held;}
+   return Response.json({access_token:"rotated-target",refresh_token:"rotated-refresh",expires_in:600});
+  }
+  assert.ok(url.endsWith("/logout?scope=others"));logouts++;
+  for(const i of [1,2])assert.equal((await read(i)).revocationPending,true);
+  if(order==="logout-first"){entered();await held;}
+  return new Response(null,{status:503});
+ });
+ const first=send(order==="refresh-first"?1:0,order==="refresh-first"?"refresh":"logout-others");
+ await started;
+ const second=send(order==="refresh-first"?0:1,order==="refresh-first"?"logout-others":"refresh");
+ release();
+ assert.deepEqual((await Promise.all([first,second])).map(r=>r.status),order==="refresh-first"?[200,503]:[503,401]);
+ assert.equal(rotations,order==="refresh-first"?1:0);assert.equal(logouts,1);
+ assert.equal((await read(1)).accessToken,order==="refresh-first"?"rotated-target":"access-1");
+ for(const i of [1,2]){assert.equal((await info(i)).status,401);assert.equal((await send(i,"refresh")).status,401);}
+ assert.equal((await info(0)).status,200);
+});
+
+test("other-session logout refuses a foreign directory entry without altering that owner's session",async t=>{
+ const {env,handles,send,read,user}=await otherSessionFixture();
+ await env.ACCOUNT_SESSIONS.get("owner:bulk-owner").fetch("https://internal/directory",{method:"POST",body:JSON.stringify({add:{
+  handle:handles[3],id:crypto.randomUUID(),device:"Invalid fixture entry",createdAt:Date.now(),until:Date.now()+3600000
+ }})});
+ let logouts=0;
+ t.mock.method(globalThis,"fetch",async url=>{if(url.endsWith("/user"))return Response.json(user("bulk-owner"));logouts++;throw Error("mismatched owner must block upstream logout");});
+ assert.equal((await send(0,"logout-others")).status,503);
+ assert.equal(logouts,0);
+ for(const i of [1,2])assert.equal((await read(i)).revocationPending,true);
+ assert.equal((await read(3)).revocationPending,undefined);assert.equal((await read(3)).refreshToken,"refresh-3");
+});
+
+test("other-session logout attempts every target when one private store fails",async t=>{
+ const {env,handles,send,read,user}=await otherSessionFixture();
+ const get=env.ACCOUNT_SESSIONS.get;
+ env.ACCOUNT_SESSIONS.get=name=>{
+  const object=get(name);
+  return {fetch:(url,init)=>{if(name===handles[1]&&url==="https://internal/block-device")throw Error("fixture storage failure");return object.fetch(url,init);}};
+ };
+ let logouts=0;
+ t.mock.method(globalThis,"fetch",async url=>{if(url.endsWith("/user"))return Response.json(user("bulk-owner"));logouts++;throw Error("partial storage failure must not claim upstream logout");});
+ assert.equal((await send(0,"logout-others")).status,503);assert.equal(logouts,0);
+ assert.equal((await read(2)).revocationPending,true);assert.equal("refreshToken" in await read(2),false);
+ for(const i of [0,1,3])assert.equal((await read(i)).revocationPending,undefined);
+});
+
+test("other-session logout cleans only the prepared snapshot after upstream success",async t=>{
+ const {env,handles,send,read,user}=await otherSessionFixture();
+ const added="5".repeat(64),now=Date.now();
+ t.mock.method(globalThis,"fetch",async url=>{
+  if(url.endsWith("/user"))return Response.json(user("bulk-owner"));
+  assert.ok(url.endsWith("/logout?scope=others"));
+  await env.ACCOUNT_SESSIONS.get(added).fetch("https://internal/create",{method:"POST",body:JSON.stringify({createdAt:now,userId:"bulk-owner",accessToken:"new-session",expiresAt:now+120000})});
+  await env.ACCOUNT_SESSIONS.get("owner:bulk-owner").fetch("https://internal/directory",{method:"POST",body:JSON.stringify({add:{handle:added,id:crypto.randomUUID(),device:"New fixture",createdAt:now,until:now+120000}})});
+  return new Response(null,{status:204});
+ });
+ assert.equal((await send(0,"logout-others")).status,200);
+ for(const i of [1,2])assert.equal(await read(i),null);
+ assert.equal((await env.ACCOUNT_SESSIONS.get(added).fetch("https://internal/read")).status,200);
+ const entries=await (await env.ACCOUNT_SESSIONS.get("owner:bulk-owner").fetch("https://internal/directory",{method:"POST",body:"{}"})).json();
+ assert.deepEqual(entries.map(entry=>entry.handle).sort(),[handles[0],added].sort());
+});
+
+test("concurrent other-session logout cannot reauthorize a pending actor or deadlock",{timeout:5000},async t=>{
+ const {send,read,user}=await otherSessionFixture();
+ let profiles=0,ready,logouts=0;
+ const barrier=new Promise(resolve=>{ready=resolve});
+ t.mock.method(globalThis,"fetch",async url=>{
+  if(url.endsWith("/user")){if(++profiles===2)ready();await barrier;return Response.json(user("bulk-owner"));}
+  logouts++;throw Error("pending actor must not authorize remote logout");
+ });
+ const result=await Promise.all([send(0,"logout-others"),send(1,"logout-others")]);
+ assert.deepEqual(result.map(response=>response.status),[401,401]);assert.equal(logouts,0);
+ for(const i of [0,1,2]){assert.equal((await read(i)).revocationPending,true);assert.equal((await send(i,"refresh")).status,401);}
+ assert.equal((await read(3)).revocationPending,undefined);
+});
+
+test("other-session logout uses the current actor token after concurrent renewal",async t=>{
+ const {env,handles,send,user}=await otherSessionFixture();
+ const get=env.ACCOUNT_SESSIONS.get;
+ let entered,release;
+ const started=new Promise(resolve=>{entered=resolve}),held=new Promise(resolve=>{release=resolve});
+ env.ACCOUNT_SESSIONS.get=name=>{
+  const object=get(name);
+  return {fetch:async(url,init)=>{if(name===handles[1]&&url==="https://internal/block-device"){entered();await held;}return object.fetch(url,init);}};
+ };
+ const revoked=[];
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+  if(url.endsWith("/user"))return Response.json(user("bulk-owner"));
+  if(url.includes("grant_type=refresh_token"))return Response.json({access_token:"new-actor-token",refresh_token:"new-actor-refresh",expires_in:600});
+  assert.ok(url.endsWith("/logout?scope=others"));revoked.push(init.headers.get("Authorization"));return new Response(null,{status:204});
+ });
+ const logout=send(0,"logout-others");await started;
+ assert.equal((await send(0,"refresh")).status,200);release();
+ assert.equal((await logout).status,200);assert.deepEqual(revoked,["Bearer new-actor-token"]);
+});
+
 test("bounded server renewal serializes rotation, keeps tokens private and closes on rejection",async t=>{
  const {env}=fixture();env.ACCOUNT_TEST_REFRESH="true";
  const handle="c".repeat(64),cookie=SESSION_COOKIE+"="+handle;

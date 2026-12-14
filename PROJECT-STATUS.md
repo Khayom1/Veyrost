@@ -1,6 +1,6 @@
 # VEYROST company status
 
-Engineering evidence updated on **14 December 2026**. Main before this integration batch was `e90ce47d139049d398f76116f1d96873dbd2b1a9`. The source changes below have separate reviewable PRs. The PR carrying this record must pass every affected workflow at its exact final head before a normal protected merge. Recheck the current main and actual PR/check state before acting; source integration does not authorize production.
+Engineering evidence updated on **14 December 2026**. Verified main after integration PR204 is `85a3c83b04a410abb11c59052b91ec45a7c2c4e2`. The source changes below have separate reviewable PRs. This record also accompanies the follow-up other-device logout fix; its exact final head must pass every affected workflow before a normal protected merge. Recheck current main and actual PR/check state before acting; source integration does not authorize production.
 
 ## Approved architecture
 
@@ -22,7 +22,7 @@ Engineering evidence updated on **14 December 2026**. Main before this integrati
 | [#197](https://github.com/Khayom1/Veyrost/pull/197) | `2d72a50fe237726baea642f1c64f788f14c0f647` | All six workflows passed on `279e30d1d515748eab5411d1c590bb972e3aa76e`. The Edge proxy requires a current verified first-party Auth session and current MFA before provider credentials. Selective Auth rollback retains the guarded proxy; maintenance hold is executable. |
 | [#198](https://github.com/Khayom1/Veyrost/pull/198) | `e90ce47d139049d398f76116f1d96873dbd2b1a9` | All six workflows passed on `7f4d0d547b10b4316c84851251c7c3069b66d017`. Canonical Git has pinned owner review, short session-bound approval, atomic protected-main merge, conflict/stale/revoked-session denial and shared bounded process admission. Mobile heading overflow and fair cancellation were fixed without weakening assertions. |
 
-### Independently reviewed integration components
+### Independently reviewed components merged through PR204
 
 | PR | Scope | Established component evidence |
 | --- | --- | --- |
@@ -33,7 +33,15 @@ Engineering evidence updated on **14 December 2026**. Main before this integrati
 | [#202](https://github.com/Khayom1/Veyrost/pull/202) | Verified offline native Git bundle download | All six workflows passed on `6f0727a3b5f2adf81e7ee405f61d19f93a32abf8`. [Native acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49213940483) cloned the exported archived repository offline and verified original OIDs, raw commits, binary files, merge parents and strict fsck. Settings, permissions and review records are outside bundle coverage. |
 | [#203](https://github.com/Khayom1/Veyrost/pull/203) | One-shot synthetic Linux Node/Git/PostgreSQL image and provider runbook | [Real image acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49214891471) passed on `ce424ee133b0ef095b0f8f45d3881c14b28990ea`: official checksum-verified Node 22.23.5, PostgreSQL 17.12, real TLS/SCRAM/native Git, review and isolation regressions, and rejected root/external-provider configuration. Network, CPU/RAM/swap/process/tmpfs and five-minute limits were active. Other required checks and combined-head acceptance remain merge gates. This does not provision a production host. |
 
-The integration retains component commit ancestry and runs all affected workflows on the combined final head. Main protection, required reviews/threads and exact-head checks stay enabled. No force push or production deployment is part of this batch.
+Integration [PR204](https://github.com/Khayom1/Veyrost/pull/204) retained component ancestry and passed all eight workflows on exact head `77687076d07d9d07b879864aa5dd3350477e8716` before its normal protected merge. GitHub then confirmed PR196 and PR199–203 merged at `85a3c83b04a410abb11c59052b91ec45a7c2c4e2`. Independent review confirmed every implementation blob matches its reviewed component and the runtime import graph has 21 modules with no missing dependency. Main protection, required reviews/threads and exact-head checks stayed enabled. No force push or production deployment occurred.
+
+The combined [site workflow](https://github.com/Khayom1/Veyrost/actions/runs/49215260065) passed 1,362 Node tests with zero failures; one history-object case was skipped in its shallow checkout, and the separate full-history credential workflow passed. The real responsive audit passed 60 pages across 15 viewports, or 900 checks. Actual recovery, native Git, runtime Docker and disposable Auth workflows also passed on that same head. The new runtime package lock was separately checked against the npm advisory service: 14 dependencies, zero reported vulnerabilities. That result does not cover all operating-system packages or establish future vulnerability status.
+
+### Follow-up: other-device logout under provider failure
+
+Final source review found that sign-out of other sessions still called Auth before closing local devices. A provider 503 therefore left those other local access/refresh sessions usable. The follow-up fixes this with serialized per-device owner checks, local pending revocation and removal of refresh tokens before the remote call. Every selected device is attempted even if another store fails; the current actor is reloaded; successful cleanup only removes the prepared snapshot. Unrelated owners and a concurrent new login remain intact. HTTP 429/503 remains failure, with retry state retained.
+
+Ten new regressions and all 52 related tests passed locally. Actual workerd/SQLite candidate, fallback and rollback acceptance passed from an immutable candidate bundle. Independent four-file source review passed. The remote follow-up exact-head workflow gate remains mandatory. This is not a production session revocation or a claim that independently hosted product JWTs were invalidated.
 
 ## Private recovery: prepared and rehearsed; owner archive still blocked
 
@@ -65,6 +73,8 @@ Final Supabase metadata/catalog read: **14 December 2026, 09:43:59–09:44:21 As
 | Cloudflare | Corporate traffic on approved version95; Studio preview on version28 without private backend bindings; Account remains a redirect transition | Main-only Workers Builds is upload-only. Workers.dev/previews are disabled for the reviewed Workers. No production route or DNS change occurred. |
 | TLS | Active zone; strict TLS, minimum TLS1.2 and HTTPS redirect; reviewed certificates active | Existing configuration was read, not altered. Executor-origin403 responses do not establish a public outage. |
 
+Live browser observations at **14 December 2026, 09:58:18 Asia/Dushanbe**: the corporate homepage and products page loaded normally, the signed-out account page became usable after its connection initialization, and account.veyrost.com redirected to veyrost.com/account#account. Studio loaded its Tajik guest/device interface and stated the Account/MFA cloud requirement. No sign-in, form submission or account mutation was performed. Corporate products still used the older availability wording, confirming PR199 had not been deployed; new custom-order intake remained visibly postponed. This establishes observed public page behavior, not private backend acceptance or live authentication success.
+
 Neon free caps were read; actual total Supabase usage and Cloudflare billing/complete Worker quota headroom remain unverified. Cloudflare Containers explicitly required a paid Workers plan. No paid plan was activated.
 
 ## Native runtime and zero-cost provider result
@@ -84,6 +94,8 @@ Read the complete [capability matrix](docs/STUDIO-CAPABILITIES-20261214.md). Dev
 Canonical Git now has real private create/list/clone/fetch/push, original objects/binary/merge history, protected-main owner review, atomic merge, conflict refusal, rename/search/archive and verified bundle export. Its process, pack, storage, timeout and concurrency controls are exercised in isolated acceptance. Production remains inactive.
 
 Missing source work includes public repository visibility, organizations/teams/invitations/collaborators, independent reviewers and conversations, shared issue/project/discussion/chat services, canonical web file/history/editing/staging/tag workflows, safe repository deletion/retention, custom-domain lifecycle and complete customer Neon/Cloudflare/credential-dispatch integrations. Existing Pages, GitHub/Supabase OAuth and MCP candidates have distinct source evidence and external release gates. They are not completed live services. These are further ordinary engineering tasks; this environment already supports code, terminal, browser and database tests, so they are not inherently Codex-only.
+
+Account also retains explicit source limitations: its profile export has three permitted fields, and its deletion control opens support rather than creating a persisted self-service erasure request. A private request ledger, full processor/product erasure orchestration and a reviewed lost-factor recovery path are not completed. The existing operator erasure gates and successful deletion of synthetic fixtures do not establish those user-facing services. These are not misclassified as unavailable terminal tooling; eventual erasure additionally needs approved retention/hold rules and real recovery evidence.
 
 ## GitHub reconciliation and next gates
 
