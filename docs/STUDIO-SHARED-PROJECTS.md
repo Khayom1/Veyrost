@@ -29,7 +29,7 @@ The verified Account subject remains the actor in both JavaScript and SQL. The r
 | Reviewer | Read and comment |
 | Read-only member | Read only |
 
-Only the comment author may edit that comment, including when another actor is an administrator. Issue authors are immutable. Existing historical authors/assignments are retained after a membership is revoked; new assignment to a revoked identity is denied. Account erasure and shared ownership require the separate approved privacy process.
+Only the comment author may edit that comment, including when another actor is an administrator. Issue authors are immutable. Existing historical authors/assignments are retained after a membership is revoked; new assignment to a revoked identity is denied. An unrelated edit may retain that same historical assignee; the UI explicitly labels the former member instead of silently clearing the field. Account erasure and shared ownership require the separate approved privacy process.
 
 A project revision serializes all writes; issues and comments also require their own expected revision. Conflicts return 409 without overwriting another user's edit. The browser retains the failed form for deliberate reconciliation. Explicit Save is required; there is no claim of autosave.
 

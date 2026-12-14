@@ -92,7 +92,7 @@ try{
  await deny(()=>edit(c,'create_issue',issueValues()));
  await orgEdit(a,alpha,'member_role',{subjectId:c.ownerId,role:'reviewer',confirmation:'alpha-projects'});
  await edit(c,'comment',{issueId,body:'Independent review'});
- await deny(()=>edit(c,'edit_issue',{issueId,issueRevision:(await getIssue(c)).issue.revision,...issueValues()}));
+ await deny(async()=>edit(c,'edit_issue',{issueId,issueRevision:(await getIssue(c)).issue.revision,...issueValues()}));
  console.log('PASS concurrent issue CAS, own-comment editing, readonly rejection and independent reviewer comments');
 
  // Bounded keyset pages return one look-ahead row; query applies before page.
@@ -124,6 +124,11 @@ try{
  await new Promise(resolve=>setTimeout(resolve,60));assert.equal(removed,false);
  release();await operation;await removing;await deny(()=>board(b));
  await deny(()=>edit(a,'create_issue',issueValues({assignee:b.ownerId})));
+ const historical=(await getIssue(a)).issue;
+ await edit(a,'edit_issue',{issueId,issueRevision:historical.revision,...issueValues({title:'Winner with historical assignee'})});
+ assert.equal((await getIssue(a)).issue.assignee,b.ownerId);
+ const unassigned=(await board(a)).issues.find(i=>i.assignee===null);
+ await deny(()=>edit(a,'edit_issue',{issueId:unassigned.id,issueRevision:unassigned.revision,...issueValues({assignee:b.ownerId})}));
  await inviteMember(a,alpha,b,'developer');
  console.log('PASS membership revocation serialization and revoked assignee denial');
 
@@ -156,6 +161,56 @@ try{
  const audit=(await admin.query('select p.revision,count(e.*)::int n,min(e.revision) lo,max(e.revision) hi from studio_project_private.projects p join studio_project_private.events e on e.project_id=p.id where p.id=$1 group by p.id',[first])).rows[0];
  assert.equal(audit.revision,audit.n);assert.equal(audit.lo,1);assert.equal(audit.hi,audit.n);
  console.log('PASS bounded security archive reserve, archive/restore and contiguous audit');
+
+
+ // Global byte accounting is exercised with synthetic historical rows in this
+ // disposable database only. Two different project rows race for the same
+ // remaining bytes; the losing command must roll back its body, audit and CAS.
+ const budgetA=await make(a,alpha,'Budget A'),budgetB=await make(a,alpha,'Budget B');
+ const makeBudgetIssue=async projectId=>(await edit(a,'create_issue',issueValues({title:'Budget target',body:'',assignee:null}),alpha,projectId)).issueId;
+ const targetA=await makeBudgetIssue(budgetA),targetB=await makeBudgetIssue(budgetB);
+ await admin.query("insert into studio_project_private.issues(org_id,project_id,number,title,body,status,priority,author) select $1,$2,n,'Historical budget fixture','','backlog','normal',$3 from generate_series(2,17) n",[alpha,budgetA,a.ownerId]);
+ const seedIssues=(await admin.query('select id from studio_project_private.issues where project_id=$1 order by number',[budgetA])).rows.map(x=>x.id);
+ const used=async()=>Number((await admin.query('select studio_project_private.stored_bytes() n')).rows[0].n);
+ const limit=8388608,fullBody='🧭'.repeat(2000),unitBytes=Buffer.byteLength(fullBody);
+ const available=limit-(await used())-3000,count=Math.floor(available/unitBytes);
+ assert.ok(count>1000&&count<1088);
+ await admin.query("insert into studio_project_private.comments(org_id,project_id,issue_id,number,author,body) select $1,$2,($3::uuid[])[((n-1)/64)+1],((n-1)%64)+1,$4,$5 from generate_series(1,$6::int) n",[alpha,budgetA,seedIssues,a.ownerId,fullBody,count]);
+ const remainder=limit-(await used())-3000;
+ if(remainder){
+  const tail='🧭'.repeat(Math.floor(remainder/4))+['','a','é','€'][remainder%4];
+  assert.equal(Buffer.byteLength(tail),remainder);
+  await admin.query('insert into studio_project_private.comments(org_id,project_id,issue_id,number,author,body) values($1,$2,$3,$4,$5,$6)',[alpha,budgetA,seedIssues[Math.floor(count/64)],(count%64)+1,a.ownerId,tail]);
+ }
+ assert.equal(await used(),limit-3000);
+ // Budget A's first issue is saturated with historical comments, so a fresh
+ // target on the same project leaves both per-issue and global row quotas free.
+ const freshTarget=(await admin.query("insert into studio_project_private.issues(org_id,project_id,number,title,body,status,priority,author) values($1,$2,18,'Race','','backlog','normal',$3) returning id",[alpha,budgetA,a.ownerId])).rows[0].id;
+ const byteBefore=await used(),aBefore=(await board(a,alpha,budgetA)).project.revision,bBefore=(await board(a,alpha,budgetB)).project.revision;
+ const races=await Promise.allSettled([
+  run(a,{action:'comment',orgId:alpha,projectId:budgetA,revision:aBefore,issueId:freshTarget,body:'🧭'.repeat(500)}),
+  run(b,{action:'comment',orgId:alpha,projectId:budgetB,revision:bBefore,issueId:targetB,body:'🧭'.repeat(500)})
+ ]);
+ assert.equal(races.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(races.find(x=>x.status==='rejected').reason.code,'CAPACITY');
+ assert.equal(await used(),byteBefore+2000);assert.ok(await used()<=limit);
+ assert.equal((await board(a,alpha,budgetA)).project.revision+(await board(a,alpha,budgetB)).project.revision,aBefore+bBefore+1);
+ const seededProjects=[budgetA,budgetB];
+ // Saturate the GLOBAL audit count separately. Archive remains possible after
+ // ordinary writes refuse; it retains all issue/comment contents.
+ for(let n=0;n<8;n++)seededProjects.push(await make(a,alpha,'Audit fixture '+n));
+ const existingEvents=Number((await admin.query('select count(*) n from studio_project_private.events')).rows[0].n);
+ const auditProjects=seededProjects.slice(2);
+ await admin.query("insert into studio_project_private.events(org_id,project_id,revision,actor,action) select $1,($2::uuid[])[((n-1)/4095)+1],((n-1)%4095)+2,$3,'settings' from generate_series(1,$4::int) n",[alpha,auditProjects,a.ownerId,32768-existingEvents]);
+ assert.equal(Number((await admin.query('select count(*) n from studio_project_private.events')).rows[0].n),32768);
+ await assert.rejects(()=>edit(a,'label',{labelId:null,name:'Over global audit',color:'#112233'},alpha,budgetB),{code:'CAPACITY'});
+ await edit(a,'settings',{name:'Budget B',description:'Shared work',archived:true},alpha,budgetB);
+ assert.equal((await board(a,alpha,budgetB)).project.archived,true);
+ assert.equal(Number((await admin.query('select count(*) n from studio_project_private.events')).rows[0].n),32769);
+ await assert.rejects(()=>edit(a,'settings',{name:'Budget B',description:'Shared work',archived:false},alpha,budgetB),{code:'CAPACITY'});
+ for(const table of ['events','comments','issues','labels','milestones'])await admin.query('delete from studio_project_private.'+table+' where project_id=any($1::uuid[])',[seededProjects]);
+ await admin.query('delete from studio_project_private.projects where id=any($1::uuid[])',[seededProjects]);
+ console.log('PASS global-byte two-project race admits one write, rolls back loser and reserves archive at global audit capacity');
 
  // The browser uses these actual stores; identity admission alone is synthetic.
  for(const user of users){user.mfaAt=Date.now();user.expiresAt=Date.now()+240000}

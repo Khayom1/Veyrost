@@ -113,6 +113,28 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   await b.waitForFunction(()=>document.getElementById('status').textContent.includes('Access denied'));
   assert.equal(await b.locator('#project').textContent(),'');assert.equal(await b.locator('#issue').textContent(),'');
   active.add(users[1].sessionId);
+  // Removing an assignee does not silently rewrite historical assignment
+  // when another member edits unrelated issue fields.
+  const orgPost=async input=>{
+   const response=await app.fetch(new Request('https://studio.veyrost.com/api/collaboration',{method:'POST',headers:{origin:'https://studio.veyrost.com',cookie:'__Host-studio-session='+tokens[0],'content-type':'application/json'},body:JSON.stringify(input)}));
+   assert.equal(response.status,200);return response.json();
+  };
+  const orgState=await orgPost({action:'get',orgId:alpha});
+  await orgPost({action:'remove_member',orgId:alpha,revision:orgState.organization.revision,subjectId:users[1].ownerId});
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
+  await a.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(a);
+  const historicalSearch=a.getByRole('group',{name:'Search issues',exact:true});
+  await historicalSearch.getByLabel('Literal text',{exact:true}).fill('Winner with historical assignee');
+  await historicalSearch.getByRole('button',{name:'Search',exact:true}).click();await idle(a);
+  await a.locator('.board button').first().click();await idle(a);
+  const historicalEdit=a.getByRole('group',{name:'Edit issue',exact:true});
+  assert.equal(await historicalEdit.getByLabel('Assignee',{exact:true}).inputValue(),users[1].ownerId);
+  assert.match(await historicalEdit.getByLabel('Assignee',{exact:true}).locator('option:checked').textContent(),/Former member/);
+  await historicalEdit.getByLabel('Title',{exact:true}).fill('Historical assignment retained');
+  await historicalEdit.getByRole('button',{name:'Save',exact:true}).click();await idle(a);
+  const stored=await post(a,{action:'issue',orgId:alpha,projectId:first,issueId,after:0});
+  assert.equal(JSON.parse(stored.body).issue.assignee,users[1].ownerId);
+  console.log('PASS former assignee is visibly retained on unrelated edit without restoring membership');
   assert.deepEqual(errors,[]);
   console.log('PASS pagehide drops late private response, persisted page re-verifies, revoked-session UI clears');
  }finally{

@@ -261,6 +261,11 @@ begin
   end if;
  elsif act in ('create_issue','edit_issue') then
   if not writer then raise exception 'Access denied' using errcode='42501'; end if;
+  if act='edit_issue' then
+   item:=studio_collab_private.arg_uuid(p,'issueId');
+   select * into issue from studio_project_private.issues where org_id=o and project_id=project and id=item;
+   if not found then raise exception 'Access denied' using errcode='42501'; end if;
+  end if;
   title_value:=studio_project_private.text_arg(p,'title',1,160);
   body_value:=studio_project_private.text_arg(p,'body',0,4000,true);
   status_value:=studio_project_private.text_arg(p,'status',1,16);
@@ -277,6 +282,7 @@ begin
   if p->'assignee'<>'null'::jsonb then
    assignee_value:=studio_collab_private.arg_uuid(p,'assignee');
    if not exists(select from studio_collab_private.memberships where org_id=o and subject_id=assignee_value and state='active')
+    and not(act='edit_issue' and issue.assignee is not distinct from assignee_value)
    then raise exception 'Access denied' using errcode='42501'; end if;
   end if;
   if p->'milestoneId'<>'null'::jsonb then

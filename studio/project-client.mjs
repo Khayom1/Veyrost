@@ -99,12 +99,13 @@ export function projectClient(){
  }
  function issueFields(issue={}){
   issue=issue||{};
+  const former=issue.assignee&&!board.members.some(m=>m.subjectId===issue.assignee)?[option(issue.assignee,t('Former member · ','Бывший участник · ','Узви собиқ · ')+issue.assignee)]:[];
   return [
    ['title',t('Title','Заголовок','Сарлавҳа'),'text',issue.title||'',null,160],
    ['body',t('Description','Описание','Тавсиф'),'textarea',issue.body||'',null,4000],
    ['status',t('Status','Статус','Ҳолат'),'select',issue.status||'backlog',stages.map(s=>option(s,stage(s)))],
    ['priority',t('Priority','Приоритет','Афзалият'),'select',issue.priority||'normal',priorities.map(p=>option(p,priority(p)))],
-   ['assignee',t('Assignee','Исполнитель','Масъул'),'select',issue.assignee||'',[none(),...board.members.map(m=>option(m.subjectId,m.subjectId))]],
+   ['assignee',t('Assignee','Исполнитель','Масъул'),'select',issue.assignee||'',[none(),...former,...board.members.map(m=>option(m.subjectId,m.subjectId))]],
    ['milestoneId',t('Milestone','Этап','Марҳила'),'select',issue.milestoneId||'',[none(),...board.milestones.map(m=>option(m.id,m.title))]]
   ];
  }
