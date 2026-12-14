@@ -22,13 +22,14 @@ async function parse(request){
 }
 function hostBudget(){
  let pending=0;
- return async fn=>{
+ const bounded=async fn=>{
   if(pending>=6)throw new GitStoreError('UNAVAILABLE');pending++;
   let timer;const task=Promise.resolve().then(fn);
   task.then(()=>{pending--},()=>{pending--});
   try{return await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new GitStoreError('UNAVAILABLE')),3500)})])}
   finally{clearTimeout(timer)}
  };
+ Object.defineProperty(bounded,'pending',{get:()=>pending});return bounded;
 }
 export function createPublicGitApp({enabled=false,publicEnabled=false,store,nativeStore,reader,verifyBrowserSession,admit,gitOrigin}={}){
  if(enabled!==true)return async()=>blank(503);
@@ -109,7 +110,7 @@ export function createPublicGitApp({enabled=false,publicEnabled=false,store,nati
   finally{busy--}
  };
  app.stop=()=>{accepting=false};
- Object.defineProperty(app,'activeRequests',{get:()=>busy});
+ Object.defineProperties(app,{activeRequests:{get:()=>busy},pendingHostWork:{get:()=>host.pending}});
  return app;
 }
 function poolValid(pool,user){
@@ -130,7 +131,8 @@ export function createStudioPublicGitBackend({enabled=false,publicEnabled=false,
  const git=createPublicNativeGitService({enabled:publicEnabled,isolated:isolatedGit,origin:gitOrigin,reader,admit:gitAdmit});
  let accepting=true;
  return Object.freeze({store,reader,nativeStore,fetch:app,gitFetch:request=>accepting?git(request):Promise.resolve(blank(503)),
-  stop(){accepting=false;app.stop()},get activeRequests(){return app.activeRequests}});
+  stop(){accepting=false;app.stop();git.stop?.()},get activeRequests(){return app.activeRequests+(git.activeRequests||0)},
+  get pendingHostWork(){return host.pending+app.pendingHostWork+(git.pendingHostWork||0)}});
 }
 const html=privatePage=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<title>Public Git snapshots · VEYROST Studio</title><link rel="stylesheet" href="'+(privatePage?'/git-publication.css':'/public-git.css')+'"></head><body>'+

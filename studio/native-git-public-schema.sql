@@ -161,7 +161,7 @@ create function studio_git_public_private.command(a text,p jsonb) returns jsonb
 language plpgsql security definer set search_path='' set row_security=on as $command$
 declare who uuid:=studio_git_collab_private.actor();r uuid;pid uuid;entry studio_git_public_private.publications%rowtype;
  repo studio_git_private.repositories%rowtype;access jsonb;allowed uuid[]:='{}';selected uuid;oldrev integer;
- n text;slug text;title text;confirmation text;ns text;info jsonb;rows jsonb;receipt jsonb;expected text[];
+ n text;desired_slug text;desired_title text;confirmation text;ns text;info jsonb;rows jsonb;receipt jsonb;expected text[];
  item record;sn uuid;count_snap integer;scan jsonb;reportid uuid;
 begin
  if jsonb_typeof(p) is distinct from 'object' then raise exception 'Invalid arguments' using errcode='22023'; end if;
@@ -222,10 +222,10 @@ begin
  if a='publish' then
   if studio_git_public_private.can_publish(r,who,access) is not true then raise exception 'Repository owner approval required' using errcode='42501';end if;
   n:=studio_git_public_private.text_arg(p,'namespace',3,32);
-  slug:=studio_git_public_private.text_arg(p,'slug',3,48);
-  title:=studio_git_public_private.text_arg(p,'title',1,80);
+  desired_slug:=studio_git_public_private.text_arg(p,'slug',3,48);
+  desired_title:=studio_git_public_private.text_arg(p,'title',1,80);
   confirmation:=studio_git_public_private.text_arg(p,'confirmation',27,101);
-  if not studio_git_public_private.alias_allowed(n,who) or confirmation<>'PUBLISH ALL HISTORY '||n||'/'||slug
+  if not studio_git_public_private.alias_allowed(n,who) or confirmation<>'PUBLISH ALL HISTORY '||n||'/'||desired_slug
   then raise exception 'Publication consent rejected' using errcode='42501';end if;
   if jsonb_typeof(p->'revision') is distinct from 'number' or (p->>'revision')!~'^[1-9][0-9]{0,2}$'
    or jsonb_typeof(p->'publicationRevision') is distinct from 'number' or (p->>'publicationRevision')!~'^(0|[1-9][0-9]?)$'
@@ -245,7 +245,7 @@ begin
    or (scan->>'expandedBytes')!~'^[1-9][0-9]{0,7}$' or (scan->>'expandedBytes')::integer>16777216
    or (scan->>'bundleBytes')!~'^[1-9][0-9]{0,6}$' or (scan->>'bundleBytes')::integer<>octet_length(repo.bundle)
   then raise exception 'Publication preflight rejected' using errcode='42501';end if;
-  select * into entry from studio_git_public_private.publications where namespace=n and publications.slug=command.slug for update;
+  select * into entry from studio_git_public_private.publications where namespace=n and publications.slug=desired_slug for update;
   if found then
    if entry.publisher<>who or entry.repository_id<>r or entry.revision<>(p->>'publicationRevision')::integer
    then raise exception 'Publication changed' using errcode='40001';end if;
@@ -260,7 +260,7 @@ begin
     insert into studio_git_public_private.namespaces(name,subject_id) values(n,who);
    end if;
    insert into studio_git_public_private.publications(repository_id,namespace,slug,title,publisher)
-    values(r,n,slug,title,who) returning * into entry;
+    values(r,n,desired_slug,desired_title,who) returning * into entry;
   end if;
   if entry.revision>=64 or (select count(*) from studio_git_public_private.events)>=2048
    or (select count(*) from studio_git_public_private.events where actor=who and action<>'withdraw' and occurred_at>clock_timestamp()-interval '1 hour')>=10
@@ -272,7 +272,7 @@ begin
   insert into studio_git_public_private.snapshots(publication_id,number,bundle,refs,digest,source_revision,source_authority,scan_version,scan_objects,scan_bytes)
    values(entry.id,count_snap+1,repo.bundle,repo.refs,repo.digest,repo.revision,access->>'authority','literal-object-v1',
     (scan->>'objects')::integer,(scan->>'expandedBytes')::integer) returning id into sn;
-  update studio_git_public_private.publications set title=command.title,revision=revision+1,active=true,current_snapshot=sn
+  update studio_git_public_private.publications set title=desired_title,revision=revision+1,active=true,current_snapshot=sn
    where id=entry.id returning * into entry;
   insert into studio_git_public_private.events(publication_id,revision,actor,action,snapshot_id,source_revision)
    values(entry.id,entry.revision,who,'publish',sn,repo.revision);

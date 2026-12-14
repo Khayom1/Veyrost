@@ -73,7 +73,7 @@ export function createPublicNativeGitService({enabled=false,isolated=false,origi
  const response=status=>new Response(null,{status,headers:gitPublicHeaders});
  if(enabled!==true)return async()=>response(503);
  if(isolated!==true||!publicGitOrigin(origin)||typeof reader?.lookup!=='function'||typeof admit!=='function')throw Error('Isolated anonymous Git origin and admission required');
- let busy=0,pending=0;
+ let busy=0,pending=0,accepting=true;
  async function admission(request){
   if(pending>=4)return false;pending++;
   let timer;const task=Promise.resolve().then(()=>admit(request));
@@ -81,7 +81,8 @@ export function createPublicNativeGitService({enabled=false,isolated=false,origi
   try{return await Promise.race([task,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),3500)})])===true}
   finally{clearTimeout(timer)}
  }
- return async request=>{
+ const service=async request=>{
+  if(!accepting)return response(503);
   const url=new URL(request.url),match=/^\/public\/([a-z][a-z0-9-]{1,30}[a-z0-9])\/([a-z][a-z0-9-]{1,46}[a-z0-9])\.git\/(info\/refs|git-upload-pack)$/.exec(url.pathname);
   if(url.origin!==origin||url.hash||request.url.length>1024||!match||request.headers.has('cookie')||
    request.headers.has('authorization')||request.headers.has('origin'))return response(404);
@@ -90,7 +91,7 @@ export function createPublicNativeGitService({enabled=false,isolated=false,origi
    (request.method!=='POST'||url.search||request.headers.get('content-type')!=='application/x-git-upload-pack-request'))return response(400);
   if(request.headers.has('content-encoding'))return response(400);
   if(busy>=2)return response(503);
-  busy++;const deadline=performance.now()+45000,alive=()=>!request.signal.aborted&&performance.now()<deadline;
+  busy++;const deadline=performance.now()+45000,alive=()=>accepting&&!request.signal.aborted&&performance.now()<deadline;
   try{
    if(!await admission(request)||!alive())return response(429);
    const snapshot=await reader.lookup(namespace,slug,alive);if(!snapshot)return response(404);
@@ -105,4 +106,7 @@ export function createPublicNativeGitService({enabled=false,isolated=false,origi
   }catch(error){return response(error?.code==='CAPACITY'?429:error?.code==='BUSY'?503:503)}
   finally{busy--}
  };
+ service.stop=()=>{accepting=false};
+ Object.defineProperties(service,{activeRequests:{get:()=>busy},pendingHostWork:{get:()=>pending}});
+ return service;
 }

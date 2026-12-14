@@ -64,6 +64,12 @@ test('actual Git anonymous advertisement is withheld after concurrent withdrawal
  assert.equal((await app(new Request(origin+'/public/developer-one/public-test.git/git-receive-pack',{method:'POST'}))).status,404);
  assert.equal((await app(new Request(origin+path+'&service=git-receive-pack'))).status,400);
  assert.equal(reads,2);
+ let enter,release;
+ const entered=new Promise(r=>{enter=r}),gate=new Promise(r=>{release=r});
+ const stopped=createPublicNativeGitService({enabled:true,isolated:true,origin,reader:{lookup:async()=>{enter();await gate;return current}},admit:async()=>true});
+ const pending=stopped(new Request(origin+path));await entered;assert.equal(stopped.activeRequests,1);
+ stopped.stop();assert.equal((await stopped(new Request(origin+path))).status,503);
+ release();assert.equal((await pending).status,503);assert.equal(stopped.activeRequests,0);assert.equal(stopped.pendingHostWork,0);
 });
 test('actual canonical workspace and verified raw bytes remain pinned across anonymous read',async()=>{
  const value=await initialGitRepository(),meta={...metadata,digest:createHash('sha256').update(value.bundle).digest('hex')};
