@@ -298,3 +298,28 @@ export function nativeGitWorkspaceRead(snapshot,data){
   return {entry,binary,renderable,text:renderable?text:null};
  });
 }
+
+
+// Fixed publication inventory operation. No caller-selected command or callback
+// is exported. Scan every unpacked object, including any unreachable object;
+// inspecting only current files would miss credentials retained in Git history.
+export function nativeGitPublicationObjects(snapshot){
+ return withRepository(snapshot,async dir=>{
+  const bytes=await run(dir,['cat-file','--batch-all-objects','--batch'],undefined,
+   {maxBuffer:gitLimits.expanded+gitLimits.objects*160});
+  const objects=[];let offset=0,expanded=0;
+  while(offset<bytes.length){
+   const newline=bytes.indexOf(10,offset);
+   if(newline<offset||newline-offset>120)throw workspaceError('INTEGRITY');
+   const header=/^([0-9a-f]{40}) (blob|tree|commit|tag) ([0-9]+)$/.exec(bytes.subarray(offset,newline).toString('ascii'));
+   const size=header&&Number(header[3]);offset=newline+1;
+   if(!header||!Number.isSafeInteger(size)||size<0||size>gitLimits.object||
+    objects.length>=gitLimits.objects||(expanded+=size)>gitLimits.expanded)throw workspaceError('CAPACITY');
+   if(offset+size>=bytes.length||bytes[offset+size]!==10)throw workspaceError('INTEGRITY');
+   objects.push({oid:header[1],type:header[2],bytes:bytes.subarray(offset,offset+size)});
+   offset+=size+1;
+  }
+  if(!objects.length)throw workspaceError('INTEGRITY');
+  return {objects,expandedBytes:expanded};
+ });
+}
