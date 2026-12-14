@@ -82,7 +82,7 @@ try{
   await page.setViewportSize({width,height:800});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'workspace mobile overflow '+width);
  }
- await page.locator('#ws-query').focus();await page.keyboard.type('needle.*');await page.keyboard.press('Enter');await idle();
+ await page.locator('#ws-query').fill('');await page.locator('#ws-query').focus();await page.keyboard.type('needle.*');await page.keyboard.press('Enter');await idle();
  assert.match(await page.locator('#ws-content').textContent(),/folder\/code\.js/);
  denied=true;await page.locator('#ws-refresh').click();await idle();
  assert.equal(await page.locator('#ws-content').textContent(),'');assert.equal(await page.locator('#ws-pin').textContent(),'');
