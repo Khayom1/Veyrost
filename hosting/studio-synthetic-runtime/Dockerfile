@@ -4,8 +4,21 @@ RUN mkdir -p /etc/postgresql-common \
     && printf 'create_main_cluster = false\n' > /etc/postgresql-common/createcluster.conf \
     && apt-get update && apt-get install -y --no-install-recommends \
        postgresql-17=17.12-0+deb13u1 postgresql-client-17=17.12-0+deb13u1 \
-       nodejs npm git util-linux coreutils openssl python3 ca-certificates \
+       git util-linux coreutils openssl python3 ca-certificates curl xz-utils libatomic1 libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
+# Debian trixie's Node 20 is below the preserved Node 22 runtime requirement.
+# Official release checksums: https://nodejs.org/en/blog/release/v22.23.5
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      amd64) runtime_arch=x64; runtime_digest=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8;; \
+      arm64) runtime_arch=arm64; runtime_digest=2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09;; \
+      *) exit 1;; esac \
+    && curl -qfsSL --proto '=https' --tlsv1.2 --max-time 120 \
+       "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-$runtime_arch.tar.xz" -o /tmp/node.tar.xz \
+    && printf '%s  /tmp/node.tar.xz\n' "$runtime_digest" | sha256sum --check \
+    && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner \
+    && rm /tmp/node.tar.xz \
+    && test "$(node --version)" = v22.23.5
 WORKDIR /opt/veyrost
 COPY hosting/studio-synthetic-runtime/package*.json ./
 RUN npm ci --ignore-scripts --omit=dev --no-audit --no-fund \

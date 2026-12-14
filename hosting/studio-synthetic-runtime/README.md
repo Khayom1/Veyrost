@@ -10,8 +10,10 @@ production host, a durable free allocation, or recovery of an owner backup.
 
 Build only from a clean reviewed commit. Do not add a secret, database URL,
 archive, volume or customer file to the build or run. The Dockerfile copies only
-public source and locks its JavaScript dependency. Its base image and
-PostgreSQL 17.12 package are pinned; record the resulting image ID, source
+public source and locks its JavaScript dependency. Its base image,
+PostgreSQL 17.12 package and official Node 22.23.5 archive are pinned. The Node
+archive is verified against the release's SHA-256 for amd64 or arm64 before
+extraction; unsupported architectures fail. Record the resulting image ID, source
 inventory digest and installed package versions with the source commit.
 
 ```bash
@@ -101,3 +103,4 @@ Official provider references, checked on 2026-12-14:
 - https://docs.netlify.com/build/server/
 - https://docs.netlify.com/build/server/configuration/
 - https://docs.netlify.com/manage/security/secure-access-to-sites/project-visibility/
+- https://nodejs.org/en/blog/release/v22.23.5
