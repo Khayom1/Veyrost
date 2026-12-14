@@ -1,0 +1,7 @@
+{
+  "name": "veyrost-studio-synthetic-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Disposable native Git acceptance; no serving application or production secrets",
+  "dependencies": { "pg": "8.23.1" }
+}

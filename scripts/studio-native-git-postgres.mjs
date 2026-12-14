@@ -26,6 +26,7 @@ try{
  await admin.query(buildStandalonePlan('veyrost_studio'));
  await admin.query(readFileSync('studio/native-git-storage.sql','utf8'));
  await admin.query(readFileSync('studio/native-git-review.sql','utf8'));
+ await admin.query(readFileSync('studio/native-git-lifecycle.sql','utf8'));
  const secret=randomBytes(32).toString('hex');
  await admin.query("alter role studio_git_runtime_backend login password '"+secret+"'");
  pool=new Pool({...base,database:'veyrost_studio',user:'studio_git_runtime_backend',password:secret,max:2,
@@ -80,6 +81,9 @@ try{
  await drift('grant update(title) on studio_git_private.pull_requests to studio_git_runtime','revoke update(title) on studio_git_private.pull_requests from studio_git_runtime');
  await drift('grant update(name) on studio_git_private.repositories to studio_git_runtime','revoke update(name) on studio_git_private.repositories from studio_git_runtime');
  await drift('grant studio_git_owner to studio_git_runtime_backend','revoke studio_git_owner from studio_git_runtime_backend');
+ await drift('alter table studio_git_private.repositories disable trigger archived_repository_guard','alter table studio_git_private.repositories enable trigger archived_repository_guard');
+ await drift('alter table studio_git_private.pull_requests disable trigger archived_review_guard','alter table studio_git_private.pull_requests enable trigger archived_review_guard');
+ assert.equal((await admin.query("select count(*)::int as count from studio_git_private.audit where operation in ('rename','archive','unarchive') and repository_name is not null and archived is not null")).rows[0].count,4);
  const connection=await pool.connect();
  try{
   await connection.query('begin');await connection.query('set local role studio_git_runtime');

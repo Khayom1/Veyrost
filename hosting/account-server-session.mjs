@@ -396,11 +396,14 @@ export async function handleAccountSession(request,env){
     return await establish(request,env,user,issued);
    }catch{try{await revoke(env,token);}catch{}return json(503,{error:"unavailable"});}
   }
-  const session=await load(env,handle);
+  const session=await load(env,handle,path==="/api/session/logout");
   if(!session)return clearCookie(json(path==="/api/session/logout"?200:401,{authenticated:false}));
   if(path==="/api/session/logout"){
-   if(!await revoke(env,session.accessToken))return json(503,{error:"unavailable"});
-   await remove(env,handle);await directory(env,session.userId,{drop:handle});return clearCookie(json(200,{authenticated:false}));
+   // The session object disables local access before remote logout and
+   // serializes revocation with refresh. A pending logout remains retryable.
+   const revoked=await getObject(env,handle).fetch("https://internal/revoke-device",{method:"POST",body:JSON.stringify({owner:session.userId})});
+   if(!revoked.ok)return json(503,{error:"unavailable"});
+   await directory(env,session.userId,{drop:handle});return clearCookie(json(200,{authenticated:false}));
   }
   const verified=await authRequest(env,"/user",{token:session.accessToken});
   if(verified.status===401||verified.status===403){await remove(env,handle);await directory(env,session.userId,{drop:handle});return clearCookie(json(401,{authenticated:false}));}
