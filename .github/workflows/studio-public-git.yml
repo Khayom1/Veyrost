@@ -1,0 +1,55 @@
+name: Studio public Git snapshot acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studio/native-git-*'
+      - 'studio/profile-*'
+      - 'studio/collaboration-*'
+      - 'studio/account-gateway.mjs'
+      - 'studio/cloud-repository-store.mjs'
+      - 'studio/cloud-repository-admission.mjs'
+      - 'studio/postgres-transport.mjs'
+      - 'scripts/studio-native-git-public-*'
+      - 'scripts/studio-standalone-postgres-plan.mjs'
+      - 'tests/studio-native-git-public*.test.mjs'
+      - '.github/workflows/studio-public-git.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-git-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  public-git:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Validate publication, anonymous protocol and actual Git inventory
+        run: node --test tests/studio-native-git-public*.test.mjs
+      - name: Prepare disposable PostgreSQL 17, Git and Chromium
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1 playwright@1.56.1 axe-core@4.10.3
+          docker build --tag studio-public-git-fixture - <<'DOCKER'
+          FROM postgres:17-trixie
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates chromium git util-linux
+          USER postgres
+          WORKDIR /repo
+          ENTRYPOINT ["/bin/bash"]
+          DOCKER
+      - name: Verify real PostgreSQL, anonymous Git and browser with external network disabled
+        run: |
+          docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
+            --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
+            studio-public-git-fixture scripts/studio-native-git-public-postgres.sh
