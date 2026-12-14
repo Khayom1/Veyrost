@@ -43,7 +43,21 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.STUDIO_CHROMIUM_PATH?{executablePath:process.env.STUDIO_CHROMIUM_PATH}:{})});
  const context=await browser.newContext({locale:'en-US',acceptDownloads:true});
  await context.addCookies([{name:'fixture',value:'workspace',url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Strict'}]);
- const page=await context.newPage(),errors=[],external=[];
+ const page=await context.newPage(),errors=[],external=[],downloads=[];
+ page.on('download',download=>downloads.push(download));
+ await page.addInitScript(()=>{
+  const original=window.fetch.bind(window);
+  window.fetch=async(...args)=>{
+   const response=await original(...args);
+   if(window.fixtureDownloadFault&&JSON.parse(args[1]?.body||'{}').operation==='raw'){
+    const headers=new Headers(response.headers);
+    if(window.fixtureDownloadFault==='oid')headers.set('x-veyrost-git-oid','0'.repeat(40));
+    else headers.delete('content-length');
+    return new Response(response.body,{status:response.status,headers});
+   }
+   return response;
+  };
+ });
  page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',async route=>{
   const request=route.request(),url=new URL(request.url());
@@ -74,6 +88,14 @@ try{
  await page.getByRole('button',{name:'Download original bytes',exact:true}).click();
  const completed=await download;await idle();
  assert.deepEqual(await readFile(await completed.path()),binary);
+ const downloadCount=downloads.length;
+ for(const fault of ['oid','length']){
+  await page.evaluate(value=>{window.fixtureDownloadFault=value},fault);
+  await page.getByRole('button',{name:'Download original bytes',exact:true}).click();await idle();
+  assert.match(await page.locator('#ws-status').textContent(),/Request failed/);
+  assert.equal(downloads.length,downloadCount,'Malformed raw response must not download');
+ }
+ await page.evaluate(()=>{window.fixtureDownloadFault=null});
  for(const language of ['tg','ru','en']){
   await page.locator('#ws-language').selectOption(language);await idle();
   assert.equal(await page.locator('html').getAttribute('lang'),language);

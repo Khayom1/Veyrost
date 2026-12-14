@@ -111,11 +111,11 @@ function workspaceClient(){
    if(result.renderable)content.append(el('h2','README'),markdown(result.text));
   }
  }
- async function raw(path){
+ async function raw(path,expected){
   const start=epoch,response=await request(args('raw',{path}),true);
-  const size=Number(response.headers.get('content-length')),digest=response.headers.get('x-veyrost-content-sha256'),
+  const declared=response.headers.get('content-length'),size=Number(declared),digest=response.headers.get('x-veyrost-content-sha256'),
    blobOid=response.headers.get('x-veyrost-git-oid');
-  if(response.headers.get('content-type')!=='application/octet-stream'||!Number.isSafeInteger(size)||size<0||size>1024*1024||
+  if(response.headers.get('content-type')!=='application/octet-stream'||!/^\d+$/.test(declared||'')||!Number.isSafeInteger(size)||size<0||size>1024*1024||size!==expected.size||blobOid!==expected.oid||
    response.headers.get('x-veyrost-repository-revision')!==String(repo.revision)||
    !/^[0-9a-f]{64}$/.test(digest||'')||!/^[0-9a-f]{40}$/.test(blobOid||''))throw Error('failed');
   const filename='veyrost-'+repo.repositoryId+'-'+blobOid+'.bin';
@@ -128,7 +128,10 @@ function workspaceClient(){
   if(total!==size)throw Error('failed');
   const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
   const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-  if(actual!==digest||!live(start))throw Error('failed');
+  const prefix=new TextEncoder().encode('blob '+bytes.length+'\0'),object=new Uint8Array(prefix.length+bytes.length);
+  object.set(prefix);object.set(bytes,prefix.length);
+  const originalOid=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',object)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(actual!==digest||originalOid!==expected.oid||!live(start))throw Error('failed');
   const href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));urls.add(href);
   el('a','',{href,download:filename}).click();
   setTimeout(()=>{URL.revokeObjectURL(href);urls.delete(href)},1000);
@@ -136,7 +139,7 @@ function workspaceClient(){
  async function file(path){
   const result=await read('file',{path});pin();
   content.replaceChildren(el('h2',path),el('p',result.entry.oid+' · '+result.entry.size+' bytes'),
-   button(t('Download original bytes','Скачать исходные байты','Гирифтани байтҳои аслӣ'),()=>raw(path)),
+   button(t('Download original bytes','Скачать исходные байты','Гирифтани байтҳои аслӣ'),()=>raw(path,result.entry)),
    button(t('File history','История файла','Таърихи файл'),()=>history(path)));
   if(result.renderable){
    content.append(el('pre',result.text,{tabIndex:0}));
