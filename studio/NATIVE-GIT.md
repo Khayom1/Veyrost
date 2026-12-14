@@ -1,0 +1,152 @@
+# Canonical private Git repositories
+
+This is an opt-in source implementation. It does not enable a production route,
+database login, provider binding or hosting service. Both HTTP factories return
+503 unless explicitly enabled. Production requires the existing private
+backup/restore, security, quota, provider, rollback and owner release gates.
+
+## Implemented behavior
+
+The dedicated Node service accepts ordinary Git smart HTTPS clone, fetch and
+single-branch push. Accepted commits, merge parents, authors, signatures and
+binary blobs retain their original Git object IDs. Each accepted revision is
+stored as a complete SHA-1 Git bundle in PostgreSQL. A new process reconstructs
+the same objects from the stored bundle; a broker restart invalidates grants.
+
+This is a separate native Git repository namespace. Existing UUID snapshot
+repositories and the review remote helper are unchanged. There is no automatic
+migration, silent history conversion or simultaneous browser snapshot writer.
+
+Owners can create and list private Git repositories at `/git-repositories`,
+select a branch and issue/revoke temporary credentials. The page supports
+Tajik, Russian and English. Passwords expire, disappear after authentication
+denial and are cleared when leaving the page. Responses from a previous page
+lifetime cannot restore private panels or credentials.
+
+Only repository owners have access. The backend stores real Git history. This
+increment does not implement public access, shared
+membership, tags, ref deletion, force push, Git LFS, SSH or a protected-main
+merge/review service. `main` is initialized with a README and cannot be pushed
+directly. A push may create another branch from main or fast-forward an existing
+branch, including a merge commit. One HTTP push contains exactly one ref update.
+Do not describe this bounded increment as the entire Studio Git platform.
+
+## Private server integration
+
+1. Review and apply `native-git-storage.sql` only to the dedicated Studio
+   PostgreSQL 17 database after identity enrollment exists. It creates a separate
+   schema and roles. The backend role is initially `NOLOGIN`; the file contains
+   no password. Existing identity and snapshot schemas are not changed.
+2. Privately provision `studio_git_runtime_backend` with a distinct credential
+   and a small TLS/SCRAM pool. Do not use the database owner, a pooler that loses
+   session settings, HTTP-supplied SQL, a customer DSN or an identity-writer pool.
+   The native adapter checks the login/active role, TLS, table RLS, membership and
+   direct mutation privileges on each transaction.
+3. Construct `createNativeGitStore({pool, verifyLiveSession})`. Reuse the existing
+   Studio gateway's live Account proof verifier. Every operation verifies the
+   session before accessing data and again before commit. Reads and writes
+   require an unrevoked AAL2 session with MFA within five minutes.
+4. Construct one `createNativeGitGrants({store})` broker. Run
+   `createNativeGitService({enabled:true, isolated:true, origin, store, broker,
+   admit})` in a dedicated patched Linux Node/Git process. The Git origin must
+   differ from Account, Studio and the corporate domain. The `admit` function
+   must enforce trusted ingress limits. Do not expose broker methods or SQL over
+   the public Git host.
+5. Mount `createNativeGitApp({enabled:true, origin, store, broker,
+   verifyBrowserSession, admit})` only behind the Studio gateway. Its HTML/script
+   routes contain no private data; `/api/native-git` requires the exact Studio
+   origin, a verified host-only cookie session and admission. A private service
+   binding must reach the same broker/store as the Git service. A second
+   independent in-memory broker will not share credentials.
+
+The factories are deliberately not imported by the current serving Workers.
+No free production Node/Git execution host is established by this change. Do
+not activate a paid runner or weaken process isolation to expose these routes.
+No per-request credential, authorization header, body, bundle or customer source
+logging is allowed. Never copy a Git password into the remote URL or git config.
+
+## Client operation after separately approved activation
+
+From the authenticated Studio page, obtain a read password and clone the shown
+URL using username `studio`. Disable persistent credential helpers for this
+temporary credential:
+
+```bash
+git -c credential.helper= clone HTTPS_CLONE_URL
+cd REPOSITORY_DIRECTORY
+git switch -c work
+```
+
+Commit the intended files, select `work` on the Studio page and obtain the
+single-push password. Use the ordinary Git command with interactive credentials:
+
+```bash
+git -c credential.helper= push origin HEAD:refs/heads/work
+```
+
+The write grant expires after at most two minutes and binds the owner, session,
+repository, branch and expected repository revision. It is consumed once before
+native processing. Obtain a new grant after reviewing the repository if a push
+fails. Read credentials cannot write. A revoke cancels both outstanding and
+in-progress grants before the database commit. If a connection is lost near
+commit, read the current ref before retrying; no response can undo an already
+committed database transaction.
+
+## Persistence and resource contract
+
+| Boundary | Enforced limit |
+| --- | --- |
+| Stored bundle / incoming PACK | 4 MiB |
+| HTTP receive input including commands | 4 MiB + 8 KiB |
+| Upload negotiation input | 128 KiB |
+| Single expanded object | 1 MiB |
+| Total expanded object contents | 16 MiB |
+| Cumulative inflated delta instructions and ordinary objects | 16 MiB per pack |
+| Objects / branch refs | 2,048 / 16 |
+| Accepted revisions per repository | 128 |
+| Per-owner repositories / active bundle bytes | 8 / 16 MiB |
+| Global pilot repositories / active bundle bytes | 100 / 64 MiB |
+| Native operations per service instance | 2 concurrently |
+| HTTP body deadline / chunk count | 5 seconds / 8,192 chunks |
+| Native operation / subprocess deadlines | 30 seconds total / 10 seconds each |
+| Native subprocess address space / CPU / individual file | 512 MiB / 8 seconds / 32 MiB |
+| Captured native output | 8 MiB |
+
+Logical SQL quotas are protective pilot limits, not provider billing meters.
+Confirm real database storage, compute and egress headroom before activation.
+The operator must still isolate the native process and temporary disk from
+Account, customer jobs and other services. User code is never checked out or
+executed; hooks, prompts, user Git config and external Git protocols are disabled.
+
+The pack gate verifies the checksum and object-count header, bounds each
+inflation and delta result, and caps cumulative inflation before invoking Git.
+Native Git performs object/connectivity validation. A candidate is prepared in
+private temporary storage. Strict fsck, the branch manifest and ancestry must
+pass. PostgreSQL then reserves quota and compares the old revision/ref under a
+lock. Only a committed transaction releases the successful receive-pack response.
+Rejected writes preserve both refs and quotas. The audit table stores revision,
+bundle digest and ref manifests; the current full bundle retains reachable Git
+history. It is not a backup of every historical server ref state.
+
+## Executable isolated acceptance
+
+```bash
+node --test tests/studio-native-git.test.mjs
+bash scripts/studio-native-git-postgres.sh
+node scripts/studio-native-git-browser.mjs
+```
+
+The PostgreSQL command needs PostgreSQL 17 binaries, OpenSSL, Python and
+`pg@8.23.1`; it creates a fresh TLS/SCRAM loopback cluster and destroys only that
+fixture on exit. The browser command uses Playwright with fully intercepted
+synthetic routes. `STUDIO_PG_BINDIR` and `STUDIO_PG_SHAREDIR` can identify an
+installed runtime; `STUDIO_CHROMIUM_PATH` can identify a local Chromium executable.
+
+The dedicated CI job executes the PostgreSQL acceptance inside a container with
+external networking disabled. It uses two independent fixture subjects and real
+Git clients to verify binary and merge history, exact object IDs, clone/push/fetch,
+fsck, owner isolation, a one-winner concurrent CAS race, revoked sessions,
+in-flight revoke, force/delete/protected-main denial, expansion limits, restart
+persistence, final-check SQL rollback, shrinking budget accounting and privilege
+drift. These are isolated fixtures, not evidence of active production Account or
+Git services.
