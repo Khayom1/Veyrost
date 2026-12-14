@@ -6,6 +6,7 @@ import {nativeGitReviewAction} from './native-git-review.mjs';
 import {nativeGitLifecycleAction} from './native-git-lifecycle.mjs';
 import {nativeGitWorkspaceAction} from './native-git-workspace.mjs';
 import {exportNativeGitBundle} from './native-git-export.mjs';
+import {nativeGitCollaborationAction,nativeRepositoryPermission,nativeRepositoryAuthority} from './native-git-collaboration.mjs';
 
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const controls=Object.freeze({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
@@ -83,13 +84,13 @@ export function createNativeGitGrants({store}){
    const ticket={ownerId:identity.ownerId,repositoryId:id};pending.add(ticket);
    try{
     const repo=await store.get(identity,id);
-    if(scope==='write'&&repo.archived===true)throw new GitStoreError('ACCESS_DENIED');
+    if(!nativeRepositoryPermission(repo,scope)||(scope==='write'&&(repo.archived===true||repo.protectedRefs?.includes(ref))))throw new GitStoreError('ACCESS_DENIED');
     if(!pending.has(ticket)||!nativeGitIdentity(identity))throw Error('Grant revoked');
     cleanup();
     if(grants.size>=64)throw Error('Grant capacity');
     const secret=randomBytes(32).toString('base64url');
     const expiresAt=Math.min(Date.now()+120000,identity.expiresAt,identity.mfaAt+300000);
-    const grant={identity,repositoryId:id,scope,ref,revision:repo.revision,expiresAt,revoked:false};
+    const grant={identity,repositoryId:id,scope,ref,revision:repo.revision,authority:repo.authority,expiresAt,revoked:false};
     grants.set(digest(secret),grant);
     return {secret,expiresAt,revision:repo.revision};
    }finally{pending.delete(ticket)}
@@ -129,8 +130,8 @@ export function createNativeGitService({enabled=false,isolated=false,origin,stor
    const grant=broker.peek(token),write=service==='git-receive-pack';
    if(!grant||grant.repositoryId!==id||grant.scope!==(write?'write':'read')||!broker.valid(grant))return failure(401);
    const repo=await store.get(grant.identity,id);
-   if(write&&repo.archived===true)return failure(403);
-   if(write&&repo.revision!==grant.revision)return failure(409);
+   if(!nativeRepositoryPermission(repo,write?'write':'read')||(write&&(repo.archived===true||repo.protectedRefs?.includes(grant.ref))))return failure(403);
+   if(repo.revision!==grant.revision||repo.authority!==grant.authority)return failure(409);
    let output;
    if(advertise)output=write?await nativeGitAdvertise(repo):await nativeGitRead(repo,true);
    else{
@@ -141,7 +142,7 @@ export function createNativeGitService({enabled=false,isolated=false,origin,stor
      if(!broker.consume(token,grant))return failure(401);
      consumed=grant;
      const value=await nativeGitReceive(repo,input);
-     await store.commit(grant.identity,id,repo.revision,value,()=>broker.valid(grant)&&!req.signal.aborted);
+     await store.commit(grant.identity,id,repo.revision,{...value,authority:grant.authority},()=>broker.valid(grant)&&!req.signal.aborted);
      // Native receive-pack output is held until durable CAS succeeds.
      output=value.response;
     }else output=await nativeGitRead(repo,false,input);
@@ -149,7 +150,7 @@ export function createNativeGitService({enabled=false,isolated=false,origin,stor
    if(!write||advertise){
     if(req.signal.aborted||!broker.valid(grant))return failure(401);
     const latest=await store.get(grant.identity,id);
-    if(latest.revision!==repo.revision)return failure(409);
+    if(latest.revision!==repo.revision||!nativeRepositoryAuthority(repo,latest))return failure(409);
     if(req.signal.aborted||!broker.valid(grant))return failure(401);
    }
    const bytes=advertise?Buffer.concat([packetLine('# service='+service+'\n'),Buffer.from('0000'),output]):output;
@@ -179,7 +180,7 @@ export function createNativeGitApi({enabled=false,origin,store,broker,verifyBrow
    if(await admit(req)!==true)return failure(429);
    const session=nativeGitIdentity(await verifyBrowserSession(req.headers.get('cookie')));
    if(!session)return failure(401);
-   const data=JSON.parse((await readNativeGitBody(req,2048)).toString('utf8'));
+   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readNativeGitBody(req,8192)));
    let output;
    if(data?.action==='list'&&(exact(data,['action'])||exact(data,['action','query']))){
     output={repositories:(await store.list(session,Object.hasOwn(data,'query')?data.query:'')).map(({bundle,digest,...r})=>({...r,cloneUrl:origin+'/git/'+r.repositoryId+'.git'}))};
@@ -196,6 +197,8 @@ export function createNativeGitApi({enabled=false,origin,store,broker,verifyBrow
     if(output instanceof Response)return output;
    }else if(data?.action==='exportBundle'){
     return await exportNativeGitBundle({store,session,data,stillAllowed:()=>!req.signal.aborted});
+   }else if(typeof data?.action==='string'&&(data.action.startsWith('access')||data.action.startsWith('review'))){
+    output=await nativeGitCollaborationAction({store,session,data,stillAllowed:()=>!req.signal.aborted});
    }else if(typeof data?.action==='string'&&data.action.startsWith('pull')){
     output=await nativeGitReviewAction({store,session,data,stillAllowed:()=>!req.signal.aborted});
    }else if(typeof data?.action==='string'&&data.action.startsWith('repository')){

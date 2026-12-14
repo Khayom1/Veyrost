@@ -1,0 +1,56 @@
+name: Studio native collaboration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studio/collaboration-*'
+      - 'studio/native-git-*'
+      - 'scripts/studio-native-git-*'
+      - 'tests/studio-native-git*'
+      - 'studio/account-gateway.mjs'
+      - 'studio/cloud-repository-store.mjs'
+      - 'studio/cloud-repository-admission.mjs'
+      - 'studio/postgres-transport.mjs'
+      - 'scripts/studio-native-collaboration-*'
+      - 'scripts/studio-standalone-postgres-plan.mjs'
+      - 'tests/studio-native-collaboration.test.mjs'
+      - '.github/workflows/studio-native-collaboration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-native-collaboration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  collaboration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Validate strict collaboration API and session admission
+        run: node --test tests/studio-native-collaboration.test.mjs tests/studio-native-git*.test.mjs
+      - name: Prepare disposable PostgreSQL 17 and Chromium
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1 playwright@1.56.1
+          docker build --tag studio-native-collaboration-fixture - <<'DOCKER'
+          FROM postgres:17-trixie
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates chromium git
+          USER postgres
+          WORKDIR /repo
+          ENTRYPOINT ["/bin/bash"]
+          DOCKER
+      - name: Verify real PostgreSQL and browser collaboration without external network
+        run: |
+          docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
+            --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
+            studio-native-collaboration-fixture scripts/studio-native-collaboration-postgres.sh
