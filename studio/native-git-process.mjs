@@ -3,9 +3,10 @@ import {execFile} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {gitLimits,gitRefs,inspectGitBundle,receiveCommand} from './native-git-pack.mjs';
+import {gitLimits,gitRefs,inspectGitBundle,receiveCommand,gitBranch} from './native-git-pack.mjs';
 
 import {validateGitWorkspaceRead,gitWorkspacePath} from './native-git-workspace-policy.mjs';
+import {validDraftChanges,draftText,draftMessage,draftChangeInput,draftLimits} from './native-git-draft-policy.mjs';
 
 const flags=['-c','core.hooksPath=/dev/null','-c','core.logAllRefUpdates=false',
  '-c','gc.auto=0','-c','maintenance.auto=false','-c','pack.threads=1',
@@ -321,5 +322,93 @@ export function nativeGitPublicationObjects(snapshot){
   }
   if(!objects.length)throw workspaceError('INTEGRITY');
   return {objects,expandedBytes:expanded};
+ });
+}
+
+
+// Fixed canonical draft plumbing. The draft adapter supplies validated intent;
+// this operation never checks out files, executes hooks, follows a submodule,
+// applies attributes/filters, or accepts a caller-selected command.
+export function nativeGitDraft(snapshot,{ref,oid,changes,stagedOnly=false,message=null}){
+ const normalized=Array.isArray(changes)&&changes.every(c=>Object.hasOwn(c||{},'mode'));
+ if(!gitBranch(ref)||ref==='refs/heads/main'||!/^[0-9a-f]{40}$/.test(oid)||
+  snapshot?.refs?.[ref]!==oid||!validDraftChanges(changes,normalized)||
+  typeof stagedOnly!=='boolean'||(message!==null&&!draftMessage(message)))throw workspaceError('INVALID_ARGUMENTS');
+ return withRepository(snapshot,async dir=>{
+  const entries=await workspaceTree(dir,oid);
+  async function normalize(input,baseEntries,expectMetadata){
+   const byPath=new Map(baseEntries.map(e=>[e.path,e])),result=[];
+   for(const change of input){
+    const entry=byPath.get(change.path);
+    if(change.kind==='create'?Boolean(entry):entry?.kind!=='file')throw workspaceError('INVALID_ARGUMENTS');
+    const mode=entry?.mode||'100644',baseOid=entry?.oid||null;
+    if(expectMetadata&&(change.mode!==mode||change.baseOid!==baseOid))throw workspaceError('CONFLICT');
+    if(entry&&change.content!==null){
+     if(entry.size>draftLimits.fileBytes)throw workspaceError('CAPACITY');
+     const original=await run(dir,['cat-file','blob',entry.oid],undefined,{maxBuffer:draftLimits.fileBytes});
+     if(original.length!==entry.size||!draftText(workspaceText(original)))throw workspaceError('INVALID_ARGUMENTS');
+    }
+    result.push({...draftChangeInput(change),mode,baseOid,staged:expectMetadata?change.staged:false});
+   }
+   const removed=new Set(result.filter(c=>c.kind!=='create').map(c=>c.path));
+   const paths=baseEntries.filter(e=>e.kind!=='directory'&&!removed.has(e.path)).map(e=>e.path);
+   for(const c of result)if(c.kind!=='remove')paths.push(c.kind==='rename'?c.target:c.path);
+   const leaves=new Set(paths);
+   if(leaves.size!==paths.length||paths.some(p=>{const parts=p.split('/');return parts.some((_,i)=>i>0&&leaves.has(parts.slice(0,i).join('/')));}))throw workspaceError('CONFLICT');
+   const allPaths=new Set();
+   for(const path of paths){const parts=path.split('/');for(let i=1;i<=parts.length;i++)allPaths.add(parts.slice(0,i).join('/'));}
+   if(allPaths.size>2048||!validDraftChanges(result,true))throw workspaceError('CAPACITY');
+   return result;
+  }
+  const all=await normalize(changes,entries,normalized);
+  const selected=message!==null||stagedOnly?all.filter(c=>c.staged):all;
+  if(message!==null&&!selected.length)throw workspaceError('INVALID_ARGUMENTS');
+  // Validate the staged subset independently: an unstaged removal cannot make
+  // a staged rename safe. A rename itself is one indivisible staging unit.
+  await normalize(selected,entries,true);
+  await run(dir,['read-tree','--no-recurse-submodules',oid]);
+  const index=[];
+  for(const c of selected)if(c.kind!=='create')index.push('0 '+'0'.repeat(40)+'\t'+c.path+'\0');
+  for(const c of selected){
+   if(c.kind==='remove')continue;
+   let object=c.baseOid;
+   if(c.content!==null)object=(await run(dir,['hash-object','-w','--stdin','--no-filters'],Buffer.from(c.content,'utf8'),{maxBuffer:128})).toString('ascii').trim();
+   if(!/^[0-9a-f]{40}$/.test(object||''))throw workspaceError('INTEGRITY');
+   index.push(c.mode+' '+object+'\t'+(c.kind==='rename'?c.target:c.path)+'\0');
+  }
+  if(index.length)await run(dir,['update-index','-z','--index-info'],index.join(''),{maxBuffer:1024});
+  const tree=(await run(dir,['write-tree'],undefined,{maxBuffer:128})).toString('ascii').trim();
+  if(!/^[0-9a-f]{40}$/.test(tree))throw workspaceError('INTEGRITY');
+  const diff=workspaceText(await run(dir,['diff','--cached','--no-ext-diff','--no-textconv','--no-renames',
+   '--no-color','--unified=3',oid,'--'],undefined,{maxBuffer:draftLimits.diffBytes}));
+  if(message===null)return {changes:all,diff};
+  if(!diff)throw workspaceError('INVALID_ARGUMENTS');
+  const next=(await run(dir,['commit-tree',tree,'-p',oid],message.trim()+'\n',{maxBuffer:128})).toString('ascii').trim();
+  if(!/^[0-9a-f]{40}$/.test(next))throw workspaceError('INTEGRITY');
+  await run(dir,['update-ref',ref,next,oid]);
+  const remainingChanges=await normalize(all.filter(c=>!c.staged),await workspaceTree(dir,next),true);
+  const value=await bundleAt(dir);
+  if(value.refs[ref]!==next||Object.keys(value.refs).length!==Object.keys(snapshot.refs).length||
+   Object.entries(snapshot.refs).some(([name,id])=>name!==ref&&value.refs[name]!==id))throw workspaceError('INTEGRITY');
+  return {...value,command:{ref,old:oid,next},remainingChanges};
+ });
+}
+
+
+// Explicit create-only branch operation, pinned to an existing canonical tip.
+// No history is synthesized and no existing/protected branch can be replaced.
+export function nativeGitDraftBranch(snapshot,{ref,baseRef,baseOid}){
+ if(!gitBranch(ref)||ref==='refs/heads/main'||!gitBranch(baseRef)||!/^[0-9a-f]{40}$/.test(baseOid)||
+  snapshot?.refs?.[baseRef]!==baseOid)throw workspaceError('INVALID_ARGUMENTS');
+ if(Object.hasOwn(snapshot.refs,ref))throw workspaceError('CONFLICT');
+ const expected={...snapshot.refs,[ref]:baseOid};
+ if(Object.keys(expected).length>gitLimits.refs)throw workspaceError('CAPACITY');
+ if(!gitRefs(expected))throw workspaceError('INVALID_ARGUMENTS');
+ return withRepository(snapshot,async dir=>{
+  await run(dir,['update-ref',ref,baseOid,'0'.repeat(40)]);
+  const value=await bundleAt(dir);
+  if(Object.keys(value.refs).length!==Object.keys(expected).length||
+   Object.entries(expected).some(([name,oid])=>value.refs[name]!==oid))throw workspaceError('INTEGRITY');
+  return {...value,command:{ref,old:'0'.repeat(40),next:baseOid}};
  });
 }
