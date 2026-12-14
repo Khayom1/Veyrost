@@ -81,7 +81,7 @@ function snapshot(row,bytes){
 }
 // This is a separate adapter. The Account actor is never changed to the
 // physical repository custodian; old personal stores are denied shared rows.
-export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
+export function createNativeGitTransaction({pool,verifyLiveSession}){
  const poolBounded=()=>Number.isSafeInteger(pool?.options?.max)&&pool.options.max>=1&&pool.options.max<=2
   &&Number.isSafeInteger(pool.options.connectionTimeoutMillis)&&pool.options.connectionTimeoutMillis>=1&&pool.options.connectionTimeoutMillis<=5000
   &&Number.isSafeInteger(pool.options.query_timeout)&&pool.options.query_timeout>=1&&pool.options.query_timeout<=6500;
@@ -124,6 +124,12 @@ export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
    throw new GitStoreError(errors[error?.code]||'UNAVAILABLE');
   }finally{if(!released)c.release(committed?undefined:true)}
  }
+ return tx;
+}
+// Trusted server-only transaction factory is shared with the optional draft
+// adapter; it is never selected by an HTTP action or supplied by a client.
+export function createCollaborativeNativeGitStore({pool,verifyLiveSession}){
+ const tx=createNativeGitTransaction({pool,verifyLiveSession});
  async function read(c,id,bytes=true){
   if(!gitUuid(id))throw denied();
   const cols=bytes?'*':'repository_id,name,archived,revision,refs,access';
