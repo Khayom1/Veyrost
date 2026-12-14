@@ -38,7 +38,7 @@ export function collaborationClient(){
  window.addEventListener('pageshow',event=>{if(event.persisted){visible=true;controller=new AbortController();task(load)}});
  async function call(value){
   const start=epoch,abort=new AbortController(),onAbort=()=>abort.abort(),timer=setTimeout(()=>abort.abort(),10000);
-  controller.signal.addEventListener('abort',onAbort,{once:true});
+  const parentSignal=controller.signal;parentSignal.addEventListener('abort',onAbort,{once:true});
   let reader;
   try{
    const r=await fetch('/api/collaboration',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
@@ -56,8 +56,8 @@ export function collaborationClient(){
    }
    return JSON.parse(body+decoder.decode());
   }finally{
-   clearTimeout(timer);controller.signal.removeEventListener('abort',onAbort);
-   try{await reader?.cancel()}catch{}try{reader?.releaseLock()}catch{}
+   clearTimeout(timer);parentSignal.removeEventListener('abort',onAbort);
+   try{void reader?.cancel().catch(()=>{})}catch{}try{reader?.releaseLock()}catch{}
   }
  }
  async function task(fn){
@@ -94,6 +94,7 @@ export function collaborationClient(){
     for(const option of options)input.append(el('option',option.label,{value:option.value}));
     if(initial!==undefined)input.value=initial;
    }else input=el('input','',{name:key,type:kind||'text',value:initial??'',required:!['description'].includes(key),autocomplete:'off',spellcheck:false});
+   input.setAttribute('aria-label',title);
    if(kind!=='select'){
     input.maxLength=key==='token'?80:key==='description'?500:key==='name'?80:40;
     if(key==='slug'||key==='confirmation')input.pattern='[a-z][a-z0-9-]{2,38}[a-z0-9]';
