@@ -23,7 +23,7 @@ export function createNativeGitApp(options={}){
 
 const nativeGitCss=`:root{color-scheme:light dark;font-family:system-ui,sans-serif;line-height:1.5}
 body{margin:0}header,main{max-width:64rem;margin:auto;padding:1rem}header{display:flex;justify-content:space-between;align-items:center;gap:1rem}
-h1,h2,h3,h4{line-height:1.25}section,article,fieldset{min-width:0;padding:1rem;margin:1rem 0;border:1px solid GrayText;border-radius:.5rem}
+h1,h2,h3,h4{line-height:1.25;overflow-wrap:anywhere}section,article,fieldset{min-width:0;padding:1rem;margin:1rem 0;border:1px solid GrayText;border-radius:.5rem}
 button,input,select{font:inherit;min-height:2.75rem;max-width:100%;box-sizing:border-box;margin:.25rem}button{cursor:pointer;padding:.4rem .7rem}
 label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.3rem}pre{padding:.75rem;max-width:100%;overflow:auto;background:color-mix(in srgb,CanvasText 6%,Canvas)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible{outline:3px solid Highlight;outline-offset:3px}

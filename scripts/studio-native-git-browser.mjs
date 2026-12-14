@@ -68,13 +68,14 @@ try{
  repos[0].refs['refs/heads/work']='2'.repeat(40);
  await page.locator('#refresh').click();await ready();
  await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
- await page.getByRole('textbox',{name:'Pull request title',exact:true}).fill('<img src=x onerror="window.reviewExecuted=true">');
+ await page.getByRole('textbox',{name:'Pull request title',exact:true}).fill('<img src=x onerror="window.reviewExecuted=true">'+'A'.repeat(60));
  await page.getByRole('button',{name:'Open pull request',exact:true}).click();await ready();
  assert.equal(await page.locator('article img').count(),0);
  await page.getByRole('button',{name:'Review changes',exact:true}).click();await ready();
  assert.match(await page.locator('article').textContent(),/window.reviewExecuted=true/);
  assert.equal(await page.evaluate(()=>window.reviewExecuted),undefined);
  await page.setViewportSize({width:375,height:812});
+ assert.ok(await page.locator('article h4').evaluate(node=>node.scrollWidth<=node.clientWidth+1),'Unbroken review titles must wrap inside their panel');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Review code must scroll within its panel on mobile');
  await page.getByRole('button',{name:'Approve these changes',exact:true}).click();await ready();
  await page.getByRole('button',{name:'Merge approved changes',exact:true}).click();await ready();
