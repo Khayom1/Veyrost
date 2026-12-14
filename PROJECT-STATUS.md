@@ -1,131 +1,294 @@
 # VEYROST company status
 
-Engineering evidence updated on **14 December 2026**. Verified main after integration PR204 is `85a3c83b04a410abb11c59052b91ec45a7c2c4e2`. The source changes below have separate reviewable PRs. This record also accompanies the follow-up other-device logout fix; its exact final head must pass every affected workflow before a normal protected merge. Recheck current main and actual PR/check state before acting; source integration does not authorize production.
+Advanced engineering evidence updated on **14 December 2026**.
+The cycle began at main `35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3`.
+The verified source checkpoint after all 16 feature/engineering PRs is
+`e1f603033a8569860e3d9c5db28e51a3b724808b`. This documentation update follows that checkpoint; it does
+not claim its own future merge hash.
+
+**Source and isolated acceptance advanced; production remains gated.**
+The 16 reviewed source PRs passed 124 applicable workflow runs on their final
+heads. The final integrated fixture exercised58 FORCE RLS tables in 12 schemas
+with real PostgreSQL 17/TLS, Git and Chromium. The live Neon observation still
+has 16 tables and NOLOGIN roles. These are different environments.
+
+No production database/login, customer erasure, OAuth product client, DNS,
+production traffic, paid subscription or new-order intake was activated.
+No customer archive or recovery identity entered this session or CI.
+Recheck current main, PR heads, required checks and active deployments before
+any further action.
 
 ## Approved architecture
 
 - VEYROST is the company; https://veyrost.com is exclusively its corporate website.
-- https://account.veyrost.com is the designated single identity service for registration, sign-in, recovery, security and account management. It is still a guarded transition to the existing corporate account, not an independently activated identity service.
-- https://studio.veyrost.com is an independent developer product. Every product needs its own runtime, sessions, authorization and data boundary, with Account supplying identity.
-- Future products use separate approved subdomains. Customer hosting needs a separately verified namespace isolated from the company and Account cookies. Special company subdomains require owner approval.
-- Preserve existing identities and order history. New custom-order intake remains paused. Use free resources only. Retired mission structures and imaginary agent roles are not current architecture.
+- https://account.veyrost.com is the designated central identity and account service. Independent production activation is not established by this source work.
+- https://studio.veyrost.com is an independent developer product with its own backend, authorization, storage and product sessions. Account supplies identity; an Account token is not automatically a Studio permission.
+- Each future product has an independent runtime and data/session boundary. Customer executable content requires a verified namespace isolated from company/Account cookies.
+- Special company subdomains require owner approval. Preserve existing identities and order history; new custom-order intake stays paused. Retired mission names and imaginary agent assignments are not current architecture.
 
-## Source delivered during this engineering session
+## Merged source checkpoints
 
-### Individually merged checkpoints
+| PR / scope | Exact reviewed head | Merge commit | Passed workflows |
+| --- | --- | --- | ---: |
+| [#206](https://github.com/Khayom1/Veyrost/pull/206) — Canonical read-only Git web workspace | [cbec7cfe9e1250366787722cbb46bf67037436b5](https://github.com/Khayom1/Veyrost/commit/cbec7cfe9e1250366787722cbb46bf67037436b5) | [f5bda33926a9ff6ad3cae9b0190a39426350d5bf](https://github.com/Khayom1/Veyrost/commit/f5bda33926a9ff6ad3cae9b0190a39426350d5bf) | [7/7](https://github.com/Khayom1/Veyrost/actions/runs/49230622679) |
+| [#208](https://github.com/Khayom1/Veyrost/pull/208) — Organizations, teams and identity-bound invitations | [63ff2d43fc0da07165a205fc7a0ef5f0c39b95e4](https://github.com/Khayom1/Veyrost/commit/63ff2d43fc0da07165a205fc7a0ef5f0c39b95e4) | [5f5726aeffe139af732401c4c525565c56676493](https://github.com/Khayom1/Veyrost/commit/5f5726aeffe139af732401c4c525565c56676493) | [7/7](https://github.com/Khayom1/Veyrost/actions/runs/49231967223) |
+| [#207](https://github.com/Khayom1/Veyrost/pull/207) — Private Account privacy-request ledger | [9d7285dec4afe1423afe72fba3b1d90e2d99bbe1](https://github.com/Khayom1/Veyrost/commit/9d7285dec4afe1423afe72fba3b1d90e2d99bbe1) | [2ea27de6a90b912a20fc36c46e74cdbdf8b8aef3](https://github.com/Khayom1/Veyrost/commit/2ea27de6a90b912a20fc36c46e74cdbdf8b8aef3) | [5/5](https://github.com/Khayom1/Veyrost/actions/runs/49233090501) |
+| [#210](https://github.com/Khayom1/Veyrost/pull/210) — Shared projects, issues, labels, milestones and board | [347aa6ee6cc7d5d28292101d649fcfe73e78ac7d](https://github.com/Khayom1/Veyrost/commit/347aa6ee6cc7d5d28292101d649fcfe73e78ac7d) | [6bd287b1af2bcbdc3707e9888445724b54f881f9](https://github.com/Khayom1/Veyrost/commit/6bd287b1af2bcbdc3707e9888445724b54f881f9) | [7/7](https://github.com/Khayom1/Veyrost/actions/runs/49233923830) |
+| [#211](https://github.com/Khayom1/Veyrost/pull/211) — Private organization and team discussions | [60fb881414428156c6fbc67c45e8a2208500e2dd](https://github.com/Khayom1/Veyrost/commit/60fb881414428156c6fbc67c45e8a2208500e2dd) | [70aad0155ef739036074991e84093da465d73e0a](https://github.com/Khayom1/Veyrost/commit/70aad0155ef739036074991e84093da465d73e0a) | [7/7](https://github.com/Khayom1/Veyrost/actions/runs/49235061981) |
+| [#213](https://github.com/Khayom1/Veyrost/pull/213) — Private developer profiles and explicit public snapshots | [52d9611f7d3b86fb14e4d606f1b82995baa79bc6](https://github.com/Khayom1/Veyrost/commit/52d9611f7d3b86fb14e4d606f1b82995baa79bc6) | [148e05c13897ea9e61916e32852f9d9d84c5c3ff](https://github.com/Khayom1/Veyrost/commit/148e05c13897ea9e61916e32852f9d9d84c5c3ff) | [8/8](https://github.com/Khayom1/Veyrost/actions/runs/49236179209) |
+| [#212](https://github.com/Khayom1/Veyrost/pull/212) — Shared Native Git authorization and independent review | [0b9b6b662f960d1f44091fd58cdff82a2b37689a](https://github.com/Khayom1/Veyrost/commit/0b9b6b662f960d1f44091fd58cdff82a2b37689a) | [12f7ededbc7dc51d7ee0f5d25681003c644555b7](https://github.com/Khayom1/Veyrost/commit/12f7ededbc7dc51d7ee0f5d25681003c644555b7) | [8/8](https://github.com/Khayom1/Veyrost/actions/runs/49237384167) |
+| [#215](https://github.com/Khayom1/Veyrost/pull/215) — Composed private Studio backend and shared navigation | [159b0fc25a6d12255ca0427ae05035dbc72de9dc](https://github.com/Khayom1/Veyrost/commit/159b0fc25a6d12255ca0427ae05035dbc72de9dc) | [edc4583a524456b0b36bfdf8d0b22e42a97e7cf3](https://github.com/Khayom1/Veyrost/commit/edc4583a524456b0b36bfdf8d0b22e42a97e7cf3) | [8/8](https://github.com/Khayom1/Veyrost/actions/runs/49238198080) |
+| [#218](https://github.com/Khayom1/Veyrost/pull/218) — Bounded full-object publication inventory and source classification | [07dc68e97f534502507594785a83e10eb89d1e5a](https://github.com/Khayom1/Veyrost/commit/07dc68e97f534502507594785a83e10eb89d1e5a) | [557ca6cd9007e41dfaed4717ad479b4c47b7cfad](https://github.com/Khayom1/Veyrost/commit/557ca6cd9007e41dfaed4717ad479b4c47b7cfad) | [9/9](https://github.com/Khayom1/Veyrost/actions/runs/49239414820) |
+| [#216](https://github.com/Khayom1/Veyrost/pull/216) — Lost-authenticator private request intake | [0387739e147c29b3f2a3e290f313c6b42a5b1328](https://github.com/Khayom1/Veyrost/commit/0387739e147c29b3f2a3e290f313c6b42a5b1328) | [be92d13e42a77cbe6d02addc73c3fc086b76aebf](https://github.com/Khayom1/Veyrost/commit/be92d13e42a77cbe6d02addc73c3fc086b76aebf) | [6/6](https://github.com/Khayom1/Veyrost/actions/runs/49240378693) |
+| [#217](https://github.com/Khayom1/Veyrost/pull/217) — Exact-source site CI and signed Chromium dependency isolation | [9a8ee52c39da47185cbcda75e38432ec80f26549](https://github.com/Khayom1/Veyrost/commit/9a8ee52c39da47185cbcda75e38432ec80f26549) | [fcb484de22532c7db1ed51f6cdccdc7fdf5238ad](https://github.com/Khayom1/Veyrost/commit/fcb484de22532c7db1ed51f6cdccdc7fdf5238ad) | [5/5](https://github.com/Khayom1/Veyrost/actions/runs/49241429212) |
+| [#219](https://github.com/Khayom1/Veyrost/pull/219) — Private canonical Git drafts, branch creation, autosave, staging and atomic commits | [71a8511eef0c4484ea93c04a68080d3db2b52654](https://github.com/Khayom1/Veyrost/commit/71a8511eef0c4484ea93c04a68080d3db2b52654) | [93079c130277ad3ee53a646365867f9ce59b9ef7](https://github.com/Khayom1/Veyrost/commit/93079c130277ad3ee53a646365867f9ce59b9ef7) | [10/10](https://github.com/Khayom1/Veyrost/actions/runs/49242321389) |
+| [#220](https://github.com/Khayom1/Veyrost/pull/220) — Explicit immutable public Git snapshots, strict owner disclosure, anonymous clone/fetch and withdrawal | [6f0a04560e5b0ba1a8929d1c5105b893e6f17f06](https://github.com/Khayom1/Veyrost/commit/6f0a04560e5b0ba1a8929d1c5105b893e6f17f06) | [839dfd1cd9aa3a583e51b8353f31642db5825481](https://github.com/Khayom1/Veyrost/commit/839dfd1cd9aa3a583e51b8353f31642db5825481) | [11/11](https://github.com/Khayom1/Veyrost/actions/runs/49243391916) |
+| [#221](https://github.com/Khayom1/Veyrost/pull/221) — Private activity inbox and persistent read state | [d495d2838f38af5621a0589cd6a227e72001fca6](https://github.com/Khayom1/Veyrost/commit/d495d2838f38af5621a0589cd6a227e72001fca6) | [9babe3f84505516c65e09c829a27aeeb06f42359](https://github.com/Khayom1/Veyrost/commit/9babe3f84505516c65e09c829a27aeeb06f42359) | [7/7](https://github.com/Khayom1/Veyrost/actions/runs/49244490110) |
+| [#223](https://github.com/Khayom1/Veyrost/pull/223) — Private original Git bundle import with actor-bound retry receipts | [1e08bf9fd6f54132f694df894ef998599eb7b38c](https://github.com/Khayom1/Veyrost/commit/1e08bf9fd6f54132f694df894ef998599eb7b38c) | [470293273ca0f63c51bff95d64c8ec0856b91c1e](https://github.com/Khayom1/Veyrost/commit/470293273ca0f63c51bff95d64c8ec0856b91c1e) | [12/12](https://github.com/Khayom1/Veyrost/actions/runs/49245922798) |
+| [#222](https://github.com/Khayom1/Veyrost/pull/222) — Combined canonical editor/import, immutable public snapshots and private activity inbox | [04baa550b5a7d1b28a7a380f9a04fb47f751d426](https://github.com/Khayom1/Veyrost/commit/04baa550b5a7d1b28a7a380f9a04fb47f751d426) | [e1f603033a8569860e3d9c5db28e51a3b724808b](https://github.com/Khayom1/Veyrost/commit/e1f603033a8569860e3d9c5db28e51a3b724808b) | [7/7](https://github.com/Khayom1/Veyrost/actions/runs/49246857391) |
 
-| PR | Merged commit | Change and exact-head evidence |
+The source changes affect 145 distinct paths relative to the initial main
+(123 added, 22 modified, zero removed), verified from full Git trees by blob SHA and mode.
+This count excludes the eight accompanying documentation paths.
+The [complete evidence and changed-path inventory](docs/ADVANCED-ENGINEERING-20261214.md)
+records the actual acceptance and per-PR file sets.
+
+The final combined [run49246857391](https://github.com/Khayom1/Veyrost/actions/runs/49246857391)
+passed 7/7 focused tests, zero failures/skips, and the actual58-table
+PostgreSQL/Git/Chromium flow. The [final feature site run49246857443](https://github.com/Khayom1/Veyrost/actions/runs/49246857443)
+passed 1471 of 1473 Node tests with zero failures; two historical-object tests
+were explicitly skipped only in the shallow checkout. The separate
+[full-history gate49246857435](https://github.com/Khayom1/Veyrost/actions/runs/49246857435) passed.
+The actual responsive audit covered 60 pages across 15 viewports (900 checks).
+Existing mock/local-device browser checks are not presented as live
+authentication or new canonical backend acceptance.
+
+
+## Implemented product scope and limits
+
+| Area | Actual source and isolated behavior | Boundary |
 | --- | --- | --- |
-| [#193](https://github.com/Khayom1/Veyrost/pull/193) | `496d9347af184504a943ee144980dbc7f1dd5cb1` | Reviewed all five files; all six workflows passed on `3952b784d91c6427ea1af5a396cb6a17afa5702f`. Restore refuses contaminated targets and incomplete encrypted streams. Existing rows-access-v2 archives remain compatible. |
-| [#194](https://github.com/Khayom1/Veyrost/pull/194) | `9ad818f63ea9f7841d3924ae51a1d7a5dc3139a7` | All seven workflows passed on `27fbbac07d7c7a1f9e4e34329098368024d36109`. Restricted and native PostgreSQL adapters verify the actual client TLS socket, certificate, hostname and protocol before queries and on checkout. A compute-side pg_stat_ssl value alone is not the client-to-proxy TLS boundary. |
-| [#195](https://github.com/Khayom1/Veyrost/pull/195) | `0462376e4175be04044a2b43652cc98b18a8d1ea` | All five workflows passed on `100af7de012d4aa561a1f71963b4d3015f85ccea`. Protected HTML GET/HEAD obtains a complete valid document and matching CSP; partial/conditional/invalid provider responses fail closed. Useful source from old PR147 was ported narrowly. |
-| [#197](https://github.com/Khayom1/Veyrost/pull/197) | `2d72a50fe237726baea642f1c64f788f14c0f647` | All six workflows passed on `279e30d1d515748eab5411d1c590bb972e3aa76e`. The Edge proxy requires a current verified first-party Auth session and current MFA before provider credentials. Selective Auth rollback retains the guarded proxy; maintenance hold is executable. |
-| [#198](https://github.com/Khayom1/Veyrost/pull/198) | `e90ce47d139049d398f76116f1d96873dbd2b1a9` | All six workflows passed on `7f4d0d547b10b4316c84851251c7c3069b66d017`. Canonical Git has pinned owner review, short session-bound approval, atomic protected-main merge, conflict/stale/revoked-session denial and shared bounded process admission. Mobile heading overflow and fair cancellation were fixed without weakening assertions. |
+| Organizations and teams | Unique namespaces, settings, owner/member lifecycle, six roles, teams, identity-bound hashed invitations with expiration/revocation/one-use consumption, last-owner concurrency guard and audit | Invitations target an existing verified Account identity; no actual email delivery or organization SAML service is claimed. |
+| Native collaboration | Separate actor and storage custodian, organization adoption, individual/team grants, read/write/review/merge separation, assigned independent reviewers, required approvals, comments/conversations, protected refs and atomic merge | Old grants/approvals are checked against current session, membership, Git and authority revisions. No owner-only fallback for an adopted repository. |
+| Canonical web workspace | Actual Git tree, safe README/file/raw/binary views, history, comparison and literal search; private branch-bound drafts, CAS autosave, file creation/rename/removal, whole-file staging and atomic Git commits | Bounded UTF-8 editor, not a full language-server IDE. Binary rename/removal preserves objects. New commits use fixed Studio author metadata; actual Account identity stays in private audit. |
+| Private import/export | Original accepted full Git bundles retain bytes, supported refs, authorship, binary/merge history and OIDs. New personal private import has explicit confirmation and immutable actor-bound idempotency receipts | Import is separately disabled by default. SHA-1 v2 full bundles only, supported main/branch refs, 4 MiB bundle, 2,048 objects, 16 MiB expanded; unsupported refs/tags/incremental/v3 input fail explicitly. No overwrite or remote mirror service. |
+| Public repositories | Owner-approved immutable complete-bundle snapshots, public username namespace, directory/search, README/files/branches/history and anonymous HTTPS clone/fetch; current owner/recent MFA and full-history disclosure checks; withdrawal and private abuse reporting | Default public gate off. Private pushes do not update a published snapshot. Withdrawal cannot recall downloaded copies. Literal credential screening is supplementary, not a guarantee that history is safe to disclose. |
+| Shared projects | Persistent projects/issues, assignees, labels, milestones, priorities, four-state board, comments, search and revision/audit history | No complete issue-to-commit/PR links, mentions or custom workflow designer. |
+| Discussions and inbox | Organization/team channels, persisted posts and one-level replies, edit/tombstone workflow, manual refresh, paging/search/unread state, author hiding and private reports. Inbox reads current authorized source metadata with monotonic read state | Author hiding is a mute; no direct messages, repository-specific channels, realtime or email/push delivery. Tombstones retain private bodies. Inbox is not a complete history of every read. |
+| Developer profiles | Unique immutable username, private display/biography draft, separately consented public three-field snapshot, search and withdrawal | No email/security/Account UUID/private organization projection. Avatar, activity/repository aggregation and complete erasure remain separate work. |
+| Account privacy | Private SQLite request ledger, verified identity/recent MFA, self-service deletion/export request intake, status/cancellation and metadata receipt, quotas/idempotency/audit | No processor erasure execution or full user-data export. Customer data deletion remains gated by policy, holds and recovery. |
+| Lost authenticator | Private request intake with fresh disposable OTP/CAPTCHA proof, replay protection and confirmed removal of the provisional Auth session before persistence | No Account session, MFA removal, password change or approved recovery. Real lost-factor approval requires a separate reviewed identity process. |
+| Combined private backend | Actual modules share verified Account identity, distinct restricted pools, exact routes, bounded admission and stop/drain accounting; both public gates and import remain independently controlled | A composition factory is not a provisioned production server. Real SSO/provider/runtime and release gates remain. |
 
-### Independently reviewed components merged through PR204
+The detailed [capability matrix](docs/STUDIO-CAPABILITIES-20261214.md) and
+module runbooks define the exact implementation, quotas, authorization,
+retention and rollback. Each new increment includes real persistence,
+backend/API/UI, validation, error handling, audit, tests and documentation
+within its stated scope. No fake customer data, placeholder button or
+provider catalog card is counted as completed collaboration.
 
-| PR | Scope | Established component evidence |
+## Validation and review scope
+
+The table above counts successful applicable workflow runs on each selected
+final reviewed PR head. It is not a count of unique unit tests and does not
+claim that repeated general checks are new features. Source, isolated
+execution and live provider verification are deliberately separate.
+
+Actual acceptance uses disposable PostgreSQL 17 with verified TLS/SCRAM,
+real Git clients/processes and Chromium against the real stores/APIs.
+The source migrations keep roles NOLOGIN; only the isolated fixtures create
+temporary random credentials and local logins. No customer archive,
+credential, record, email OTP or private key was exported into CI.
+
+Meaningful negative cases include three independent Account subjects and two
+organizations; cross-organization/actor IDOR; forged role/subject inputs;
+stale/revoked sessions and grants; independent review and stale approval
+invalidation; invitation replay; concurrent last-owner and quota mutations;
+FORCE-RLS/schema/grant drift; final-live-proof rollback; fixed Git command
+admission; original OID/binary/history preservation; browser account switches,
+XSS literal rendering, page lifecycle, bounded streams and real deadlines.
+The new interfaces have TG/RU/EN, keyboard/mobile and axe checks; this is not
+certification of every browser or device.
+
+Actual CI/review findings were fixed without weakening assertions: private
+editor text loss during an in-flight mutation; import account-switch binding
+and navigation; reserved SQL identifiers and ambiguous accessible labels;
+strict activation/admission booleans and bounded callback/stream handling;
+public snapshot SQL/fixture correctness; and executable-mode preservation.
+A temporary SQL text-replacement defect was rebuilt from the known passing
+source and verified as a narrow correction.
+
+Site CI now pins SOURCE_SHA to the checked-out source. The signed Ubuntu
+Chromium dependency installer avoids the unrelated failing package feed
+without disabling package signatures or skipping browser tests.
+A historical credential-scanner false positive was resolved by an exact
+reviewed immutable-object hash/classification, not a filename-wide exemption.
+The full-history audit passed; shallow-checkout skips in the general suite
+must be reported separately from that complete-history gate.
+
+Dependency manifests/lockfiles were unchanged in this cycle. A read of the
+current Dependabot alert endpoint was attempted, but the connector does not
+permit that endpoint. No current complete dependency/OS advisory clearance is
+claimed from this limitation or from an earlier unchanged-lock scan.
+
+Independent review is actual separate-agent source review, not a claimed
+human GitHub approval. Main still requires strict Static site checks,
+resolved review threads, protected deletion and non-fast-forward rejection.
+No force push or main-protection relaxation occurred.
+
+## Recovery and production gates
+
+The owner reported successful local SHA-256 checks for `account.dump.age`
+and `coverage.age`, a matching protected recovery identity and
+`KEY AND BACKUP OK`. This remains owner-reported local evidence.
+No archive, key, password, customer row or private archive digest was
+requested, copied to chat, committed or sent to CI. The backup was not repeated.
+
+The existing [private recovery procedure](docs/ACCOUNT-RETENTION-PROPOSAL.md)
+and scripts already provide an automated PostgreSQL 17.12/Vault0.3.2
+Linux/Docker operator. Earlier PR196 actual synthetic acceptance built the
+extension binaries, created a fresh target and roles, verified encrypted
+restore, UUIDs, MFA markers, ownership, grants, RLS/FORCE RLS and row/access
+fingerprints, and rejected incomplete/corrupt archives. Its no-network,
+socket-only, read-only inputs/root, dropped capabilities, temporary storage,
+resource limits and disabled jobs/hooks/delivery remain mandatory.
+[That completed run](https://github.com/Khayom1/Veyrost/actions/runs/49212587666)
+is prior evidence, not a newly rerun test or recovery of customer data.
+
+**Real owner-archive restore remains BLOCKED.** This session has no access
+to the owner's private device or an approved private Linux/Docker recovery
+host. PRoot, a cluster name, an ordinary PostgreSQL instance and a trial
+hosting credit do not establish the required custody/network isolation.
+Only the trusted private host may receive the existing encrypted archive,
+local recovery identity and independently retained manifest pin.
+
+Logical restore alone does not prove external Vault-root-key recovery,
+usable provider credentials or complete erased-record suppression. Reconcile
+snapshot-time metadata, require the empty-restored-Vault boundary, apply the
+separate suppression/hold inventory and rollback gates, and retain the
+private evidence. Do not weaken the gates or deploy after a synthetic pass.
+
+Before production: verified real restore and suppression; approved retention
+and hold rules; actual provider/session settings; the ten-relation
+first-party boundary and direct-session function/hook; exact deployed Edge
+parity; first-client SSO preflight; a verified private Studio runtime;
+restricted logins/bindings; actual combined quota headroom; independent
+review and release authorization. [Account release](hosting/ACCOUNT-RELEASE.md),
+[SSO activation](docs/ACCOUNT-SSO-ACTIVATION.md) and
+[rollback](docs/ROLLBACK.md) remain authoritative.
+
+## Read-only live observations
+
+Catalog/deployment refresh: **14 December 2026, 13:38 Asia/Dushanbe**
+(08:38:08–08:38:47UTC). Only catalog/count/GET metadata was read.
+
+| Surface | Fresh observation | Meaning |
 | --- | --- | --- |
-| [#196](https://github.com/Khayom1/Veyrost/pull/196) | Compatible private recovery environment and metadata tools | Source review and all six workflows passed on `85bf6d2d87be67e782ee612371d138a4ea7ffc54`. [Real Docker recovery](https://github.com/Khayom1/Veyrost/actions/runs/49212587666) built PostgreSQL17.12 and Vault0.3.2, verified containment, recreated roles on a fresh target, restored encrypted synthetic data, and passed corruption/access-boundary regressions. |
-| [#199](https://github.com/Khayom1/Veyrost/pull/199) | Accurate corporate Studio availability in English, Russian and Tajik | Five workflows passed on `e8392959e16ef1e231150c608c11b968be9c2542`. No public production availability is invented for private execution, native Git, hosting, AI or Marketplace. |
-| [#200](https://github.com/Khayom1/Veyrost/pull/200) | Fail-closed current-browser logout | Five workflows passed on `540bc75d8d36e9d93083109f9c39aea6bac276e2`. Local access and refresh stop before remote logout; pending revocation remains retryable. Real workerd/SQLite and both refresh/logout orderings passed. A provider outage is not reported as completed upstream revocation. |
-| [#201](https://github.com/Khayom1/Veyrost/pull/201) | Canonical repository rename, literal owner search and reversible archive | Six workflows passed on `22e4581eb40d108deffd4839260e69b0b932b5bc`. [Native acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49213728311) verified durable SQL read-only archive enforcement, concurrent edits, live-session rollback, approval/grant invalidation, stable IDs/OIDs and actual browser controls. |
-| [#202](https://github.com/Khayom1/Veyrost/pull/202) | Verified offline native Git bundle download | All six workflows passed on `6f0727a3b5f2adf81e7ee405f61d19f93a32abf8`. [Native acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49213940483) cloned the exported archived repository offline and verified original OIDs, raw commits, binary files, merge parents and strict fsck. Settings, permissions and review records are outside bundle coverage. |
-| [#203](https://github.com/Khayom1/Veyrost/pull/203) | One-shot synthetic Linux Node/Git/PostgreSQL image and provider runbook | [Real image acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49214891471) passed on `ce424ee133b0ef095b0f8f45d3881c14b28990ea`: official checksum-verified Node 22.23.5, PostgreSQL 17.12, real TLS/SCRAM/native Git, review and isolation regressions, and rejected root/external-provider configuration. Network, CPU/RAM/swap/process/tmpfs and five-minute limits were active. Other required checks and combined-head acceptance remain merge gates. This does not provision a production host. |
+| Supabase | PostgreSQL 17.12; five extensions including supabase_vault 0.3.2; six event triggers; Storage 0 buckets/0 objects; OAuth product clients 0 | No first production product client or data migration was activated. |
+| Extra SSO boundary | All 10 checked relations retain ordinary RLS; zero have the expected additional restrictive first-party guard. Direct-session function/hook absent. | Ordinary ownership RLS is not being called absent. Source boundary migrations are still release candidates. |
+| Active Edge functions | veyrost-auth v4 has verify_jwt=false; veyrost-proxy v4 has verify_jwt=true. Both ACTIVE, no import map, source/index.ts entrypoints. | The actual deployed source was fetched and compared with the transitive reviewed source closure. Only 1 of6 files matches for each function; source parity is not satisfied. |
+| Edge candidate | Source commit93079c130277ad3ee53a646365867f9ce59b9ef7; exact source blobs and deployed bundle hashes recorded in [the parity receipt](docs/EDGE-PARITY-20261214.json) | Missing deployed helpers and differing cores/request-body/rate-limit implementations are visible; no production redeploy was performed. |
+| Neon | PostgreSQL 17.12;16/16 current Studio tables FORCE RLS; ten Studio roles all NOLOGIN, none superuser/BYPASSRLS; none of ten new optional schemas installed | New native Git and collaboration schemas remain source/isolated implementations, not live data migrations. |
+| Cloudflare company | Traffic remains 100% on the same previously approved version; deployment dated13 December, 13:23:59 UTC | No production traffic change detected. |
+| Cloudflare Studio preview | Traffic remains 100% on the same preview version; deployment dated10 December, 04:15:10 UTC | The existing preview is not the new private backend. |
+| Dashboard/provider configuration | No attached signed-in browser context; the connected browser call returned an originating-tab/extension-context requirement. Available metadata tools did not expose the required name-only secret/configuration operations. | Email/CAPTCHA/session/OAuth-server/provider settings and secret presence are not freshly certified. No secret values were requested. |
 
-Integration [PR204](https://github.com/Khayom1/Veyrost/pull/204) retained component ancestry and passed all eight workflows on exact head `77687076d07d9d07b879864aa5dd3350477e8716` before its normal protected merge. GitHub then confirmed PR196 and PR199–203 merged at `85a3c83b04a410abb11c59052b91ec45a7c2c4e2`. Independent review confirmed every implementation blob matches its reviewed component and the runtime import graph has 21 modules with no missing dependency. Main protection, required reviews/threads and exact-head checks stayed enabled. No force push or production deployment occurred.
+The Free plan was established in the preceding provider investigation; this
+catalog refresh does not reread billing settings. The current
+[official password-security documentation](https://supabase.com/docs/guides/auth/password-security),
+read 14 December 2026, still places native leaked-password protection on Pro
+and above. Application HIBP screening remains supplementary and does not
+protect direct Supabase password-update API access. No unavailable paid
+control is described as active.
 
-The combined [site workflow](https://github.com/Khayom1/Veyrost/actions/runs/49215260065) passed 1,362 Node tests with zero failures; one history-object case was skipped in its shallow checkout, and the separate full-history credential workflow passed. The real responsive audit passed 60 pages across 15 viewports, or 900 checks. Actual recovery, native Git, runtime Docker and disposable Auth workflows also passed on that same head. The new runtime package lock was separately checked against the npm advisory service: 14 dependencies, zero reported vulnerabilities. That result does not cover all operating-system packages or establish future vulnerability status.
+Previous live browser observations at09:58 Asia/Dushanbe belong to the earlier
+cycle and are not a fresh browser test here. This cycle's actual browser
+acceptance runs Chromium against synthetic backend/SQL fixtures. Production
+Account delivery, independent Account activation, SSO customer callbacks and
+the new Studio backend remain unverified.
 
-### Follow-up: other-device logout under provider failure
+## Remaining source work and actual access boundaries
 
-Final source review found that sign-out of other sessions still called Auth before closing local devices. A provider 503 therefore left those other local access/refresh sessions usable. The follow-up fixes this with serialized per-device owner checks, local pending revocation and removal of refresh tokens before the remote call. Every selected device is attempted even if another store fails; the current actor is reloaded; successful cleanup only removes the prepared snapshot. Unrelated owners and a concurrent new login remain intact. HTTP 429/503 remains failure, with retry state retained.
+The [complete capability matrix](docs/STUDIO-CAPABILITIES-20261214.md)
+separates device snapshots, private SQL text snapshots and canonical Git.
+No implicit conversion or duplicate Git history was introduced.
 
-Ten new regressions and all 52 related tests passed locally. Actual workerd/SQLite candidate, fallback and rollback acceptance passed from an immutable candidate bundle. Independent four-file source review passed. The remote follow-up exact-head workflow gate remains mandatory. This is not a production session revocation or a claim that independently hosted product JWTs were invalidated.
+Ordinary source work still includes canonical branch rename/delete, tags and
+releases/assets, browser conflict resolution, safe repository deletion and
+retention/recovery; issue-to-commit/PR links and mentions; repository-specific
+discussions, direct messages and delivery infrastructure; profile avatars and
+consented organization/repository/activity projections; native Git-to-Pages,
+custom-domain/DNS/certificate lifecycle; and complete customer
+Neon/Cloudflare/vault/dispatch/metering integration. LFS and SSH still need an
+appropriate safe runtime, persistence and quotas. These are not falsely
+labelled Codex-only or completed by a catalog card.
 
-## Private recovery: prepared and rehearsed; owner archive still blocked
+Account privacy requests now have a real private ledger, self-service
+create/status/cancel, current identity/MFA checks and a safe metadata receipt.
+That receipt is not a complete product-data export. Processor erasure
+orchestration, approved retention/legal holds, real suppression and private
+recovery still gate erasure. No customer record was deleted.
+Lost-authenticator intake now verifies fresh disposable email/CAPTCHA proof
+and removes the provisional Auth session before private request persistence.
+It grants no Account cookie, factor reset, password change or recovery
+approval. Full lost-factor recovery requires an approved separate
+identity-verification process and must not bypass MFA.
 
-The owner reports successful local SHA-256 checks for account.dump.age and coverage.age and a matching protected recovery key. Treat this as owner-reported local evidence. No archive, key, password, customer rows or private archive digest was requested, read or copied into development/CI. Do not repeat the backup solely because the restore remains outstanding.
+This session used hosted GitHub source editing and real GitHub Actions
+Node/PostgreSQL/Git/Chromium execution. No computer/terminal was attached
+and the connected browser lacked its required origin context. The completed
+source/test work demonstrates that a task is not inherently Codex-only merely
+because it requires tests. Codex or another approved executor is useful for
+local terminal/browser acceptance and production-host installation when
+access actually exists. Work or an equivalent approved signed-in browser
+is needed only for the provider Dashboard actions unavailable to connectors.
 
-The [recovery procedure](docs/ACCOUNT-RETENTION-PROPOSAL.md) now provides a concrete local Linux/Docker operator. It builds before mounting private inputs, records an immutable image ID and source SHA, then runs with no network, no published port, no capabilities, no privilege escalation, a read-only root and inputs, bounded resources and temporary memory-backed storage. PostgreSQL listens only on a private socket. Provider roles stay NOLOGIN; preloads, replication, archiving and jobs are disabled. Event triggers are off even for ALWAYS/REPLICA/login hooks, and restored triggers are disabled after comparison.
+No sustainable, approved, private, permanently free native-Git server was
+established. The preceding Railway provisioning rejection was not bypassed;
+trial credit is not permanent free hosting. Cloudflare Workers were not
+treated as a Linux Git-subprocess host, and paid Containers were not
+activated. Netlify/other platforms still require actual private ingress,
+Git subprocess, isolation, resource and overage evidence before use.
 
-Safe read-only metadata established PostgreSQL17.12, five extension versions,16 roles,25 memberships,13 schema owners,71 schema grants,97 non-extension function definition hashes,262 function grants,288 default grants and six event triggers. No passwords, function bodies or customer records are included. The private metadata export is not committed to this public repository and must be reconciled with the archive's snapshot time.
+Owner-only decisions remain custody of the real backup/key on a trusted
+private restore host, retention/hold policy and recovery evidence, and release
+approval when a concrete candidate has passed all gates. Re-entering existing
+secrets into chat, repeating backups, approving small implementation choices
+or performing ordinary CI checks is not requested.
 
-The synthetic image test uses actual extension binaries and a fresh target cluster, exercises the same role generator as private restore, and verifies UUIDs, MFA markers, ownership, RLS/FORCE RLS, grants, row/access fingerprints and damaged/truncated archive rejection. The existing archive format and Termux operator pin are unchanged. Test-only version shims were corrected to work with noexec temporary storage; all mismatch assertions remain.
+JARVIS may follow necessary CI/review, availability or expiry results.
+No periodic redundant monitoring automation was created.
 
-**Real private restore remains BLOCKED.** The owner's device is not remotely controlled here, and no approved private Linux/Docker restore host was established. PRoot and a cluster name are not isolation evidence. The prepared final command needs the owner's existing encrypted archive, protected identity and independently retained manifest pin only on that trusted private host.
+## GitHub reconciliation
 
-A successful logical restore still does not prove provider credentials, usable password/MFA secrets or erased-record suppression. Empty restored Vault is required because its external root key is not contained in the logical dump. Extension ownership is explicitly handled as a logical-dump limitation; no pg_catalog rewrite disguises it. Apply the separate suppression/hold/rollback gate, including a complete independently verified zero-case inventory when applicable. No production activation follows automatically.
+The [reconciliation record](docs/OPEN-PR-RECONCILIATION-20261214.md)
+retains the dated 79-predecessor comparison and records this cycle's disposition.
+The useful freshness notes from PR209 were incorporated selectively into
+current AGENTS/status/capability/hosting/acceptance documentation; its obsolete
+status snapshot is not merged wholesale. The separate AI-infrastructure
+PR214 remains Draft and outside this cycle's source/release approval.
+No stale product or order-intake branch was blindly merged.
 
-## Read-only production observations
+## Earlier source evidence
 
-Final Supabase metadata/catalog read: **14 December 2026, 09:43:59–09:44:21 Asia/Dushanbe**.
+The cycle began after merged PR193–205, whose final merge was
+`35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3`.
+[PR205](https://github.com/Khayom1/Veyrost/pull/205), tested head
+`5e8bb53ff558b3112b195c7c6f29a438032102a6`, is merged; its old
+pending-follow-up wording is superseded.
+Earlier restore, PostgreSQL transport, protected-document, current-session
+logout, native review/archive/export and synthetic runtime work was retained.
 
-| Surface | Observed state | Release consequence |
-| --- | --- | --- |
-| Supabase | ACTIVE_HEALTHY; PostgreSQL17.12, provider build17.12.0.002; Storage0 buckets/0 objects; OAuth product clients0 | No real data migration, first product client or new order intake was activated. |
-| Additional SSO boundary | Catalog preflight false for direct_session_function, direct_session_hook and rls_guard_coverage;10 checked/10 unguarded | Existing ordinary ownership RLS is not being called absent. Install the additional first-party/OAuth boundary only after verified recovery and release gates. |
-| Hosted veyrost-auth | ACTIVE version4; verify_jwt=false; import_map=false | Reviewed source remains a deployment candidate. Earlier stable export matched only1/6 candidate files. |
-| Hosted veyrost-proxy | ACTIVE version4; verify_jwt=true; import_map=false | Reviewed source includes a new direct-session helper. Stable deployed export matched only1/6 current candidate files. Source parity is not satisfied. |
-| Auth settings/secret names | Dashboard session expired; connector lacks the required safe configuration/name-only operation | Email confirmation, OTP settings, CAPTCHA enforcement, JWT/refresh/session settings, OAuth-server configuration and Edge secret names are not reported as live-verified. |
-| Supabase Free | Current organization plan is Free; both active-project slots are occupied | Native leaked-password protection is unavailable on Free. Application HIBP screening is supplementary and does not cover direct Auth password-update APIs. No paid setting or equivalent free hook is invented. |
-| Neon | PostgreSQL17.12;16 existing RLS/FORCE RLS tables;10 reviewed roles remain NOLOGIN | Native Git's original four tables and new fifth review table are source migrations; none were applied to the live database in this session. |
-| Cloudflare | Corporate traffic on approved version95; Studio preview on version28 without private backend bindings; Account remains a redirect transition | Main-only Workers Builds is upload-only. Workers.dev/previews are disabled for the reviewed Workers. No production route or DNS change occurred. |
-| TLS | Active zone; strict TLS, minimum TLS1.2 and HTTPS redirect; reviewed certificates active | Existing configuration was read, not altered. Executor-origin403 responses do not establish a public outage. |
+The [immutable preceding status record](https://github.com/Khayom1/Veyrost/blob/35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3/PROJECT-STATUS.md)
+preserves PR173–205 evidence and earlier provider/browser observations.
+Those dated results are not silently presented as new tests or current
+deployment proof. Read current source, PR heads, required checks and actual
+deployment metadata before action.
 
-Live browser observations at **14 December 2026, 09:58:18 Asia/Dushanbe**: the corporate homepage and products page loaded normally, the signed-out account page became usable after its connection initialization, and account.veyrost.com redirected to veyrost.com/account#account. Studio loaded its Tajik guest/device interface and stated the Account/MFA cloud requirement. No sign-in, form submission or account mutation was performed. Corporate products still used the older availability wording, confirming PR199 had not been deployed; new custom-order intake remained visibly postponed. This establishes observed public page behavior, not private backend acceptance or live authentication success.
-
-Neon free caps were read; actual total Supabase usage and Cloudflare billing/complete Worker quota headroom remain unverified. Cloudflare Containers explicitly required a paid Workers plan. No paid plan was activated.
-
-## Native runtime and zero-cost provider result
-
-The [synthetic runtime runbook](hosting/studio-synthetic-runtime/README.md) packages the existing real Git/PostgreSQL acceptance and documents exact supported provider operations. It is a compatibility probe with synthetic data; it is not a customer backend or private restore host.
-
-- Railway reported a trial,5 dollars of unused credits and zero usage/bill, with its hard compute limit unset. Automatic approval review rejected creation of a separate private project because cost-control/reversibility evidence was insufficient. Nothing was created; no indirect retry bypassed that rejection. A post-attempt read confirmed the original project inventory, credits and zero bill unchanged. Trial credit is not sustainable free production.
-- Netlify's connected Free team had zero projects. Current Server support is real and must not be dismissed as an ephemeral Function, but private visibility required an unavailable signed-in Dashboard session and native Git/process controls remain unverified. No project was created.
-- Render Free did not provide the required private service boundary; current safe billing metadata did not establish all overage controls. Existing services were untouched.
-
-Additional paid services, subscriptions, provider resources and production mutations from this session: **none**. No new background automation was created.
-
-## Studio capability boundary
-
-Read the complete [capability matrix](docs/STUDIO-CAPABILITIES-20261214.md). Device IndexedDB snapshots, owner-private PostgreSQL text snapshots and canonical Git bundles are separate implementations. The rich local editor is not a canonical Git working-copy editor, and local issue/comments/tags are not shared collaboration.
-
-Canonical Git now has real private create/list/clone/fetch/push, original objects/binary/merge history, protected-main owner review, atomic merge, conflict refusal, rename/search/archive and verified bundle export. Its process, pack, storage, timeout and concurrency controls are exercised in isolated acceptance. Production remains inactive.
-
-Missing source work includes public repository visibility, organizations/teams/invitations/collaborators, independent reviewers and conversations, shared issue/project/discussion/chat services, canonical web file/history/editing/staging/tag workflows, safe repository deletion/retention, custom-domain lifecycle and complete customer Neon/Cloudflare/credential-dispatch integrations. Existing Pages, GitHub/Supabase OAuth and MCP candidates have distinct source evidence and external release gates. They are not completed live services. These are further ordinary engineering tasks; this environment already supports code, terminal, browser and database tests, so they are not inherently Codex-only.
-
-Account also retains explicit source limitations: its profile export has three permitted fields, and its deletion control opens support rather than creating a persisted self-service erasure request. A private request ledger, full processor/product erasure orchestration and a reviewed lost-factor recovery path are not completed. The existing operator erasure gates and successful deletion of synthetic fixtures do not establish those user-facing services. These are not misclassified as unavailable terminal tooling; eventual erasure additionally needs approved retention/hold rules and real recovery evidence.
-
-## GitHub reconciliation and next gates
-
-The [open-PR reconciliation](docs/OPEN-PR-RECONCILIATION-20261214.md) compares79 pre-session PRs against recorded main0462376e. PR175's three files are exactly incorporated; selected old security fixes have stronger successors. PR147's still-useful protected-document defect was ported into195. No stale PR was blindly merged or closed. The review does not claim complete semantic analysis of every historical file.
-
-Before production require independent private recovery, suppression and rollback evidence; safe Auth/provider settings; the additional ten-relation boundary; deployed Edge parity; approved private product runtimes; restricted logins/bindings; actual quota headroom; first-client SSO preflight; and explicit release authorization. Preserve existing access and paused intake. [Account release](hosting/ACCOUNT-RELEASE.md), [SSO activation](docs/ACCOUNT-SSO-ACTIVATION.md), [portal release](hosting/PORTAL-MIGRATION.md), [Workers Builds](hosting/WORKERS-BUILDS.md) and [rollback](docs/ROLLBACK.md) remain applicable.
-
-Dashboard session restoration and owner-held private recovery are access/custody gates, not proof that an entire task must move to Work or Codex. JARVIS can review exact-head CI and necessary expiry/availability evidence; no repetitive monitoring automation was added.
-
-## Earlier source milestones
-
-| PR | Merged commit | Scope |
-| --- | --- | --- |
-| [#173](https://github.com/Khayom1/Veyrost/pull/173) | `1cdd46869cec8e87e088ae720808f3ea4dea5fa0` | Account and Edge reconciliation, privacy lifecycle |
-| [#174](https://github.com/Khayom1/Veyrost/pull/174) | `7fda543449786dc696b1a6ebfa7f34e11e446fae` | Corporate governance, draft legal documents, rights review |
-| [#176](https://github.com/Khayom1/Veyrost/pull/176) | `f338aed105f55dfccaca2887bddfe70062006f0b` | Studio private repository, HTTPS Git read, static Pages and CI |
-| [#177](https://github.com/Khayom1/Veyrost/pull/177) | `027285de6e64538a2e44dffc8ff08df76f716caa` | First-client SSO catalog prerequisite |
-| [#178](https://github.com/Khayom1/Veyrost/pull/178) | `0cbac59c803150822e5408f01c32191a9927cad8` | Standalone Studio PostgreSQL development foundation |
-| [#179](https://github.com/Khayom1/Veyrost/pull/179) | `f92c0da464269020d27705555c2c077cf78f9a6e` | Account/Studio consent and MFA |
-| [#180](https://github.com/Khayom1/Veyrost/pull/180) | `90fe03990c4d09a02f4f127ff2025a1c261f3811` | Encrypted PostgreSQL backup and isolated recovery procedure |
-| [#181](https://github.com/Khayom1/Veyrost/pull/181) | `e0a3b3033d371eac0c34b9327f77f140d03a5012` | First SSO installation gate and signed Storage isolation |
-| [#182](https://github.com/Khayom1/Veyrost/pull/182) | `b0824b12471cc71502841cb48d010b46b77397ba` | Restored row-content verification |
-| [#183](https://github.com/Khayom1/Veyrost/pull/183) | `d68e2579dcaf77c40696c9e340dda77fe6ec5817` | Private Android backup with temporary reader |
-| [#184](https://github.com/Khayom1/Veyrost/pull/184) | `a0773fd98a8823098936afc2ff73c5a737c27b53` | Credential-free Termux preflight and native age key compatibility |
-
-GitHub reported all listed PRs merged at the reviewed baseline. These are source milestones, not production attestations. Do not continue work in the merged drafts or replay their predecessor branches wholesale.
-
-## Documentation authority
-
-Use [AGENTS.md](AGENTS.md), [corporate reference](docs/CORPORATE-REFERENCE.md), the current capability/reconciliation records and applicable runbooks. The older [status record](https://github.com/Khayom1/Veyrost/blob/a0773fd98a8823098936afc2ff73c5a737c27b53/PROJECT-STATUS.md) retains historical evidence. Historical simulation metrics are regression fixtures, not company readiness, active agent assignments or release authorization. Experimental AURA/Matter/3D documentation does not establish physical-device or production performance acceptance.
+Use [AGENTS.md](AGENTS.md), the [corporate reference](docs/CORPORATE-REFERENCE.md),
+current capability/reconciliation records and the applicable runbooks.
+Historical simulation metrics below are regression fixtures, not readiness,
+active agent assignments, legal approval or production release authority.
 
 ## Historical source evidence for regression tests
 
