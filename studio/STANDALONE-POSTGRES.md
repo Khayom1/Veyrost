@@ -15,4 +15,11 @@ The Node entry point `startStudioPostgresBackend(configuration, services)` in `r
 
 The adapter limits each process to two repository connections and one enrollment connection. It checks TLS, database, membership, core privileges and forced RLS on each checkout. Keep one instance within that budget and independently review policies, functions, provider quotas and grants. For rollback, stop admissions, drain and close pools, disable both logins and verify no sessions remain before revoking credentials. Preserve all schemas and identity rows.
 
+TLS admission checks the established Node TLS socket, authorized certificate,
+certificate dates, protocol and exact configured hostname. Neon terminates TLS
+at its proxy, so the compute's `pg_stat_ssl.ssl = false` is not a client transport
+failure; see [Neon's connection security documentation](https://neon.com/docs/connect/connect-securely#check-that-a-connection-is-encrypted).
+Plain sockets, untrusted certificates, incorrect hostnames, expired certificates
+and disabled certificate verification still fail before repository queries.
+
 Run `bash scripts/studio-restricted-postgres.sh` with PostgreSQL 17, Python 3, OpenSSL, Node 22 and pg installed. The fixture redirects only its injected test driver to loopback. It uses disposable credentials, a temporary certificate and synthetic identities. Its session verifier exercises local revocation. Check real OIDC and revocation separately in the isolated Auth workflow. No hosted provider changes are made by this test.

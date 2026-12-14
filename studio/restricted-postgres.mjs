@@ -1,6 +1,7 @@
 // Node backend only. Supply the direct Neon endpoint and credentials from
 // private server configuration. Never accept a DSN, TLS overrides or HTTP input.
 import {createStudioBackend} from './account-gateway.mjs';
+import {requirePostgresTls} from './postgres-transport.mjs';
 
 const database='veyrost_studio';
 const roles=[
@@ -54,11 +55,9 @@ select current_database()=$1 and session_user=$2 and current_user=$3
    and not has_schema_privilege(current_user,'studio_identity_private','USAGE')
    and has_table_privilege(current_user,'studio_repo_private.repositories','SELECT') end as ok`;
 
-async function check(c,[login,role]){
+async function check(c,[login,role],host){
+  requirePostgresTls(c,host);
   await c.query('begin read only');
-  // Inspect TLS as the login. PostgreSQL redacts this view after SET ROLE.
-  const tls=await c.query("select ssl,version from pg_stat_ssl where pid=pg_backend_pid()");
-  if(tls.rows[0]?.ssl!==true||!['TLSv1.2','TLSv1.3'].includes(tls.rows[0].version))throw denied();
   await c.query('set local role '+role); // static allowlist above
   const {rows}=await c.query(catalog,[database,login,role]);
   if(rows.length!==1||rows[0].ok!==true)throw denied();
@@ -91,7 +90,7 @@ export async function openStudioPostgres({host,repositoryPassword,identityPasswo
     let client;
     try{
      client=await pool.connect();
-     await check(client,pair);
+     await check(client,pair,host);
      return client;
     }catch{client?.release(true);throw denied()}
    }});

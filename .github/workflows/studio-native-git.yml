@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'studio/native-git-*'
+      - 'studio/postgres-transport.mjs'
+      - 'tests/studio-postgres-transport.test.mjs'
       - 'studio/cloud-repository-store.mjs'
       - 'scripts/studio-native-git-*'
       - 'scripts/studio-standalone-postgres-plan.mjs'

@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'studio/restricted-postgres.mjs'
+      - 'studio/postgres-transport.mjs'
+      - 'tests/studio-postgres-transport.test.mjs'
       - 'studio/backend-roles.sql'
       - 'studio/git-review-push.mjs'
       - 'scripts/git-remote-veyrost'
