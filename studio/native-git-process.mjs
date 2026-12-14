@@ -14,18 +14,30 @@ const flags=['-c','core.hooksPath=/dev/null','-c','core.logAllRefUpdates=false',
  '-c','uploadpack.allowAnySHA1InWant=false','-c','uploadpack.allowReachableSHA1InWant=false',
  '-c','uploadpack.allowTipSHA1InWant=false','-c','protocol.version=0'];
 const deadlines=new Map();
-function run(dir,args,input){
+let activeOperations=0;
+function run(dir,args,input,{maxBuffer=8*1024*1024,conflict=false}={}){
  return new Promise((resolve,reject)=>{
   const remaining=Math.floor((deadlines.get(dir)||0)-performance.now());
   if(remaining<1){reject(Error('Git operation deadline'));return}
   // The pack scanner caps expanded objects; prlimit also bounds native parser
   // memory, CPU and individual files. The operator must isolate the process.
-  const child=execFile('/usr/bin/prlimit',['--as=536870912','--cpu=8','--fsize=33554432','--nofile=64','--',
-   'git',...flags,...args],{cwd:dir,encoding:'buffer',maxBuffer:8*1024*1024,
+  let child,watchdog;
+  const killGroup=()=>{if(child?.pid)try{process.kill(-child.pid,'SIGKILL')}catch{}};
+  child=execFile('/usr/bin/prlimit',['--as=536870912','--cpu=8','--fsize=33554432','--nofile=64','--',
+   'git',...flags,...args],{cwd:dir,encoding:'buffer',maxBuffer,detached:true,
     timeout:Math.min(10000,remaining),killSignal:'SIGKILL',env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:dir,
      GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:'/dev/null',GIT_TERMINAL_PROMPT:'0',
-     GIT_ALLOW_PROTOCOL:'',GIT_ATTR_NOSYSTEM:'1',LC_ALL:'C'}},
-   (error,stdout)=>error?reject(Error('Git operation rejected')):resolve(stdout));
+     GIT_ALLOW_PROTOCOL:'',GIT_ATTR_NOSYSTEM:'1',LC_ALL:'C',
+     GIT_AUTHOR_NAME:'VEYROST Studio',GIT_AUTHOR_EMAIL:'review@studio.veyrost.invalid',
+     GIT_COMMITTER_NAME:'VEYROST Studio',GIT_COMMITTER_EMAIL:'review@studio.veyrost.invalid'}},
+   (error,stdout)=>{
+    clearTimeout(watchdog);killGroup();
+    error?reject(Object.assign(Error('Git operation rejected'),
+     error.code==='ERR_CHILD_PROCESS_STDIO_MAXBUFFER'?{code:'CAPACITY'}:conflict&&error.code===1?{code:'CONFLICT'}:{})):resolve(stdout);
+   });
+  // Git can spawn pack-objects/index-pack. Terminate the whole private process
+  // group so a timed-out parent cannot leave resource-consuming descendants.
+  watchdog=setTimeout(killGroup,Math.min(10000,remaining));
   child.stdin.on('error',()=>{});child.stdin.end(input);
  });
 }
@@ -62,9 +74,12 @@ async function bundleAt(dir){
  return {bundle,refs};
 }
 async function withRepository(snapshot,fn){
- const dir=await mkdtemp(join(tmpdir(),'studio-native-git-'));
- deadlines.set(dir,performance.now()+30000);
+ if(activeOperations>=2)throw Object.assign(Error('Native Git busy'),{code:'BUSY'});
+ activeOperations++;
+ let dir;
  try{
+  dir=await mkdtemp(join(tmpdir(),'studio-native-git-'));
+  deadlines.set(dir,performance.now()+30000);
   await run(dir,['init','--bare','--template=','--initial-branch=main','.']);
   if(snapshot){
    inspectGitBundle(snapshot.bundle,snapshot.refs);
@@ -75,7 +90,10 @@ async function withRepository(snapshot,fn){
    await verifyObjects(dir);
   }
   return await fn(dir);
- }finally{deadlines.delete(dir);await rm(dir,{recursive:true,force:true})}
+ }finally{
+  try{if(dir){deadlines.delete(dir);await rm(dir,{recursive:true,force:true})}}
+  finally{activeOperations--}
+ }
 }
 export function initialGitRepository(){
  return withRepository(null,async dir=>{
@@ -105,5 +123,60 @@ export function nativeGitReceive(snapshot,input){
   await run(dir,['merge-base','--is-ancestor',command.old==='0'.repeat(40)?snapshot.refs['refs/heads/main']:command.old,command.next]);
   const next=await bundleAt(dir);
   return {...next,response,command};
+ });
+}
+
+function reviewHeads(snapshot,pull){
+ const {sourceRef,sourceOid,targetOid}=pull||{};
+ if(typeof sourceRef!=='string'||sourceRef==='refs/heads/main'||
+   !/^[0-9a-f]{40}$/.test(sourceOid)||!/^[0-9a-f]{40}$/.test(targetOid)||
+   snapshot.refs[sourceRef]!==sourceOid||snapshot.refs['refs/heads/main']!==targetOid||sourceOid===targetOid)
+  throw Object.assign(Error('Review changed'),{code:'CONFLICT'});
+ return {sourceOid,targetOid};
+}
+export function nativeGitCompare(snapshot,pull){
+ const {sourceOid,targetOid}=reviewHeads(snapshot,pull);
+ return withRepository(snapshot,async dir=>{
+  const commits=Number((await run(dir,['rev-list','--count',targetOid+'..'+sourceOid])).toString('ascii').trim());
+  if(!Number.isSafeInteger(commits)||commits<1||commits>gitLimits.objects)throw Object.assign(Error('No review changes'),{code:'CONFLICT'});
+  const common=(await run(dir,['merge-base',targetOid,sourceOid])).toString('ascii').trim();
+  let result=sourceOid;
+  if(common!==targetOid){
+   result=(await run(dir,['merge-tree','--write-tree',targetOid,sourceOid],undefined,{conflict:true,maxBuffer:128*1024})).toString('ascii').split('\n')[0];
+   if(!/^[0-9a-f]{40}$/.test(result))throw Error('Invalid merge tree');
+  }
+  // Compare the actual clean merge result against current main, including for
+  // divergent branches. A tip-to-tip diff would misrepresent retained files.
+  const bytes=await run(dir,['diff','--no-ext-diff','--no-textconv','--no-renames','--no-color','--unified=3',targetOid,result,'--'],undefined,{maxBuffer:128*1024});
+  // Never silently replace invalid source bytes or truncate a review. Such
+  // changes need a smaller or text-safe review before browser approval.
+  let diff;
+  try{diff=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+  catch{throw Object.assign(Error('Review requires valid UTF-8'),{code:'INVALID_ARGUMENTS'})}
+  return {sourceOid,targetOid,commits,diff};
+ });
+}
+export function nativeGitMerge(snapshot,pull){
+ const {sourceOid,targetOid}=reviewHeads(snapshot,pull);
+ if(!Number.isSafeInteger(pull.number)||pull.number<1||typeof pull.title!=='string'||pull.title.length>120||/[\x00-\x1f\x7f]/.test(pull.title))throw Error('Invalid review');
+ return withRepository(snapshot,async dir=>{
+  const common=(await run(dir,['merge-base',targetOid,sourceOid])).toString('ascii').trim();
+  if(common===sourceOid)throw Object.assign(Error('Already merged'),{code:'CONFLICT'});
+  let mergedOid=sourceOid;
+  if(common!==targetOid){
+   const result=await run(dir,['merge-tree','--write-tree',targetOid,sourceOid],undefined,{conflict:true,maxBuffer:128*1024});
+   const tree=result.toString('ascii').split('\n')[0];
+   if(!/^[0-9a-f]{40}$/.test(tree))throw Error('Invalid merge tree');
+   mergedOid=(await run(dir,['commit-tree',tree,'-p',targetOid,'-p',sourceOid],
+    'Merge pull request #'+pull.number+': '+pull.title+'\n')).toString('ascii').trim();
+   if(!/^[0-9a-f]{40}$/.test(mergedOid))throw Error('Invalid merge commit');
+  }
+  await run(dir,['merge-base','--is-ancestor',targetOid,mergedOid]);
+  await run(dir,['merge-base','--is-ancestor',sourceOid,mergedOid]);
+  await run(dir,['update-ref','refs/heads/main',mergedOid,targetOid]);
+  const value=await bundleAt(dir);
+  if(Object.entries(snapshot.refs).some(([ref,id])=>ref!=='refs/heads/main'&&value.refs[ref]!==id)||
+   Object.keys(value.refs).length!==Object.keys(snapshot.refs).length)throw Error('Merge ref boundary');
+  return value;
  });
 }

@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
 import {createNativeGitStore} from '../studio/native-git-store.mjs';
-import {nativeGitReceive} from '../studio/native-git-process.mjs';
+import {nativeGitReceive,nativeGitMerge} from '../studio/native-git-process.mjs';
 import {packetLine} from '../studio/native-git-pack.mjs';
 import {nativeGitSmoke} from './studio-native-git-smoke.mjs';
 const {Pool}=createRequire(import.meta.url)('pg');
@@ -25,6 +25,7 @@ let pool;
 try{
  await admin.query(buildStandalonePlan('veyrost_studio'));
  await admin.query(readFileSync('studio/native-git-storage.sql','utf8'));
+ await admin.query(readFileSync('studio/native-git-review.sql','utf8'));
  const secret=randomBytes(32).toString('hex');
  await admin.query("alter role studio_git_runtime_backend login password '"+secret+"'");
  pool=new Pool({...base,database:'veyrost_studio',user:'studio_git_runtime_backend',password:secret,max:2,
@@ -38,6 +39,17 @@ try{
  for(const user of [a,b])await admin.query('insert into studio_identity_private.subjects(id,issuer) values($1,$2)',[user.ownerId,issuer]);
  const store=createNativeGitStore({pool,verifyLiveSession:async(_,i)=>active.has(i.sessionId)});
  const result=await nativeGitSmoke({store,a,b,active,report:message=>console.log(message)});
+ const expiry=result.expiryPull,expiryRepo=await store.get(a,result.repositoryId);
+ const expiryCandidate=await nativeGitMerge(expiryRepo,expiry);
+ const expiryBudget=(await admin.query('select bytes from studio_git_private.global_budget')).rows[0].bytes;
+ await admin.query("update studio_git_private.pull_requests set approved_at=clock_timestamp()-interval '6 minutes' where owner_id=$1 and repository_id=$2 and pull_id=$3",[a.ownerId,result.repositoryId,expiry.pullId]);
+ await assert.rejects(()=>store.mergePull(a,result.repositoryId,expiry.pullId,expiryRepo.revision,expiry.sourceOid,expiry.targetOid,expiryCandidate,()=>true),{code:'ACCESS_DENIED'});
+ assert.equal((await store.get(a,result.repositoryId)).revision,expiryRepo.revision);
+ assert.equal((await admin.query('select bytes from studio_git_private.global_budget')).rows[0].bytes,expiryBudget);
+ await store.closePull(a,result.repositoryId,expiry.pullId);
+ assert.equal((await admin.query(`select (select bytes from studio_git_private.global_budget)=sum(octet_length(bundle)) as ok from studio_git_private.repositories`)).rows[0].ok,true);
+ assert.equal((await admin.query(`select not exists(select from studio_git_private.repositories r where r.revision<>(select count(*) from studio_git_private.audit a where a.owner_id=r.owner_id and a.repository_id=r.repository_id)) as ok`)).rows[0].ok,true);
+ console.log('PASS native approval expiry preserves quota and refs; every accepted revision has exactly one audit record');
  // SQL owns the last authorization/CAS check; a false final lease predicate
  // must roll back both the accepted data and its quota reservation.
  const before=(await admin.query('select bytes from studio_git_private.global_budget')).rows[0].bytes;
@@ -64,6 +76,8 @@ try{
   assert.equal((await store.list(a)).length,1);
  };
  await drift('alter table studio_git_private.repositories no force row level security','alter table studio_git_private.repositories force row level security');
+ await drift('alter table studio_git_private.pull_requests no force row level security','alter table studio_git_private.pull_requests force row level security');
+ await drift('grant update(title) on studio_git_private.pull_requests to studio_git_runtime','revoke update(title) on studio_git_private.pull_requests from studio_git_runtime');
  await drift('grant update(name) on studio_git_private.repositories to studio_git_runtime','revoke update(name) on studio_git_private.repositories from studio_git_runtime');
  await drift('grant studio_git_owner to studio_git_runtime_backend','revoke studio_git_owner from studio_git_runtime_backend');
  const connection=await pool.connect();

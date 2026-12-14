@@ -9,7 +9,7 @@ const app=createNativeGitApp({enabled:true,origin:'https://git.example.invalid',
  broker:{issue(){}},admit:async()=>true,verifyBrowserSession:async()=>null});
 const browser=await chromium.launch({headless:true,...(process.env.STUDIO_CHROMIUM_PATH?{executablePath:process.env.STUDIO_CHROMIUM_PATH}:{})});
 try{
- const page=await browser.newPage({locale:'en-US'}),repos=[];
+ const page=await browser.newPage({locale:'en-US'}),repos=[],pulls=[];
  let denied=false,issued=0,lastGrant,hold=false,release,blocked;
  await page.addInitScript(()=>{
   const original=window.setTimeout.bind(window);window.fixtureExpiry=[];
@@ -33,6 +33,23 @@ try{
    }else if(input.action==='grant'){
     lastGrant=input;issued++;value={secret:String.fromCharCode(64+issued).repeat(43),expiresAt:Date.now()+60000,revision:1};
     if(hold){blocked();await new Promise(resolve=>{release=resolve})}
+   }else if(input.action==='pulls'){
+    value={repository:repos[0],pulls:pulls.slice().reverse().map(p=>({...p,stale:repos[0].refs[p.sourceRef]!==p.sourceOid||repos[0].refs['refs/heads/main']!==p.targetOid}))};
+   }else if(input.action==='pullOpen'){
+    const pullId='22222222-2222-4222-8222-'+String(pulls.length+1).padStart(12,'0');
+    pulls.push({pullId,number:pulls.length+1,title:input.title,sourceRef:input.sourceRef,sourceOid:repos[0].refs[input.sourceRef],targetOid:repos[0].refs['refs/heads/main'],status:'open',stale:false});value={pullId};
+   }else if(input.action==='pullCompare'){
+    const pull=pulls.find(p=>p.pullId===input.pullId);
+    value={pull,revision:repos[0].revision,comparison:{sourceOid:pull.sourceOid,targetOid:pull.targetOid,commits:1,diff:'+<script>window.reviewExecuted=true</script>\n+'+'long-line'.repeat(80)}};
+   }else if(input.action==='pullApprove'){
+    const pull=pulls.find(p=>p.pullId===input.pullId);
+    assert.equal(input.sourceOid,pull.sourceOid);assert.equal(input.targetOid,pull.targetOid);pull.status='approved';value={approved:true};
+   }else if(input.action==='pullMerge'){
+    const pull=pulls.find(p=>p.pullId===input.pullId);assert.equal(input.revision,repos[0].revision);
+    assert.equal(pull.status,'approved');pull.status='merged';pull.mergedOid=pull.sourceOid;
+    repos[0].refs['refs/heads/main']=pull.sourceOid;repos[0].revision++;value={mergedOid:pull.sourceOid,revision:repos[0].revision};
+   }else if(input.action==='pullClose'){
+    pulls.find(p=>p.pullId===input.pullId).status='closed';value={closed:true};
    }else value={revoked:true};
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(value)});return;
   }
@@ -48,6 +65,32 @@ try{
   assert.equal(await page.locator('html').getAttribute('lang'),lang);
   assert.equal(await page.locator('#create').textContent(),label);
  }
+ repos[0].refs['refs/heads/work']='2'.repeat(40);
+ await page.locator('#refresh').click();await ready();
+ await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
+ await page.getByRole('textbox',{name:'Pull request title',exact:true}).fill('<img src=x onerror="window.reviewExecuted=true">');
+ await page.getByRole('button',{name:'Open pull request',exact:true}).click();await ready();
+ assert.equal(await page.locator('article img').count(),0);
+ await page.getByRole('button',{name:'Review changes',exact:true}).click();await ready();
+ assert.match(await page.locator('article').textContent(),/window.reviewExecuted=true/);
+ assert.equal(await page.evaluate(()=>window.reviewExecuted),undefined);
+ await page.setViewportSize({width:375,height:812});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Review code must scroll within its panel on mobile');
+ await page.getByRole('button',{name:'Approve these changes',exact:true}).click();await ready();
+ await page.getByRole('button',{name:'Merge approved changes',exact:true}).click();await ready();
+ await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
+ assert.match(await page.locator('article').textContent(),/Merged/);
+ assert.equal(await page.getByRole('button',{name:'Merge approved changes',exact:true}).count(),0);
+ repos[0].refs['refs/heads/work']='3'.repeat(40);
+ await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
+ await page.getByRole('textbox',{name:'Pull request title',exact:true}).fill('Stale review');
+ await page.getByRole('button',{name:'Open pull request',exact:true}).click();await ready();
+ repos[0].refs['refs/heads/work']='4'.repeat(40);
+ await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
+ assert.equal(await page.getByRole('button',{name:'Review changes',exact:true}).count(),0);
+ await page.getByRole('button',{name:'Close pull request',exact:true}).click();await ready();
+ assert.match(await page.locator('article').first().textContent(),/Closed/);
+ await page.locator('#refresh').click();await ready();
  await page.getByRole('button',{name:'Read password · 2 min',exact:true}).click();await ready();
  const old=await page.locator('input[type=password]').elementHandle();
  assert.equal(await old.evaluate(node=>node.value),'A'.repeat(43));
@@ -78,5 +121,5 @@ try{
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await page.locator('#repositories').textContent(),'');
  assert.equal(await page.locator('input[type=password]').count(),0);
- console.log('PASS native Git browser create/list, TG/RU/EN, scoped grant, expiry replacement, authentication cleanup and pending-pagehide privacy');
+ console.log('PASS native Git browser create/list, TG/RU/EN, pinned review/approve/merge/close, stale review, literal source rendering, mobile overflow, scoped grant and private-state cleanup');
 }finally{await browser.close()}

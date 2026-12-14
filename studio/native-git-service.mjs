@@ -2,6 +2,7 @@ import {createHash,randomBytes} from 'node:crypto';
 import {gitLimits,gitBranch,packetLine,receiveCommand} from './native-git-pack.mjs';
 import {gitUuid,nativeGitIdentity,GitStoreError} from './native-git-store.mjs';
 import {initialGitRepository,nativeGitRead,nativeGitAdvertise,nativeGitReceive} from './native-git-process.mjs';
+import {nativeGitReviewAction} from './native-git-review.mjs';
 
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const controls=Object.freeze({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
@@ -19,9 +20,13 @@ export async function readNativeGitBody(req,maxBytes,deadlineMs=5000){
  if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>maxBytes))throw Error('Input quota');
  const reader=req.body?.getReader();
  if(!reader)throw Error('Body required');
- let timedOut=false,total=0,count=0,empty=0;
+ let timedOut=false,total=0,count=0,empty=0,cancellation;
+ const cancel=()=>{
+  if(!cancellation)try{cancellation=Promise.resolve(reader.cancel()).catch(()=>{})}catch{cancellation=Promise.resolve()}
+  return cancellation;
+ };
  const expires=performance.now()+deadlineMs;
- const chunks=[],timer=setTimeout(()=>{timedOut=true;void reader.cancel().catch(()=>{})},deadlineMs);
+ const chunks=[],timer=setTimeout(()=>{timedOut=true;void cancel()},deadlineMs);
  try{
   for(;;){
    const {done,value}=await reader.read();
@@ -35,7 +40,22 @@ export async function readNativeGitBody(req,maxBytes,deadlineMs=5000){
   }
   if(!total)throw Error('Body required');
   return Buffer.concat(chunks,total);
- }finally{clearTimeout(timer);try{void reader.cancel().catch(()=>{})}catch{}reader.releaseLock()}
+ }finally{
+  clearTimeout(timer);
+  // Finish ordinary Request wrapper cancellation before releasing the lock.
+  // A hostile source can return a never-settling cancel promise, so cleanup
+  // itself also has a strict bound and reuses the first cancellation attempt.
+  let cleanupTimer;
+  try{
+   await Promise.all([
+    Promise.race([cancel(),new Promise(resolve=>{cleanupTimer=setTimeout(resolve,25)})]),
+    // Even an early deadline before the 64-chunk yield must let pending
+    // cancellation/admission timers run instead of finishing in microtasks.
+    new Promise(resolve=>setTimeout(resolve,0))
+   ]);
+  }
+  finally{clearTimeout(cleanupTimer);reader.releaseLock()}
+ }
 }
 const exact=(data,keys)=>data&&typeof data==='object'&&!Array.isArray(data)&&
  Object.keys(data).length===keys.length&&keys.every(k=>Object.hasOwn(data,k));
@@ -130,6 +150,7 @@ export function createNativeGitService({enabled=false,isolated=false,origin,stor
    const bytes=advertise?Buffer.concat([packetLine('# service='+service+'\n'),Buffer.from('0000'),output]):output;
    return new Response(bytes,{headers:{...controls,'Content-Type':'application/x-'+service+'-'+(advertise?'advertisement':'result')}});
   }catch(error){
+   if(error?.code==='BUSY')return failure(503);
    return failure(error instanceof GitStoreError?(error.code==='CONFLICT'?409:error.code==='CAPACITY'?413:error.code==='ACCESS_DENIED'?403:503):400);
   }finally{if(consumed)broker.finish(consumed);busy--}
  };
@@ -165,9 +186,12 @@ export function createNativeGitApi({enabled=false,origin,store,broker,verifyBrow
     output=await broker.issue(session,data.repositoryId,data.scope,data.ref);
    }else if(data?.action==='revoke'&&exact(data,['action','repositoryId'])&&gitUuid(data.repositoryId)){
     broker.revoke(session.ownerId,data.repositoryId);output={revoked:true};
+   }else if(typeof data?.action==='string'&&data.action.startsWith('pull')){
+    output=await nativeGitReviewAction({store,session,data,stillAllowed:()=>!req.signal.aborted});
    }else return failure(400);
    return Response.json(output,{headers:controls});
-  }catch(error){return failure(error instanceof GitStoreError&&error.code==='CAPACITY'?413:403)}
+  }catch(error){return failure(error?.code==='BUSY'?503:error?.code==='CAPACITY'?413:error?.code==='CONFLICT'?409:error?.code==='INVALID_ARGUMENTS'?400:
+    error instanceof GitStoreError&&error.code!=='ACCESS_DENIED'?503:403)}
   finally{busy--}
  };
 }
