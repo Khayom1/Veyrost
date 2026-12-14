@@ -2,19 +2,24 @@
 // Native Git/PostgreSQL behavior is covered by the separate TLS acceptance.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {createNativeGitApp} from '../studio/native-git-app.mjs';
+import {initialGitRepository} from '../studio/native-git-process.mjs';
 const require=createRequire(import.meta.url);
 let chromium;try{({chromium}=require('playwright'))}catch{({chromium}=require('playwright-core'))}
 const app=createNativeGitApp({enabled:true,origin:'https://git.example.invalid',store:{list(){},create(){}},
  broker:{issue(){}},admit:async()=>true,verifyBrowserSession:async()=>null});
+const exported=await initialGitRepository(),exportDigest=createHash('sha256').update(exported.bundle).digest('hex');
 const browser=await chromium.launch({headless:true,...(process.env.STUDIO_CHROMIUM_PATH?{executablePath:process.env.STUDIO_CHROMIUM_PATH}:{})});
 try{
  const page=await browser.newPage({locale:'en-US'}),repos=[],pulls=[];
- let denied=false,issued=0,lastGrant,hold=false,release,blocked;
+ let denied=false,issued=0,lastGrant,hold=false,release,blocked,corruptExport=false,holdExport=false,releaseExport,blockedExport;
+ const downloads=[];page.on('download',download=>downloads.push(download));
  await page.addInitScript(()=>{
   const original=window.setTimeout.bind(window);window.fixtureExpiry=[];
   window.setTimeout=(fn,delay,...args)=>{
-   if(delay>1000)window.fixtureExpiry.push(()=>fn(...args));
+   if(delay>30000)window.fixtureExpiry.push(()=>fn(...args));
    return original(fn,delay,...args);
   };
  });
@@ -24,6 +29,14 @@ try{
   if(url.pathname==='/api/native-git'){
    const input=request.postDataJSON();
    if(denied){await route.fulfill({status:401,body:''});return}
+   if(input.action==='exportBundle'){
+    const repo=repos.find(r=>r.repositoryId===input.repositoryId);assert.equal(input.revision,repo.revision);
+    const bytes=Buffer.from(exported.bundle);if(corruptExport)bytes[0]^=1;
+    if(holdExport){blockedExport();await new Promise(resolve=>{releaseExport=resolve})}
+    await route.fulfill({status:200,headers:{'content-type':'application/x-git-bundle','content-length':String(bytes.length),
+     'content-disposition':'attachment; filename="veyrost-'+repo.repositoryId+'-r'+repo.revision+'.bundle"',
+     'x-veyrost-bundle-sha256':exportDigest,'x-veyrost-repository-revision':String(repo.revision)},body:bytes});return;
+   }
    let value;
    if(input.action==='list')value={repositories:repos.filter(r=>r.name.normalize('NFKC').toLowerCase().includes(input.query.normalize('NFKC').toLowerCase().trim()))};
    else if(input.action==='create'){
@@ -117,6 +130,17 @@ try{
  assert.equal(await page.getByRole('button',{name:'Single push password · 2 min',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Rename repository',exact:true}).count(),0);
  assert.match(await page.locator('section').textContent(),/Archived · read only/);
+ const downloaded=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download Git bundle',exact:true}).click();await ready();
+ const artifact=await downloaded;
+ assert.equal(artifact.suggestedFilename(),'veyrost-'+repos[0].repositoryId+'-r'+repos[0].revision+'.bundle');
+ assert.deepEqual(await readFile(await artifact.path()),exported.bundle);
+ assert.match(await page.locator('section').textContent(),new RegExp(exportDigest));
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Export checksum and instructions must fit on mobile');
+ corruptExport=true;
+ await page.getByRole('button',{name:'Download Git bundle',exact:true}).click();
+ await page.waitForFunction(()=>document.getElementById('controls').disabled===false&&document.getElementById('status').textContent.includes('Request failed'));
+ assert.equal(downloads.length,1,'A corrupted export cannot create a download');corruptExport=false;
  await page.getByRole('button',{name:'Pull requests',exact:true}).click();await ready();
  assert.equal(await page.getByRole('button',{name:'Open pull request',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Close pull request',exact:true}).count(),0);
@@ -151,6 +175,13 @@ try{
  assert.equal(await hiding.evaluate(node=>node.value),'');
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));await ready();
  assert.equal(await page.locator('#repositories h2').count(),1);
+ const exportBlocked=new Promise(resolve=>{blockedExport=resolve});holdExport=true;
+ await page.getByRole('button',{name:'Download Git bundle',exact:true}).click();await exportBlocked;
+ await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
+ releaseExport();
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await page.locator('#repositories').textContent(),'');assert.equal(downloads.length,1);
+ holdExport=false;await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));await ready();
  const blockedGrant=new Promise(resolve=>{blocked=resolve});hold=true;
  await page.getByRole('button',{name:'Read password · 2 min',exact:true}).click();await blockedGrant;
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
@@ -159,5 +190,5 @@ try{
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await page.locator('#repositories').textContent(),'');
  assert.equal(await page.locator('input[type=password]').count(),0);
- console.log('PASS native Git browser create/list/search/rename/archive/unarchive, TG/RU/EN, pinned review/approve/merge/close, stale review, literal source rendering, mobile overflow, scoped grant and private-state cleanup');
+ console.log('PASS native Git browser create/list/search/rename/archive/unarchive/export, verified binary download, corrupt/late export denial, TG/RU/EN, pinned review/approve/merge/close, stale review, literal source rendering, mobile overflow, scoped grant and private-state cleanup');
 }finally{await browser.close()}

@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {nativeGitReceive} from '../studio/native-git-process.mjs';
 import {packetLine} from '../studio/native-git-pack.mjs';
+import {nativeGitExportSmoke} from './studio-native-git-export-smoke.mjs';
 
 // Real Git and PostgreSQL are required; use only disposable fixture identities.
-export async function nativeGitLifecycleSmoke({store,a,b,id,client,git,grant,remote,control,report}){
+export async function nativeGitLifecycleSmoke({store,a,b,active,id,client,git,grant,remote,control,controlResponse,report}){
  const action=(name,fields={},status=200,who='a')=>control(who,{action:name,repositoryId:id,...fields},status);
  const current=()=>store.get(a,id);
  let repo=await current();
@@ -71,6 +72,7 @@ export async function nativeGitLifecycleSmoke({store,a,b,id,client,git,grant,rem
  await assert.rejects(()=>store.approvePull(a,id,pull.pullId,pull.sourceOid,pull.targetOid,()=>true),{code:'ACCESS_DENIED'});
  await assert.rejects(()=>store.closePull(a,id,pull.pullId,()=>true),{code:'ACCESS_DENIED'});
  assert.equal((await current()).revision,frozen.revision);
+ await nativeGitExportSmoke({store,a,b,active,id,client,git,controlResponse,report});
  // Repeating the same state is idempotent and cannot spend another revision.
  const repeated=await action('repositoryArchive',{revision:frozen.revision});assert.equal(repeated.revision,frozen.revision);
  const restored=await action('repositoryUnarchive',{revision:frozen.revision});

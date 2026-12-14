@@ -17,7 +17,7 @@ This is a separate native Git repository namespace. Existing UUID snapshot
 repositories and the review remote helper are unchanged. There is no automatic
 migration, silent history conversion or simultaneous browser snapshot writer.
 
-Owners can create, list, search, rename and archive private Git repositories at
+Owners can create, list, search, rename, archive and export private Git repositories at
 `/git-repositories`, select a branch and issue/revoke temporary credentials. The page supports
 Tajik, Russian and English. Passwords expire, disappear after authentication
 denial and are cleared when leaving the page. Responses from a previous page
@@ -157,6 +157,36 @@ archived read-only behavior independently of the HTTP checks. Metadata edits
 use the existing bounded revision budget without changing stored bundle quota.
 Repeating an unchanged name or archive state does not consume a revision.
 
+## Offline Git bundle export
+
+**Download Git bundle** exports the original complete native bundle at the
+displayed repository revision. The same owner and recent MFA checks apply to an
+archived repository. A second live database read immediately before the response
+rejects revocation or a changed revision. The service returns at most 4 MiB with
+private/no-store headers, a fixed UUID/revision filename and SHA-256 checksum.
+The browser bounds its read, verifies the exact length/revision/checksum, and
+creates a download only after all checks succeed. Leaving the page cancels the
+export and prevents a late response from creating a download.
+
+The file contains complete reachable Git objects and all stored branches, with
+their original object IDs, binary files and merge parents. It is not an export
+of Studio names, permissions, owner identity, settings, reviews, approval state
+or audit rows. Store the downloaded source privately. A file the owner has
+already downloaded cannot be recalled by later session revocation.
+
+Use ordinary Git without any server connection to reconstruct it:
+
+```bash
+git clone --branch main -- VEYROST_BUNDLE_FILE repository
+git -C repository fsck --strict
+```
+
+The file's SHA-256 should match the checksum shown after download. This checks
+copy integrity; it is not a separate signature or replacement for the full
+private database recovery procedure. Export does not mutate the repository,
+spend a Git revision or change database quota. The existing snapshot namespace's
+fast-import export remains separate and unchanged.
+
 ## Persistence and resource contract
 
 | Boundary | Enforced limit |
@@ -200,7 +230,7 @@ history. It is not a backup of every historical server ref state.
 ## Executable isolated acceptance
 
 ```bash
-node --test tests/studio-native-git.test.mjs tests/studio-native-git-review.test.mjs tests/studio-native-git-lifecycle.test.mjs
+node --test tests/studio-native-git.test.mjs tests/studio-native-git-review.test.mjs tests/studio-native-git-lifecycle.test.mjs tests/studio-native-git-bundle-export.test.mjs
 bash scripts/studio-native-git-postgres.sh
 node scripts/studio-native-git-browser.mjs
 ```
@@ -223,7 +253,12 @@ one-winner merges, clean divergent two-parent history, retained target files,
 closed requests and conflicts without mutation. Lifecycle acceptance verifies
 stable clone URLs and object bytes, owner-scoped Unicode search, concurrent/stale
 renames, transactional rollback, archived SQL write denial, approval/password
-invalidation, reversible unarchive and archive-trigger drift. The browser covers the same
+invalidation, reversible unarchive and archive-trigger drift. Export acceptance
+downloads an archived repository, rejects foreign/revoked/expired sessions and
+stale revision pins, then clones the exported file entirely offline and verifies
+every branch, original commit bytes, binary file, merge history and strict fsck.
+The browser verifies a real download, denies corrupted or late export responses
+and covers the same
 controls, literal source rendering, mobile overflow and private-state cleanup.
 These are isolated fixtures, not evidence of active production Account or
 Git services.

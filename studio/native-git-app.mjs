@@ -27,7 +27,7 @@ h1,h2,h3,h4{line-height:1.25;overflow-wrap:anywhere}section,article,fieldset{min
 button,input,select{font:inherit;min-height:2.75rem;max-width:100%;box-sizing:border-box;margin:.25rem}button{cursor:pointer;padding:.4rem .7rem}
 label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.3rem}pre{padding:.75rem;max-width:100%;overflow:auto;background:color-mix(in srgb,CanvasText 6%,Canvas)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible{outline:3px solid Highlight;outline-offset:3px}
-#status{min-height:1.5em}article p{overflow-wrap:anywhere}@media(max-width:40rem){header,main{padding:.75rem}section,article,fieldset{padding:.7rem}button{width:100%;margin:.3rem 0}label{display:flex}input,select{min-width:0}pre{font-size:.8rem}}`;
+#status{min-height:1.5em}p{overflow-wrap:anywhere}@media(max-width:40rem){header,main{padding:.75rem}section,article,fieldset{padding:.7rem}button{width:100%;margin:.3rem 0}label{display:flex}input,select{min-width:0}pre{font-size:.8rem}}`;
 
 function nativeGitClient(){
  'use strict';
@@ -35,18 +35,57 @@ function nativeGitClient(){
  select.value=['ru','tg'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
  const t=(en,ru,tg)=>({en,ru,tg}[select.value]||en);
  const el=(name,text,props={})=>Object.assign(document.createElement(name),{textContent:text,...props});
- let busy=false,epoch=0,visible=true;
+ let busy=false,epoch=0,visible=true,exportAbort;const exportUrls=new Set();
  const clearPanels=()=>{
   for(const node of document.querySelectorAll('input[type="password"]'))node.value='';
+  for(const url of exportUrls)URL.revokeObjectURL(url);exportUrls.clear();
   $('repositories').replaceChildren();
  };
  const clearPrivate=()=>{clearPanels();$('name').value='';$('search').value=''};
- window.addEventListener('pagehide',()=>{epoch++;visible=false;busy=false;clearPrivate()});
+ window.addEventListener('pagehide',()=>{epoch++;visible=false;busy=false;exportAbort?.abort();clearPrivate()});
  window.addEventListener('pageshow',event=>{visible=true;if(event.persisted)task(load)});
- async function call(data){
-  const response=await fetch('/api/native-git',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ async function send(data,signal){
+  const response=await fetch('/api/native-git',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal});
   if(!response.ok)throw Error([401,403].includes(response.status)?'signin':response.status===413?'quota':response.status===409?'conflict':'failed');
-  return response.json();
+  return response;
+ }
+ async function call(data){return (await send(data)).json()}
+ async function downloadBundle(repo,area){
+  const start=epoch,controller=new AbortController();exportAbort=controller;
+  const timer=setTimeout(()=>controller.abort(),15000);let reader;
+  try{
+   const response=await send({action:'exportBundle',repositoryId:repo.repositoryId,revision:repo.revision},controller.signal);
+   const size=Number(response.headers.get('content-length')),digest=response.headers.get('x-veyrost-bundle-sha256');
+   const filename='veyrost-'+repo.repositoryId+'-r'+repo.revision+'.bundle';
+   if(response.headers.get('content-type')!=='application/x-git-bundle'||
+    response.headers.get('x-veyrost-repository-revision')!==String(repo.revision)||
+    response.headers.get('content-disposition')!=='attachment; filename="'+filename+'"'||
+    !Number.isSafeInteger(size)||size<32||size>4*1024*1024||!/^[0-9a-f]{64}$/.test(digest||'')||!response.body)throw Error('failed');
+   reader=response.body.getReader();const chunks=[];let total=0,count=0;
+   for(;;){
+    const {done,value}=await reader.read();
+    if(controller.signal.aborted||start!==epoch||!visible)throw Error('failed');
+    if(done)break;
+    if(++count>8192||!value?.length||(total+=value.length)>size)throw Error('failed');
+    chunks.push(value);
+   }
+   if(total!==size)throw Error('failed');
+   const bytes=new Uint8Array(total);let offset=0;
+   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+   const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),byte=>byte.toString(16).padStart(2,'0')).join('');
+   if(actual!==digest||controller.signal.aborted||start!==epoch||!visible)throw Error('failed');
+   const href=URL.createObjectURL(new Blob([bytes],{type:'application/x-git-bundle'}));
+   exportUrls.add(href);
+   const link=el('a','',{href,download:filename});link.click();setTimeout(()=>{URL.revokeObjectURL(href);exportUrls.delete(href)},1000);
+   area.replaceChildren(el('p',t('Downloaded revision ','Скачана ревизия ','Нусхаи гирифташуда ')+repo.revision+' · SHA-256 '+digest),
+    el('p',t('This file contains Git objects and branches. Store it privately; it excludes Studio settings and reviews.',
+     'Файл содержит объекты и ветки Git. Храните его приватно; настройки и запросы Studio в него не входят.',
+     'Файл объектҳо ва шохаҳои Git-ро дорад. Онро хусусӣ нигоҳ доред; танзимот ва дархостҳои Studio ба он дохил нестанд.')),
+    el('pre','git clone --branch main -- '+filename+' repository',{tabIndex:0}));
+  }finally{
+   clearTimeout(timer);controller.abort();if(exportAbort===controller)exportAbort=null;
+   if(reader){void reader.cancel().catch(()=>{});reader.releaseLock()}
+  }
  }
  async function task(fn){
   if(busy||!visible)return;
@@ -84,7 +123,7 @@ function nativeGitClient(){
     el('pre','git -c credential.helper= clone '+repo.cloneUrl),
     button(t('Read password · 2 min','Пароль чтения · 2 мин','Рамзи хондан · 2 дақ'),issue('read')));
    const label=el('label',t('Push branch: ','Ветка для push: ','Шоха барои push: '));label.append(branch);
-   const pullArea=el('div','');
+   const pullArea=el('div',''),exportArea=el('div','');
    async function loadPulls(){
     const start=epoch,{repository,pulls}=await call({action:'pulls',repositoryId:repo.repositoryId});
     if(start!==epoch||!visible)return;
@@ -134,7 +173,8 @@ function nativeGitClient(){
    panel.append(button(t('Revoke all Git passwords','Отозвать все пароли Git','Бозхондани ҳамаи рамзҳои Git'),async()=>{
      await call({action:'revoke',repositoryId:repo.repositoryId});clearTokens();
     }),tokenArea,el('pre',Object.entries(repo.refs).map(([name,oid])=>name+' '+oid).join('\n'),{tabIndex:0}),
-    button(t('Pull requests','Запросы на слияние','Дархостҳои муттаҳидсозӣ'),loadPulls),pullArea);
+    button(t('Pull requests','Запросы на слияние','Дархостҳои муттаҳидсозӣ'),loadPulls),pullArea,
+    button(t('Download Git bundle','Скачать Git bundle','Гирифтани Git bundle'),()=>downloadBundle(repo,exportArea)),exportArea);
    const settings=el('fieldset','');settings.append(el('legend',t('Repository settings','Настройки репозитория','Танзимоти репозиторий')));
    if(!repo.archived){
     const name=el('input','',{value:repo.name,maxLength:60,autocomplete:'off'}),nameLabel=el('label',t('Repository name','Название репозитория','Номи репозиторий'));
