@@ -7,6 +7,10 @@ import {readNativeGitBody} from './native-git-service.mjs';
 import {inspectPublicGitCandidate} from './native-git-public-scan.mjs';
 import {validPublicationAction,publicGitNamespace,publicGitSlug} from './native-git-public-store.mjs';
 const fail=code=>{throw new GitStoreError(code)};
+const safeErrorCodes=Object.freeze({ACCESS_DENIED:true,INVALID_ARGUMENTS:true,CONFLICT:true,CAPACITY:true,UNAVAILABLE:true,INTEGRITY:true,NOT_FOUND:true,SCAN_REJECTED:true,BUSY:true});
+export function publicGitErrorCode(error){
+ try{const code=error?.code;return typeof code==='string'&&Object.hasOwn(safeErrorCodes,code)?code:'UNAVAILABLE'}catch{return 'UNAVAILABLE'}
+}
 const same=(a,b)=>!!a&&!!b&&a.metadata.publicationId===b.metadata.publicationId&&a.metadata.snapshotId===b.metadata.snapshotId&&
  a.metadata.revision===b.metadata.revision&&a.metadata.digest===b.metadata.digest;
 export const gitPublicHeaders=Object.freeze({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
@@ -103,7 +107,7 @@ export function createPublicNativeGitService({enabled=false,isolated=false,origi
    if(!same(snapshot,latest)||!alive())return response(409);
    const bytes=advertise?Buffer.concat([packetLine('# service=git-upload-pack\n'),Buffer.from('0000'),output]):output;
    return new Response(bytes,{headers:{...gitPublicHeaders,'Content-Type':'application/x-git-upload-pack-'+(advertise?'advertisement':'result')}});
-  }catch(error){return response(error?.code==='CAPACITY'?429:error?.code==='BUSY'?503:503)}
+  }catch(error){return response(publicGitErrorCode(error)==='CAPACITY'?429:503)}
   finally{busy--}
  };
  service.stop=()=>{accepting=false};

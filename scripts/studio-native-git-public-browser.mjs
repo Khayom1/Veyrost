@@ -15,6 +15,36 @@ export async function publicGitBrowserAcceptance({backend,users,active,ownId,nam
   async function context(key){
    const c=await browser.newContext({viewport:{width:360,height:850},locale:'en-US',acceptDownloads:true});contexts.push(c);
    await c.addInitScript({content:axe});
+   await c.addInitScript(()=>{
+    const original=window.fetch.bind(window);
+    window.publicGitFixtureFault={kind:null,pulls:0,cancelled:0,release:null};
+    window.fetch=async(input,init)=>{
+     const response=await original(input,init),fault=window.publicGitFixtureFault;
+     let body;try{body=JSON.parse(init?.body||'null')}catch{}
+     const url=String(input);
+     const targeted=response.ok&&(
+      (['json-overflow','invalid-utf8','hold'].includes(fault.kind)&&body?.action==='list')||
+      (fault.kind==='raw-overflow'&&body?.operation==='raw')||
+      (fault.kind==='bundle-overflow'&&url.endsWith('/bundle')));
+     if(!targeted)return response;
+     const kind=fault.kind;fault.kind=null;fault.pulls=0;fault.cancelled=0;
+     if(kind==='hold')return new Promise(resolve=>{fault.release=()=>{fault.release=null;resolve(response)}});
+     const headers=new Headers(response.headers);
+     try{void response.body?.cancel()?.catch(()=>{})}catch{}
+     if(kind==='invalid-utf8'){
+      headers.delete('content-length');
+      const a=new TextEncoder().encode('{"namespace":"'),b=new TextEncoder().encode('","repositories":[],"publications":[],"publishingEnabled":false}');
+      const bytes=new Uint8Array(a.length+1+b.length);bytes.set(a);bytes[a.length]=255;bytes.set(b,a.length+1);
+      return new Response(bytes,{headers});
+     }
+     if(kind==='json-overflow')headers.delete('content-length');
+     const size=kind==='json-overflow'?65536:kind==='bundle-overflow'?1048576:Number(headers.get('content-length'));
+     return new Response(new ReadableStream({
+      pull(controller){fault.pulls++;if(fault.pulls>20){controller.close();return}controller.enqueue(new Uint8Array(size).fill(32))},
+      cancel(){fault.cancelled++}
+     }),{headers});
+    };
+   });
    if(key)await c.addCookies([{name:'fixture',value:key,url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}]);
    await c.route('**/*',async route=>{
     const request=route.request();
@@ -101,6 +131,47 @@ export async function publicGitBrowserAcceptance({backend,users,active,ownId,nam
   assert.deepEqual(publicAxe.violations.map(v=>({id:v.id,impact:v.impact})),[]);
   const text=await anon.p.locator('body').innerText();for(const u of Object.values(users))assert.equal(text.includes(u.ownerId),false);
   assert.equal(text.includes('PRIVATE_PROFILE_ONLY'),false);
+
+  // Actual browser ReadableStreams deliberately understate/omit length.
+  // The bounded reader must cancel before consuming the entire injected body.
+  await anon.p.getByRole('button',{name:'Refresh',exact:true}).click();await idle(anon.p);
+  await anon.p.getByRole('button',{name:'README.md',exact:true}).click();await idle(anon.p);
+  const beforeFaults=downloads;
+  await anon.p.evaluate(()=>{window.publicGitFixtureFault.kind='raw-overflow'});
+  await anon.p.getByRole('button',{name:'Download verified raw file',exact:true}).click();
+  await anon.p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
+  let fault=await anon.p.evaluate(()=>({pulls:window.publicGitFixtureFault.pulls,cancelled:window.publicGitFixtureFault.cancelled}));
+  assert.ok(fault.cancelled>0&&fault.pulls<6);assert.equal(downloads,beforeFaults);
+  await anon.p.getByRole('button',{name:'Refresh',exact:true}).click();await idle(anon.p);
+  await anon.p.evaluate(()=>{window.publicGitFixtureFault.kind='bundle-overflow'});
+  await anon.p.getByRole('button',{name:'Download verified Git bundle',exact:true}).click();
+  await anon.p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
+  fault=await anon.p.evaluate(()=>({pulls:window.publicGitFixtureFault.pulls,cancelled:window.publicGitFixtureFault.cancelled}));
+  assert.ok(fault.cancelled>0&&fault.pulls<8);assert.equal(downloads,beforeFaults);
+  await page.evaluate(()=>{window.publicGitFixtureFault.kind='json-overflow'});
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
+  fault=await page.evaluate(()=>({pulls:window.publicGitFixtureFault.pulls,cancelled:window.publicGitFixtureFault.cancelled}));
+  assert.ok(fault.cancelled>0&&fault.pulls<12);assert.equal(await page.locator('#content').innerText(),'');
+  await page.evaluate(()=>{window.publicGitFixtureFault.kind='invalid-utf8'});
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'));
+  assert.equal(await page.locator('#content').innerText(),'');
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();await idle(page);
+
+  // Keep the real sixty-second product deadline; the host deliberately holds
+  // an already-authorized result. A late release must not populate a new view.
+  await page.evaluate(()=>{window.publicGitFixtureFault.kind='hold'});
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.waitForFunction(()=>typeof window.publicGitFixtureFault.release==='function');
+  const began=Date.now();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Request rejected'),null,{timeout:70000});
+  assert.ok(Date.now()-began>=55000&&Date.now()-began<70000);
+  assert.equal(await page.locator('#content').innerText(),'');
+  await page.evaluate(()=>window.publicGitFixtureFault.release());
+  assert.equal(await page.locator('#content').innerText(),'');
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();await idle(page);
+  console.log('PASS browser streamed JSON/raw/bundle ceilings, fatal UTF-8, actual task deadline and late-response suppression');
 
   let enter,release;
   const entered=new Promise(r=>{enter=r}),gate=new Promise(r=>{release=r});hold={enter,gate};

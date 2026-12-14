@@ -147,13 +147,17 @@ try{
  await git(client,['checkout','-b','unpublished']);await writeFile(join(client,'PRIVATE_NEW_FILE.txt'),'Private subsequent commit\n');
  await git(client,['add','.']);await git(client,['commit','-qm','Unpublished subsequent commit']);
  const nextOid=(await git(client,['rev-parse','HEAD'])).toString().trim(),grant=await broker.issue(users.a,own.repositoryId,'write','refs/heads/unpublished');
+ assert.equal((await git(client,['show',nextOid+':PRIVATE_NEW_FILE.txt'])).toString(),'Private subsequent commit\n');
  await git(client,['push',gitOrigin+'/git/'+own.repositoryId+'.git','HEAD:refs/heads/unpublished'],grant.secret);
  published=await reader.lookup(namespaces.a,'personal');assert.deepEqual(published.refs,initial.refs);assert.deepEqual(published.bundle,initial.bundle);
  assert.equal((await git(clone,['ls-remote',remote])).toString().includes(nextOid),false);
  await call('a',payload(prepared,'a','personal',first.revision),409);
  const next=(await publish('a',own.repositoryId,'personal',first.revision)).publication;
  assert.equal((await reader.lookup(namespaces.a,'personal')).refs['refs/heads/unpublished'],nextOid);
- await git(clone,['fetch',remote]);assert.equal((await git(clone,['show',nextOid+':PRIVATE_NEW_FILE.txt'])).toString(),'Private subsequent commit\n');
+ assert.equal((await git(clone,['ls-remote',remote,'refs/heads/unpublished'])).toString().split(/\s/)[0],nextOid);
+ await git(clone,['fetch',remote,'refs/heads/unpublished:refs/remotes/origin/unpublished']);
+ assert.equal((await git(clone,['rev-parse','refs/remotes/origin/unpublished'])).toString().trim(),nextOid);
+ assert.equal((await git(clone,['show',nextOid+':PRIVATE_NEW_FILE.txt'])).toString(),'Private subsequent commit\n');
  console.log('PASS real TLS anonymous clone/fetch, original OIDs/binary/history, push denial, private-push isolation and explicit pinned republish');
 
  const unsafe=join(work,'unsafe');await mkdir(unsafe);await git(unsafe,['init','-q','--initial-branch=main']);

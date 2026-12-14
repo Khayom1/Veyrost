@@ -31,6 +31,7 @@ test('anonymous metadata/report projections reject extra private data, invalid I
 });
 test('public routes and transport fail closed without their independent release and containment gates',async()=>{
  const backend=createStudioPublicGitBackend();
+ for(const flag of ['true',1,{},null])assert.equal((await createStudioPublicGitBackend({enabled:flag}).fetch(new Request('https://studio.veyrost.com/git-publication'))).status,503);
  for(const path of ['/api/git-publication','/public-repositories','/api/public-git?query=&after='])
   assert.equal((await backend.fetch(new Request('https://studio.veyrost.com'+path))).status,503);
  assert.equal((await backend.gitFetch(new Request('https://git.example.invalid/public/developer-one/public-test.git/info/refs?service=git-upload-pack'))).status,503);
@@ -50,6 +51,14 @@ test('private publication API rejects CSRF, unauthenticated/extra authority and 
  assert.equal((await app(request('https://other.example.invalid'))).status,403);
  assert.equal((await app(request())).status,401);
  assert.equal((await createPublicGitApp({...options,admit:async()=>({allowed:true})})(request())).status,429);
+ assert.equal(calls,0);
+ for(const failure of [{get code(){throw Error('Throwing code getter')}},{code:Object.create(null)},Object.create({code:'toString'})]){
+  const bad=async()=>{throw failure};
+  const response=await createPublicGitApp({...options,admit:bad})(request());
+  assert.equal(response.status,503);assert.deepEqual(await response.json(),{error:'UNAVAILABLE'});
+  const git=createPublicNativeGitService({enabled:true,isolated:true,origin:'https://git.example.invalid',reader:{lookup:noop},admit:bad});
+  assert.equal((await git(new Request('https://git.example.invalid/public/developer-one/public-test.git/info/refs?service=git-upload-pack'))).status,503);
+ }
  assert.equal(calls,0);
 });
 test('actual Git anonymous advertisement is withheld after concurrent withdrawal and never accepts write credentials',async()=>{

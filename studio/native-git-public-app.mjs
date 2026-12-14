@@ -2,7 +2,7 @@ import {createGitPublicationStore,createPublicGitReader,validPublicationAction,v
 import {createCollaborativeNativeGitStore} from './native-git-collaboration-store.mjs';
 import {nativeGitIdentity,GitStoreError} from './native-git-store.mjs';
 import {readBoundedUtf8Body} from './cloud-repository-admission.mjs';
-import {gitPublicationAction,publicGitReadAction,createPublicNativeGitService,publicGitOrigin,gitPublicHeaders} from './native-git-public-service.mjs';
+import {gitPublicationAction,publicGitReadAction,createPublicNativeGitService,publicGitOrigin,gitPublicHeaders,publicGitErrorCode} from './native-git-public-service.mjs';
 import {publicGitClient} from './native-git-public-client.mjs';
 const origin='https://studio.veyrost.com';
 const headers={...gitPublicHeaders,'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
@@ -106,7 +106,7 @@ export function createPublicGitApp({enabled=false,publicEnabled=false,store,nati
    }
    const result=await publicGitReadAction({reader,namespace,slug,data,operation:'workspace',stillAllowed:alive});
    return result instanceof Response?result:json(200,result);
-  }catch(error){const code=Object.hasOwn(errorStatus,error?.code)?error.code:'UNAVAILABLE';return json(errorStatus[code],{error:code})}
+  }catch(error){const code=publicGitErrorCode(error);return json(errorStatus[code],{error:code})}
   finally{busy--}
  };
  app.stop=()=>{accepting=false};
@@ -119,7 +119,7 @@ function poolValid(pool,user){
   (typeof p.ssl.ca==='string'||Buffer.isBuffer(p.ssl.ca))&&p.ssl.ca.length>0;
 }
 export function createStudioPublicGitBackend({enabled=false,publicEnabled=false,nativePool,readerPool,gateway,admit,gitAdmit,gitOrigin,isolatedGit=false}={}){
- if(!enabled)return Object.freeze({fetch:async()=>blank(503),gitFetch:async()=>blank(503),stop(){}});
+ if(enabled!==true)return Object.freeze({fetch:async()=>blank(503),gitFetch:async()=>blank(503),stop(){},activeRequests:0,pendingHostWork:0});
  if(!poolValid(nativePool,'studio_git_runtime_backend')||[gateway?.verifyBrowserSession,gateway?.verifyLiveSession,admit].some(fn=>typeof fn!=='function')||
   (publicEnabled&&(readerPool===nativePool||!poolValid(readerPool,'studio_git_public_reader_backend')||!publicGitOrigin(gitOrigin)||isolatedGit!==true||typeof gitAdmit!=='function')))
   throw Error('Verified private/native and separate function-only anonymous pools required');

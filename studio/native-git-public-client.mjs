@@ -6,6 +6,7 @@ export function publicGitClient(){
  tg:{title:'Нусхаҳои оммавии Git',scope:'Нашри равшани нусхаи тағйирнопазир. Commit-и хусусии нав нусхаи нашршударо дигар намекунад.',refresh:'Навсозӣ',ready:'Омода',loading:'Боркунӣ…',error:'Дархост рад шуд. Навсозӣ ва дастрасиро санҷед.',private:'Нашри repository',namespace:'Номи таҳиягари шумо',slug:'Ном дар URL',name:'Сарлавҳаи оммавӣ',prepare:'Санҷиши repository',publish:'Нашри тамоми таърихи баста',confirm:'Матни дақиқи тасдиқро ворид кунед',warning:'Нашр ҳамаи объектҳои бастаро ошкор мекунад: ҳар branch, файлҳои пешина ва ҳазфшуда, маълумоти binary, паёмҳои commit, ном ва email-и муаллифон. Санҷиши аломатҳо ҳамаи сирҳоро намеёбад. Ҳар кас метавонад нусха гирад; қатъи дастрасӣ нусхаҳои гирифташударо барнамегардонад. Танҳо соҳиби repository ё соҳиби фаъоли organization метавонад нашр кунад.',screen:'Санҷиши аломатҳои объект',objects:'Объектҳо',bytes:'Ҳаҷми кушодашуда',findings:'Аломатҳои ёфтшуда',clear:'Аломати танзимшуда ёфт нашуд. Ин далели бехатарии тамоми таърих нест.',blocked:'Аломати танзимшуда ёфт шуд. Маълумотро аз тамоми таърих тоза карда, repository-и нав омода кунед.',gate:'Дастрасии оммавӣ бо release gate баста аст. Қатъи дастрасӣ имконпазир аст.',profile:'Аввал номи доимии таҳиягарро дар Profile созед.',pin:'Хеши манбаи санҷидашуда',revision:'Версия',active:'Нашршуда',withdrawn:'Дастрасӣ қатъ шуд',withdraw:'Қатъи дастрасии оммавӣ',reports:'Шикоятҳо ва таърихи нашр',reviewed:'Баррасишуда қайд кардан',audit:'Таърихи нашр',none:'Сабт нест',search:'Ҷустуҷӯ',next:'Саҳифаи оянда',previous:'Ҷузвдони асосӣ',branch:'Branch',history:'Таърихи commit',fileHistory:'Таърихи файл',commit:'Тафсилоти commit',compare:'Муқоиса бо parent',download:'Гирифтани файли санҷидашуда',bundle:'Гирифтани Git bundle-и санҷидашуда',clone:'Clone-и беноми танҳо хондан',tree:'Дарахти файлҳо',binary:'Файли binary ё калон: онро бо санҷиш гиред.',unsupported:'Symlink ва Git link нишон дода мешаванд, вале пайгирӣ намешаванд.',readme:'Намоиши README',contentSearch:'Ҷустуҷӯи матни айнӣ',report:'Гузориши сӯиистифода',reason:'Сабаб',message:'Тафсилоти гузориш',send:'Фиристодани гузориш',accepted:'Гузориш барои ношир сабт шуд. Огоҳии берунӣ ё қатъи худкори дастрасӣ иҷро нашуд.',source:'Манбаъ',back:'Ба repository-ҳо',empty:'Мувофиқат нест',closed:'Намоиши хусусӣ тоза шуд. Барои боркунӣ навсозӣ кунед.',selection:'Repository-ро интихоб кунед',copy:'URL-и нишоншударо нусха гиред',security:'Амният',malware:'Коди зараровар',copyright:'Ҳуқуқи муаллиф',abuse:'Сӯиистифода',other:'Дигар'}
  };
  let language='en',epoch=0,busy=false,controller=new AbortController(),state=null,selected=null,privatePage=location.pathname==='/git-publication';
+ const tasks=new Map(),taskMilliseconds=60000;let pendingFetches=0;
  const content=document.querySelector('#content'),status=document.querySelector('#status'),choice=document.querySelector('#language');
  const t=key=>translations[language][key]||key;
  const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
@@ -14,23 +15,79 @@ export function publicGitClient(){
   const l=node('label',label),e=node(tag);e.value=value;e.maxLength=max;e.setAttribute('aria-label',label);l.append(e);parent.append(l);return e;
  }
  function link(label,href){const a=node('a',label);a.href=href;return a}
- function clear(){epoch++;controller.abort();controller=new AbortController();busy=false;state=null;selected=null;content.replaceChildren();status.textContent=t('closed')}
- function current(ticket){return ticket===epoch&&!controller.signal.aborted}
+ function clear(){
+  epoch++;for(const task of tasks.values())task.controller.abort();controller=new AbortController();busy=false;state=null;selected=null;
+  content.replaceChildren();status.textContent=t('closed');
+ }
+ function current(ticket){
+  const task=tasks.get(ticket);return ticket===epoch&&!!task&&task.controller===controller&&!task.controller.signal.aborted&&performance.now()<task.expires;
+ }
+ async function waitTask(promise,task){
+  const pending=Promise.resolve(promise);
+  if(!current(task.ticket)){void pending.catch(()=>{});throw Error('Expired view')}
+  let abort;
+  try{return await Promise.race([pending,new Promise((_,reject)=>{
+   abort=()=>reject(Error('Expired view'));task.controller.signal.addEventListener('abort',abort,{once:true});
+   if(task.controller.signal.aborted)abort();
+  })])}finally{if(abort)task.controller.signal.removeEventListener('abort',abort)}
+ }
  async function work(fn){
-  if(busy)return;
-  busy=true;const ticket=epoch;status.textContent=t('loading');
-  try{await fn(ticket);if(current(ticket))status.textContent=t('ready')}
-  catch(error){if(current(ticket)){status.textContent=t('error');if([401,403,404].includes(error?.status)){state=null;selected=null;content.replaceChildren()}}}
-  finally{if(current(ticket))busy=false}
+  if(busy||tasks.size>=2)return;
+  busy=true;const ticket=++epoch;controller=new AbortController();
+  const task={ticket,controller,expires:performance.now()+taskMilliseconds};tasks.set(ticket,task);status.textContent=t('loading');
+  const timer=setTimeout(()=>task.controller.abort(),taskMilliseconds);
+  const running=Promise.resolve().then(()=>fn(ticket));
+  // The task retains its slot until actual settlement, including after the
+  // visible deadline or pagehide. An old finalizer cannot unlock a new task.
+  running.then(()=>tasks.delete(ticket),()=>tasks.delete(ticket));
+  try{await waitTask(running,task);if(ticket===epoch&&!task.controller.signal.aborted)status.textContent=t('ready')}
+  catch(error){
+   if(ticket===epoch){
+    status.textContent=t('error');let code;
+    try{code=typeof error?.status==='number'?error.status:null}catch{}
+    if(task.controller.signal.aborted||[401,403,404].includes(code)){state=null;selected=null;workspace=null;view=null;content.replaceChildren()}
+   }
+  }finally{clearTimeout(timer);if(ticket===epoch)busy=false}
+ }
+ async function boundedBytes(response,max,ticket){
+  const task=tasks.get(ticket),declared=response.headers.get('content-length');
+  if(!task||!Number.isSafeInteger(max)||max<0||max>4194304||
+   (declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>max)))throw Error('Response budget');
+  const reader=response.body?.getReader();if(!reader)throw Error('Missing response');
+  const chunks=[];let total=0,count=0,empty=0;
+  try{
+   for(;;){
+    const {done,value}=await waitTask(reader.read(),task);if(!current(ticket))throw Error('Expired view');if(done)break;
+    if(!(value instanceof Uint8Array)||++count>8192||(value.length===0&&++empty>16))throw Error('Response chunks');
+    total+=value.byteLength;if(total>max)throw Error('Response budget');chunks.push(value);
+    if(count%64===0)await waitTask(new Promise(resolve=>setTimeout(resolve,0)),task);
+   }
+   if(declared!==null&&Number(declared)!==total)throw Error('Response length');
+   const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}return bytes;
+  }finally{
+   try{void Promise.resolve(reader.cancel()).catch(()=>{})}catch{}
+   try{reader.releaseLock()}catch{}
+  }
  }
  async function request(path,data,ticket,raw=false){
-  const response=await fetch(path,{method:data===undefined?'GET':'POST',credentials:privatePage?'same-origin':'omit',
-   headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});
+  const task=tasks.get(ticket);if(!task||!current(ticket))throw Error('Expired view');
+  if(pendingFetches>=4)throw Error('Pending request capacity');
+  pendingFetches++;let fetching;
+  try{fetching=Promise.resolve(fetch(path,{method:data===undefined?'GET':'POST',credentials:privatePage?'same-origin':'omit',
+   headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:task.controller.signal}))}
+  catch(error){pendingFetches--;throw error}
+  fetching.then(()=>{pendingFetches--},()=>{pendingFetches--});
+  const response=await waitTask(fetching.then(value=>{
+   if(!current(ticket)){try{void value.body?.cancel()?.catch(()=>{})}catch{}throw Error('Expired view')}return value;
+  }),task);
   if(!current(ticket))throw Error('Expired view');
-  if(!response.ok){const e=Error('Rejected');e.status=response.status;throw e}
+  if(!response.ok){try{void response.body?.cancel()?.catch(()=>{})}catch{}const e=Error('Rejected');e.status=response.status;throw e}
   if(raw)return response;
-  const text=await response.text();if(!current(ticket)||text.length>524288)throw Error('Expired or oversized view');
-  return JSON.parse(text);
+  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')||'')){
+   try{void response.body?.cancel()?.catch(()=>{})}catch{}throw Error('Unexpected response');
+  }
+  const bytes=await boundedBytes(response,524288,ticket);if(!current(ticket))throw Error('Expired view');
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
  }
  const privateApi=(data,ticket)=>request('/api/git-publication',data,ticket);
  function labels(){
@@ -125,7 +182,9 @@ export function publicGitClient(){
   const declared=response.headers.get('content-length'),hash=response.headers.get('x-veyrost-content-sha256'),oid=response.headers.get('x-veyrost-git-oid');
   if(!declared||!/^\d+$/.test(declared)||Number(declared)>4194304||!/^[a-f0-9]{64}$/.test(hash||'')||
    (expectedDigest&&hash!==expectedDigest)||(expectedOid&&oid!==expectedOid)||(expectedSize!==undefined&&Number(declared)!==expectedSize))throw Error('Unverified download');
-  const data=await response.arrayBuffer();if(!current(ticket)||data.byteLength!==Number(declared))throw Error('Unverified download');
+  if(expectedOid&&(!Number.isSafeInteger(expectedSize)||expectedSize<0||expectedSize>1048576))throw Error('Invalid selected file size');
+  const bytes=await boundedBytes(response,expectedOid?expectedSize:Math.min(4194304,Number(declared)),ticket),data=bytes.buffer;
+  if(!current(ticket)||data.byteLength!==Number(declared))throw Error('Unverified download');
   const hex=value=>Array.from(new Uint8Array(value),n=>n.toString(16).padStart(2,'0')).join('');
   if(hex(await crypto.subtle.digest('SHA-256',data))!==hash)throw Error('Unverified download');
   let filename=hash+'.bundle';
