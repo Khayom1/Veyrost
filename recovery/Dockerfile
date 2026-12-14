@@ -29,7 +29,9 @@ RUN case "$TARGETARCH" in \
     && rm -rf /tmp/age /tmp/age.tar.gz
 COPY --from=vault /usr/lib/postgresql/17/lib/supabase_vault.so /usr/lib/postgresql/17/lib/
 COPY --from=vault /usr/share/postgresql/17/extension/supabase_vault* /usr/share/postgresql/17/extension/
-COPY account-postgres-recovery.sh account-recovery-entry.sh account-recovery-metadata.py account-recovery-metadata.sql account-recovery-fixture.sql account-recovery-acceptance.sh /opt/veyrost/scripts/
+# Build context uses umask 077. Give the nonroot runtime explicit read/execute
+# access to reviewed public code; private inputs never enter these image layers.
+COPY --chmod=0555 account-postgres-recovery.sh account-recovery-entry.sh account-recovery-metadata.py account-recovery-metadata.sql account-recovery-fixture.sql account-recovery-acceptance.sh /opt/veyrost/scripts/
 ENV PATH=/usr/lib/postgresql/17/bin:/usr/local/bin:/usr/bin:/bin
 WORKDIR /work
 ENTRYPOINT ["/bin/bash", "/opt/veyrost/scripts/account-recovery-entry.sh"]
