@@ -1,0 +1,58 @@
+name: Studio combined product acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studio/product-*'
+      - 'studio/project-*'
+      - 'studio/discussion-*'
+      - 'studio/profile-*'
+      - 'studio/native-git-*'
+      - 'studio/collaboration-*'
+      - 'studio/account-gateway.mjs'
+      - 'studio/cloud-repository-store.mjs'
+      - 'studio/cloud-repository-admission.mjs'
+      - 'studio/postgres-transport.mjs'
+      - 'scripts/studio-product-integration-*'
+      - 'scripts/studio-standalone-postgres-plan.mjs'
+      - 'tests/studio-product-backend.test.mjs'
+      - '.github/workflows/studio-product-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-product-integration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  product:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Verify default-off composition and private ingress boundaries
+        run: node --test tests/studio-product-backend.test.mjs
+      - name: Prepare disposable PostgreSQL 17, Git and Chromium
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1 playwright@1.56.1 axe-core@4.10.3
+          docker build --tag studio-product-integration-fixture - <<'DOCKER'
+          FROM postgres:17-trixie
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates chromium git
+          USER postgres
+          WORKDIR /repo
+          ENTRYPOINT ["/bin/bash"]
+          DOCKER
+      - name: Apply all optional schemas together and exercise composed backend
+        run: |
+          docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
+            --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
+            studio-product-integration-fixture scripts/studio-product-integration-postgres.sh
