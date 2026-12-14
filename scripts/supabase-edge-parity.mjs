@@ -35,13 +35,23 @@ function expectedFiles(ref, slug, blob) {
 }
 
 function sourcePath(slug, raw) {
-  if (typeof raw !== "string" || raw.length > 512 || !/^[a-z0-9_./-]+$/i.test(raw) ||
+  if (typeof raw !== "string" || !raw.length || raw.length > 512 || /[^a-z0-9_./-]/i.test(raw) ||
       raw.split("/").some(part => !part || part === "." || part === "..")) throw Error("Invalid exported module path");
   if (raw.startsWith(root)) return raw;
   if (raw.startsWith(slug + "/") || raw.startsWith("_shared/")) return root + raw;
   const exported = raw.match(/^user_fn_[^/]+\/(source|_shared)\/(.+)$/);
   if (exported) return root + (exported[1] === "source" ? slug : "_shared") + "/" + exported[2];
   throw Error("Unrecognized export layout");
+}
+
+function entrypointPath(slug, raw) {
+  // Match the observed Supabase bundle locations without URL decoding or path
+  // normalization. Encodings, authorities and dot segments must not become an
+  // apparently reviewed entrypoint after a lossy conversion.
+  if (typeof raw !== "string" || raw.length > 512) throw Error("Missing deployed entrypoint");
+  const exported = raw.match(/^(?:file:\/\/\/(?:tmp\/)?|\/tmp\/)((user_fn_[a-zA-Z0-9_-]+)\/(?:source|_shared)\/.+)$/);
+  if (!exported || exported[0] !== raw) throw Error("Unrecognized deployed entrypoint layout");
+  return { path: sourcePath(slug, exported[1]), bundle: exported[2] };
 }
 
 /** Compares authenticated source exports with Git blobs; never prints source or credentials. */
@@ -57,10 +67,14 @@ export function compareEdgeExport(snapshot, ref, blob = readGitBlob) {
         !Array.isArray(live.files) || !live.files.length || live.files.length > 64) throw Error("Incomplete deployed metadata");
     const declared = config.match(new RegExp("^\\[functions\\." + slug + "\\]\\s*\\nverify_jwt\\s*=\\s*(true|false)\\s*$", "m"))?.[1];
     if (declared === undefined) throw Error("Reviewed JWT policy missing");
+    const entrypoint = entrypointPath(slug, live.entrypoint_path);
+    const entrypointMatches = entrypoint.path === root + slug + "/index.ts";
     const expected = expectedFiles(ref, slug, blob);
     const observed = new Map();
     for (const file of live.files) {
       const path = sourcePath(slug, file.name);
+      const bundle = file.name.match(/^(user_fn_[^/]+)\//)?.[1];
+      if (bundle && bundle !== entrypoint.bundle) throw Error("Entrypoint and exported bundle differ");
       if (typeof file.content !== "string" || Buffer.byteLength(file.content) > maxExport || observed.has(path)) throw Error("Invalid exported module");
       observed.set(path, digest(Buffer.from(file.content, "utf8")));
     }
@@ -68,8 +82,8 @@ export function compareEdgeExport(snapshot, ref, blob = readGitBlob) {
     const changed = [...expected.keys()].filter(path => observed.has(path) && expected.get(path) !== observed.get(path)).sort();
     const extra = [...observed.keys()].filter(path => !expected.has(path)).sort();
     const jwtMatches = live.verify_jwt === (declared === "true");
-    return { slug, version: live.version, jwtMatches, importMapAbsent: !live.import_map, expectedFiles: expected.size, missing, changed, extra,
-      ok: jwtMatches && !live.import_map && !missing.length && !changed.length && !extra.length };
+    return { slug, version: live.version, entrypointMatches, jwtMatches, importMapAbsent: !live.import_map, expectedFiles: expected.size, missing, changed, extra,
+      ok: entrypointMatches && jwtMatches && !live.import_map && !missing.length && !changed.length && !extra.length };
   });
   return { commit: ref, ok: functions.every(f => f.ok), functions };
 }
