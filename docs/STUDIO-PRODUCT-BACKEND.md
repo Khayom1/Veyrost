@@ -4,7 +4,7 @@
 
 This source candidate composes the Account-bound Studio gateway with the real
 organization, project, discussion, private activity inbox, profile and canonical
-Git browsing/editor/publication implementations.
+Git browsing/editor/publication and private bundle-import implementations.
 It does not create a server, activate a database login, migrate a hosted
 database, publish customer content or deploy a Worker. Its default is disabled.
 
@@ -41,6 +41,13 @@ The host must supply:
 - A dedicated cookie-free HTTPS `gitOrigin` and `isolatedGit: true`. These
   are assertions from an approved host configuration, not evidence that a
   server name or a container alone provides adequate isolation.
+- `gitImport` is separately false by default. Explicitly enabling this boolean
+  mounts the four private import routes and a TG/RU/EN navigation link.
+  It uses the existing native pool, live Account/MFA checks, trusted
+  `native-import` admission scope and isolated Git process budget.
+  The binary API is passed directly to its own bounded envelope reader:
+  it is not coerced into a JSON body or silently truncated by another module.
+  Enabling import does not enable either public-delivery gate.
 - `publicProfiles` is separately false by default. Setting it true permits
   the existing explicit per-user publication workflow and anonymous projection.
   It never publishes a draft automatically.
@@ -77,6 +84,7 @@ they do not claim a distributed WAF.
 | --- | --- |
 | `https://studio.veyrost.com` | `/`, `/workspace`, organizations, shared projects/issues, discussions, private activity inbox, private profile, native repositories, canonical editor/workspace and review/access pages |
 | Same Studio origin | Exact `/auth/start`, `/auth/callback`, `/auth/logout` routes pass to the existing Account gateway |
+| Same Studio origin | `/git-import`, `/native-import.js`, `/native-import.css` and binary `/api/native-import` require `gitImport: true`; the default hides navigation and returns503 for direct paths |
 | Same Studio origin | Exact module APIs retain their own strict method, Origin, content-type, input and live-session checks |
 | Same Studio origin | `/git-publication` and its exact API retain live Account/MFA and repository-owner checks; `/public-repositories` and `/api/public-git/...` require the separate `publicGit` gate |
 | Dedicated Git HTTPS origin | Only `gitFetch` handles private `/git/...` advertisement/upload/receive and separately gated anonymous `/public/...` advertisement/upload-pack endpoints; cookies and Origin headers are rejected; public receive-pack is unavailable |
@@ -111,6 +119,7 @@ PostgreSQL 17 fixture:
 10. `studio/native-git-draft.sql`.
 11. `studio/native-git-public-schema.sql`.
 12. `studio/inbox-schema.sql`.
+13. `studio/native-git-import.sql`.
 
 Production requires a reviewed migration ledger matching its actual existing
 schema. This list is not permission to rerun one-time migrations or replace
@@ -151,6 +160,13 @@ same database. It verifies:
   through the default private backend.
 - Canonical branch creation, actor-private draft IDOR rejection, save/stage/
   commit and real authenticated Git fetch verify the exact new object.
+- Separately enabled private import consumes an original full-history binary
+  bundle larger than64KiB through its own bounded envelope. Original bytes,
+  refs, OIDs and binary data survive SQL persistence and actual private
+  clone/fsck. Replays are idempotent; a changed Account subject and another
+  user's private repository access are denied. Actual browser upload, inspect,
+  explicit confirmation and repository navigation persist a second import
+  under the intended verified actor.
 - Current discussion/project metadata reaches a private inbox without copying
   message bodies or other actors' identities. Stale-account acknowledgement
   and cross-organization requests are denied.
@@ -185,7 +201,10 @@ Source presence and syntax parsing are not acceptance evidence.
 
 1. Stop new admissions on both origins. `backend.stop()` is one-way and
    prevents new control and Git requests and stops the new editor, inbox and
-   public Git submodules. Their final authorization checks see the stop.
+   public Git and import submodules. In-flight inbox/public Git/import checks see the stop.
+   Already-admitted draft operations retain their normal final live-session,
+   permission, revision and deadline checks and must be drained; draft stop
+   prevents new admissions rather than promising cancellation.
    `activeRequests` is an aggregate drain counter including nested module/SQL
    work; it can count nested layers of one request. `pendingHostWork` similarly
    includes pending callback slots at each layer, including after a response
@@ -199,7 +218,7 @@ Source presence and syntax parsing are not acceptance evidence.
    history and audit. Never route an adopted repository through an old
    owner-only fallback.
 5. Re-enable only a reviewed composition and matching migrations after
-   private integrity/recovery checks. Keep both public gates off until separately
+   private integrity/recovery checks. Keep import and both public gates off until separately
    approved. Turning off public delivery alone retains a live private withdrawal
    path; stopping the whole backend does not promise that existing public copies
    elsewhere are erased. No destructive schema rollback is included.
@@ -215,7 +234,9 @@ explicit staged commit updates canonical objects and refs. Public publication
 copies an approved complete bundle and does not follow subsequent private
 pushes. The activity inbox projects current authorized source metadata and
 stores private monotonic read watermarks; it has no delivery worker or realtime
-connection. See the dedicated editor, public snapshot and inbox documents for
+connection. Private import retains the original accepted bundle and an immutable
+request receipt; it never overwrites an existing repository or grants public access.
+See the dedicated editor, public snapshot, import and inbox documents for
 their quotas, source-specific tests and retained-data limits.
 
 Public file content is rendered as inert text or downloaded as a verified

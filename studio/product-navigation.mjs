@@ -1,12 +1,13 @@
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
  'X-Robots-Tag':'noindex, nofollow','Cross-Origin-Resource-Policy':'same-origin',
  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
-export function productNavigation(request,{publicProfiles=false,publicGit=false}={}){
+export function productNavigation(request,{publicProfiles=false,publicGit=false,gitImport=false}={}){
  const path=new URL(request.url).pathname;
  if(path==='/product-navigation.js')return new Response('('+navigation.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
  if(path==='/product-navigation.css')return new Response(css,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
  const links=[
   ['/git-repositories','repositories','Repositories'],['/git-workspace','workspace','Git workspace'],
+  ...(gitImport===true?[['/git-import','gitImport','Import a private Git bundle']]:[]),
   ['/git-editor','editor','Canonical Git editor'],['/git-collaboration','review','Code review and access'],['/organizations','organizations','Organizations and teams'],
   ['/inbox','inbox','Private activity inbox'],['/projects','projects','Projects and issues'],['/discussions','discussions','Discussions'],['/profile','profile','Developer profile'],
   ['/git-publication','publication','Git publication controls'],
@@ -33,6 +34,7 @@ function navigation(){
   intro:['Manage repositories and work with your organization.','Управляйте репозиториями и работайте с организацией.','Репозиторийҳоро идора кунед ва бо ташкилот ҳамкорӣ намоед.'],
   repositories:['Repositories','Репозитории','Репозиторийҳо'],workspace:['Git workspace','Рабочая область Git','Муҳити Git'],
   editor:['Canonical Git editor','Редактор канонического Git','Муҳаррири Git-и аслӣ'],
+  gitImport:['Import a private Git bundle','Импорт приватного пакета Git','Ворид кардани бастаи хусусии Git'],
   inbox:['Private activity inbox','Личная лента активности','Паёмдони хусусии фаъолият'],
   publication:['Git publication controls','Управление публикацией Git','Идоракунии нашри Git'],
   publicGit:['Public Git snapshots','Публичные снимки Git','Нусхаҳои оммавии Git'],

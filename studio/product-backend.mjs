@@ -9,6 +9,7 @@ import {productNavigation} from './product-navigation.mjs';
 import {createNativeGitDraftBackend} from './native-git-draft-app.mjs';
 import {createStudioPublicGitBackend} from './native-git-public-app.mjs';
 import {createStudioInboxBackend} from './inbox-app.mjs';
+import {createNativeGitImportBackend} from './native-git-import-app.mjs';
 
 const origin='https://studio.veyrost.com';
 const headers=Object.freeze({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
@@ -23,6 +24,7 @@ const nativeRoutes=new Set(['/git-repositories','/native-git.js','/native-git.cs
  '/git-workspace','/git-workspace.js','/git-workspace.css','/git-collaboration','/git-collaboration.js','/git-collaboration.css']);
 const draftRoutes=new Set(['/git-editor','/native-draft.js','/native-draft.css','/api/native-draft']);
 const inboxRoutes=new Set(['/inbox','/inbox.js','/inbox.css','/api/inbox']);
+const importRoutes=new Set(['/git-import','/native-import.js','/native-import.css','/api/native-import']);
 const publicationRoutes=new Set(['/git-publication','/git-publication.js','/git-publication.css','/api/git-publication',
  '/public-repositories','/public-git.js','/public-git.css','/api/public-git']);
 const authRoutes=new Set(['/auth/start','/auth/callback','/auth/logout']);
@@ -47,10 +49,10 @@ function dedicatedGit(value){
 // A composition factory, not a deployment entrypoint. Host-owned verified pools,
 // Account gateway and trusted ingress controls are mandatory. Revocation remains
 // a private binding and is never selected by the public HTTP router.
-export function createStudioProductBackend({enabled=false,publicProfiles=false,publicGit=false,collaborationPool,nativePool,publicGitPool,
+export function createStudioProductBackend({enabled=false,publicProfiles=false,publicGit=false,gitImport=false,collaborationPool,nativePool,publicGitPool,
  gateway,admit,gitAdmit,gitOrigin,isolatedGit=false}={}){
  if(enabled!==true)return Object.freeze({fetch:async()=>answer(503),gitFetch:async()=>answer(503)});
- if(typeof publicProfiles!=='boolean'||typeof publicGit!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
+ if(typeof publicProfiles!=='boolean'||typeof publicGit!=='boolean'||typeof gitImport!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
   collaborationPool===nativePool||!validPool(collaborationPool,'studio_collab_runtime_backend')||
   !validPool(nativePool,'studio_git_runtime_backend')||
   (publicGit&&(publicGitPool===nativePool||publicGitPool===collaborationPool||!validPool(publicGitPool,'studio_git_public_reader_backend')))||
@@ -81,6 +83,7 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
  const git=createNativeGitService({enabled:true,isolated:true,origin:gitOrigin,store:nativeStore,broker,admit:gitAdmission});
  const drafts=createNativeGitDraftBackend({enabled:true,isolated:true,pool:nativePool,gateway:boundGateway,admit:controlAdmission});
  const inbox=createStudioInboxBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission});
+ const imports=createNativeGitImportBackend({enabled:gitImport,isolated:isolatedGit,pool:nativePool,gateway:boundGateway,admit:controlAdmission});
  const publication=createStudioPublicGitBackend({enabled:true,publicEnabled:publicGit,nativePool,readerPool:publicGitPool,
   gateway:boundGateway,admit:controlAdmission,gitAdmit:gitAdmission,gitOrigin,isolatedGit:true});
  let inFlight=0,gitInFlight=0,accepting=true;
@@ -100,12 +103,13 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
   else if(nativeRoutes.has(path))handler=native;
   else if(draftRoutes.has(path))handler=drafts.fetch;
   else if(inboxRoutes.has(path))handler=inbox.fetch;
+  else if(importRoutes.has(path))handler=imports.fetch;
   else if(publicationRoutes.has(path)||path.startsWith('/public-repositories/')||path.startsWith('/api/public-git/'))handler=publication.fetch;
   else if(['/profile','/profile.js','/profile.css','/api/profile','/developers','/api/developers'].includes(path)||
    path.startsWith('/developers/')||path.startsWith('/api/developers/'))handler=profiles.fetch;
   else if(['/','/workspace','/product-navigation.js','/product-navigation.css'].includes(path)){
    if(request.method!=='GET'||url.search)return answer(404);
-   return productNavigation(request,{publicProfiles,publicGit});
+   return productNavigation(request,{publicProfiles,publicGit,gitImport});
   }else if(path==='/repositories'&&request.method==='GET'&&!url.search){
    // Account's existing callback points here. This explicit navigation alias
    // never imports or converts the older text-snapshot repository model.
@@ -132,8 +136,8 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
   // Stops new admissions. The host must then drain active requests/pools before
   // NOLOGIN; this method deliberately never drops data or reenables a legacy
   // owner-only adapter. Existing requests retain their normal final live checks.
-  stop(){accepting=false;drafts.stop();inbox.stop();publication.stop();},
-  get activeRequests(){return inFlight+gitInFlight+drafts.activeRequests+inbox.activeRequests+inbox.activeStoreCommands+publication.activeRequests;},
-  get pendingHostWork(){return pendingHostWork+drafts.pendingHostWork+inbox.pendingHostWork+publication.pendingHostWork;}
+  stop(){accepting=false;drafts.stop();inbox.stop();imports.stop();publication.stop();},
+  get activeRequests(){return inFlight+gitInFlight+drafts.activeRequests+inbox.activeRequests+inbox.activeStoreCommands+imports.activeRequests+publication.activeRequests;},
+  get pendingHostWork(){return pendingHostWork+drafts.pendingHostWork+inbox.pendingHostWork+imports.pendingHostWork+publication.pendingHostWork;}
  });
 }

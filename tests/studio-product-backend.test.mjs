@@ -27,6 +27,7 @@ test('composition is disabled by default and rejects shared, overprivileged, unb
   o=>{o.gitOrigin=origin;},
   o=>{o.publicProfiles='true';},
   o=>{o.publicGit='true';},
+  o=>{o.gitImport='true';},
   o=>{o.publicGit=true;},
   o=>{o.publicGit=true;o.publicGitPool=o.nativePool;},
   o=>{o.publicGit=true;o.publicGitPool=o.collaborationPool;},
@@ -60,6 +61,9 @@ test('exact router preserves Account auth and keeps revocation, SQL and Git wire
  assert.ok(html.includes('href="/discussions"'));assert.ok(html.includes('href="/git-workspace"'));
  assert.ok(html.includes('href="/git-editor"'));assert.ok(html.includes('href="/inbox"'));assert.ok(html.includes('href="/git-publication"'));
  assert.equal(html.includes('href="/public-repositories"'),false);
+ assert.equal(html.includes('href="/git-import"'),false);
+ for(const path of ['/git-import','/native-import.js','/native-import.css','/api/native-import'])
+  assert.equal((await app.fetch(new Request(origin+path))).status,503);
  for(const path of ['/public-repositories','/api/public-git?query=&after='])
   assert.equal((await app.fetch(new Request(origin+path))).status,503);
  for(const [path,action]of [['/api/native-draft','list'],['/api/inbox','organizations'],['/api/git-publication','list']]){
@@ -140,5 +144,20 @@ test('public Git is independent of public profiles and requires its own function
  for(const path of ['/git-editor','/inbox','/git-publication','/public-repositories'])
   assert.equal((await app.fetch(new Request(origin+path))).status,503);
  assert.equal((await app.gitFetch(new Request(gitOrigin+'/public/synthetic/fixture.git/info/refs?service=git-upload-pack'))).status,503);
+ assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
+});
+
+test('native bundle import has a separate default-off exact binary route and shares verified private identity',async()=>{
+ const o=options();o.gitImport=true;const app=createStudioProductBackend(o);
+ const html=await(await app.fetch(new Request(origin+'/'))).text();
+ assert.ok(html.includes('href="/git-import"'));assert.equal(html.includes('href="/public-repositories"'),false);
+ assert.equal((await app.fetch(new Request(origin+'/git-import'))).status,200);
+ const data=Buffer.from(JSON.stringify({action:'list'})),prefix=Buffer.alloc(4);prefix.writeUInt32BE(data.length);
+ const request=new Request(origin+'/api/native-import',{method:'POST',
+  headers:{Origin:origin,'Content-Type':'application/vnd.veyrost.git-import'},body:Buffer.concat([prefix,data])});
+ assert.equal((await app.fetch(request)).status,401);
+ for(const path of ['/api/native-import/extra','/git-import/extra'])
+  assert.equal((await app.fetch(new Request(origin+path))).status,404);
+ app.stop();assert.equal((await app.fetch(new Request(origin+'/git-import'))).status,503);
  assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
 });

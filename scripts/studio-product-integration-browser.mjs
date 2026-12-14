@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {mkdtemp,mkdir,rm} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url),{chromium}=require('playwright');
-export async function productIntegrationBrowserAcceptance({backend,published,users,tokens,active,alpha,projectId,repositoryId,privateDraftId,publicPath}){
+export async function productIntegrationBrowserAcceptance({backend,published,users,tokens,active,alpha,projectId,repositoryId,privateDraftId,publicPath,importBundle}){
  const root=await mkdtemp('/tmp/studio-product-browser-');
  await mkdir(root+'/config');await mkdir(root+'/cache');
  const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',
@@ -38,7 +38,7 @@ export async function productIntegrationBrowserAcceptance({backend,published,use
    assert.deepEqual(violations,[]);
   }
   const links=await a.locator('#navigation a').evaluateAll(nodes=>nodes.map(n=>new URL(n.href).pathname));
-  assert.deepEqual(links,['/git-repositories','/git-workspace','/git-editor','/git-collaboration','/organizations','/inbox','/projects','/discussions','/profile','/git-publication']);
+  assert.deepEqual(links,['/git-repositories','/git-workspace','/git-import','/git-editor','/git-collaboration','/organizations','/inbox','/projects','/discussions','/profile','/git-publication']);
   for(const path of links){
    const response=await a.goto('https://studio.veyrost.com'+path);
    assert.equal(response.status(),200,path);
@@ -46,6 +46,29 @@ export async function productIntegrationBrowserAcceptance({backend,published,use
    await a.waitForFunction(()=>[...document.scripts].filter(s=>s.src).length===1);
    await a.waitForLoadState('networkidle');
   }
+
+  await b.getByRole('link',{name:'Import a private Git bundle',exact:true}).click();
+  const importIdle=()=>b.waitForFunction(()=>document.querySelector('#status')?.textContent==='Ready.'||
+   document.querySelector('#status')?.textContent.startsWith('Private repository created.'));
+  await importIdle();
+  const importName='Composed browser private import';
+  await b.getByLabel('New private repository name',{exact:true}).fill(importName);
+  await b.getByLabel('Local Git bundle',{exact:true}).setInputFiles({name:'original.bundle',mimeType:'application/octet-stream',buffer:importBundle});
+  await b.getByRole('button',{name:'Inspect bundle',exact:true}).click();await importIdle();
+  await b.getByLabel('Type the exact confirmation',{exact:true}).fill('IMPORT PRIVATE '+importName);
+  await b.getByRole('button',{name:'Create private repository',exact:true}).click();await importIdle();
+  await b.locator('#receipts').getByRole('heading',{name:importName,exact:true}).waitFor();
+  const importReceipt=await b.evaluate(async name=>{
+   const data=new TextEncoder().encode(JSON.stringify({action:'list'})),bytes=new Uint8Array(4+data.length);
+   new DataView(bytes.buffer).setUint32(0,data.length,false);bytes.set(data,4);
+   const response=await fetch('/api/native-import',{method:'POST',headers:{'Content-Type':'application/vnd.veyrost.git-import'},body:bytes});
+   return {status:response.status,receipt:(await response.json()).imports?.find(value=>value.name===name)};
+  },importName);
+  assert.equal(importReceipt.status,200);assert.ok(importReceipt.receipt?.repositoryId);
+  const importBrowserId=importReceipt.receipt.repositoryId;
+  await b.getByRole('link',{name:'Open repositories',exact:true}).click();
+  await b.getByRole('heading',{level:2,name:importName,exact:true}).waitFor();
+  await b.goto('https://studio.veyrost.com/');
   await b.getByRole('link',{name:'Canonical Git editor',exact:true}).click();
   const editorIdle=page=>page.waitForFunction(()=>document.querySelector('#status')?.textContent.startsWith('Saved to your private draft.'));
   await editorIdle(b);
@@ -124,7 +147,7 @@ export async function productIntegrationBrowserAcceptance({backend,published,use
   assert.equal(denied,401);
   assert.equal(await a.evaluate(()=>localStorage.length+sessionStorage.length),0);
   assert.equal(external,0);assert.deepEqual(errors,[]);
-  console.log('PASS combined Chromium navigation/TG/RU/EN/axe, persisted canonical browser commit, shared comment/private inbox and anonymous pinned README with no session cookie');
-  return {canonicalText};
+  console.log('PASS combined Chromium navigation/TG/RU/EN/axe, persisted private binary import and canonical browser commit, shared comment/private inbox and anonymous pinned README with no session cookie');
+  return {canonicalText,importBrowserId};
  }finally{for(const context of contexts)await context.close();await browser.close();await rm(root,{recursive:true,force:true});}
 }
