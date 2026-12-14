@@ -73,6 +73,29 @@ try{
  assert.equal((await get(c,alpha)).organization.role,'maintainer');
  console.log('PASS identity-bound hash-only invitation, one winner, replay/expiry/revoke/decline and privilege-escalation denial');
 
+ const betaInvitation=await invite(c,beta,b,'reviewer');
+ let atFinal,releaseRead,liveChecks=0;
+ const atReadFinal=new Promise(resolve=>{atFinal=resolve}),release=new Promise(resolve=>{releaseRead=resolve});
+ const held=createCollaborationStore({pool,verifyLiveSession:async(conn,i)=>{
+  if(++liveChecks===2){atFinal();await release}return verify(conn,i);
+ }});
+ const listBefore=held.run(b,{action:'list'});await atReadFinal;
+ let accepted=false;const waiting=run(b,{action:'accept',token:betaInvitation.token}).then(value=>{accepted=true;return value});
+ try{
+  let locked=false;
+  for(let attempt=0;attempt<30&&!locked;attempt++){
+   locked=(await admin.query("select exists(select from pg_locks where locktype='advisory' and classid=87125904 and objid=1 and mode='ShareLock' and granted) and exists(select from pg_locks where locktype='advisory' and classid=87125904 and objid=1 and mode='ExclusiveLock' and not granted) as ok")).rows[0].ok;
+   if(!locked)await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  assert.equal(locked,true);assert.equal(accepted,false);
+ }finally{releaseRead()}
+ const beforeMembership=await listBefore;await waiting;
+ assert.equal(beforeMembership.organizations.some(x=>x.id===beta),false);
+ assert.equal((await run(b,{action:'list'})).organizations.some(x=>x.id===beta),true);
+ await edit(c,beta,'remove_member',{subjectId:b.ownerId});
+ console.log('PASS list response holds shared authority lock through final proof; concurrent invitation acceptance waits');
+
+
  const team=(await edit(a,alpha,'create_team',{slug:'engineering',name:'Engineering'})).teamId;
  await edit(a,alpha,'team_member',{teamId:team,subjectId:b.ownerId,role:'maintainer'});
  await edit(b,alpha,'team_settings',{teamId:team,name:'Engineering team'});

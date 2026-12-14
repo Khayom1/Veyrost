@@ -107,14 +107,19 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   const started=pending();delayed=gate();delayNext=true;
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await started;
   await a.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
-  releaseDelay();
-  await a.waitForTimeout(100);
+  await a.waitForTimeout(30);
   assert.equal(await a.locator('#organization').textContent(),'');
   assert.equal(await a.locator('#organizations').textContent(),'');
   assert.equal(await a.locator('#identity').textContent(),'');
   assert.equal(await a.locator('#invitation-code').textContent(),'');
+  await a.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  releaseDelay();await settle(a);
+  assert.ok((await a.locator('#identity').textContent()).includes(actor.ownerId));
+  assert.ok((await a.locator('#organizations').textContent()).includes(title));
+  assert.equal(await a.locator('#invitation-code').textContent(),'');
+  assert.equal(await a.getByRole('button',{name:'Refresh',exact:true}).isEnabled(),true);
   assert.equal(externalRequests,0);
-  console.log('PASS real Chromium + PostgreSQL: three identities, invitations, shared team writes, revoked access, XSS, three locales, mobile reflow and late-response cleanup');
+  console.log('PASS real Chromium + PostgreSQL: three identities, invitations, shared team writes, revoked access, XSS, three locales, mobile reflow, late-response cleanup and persisted-page restoration');
  }finally{
   releaseDelay?.();for(const context of contexts)await context.close();await browser?.close();await rm(scratch,{recursive:true,force:true});
  }

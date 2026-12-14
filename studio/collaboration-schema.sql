@@ -148,6 +148,11 @@ begin
  if needed is null or jsonb_typeof(p) is distinct from 'object' or not(p ?& needed)
  or exists(select from jsonb_object_keys(p) key where not(key=any(needed)))
  then raise exception 'Invalid arguments' using errcode='22023'; end if;
+ if act in ('list','inbox') then
+  -- Membership/invitation writers use the matching exclusive lock. Keep the
+  -- whole READ COMMITTED response snapshot stable through final verification.
+  perform pg_advisory_xact_lock_shared(87125904,1);
+ end if;
  if act='list' then
   -- Holding the organization locks until the final live-session check gives
   -- reads and membership revocation a single ordering across backend replicas.

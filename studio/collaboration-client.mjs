@@ -27,14 +27,14 @@ export function collaborationClient(){
   delete_team:t('Team removed','Команда удалена','Гурӯҳ ҳазф шуд')
  }[a]||a);
  const el=(tag,label,props={})=>Object.assign(document.createElement(tag),{textContent:label,...props});
- let epoch=0,visible=true,busy=false,controller=new AbortController(),selected=null,overview=null,detail=null,inbox=[];
+ let epoch=0,taskSerial=0,visible=true,busy=false,controller=new AbortController(),selected=null,overview=null,detail=null,inbox=[];
  function clearPrivate(){
   for(const input of document.querySelectorAll('input,textarea'))input.value='';
   $('identity').textContent='';$('organizations').replaceChildren();$('inbox').replaceChildren();
   $('organization').replaceChildren();$('invitation-code').replaceChildren();
   overview=detail=null;inbox=[];selected=null;
  }
- window.addEventListener('pagehide',()=>{epoch++;visible=false;controller.abort();clearPrivate()});
+ window.addEventListener('pagehide',()=>{epoch++;taskSerial++;visible=false;busy=false;controller.abort();clearPrivate()});
  window.addEventListener('pageshow',event=>{if(event.persisted){visible=true;controller=new AbortController();task(load)}});
  async function call(value){
   const start=epoch,abort=new AbortController(),onAbort=()=>abort.abort(),timer=setTimeout(()=>abort.abort(),10000);
@@ -62,12 +62,13 @@ export function collaborationClient(){
  }
  async function task(fn){
   if(busy||!visible)return;
+  const taskEpoch=epoch,serial=++taskSerial;
   busy=true;$('status').textContent=t('Working…','Выполняется…','Иҷро мешавад…');
   document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=true);
   try{
-   await fn();if(visible)$('status').textContent=t('Up to date.','Обновлено.','Нав карда шуд.');
+   await fn();if(visible&&taskEpoch===epoch&&serial===taskSerial)$('status').textContent=t('Up to date.','Обновлено.','Нав карда шуд.');
   }catch(error){
-   if(!visible)return;
+   if(!visible||taskEpoch!==epoch||serial!==taskSerial)return;
    if(error.message==='ACCESS_DENIED')clearPrivate();
    const message={
     ACCESS_DENIED:t('Access denied. Sign in with a current Account session and recent MFA, then refresh.','Доступ запрещён. Войдите через Account с недавней MFA и обновите страницу.','Дастрасӣ рад шуд. Бо сессияи ҷорӣ ва MFA-и нави Account ворид шуда, нав кунед.'),
@@ -77,6 +78,7 @@ export function collaborationClient(){
    }[error.message]||t('The operation could not be confirmed. Refresh before retrying.','Не удалось подтвердить операцию. Обновите данные перед повтором.','Амал тасдиқ нашуд. Пеш аз такрор маълумотро нав кунед.');
    $('status').textContent=message;
   }finally{
+   if(taskEpoch!==epoch||serial!==taskSerial)return;
    busy=false;
    if(visible)document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=false);
   }
@@ -106,14 +108,18 @@ export function collaborationClient(){
  }
  const roleOptions=values=>values.map(value=>({value,label:roleLabel(value)}));
  async function load(){
+  const start=epoch,wanted=selected;
   const [a,b]=await Promise.all([call({action:'list'}),call({action:'inbox'})]);
-  overview=a;inbox=b.invitations;
-  if(selected&&!overview.organizations.some(o=>o.id===selected)){selected=null;detail=null}
-  if(selected)detail=await call({action:'get',orgId:selected});
+  const id=wanted&&a.organizations.some(o=>o.id===wanted)?wanted:null;
+  const view=id?await call({action:'get',orgId:id}):null;
+  if(!visible||start!==epoch)throw Error('STALE');
+  overview=a;inbox=b.invitations;selected=id;detail=view;
   render();
  }
  async function mutate(action,values={}){
+  const start=epoch;
   const result=await call({action,...(detail?{orgId:detail.organization.id,revision:detail.organization.revision}:{}),...values});
+  if(!visible||start!==epoch)throw Error('STALE');
   await load();return result;
  }
  function render(){

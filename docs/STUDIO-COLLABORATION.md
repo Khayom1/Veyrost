@@ -44,7 +44,9 @@ A last owner cannot leave, be removed or be demoted. All writes acquire the same
 bounded pilot advisory lock followed by the organization row lock; owner-count,
 capacity and permission checks run under those locks. Concurrent owner departures
 have at most one winner. Reads of membership details hold an organization share
-lock through the final live-session check. Permission revocation therefore has a
+lock through the final live-session check. Organization-list and invitation-inbox
+reads also hold a shared form of the mutation advisory lock, so membership changes
+cannot enter a later READ COMMITTED query without having been covered by the lock. Permission revocation therefore has a
 single order across backend instances, independent of in-memory caches.
 
 Removing a membership also removes its team memberships and revokes pending
@@ -175,7 +177,7 @@ PostgreSQL store through intercepted synthetic origin requests. Only the
 Account proof service is a fixture; organization/member/team persistence is
 not mocked. Browser acceptance includes invitation delivery by synthetic
 code, another identity's team edits, revoked access, three locales, literal
-XSS text, mobile reflow and stale response cleanup.
+XSS text, mobile reflow, stale response cleanup and restored-page reload ordering.
 
 This does not establish production Account/SSO acceptance, recovery of customer
 data, private Git hosting or availability. Consult the exact immutable run
