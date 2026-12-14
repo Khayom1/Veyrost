@@ -362,6 +362,24 @@ try{
  await assert.rejects(()=>store.get(c,raceRepo.repositoryId),{code:'ACCESS_DENIED'});
  console.log('PASS real advisory-lock adoption race and revoke-only global reserve after ordinary ACL and cleanup/audit limits');
 
+
+ // Legacy creation must wait at the advisory boundary before locking byte
+ // budgets; otherwise an adoption waiter can invert its original reserve order.
+ const initialForLock=await initialGitRepository();
+ await admin.query('begin');await admin.query('select pg_advisory_xact_lock(87125904,1)');
+ const creating=legacy.create(a,'Legacy creation lock order',initialForLock);
+ try{
+  let waiting;
+  for(let attempt=0;attempt<100;attempt++){
+   waiting=(await admin.query("select pid from pg_locks where locktype='advisory' and classid=87125904 and objid=1 and mode='ShareLock' and not granted")).rows[0]?.pid;
+   if(waiting)break;await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  assert.ok(waiting,'Legacy creation waits at the common advisory boundary');
+  assert.equal((await admin.query("select exists(select from pg_locks where pid=$1 and relation='studio_git_private.global_budget'::regclass and mode='RowExclusiveLock' and granted) ok",[waiting])).rows[0].ok,false);
+ }finally{await admin.query('rollback');}
+ assert.ok((await creating).repositoryId);
+ console.log('PASS legacy creation acquires advisory before native byte budgets, preventing lock-order inversion');
+
  const preserve=(await admin.query('select repository_id,digest from studio_git_private.repositories order by repository_id')).rows;
  assert.equal((await createNativeGitApp({...options,enabled:false})(new Request('https://studio.veyrost.com/git-collaboration'))).status,503);
  await nativePool.end();nativePool=null;await orgPool.end();orgPool=null;

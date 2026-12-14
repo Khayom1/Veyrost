@@ -87,7 +87,7 @@ create table studio_git_collab_private.budget(
  event_bytes bigint not null default 0 check(event_bytes between 0 and 6291456)
 );
 insert into studio_git_collab_private.budget(singleton) values(true);
-do $ declare n text; begin
+do $acl_tables$ declare n text; begin
  foreach n in array array['resources','grants','approvals','comments','events','budget'] loop
   execute format('alter table studio_git_collab_private.%I owner to studio_git_collab_owner',n);
   execute format('alter table studio_git_collab_private.%I enable row level security',n);
@@ -101,12 +101,29 @@ do $ declare n text; begin
   execute format('grant select,insert,update on studio_git_private.%I to studio_git_collab_owner',n);
   execute format('create policy collaborative_internal on studio_git_private.%I for all to studio_git_collab_owner using(true) with check(true)',n);
  end loop;
-end $$;
+end $acl_tables$;
 grant execute on function studio_git_private.owner_id(),studio_git_private.valid_refs(jsonb),
  studio_git_private.commit_bundle(uuid,integer,text,text,text,bytea,jsonb),
  studio_git_private.open_pull(uuid,integer,text,text),studio_git_private.approve_pull(uuid,uuid,text,text),
  studio_git_private.close_pull(uuid,uuid),studio_git_private.merge_pull(uuid,uuid,integer,text,text,text,bytea,jsonb),
  studio_git_private.edit_repository(uuid,integer,text,text) to studio_git_collab_owner;
+
+-- Personal creation reserves native byte budgets before its INSERT policy.
+-- Take the common advisory lock first, including on the unchanged old store.
+create or replace function studio_git_private.reserve(o uuid,delta bigint,added integer) returns void
+language plpgsql security invoker set search_path='' as $$
+begin
+ perform pg_advisory_xact_lock_shared(87125904,1);
+ if o is distinct from studio_git_private.owner_id() or delta not between -4194304 and 4194304 or added not in (0,1)
+ then raise exception 'Invalid budget' using errcode='22023';end if;
+ update studio_git_private.global_budget set bytes=bytes+delta,repositories=repositories+added
+ where singleton and bytes+delta between 0 and 67108864 and repositories+added<=100;
+ if not found then raise exception 'Git capacity' using errcode='54000';end if;
+ insert into studio_git_private.owner_budget(owner_id,bytes,repositories) values(o,0,0) on conflict(owner_id) do nothing;
+ update studio_git_private.owner_budget set bytes=bytes+delta,repositories=repositories+added
+ where owner_id=o and bytes+delta between 0 and 16777216 and repositories+added<=8;
+ if not found then raise exception 'Git capacity' using errcode='54000';end if;
+end $$;
 
 -- This VOLATILE RLS predicate takes the same shared lock before a personal
 -- read/write can lock a repository. Adoption takes the exclusive lock first.
