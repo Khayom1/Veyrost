@@ -1,3 +1,4 @@
+import {nativeGitWorkspaceRoute} from './native-git-workspace-app.mjs';
 import {createNativeGitApi} from './native-git-service.mjs';
 
 // Standalone opt-in Studio page. The owner must connect this with the existing
@@ -11,6 +12,7 @@ export function createNativeGitApp(options={}){
   const url=new URL(req.url);
   if(url.origin!=='https://studio.veyrost.com'||url.search)return new Response(null,{status:404,headers});
   if(url.pathname==='/api/native-git')return api(req);
+  const workspace=nativeGitWorkspaceRoute(req);if(workspace)return workspace;
   if(req.method!=='GET'||!['/git-repositories','/native-git.js','/native-git.css'].includes(url.pathname))return new Response(null,{status:404,headers});
   if(url.pathname==='/native-git.js')return new Response('('+nativeGitClient.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
   if(url.pathname==='/native-git.css')return new Response(nativeGitCss,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
@@ -119,7 +121,7 @@ function nativeGitClient(){
     clearTokens();tokenArea.replaceChildren(el('p',t('Username: studio. Copy the temporary password.','Логин: studio. Скопируйте временный пароль.','Номи корбар: studio. Рамзи муваққатиро нусха гиред.')),token);
     setTimeout(()=>{token.value='';if(token.parentNode===tokenArea)tokenArea.replaceChildren()},Math.max(0,grant.expiresAt-Date.now()));
    };
-   panel.append(el('h2',repo.name),el('p',repo.archived?t('Archived · read only','В архиве · только чтение','Дар бойгонӣ · танҳо хондан'):t('Private · main is protected','Приватный · main защищена','Хусусӣ · main ҳифз шудааст')),
+   panel.append(el('h2',repo.name),el('a',t('Browse files and history','Файлы и история','Файлҳо ва таърих'),{href:'/git-workspace#'+repo.repositoryId}),el('p',repo.archived?t('Archived · read only','В архиве · только чтение','Дар бойгонӣ · танҳо хондан'):t('Private · main is protected','Приватный · main защищена','Хусусӣ · main ҳифз шудааст')),
     el('pre','git -c credential.helper= clone '+repo.cloneUrl),
     button(t('Read password · 2 min','Пароль чтения · 2 мин','Рамзи хондан · 2 дақ'),issue('read')));
    const label=el('label',t('Push branch: ','Ветка для push: ','Шоха барои push: '));label.append(branch);
