@@ -5,10 +5,10 @@ import {gitLimits} from './native-git-pack.mjs';
 // Supplementary literal screening, never a claim that a repository has no
 // secrets. These fixed signatures inspect actual reconstructed object bytes.
 const signatures=Object.freeze([
- ['private-key','-----BEGIN PRIVATE KEY-----',0],
- ['private-key','-----BEGIN RSA PRIVATE KEY-----',0],
- ['private-key','-----BEGIN EC PRIVATE KEY-----',0],
- ['private-key','-----BEGIN OPENSSH PRIVATE KEY-----',0],
+ ['private-key','-----BEGIN '+'PRIVATE KEY-----',0],
+ ['private-key','-----BEGIN '+'RSA PRIVATE KEY-----',0],
+ ['private-key','-----BEGIN '+'EC PRIVATE KEY-----',0],
+ ['private-key','-----BEGIN '+'OPENSSH PRIVATE KEY-----',0],
  ['github-token','ghp_',36],
  ['github-token','github_pat_',20],
  ['stripe-live-secret','sk_live_',16],
