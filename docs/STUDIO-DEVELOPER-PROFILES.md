@@ -31,7 +31,7 @@ two tables in studio_profile_private and changes no existing identity,
 organization, repository, order or Account relation.
 
 Compose createStudioProfileBackend with the existing Account-bound gateway and
-the private studio_collab_runtime_backend pool. The default enabled=false refuses
+the private studio_collab_runtime_backend pool. The editor's company/product header links to the host's real / navigation. The default enabled=false refuses
 every route. A separate publicEnabled=false default blocks both anonymous
 routes and publication, while a previously stored snapshot may still be
 withdrawn through the admitted private API. No browser parameter controls either
@@ -39,7 +39,7 @@ gate.
 
 The private pool requires TLS with CA/hostname verification, SCRAM, maximum two
 connections, connectionTimeoutMillis=5000, query_timeout=6500 and appropriate idle
-timeouts. The required admit callback must enforce the host's shared ingress
+timeouts. The store refuses missing or unbounded pool options and limits each live verifier call to 3.5 seconds. Failed transactions destroy their connection; late verifier work cannot reuse it, and a connection obtained after the acquisition deadline is discarded. The required admit callback must enforce the host's shared ingress
 rate/concurrency limits separately for private-profile and public-profile
 requests. A missing or failed limiter refuses access. An always-true synthetic
 fixture is not a production limiter.
@@ -80,7 +80,7 @@ drift, missing FORCE RLS or changed definer ownership/search path. The trusted
 backend credential is not a customer SQL interface.
 
 Publication is a dedicated command; it cannot be smuggled into draft save.
-Expected revisions protect drafts and publication consent from stale views.
+Expected revisions protect drafts and publication consent from stale views. Save and withdrawal also require the immutable expectedUsername from the viewed profile. SQL compares that value only with the current actor's locked row; it never selects an owner from it. A different Account session in another tab cannot apply an old editor to a same-revision profile belonging to the new cookie subject.
 The browser retains conflicting form input for deliberate reconciliation.
 The SQL row lock and a shared/exclusive advisory gate serialize publication,
 public reads and withdrawal across backend instances. A read admitted before
@@ -154,7 +154,7 @@ The suite exercises three independent browser identities, no required
 organization membership, private/unknown equivalence, subject injection,
 reserved/duplicate username, draft versus public snapshots, stale consent,
 anonymous allowlists/search, publication and withdrawal ordering, cross-session
-CAS, revoked/live proof rollback, role/catalog drift and immutable audit.
+CAS, equal-revision cross-tab cookie switching, a hung/late live verifier, revoked/live proof rollback, role/catalog drift and immutable audit.
 It also tests real UTF-8 global quota contention, reserved withdrawal under
 per-owner/per-profile/global limits, anonymous pagination, TG/RU/EN, four
 viewport widths, axe accessibility, keyboard operation and late response

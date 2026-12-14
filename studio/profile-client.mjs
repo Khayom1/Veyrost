@@ -113,7 +113,7 @@ export function profileClient(){
   const edit=form(t('Edit private draft','Изменить закрытый черновик','Иваз кардани пешнависи хусусӣ'),[
    ['displayName',t('Display name','Отображаемое имя','Номи намоишӣ'),p.displayName,80,false,true],
    ['biography',t('Biography','О себе','Тарҷумаи ҳол'),p.biography,512,true,false]
-  ],values=>write({action:'save',revision:p.revision,...values}));
+  ],values=>write({action:'save',revision:p.revision,expectedUsername:p.username,...values}));
   edit.id='draft-form';edit.dataset.dirty='false';edit.addEventListener('input',()=>{edit.dataset.dirty='true';applyPublicationGuard()});area.append(edit);
   const preview=el('section','');preview.id='publication-preview';
   preview.append(el('h3',t('Saved publication preview','Предпросмотр сохранённой публикации','Пешнамоиши нашри захирашуда')),profileCard({username:p.username,displayName:p.displayName,biography:p.biography}));
@@ -126,7 +126,7 @@ export function profileClient(){
   if(p.published){
    const live=el('section','');live.append(el('h3',t('Currently public snapshot','Текущая публичная версия','Нусхаи оммавии ҷорӣ')),profileCard(p.publicProfile));
    live.append(el('a',t('Open public profile','Открыть публичный профиль','Кушодани профили оммавӣ'),{href:'/developers/'+p.username}));
-   live.append(button(t('Withdraw profile','Скрыть профиль','Пинҳон кардани профил'),()=>write({action:'withdraw',revision:p.revision})));area.append(live);
+   live.append(button(t('Withdraw profile','Скрыть профиль','Пинҳон кардани профил'),()=>write({action:'withdraw',revision:p.revision,expectedUsername:p.username})));area.append(live);
   }
   area.append(el('h3',t('Private audit history','Закрытая история аудита','Таърихи хусусии аудит')));
   const events=el('ol',''),names={create:t('Created privately','Создан закрытым','Хусусӣ сохта шуд'),save:t('Draft saved','Черновик сохранён','Пешнавис захира шуд'),publish:t('Saved profile published','Сохранённый профиль опубликован','Профили захирашуда нашр шуд'),withdraw:t('Publication withdrawn','Публикация скрыта','Нашр пинҳон шуд')};

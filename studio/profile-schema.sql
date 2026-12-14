@@ -90,9 +90,9 @@ declare who uuid:=studio_collab_private.actor(); needed text[]; r studio_profile
 begin
  needed:=case act when 'get' then array[]::text[]
   when 'create' then array['username','displayName','biography']
-  when 'save' then array['revision','displayName','biography']
+  when 'save' then array['revision','expectedUsername','displayName','biography']
   when 'publish' then array['revision','confirmation']
-  when 'withdraw' then array['revision'] else null end;
+  when 'withdraw' then array['revision','expectedUsername'] else null end;
  if needed is null or jsonb_typeof(p) is distinct from 'object' or not(p ?& needed)
  or exists(select from jsonb_object_keys(p) k where not(k=any(needed)))
  then raise exception 'Invalid arguments' using errcode='22023'; end if;
@@ -117,6 +117,8 @@ begin
    if not found then raise exception 'Profile unavailable' using errcode='42501'; end if;
    if jsonb_typeof(p->'revision') is distinct from 'number' or (p->>'revision') !~ '^[1-9][0-9]{0,2}$'
     or (p->>'revision')::integer>257 then raise exception 'Invalid arguments' using errcode='22023'; end if;
+   if act in ('save','withdraw') and studio_profile_private.text_arg(p,'expectedUsername',3,32) is distinct from r.username
+   then raise exception 'Profile changed' using errcode='40001'; end if;
    revision_value:=(p->>'revision')::integer;
    if revision_value<>r.revision then raise exception 'Revision changed' using errcode='40001'; end if;
    if act='withdraw' and not r.published then

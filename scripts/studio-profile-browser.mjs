@@ -94,12 +94,37 @@ export async function profileBrowserAcceptance({pool,verify,users,active}){
   // A second real session edit changes the revision; the stale UI cannot publish
   // a new snapshot while claiming consent for the old one.
   const actor=app.store,old=(await actor.run(users[0],{action:'get'})).profile;
-  await actor.run(users[0],{action:'save',revision:old.revision,displayName:old.displayName,biography:'Concurrent private edit'});
+  await actor.run(users[0],{action:'save',revision:old.revision,expectedUsername:old.username,displayName:old.displayName,biography:'Concurrent private edit'});
   await a.getByRole('group',{name:'Publish saved profile',exact:true}).getByLabel('Type exactly: PUBLISH developer-one',{exact:true}).fill('PUBLISH developer-one');
   await a.locator('#publish-submit').click();
   await a.waitForFunction(()=>document.getElementById('status').textContent.includes('profile or username changed'));
   assert.deepEqual((await publicFetch(anon,'/api/developers/developer-one')).body,published);
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
+  assert.equal(await a.locator('header a').getAttribute('href'),'/');
+  const viewedA=(await actor.run(users[0],{action:'get'})).profile;
+  let viewedB=(await actor.run(users[1],{action:'get'})).profile;
+  assert.ok(viewedB.revision<viewedA.revision);
+  while(viewedB.revision<viewedA.revision-1){
+   viewedB=(await actor.run(users[1],{action:'save',revision:viewedB.revision,expectedUsername:viewedB.username,
+    displayName:viewedB.displayName,biography:viewedB.biography})).profile;
+  }
+  viewedB=(await actor.run(users[1],{action:'publish',revision:viewedB.revision,confirmation:'PUBLISH '+viewedB.username})).profile;
+  assert.equal(viewedB.revision,viewedA.revision);assert.equal(viewedB.published,true);
+  const switchCookie=token=>contexts[0].addCookies([{name:'__Host-studio-session',value:token,url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}]);
+  await switchCookie(tokens[1]);
+  await a.getByRole('group',{name:'Edit private draft',exact:true}).getByLabel('Biography',{exact:true}).fill('WRONG-ACTOR-DRAFT must not replace profile B');
+  await a.getByRole('group',{name:'Edit private draft',exact:true}).getByRole('button',{name:'Save private draft',exact:true}).click();
+  await a.waitForFunction(()=>document.getElementById('status').textContent.includes('profile or username changed'));
+  assert.deepEqual((await actor.run(users[1],{action:'get'})).profile,viewedB);
+  await a.getByRole('button',{name:'Withdraw profile',exact:true}).click();
+  await a.waitForFunction(()=>document.getElementById('status').textContent.includes('profile or username changed'));
+  assert.deepEqual((await actor.run(users[1],{action:'get'})).profile,viewedB);
+  assert.deepEqual((await publicFetch(anon,'/api/developers/'+viewedB.username)).body.profile,viewedB.publicProfile);
+  await switchCookie(tokens[0]);
+  await actor.run(users[1],{action:'withdraw',revision:viewedB.revision,expectedUsername:viewedB.username});
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
+  assert.deepEqual((await actor.run(users[0],{action:'get'})).profile,viewedA);
+  console.log('PASS equal-revision cross-tab Account cookie switch cannot overwrite or withdraw another viewed profile');
   await a.getByRole('button',{name:'Withdraw profile',exact:true}).click();await idle(a);
   assert.equal((await publicFetch(anon,'/api/developers/developer-one')).status,404);
   await anon.getByRole('button',{name:'Refresh',exact:true}).click();

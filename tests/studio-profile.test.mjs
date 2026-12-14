@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {validProfileAction,validPublicProfileAction,validPublicProfileResult,createProfileStore} from '../studio/profile-store.mjs';
 import {createProfileApp,createStudioProfileBackend} from '../studio/profile-app.mjs';
 const identity=()=>({ownerId:randomUUID(),sessionId:randomUUID(),mfaAt:Date.now(),expiresAt:Date.now()+120000,aal:'aal2',anonymous:false,revoked:false});
+const boundedPool={max:2,connectionTimeoutMillis:5000,query_timeout:6500};
 const create={action:'create',username:'developer-one',displayName:'A developer',biography:'Literal <script>\ntext'};
 test('profile API rejects identity injection, mutable username, reserved names and coercion',()=>{
  assert.equal(validProfileAction(create),true);
@@ -16,11 +17,14 @@ test('profile API rejects identity injection, mutable username, reserved names a
   {action:'save',revision:1.5,displayName:'A',biography:''},
   {action:'publish',revision:1,confirmation:['PUBLISH developer-one']},
   {action:'publish',revision:1,confirmation:'true'},{action:'withdraw',revision:258},
+  {action:'save',revision:1,displayName:'A',biography:''},
+  {action:'save',revision:1,expectedUsername:['developer-one'],displayName:'A',biography:''},
+  {action:'withdraw',revision:1},{action:'withdraw',revision:1,expectedUsername:['developer-one']},
   {action:'get',subjectId:randomUUID()},null,[],{}
  ])assert.equal(validProfileAction(value),false);
  assert.equal(validProfileAction({action:'publish',revision:1,confirmation:'PUBLISH abc'}),true);
  assert.equal(validProfileAction({action:'publish',revision:1,confirmation:'PUBLISH '+'x'.repeat(32)}),true);
- assert.equal(validProfileAction({action:'withdraw',revision:257}),true);
+ assert.equal(validProfileAction({action:'withdraw',revision:257,expectedUsername:'developer-one'}),true);
 });
 test('anonymous commands and result shape cannot carry Account or draft metadata',()=>{
  assert.equal(validPublicProfileAction({action:'lookup',username:'developer-one'}),true);
@@ -37,7 +41,7 @@ test('anonymous commands and result shape cannot carry Account or draft metadata
 });
 test('malformed, revoked, stale-MFA or cancelled private operations do not reach the database',async()=>{
  let connected=0;
- const store=createProfileStore({pool:{connect:async()=>{connected++;throw Error('unexpected')}},verifyLiveSession:async()=>true});
+ const store=createProfileStore({pool:{options:boundedPool,connect:async()=>{connected++;throw Error('unexpected')}},verifyLiveSession:async()=>true});
  await assert.rejects(()=>store.run(identity(),{...create,role:'admin'}),{code:'INVALID_ARGUMENTS'});
  await assert.rejects(()=>store.run({...identity(),revoked:true},{action:'get'}),{code:'ACCESS_DENIED'});
  await assert.rejects(()=>store.run({...identity(),mfaAt:Date.now()-300001},{action:'get'}),{code:'ACCESS_DENIED'});
@@ -73,4 +77,12 @@ test('public response allowlist denies accidental extra fields and redirects wit
  assert.match(response.headers.get('cache-control'),/no-store/);
  for(const path of ['/developers/developer-one?owner=1','/api/developers?query=&after=&after=x','/api/developers/../profile'])
   assert.ok((await app(new Request('https://studio.veyrost.com'+path))).status>=400);
+});
+
+test('profile stores refuse an unbounded or oversized pool before any connection',()=>{
+ let connected=0;const connect=async()=>{connected++;throw Error('must not connect')};
+ for(const options of [undefined,{...boundedPool,max:3},{...boundedPool,connectionTimeoutMillis:0},{...boundedPool,query_timeout:0}]){
+  assert.throws(()=>createProfileStore({pool:{connect,options},verifyLiveSession:async()=>true}),/Bounded private profile pool/);
+ }
+ assert.equal(connected,0);
 });

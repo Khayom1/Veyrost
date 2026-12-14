@@ -34,7 +34,7 @@ try{
  let proofs=0;
  const verify=async(conn,i)=>{proofs++;return active.has(i.sessionId)&&(await conn.query("select current_setting('studio_repo.owner_id',true)=$1 bound",[i.ownerId])).rows[0].bound===true};
  const store=createProfileStore({pool,verifyLiveSession:verify}),run=(u,v)=>store.run(u,v),get=async u=>(await run(u,{action:'get'})).profile;
- const edit=async(u,action,values={})=>run(u,{action,revision:(await get(u)).revision,...values});
+ const edit=async(u,action,values={})=>{const p=await get(u);return run(u,{action,revision:p.revision,...(['save','withdraw'].includes(action)?{expectedUsername:p.username}:{}),...values})};
  const lookup=username=>store.publicRead({action:'lookup',username}),search=(query='',after='')=>store.publicRead({action:'search',query,after});
  const denied=fn=>assert.rejects(fn,{code:'ACCESS_DENIED'});
  await run(a,{action:'create',username:'developer-one',displayName:'First developer',biography:'Private original biography'});
@@ -43,7 +43,7 @@ try{
  assert.equal((await get(b)).username,'developer-two');
  await assert.rejects(()=>run(c,{action:'create',username:'developer-one',displayName:'Collision',biography:''}),{code:'CONFLICT'});
  await assert.rejects(()=>run(c,{action:'create',username:'account',displayName:'Reserved',biography:''}),{code:'INVALID_ARGUMENTS'});
- await assert.rejects(()=>run(b,{action:'save',revision:1,displayName:'Forged',biography:'',subjectId:a.ownerId}),{code:'INVALID_ARGUMENTS'});
+ await assert.rejects(()=>run(b,{action:'save',revision:1,expectedUsername:'developer-one',displayName:'Forged',biography:'',subjectId:a.ownerId}),{code:'INVALID_ARGUMENTS'});
  const beforeAnonymous=proofs;
  assert.deepEqual(await lookup('developer-one'),{profile:null});assert.deepEqual(await lookup('unknown-person'),{profile:null});
  assert.deepEqual((await search()).profiles,[]);assert.equal(proofs,beforeAnonymous);
@@ -69,18 +69,28 @@ try{
 
  const version=(await get(a)).revision;
  const raced=await Promise.allSettled([
-  run(a,{action:'save',revision:version,displayName:'Race first',biography:'First candidate'}),
-  run(a,{action:'save',revision:version,displayName:'Race second',biography:'Second candidate'})
+  run(a,{action:'save',revision:version,expectedUsername:'developer-one',displayName:'Race first',biography:'First candidate'}),
+  run(a,{action:'save',revision:version,expectedUsername:'developer-one',displayName:'Race second',biography:'Second candidate'})
  ]);
  assert.equal(raced.filter(x=>x.status==='fulfilled').length,1);assert.equal(raced.find(x=>x.status==='rejected').reason.code,'CONFLICT');
  let checked=0;const late=createProfileStore({pool,verifyLiveSession:async(conn,i)=>++checked===1&&await verify(conn,i)});
  const prior=await get(a);
- await denied(()=>late.run(a,{action:'save',revision:prior.revision,displayName:'Must roll back',biography:''}));
+ await denied(()=>late.run(a,{action:'save',revision:prior.revision,expectedUsername:prior.username,displayName:'Must roll back',biography:''}));
  assert.deepEqual(await get(a),prior);
  active.delete(a.sessionId);await denied(()=>get(a));active.add(a.sessionId);
  await denied(()=>run({...a,mfaAt:Date.now()-300001},{action:'get'}));
  await denied(()=>store.run(a,{action:'get'},()=>false));
  console.log('PASS one-winner draft CAS, final-proof rollback, revoked/stale session and cancellation');
+ let resume,finished,lateRejected=false;const pause=new Promise(r=>{resume=r}),lateDone=new Promise(r=>{finished=r});
+ const hung=createProfileStore({pool,verifyLiveSession:async(conn,i)=>{
+  await pause;try{return await verify(conn,i)}catch{lateRejected=true;return false}finally{finished()}
+ }});
+ const began=Date.now();await assert.rejects(()=>hung.run(a,{action:'get'}),{code:'UNAVAILABLE'});
+ assert.ok(Date.now()-began<6000);assert.equal((await get(a)).username,'developer-one');
+ resume();await lateDone;assert.equal(lateRejected,true);
+ assert.equal((await get(a)).username,'developer-one');
+ console.log('PASS hung live verifier has a bounded deadline, releases the pool and cannot query a reused connection');
+
 
  await edit(b,'publish',{confirmation:'PUBLISH developer-two'});
  const reader=await pool.connect();let withdrawing;
@@ -161,8 +171,8 @@ try{
  assert.equal(await bytes(),limit-1200);
  const aRevision=(await get(a)).revision,bRevision=(await get(b)).revision;
  const capacity=await Promise.allSettled([
-  run(a,{action:'save',revision:aRevision,displayName:'A',biography:'🧭'.repeat(200)}),
-  run(b,{action:'save',revision:bRevision,displayName:'B',biography:'🧭'.repeat(200)})
+  run(a,{action:'save',revision:aRevision,expectedUsername:'developer-one',displayName:'A',biography:'🧭'.repeat(200)}),
+  run(b,{action:'save',revision:bRevision,expectedUsername:'developer-two',displayName:'B',biography:'🧭'.repeat(200)})
  ]);
  assert.equal(capacity.filter(x=>x.status==='fulfilled').length,1);assert.equal(capacity.find(x=>x.status==='rejected').reason.code,'CAPACITY');
  assert.equal(await bytes(),limit-400);assert.equal((await get(a)).revision+(await get(b)).revision,aRevision+bRevision+1);
