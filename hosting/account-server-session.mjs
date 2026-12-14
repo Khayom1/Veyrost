@@ -238,7 +238,21 @@ export class AccountPilotSession{
     const authority=privacyAuthority(session,user,this.env.ACCOUNT_TEST_AUTH_ORIGIN,sensitive);
     if(!authority)return json(403,{error:sensitive?"privacy_mfa_required":"additional_verification_required"});
     const ledger=this.env.ACCOUNT_PRIVACY.get(this.env.ACCOUNT_PRIVACY.idFromName("privacy:"+user.id));
-    return await ledger.fetch("https://privacy.internal/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input,authority})});
+    const controller=new AbortController();
+    const remaining=Math.max(1,authority.validUntil-Date.now());let timer;
+    try{
+     const work=(async()=>{
+      const response=await ledger.fetch("https://privacy.internal/dispatch",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/json"},body:JSON.stringify({input,authority}),signal:controller.signal});
+      if(![200,400,403,404,409,429,503].includes(response.status))throw Error("invalid ledger response");
+      const bytes=await boundedBytes(response,131072,controller.signal,remaining);
+      const value=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+      if(response.ok&&value?.subject!==user.id)throw Error("ledger owner mismatch");
+      return json(response.status,value);
+     })();
+     // Do not release the session lock before the write lease ends on a
+     // transport timeout: a late ledger transaction must then refuse its write.
+     return await Promise.race([work,new Promise(resolve=>{timer=setTimeout(()=>{controller.abort();resolve(json(503,{error:"unavailable"}));},remaining);})]);
+    }finally{clearTimeout(timer);controller.abort();}
    }catch{return json(503,{error:"unavailable"});}
   }
   if(path==="/budget"&&request.method==="POST"){

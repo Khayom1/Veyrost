@@ -105,12 +105,16 @@ try{
 
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
  const ctx=await browser.newContext({viewport:{width:320,height:850},acceptDownloads:true});
+ let dropPrivacyReply=false,privacyHold=null;
  await ctx.route("**/*",async route=>{
   const req=route.request(),url=new URL(req.url());
   if(url.origin==="https://challenges.cloudflare.com")return route.fulfill({contentType:"application/javascript",body:'window.turnstile={render:(_id,o)=>{window.fixtureCaptcha=o;queueMicrotask(()=>o.callback("synthetic-captcha"));return 1;},reset:()=>queueMicrotask(()=>window.fixtureCaptcha.callback("synthetic-captcha"))};'});
   if(url.origin!==origin)return route.abort();
   const headers=await req.allHeaders();headers["cf-connecting-ip"]="198.51.100.9";
   const response=await mf.dispatchFetch(req.url(),{method:req.method(),headers,body:req.postDataBuffer()??undefined});
+  const operation=url.pathname==="/api/session/privacy"?JSON.parse(req.postData()||"{}").operation:null;
+  if(dropPrivacyReply&&operation==="create"){dropPrivacyReply=false;assert.equal(response.status,200);return route.fulfill({status:503,json:{error:"unavailable"}});}
+  if(privacyHold?.operation===operation){const hold=privacyHold;privacyHold=null;hold.entered();await hold.gate;}
   await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
  });
  const page=await ctx.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -131,7 +135,8 @@ try{
   assert.deepEqual(violations,[]);
  }
  await page.locator("#privacy-kind").selectOption("erasure");
- assert.equal(await page.locator("#privacy-products").isDisabled(),true);
+ assert.equal(await page.locator("#privacy-products").evaluate(fieldset=>fieldset.disabled),true);
+ assert.equal(await page.locator("#privacy-products input").first().isDisabled(),true);
  assert.match(await page.locator("#privacy-confirm-hint").textContent(),/REQUEST ERASURE/);
  await page.locator("#privacy-kind").selectOption("export");
  await page.locator('#privacy-request input[name="confirmation"]').fill("REQUEST EXPORT");
@@ -149,6 +154,48 @@ try{
  await first.getByRole("button",{name:/Cancel request/}).click();
  await page.waitForFunction(()=>document.getElementById("status").textContent.includes("Request cancelled"));
  assert.match(await first.textContent(),/Cancelled/);
+ // A lost reply may be retried after another device cancelled the request.
+ // The retry must neither reopen it nor say that it is still awaiting review.
+ dropPrivacyReply=true;
+ await page.locator("#privacy-kind").selectOption("erasure");
+ await page.locator('#privacy-request input[name="confirmation"]').fill("REQUEST ERASURE");
+ await page.locator('#privacy-request button[type="submit"]').click();
+ await page.waitForFunction(()=>document.getElementById("status").textContent.includes("unavailable"));
+ const waiting=(await (await post("privacy",a,{operation:"list"})).json()).requests.find(item=>item.kind==="erasure"&&item.status==="pending_review");
+ assert.ok(waiting);
+ assert.equal((await post("privacy",a,{operation:"cancel",id:waiting.id,revision:1,confirmation:"CANCEL REQUEST"})).status,200);
+ await page.locator('#privacy-request button[type="submit"]').click();
+ await page.waitForFunction(()=>document.getElementById("status").textContent.includes("Request cancelled"));
+ assert.equal((await (await post("privacy",a,{operation:"list"})).json()).requests.length,3);
+ assert.match(await page.locator("#privacy-list section").first().textContent(),/Cancelled/);
+
+ // Deliver a real, already-authorized response after pagehide. Neither a
+ // private list nor a receipt download may cross this browser lifetime.
+ let lateDownloads=0;page.on("download",()=>{lateDownloads++;});
+ const hold=operation=>{
+  let enter,release;const ready=new Promise(resolve=>{enter=resolve;}),gate=new Promise(resolve=>{release=resolve;});
+  privacyHold={operation,entered:enter,gate};return {ready,release};
+ };
+ const hiddenList=hold("list");
+ await page.locator("#privacy-refresh").click();await hiddenList.ready;
+ await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+ const listResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/session/privacy");
+ hiddenList.release();await listResponse;
+ await page.waitForFunction(()=>document.getElementById("signed").getAttribute("aria-busy")==="false");
+ assert.equal(await page.locator("#privacy-list").textContent(),"");assert.equal(lateDownloads,0);
+ await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
+ await page.locator("#privacy-refresh").click();await page.locator("#privacy-list section").first().waitFor();
+ const hiddenReceipt=hold("receipt");
+ await page.locator("#privacy-list section").first().getByRole("button",{name:/Download request receipt/}).click();await hiddenReceipt.ready;
+ await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+ const receiptResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/session/privacy");
+ hiddenReceipt.release();await receiptResponse;
+ await page.waitForFunction(()=>document.getElementById("signed").getAttribute("aria-busy")==="false");
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await page.locator("#privacy-list").textContent(),"");assert.equal(lateDownloads,0);
+ await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
+ assert.equal(await page.locator("#privacy-list").textContent(),"");
+ console.log("PASS privacy browser rejects late list/download after pagehide and preserves cancelled retry semantics");
  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
  assert.equal(await page.evaluate(()=>document.cookie.includes("__Host-veyrost-account")),false);
  await page.locator("#logout").click();await page.locator("#login").waitFor({state:"visible"});

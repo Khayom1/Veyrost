@@ -45,7 +45,7 @@ async function appFixture(t){
 const request=(cookie,input,headers={})=>new Request(origin+"/api/session/privacy",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin,Cookie:cookie,...headers},body:JSON.stringify(input)});
 test("privacy input is explicit and rejects forged subjects, product omission, executable scope and weak confirmation",()=>{
  const good=create();assert.ok(privacyInput(good));
- for(const bad of [{...good,subject:ownerB},{...good,confirmation:"delete"},{...good,products:["account"]},{...good,products:[...all,"studio"]},{...good,products:["account","<script>"]},{...good,idempotencyKey:"guess"},{...good,kind:"complete"},{operation:"list",subject:ownerB},{operation:"cancel",id:randomUUID(),revision:0,confirmation:"CANCEL REQUEST"},{operation:"receipt",id:"../../other"},null,[]])assert.equal(privacyInput(bad),null);
+ for(const bad of [{...good,subject:ownerB},{...good,confirmation:"delete"},{...good,products:["account"]},{...good,products:[...all,"studio"]},{...good,products:["account","<script>"]},{...good,idempotencyKey:"guess"},{...good,idempotencyKey:[good.idempotencyKey]},{operation:"receipt",id:[randomUUID()]},{operation:"cancel",id:[randomUUID()],revision:1,confirmation:"CANCEL REQUEST"},{...good,kind:"complete"},{operation:"list",subject:ownerB},{operation:"cancel",id:randomUUID(),revision:0,confirmation:"CANCEL REQUEST"},{operation:"receipt",id:"../../other"},null,[]])assert.equal(privacyInput(bad),null);
  assert.deepEqual(privacyInput(create("export",{products:["studio","account"]})).products,["account","studio"]);
  assert.ok(PRIVACY_COVERAGE.every(item=>item.review.endsWith("required")));
 });
@@ -174,4 +174,45 @@ test("privacy request requires enrolled recent MFA even when first-party profile
  t.mock.method(globalThis,"fetch",async()=>Response.json({...user(),factors:[]}));
  const response=await handleAccountSession(request(cookie,create()),env);
  assert.equal(response.status,403);assert.equal((await response.json()).error,"privacy_mfa_required");assert.equal(ledgers.size,0);
+});
+
+test("ledger rechecks authorization deadline inside the write transaction after hashing",async t=>{
+ const {ledger,db}=fixture(t);
+ let now=Date.now();
+ t.mock.method(Date,"now",()=>now);
+ const digest=crypto.subtle.digest.bind(crypto.subtle);
+ t.mock.method(crypto.subtle,"digest",async(...args)=>{const result=await digest(...args);now+=1000;return result;});
+ const response=await send(ledger,create(),{...authority(),validUntil:now+1500});
+ assert.equal(response.status,403);
+ assert.equal(db.prepare("SELECT count(*) AS n FROM privacy_requests").get().n,0);
+});
+test("full ledger refuses new requests without pruning previous cases or blocking status and cancellation",async t=>{
+ const {ledger,db}=fixture(t);
+ await send(ledger,{operation:"list"});
+ const insert=db.prepare("INSERT INTO privacy_requests(id,kind,products,status,created_at,updated_at,revision,idempotency_hash,payload_hash,login_at,mfa_at) VALUES(?,'export','[\"account\"]','cancelled',1,2,2,?, ?,1,1)");
+ const ids=[];
+ for(let i=0;i<100;i++){const id=randomUUID();ids.push(id);insert.run(id,i.toString(16).padStart(64,"0"),"c".repeat(64));}
+ const result=await send(ledger,create());
+ assert.equal(result.status,429);assert.equal((await result.json()).error,"privacy_capacity");
+ assert.equal((await (await send(ledger,{operation:"list"})).json()).requests.length,100);
+ assert.equal((await send(ledger,{operation:"cancel",id:ids[0],revision:1,confirmation:"CANCEL REQUEST"})).status,200);
+ assert.equal((await send(ledger,{operation:"receipt",id:ids[0]})).status,200);
+ assert.equal(db.prepare("SELECT count(*) AS n FROM privacy_requests").get().n,100);
+});
+
+test("unresponsive private transport releases the session queue only when its ledger write lease expires", {timeout:4000},async t=>{
+ const {env,handle}=await appFixture(t),object=env.ACCOUNT_SESSIONS.get(handle);
+ await object.fetch("https://internal/delete",{method:"POST"});
+ await object.fetch("https://internal/create",{method:"POST",body:JSON.stringify({...session(),expiresAt:Date.now()+800})});
+ let authoritySent;
+ env.ACCOUNT_PRIVACY={idFromName:key=>key,get:()=>({fetch:async(_url,init)=>{authoritySent=JSON.parse(init.body).authority;return new Promise(()=>{});}})};
+ t.mock.method(globalThis,"fetch",async(url)=>{
+  if(url===auth+"/auth/v1/user")return Response.json(user());
+  if(url===auth+"/auth/v1/logout?scope=local")return new Response(null,{status:204});
+  throw Error("unexpected");
+ });
+ const operation=object.fetch("https://internal/privacy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(create())});
+ const logout=object.fetch("https://internal/revoke-device",{method:"POST",body:JSON.stringify({owner:ownerA})});
+ assert.equal((await operation).status,503);assert.ok(authoritySent.validUntil<=Date.now());
+ assert.equal((await logout).status,200);
 });

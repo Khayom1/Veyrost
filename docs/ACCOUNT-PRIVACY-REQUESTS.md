@@ -51,7 +51,10 @@ timestamps. It receives no Auth token, email, password, factor secret or cookie.
 Its transaction rechecks the deadline after all asynchronous hashing. The
 deadline is at most ten seconds and never exceeds the session, login, MFA or
 access-token expiration. Logout is serialized with the full admitted operation;
-later operations cannot reuse its old snapshot.
+later operations cannot reuse its old snapshot. The private transport has the
+same deadline and a 128 KiB response cap. A hanging response releases the session
+queue only after its write lease expires, so late SQL cannot mutate after logout.
+An ambiguous timeout keeps idempotent retry evidence instead of claiming success.
 
 A remote provider revocation occurring just after its successful live response
 cannot be made atomic with a separate SQLite transaction. The short deadline,
@@ -71,7 +74,7 @@ atomically creates:
 - privacy_ledger_meta: schema version 1 and immutable subject binding.
 - privacy_requests: server UUID, kind, canonical product set, status, timestamps,
   revision, hashed idempotency/payload bindings and verification times.
-- privacy_events: created, cancelled and first receipt_downloaded audit records.
+- privacy_events: created, cancelled and first receipt_issued audit records.
 
 A partial unique index permits one pending request per kind and owner.
 Database constraints admit only pending_review revision 1 or cancelled revision
@@ -109,6 +112,9 @@ or failed storage/provider responses never report acceptance. Unknown owners'
 request IDs return 404 from their own isolated ledger. Responses are private,
 no-store, noindex and non-embeddable. The UI uses textContent, no browser token
 storage, and revokes generated receipt URLs on page exit and after download.
+A separate privacy epoch discards late list/receipt responses after pagehide;
+restoring the page requires a new verified action to load its cleared history.
+A receipt_issued event records a server response, not proof of a browser save.
 
 ## Reproduction and release gates
 

@@ -19,7 +19,7 @@ Object.assign(copy.tg,{personalData:"Маълумоти шахсӣ",scopeNote:"�
 Object.assign(copy.en,{"privacyRequests":"Privacy requests","privacyScope":"Requests wait for private review. Submitting a request does not erase data or deliver a full export. Product coverage must be verified; existing contract records and legal holds require review.","privacyAssurance":"Sign in with an authenticator within the last five minutes for submission, cancellation or receipt download.","privacyKind":"Request type","privacyExport":"Data export request","privacyErasure":"Account erasure request","privacyProducts":"Products to review","privacyAccount":"Account identity and security","privacyStudio":"Studio data and shared ownership","privacyOrders":"Orders and contract records","privacyProcessors":"Processors and backups","privacyConfirmation":"Type the confirmation phrase","privacySubmit":"Submit for review","privacyRefresh":"Refresh requests","privacyEmpty":"No privacy requests.","privacyPending":"Waiting for private review","privacyCancelled":"Cancelled; audit record retained","privacyReceipt":"Download request receipt","privacyCancel":"Cancel request","privacyCancelWarning":"Cancel this pending request? The request and audit record will be retained.","privacyCreated":"Request recorded for review. No data was erased and no full export was created.","privacyCancelDone":"Request cancelled. The audit record remains.","privacyType":"Type exactly: ","privacyReceiptNote":"Receipt contains request metadata only, not your product data.","privacy_mfa_required":"Add an authenticator, then sign out and sign in with it before this sensitive request.","privacy_capacity":"Request history is at its limit. Existing requests can still be viewed or cancelled. Contact support for reviewed retention.","request_pending":"A request of this type is already waiting for review. Refresh the list.","idempotency_conflict":"This retry belongs to a different request. Refresh before submitting again.","invalid_revision":"The request changed. Refresh its status.","not_found":"This request is unavailable."});
 Object.assign(copy.ru,{"privacyRequests":"Запросы о данных","privacyScope":"Запрос ожидает закрытой проверки. Отправка не удаляет данные и не создаёт полный экспорт. Состав данных нужно проверить; договорные записи и правовые ограничения требуют отдельного рассмотрения.","privacyAssurance":"Для отправки, отмены или скачивания квитанции войдите с аутентификатором в течение последних пяти минут.","privacyKind":"Тип запроса","privacyExport":"Запрос экспорта данных","privacyErasure":"Запрос удаления аккаунта","privacyProducts":"Продукты для проверки","privacyAccount":"Идентификация и безопасность Account","privacyStudio":"Данные Studio и совместное владение","privacyOrders":"Заказы и договорные записи","privacyProcessors":"Обработчики и резервные копии","privacyConfirmation":"Введите фразу подтверждения","privacySubmit":"Отправить на проверку","privacyRefresh":"Обновить запросы","privacyEmpty":"Запросов о данных нет.","privacyPending":"Ожидает закрытой проверки","privacyCancelled":"Отменён; запись аудита сохранена","privacyReceipt":"Скачать квитанцию запроса","privacyCancel":"Отменить запрос","privacyCancelWarning":"Отменить ожидающий запрос? Запрос и запись аудита будут сохранены.","privacyCreated":"Запрос зарегистрирован для проверки. Данные не удалены, полный экспорт не создан.","privacyCancelDone":"Запрос отменён. Запись аудита сохранена.","privacyType":"Введите точно: ","privacyReceiptNote":"Квитанция содержит только сведения о запросе, а не данные продуктов.","privacy_mfa_required":"Добавьте аутентификатор, затем выйдите и войдите с ним перед этим запросом.","privacy_capacity":"Достигнут предел истории запросов. Их можно просмотреть или отменить. Обратитесь в поддержку для проверки срока хранения.","request_pending":"Запрос этого типа уже ожидает проверки. Обновите список.","idempotency_conflict":"Повтор относится к другому запросу. Обновите список перед отправкой.","invalid_revision":"Запрос изменился. Обновите статус.","not_found":"Этот запрос недоступен."});
 Object.assign(copy.tg,{"privacyRequests":"Дархостҳои маълумоти шахсӣ","privacyScope":"Дархост мунтазири санҷиши хусусӣ мемонад. Фиристодан маълумотро ҳазф намекунад ва нусхаи пурра намесозад. Фарогирии маҳсулот, сабтҳои шартнома ва маҳдудиятҳои ҳуқуқӣ бояд санҷида шаванд.","privacyAssurance":"Барои фиристодан, бекор кардан ё гирифтани расид дар панҷ дақиқаи охир бо тасдиқкунанда ворид шавед.","privacyKind":"Навъи дархост","privacyExport":"Дархости нусхаи маълумот","privacyErasure":"Дархости ҳазфи ҳисоб","privacyProducts":"Маҳсулот барои санҷиш","privacyAccount":"Шахсият ва амнияти Account","privacyStudio":"Маълумоти Studio ва моликияти муштарак","privacyOrders":"Фармоишҳо ва сабтҳои шартнома","privacyProcessors":"Коркардкунандаҳо ва нусхаҳои эҳтиётӣ","privacyConfirmation":"Ибораи тасдиқро ворид кунед","privacySubmit":"Барои санҷиш фиристодан","privacyRefresh":"Нав кардани дархостҳо","privacyEmpty":"Дархости маълумоти шахсӣ нест.","privacyPending":"Мунтазири санҷиши хусусӣ","privacyCancelled":"Бекор шуд; сабти аудит нигоҳ дошта шуд","privacyReceipt":"Боргирии расиди дархост","privacyCancel":"Бекор кардани дархост","privacyCancelWarning":"Дархости дар интизориро бекор мекунед? Дархост ва сабти аудит нигоҳ дошта мешаванд.","privacyCreated":"Дархост барои санҷиш сабт шуд. Маълумот ҳазф нашуд ва нусхаи пурра сохта нашуд.","privacyCancelDone":"Дархост бекор шуд. Сабти аудит боқӣ мемонад.","privacyType":"Айнан ворид кунед: ","privacyReceiptNote":"Расид танҳо маълумоти дархостро дар бар мегирад, на маълумоти маҳсулотро.","privacy_mfa_required":"Тасдиқкунандаро илова кунед, сипас бароед ва бо он аз нав ворид шавед.","privacy_capacity":"Ҳадди таърихи дархостҳо расид. Дидани онҳо ва бекор кардан ҳанӯз мумкин аст. Барои санҷиши муҳлати нигоҳдорӣ ба дастгирӣ муроҷиат кунед.","request_pending":"Дархости ин навъ аллакай мунтазири санҷиш аст. Рӯйхатро нав кунед.","idempotency_conflict":"Ин такрор ба дархости дигар тааллуқ дорад. Пеш аз фиристодан рӯйхатро нав кунед.","invalid_revision":"Дархост тағйир ёфт. Ҳолатро нав кунед.","not_found":"Ин дархост дастнорас аст."});
-let privacyRows=[],privacyRetry=null,privacyDownloads=new Set();
+let privacyRows=[],privacyRetry=null,privacyDownloads=new Set(),privacyGeneration=0,privacySuspended=false;
 let logoutPending=false;
 let lang="en",message="",captcha="",widget=null,busy=false,mode="login";
 const emailEnabled=document.body.dataset.emailOps==="true";
@@ -323,6 +323,7 @@ function privacyHint(){
  privacyReady();
 }
 function clearPrivacy(){
+ privacyGeneration++;
  privacyRows=[];privacyRetry=null;
  for(const url of privacyDownloads)URL.revokeObjectURL(url);
  privacyDownloads.clear();
@@ -358,10 +359,10 @@ function upsertPrivacy(row){
  privacyRows=[row,...privacyRows.filter(item=>item.id!==row.id)].slice(0,100);renderPrivacy();
 }
 function privacyAction(input,success){
- if(document.body.dataset.privacy!=="true"||!activeSubject||$("signed").hidden||busy)return;
- const owner=activeSubject,generation=securityGeneration;
+ if(privacySuspended||document.body.dataset.privacy!=="true"||!activeSubject||$("signed").hidden||busy)return;
+ const owner=activeSubject,generation=securityGeneration,epoch=privacyGeneration;
  void perform("privacy",input,data=>{
-  if(generation!==securityGeneration||owner!==activeSubject||data.subject!==owner||$("signed").hidden)return;
+  if(privacySuspended||epoch!==privacyGeneration||generation!==securityGeneration||owner!==activeSubject||data.subject!==owner||$("signed").hidden)return;
   success(data);
  });
 }
@@ -384,9 +385,10 @@ $("privacy-request").onsubmit=e=>{
  const fingerprint=JSON.stringify(payload);
  if(!privacyRetry||privacyRetry.fingerprint!==fingerprint)privacyRetry={fingerprint,key:crypto.randomUUID()};
  privacyAction({...payload,idempotencyKey:privacyRetry.key},data=>{
-  upsertPrivacy(data.request);privacyRetry=null;form.elements.confirmation.value="";status("privacyCreated");
+  upsertPrivacy(data.request);privacyRetry=null;form.elements.confirmation.value="";status(data.request?.status==="cancelled"?"privacyCancelDone":"privacyCreated");
  });
 };
-window.addEventListener("pagehide",clearPrivacy);
+window.addEventListener("pagehide",()=>{privacySuspended=true;clearPrivacy();});
+window.addEventListener("pageshow",()=>{privacySuspended=false;});
 
 language();void load();

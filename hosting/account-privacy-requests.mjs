@@ -1,6 +1,7 @@
 // Private request records only. This module cannot erase data, dispatch processors,
 // approve retention, or issue product exports. The Worker verifies Auth first.
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const isUuid=value=>typeof value==="string"&&uuid.test(value);
 const products=Object.freeze(["account","orders","processors","studio"]);
 export const PRIVACY_REQUEST_LIMITS=Object.freeze({history:100,createsPerDay:3,page:100});
 export const PRIVACY_COVERAGE=Object.freeze([
@@ -14,10 +15,10 @@ function exact(value,keys){return !!value&&typeof value==="object"&&!Array.isArr
 export function privacyInput(value){
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
  if(value.operation==="list")return exact(value,["operation"])?{operation:"list"}:null;
- if(value.operation==="receipt")return exact(value,["operation","id"])&&uuid.test(value.id)?{operation:"receipt",id:value.id}:null;
- if(value.operation==="cancel")return exact(value,["operation","id","revision","confirmation"])&&uuid.test(value.id)&&Number.isSafeInteger(value.revision)&&value.revision>=1&&value.revision<=2&&value.confirmation==="CANCEL REQUEST"?{operation:"cancel",id:value.id,revision:value.revision}:null;
+ if(value.operation==="receipt")return exact(value,["operation","id"])&&isUuid(value.id)?{operation:"receipt",id:value.id}:null;
+ if(value.operation==="cancel")return exact(value,["operation","id","revision","confirmation"])&&isUuid(value.id)&&Number.isSafeInteger(value.revision)&&value.revision>=1&&value.revision<=2&&value.confirmation==="CANCEL REQUEST"?{operation:"cancel",id:value.id,revision:value.revision}:null;
  if(value.operation!=="create"||!exact(value,["operation","kind","products","confirmation","idempotencyKey"]))return null;
- if(!["export","erasure"].includes(value.kind)||!uuid.test(value.idempotencyKey)||value.confirmation!==(value.kind==="erasure"?"REQUEST ERASURE":"REQUEST EXPORT"))return null;
+ if(!["export","erasure"].includes(value.kind)||!isUuid(value.idempotencyKey)||value.confirmation!==(value.kind==="erasure"?"REQUEST ERASURE":"REQUEST EXPORT"))return null;
  if(!Array.isArray(value.products)||value.products.length<1||value.products.length>products.length||value.products.some(item=>!products.includes(item))||new Set(value.products).size!==value.products.length)return null;
  const chosen=[...value.products].sort();
  if(value.kind==="erasure"&&JSON.stringify(chosen)!==JSON.stringify(products))return null;
@@ -26,7 +27,7 @@ export function privacyInput(value){
 // Call only after first-party Auth /user has validated this SAME access token.
 // A rotated access token is not a new login. No browser-supplied claims are used.
 export function privacyAuthority(session,user,authOrigin,sensitive,now=Date.now()){
- if(!session||session.revocationPending||!uuid.test(user?.id)||session.userId!==user.id||
+ if(!session||session.revocationPending||!isUuid(user?.id)||session.userId!==user.id||
     !user.email_confirmed_at||user.is_anonymous===true||user.deleted_at||
     !Number.isSafeInteger(session.expiresAt)||session.expiresAt<=now)return null;
  let claims;
@@ -36,13 +37,13 @@ export function privacyAuthority(session,user,authOrigin,sensitive,now=Date.now(
   claims=JSON.parse(atob(pieces[1].replace(/-/g,"+").replace(/_/g,"/")));
  }catch{return null;}
  if(claims.sub!==user.id||claims.iss!==authOrigin+"/auth/v1"||claims.aud!=="authenticated"||
-    Object.hasOwn(claims,"client_id")||!uuid.test(claims.session_id)||
+    Object.hasOwn(claims,"client_id")||!isUuid(claims.session_id)||
     !Number.isSafeInteger(claims.exp)||claims.exp*1000<=now)return null;
  const authority={subject:user.id,validUntil:Math.min(now+10000,session.expiresAt,claims.exp*1000)};
  if(!sensitive)return authority;
  if(!Number.isSafeInteger(session.createdAt)||session.createdAt>now||session.createdAt<now-300000||
     claims.aal!=="aal2"||!Array.isArray(claims.amr)||
-    !Array.isArray(user.factors)||!user.factors.some(f=>f.status==="verified"&&f.factor_type==="totp"&&uuid.test(f.id)))return null;
+    !Array.isArray(user.factors)||!user.factors.some(f=>f.status==="verified"&&f.factor_type==="totp"&&isUuid(f.id)))return null;
  const times=claims.amr.filter(a=>a&&a.method==="totp"&&Number.isSafeInteger(a.timestamp)).map(a=>a.timestamp*1000);
  if(!times.length)return null;
  const mfaAt=Math.max(...times);
@@ -54,14 +55,14 @@ export function privacyAuthority(session,user,authOrigin,sensitive,now=Date.now(
 async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("");}
 function record(row){return {id:row.id,kind:row.kind,products:JSON.parse(row.products),status:row.status,createdAt:row.created_at,updatedAt:row.updated_at,revision:row.revision};}
 function authorityValid(authority,sensitive,now){
- if(!authority||!uuid.test(authority.subject)||!Number.isSafeInteger(authority.validUntil)||authority.validUntil<=now||authority.validUntil>now+15000)return false;
+ if(!authority||!isUuid(authority.subject)||!Number.isSafeInteger(authority.validUntil)||authority.validUntil<=now||authority.validUntil>now+15000)return false;
  return !sensitive||(Number.isSafeInteger(authority.loginAt)&&Number.isSafeInteger(authority.mfaAt)&&authority.loginAt<=now&&authority.mfaAt<=now&&authority.loginAt>now-300000&&authority.mfaAt>now-300000&&authority.validUntil<=Math.min(authority.loginAt+300000,authority.mfaAt+300000));
 }
 const schema=[
  "CREATE TABLE IF NOT EXISTS privacy_ledger_meta (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL CHECK(version=1), subject TEXT NOT NULL CHECK(length(subject)=36)) STRICT",
  "CREATE TABLE IF NOT EXISTS privacy_requests (id TEXT PRIMARY KEY CHECK(length(id)=36), kind TEXT NOT NULL CHECK(kind IN ('export','erasure')), products TEXT NOT NULL CHECK(length(products)<=80), status TEXT NOT NULL CHECK(status IN ('pending_review','cancelled')), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, revision INTEGER NOT NULL CHECK(revision IN (1,2)), idempotency_hash TEXT NOT NULL UNIQUE CHECK(length(idempotency_hash)=64), payload_hash TEXT NOT NULL CHECK(length(payload_hash)=64), login_at INTEGER NOT NULL, mfa_at INTEGER NOT NULL, CHECK(updated_at>=created_at), CHECK((status='pending_review' AND revision=1) OR (status='cancelled' AND revision=2))) STRICT",
  "CREATE UNIQUE INDEX IF NOT EXISTS privacy_one_pending_kind ON privacy_requests(kind) WHERE status='pending_review'",
- "CREATE TABLE IF NOT EXISTS privacy_events (event_id INTEGER PRIMARY KEY, request_id TEXT NOT NULL REFERENCES privacy_requests(id), action TEXT NOT NULL CHECK(action IN ('created','cancelled','receipt_downloaded')), at INTEGER NOT NULL, login_at INTEGER NOT NULL, mfa_at INTEGER NOT NULL, UNIQUE(request_id,action)) STRICT",
+ "CREATE TABLE IF NOT EXISTS privacy_events (event_id INTEGER PRIMARY KEY, request_id TEXT NOT NULL REFERENCES privacy_requests(id), action TEXT NOT NULL CHECK(action IN ('created','cancelled','receipt_issued')), at INTEGER NOT NULL, login_at INTEGER NOT NULL, mfa_at INTEGER NOT NULL, UNIQUE(request_id,action)) STRICT",
  "CREATE TRIGGER IF NOT EXISTS privacy_request_immutable BEFORE UPDATE ON privacy_requests WHEN NEW.id<>OLD.id OR NEW.kind<>OLD.kind OR NEW.products<>OLD.products OR NEW.created_at<>OLD.created_at OR NEW.idempotency_hash<>OLD.idempotency_hash OR NEW.payload_hash<>OLD.payload_hash OR NEW.login_at<>OLD.login_at OR NEW.mfa_at<>OLD.mfa_at OR OLD.status<>'pending_review' OR NEW.status<>'cancelled' OR NEW.revision<>OLD.revision+1 BEGIN SELECT RAISE(ABORT,'immutable privacy request'); END",
  "CREATE TRIGGER IF NOT EXISTS privacy_request_no_delete BEFORE DELETE ON privacy_requests BEGIN SELECT RAISE(ABORT,'privacy retention review required'); END",
  "CREATE TRIGGER IF NOT EXISTS privacy_events_no_update BEFORE UPDATE ON privacy_events BEGIN SELECT RAISE(ABORT,'immutable privacy audit'); END",
@@ -126,7 +127,7 @@ export class AccountPrivacyLedger{
      audit(input.id,"cancelled");
      return json(200,{subject:meta.subject,request:record([...sql.exec("SELECT * FROM privacy_requests WHERE id=?",input.id)][0]),cancelled:true});
     }
-    audit(input.id,"receipt_downloaded");
+    audit(input.id,"receipt_issued");
     return json(200,{subject:meta.subject,receipt:{
      format:"veyrost-privacy-request-v1",scope:"request_metadata_only",execution:"manual_review_required",
      subject:meta.subject,request:record(row),coverage:PRIVACY_COVERAGE.filter(item=>JSON.parse(row.products).includes(item.product)),
