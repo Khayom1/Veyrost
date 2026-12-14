@@ -56,9 +56,44 @@ reject(){
   if "$@" >"$root/result" 2>&1; then echo "Unexpected success at $stage"; exit 1; fi
   grep -Fq "Account recovery stopped at $stage." "$root/result"
 }
+# A newer dump client can read an older server, yet produce an archive that
+# cannot be restored to that source major. Reject before writing an archive.
+server_major=$(psql -XqAtw -c "select current_setting('server_version_num')::int / 10000")
+newer_major=$((server_major + 1))
+mkdir "$root/newer-clients"
+for tool in pg_dump pg_restore psql; do
+  actual=$(command -v "$tool")
+  cat > "$root/newer-clients/$tool" <<EOF
+#!/usr/bin/env bash
+if [[ \$# == 1 && \$1 == --version ]]; then
+  printf '%s\n' '$tool (PostgreSQL) $newer_major.1'
+  exit 0
+fi
+exec '$actual' "\$@"
+EOF
+  chmod 700 "$root/newer-clients/$tool"
+done
+PATH="$root/newer-clients:$PATH" reject source-toolchain backup newer-client
+test ! -e "$root/newer-client/account.dump.age"
 backup old
 psql -Xq -v ON_ERROR_STOP=1 -c "update public.orders set customer=2 where id=15;"
 ACCOUNT_CLI_READER=1 backup new
+createdb account_restore_fixture
+PATH="$root/newer-clients:$PATH" reject restore-toolchain restore new
+[[ $(psql -XqAtw -d account_restore_fixture -c "select to_regnamespace('auth') is null") == t ]]
+dropdb account_restore_fixture
+# A valid encrypted receipt from another major must be rejected while the
+# target is still empty, even if every client reports that recorded major.
+mkdir "$root/wrong-major"
+cp "$root/new/account.dump.age" "$root/wrong-major"
+age -d -i "$root/key" "$root/new/coverage.age" |
+  sed "2s/^\[$server_major,/[$newer_major,/" |
+  age -R "$root/pub" -o "$root/wrong-major/coverage.age"
+(cd "$root/wrong-major" && sha256sum account.dump.age coverage.age > SHA256SUMS)
+createdb account_restore_fixture
+PATH="$root/newer-clients:$PATH" reject restore-toolchain restore wrong-major
+[[ $(psql -XqAtw -d account_restore_fixture -c "select to_regnamespace('auth') is null") == t ]]
+dropdb account_restore_fixture
 # Deliberately combine a valid new archive with the old content checksum.
 # The count receipt and the archive SHA both match, the owner does not.
 mismatch(){
@@ -104,4 +139,4 @@ fi
 psql -Xq -v ON_ERROR_STOP=1 -c "insert into storage.objects values(1);"
 reject storage backup nonempty
 test ! -e "$root/nonempty/SHA256SUMS"
-echo 'PASS encrypted restore, UUID, ownership, MFA, policy drift, forced RLS, grants, tampering, occupied target and nonempty Storage'
+echo 'PASS encrypted restore, matching clients and server, UUID, ownership, MFA, policy drift, forced RLS, grants, tampering, occupied target and nonempty Storage'

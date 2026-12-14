@@ -47,6 +47,8 @@ Status: PROPOSED — owner and applicable legal review required. Not an effectiv
 
 Run `scripts/account-postgres-recovery.sh` under Bash on a private Linux operator host with PostgreSQL 17 clients, coreutils and age. Keep production data, connection secrets and recovery material off public CI and outside the checkout. The logical archive covers the connected database including Auth, application tables, access policies and Storage metadata. It excludes cluster roles, external services, provider keys and object bytes. The command refuses to issue a successful backup if the same database snapshot contains Storage objects. If that happens, coordinate a separate immutable file copy and recovery test before reconsidering the release.
 
+Run `bash scripts/account-postgres-recovery.sh --check-clients 17` before supplying connection settings. `pg_dump`, `pg_restore` and `psql` must all report the reviewed source major. Backup also reads the real source major and rejects any mismatch before dumping. Restore checks the encrypted source-major receipt against both its clients and target server before executing restored SQL. A newer `pg_dump` is not an acceptable substitute: [PostgreSQL does not guarantee that its output can restore to an older server](https://www.postgresql.org/docs/17/app-pgdump.html), even when that older server was the source. Do not weaken this gate or upgrade the restore target merely to accept an incompatible archive.
+
 1. Verify the source project, snapshot window, storage inventory, destination, recovery owner and retention decision. Use a dedicated private directory with mode 0700 on approved off-site storage. Pin the SHA-256 of the recipient file independently with the recovery owner. This file must contain one native age public recipient. The recovery identity stays offline.
 2. Supply PGHOST, PGPORT, PGUSER, PGDATABASE, PGPASSFILE, PGSSLMODE=verify-full and the trusted CA through the protected operator environment. Use a direct or session-mode endpoint with full dump rights. Set BACKUP_RECIPIENT_SHA256 to the approved file digest. Run `bash scripts/account-postgres-recovery.sh backup "$PRIVATE_DIRECTORY" "$PUBLIC_RECIPIENT_FILE"`. Record the SHA-256 of SHA256SUMS independently in a trusted private register, along with source, time and archive coverage. Reject any incomplete directory. Use a new directory on retry.
 3. Provision a fresh network-isolated recovery cluster with matching versions, required roles, extension binaries, empty database account_restore_fixture and cluster_name set to veyrost-account-recovery. Disable network egress, hooks, jobs and external delivery at the infrastructure level. The name check alone cannot guarantee isolation. Remove the original connection configuration. Use a local socket or loopback with separate target credentials. On this host only, set RECOVERY_MANIFEST_SHA256 from the independent register and run `bash scripts/account-postgres-recovery.sh restore "$PRIVATE_DIRECTORY" "$OFFLINE_IDENTITY_FILE"`. The recovery identity must have mode 0600. Never run an untrusted dump.
@@ -54,7 +56,7 @@ Run `scripts/account-postgres-recovery.sh` under Bash on a private Linux operato
 
 ### Verify restored row contents
 
-New archives require a `rows-v1` entry inside the encrypted coverage receipt. Backup reads the same exported snapshot as pg_dump. Restore compares a SHA-256 fingerprint of ordered row digests and table names for ordinary tables in auth, public and storage, including partition leaves. The check refuses silent RLS filtering. It requires additional full table reads and sorting, so check available resources and transfer allowances first. A failure after restore leaves an unverified database. Keep it isolated and start any retry on a new empty target.
+New archives require a `rows-access-v2` entry inside the encrypted coverage receipt. Backup reads the same exported snapshot as pg_dump. Restore compares a SHA-256 fingerprint of ordered row digests and table names for ordinary tables in auth, public and storage, including partition leaves. The check refuses silent RLS filtering. It requires additional full table reads and sorting, so check available resources and transfer allowances first. A failure after restore leaves an unverified database. Keep it isolated and start any retry on a new empty target.
 
 The encrypted rows-access-v2 receipt binds row contents, identity mappings and order ownership to the same snapshot as the dump. It also compares table owners, table and column grants, RLS enablement and FORCE flags, and policy roles, expressions, commands and modes on regular and partitioned tables in public, auth and storage. The comparison uses role names across clusters. Verify role membership, role attributes, schema privileges and function definitions independently. Never downgrade the comparison to make an older archive pass. It excludes object bytes, sequences, external stores, provider configuration, and independent tests of access controls. Keep the independently trusted manifest pin. Older archives lack this evidence and require their original recovery procedure in isolation. Never treat count-only verification as equivalent.
 
@@ -69,4 +71,28 @@ Only the recovery owner should run `bash scripts/account-termux-backup.sh` on a 
 3. The operator requires a single healthy project, a session pooler, the pinned Supabase CA with hostname verification, a read-only login request, the managed reader role, a read-only transaction, readable tables and empty Storage objects. An incompatible platform or provider response should stop the run. Keep the TLS and role checks intact.
 4. Store the protected key separately from the encrypted archive and record the manifest pin independently. A copy only on the phone is vulnerable to device loss. Never send these files or credentials to chat. A successful checksum only confirms local file integrity. Follow the private isolated restore procedure above with compatible dump tools, PostgreSQL version, extensions and roles. Unlock the identity on the isolated host only, into a protected temporary file with mode 0600. No publication or registration is authorized by this procedure.
 
-Run `bash scripts/account-termux-backup.sh --check` in an interactive terminal before generating any access token. It verifies dependencies, the operator file and the public CA, exercises a throwaway recipient, and prints client versions. READY covers only the local preflight. It does not access a database. A STOP message names the failing step. Keys generated with the age 1.4 hybrid default require a compatible recovery binary. Verify that capability on the recovery host before using the archive.
+Run `bash scripts/account-termux-backup.sh --check` in an interactive terminal before generating any access token. It verifies dependencies, the operator file, PostgreSQL 17 clients and the public CA, exercises a throwaway recipient, and prints client versions. The client check runs before generating a recovery key or prompting for a token. READY covers only the local preflight. It does not access a database. A STOP message names the failing step. Keys generated with the age 1.4 hybrid default require a compatible recovery binary. Verify that capability on the recovery host before using the archive.
+
+### Android with PostgreSQL 17 clients
+
+The [Termux PostgreSQL recipe](https://github.com/termux/termux-packages/blob/master/packages/postgresql/build.sh) currently provides major 18. A default `pkg install postgresql` can therefore stop at `postgres-clients`. Keep that refusal. The following client-only route uses [PRoot-Distro's documented OCI installation](https://github.com/termux/proot-distro) and Debian 13's [PostgreSQL 17 client package](https://packages.debian.org/trixie/postgresql-client-17). It does not establish a network-isolated restore environment.
+
+1. In Termux, install a separate Debian userland; use a new name and leave existing environments intact:
+
+   ```bash
+   pkg update
+   pkg install proot-distro
+   proot-distro install debian:trixie --name veyrost-backup
+   proot-distro login veyrost-backup
+   ```
+
+2. Inside that userland, install the clients and encryption tools from the distribution repositories. The PostgreSQL server package is unnecessary for backup:
+
+   ```bash
+   apt-get update
+   apt-get install --no-install-recommends bash curl jq age postgresql-client-17 coreutils ca-certificates
+   ```
+
+3. Download `account-termux-backup.sh` and `account-postgres-recovery.sh` from the same full, independently reviewed Git commit into a new private `scripts` directory. Verify both SHA-256 hashes against the release record before execution. Then run `bash scripts/account-termux-backup.sh --check`. Only after this passes should the owner prepare the temporary token and run the same script without `--check`.
+
+4. Keep the protected identity and encrypted archive in private device storage and copy them to separate approved private locations. PRoot is a compatibility environment, not a security boundary or proof of isolation. Complete restore on the separately prepared private host above, with network egress disabled. Do not place customer archives in GitHub Actions, this chat, shared Android storage or the repository.

@@ -6,6 +6,23 @@ umask 077
 ulimit -c 0
 fail(){ printf '%s\n' "Account recovery stopped at $stage. No release approval." >&2; exit 1; }
 stage=configuration
+postgres_clients_match(){
+  local expected=$1 tool version
+  local pattern='^(pg_dump|pg_restore|psql) \(PostgreSQL\) ([1-9][0-9])\.[0-9]+([[:space:]].*)?$'
+  [[ $expected =~ ^[1-9][0-9]$ ]] || return 1
+  for tool in pg_dump pg_restore psql; do
+    version=$(LC_ALL=C "$tool" --version 2>/dev/null) || return 1
+    [[ $version != *$'\n'* && $version != *$'\r'* && $version =~ $pattern && ${BASH_REMATCH[1]} == "$tool" && ${BASH_REMATCH[2]} == "$expected" ]] || return 1
+  done
+}
+# Token-free client check, also used by the Android wrapper before any key or
+# temporary provider login is created. It does not inspect connection settings.
+if [[ $# == 2 && $1 == --check-clients ]]; then
+  stage=postgres-clients
+  postgres_clients_match "$2" || fail
+  printf 'PostgreSQL %s client tools match. No database connection or token used.\n' "$2"
+  exit 0
+fi
 [[ $# == 3 && -z ${PGSERVICE:-} && -z ${PGHOSTADDR:-} && -z ${PGPASSWORD:-} ]] || fail
 [[ ${PGDATABASE:-} =~ ^[a-zA-Z_][a-zA-Z_0-9]{0,62}$ && -n ${PGUSER:-} && -n ${PGHOST:-} && $PGHOST != *,* ]] || fail
 for cmd in age psql pg_dump pg_restore sha256sum realpath; do command -v "$cmd" >/dev/null || fail; done
@@ -124,6 +141,10 @@ case "$mode" in
    sql(){ psql -XqAtw -v ON_ERROR_STOP=1 "$@" -c 'set role supabase_read_only_user' -f -; }
    dump_role=(--role=supabase_read_only_user)
   fi
+  stage=source-toolchain
+  source_major=$(printf '%s\n' "select current_setting('server_version_num')::int / 10000;" | sql)
+  postgres_clients_match "$source_major"
+  stage=source
   coproc SNAPSHOT { sql; }
   backend=$SNAPSHOT_PID
   input=${SNAPSHOT[1]}
@@ -168,6 +189,17 @@ case "$mode" in
   [[ ${receipt%%$'\n'*} == "$(sha256sum account.dump.age)" ]]
   evidence=${receipt#*$'\n'}
   [[ ${evidence#*$'\n'} =~ ^rows-access-v2\ [a-f0-9]{64}$ ]]
+  # Reject incompatible clients or targets before executing any restored SQL.
+  # A newer pg_dump can read an older server, but its output is not guaranteed
+  # to restore to that older major version.
+  stage=restore-toolchain
+  recorded=${evidence%%$'\n'*}
+  [[ $recorded =~ ^\[([1-9][0-9]), ]] || { false; }
+  source_major=${BASH_REMATCH[1]}
+  postgres_clients_match "$source_major"
+  target_major=$(sql -c "select current_setting('server_version_num')::int / 10000;")
+  [[ $target_major == "$source_major" ]] || { false; }
+  stage=integrity
   age -d -i "$key" "$archive" | pg_restore --list >/dev/null
   stage=restore
   age -d -i "$key" "$archive" | pg_restore -w --exit-on-error --single-transaction -d account_restore_fixture >/dev/null

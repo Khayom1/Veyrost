@@ -1,6 +1,6 @@
 # VEYROST company status
 
-Decision record reviewed against main `e89dd1a0689edb3d0252ea347f145ba1a33e6b02`. Recheck the current head, PR state, exact-head checks and live evidence before acting. Source integration and isolated verification do not authorize production.
+Decision record reviewed against main `dcf4969e4fcdbdc01bc71bea9cf8394a6af1e3b9`. Recheck the current head, PR state, exact-head checks and live evidence before acting. Source integration and isolated verification do not authorize production.
 
 ## Approved architecture
 
@@ -10,11 +10,20 @@ Decision record reviewed against main `e89dd1a0689edb3d0252ea347f145ba1a33e6b02`
 
 ## Account recovery and Studio checkpoint
 
+- [#189](https://github.com/Khayom1/Veyrost/pull/189) merged the independently reviewed Edge revocation and immutable-release safeguards at `dcf4969e4fcdbdc01bc71bea9cf8394a6af1e3b9`. All six candidate checks passed on `3ca1f1c2459a0055bc5854af010b9534eee06b42`. [The rollback rehearsal](https://github.com/Khayom1/Veyrost/actions/runs/49186977388) switched that exact candidate to `1639f807f1ac72a527b08be6b40b1f93c19ed140` using disposable local Auth and a local JWT-verifying ingress. It is not hosted rollback evidence or permission to deploy.
+- The recovery operator now requires matching `pg_dump`, `pg_restore`, `psql` and server major versions. The Android preflight checks the reviewed PostgreSQL 17 toolchain before any recovery key or token prompt. The [existing runbook](docs/ACCOUNT-RETENTION-PROPOSAL.md) includes a Debian 13 client environment for Android when native Termux packages provide a newer major. Private production backup and restore remain **BLOCKED on owner-side execution and isolated recovery evidence**; no hosted archive was read or copied into development or CI.
 - [#185](https://github.com/Khayom1/Veyrost/pull/185) reconciled the documentation at `a90124e9c7d11e1e39af2c438afc749ec9040297`. Historical source metrics remain regression fixtures.
 - [#186](https://github.com/Khayom1/Veyrost/pull/186) added encrypted access-policy verification at `fecd7f4d9cb91395eefef7e24ee3c07f4189e5f7`. [Disposable recovery](https://github.com/Khayom1/Veyrost/actions/runs/49151535173) passed. Keep the original operator for prior archives. Run the [private recovery procedure](docs/ACCOUNT-RETENTION-PROPOSAL.md) before changes to live identity or routing.
 - [#187](https://github.com/Khayom1/Veyrost/pull/187) added the restricted Studio PostgreSQL adapter at `e89dd1a0689edb3d0252ea347f145ba1a33e6b02`. [TLS and role acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49152145325) passed. The two new roles in the dedicated development database remain locked. No serving password or customer enrollment was provisioned.
 - [Review submissions](studio/GIT-REVIEW-PUSH.md) use a dedicated helper and one-use permission for an existing review branch. Keep the public Git writer off. The ordinary HTTPS clone service remains read-only.
 - Public verification observed the corporate home page and the Studio preview. Account still redirected to the corporate account page. Require independently verified private recovery, direct-session protections, deployed Edge parity, private bindings and rollback before the first product client. Keep new order intake paused.
+
+### Read-only production checkpoint — 14 December 2026
+
+- Supabase Storage contained zero buckets and zero objects; no OAuth product client was registered. The existing SSO preflight failed for `direct_session_function`, `direct_session_hook` and `rls_guard_coverage`: all ten expected relations lack the additional first-party session guard. This does not mean ordinary ownership RLS is absent. Do not register the first product client until the catalog gate passes.
+- Both hosted Edge functions remained active at version 4 with the expected gateway JWT flags. Auth matched only 1/6 reviewed source files and Proxy only 1/5; active versions were stable across the read-only source comparison. Hosted source parity is **not satisfied**. Keep backup, restore, security review, reviewed rollback and owner release approval as prerequisites to replacement.
+- The existing Neon development database retained sixteen RLS/FORCE RLS tables and locked backend roles. Its configured free compute, storage and transfer caps were read. Supabase monthly usage and Cloudflare account billing/complete Worker quota headroom remain unverified; free-plan metadata alone is not a completed quota check.
+- Account still redirected to the corporate account page. Studio was served by the preview Worker without private backend bindings. Workers Builds remained main-only and upload-only, with public previews disabled. Source merge did not authorize or activate an independent Account or Studio service.
 
 ## Earlier source milestones
 
