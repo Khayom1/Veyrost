@@ -78,7 +78,7 @@ begin
    if c->'baseOid'<>'null'::jsonb or c->>'mode'<>'100644' then return false;end if;
   elsif c->>'baseOid' !~ '^[0-9a-f]{40}$' or jsonb_typeof(c->'baseOid')<>'string' then return false;end if;
   if c->>'kind'='rename' then
-   if not studio_git_draft_private.path_ok(c->>'target') or c->>'target'=c->>'path' then return false;end if;
+   if jsonb_typeof(c->'target') is distinct from 'string' or not studio_git_draft_private.path_ok(c->>'target') or c->>'target'=c->>'path' then return false;end if;
   elsif c->'target'<>'null'::jsonb then return false;end if;
   if c->>'kind'='remove' then
    if c->'content'<>'null'::jsonb then return false;end if;

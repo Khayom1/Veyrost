@@ -67,7 +67,11 @@ export function createNativeGitDraftBackend({enabled=false,isolated=false,pool,g
    const result=await nativeGitDraftAction({store,nativeStore,session,data,stillAllowed});
    if(!stillAllowed())throw new GitStoreError('ACCESS_DENIED');
    return answer(result);
-  }catch(error){return answer({error:Object.hasOwn(statuses,error?.code)?error.code:'UNAVAILABLE'},statuses[error?.code]||503);}
+  }catch(error){
+   let code='UNAVAILABLE';
+   try{const supplied=error?.code;if(typeof supplied==='string'&&Object.hasOwn(statuses,supplied))code=supplied;}catch{}
+   return answer({error:code},statuses[code]);
+  }
   finally{active--;}
  }
  return Object.freeze({fetch,stop(){accepting=false;},get activeRequests(){return active;},get pendingHostWork(){return pendingHostWork;}});

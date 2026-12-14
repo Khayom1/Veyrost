@@ -120,6 +120,12 @@ try{
  assert.equal((await api('b',{action:'list'})).drafts.length,1);
  const binaryView=await api('b',{action:'file',draftId:id,path:'binary.bin'});
  assert.equal(binaryView.editable,false);assert.equal(binaryView.text,null);
+ const sqlRename={id:randomUUID(),kind:'rename',path:'binary.bin',target:'typed-target.bin',content:null,
+  mode:binaryView.entry.mode,baseOid:binaryView.entry.oid,staged:false};
+ const sqlShape=async value=>(await admin.query('select studio_git_draft_private.changes_ok($1::jsonb) as valid',[JSON.stringify([value])])).rows[0].valid;
+ assert.equal(await sqlShape(sqlRename),true);
+ for(const target of [123,true,{},[],null])assert.equal(await sqlShape({...sqlRename,target}),false);
+
  const race=await Promise.all([
   app.fetch(request('b',{action:'save',draftId:id,revision:1,changes:[raw('create','race.txt','First CAS\n')]})),
   app.fetch(request('b',{action:'save',draftId:id,revision:1,changes:[raw('create','race.txt','Second CAS\n')]}))

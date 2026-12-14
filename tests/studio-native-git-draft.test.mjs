@@ -56,5 +56,11 @@ test('draft factory defaults off and API refuses CSRF, bearer credentials and in
   const denied=createNativeGitDraftBackend({enabled:true,isolated:true,pool,gateway,admit:async()=>invalid});
   assert.equal((await denied.fetch(request())).status,429);
  }
+ for(const error of [{code:'constructor'},Object.create({code:'toString'}),{code:'__proto__'},{code:{}},{code:1},
+  Object.defineProperty({},'code',{get(){throw Error('Host error getter');}})]){
+  const failing=createNativeGitDraftBackend({enabled:true,isolated:true,pool,gateway,admit:async()=>{throw error;}});
+  const result=await failing.fetch(request());
+  assert.equal(result.status,503);assert.deepEqual(await result.json(),{error:'UNAVAILABLE'});
+ }
  app.stop();assert.equal((await app.fetch(request())).status,503);
 });
