@@ -8,6 +8,7 @@ const [destination,commit]=process.argv.slice(2);
 if(!destination||!/^[a-f0-9]{40}$/.test(commit))throw Error("Provide a new external directory and full candidate SHA");
 const out=resolve(destination),root=await realpath(process.cwd());
 if(await realpath(dirname(out))!==dirname(out)||!relative(root,out).startsWith(".."+sep))throw Error("Use a real external directory");
+const recoveryRollback="70aad0155ef739036074991e84093da465d73e0a";
 const fallback="cd14f93b468774de0cfac96f55564d92e17bfb52";
 const rollback="2b4e2af4447b96b632c616c3b95d2c117db64ca1";
 const git=(...args)=>execFileSync("git",args);
@@ -20,12 +21,13 @@ if(!git("rev-parse",source+"^{tree}").equals(git("rev-parse",squash+"^{tree}")))
  throw Error("Account source and squash trees differ");
 for(const pin of [rollback,fallback])git("merge-base","--is-ancestor",pin,source);
 await mkdir(out,{mode:0o700});
-for(const [name,sha] of Object.entries({candidate:commit,fallback,rollback,"rollback-workerd":rollback})){
+git("merge-base","--is-ancestor",recoveryRollback,commit);
+for(const [name,sha] of Object.entries({candidate:commit,fallback,rollback,"rollback-workerd":rollback,"recovery-rollback":recoveryRollback})){
  const dir=join(out,name),worker=join(dir,"source","hosting");
  await mkdir(worker,{recursive:true});
  const manifest=await buildAccountPilot({root,destination:join(dir,"veyrost-account-pilot-release"),commit:sha});
  manifest.worker=[];
- for(const path of ["account-center-worker.mjs","account-server-session.mjs","portal-security.mjs","account-center-wrangler.example.jsonc",...(name==="candidate"?["account-privacy-requests.mjs"]:[])]){
+ for(const path of ["account-center-worker.mjs","account-server-session.mjs","portal-security.mjs","account-center-wrangler.example.jsonc",...(name==="candidate"?["account-privacy-requests.mjs","account-recovery-requests.mjs"]:name==="recovery-rollback"?["account-privacy-requests.mjs"]:[])]){
   let bytes=git("cat-file","blob",sha+":hosting/"+path);
   if(name==="rollback-workerd"&&path==="account-server-session.mjs"){
    // Keep the original predecessor byte-for-byte under rollback/. This extra

@@ -1,3 +1,4 @@
+import {recoveryBody,consumeRecoveryProof,RECOVERY_REQUEST_SCOPE} from "./account-recovery-requests.mjs";
 import {privacyInput,privacyAuthority} from "./account-privacy-requests.mjs";
 // Isolated server-side sessions. Only the configured first-party Auth project issues identities.
 export const SESSION_COOKIE="__Host-veyrost-account";
@@ -389,8 +390,9 @@ export async function handleAccountSession(request,env){
  if(path.startsWith("/api/session/oauth/")){
   try{return await oauth(request,env,url);}catch{return json(503,{error:"unavailable"});}
  }
+ const recoveryPath=path==="/api/session/recovery-request";
  const management=["privacy","export","profile","password","grants","revoke-grant","devices","disconnect","enroll","activate","remove","consent"].find(name=>path==="/api/session/"+name);
- if(!["/api/session/login","/api/session","/api/session/logout","/api/session/logout-others","/api/session/refresh"].includes(path)&&!management&&!emailOps.has(path))return json(404,{error:"not_found"});
+ if(!["/api/session/login","/api/session","/api/session/logout","/api/session/logout-others","/api/session/refresh"].includes(path)&&!management&&!emailOps.has(path)&&!recoveryPath)return json(404,{error:"not_found"});
  const expected=path==="/api/session"?"GET":"POST";
  if(request.method!==expected)return json(405,{error:"method_not_allowed"});
  if(expected==="POST"&&request.headers.get("Origin")!==origin)return json(403,{error:"origin_required"});
@@ -408,6 +410,25 @@ export async function handleAccountSession(request,env){
    if(!Number.isFinite(data.expiresIn)||data.expiresIn<=0||data.expiresIn>SESSION_TTL||!data.authenticated)return clearCookie(json(401,{authenticated:false}));
    const response=json(200,{authenticated:true,user:{id:data.user.id,email:data.user.email},expiresIn:data.expiresIn,refreshable:data.refreshable===true});
    response.headers.set("Set-Cookie",sessionCookie(handle,data.expiresIn));return response;
+  }
+  if(recoveryPath){
+   if(env.ACCOUNT_TEST_RECOVERY_REQUESTS!=="true"||env.ACCOUNT_TEST_EMAIL_OPS!=="true"||!env.ACCOUNT_TEST_TURNSTILE_SECRET||!env.ACCOUNT_RECOVERY)return json(404,{error:"not_found"});
+   if(await load(env,handle))return json(409,{error:"already_signed_in"});
+   let input;try{input=recoveryBody(await bodyJson(request));}catch{}
+   if(!input)return json(400,{error:"invalid_request"});
+   // Auth's /verify endpoint is not its CAPTCHA middleware boundary. Verify
+   // this action's single-use Turnstile token ourselves before consuming the OTP.
+   const ip=request.headers.get("CF-Connecting-IP")||"";
+   if(!/^[0-9a-f:.]{3,64}$/i.test(ip))return json(503,{error:"unavailable"});
+   const captcha=await fixedFetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",body:new URLSearchParams({secret:env.ACCOUNT_TEST_TURNSTILE_SECRET,response:input.captchaToken,remoteip:ip}),signal:AbortSignal.timeout(5000)});
+   if(!captcha.ok)return json(503,{error:"unavailable"});
+   const verdict=await captcha.json();
+   if(verdict.success!==true||verdict.hostname!=="account.veyrost.com")return json(403,{error:"captcha"});
+   const proof=await consumeRecoveryProof(env.ACCOUNT_TEST_AUTH_ORIGIN,input,(path,options)=>authRequest(env,path,options),async token=>(await authRequest(env,"/logout?scope=local",{method:"POST",token})).ok);
+   if(!proof.authority)return json(proof.status,{error:proof.error});
+   // The provider's temporary recovery session has already been revoked. This
+   // capability can only record/read/cancel request metadata, never recover MFA.
+   return await dispatchRecovery(env,input.request,proof.authority);
   }
   if(emailOps.has(path)){
    if(await load(env,handle))return json(409,{error:"already_signed_in"});
@@ -845,9 +866,9 @@ export async function boundedSession(request,env){
  if(request.method!=="POST"&&!path.endsWith("/oauth/callback"))return handleAccountSession(request,env);
  const ip=request.headers.get("CF-Connecting-IP");
  if(!ip||!/^[a-f0-9:.]{2,45}$/i.test(ip))return json(503,{error:"unavailable"});
- const sensitive=/\/(login|signup|recover|confirm|reset|password|activate|enroll|remove|privacy|oauth\/(?:verify|start|callback))$/.test(path);
+ const sensitive=/\/(login|signup|recover|recovery-request|confirm|reset|password|activate|enroll|remove|privacy|oauth\/(?:verify|start|callback))$/.test(path);
  try{
-  const key=new TextEncoder().encode((path==="/api/session/privacy"?"privacy":sensitive?"auth":"manage")+":"+ip.toLowerCase());
+  const key=new TextEncoder().encode((path==="/api/session/privacy"?"privacy":path==="/api/session/recovery-request"?"recovery-request":sensitive?"auth":"manage")+":"+ip.toLowerCase());
   const digest=await crypto.subtle.digest("SHA-256",key);
   const name="budget:"+btoa(String.fromCharCode(...new Uint8Array(digest)));
   const result=await getObject(env,name).fetch("https://internal/budget",{method:"POST",body:JSON.stringify({limit:sensitive?12:60})});
@@ -907,4 +928,32 @@ async function changePassword(env,user,input){
   try{global=(await authRequest(env,"/logout?scope=global",{method:"POST",token})).ok;}catch{}
   return clearCookie(json(200,{signedOut:true,passwordChanged:true,sessionsRevoked:local&&global}));
  }finally{try{await revoke(env,token);}catch{}}
+}
+
+async function dispatchRecovery(env,input,authority){
+ const remaining=Math.max(1,authority.validUntil-Date.now()),controller=new AbortController();
+ let timer;const deadline=new Promise(resolve=>{timer=setTimeout(()=>{controller.abort();resolve(json(503,{error:"unavailable"}));},remaining);});
+ try{
+  const work=(async()=>{
+   const ledger=env.ACCOUNT_RECOVERY.get(env.ACCOUNT_RECOVERY.idFromName("recovery:"+authority.subject));
+   const response=await ledger.fetch("https://recovery.internal/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input,authority}),signal:controller.signal});
+   const bytes=await boundedBytes(response,4096,controller.signal,remaining);
+   const result=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+   if(response.status!==200){
+    const errors=["invalid_request","recovery_proof_required","access_denied","recovery_pending","recovery_capacity","rate_limited","not_found","invalid_revision","unavailable"];
+    if(![400,403,404,409,429,503].includes(response.status)||!result||Object.keys(result).length!==1||!errors.includes(result.error))throw Error("invalid ledger error");
+    return json(response.status,{error:result.error});
+   }
+   if(!result||typeof result!=="object"||result.subject!==authority.subject||result.scope!==RECOVERY_REQUEST_SCOPE||result.execution!=="private_review_required"||
+      Object.keys(result).some(k=>!["subject","scope","execution","request","created","cancelled"].includes(k)))throw Error("invalid ledger response");
+   const row=result.request;
+   if(row!==null&&(!row||typeof row!=="object"||Object.keys(row).sort().join(",")!=="createdAt,id,revision,status,updatedAt"||typeof row.id!=="string"||!uuid.test(row.id)||!["pending_review","cancelled"].includes(row.status)||
+      row.revision!==(row.status==="pending_review"?1:2)||!Number.isSafeInteger(row.createdAt)||!Number.isSafeInteger(row.updatedAt)||row.createdAt<1||row.updatedAt<row.createdAt||row.updatedAt>Date.now()))throw Error("invalid request projection");
+   if(row===null&&input.operation!=="status")throw Error("missing request");
+   if(Object.hasOwn(result,"created")&&typeof result.created!=="boolean"||Object.hasOwn(result,"cancelled")&&result.cancelled!==true)throw Error("invalid lifecycle");
+   const {subject,...publicResult}=result;
+   return json(200,publicResult);
+  })();
+  return await Promise.race([work,deadline]);
+ }catch{return json(503,{error:"unavailable"});}finally{clearTimeout(timer);}
 }
