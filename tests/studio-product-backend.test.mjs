@@ -105,7 +105,9 @@ test('auth uses trusted admission and bounded underlying work even after respons
  for(const release of releases)release();
  await new Promise(setImmediate);
  assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
- const denied=options();denied.admit=async()=>false;
- assert.equal((await createStudioProductBackend(denied).fetch(request())).status,429);
- assert.deepEqual(denied.auth,[]);
+ for(const invalid of [false,'true',1,{},null]){
+  const denied=options();denied.admit=async()=>invalid;
+  assert.equal((await createStudioProductBackend(denied).fetch(request())).status,429);
+  assert.deepEqual(denied.auth,[]);
+ }
 });

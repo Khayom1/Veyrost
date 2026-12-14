@@ -80,7 +80,7 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,c
   // origin. Neither this route nor any prefix fallback exposes private RPCs.
   let handler;
   if(authRoutes.has(path))handler=async req=>{
-   if(!(await controlAdmission(req,'auth')))return answer(429);
+   if((await controlAdmission(req,'auth'))!==true)return answer(429);
    return hostBounded(()=>gateway.auth(req));
   };
   else if(sharedRoutes.has(path))handler=projects.fetch;
