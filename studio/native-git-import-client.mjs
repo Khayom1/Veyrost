@@ -41,7 +41,7 @@ export function nativeImportClient(){
   const meta=new TextEncoder().encode(JSON.stringify(data));if(meta.length>2048||payload&&payload.byteLength>4194304)throw Error('INVALID_ARGUMENTS');
   const envelope=new Uint8Array(4+meta.length+(payload?.byteLength||0));new DataView(envelope.buffer).setUint32(0,meta.length);
   envelope.set(meta,4);if(payload)envelope.set(payload,4+meta.length);
-  const response=await bounded(()=>fetch('/api/native-import',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/vnd.veyrost.git-import'},
+  const response=await bounded(()=>fetch('/api/native-import',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/vnd.veyrost.git-import'},
    body:envelope,signal:task.controller.signal}).then(value=>{if(!same(task)){cancel(value);throw Error('EXPIRED')}return value;}),task);
   if(!same(task)){cancel(response);throw Error('EXPIRED')}
   if(!response.ok){
