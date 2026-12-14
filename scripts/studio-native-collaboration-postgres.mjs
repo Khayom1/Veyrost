@@ -137,6 +137,9 @@ try{
  await git(client,['checkout','-b','work']);
  const bytes=Buffer.from([0,255,1,2,3,0,128]);await writeFile(join(client,'shared.bin'),bytes);
  await git(client,['add','shared.bin']);await git(client,['commit','-m','Shared original binary']);
+ await git(client,['checkout','-b','topic','main']);await writeFile(join(client,'shared-topic.txt'),'Independent original branch\n');
+ await git(client,['add','shared-topic.txt']);await git(client,['commit','-m','Shared independent topic']);
+ await git(client,['checkout','work']);await git(client,['merge','--no-ff','topic','-m','Retain original two-parent merge']);
  const originalOid=(await git(client,['rev-parse','HEAD'])).toString().trim();
  await git(client,['push',remote,'HEAD:refs/heads/work'],(await grant('b','write','refs/heads/work')).secret);
  await assert.rejects(()=>git(client,['ls-remote',remote],beforePushRead.secret));
