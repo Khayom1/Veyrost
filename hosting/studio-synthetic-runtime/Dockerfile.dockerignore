@@ -1,0 +1,14 @@
+**
+!studio/
+!studio/*.mjs
+!studio/*.sql
+!scripts/
+!scripts/studio-native-git-postgres.sh
+!scripts/studio-native-git-*.mjs
+!scripts/studio-standalone-postgres-plan.mjs
+!hosting/
+!hosting/studio-synthetic-runtime/
+!hosting/studio-synthetic-runtime/Dockerfile
+!hosting/studio-synthetic-runtime/package.json
+!hosting/studio-synthetic-runtime/package-lock.json
+!hosting/studio-synthetic-runtime/entrypoint.sh
