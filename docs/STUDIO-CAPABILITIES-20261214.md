@@ -1,10 +1,12 @@
 # VEYROST Studio capabilities — 14 December 2026
 
-This document maps the complete Studio scope requested in phase G to actual
+This dated document maps the Studio scope at its reviewed checkpoints to actual
 source, persistence, authorization, interfaces and regression evidence. It is a
-source inventory, not a production release attestation or a claim of GitHub
-parity. No provider mutation or repeated test execution was performed to write
-this inventory.
+historical source inventory, not a production release attestation, a current task
+queue or a claim of GitHub parity. No provider mutation or repeated test execution
+was performed to write this inventory.
+
+> Freshness note (14 December 2026): the status labels and missing-feature rows may lag concurrent work. Current source, PR heads, checks and dated deployment observations may supersede them. At reconciliation, PRs [#206](https://github.com/Khayom1/Veyrost/pull/206) (canonical workspace), [#207](https://github.com/Khayom1/Veyrost/pull/207) (Account privacy ledger) and [#208](https://github.com/Khayom1/Veyrost/pull/208) (Studio organizations/teams) were open drafts; their presence is not proof of completion or deployment. The matrix is reference material, not a directive to repeat work or interrupt another contributor.
 
 ## Evidence and status definitions
 

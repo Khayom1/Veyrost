@@ -1,6 +1,6 @@
 # VEYROST company status
 
-Engineering evidence updated on **14 December 2026**. Verified main after integration PR204 is `85a3c83b04a410abb11c59052b91ec45a7c2c4e2`. The source changes below have separate reviewable PRs. This record also accompanies the follow-up other-device logout fix; its exact final head must pass every affected workflow before a normal protected merge. Recheck current main and actual PR/check state before acting; source integration does not authorize production.
+Engineering evidence snapshot, **14 December 2026**, verified against main `35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3` (merged [PR #205](https://github.com/Khayom1/Veyrost/pull/205)); PR204 previously merged at `85a3c83b04a410abb11c59052b91ec45a7c2c4e2`. This file may lag concurrent engineering and deployments. Current source, exact PR heads, checks and dated provider observations can establish newer facts. It is informational, not a work assignment, a live readiness score or production authorization.
 
 ## Approved architecture
 
@@ -41,7 +41,7 @@ The combined [site workflow](https://github.com/Khayom1/Veyrost/actions/runs/492
 
 Final source review found that sign-out of other sessions still called Auth before closing local devices. A provider 503 therefore left those other local access/refresh sessions usable. The follow-up fixes this with serialized per-device owner checks, local pending revocation and removal of refresh tokens before the remote call. Every selected device is attempted even if another store fails; the current actor is reloaded; successful cleanup only removes the prepared snapshot. Unrelated owners and a concurrent new login remain intact. HTTP 429/503 remains failure, with retry state retained.
 
-Ten new regressions and all 52 related tests passed locally. Actual workerd/SQLite candidate, fallback and rollback acceptance passed from an immutable candidate bundle. Independent four-file source review passed. The remote follow-up exact-head workflow gate remains mandatory. This is not a production session revocation or a claim that independently hosted product JWTs were invalidated.
+Ten new regressions and all 52 related tests passed locally. Actual workerd/SQLite candidate, fallback and rollback acceptance passed from an immutable candidate bundle. Independent four-file source review passed. [PR #205](https://github.com/Khayom1/Veyrost/pull/205) subsequently passed all five exact-head workflows on `5e8bb53ff558b3112b195c7c6f29a438032102a6`, received independent final review and merged normally at `35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3` on 14 December 2026, 05:05:10 UTC. Both main push workflows reported success. This is not a production session revocation or a claim that independently hosted product JWTs were invalidated.
 
 ## Private recovery: prepared and rehearsed; owner archive still blocked
 
@@ -89,7 +89,7 @@ Additional paid services, subscriptions, provider resources and production mutat
 
 ## Studio capability boundary
 
-Read the complete [capability matrix](docs/STUDIO-CAPABILITIES-20261214.md). Device IndexedDB snapshots, owner-private PostgreSQL text snapshots and canonical Git bundles are separate implementations. The rich local editor is not a canonical Git working-copy editor, and local issue/comments/tags are not shared collaboration.
+The dated [capability matrix](docs/STUDIO-CAPABILITIES-20261214.md) describes an earlier source inventory. The following gaps refer to the verified merged-main snapshot, not all current branches or a task queue. At the read-only reconciliation, [#206](https://github.com/Khayom1/Veyrost/pull/206) (canonical workspace), [#207](https://github.com/Khayom1/Veyrost/pull/207) (privacy request ledger) and [#208](https://github.com/Khayom1/Veyrost/pull/208) (organizations/teams/invitations) were open drafts. Their scope and checks may evolve; this observation does not establish completion, integration or live availability. Device IndexedDB snapshots, owner-private PostgreSQL text snapshots and canonical Git bundles are separate implementations. The rich local editor is not a canonical Git working-copy editor, and local issue/comments/tags are not shared collaboration.
 
 Canonical Git now has real private create/list/clone/fetch/push, original objects/binary/merge history, protected-main owner review, atomic merge, conflict refusal, rename/search/archive and verified bundle export. Its process, pack, storage, timeout and concurrency controls are exercised in isolated acceptance. Production remains inactive.
 
