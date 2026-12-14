@@ -165,7 +165,7 @@ try{
  await submit();await pending;
  await page.evaluate(()=>{window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true}));window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}));});
  release();await page.waitForFunction(()=>document.getElementById("login").getAttribute("aria-busy")==="false");
- assert.equal(await page.locator("#recovery-receipt").isVisible(),false);assert.equal(await page.locator("#recovery-result").textContent(),"");assert.equal(await page.locator('input[name="otp"]').inputValue(),"");
+ assert.equal(await page.locator("#recovery-receipt").isVisible(),false);assert.equal(await page.locator("#recovery-result").textContent(),"");assert.equal(await page.locator('input[name="otp"]').inputValue(),"");assert.equal(await page.locator("#recovery-controls").isVisible(),false);assert.equal(await page.locator("#recovery-intro").isVisible(),true);
  assert.deepEqual(errors,[]);assert.equal(mutations,0);
  console.log("PASS recovery request Chromium: real persisted create/lost-response retry/cancel, no session cookie or credential mutation, TG/RU/EN, four widths, axe, keyboard, no browser storage and pagehide late-response suppression");
  await ctx.close();

@@ -80,8 +80,8 @@ function setMode(next){
  password.minLength=next==="login"?0:12;
  otp.required=["confirm","reset","recoveryRequest"].includes(next);$("email-otp-field").hidden=!otp.required;
  $("mfa-field").hidden=next!=="reset";mfa.required=false;
- $("recovery-controls").hidden=next!=="recoveryRequest";recoveryHint();
- $("submit").dataset.i=next==="login"?"signIn":next;$("submit").textContent=copy[lang][$("submit").dataset.i];
+ $("recovery-controls").hidden=next!=="recoveryRequest";$("recovery-intro").hidden=next!=="recoveryEmail";recoveryHint();
+ $("submit").dataset.i=next==="login"?"signIn":next==="recoveryEmail"?"recoveryNewCode":next;$("submit").textContent=copy[lang][$("submit").dataset.i];
  status();reset();
 }
 for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy){setMode(button.dataset.mode);$("login").elements.email.focus();}});
@@ -102,7 +102,7 @@ function ready(){
 function reset(){captcha="";if(widget!==null)try{window.turnstile.reset(widget);}catch{}ready();}
 function captchaInit(attempt=0){if(widget!==null)return;if(!window.turnstile?.render){if(attempt<80)setTimeout(()=>captchaInit(attempt+1),250);else status("unavailable");return;}try{widget=window.turnstile.render("#captcha",{sitekey:$("captcha").dataset.sitekey,size:$("login").clientWidth<300?"compact":"flexible",callback:token=>{captcha=token;ready();},"expired-callback":()=>{captcha="";ready();},"error-callback":()=>{captcha="";ready();status("captcha");}});}catch{status("unavailable");}}
 async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
-function showUser(data){clearRecovery();$("recovery-controls").hidden=true;$("privacy-requests").hidden=document.body.dataset.privacy!=="true";if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}$("codes").hidden=true;$("credentials").hidden=!emailEnabled;$("permissions").hidden=flags.sso!=="true";
+function showUser(data){clearRecovery();$("recovery-controls").hidden=true;$("recovery-intro").hidden=true;$("privacy-requests").hidden=document.body.dataset.privacy!=="true";if(!scheduleExpiry(data.expiresIn,data.refreshable))return;if(activeSubject!==data.user.id){clearSecurity();activeSubject=data.user.id;}$("codes").hidden=true;$("credentials").hidden=!emailEnabled;$("permissions").hidden=flags.sso!=="true";
  step=false;$("mfa-field").hidden=true;$("login").elements.mfaCode.required=false;$("login").elements.mfaCode.value="";$("email-actions").hidden=true;$("identity").textContent=data.user.email;$("login").hidden=true;$("signed").hidden=false;$("providers").hidden=true;$("step").hidden=true;$("enroll").hidden=!totp;status();if(authorizationId)void inspect(data.user.id);}
 function showLogin(){ clearExpiry();clearSecurity();$("codes").hidden=!emailEnabled;$("providers").hidden=!oauthEnabled;$("step").hidden=!step;$("other-confirmation").hidden=true;$("identity").textContent="";$("signed").hidden=true;$("login").hidden=false;$("email-actions").hidden=!emailEnabled;$("lost-factor-mode").hidden=!recoveryEnabled;setMode("login");captchaInit();reset();}
 async function load(){if(busy)return;busy=true;$("retry").hidden=true;status("loading");try{const r=await call("/api/session");if(r.status===200&&r.data.authenticated)showUser(r.data);else if(r.status===401||r.status===403){showLogin();status(r.status===403?"additional_verification_required":"");}else throw Error();}catch{clearExpiry();clearSecurity();$("identity").textContent="";$("signed").hidden=true;$("login").hidden=true;$("email-actions").hidden=true;$("providers").hidden=true;$("step").hidden=true;$("other-confirmation").hidden=true;status("unavailable");$("retry").hidden=false;}finally{busy=false;ready();}}
@@ -443,4 +443,4 @@ $("recovery-operation").addEventListener("change",()=>{recoveryEpoch++;$("login"
 $("recovery-new-code").addEventListener("click",()=>{if(!busy)setMode("recoveryEmail");});
 $("login").elements.email.addEventListener("input",()=>{if(recoveryEmail!==$("login").elements.email.value.toLowerCase()){clearRecovery();recoveryHint();}});
 window.addEventListener("pagehide",()=>{recoveryVisible=false;clearRecovery();$("login").elements.otp.value="";});
-window.addEventListener("pageshow",()=>{recoveryVisible=true;});
+window.addEventListener("pageshow",()=>{if(!recoveryVisible){recoveryVisible=true;if(mode.startsWith("recovery"))setMode("recoveryEmail");}});
