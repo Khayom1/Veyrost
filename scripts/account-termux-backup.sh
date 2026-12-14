@@ -20,7 +20,7 @@ done
 stage=operator-hash
 dir=$(cd "$(dirname "$0")" && pwd -P)
 operator=$dir/account-postgres-recovery.sh
-[[ $(sha256sum < "$operator") == '488d3da4d4c9542bcb203fe7db4ef1c8bbc3ce0d1d8c375a1c6ba1d0cad05043  -' ]] || stop
+[[ $(sha256sum < "$operator") == '077a9fe86248f5fbc58a83a82a9399860fe60c70f2f04e1e51a599c1d33f26e1  -' ]] || stop
 stage=postgres-clients
 # This operator is reviewed for the current PostgreSQL 17 source. A provider
 # upgrade requires a new review; do not silently use a newer Android client.

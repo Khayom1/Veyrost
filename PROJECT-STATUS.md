@@ -19,6 +19,11 @@ Decision record reviewed against main `cd087bee651786c6fcf707c14a19e2d08561e65a`
 - [Review submissions](studio/GIT-REVIEW-PUSH.md) use a dedicated helper and one-use permission for an existing review branch. Keep the public Git writer off. The existing snapshot HTTPS clone service remains read-only; the separate native Git implementation below does not activate a serving route.
 - Public verification observed the corporate home page and the Studio preview. Account still redirected to the corporate account page. Require independently verified private recovery, direct-session protections, deployed Edge parity, private bindings and rollback before the first product client. Keep new order intake paused.
 
+### Private recovery preparation — 14 December 2026
+
+- The owner reports that the encrypted production archive and coverage file exist, their local SHA-256 checks passed, and the protected key opened the matching encrypted coverage receipt. This is operator-reported local evidence, not independent restore verification. No archive, key, credential or private digest is recorded here. Off-device custody and a successful isolated restore remain unverified.
+- The recovery target must have matching PostgreSQL clients, compatible extension binaries and privately reviewed role setup. The new catalog preflight rejects observable residual objects, unsafe listeners and active replication before unlocking the archive or executing restored SQL. It does not establish host-level isolation; that remains a separate private operator requirement. Production stays gated.
+
 ### Read-only production checkpoint — 14 December 2026
 
 - Supabase Storage contained zero buckets and zero objects; no OAuth product client was registered. The existing SSO preflight failed for `direct_session_function`, `direct_session_hook` and `rls_guard_coverage`: all ten expected relations lack the additional first-party session guard. This does not mean ordinary ownership RLS is absent. Do not register the first product client until the catalog gate passes.

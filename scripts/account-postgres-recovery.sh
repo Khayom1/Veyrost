@@ -23,9 +23,46 @@ if [[ $# == 2 && $1 == --check-clients ]]; then
   printf 'PostgreSQL %s client tools match. No database connection or token used.\n' "$2"
   exit 0
 fi
-[[ $# == 3 && -z ${PGSERVICE:-} && -z ${PGHOSTADDR:-} && -z ${PGPASSWORD:-} ]] || fail
+# A target name is not an isolation boundary. Reject observable target drift
+# before reading the key or executing any archived SQL. Network egress still
+# must be disabled independently on the private recovery host.
+check_recovery_target(){
+  [[ $PGDATABASE == account_restore_fixture && ( $PGHOST == 127.0.0.1 || $PGHOST == /* ) ]] || return 1
+  [[ $(PGCONNECT_TIMEOUT=10 PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=5000' \
+    psql -XqAtw -v ON_ERROR_STOP=1 -c "
+      select current_setting('cluster_name')='veyrost-account-recovery'
+      and current_database()='account_restore_fixture'
+      and current_user=session_user
+      and exists(select from pg_roles where rolname=current_user and rolsuper)
+      and (inet_server_addr() is null or inet_server_addr() in ('127.0.0.1'::inet,'::1'::inet))
+      and not exists(select from regexp_split_to_table(current_setting('listen_addresses'),',') as l(value)
+        where btrim(value) not in ('','localhost','127.0.0.1','::1'))
+      and not exists(select from pg_namespace where nspname not in ('pg_catalog','information_schema','public','pg_toast'))
+      and to_regnamespace('public') is not null
+      and not exists(select from pg_depend where refclassid='pg_namespace'::regclass and refobjid=to_regnamespace('public'))
+      and not exists(select from pg_class where relnamespace=to_regnamespace('public'))
+      and not exists(select from pg_proc where pronamespace=to_regnamespace('public'))
+      and not exists(select from pg_extension where extname<>'plpgsql')
+      and not exists(select from pg_event_trigger)
+      and not exists(select from pg_foreign_server)
+      and not exists(select from pg_subscription)
+      and not exists(select from pg_publication)
+      and not exists(select from pg_replication_slots)
+      and not exists(select from pg_prepared_xacts where database=current_database())
+      and not exists(select from pg_stat_activity where datname=current_database()
+        and backend_type='client backend' and pid<>pg_backend_pid());" 2>/dev/null) == t ]]
+}
+[[ -z ${PGSERVICE:-} && -z ${PGHOSTADDR:-} && -z ${PGPASSWORD:-} ]] || fail
 [[ ${PGDATABASE:-} =~ ^[a-zA-Z_][a-zA-Z_0-9]{0,62}$ && -n ${PGUSER:-} && -n ${PGHOST:-} && $PGHOST != *,* ]] || fail
-for cmd in age psql pg_dump pg_restore sha256sum realpath; do command -v "$cmd" >/dev/null || fail; done
+if [[ $# == 1 && $1 == --check-target ]]; then
+  stage=isolation
+  unset PGOPTIONS
+  check_recovery_target || fail
+  printf '%s\n' 'TARGET CATALOG READY. Independently verify network isolation, extension versions and roles. No restore executed.'
+  exit 0
+fi
+[[ $# == 3 ]] || fail
+for cmd in age psql pg_dump pg_restore sha256sum realpath cat; do command -v "$cmd" >/dev/null || fail; done
 mode=$1
 folder=$(realpath -e -- "$2")
 key=$(realpath -e -- "$3")
@@ -173,14 +210,11 @@ case "$mode" in
   ;;
  restore)
   stage=isolation
-  [[ $PGDATABASE == account_restore_fixture && ( $PGHOST == 127.0.0.1 || $PGHOST == /* ) ]] || { false; }
+  check_recovery_target || fail
   for file in "$archive" "$manifest" "$folder/SHA256SUMS"; do
    [[ -f $file && -O $file && ! -L $file ]] || { false; }
   done
   [[ -O $key && $(stat -c %a "$key") == 600 ]] || { false; }
-  [[ $(sql -c "select current_setting('cluster_name')='veyrost-account-recovery'
-   and current_database()='account_restore_fixture' and to_regnamespace('auth') is null
-   and to_regnamespace('storage') is null and not exists(select from pg_class where relnamespace='public'::regnamespace);") == t ]] || { false; }
   stage=integrity
   cd "$folder"
   [[ ${RECOVERY_MANIFEST_SHA256:-} =~ ^[a-f0-9]{64}$ && $(sha256sum SHA256SUMS) == "$RECOVERY_MANIFEST_SHA256  SHA256SUMS" ]]
@@ -200,7 +234,9 @@ case "$mode" in
   target_major=$(sql -c "select current_setting('server_version_num')::int / 10000;")
   [[ $target_major == "$source_major" ]] || { false; }
   stage=integrity
-  age -d -i "$key" "$archive" | pg_restore --list >/dev/null
+  # Listing may stop after the TOC. Drain the remainder so age authenticates
+  # every encrypted chunk before any archived SQL is executed.
+  age -d -i "$key" "$archive" | { pg_restore --list >/dev/null || exit 1; cat >/dev/null; }
   stage=restore
   age -d -i "$key" "$archive" | pg_restore -w --exit-on-error --single-transaction -d account_restore_fixture >/dev/null
   stage=coverage

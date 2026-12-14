@@ -27,6 +27,11 @@ create table auth.mfa_factors(id int, subject uuid references auth.users(subject
 create table public.orders(id int,customer int, contract jsonb, created timestamptz default now());
 create table storage.objects(id int);
 create table storage.buckets(id int);
+-- A nontrivial, poorly compressible payload exercises full archive streaming
+-- rather than relying on a small ciphertext fitting into the pipe buffer.
+create table public.fixture_payload(id int primary key, payload bytea);
+insert into public.fixture_payload
+select 1, decode(string_agg(md5(i::text),'' order by i),'hex') from generate_series(1,16384) i;
 insert into auth.users values (1,'00000000-0000-4000-8000-000000000001','synthetic'),(2,'00000000-0000-4000-8000-000000000002',null);
 insert into auth.identities values(2),(1);
 insert into auth.mfa_factors values(1,'00000000-0000-4000-8000-000000000001','verified');
@@ -92,6 +97,36 @@ age -d -i "$root/key" "$root/new/coverage.age" |
 (cd "$root/wrong-major" && sha256sum account.dump.age coverage.age > SHA256SUMS)
 createdb account_restore_fixture
 PATH="$root/newer-clients:$PATH" reject restore-toolchain restore wrong-major
+[[ $(psql -XqAtw -d account_restore_fixture -c "select to_regnamespace('auth') is null") == t ]]
+dropdb account_restore_fixture
+# A correct name and empty public table list are not enough. Test the
+# token-free catalog gate and reject residual objects before archived SQL.
+createdb account_restore_fixture
+PGDATABASE=account_restore_fixture bash scripts/account-postgres-recovery.sh --check-target
+psql -Xq -v ON_ERROR_STOP=1 -d account_restore_fixture -c 'create schema residual'
+reject isolation restore new
+[[ $(psql -XqAtw -d account_restore_fixture -c "select to_regnamespace('auth') is null") == t ]]
+dropdb account_restore_fixture
+createdb account_restore_fixture
+psql -Xq -v ON_ERROR_STOP=1 -d account_restore_fixture -c 'create function public.residual() returns int language sql as $$select 1$$'
+reject isolation restore new
+[[ $(psql -XqAtw -d account_restore_fixture -c "select to_regnamespace('auth') is null") == t ]]
+dropdb account_restore_fixture
+# A damaged final ciphertext chunk must be rejected even when the outer
+# checksum and encrypted receipt are recomputed around that damaged archive.
+mkdir "$root/truncated"
+cp "$root/new/account.dump.age" "$root/truncated/"
+truncate -s -1 "$root/truncated/account.dump.age"
+(
+  cd "$root/truncated"
+  {
+    sha256sum account.dump.age
+    age -d -i "$root/key" "$root/new/coverage.age" | tail -n +2
+  } | age -R "$root/pub" -o coverage.age
+  sha256sum account.dump.age coverage.age > SHA256SUMS
+)
+createdb account_restore_fixture
+reject integrity restore truncated
 [[ $(psql -XqAtw -d account_restore_fixture -c "select to_regnamespace('auth') is null") == t ]]
 dropdb account_restore_fixture
 # Deliberately combine a valid new archive with the old content checksum.
