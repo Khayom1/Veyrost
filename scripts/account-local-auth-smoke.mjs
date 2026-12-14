@@ -17,10 +17,14 @@ async function verifiedWorker(version,commit){
  const manifest=JSON.parse(await readFile(resolve(root,"manifest.json"),"utf8"));
  assert.equal(manifest.commit,commit);
  for(const [group,prefix] of [["worker","source/hosting"],["files","veyrost-account-pilot-release"]]){
-  assert.equal(manifest[group].length,group==="worker"?4:5);
+  const expected=group==="worker"?
+   ["account-center-worker.mjs","account-server-session.mjs","portal-security.mjs","account-center-wrangler.example.jsonc",...(version==="candidate"?["account-privacy-requests.mjs"]:[])]:
+   ["account.html","assets/account-pilot.mjs","assets/account-pilot.css","assets/veyrost-emblem.png","assets/veyrost-emblem.svg"];
+  assert.deepEqual(manifest[group].map(entry=>entry.path).sort(),expected.sort(),"Exact version-specific manifest allowlist");
   for(const {path,sha256} of manifest[group]){
    const bytes=await readFile(resolve(root,prefix,path));
    assert.equal(createHash("sha256").update(bytes).digest("hex"),sha256);
+   if(group==="worker")assert.deepEqual(bytes,execFileSync("git",["cat-file","blob",commit+":hosting/"+path]),"Worker bytes match pinned source");
   }
  }
  const file=resolve(root,"source/hosting/account-server-session.mjs");
