@@ -1,0 +1,52 @@
+name: Studio native Git persistence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studio/native-git-*'
+      - 'studio/cloud-repository-store.mjs'
+      - 'scripts/studio-native-git-*'
+      - 'scripts/studio-standalone-postgres-plan.mjs'
+      - 'tests/studio-native-git.test.mjs'
+      - '.github/workflows/studio-native-git.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-native-git-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-git:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check native Git protocol and pack admission
+        run: node --test tests/studio-native-git.test.mjs
+      - name: Prepare disposable PostgreSQL 17 runtime
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1 playwright@1.56.1
+          docker build --tag studio-native-git-fixture - <<'DOCKER'
+          FROM postgres:17-trixie
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates git util-linux
+          USER postgres
+          WORKDIR /repo
+          ENTRYPOINT ["/bin/bash"]
+          DOCKER
+      - name: Verify canonical Git against restricted PostgreSQL with no external network
+        run: |
+          docker run --rm --network none \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
+            studio-native-git-fixture scripts/studio-native-git-postgres.sh
+      - name: Verify Studio Git controls and private browser state
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/studio-native-git-browser.mjs
