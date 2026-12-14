@@ -26,6 +26,13 @@ test('composition is disabled by default and rejects shared, overprivileged, unb
   o=>{o.isolatedGit=false;},
   o=>{o.gitOrigin=origin;},
   o=>{o.publicProfiles='true';},
+  o=>{o.publicGit='true';},
+  o=>{o.gitImport='true';},
+  o=>{o.publicGit=true;},
+  o=>{o.publicGit=true;o.publicGitPool=o.nativePool;},
+  o=>{o.publicGit=true;o.publicGitPool=o.collaborationPool;},
+  o=>{o.publicGit=true;o.publicGitPool=pool('postgres');},
+  o=>{o.publicGit=true;o.publicGitPool=pool('studio_git_public_reader_backend');o.publicGitPool.options.ssl.rejectUnauthorized=false;},
   o=>{delete o.gateway.revocation;}
  ]){
   const o=options();mutate(o);assert.throws(()=>createStudioProductBackend(o));
@@ -52,6 +59,18 @@ test('exact router preserves Account auth and keeps revocation, SQL and Git wire
  const html=await (await app.fetch(new Request(origin+'/'))).text();
  assert.equal(html.includes('href="/developers"'),false);
  assert.ok(html.includes('href="/discussions"'));assert.ok(html.includes('href="/git-workspace"'));
+ assert.ok(html.includes('href="/git-editor"'));assert.ok(html.includes('href="/inbox"'));assert.ok(html.includes('href="/git-publication"'));
+ assert.equal(html.includes('href="/public-repositories"'),false);
+ assert.equal(html.includes('href="/git-import"'),false);
+ for(const path of ['/git-import','/native-import.js','/native-import.css','/api/native-import'])
+  assert.equal((await app.fetch(new Request(origin+path))).status,503);
+ for(const path of ['/public-repositories','/api/public-git?query=&after='])
+  assert.equal((await app.fetch(new Request(origin+path))).status,503);
+ for(const [path,action]of [['/api/native-draft','list'],['/api/inbox','organizations'],['/api/git-publication','list']]){
+  const req=new Request(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action})});
+  assert.equal((await app.fetch(req)).status,401,path);
+ }
+ assert.equal((await app.gitFetch(new Request(gitOrigin+'/public/synthetic/fixture.git/info/refs?service=git-upload-pack'))).status,503);
  assert.match((await app.fetch(new Request(origin+'/'))).headers.get('content-security-policy'),/script-src 'self'/);
 });
 test('one composed instance bounds total control admissions and Git separately; stop prevents new admissions while drain remains visible',async()=>{
@@ -110,4 +129,35 @@ test('auth uses trusted admission and bounded underlying work even after respons
   assert.equal((await createStudioProductBackend(denied).fetch(request())).status,429);
   assert.deepEqual(denied.auth,[]);
  }
+});
+
+test('public Git is independent of public profiles and requires its own function-only pool and Git namespace',async()=>{
+ const o=options();o.publicGit=true;o.publicGitPool=pool('studio_git_public_reader_backend');
+ const app=createStudioProductBackend(o);
+ const html=await(await app.fetch(new Request(origin+'/'))).text();
+ assert.ok(html.includes('href="/public-repositories"'));assert.equal(html.includes('href="/developers"'),false);
+ assert.equal((await app.fetch(new Request(origin+'/public-repositories'))).status,200);
+ assert.equal((await app.fetch(new Request(origin+'/developers'))).status,503);
+ assert.equal((await app.fetch(new Request(origin+'/public/synthetic/fixture.git/info/refs?service=git-upload-pack'))).status,404);
+ assert.equal((await app.gitFetch(new Request(gitOrigin+'/public/synthetic/fixture.git/info/refs?service=git-upload-pack',{headers:{cookie:'forbidden=1'}}))).status,404);
+ app.stop();
+ for(const path of ['/git-editor','/inbox','/git-publication','/public-repositories'])
+  assert.equal((await app.fetch(new Request(origin+path))).status,503);
+ assert.equal((await app.gitFetch(new Request(gitOrigin+'/public/synthetic/fixture.git/info/refs?service=git-upload-pack'))).status,503);
+ assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
+});
+
+test('native bundle import has a separate default-off exact binary route and shares verified private identity',async()=>{
+ const o=options();o.gitImport=true;const app=createStudioProductBackend(o);
+ const html=await(await app.fetch(new Request(origin+'/'))).text();
+ assert.ok(html.includes('href="/git-import"'));assert.equal(html.includes('href="/public-repositories"'),false);
+ assert.equal((await app.fetch(new Request(origin+'/git-import'))).status,200);
+ const data=Buffer.from(JSON.stringify({action:'list'})),prefix=Buffer.alloc(4);prefix.writeUInt32BE(data.length);
+ const request=new Request(origin+'/api/native-import',{method:'POST',
+  headers:{Origin:origin,'Content-Type':'application/vnd.veyrost.git-import'},body:Buffer.concat([prefix,data])});
+ assert.equal((await app.fetch(request)).status,401);
+ for(const path of ['/api/native-import/extra','/git-import/extra'])
+  assert.equal((await app.fetch(new Request(origin+path))).status,404);
+ app.stop();assert.equal((await app.fetch(new Request(origin+'/git-import'))).status,503);
+ assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
 });

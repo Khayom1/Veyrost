@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {mkdtemp,mkdir,rm} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url),{chromium}=require('playwright');
-export async function productIntegrationBrowserAcceptance({backend,users,tokens,active,alpha,projectId,repositoryId}){
+export async function productIntegrationBrowserAcceptance({backend,published,users,tokens,active,alpha,projectId,repositoryId,privateDraftId,publicPath,importBundle}){
  const root=await mkdtemp('/tmp/studio-product-browser-');
  await mkdir(root+'/config');await mkdir(root+'/cache');
  const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',
@@ -38,13 +38,54 @@ export async function productIntegrationBrowserAcceptance({backend,users,tokens,
    assert.deepEqual(violations,[]);
   }
   const links=await a.locator('#navigation a').evaluateAll(nodes=>nodes.map(n=>new URL(n.href).pathname));
-  assert.deepEqual(links,['/git-repositories','/git-workspace','/git-collaboration','/organizations','/projects','/discussions','/profile']);
+  assert.deepEqual(links,['/git-repositories','/git-workspace','/git-import','/git-editor','/git-collaboration','/organizations','/inbox','/projects','/discussions','/profile','/git-publication']);
   for(const path of links){
    const response=await a.goto('https://studio.veyrost.com'+path);
    assert.equal(response.status(),200,path);
    assert.match(response.headers()['cache-control'],/no-store/);
    await a.waitForFunction(()=>[...document.scripts].filter(s=>s.src).length===1);
+   await a.waitForLoadState('networkidle');
   }
+
+  await b.getByRole('link',{name:'Import a private Git bundle',exact:true}).click();
+  const importIdle=()=>b.waitForFunction(()=>document.querySelector('#status')?.textContent==='Ready.'||
+   document.querySelector('#status')?.textContent.startsWith('Private repository created.'));
+  await importIdle();
+  const importName='Composed browser private import';
+  await b.getByLabel('New private repository name',{exact:true}).fill(importName);
+  await b.getByLabel('Local Git bundle',{exact:true}).setInputFiles({name:'original.bundle',mimeType:'application/octet-stream',buffer:importBundle});
+  await b.getByRole('button',{name:'Inspect bundle',exact:true}).click();await importIdle();
+  await b.getByLabel('Type the exact confirmation',{exact:true}).fill('IMPORT PRIVATE '+importName);
+  await b.getByRole('button',{name:'Create private repository',exact:true}).click();await importIdle();
+  await b.locator('#receipts').getByRole('heading',{name:importName,exact:true}).waitFor();
+  const importReceipt=await b.evaluate(async name=>{
+   const data=new TextEncoder().encode(JSON.stringify({action:'list'})),bytes=new Uint8Array(4+data.length);
+   new DataView(bytes.buffer).setUint32(0,data.length,false);bytes.set(data,4);
+   const response=await fetch('/api/native-import',{method:'POST',headers:{'Content-Type':'application/vnd.veyrost.git-import'},body:bytes});
+   return {status:response.status,receipt:(await response.json()).imports?.find(value=>value.name===name)};
+  },importName);
+  assert.equal(importReceipt.status,200);assert.ok(importReceipt.receipt?.repositoryId);
+  const importBrowserId=importReceipt.receipt.repositoryId;
+  await b.getByRole('link',{name:'Open repositories',exact:true}).click();
+  await b.getByRole('heading',{level:2,name:importName,exact:true}).waitFor();
+  await b.goto('https://studio.veyrost.com/');
+  await b.getByRole('link',{name:'Canonical Git editor',exact:true}).click();
+  const editorIdle=page=>page.waitForFunction(()=>document.querySelector('#status')?.textContent.startsWith('Saved to your private draft.'));
+  await editorIdle(b);
+  await b.getByRole('button',{name:'Combined canonical repository — browser-work',exact:true}).click();await editorIdle(b);
+  await b.getByRole('button',{name:'README.md',exact:true}).click();await editorIdle(b);
+  const canonicalText="# Later browser commit\nThis stays private until a new explicit publication.\n";
+  await b.getByLabel('File content',{exact:true}).fill(canonicalText);await editorIdle(b);
+  await b.locator('article.change').getByRole('button',{name:'Stage change',exact:true}).click();await editorIdle(b);
+  await b.getByLabel('Commit message',{exact:true}).fill('Composed browser commit remains private');
+  await b.getByRole('button',{name:'Commit staged changes',exact:true}).click();await editorIdle(b);
+  const ownDraft=await b.evaluate(async draftId=>{
+   const response=await fetch('/api/native-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get',draftId})});
+   return {status:response.status,value:await response.json()};
+  },privateDraftId);
+  assert.equal(ownDraft.status,200);assert.equal(ownDraft.value.draft.changes.length,0);
+  await b.goto('https://studio.veyrost.com/');
+  await b.getByRole('heading',{name:'Developer workspace',exact:true}).waitFor();
   await a.goto('https://studio.veyrost.com/projects');
   await b.getByRole('link',{name:'Projects and issues',exact:true}).focus();await b.keyboard.press('Enter');
   const idle=page=>page.getByText('Saved and up to date.',{exact:true}).waitFor();
@@ -67,6 +108,36 @@ export async function productIntegrationBrowserAcceptance({backend,users,tokens,
   assert.equal(state.native.status,200);assert.equal(state.projects.status,200);assert.equal(state.chat.status,200);
   assert.equal(state.native.value.subjectId,users[0].ownerId);
   assert.equal(state.projects.value.subjectId,users[0].ownerId);
+  await a.goto('https://studio.veyrost.com/inbox');
+  await a.getByText('Up to date.',{exact:true}).waitFor();
+  await a.getByRole('button',{name:'Combined Alpha',exact:true}).click();
+  await a.getByText('Up to date.',{exact:true}).waitFor();
+  assert.ok(await a.locator('#items article').filter({has:a.getByRole('heading',{name:'Combined issue',exact:true})}).count()>0);
+  assert.equal((await a.locator('#items').textContent()).includes('Persisted through composed backend'),false);
+  const beforeMark=await a.locator('#items article').filter({has:a.getByRole('heading',{name:'Combined issue',exact:true})}).first();
+  await beforeMark.getByRole('button',{name:'Mark this and earlier source activity read',exact:true}).click();
+  await a.getByText('Up to date.',{exact:true}).waitFor();
+
+  const anonymousContext=await browser.newContext({viewport:{width:360,height:820},locale:'en-US'});contexts.push(anonymousContext);
+  await anonymousContext.route('**/*',async route=>{
+   const req=route.request();if(new URL(req.url()).origin!=='https://studio.veyrost.com'){external++;return route.abort();}
+   assert.equal((await req.allHeaders()).cookie,undefined);
+   const raw=req.postDataBuffer(),response=await published.fetch(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(raw?{body:raw}:{})}));
+   await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const anonymous=await anonymousContext.newPage();anonymous.on('pageerror',error=>errors.push(error.message));
+  await anonymous.goto('https://studio.veyrost.com/public-repositories');
+  await anonymous.getByText('Ready',{exact:true}).waitFor();
+  await anonymous.getByRole('link',{name:'combined-developer/combined-release',exact:true}).click();
+  await anonymous.getByText('Ready',{exact:true}).waitFor();
+  await anonymous.getByLabel('Branch',{exact:true}).selectOption('refs/heads/browser-work');
+  await anonymous.getByText('Ready',{exact:true}).waitFor();
+  await anonymous.getByRole('button',{name:'README.md',exact:true}).click();
+  await anonymous.getByText('Ready',{exact:true}).waitFor();
+  await anonymous.getByRole('heading',{name:'Composed canonical draft',exact:true}).waitFor();
+  assert.equal((await anonymous.locator('#content').textContent()).includes('Later browser commit'),false);
+  const publicStatus=await anonymous.evaluate(async path=>(await fetch(path,{credentials:'omit'})).status,publicPath);
+  assert.equal(publicStatus,200);assert.equal((await anonymousContext.cookies()).length,0);
   // The fixture gateway invalidates this exact Studio session; no Account
   // delivery or provider callback is simulated as a production verification.
   await c.getByRole('button',{name:'Sign out of Studio',exact:true}).click();
@@ -76,6 +147,7 @@ export async function productIntegrationBrowserAcceptance({backend,users,tokens,
   assert.equal(denied,401);
   assert.equal(await a.evaluate(()=>localStorage.length+sessionStorage.length),0);
   assert.equal(external,0);assert.deepEqual(errors,[]);
-  console.log('PASS combined Chromium navigation, TG/RU/EN and axe, real cross-user project comment, common Account actor and gateway logout binding');
+  console.log('PASS combined Chromium navigation/TG/RU/EN/axe, persisted private binary import and canonical browser commit, shared comment/private inbox and anonymous pinned README with no session cookie');
+  return {canonicalText,importBrowserId};
  }finally{for(const context of contexts)await context.close();await browser.close();await rm(root,{recursive:true,force:true});}
 }

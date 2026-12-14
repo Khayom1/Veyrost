@@ -3,7 +3,8 @@
 ## State and purpose
 
 This source candidate composes the Account-bound Studio gateway with the real
-organization, project, discussion, profile and canonical Git implementations.
+organization, project, discussion, private activity inbox, profile and canonical
+Git browsing/editor/publication and private bundle-import implementations.
 It does not create a server, activate a database login, migrate a hosted
 database, publish customer content or deploy a Worker. Its default is disabled.
 
@@ -40,10 +41,23 @@ The host must supply:
 - A dedicated cookie-free HTTPS `gitOrigin` and `isolatedGit: true`. These
   are assertions from an approved host configuration, not evidence that a
   server name or a container alone provides adequate isolation.
+- `gitImport` is separately false by default. Explicitly enabling this boolean
+  mounts the four private import routes and a TG/RU/EN navigation link.
+  It uses the existing native pool, live Account/MFA checks, trusted
+  `native-import` admission scope and isolated Git process budget.
+  The binary API is passed directly to its own bounded envelope reader:
+  it is not coerced into a JSON body or silently truncated by another module.
+  Enabling import does not enable either public-delivery gate.
 - `publicProfiles` is separately false by default. Setting it true permits
   the existing explicit per-user publication workflow and anonymous projection.
-  It never publishes a draft automatically. Public Git remains unavailable in
-  this factory until its own separately reviewed implementation is connected.
+  It never publishes a draft automatically.
+- `publicGit` is independently false by default. Enabling it additionally
+  requires a third, distinct `publicGitPool`, authenticated as
+  `studio_git_public_reader_backend` with the same verified TLS and bounded
+  connection settings. It permits only explicit owner-approved immutable
+  snapshots. Neither enabling public profiles nor making a private Git commit
+  enables or updates a public repository. Publication controls and withdrawal
+  stay available through the private factory when the public gate is closed.
 
 Do not pass an identity-enrollment pool, owner role, superuser, plaintext
 connection, browser-selected connection string or provider secret to a client.
@@ -68,10 +82,12 @@ they do not claim a distributed WAF.
 
 | Origin / binding | Interface |
 | --- | --- |
-| `https://studio.veyrost.com` | `/`, `/workspace`, organizations, shared projects/issues, discussions, private profile, native repositories, Git workspace and review/access pages |
+| `https://studio.veyrost.com` | `/`, `/workspace`, organizations, shared projects/issues, discussions, private activity inbox, private profile, native repositories, canonical editor/workspace and review/access pages |
 | Same Studio origin | Exact `/auth/start`, `/auth/callback`, `/auth/logout` routes pass to the existing Account gateway |
+| Same Studio origin | `/git-import`, `/native-import.js`, `/native-import.css` and binary `/api/native-import` require `gitImport: true`; the default hides navigation and returns503 for direct paths |
 | Same Studio origin | Exact module APIs retain their own strict method, Origin, content-type, input and live-session checks |
-| Dedicated Git HTTPS origin | Only `gitFetch` handles native Git advertisement/upload/receive endpoints; browser cookies and Origin headers are rejected |
+| Same Studio origin | `/git-publication` and its exact API retain live Account/MFA and repository-owner checks; `/public-repositories` and `/api/public-git/...` require the separate `publicGit` gate |
+| Dedicated Git HTTPS origin | Only `gitFetch` handles private `/git/...` advertisement/upload/receive and separately gated anonymous `/public/...` advertisement/upload-pack endpoints; cookies and Origin headers are rejected; public receive-pack is unavailable |
 | Private binding only | `revocation` is returned to the host and has no public HTTP route |
 
 No prefix fallback routes internal Account verification, SQL, revocation,
@@ -100,11 +116,15 @@ PostgreSQL 17 fixture:
 7. `studio/discussion-schema.sql`.
 8. `studio/profile-schema.sql`.
 9. `studio/native-git-collaboration.sql`.
+10. `studio/native-git-draft.sql`.
+11. `studio/native-git-public-schema.sql`.
+12. `studio/inbox-schema.sql`.
+13. `studio/native-git-import.sql`.
 
 Production requires a reviewed migration ledger matching its actual existing
 schema. This list is not permission to rerun one-time migrations or replace
 existing tables. Every role stays NOLOGIN in source; only the disposable
-acceptance fixture generates temporary passwords and enables its two local
+acceptance fixture generates temporary passwords and enables its three local
 backend logins. No production connection string is accepted by the fixture.
 
 Before activation, complete private Account restore evidence, deleted-record
@@ -138,14 +158,33 @@ same database. It verifies:
 - Public profile publication only behind the explicit public gate, exact
   anonymous field projection, no Account identity leakage, and withdrawal
   through the default private backend.
-- One membership removal denies subsequent project, discussion and Git
-  access, including a previously issued broker grant. Identity-owned profile
-  data remains separate from organization membership.
+- Canonical branch creation, actor-private draft IDOR rejection, save/stage/
+  commit and real authenticated Git fetch verify the exact new object.
+- Separately enabled private import consumes an original full-history binary
+  bundle larger than64KiB through its own bounded envelope. Original bytes,
+  refs, OIDs and binary data survive SQL persistence and actual private
+  clone/fsck. Replays are idempotent; a changed Account subject and another
+  user's private repository access are denied. Actual browser upload, inspect,
+  explicit confirmation and repository navigation persist a second import
+  under the intended verified actor.
+- Current discussion/project metadata reaches a private inbox without copying
+  message bodies or other actors' identities. Stale-account acknowledgement
+  and cross-organization requests are denied.
+- Explicit owner consent publishes a pinned snapshot through the separate
+  function-only anonymous pool. An actual anonymous clone retains that exact
+  snapshot while a subsequent real browser commit stays private. Withdrawal
+  through the default private backend closes anonymous web and Git access.
+- One membership removal denies subsequent project, discussion, inbox, draft
+  and Git access, including a previously issued broker grant. Identity-owned
+  profile data stays separate. Existing explicitly published snapshots require
+  explicit withdrawal; removal is not a promise to recall public copies.
 - Session revocation denies all private module APIs, and a trusted-admission
   denial returns no private result.
 - Real Chromium navigation across every mounted module, TG/RU/EN, responsive
   root navigation, automated axe checks on that navigation, keyboard access,
-  a persisted cross-user comment, and logout delegated to the fixture gateway.
+  a persisted cross-user comment/private inbox acknowledgement, actual canonical
+  editing/staging/commit, cookie-free anonymous pinned README and logout
+  delegated to the fixture gateway.
 - Shutdown, pool drain, NOLOGIN rejection and preservation of the actual
   shared records and canonical bundle digests.
 
@@ -161,19 +200,45 @@ Source presence and syntax parsing are not acceptance evidence.
 ## Rollback
 
 1. Stop new admissions on both origins. `backend.stop()` is one-way and
-   prevents new control and Git requests; `activeRequests` reports both kinds
-   and `pendingHostWork` also includes host callbacks whose response timed out.
-2. Drain admitted requests, pending host callbacks and the two private pools. Existing in-flight
+   prevents new control and Git requests and stops the new editor, inbox and
+   public Git and import submodules. In-flight inbox/public Git/import checks see the stop.
+   Already-admitted draft operations retain their normal final live-session,
+   permission, revision and deadline checks and must be drained; draft stop
+   prevents new admissions rather than promising cancellation.
+   `activeRequests` is an aggregate drain counter including nested module/SQL
+   work; it can count nested layers of one request. `pendingHostWork` similarly
+   includes pending callback slots at each layer, including after a response
+   timeout. Both must be zero before the serving pools are closed.
+2. Drain admitted requests, pending host callbacks and all three serving pools. Existing in-flight
    operations retain their final live checks; stopping new admission alone
    is not termination of an existing SQL session.
-3. Disable both backend logins and terminate any remaining serving sessions
+3. Disable the corresponding backend logins and terminate any remaining serving sessions
    in the approved maintenance procedure. NOLOGIN alone does not close them.
 4. Keep all tables, canonical bundle bytes, membership/ACL barriers, request
    history and audit. Never route an adopted repository through an old
    owner-only fallback.
 5. Re-enable only a reviewed composition and matching migrations after
-   private integrity/recovery checks. Keep the public profile gate off until
-   separately approved. No destructive schema rollback is included.
+   private integrity/recovery checks. Keep import and both public gates off until separately
+   approved. Turning off public delivery alone retains a live private withdrawal
+   path; stopping the whole backend does not promise that existing public copies
+   elsewhere are erased. No destructive schema rollback is included.
 
 The test rehearses this with retained synthetic records. Recovery of real
 customer data remains a separate blocked release gate.
+
+## New module boundaries
+
+The canonical editor persists explicitly uncommitted actor-private drafts; it
+never converts IndexedDB or PostgreSQL text snapshots into Git. Only an
+explicit staged commit updates canonical objects and refs. Public publication
+copies an approved complete bundle and does not follow subsequent private
+pushes. The activity inbox projects current authorized source metadata and
+stores private monotonic read watermarks; it has no delivery worker or realtime
+connection. Private import retains the original accepted bundle and an immutable
+request receipt; it never overwrites an existing repository or grants public access.
+See the dedicated editor, public snapshot, import and inbox documents for
+their quotas, source-specific tests and retained-data limits.
+
+Public file content is rendered as inert text or downloaded as a verified
+attachment. No customer HTML application is hosted on the Studio or Account
+cookie namespace, and no custom domain/DNS/certificate is activated here.
