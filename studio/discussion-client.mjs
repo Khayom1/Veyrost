@@ -1,0 +1,208 @@
+export function discussionClient(){
+ const $=id=>document.getElementById(id),locale=()=>$('language').value,t=(en,ru,tg)=>({en,ru,tg}[locale()]||en);
+ const el=(tag,label,props={})=>Object.assign(document.createElement(tag),{textContent:label,...props});
+ let epoch=0,serial=0,busy=false,visible=true,controller=new AbortController(),subject='',orgId=null,channelId=null;
+ let organizations=[],organization=null,channels=[],messages=[],reports=[],blocks=[],audit=[],nextCursor=0,latestSeq=0,threadId=null,query='',replyId=null,pendingPost=null;
+ const areas=['organizations','channels','channel-create','channel-settings','search','messages','composer','reports','blocks','audit'];
+ function clearPrivate(){
+  subject='';orgId=channelId=null;organizations=[];organization=null;channels=messages=reports=blocks=audit=[];
+  nextCursor=latestSeq=0;threadId=replyId=null;query='';pendingPost=null;$('identity').textContent='';
+  areas.forEach(id=>$(id).replaceChildren());document.querySelectorAll('input,textarea').forEach(n=>n.value='');
+ }
+ window.addEventListener('pagehide',()=>{epoch++;serial++;visible=false;busy=false;controller.abort();clearPrivate()});
+ window.addEventListener('pageshow',e=>{if(e.persisted){visible=true;controller=new AbortController();task(load)}});
+ async function call(value){
+  const start=epoch,owner=subject,abort=new AbortController(),signal=controller.signal,onAbort=()=>abort.abort();
+  signal.addEventListener('abort',onAbort,{once:true});const timer=setTimeout(()=>abort.abort(),10000);
+  let reader;
+  try{
+   const r=await fetch('/api/discussions',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(value),signal:abort.signal});
+   if(!r.body)throw Error('UNAVAILABLE');
+   reader=r.body.getReader();const decoder=new TextDecoder('utf-8',{fatal:true});let size=0,count=0,text='';
+   while(true){
+    const part=await reader.read();if(!visible||epoch!==start)throw Error('STALE');
+    if(part.done)break;size+=part.value.length;if(size>131072||++count>4096)throw Error('INTEGRITY');
+    text+=decoder.decode(part.value,{stream:true});
+   }
+   const data=JSON.parse(text+decoder.decode());
+   if(!r.ok)throw Error(data.error||'UNAVAILABLE');
+   if(typeof data.subjectId!=='string'||owner&&data.subjectId!==owner)throw Error('ACCESS_DENIED');
+   return data;
+  }finally{
+   clearTimeout(timer);signal.removeEventListener('abort',onAbort);
+   try{void reader?.cancel().catch(()=>{})}catch{}try{reader?.releaseLock()}catch{}
+  }
+ }
+ async function task(fn){
+  if(busy||!visible)return;
+  busy=true;const start=epoch,token=++serial;
+  $('status').textContent=t('Working…','Выполняется…','Иҷро мешавад…');
+  document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=true);
+  try{await fn();if(start===epoch&&token===serial&&visible)$('status').textContent=t('Up to date.','Обновлено.','Нав карда шуд.')}
+  catch(error){
+   if(start!==epoch||token!==serial||!visible)return;
+   if(error.message==='ACCESS_DENIED')clearPrivate();
+   $('status').textContent=({
+    ACCESS_DENIED:t('Access denied. Sign in with a current Account session and recent MFA.','Доступ запрещён. Войдите с актуальной сессией Account и недавней MFA.','Дастрасӣ рад шуд. Бо сессияи ҷории Account ва MFA-и нав ворид шавед.'),
+    CONFLICT:t('Another update won. Refresh before editing again.','Данные изменились. Обновите перед повторным изменением.','Маълумот тағйир ёфт. Пеш аз таҳрири такрорӣ нав кунед.'),
+    CAPACITY:t('A request or storage limit was reached. Existing history is retained.','Достигнут лимит запросов или хранения. История сохранена.','Ҳадди дархост ё нигоҳдорӣ расид. Таърих нигоҳ дошта мешавад.'),
+    INVALID_ARGUMENTS:t('Check the fields and message length.','Проверьте поля и длину сообщения.','Майдонҳо ва дарозии паёмро санҷед.')
+   })[error.message]||t('The operation could not be confirmed. Refresh before retrying.','Не удалось подтвердить операцию. Обновите перед повтором.','Амал тасдиқ нашуд. Пеш аз такрор нав кунед.');
+  }finally{
+   if(start===epoch&&token===serial){busy=false;if(visible)document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=false)}
+  }
+ }
+ function button(label,action){const n=el('button',label,{type:'button'});n.onclick=()=>task(action);return n}
+ function form(title,fields,label,submit){
+  const f=el('form',''),group=el('fieldset','');group.append(el('legend',title));
+  for(const field of fields){
+   const [key,title,type,initial,options]=field,l=el('label',title);let input;
+   if(type==='select'){input=el('select','',{name:key});for(const item of options)input.append(el('option',item.label,{value:item.value}));input.value=initial??options[0]?.value}
+   else if(type==='textarea')input=el('textarea','',{name:key,value:initial||'',required:true,maxLength:2048});
+   else input=el('input','',{name:key,type:'text',value:initial||'',required:true,maxLength:key==='slug'?40:80,autocomplete:'off'});
+   input.setAttribute('aria-label',title);l.append(input);group.append(l);
+  }
+  group.append(el('button',label,{type:'submit'}));f.append(group);
+  f.onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(f));task(()=>submit(values))};return f;
+ }
+ const chosen=()=>channels.find(c=>c.id===channelId);
+ async function load(){
+  const start=epoch;
+  const view=await call({action:'organizations'});
+  if(start!==epoch||!visible)throw Error('STALE');
+  subject=view.subjectId;organizations=view.organizations;
+  if(orgId&&!organizations.some(o=>o.id===orgId)){orgId=channelId=null;organization=null}
+  if(orgId)await loadOrg();else render();
+ }
+ async function loadOrg(){
+  const start=epoch,id=orgId;
+  const info=await call({action:'organization',orgId:id});
+  const list=await call({action:'channels',orgId:id});
+  const denied=await call({action:'blocks',orgId:id});
+  if(start!==epoch||!visible||orgId!==id)throw Error('STALE');
+  organization=info;channels=list.channels;blocks=denied.blocks;
+  if(channelId&&!channels.some(c=>c.id===channelId))channelId=null;
+  if(channelId)await loadMessages(false);else{messages=reports=audit=[];render()}
+ }
+ async function loadMessages(more){
+  const start=epoch,id=channelId;
+  const value=await call(query?{action:'search',channelId:id,cursor:more?nextCursor:0,query}:
+   {action:'messages',channelId:id,cursor:more?nextCursor:0,threadId});
+  const cases=await call({action:'reports',channelId:id});
+  const history=chosen()?.manage?await call({action:'audit',channelId:id}):{audit:[]};
+  if(start!==epoch||!visible||channelId!==id)throw Error('STALE');
+  messages=more?[...messages,...value.messages]:value.messages;
+  nextCursor=value.nextCursor;latestSeq=value.latestSeq;reports=cases.reports;audit=history.audit;render();
+ }
+ async function change(value){
+  const start=epoch;const result=await call(value);
+  if(start!==epoch||!visible)throw Error('STALE');
+  await loadOrg();return result;
+ }
+ function render(){
+  document.documentElement.lang=locale();
+  $('heading').textContent=t('Private discussions','Приватные обсуждения','Муҳокимаҳои хусусӣ');
+  $('scope').textContent=t('Organization and team conversations. Refresh to read new messages. Deletion hides content; approved retention and erasure are separate.','Обсуждения организации и команд. Обновите для новых сообщений. Удаление скрывает содержимое; сроки хранения и стирание утверждаются отдельно.','Гуфтугӯҳои ташкилот ва гурӯҳ. Барои паёмҳои нав нав кунед. Ҳазф мазмунро пинҳон мекунад; нигоҳдорӣ ва поксозӣ алоҳида тасдиқ мешаванд.');
+  $('refresh').textContent=t('Refresh','Обновить','Нав кардан');
+  $('identity').textContent=subject?t('Account identifier: ','Идентификатор Account: ','Шиносаи Account: ')+subject:'';
+  areas.forEach(id=>$(id).replaceChildren());
+  $('organizations').append(el('h2',t('Organizations','Организации','Ташкилотҳо')));
+  for(const org of organizations)$('organizations').append(button(org.name,async()=>{
+   orgId=org.id;channelId=null;threadId=replyId=null;query='';await loadOrg();
+  }));
+  if(!orgId||!organization)return;
+  $('channels').append(el('h2',t('Channels','Каналы','Каналҳо')));
+  for(const ch of channels)$('channels').append(button(ch.name+' · '+ch.unread+' '+t('unread','непрочитано','нохонда'),async()=>{
+   channelId=ch.id;threadId=replyId=null;query='';await loadMessages(false);
+  }));
+  const orgManage=['owner','administrator'].includes(organization.organization.role);
+  const teams=organization.teams.filter(t=>orgManage||t.manage);
+  if(orgManage||teams.length){
+   const choices=[...(orgManage?[{value:'',label:t('Organization members','Участники организации','Аъзои ташкилот')}]:[]),
+    ...teams.map(team=>({value:team.id,label:team.name}))];
+   $('channel-create').append(form(t('Create channel','Создать канал','Сохтани канал'),[
+    ['scope',t('Audience','Участники','Иштирокчиён'),'select',choices[0]?.value,choices],
+    ['slug',t('Unique namespace','Уникальное имя','Номи ягона'),'text',''],
+    ['name',t('Channel name','Название канала','Номи канал'),'text','']
+   ],t('Create','Создать','Сохтан'),async v=>{
+    const result=await call({action:'create_channel',orgId,teamId:v.scope||null,slug:v.slug,name:v.name});
+    channelId=result.channelId;await loadOrg();
+   }));
+  }
+  $('blocks').append(el('h2',t('Hidden authors','Скрытые авторы','Муаллифони пинҳон')));
+  for(const id of blocks)$('blocks').append(button(t('Show author ','Показать автора ','Нишон додани муаллиф ')+id,()=>change({action:'unblock',orgId,subjectId:id})));
+  const ch=chosen();if(!ch)return;
+  $('messages').append(el('h2',ch.name));
+  if(ch.archived)$('messages').append(el('p',t('This channel is archived.','Канал архивирован.','Канал бойгонӣ шудааст.')));
+  if(ch.manage)$('channel-settings').append(form(t('Channel settings','Настройки канала','Танзимоти канал'),[
+   ['name',t('Channel name','Название канала','Номи канал'),'text',ch.name],
+   ['archived',t('Availability','Доступность','Дастрасӣ'),'select',String(ch.archived),[
+    {value:'false',label:t('Open','Открыт','Кушода')},{value:'true',label:t('Archived','Архивирован','Бойгонӣ')}]]
+  ],t('Save settings','Сохранить настройки','Сабти танзимот'),v=>change({action:'channel_settings',channelId,revision:ch.revision,name:v.name,archived:v.archived==='true'})));
+  $('search').append(form(t('Search messages','Поиск сообщений','Ҷустуҷӯи паёмҳо'),[
+   ['query',t('Search text','Текст поиска','Матни ҷустуҷӯ'),'text',query]
+  ],t('Search','Найти','Ҷустуҷӯ'),async v=>{query=v.query;threadId=null;await loadMessages(false)}));
+  if(query||threadId)$('search').append(button(t('Show all messages','Все сообщения','Ҳамаи паёмҳо'),async()=>{query='';threadId=null;await loadMessages(false)}));
+  for(const msg of messages){
+   const article=el('article','');article.dataset.messageId=msg.id;
+   article.append(el('small',msg.author+' · '+new Date(msg.at).toLocaleString(locale())));
+   if(msg.parentId)article.append(el('small',t('Reply to ','Ответ на ','Ҷавоб ба ')+msg.parentId));
+   article.append(el('pre',msg.deleted?t('Message removed','Сообщение удалено','Паём ҳазф шуд'):msg.body));
+   if(!msg.deleted&&!msg.parentId)article.append(button(t('View thread','Открыть ветку','Дидани ришта'),async()=>{threadId=msg.id;query='';await loadMessages(false)}));
+   if(ch.writable&&!msg.deleted&&!msg.parentId)article.append(button(t('Reply','Ответить','Ҷавоб'),async()=>{replyId=msg.id;render();$('composer').querySelector('textarea')?.focus()}));
+   if(msg.editable)article.append(form(t('Edit message','Изменить сообщение','Таҳрири паём'),[
+    ['body',t('Message text','Текст сообщения','Матни паём'),'textarea',msg.body]
+   ],t('Save edit','Сохранить изменение','Сабти таҳрир'),v=>change({action:'edit',channelId,messageId:msg.id,revision:msg.revision,body:v.body})));
+   if(msg.removable)article.append(button(t('Remove message','Удалить сообщение','Ҳазфи паём'),async()=>{
+    if(!confirm(t('Hide this message? Retained evidence is not erased.','Скрыть сообщение? Сохранённые данные не стираются.','Паём пинҳон шавад? Далели нигоҳдошта пок намешавад.')))return;
+    await change({action:'tombstone',channelId,messageId:msg.id,revision:msg.revision});
+   }));
+   if(msg.author!==subject&&!msg.deleted){
+    article.append(button(t('Hide author','Скрыть автора','Пинҳон кардани муаллиф'),()=>change({action:'block',orgId,subjectId:msg.author})));
+    article.append(form(t('Report message','Сообщить о нарушении','Шикоят аз паём'),[
+     ['reason',t('Reason','Причина','Сабаб'),'select','spam',[
+      {value:'spam',label:t('Spam','Спам','Спам')},{value:'harassment',label:t('Harassment','Преследование','Озор')},{value:'other',label:t('Other','Другое','Дигар')}]]
+    ],t('Submit report','Отправить жалобу','Сабти шикоят'),v=>change({action:'report',channelId,messageId:msg.id,reason:v.reason})));
+   }
+   $('messages').append(article);
+  }
+  if(nextCursor<latestSeq)$('messages').append(button(t('Load more','Загрузить ещё','Бори бештар'),()=>loadMessages(true)));
+  if(messages.length&&!query&&!threadId)$('messages').append(button(t('Mark displayed messages read','Прочитать показанные сообщения','Паёмҳои нишоншударо хондашуда кунед'),async()=>{
+   await call({action:'mark_read',channelId,cursor:nextCursor});await loadOrg();
+  }));
+  if(ch.writable){
+   $('composer').append(form(replyId?t('Reply in thread','Ответ в ветке','Ҷавоб дар ришта'):t('New message','Новое сообщение','Паёми нав'),[
+    ['body',t('Message text','Текст сообщения','Матни паём'),'textarea','']
+   ],t('Send message','Отправить сообщение','Фиристодани паём'),async v=>{
+    const payload=JSON.stringify([channelId,replyId,v.body]);
+    if(pendingPost?.payload!==payload)pendingPost={payload,key:crypto.randomUUID()};
+    await call({action:'post',channelId,parentId:replyId,body:v.body,idempotencyKey:pendingPost.key});
+    pendingPost=null;replyId=null;query='';await loadOrg();
+   }));
+   if(replyId)$('composer').append(button(t('Cancel reply','Отменить ответ','Бекор кардани ҷавоб'),async()=>{replyId=null;render()}));
+  }
+  $('reports').append(el('h2',t('Reports','Жалобы','Шикоятҳо')));
+  for(const report of reports){
+   const article=el('article','');article.append(el('p',({spam:t('Spam','Спам','Спам'),harassment:t('Harassment','Преследование','Озор'),other:t('Other','Другое','Дигар')})[report.reason]+' · '+({
+    pending:t('Pending review','На рассмотрении','Дар баррасӣ'),resolved:t('Resolved','Рассмотрена','Баррасӣ шуд'),dismissed:t('Dismissed','Отклонена','Рад шуд')
+   })[report.state]),el('pre',report.body||t('Content hidden','Содержимое скрыто','Мазмун пинҳон')));
+   if(ch.manage&&report.state==='pending')for(const state of ['resolved','dismissed'])article.append(button(state==='resolved'?t('Resolve','Рассмотреть','Ҳал кардан'):t('Dismiss','Отклонить','Рад кардан'),
+    ()=>change({action:'resolve_report',channelId,reportId:report.id,state})));
+   $('reports').append(article);
+  }
+  if(ch.manage){
+   $('audit').append(el('h2',t('Recent audit','Последние события','Рӯйдодҳои охир')));
+   for(const entry of audit)$('audit').append(el('p',({
+    create_channel:t('Channel created','Канал создан','Канал сохта шуд'),channel_settings:t('Channel changed','Канал изменён','Канал тағйир ёфт'),
+    post:t('Message posted','Сообщение отправлено','Паём фиристода шуд'),edit:t('Message edited','Сообщение изменено','Паём таҳрир шуд'),
+    tombstone:t('Message hidden','Сообщение скрыто','Паём пинҳон шуд'),block:t('Author hidden','Автор скрыт','Муаллиф пинҳон шуд'),
+    unblock:t('Author shown','Автор показан','Муаллиф нишон дода шуд'),report:t('Report submitted','Жалоба подана','Шикоят сабт шуд'),
+    resolve_report:t('Report reviewed','Жалоба рассмотрена','Шикоят баррасӣ шуд')
+   })[entry.action]+' · '+entry.actor+' · '+new Date(entry.at).toLocaleString(locale())));
+  }
+ }
+ $('refresh').onclick=()=>task(load);
+ $('language').onchange=()=>{if(visible)render()};
+ render();task(load);
+}
