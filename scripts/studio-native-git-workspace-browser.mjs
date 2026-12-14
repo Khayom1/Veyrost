@@ -51,9 +51,17 @@ try{
    const response=await original(...args);
    if(window.fixtureDownloadFault&&JSON.parse(args[1]?.body||'{}').operation==='raw'){
     const headers=new Headers(response.headers);
-    if(window.fixtureDownloadFault==='oid')headers.set('x-veyrost-git-oid','0'.repeat(40));
-    else headers.delete('content-length');
-    return new Response(response.body,{status:response.status,headers});
+    let body=response.body;
+    if(window.fixtureDownloadFault==='oid'){
+     headers.set('x-veyrost-git-oid','0'.repeat(40));
+     headers.set('content-disposition',headers.get('content-disposition').replace(/[0-9a-f]{40}(?=\.bin")/,'0'.repeat(40)));
+    }else if(window.fixtureDownloadFault==='length')headers.delete('content-length');
+    else{
+     const bytes=new Uint8Array(await response.arrayBuffer());bytes[0]^=1;body=bytes;
+     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+     headers.set('x-veyrost-content-sha256',hash);
+    }
+    return new Response(body,{status:response.status,headers});
    }
    return response;
   };
@@ -89,7 +97,7 @@ try{
  const completed=await download;await idle();
  assert.deepEqual(await readFile(await completed.path()),binary);
  const downloadCount=downloads.length;
- for(const fault of ['oid','length']){
+ for(const fault of ['oid','length','content']){
   await page.evaluate(value=>{window.fixtureDownloadFault=value},fault);
   await page.getByRole('button',{name:'Download original bytes',exact:true}).click();await idle();
   assert.match(await page.locator('#ws-status').textContent(),/Request failed/);

@@ -21,7 +21,7 @@ paths and Markdown are built as text nodes. HTML, remote images, scripts,
 submodules, executable Git attributes and textconv filters are not executed.
 There is no browser-storage cache of private data. Navigation away and an
 authorization denial clear private panels. A raw file download verifies its
-size, SHA-256, revision and fixed attachment filename before creating a Blob.
+size, SHA-256, original Git blob SHA-1, revision and fixed attachment filename before creating a Blob.
 
 This increment is read-only. Working-copy editing, staging, cloud autosave,
 canonical browser commits and conflict resolution remain subsequent work.
