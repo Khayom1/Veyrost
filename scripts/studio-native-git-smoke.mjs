@@ -45,9 +45,12 @@ export async function nativeGitSmoke({store,a,b,active,report=()=>{}}){
     verifyBrowserSession:async cookie=>cookie==='fixture=a'?a:cookie==='fixture=b'?b:null});
   };
   let api=setup();
-  async function control(user,data,expected=200){
-   const response=await api(new Request('https://studio.veyrost.com/api/native-git',{method:'POST',
+  async function controlResponse(user,data){
+   return api(new Request('https://studio.veyrost.com/api/native-git',{method:'POST',
     headers:{origin:'https://studio.veyrost.com','content-type':'application/json',cookie:'fixture='+user},body:JSON.stringify(data)}));
+  }
+  async function control(user,data,expected=200){
+   const response=await controlResponse(user,data);
    if(Array.isArray(expected)){
     assert.ok(expected.includes(response.status));return {status:response.status};
    }
@@ -153,7 +156,7 @@ export async function nativeGitSmoke({store,a,b,active,report=()=>{}}){
   });
   assert.equal(direct,404);
   report('PASS native Git persisted history after broker restart, CSRF and cookie isolation');
-  if(typeof store.openPull==='function')return await nativeGitReviewSmoke({store,a,b,active,id,client,git,grant,remote,control,report});
+  if(typeof store.openPull==='function')return await nativeGitReviewSmoke({store,a,b,active,id,client,git,grant,remote,control,controlResponse,report});
   return {repositoryId:id,revision:afterRace.revision};
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true})}
 }

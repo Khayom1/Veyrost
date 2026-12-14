@@ -1,0 +1,60 @@
+name: Studio synthetic runtime image
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'hosting/studio-synthetic-runtime/**'
+      - 'studio/*.mjs'
+      - 'studio/*.sql'
+      - 'scripts/studio-native-git-*.mjs'
+      - 'scripts/studio-native-git-postgres.sh'
+      - 'scripts/studio-standalone-postgres-plan.mjs'
+      - '.github/workflows/studio-synthetic-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-synthetic-runtime-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Build synthetic-only Node and PostgreSQL runtime
+        run: |
+          set -euo pipefail
+          docker build --file hosting/studio-synthetic-runtime/Dockerfile \
+            --tag veyrost-studio-synthetic .
+          docker image inspect --format '{{.Id}}' veyrost-studio-synthetic
+      - name: Verify image with no external network or provider credentials
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 128 --cpus 1 --memory 1g --memory-swap 1g \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=384m \
+            veyrost-studio-synthetic
+      - name: Verify fail-closed runtime configuration
+        run: |
+          set -euo pipefail
+          if docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 128 --cpus 1 --memory 1g --memory-swap 1g \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=384m \
+            --env DATABASE_URL=forbidden-synthetic-marker \
+            veyrost-studio-synthetic > "$RUNNER_TEMP/runtime-denial.log" 2>&1; then
+            echo 'Runtime accepted external provider configuration' >&2
+            exit 1
+          fi
+          grep -Fx 'External provider configuration is forbidden in synthetic acceptance.' "$RUNNER_TEMP/runtime-denial.log"
+          if docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 128 --cpus 1 --memory 1g --memory-swap 1g \
+            --user root --tmpfs /tmp:rw,noexec,nosuid,nodev,size=384m \
+            veyrost-studio-synthetic > "$RUNNER_TEMP/runtime-root-denial.log" 2>&1; then
+            echo 'Runtime accepted root execution' >&2
+            exit 1
+          fi
+          grep -Fx 'Synthetic acceptance must run as an unprivileged user.' "$RUNNER_TEMP/runtime-root-denial.log"

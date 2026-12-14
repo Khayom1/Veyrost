@@ -3,6 +3,8 @@ import {gitLimits,gitBranch,packetLine,receiveCommand} from './native-git-pack.m
 import {gitUuid,nativeGitIdentity,GitStoreError} from './native-git-store.mjs';
 import {initialGitRepository,nativeGitRead,nativeGitAdvertise,nativeGitReceive} from './native-git-process.mjs';
 import {nativeGitReviewAction} from './native-git-review.mjs';
+import {nativeGitLifecycleAction} from './native-git-lifecycle.mjs';
+import {exportNativeGitBundle} from './native-git-export.mjs';
 
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const controls=Object.freeze({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
@@ -80,6 +82,7 @@ export function createNativeGitGrants({store}){
    const ticket={ownerId:identity.ownerId,repositoryId:id};pending.add(ticket);
    try{
     const repo=await store.get(identity,id);
+    if(scope==='write'&&repo.archived===true)throw new GitStoreError('ACCESS_DENIED');
     if(!pending.has(ticket)||!nativeGitIdentity(identity))throw Error('Grant revoked');
     cleanup();
     if(grants.size>=64)throw Error('Grant capacity');
@@ -125,6 +128,7 @@ export function createNativeGitService({enabled=false,isolated=false,origin,stor
    const grant=broker.peek(token),write=service==='git-receive-pack';
    if(!grant||grant.repositoryId!==id||grant.scope!==(write?'write':'read')||!broker.valid(grant))return failure(401);
    const repo=await store.get(grant.identity,id);
+   if(write&&repo.archived===true)return failure(403);
    if(write&&repo.revision!==grant.revision)return failure(409);
    let output;
    if(advertise)output=write?await nativeGitAdvertise(repo):await nativeGitRead(repo,true);
@@ -176,8 +180,8 @@ export function createNativeGitApi({enabled=false,origin,store,broker,verifyBrow
    if(!session)return failure(401);
    const data=JSON.parse((await readNativeGitBody(req,2048)).toString('utf8'));
    let output;
-   if(data?.action==='list'&&exact(data,['action'])){
-    output={repositories:(await store.list(session)).map(({bundle,digest,...r})=>({...r,cloneUrl:origin+'/git/'+r.repositoryId+'.git'}))};
+   if(data?.action==='list'&&(exact(data,['action'])||exact(data,['action','query']))){
+    output={repositories:(await store.list(session,Object.hasOwn(data,'query')?data.query:'')).map(({bundle,digest,...r})=>({...r,cloneUrl:origin+'/git/'+r.repositoryId+'.git'}))};
    }else if(data?.action==='create'&&exact(data,['action','name'])){
     const initial=await initialGitRepository();
     if(req.signal.aborted)return failure(400);
@@ -186,8 +190,12 @@ export function createNativeGitApi({enabled=false,origin,store,broker,verifyBrow
     output=await broker.issue(session,data.repositoryId,data.scope,data.ref);
    }else if(data?.action==='revoke'&&exact(data,['action','repositoryId'])&&gitUuid(data.repositoryId)){
     broker.revoke(session.ownerId,data.repositoryId);output={revoked:true};
+   }else if(data?.action==='exportBundle'){
+    return await exportNativeGitBundle({store,session,data,stillAllowed:()=>!req.signal.aborted});
    }else if(typeof data?.action==='string'&&data.action.startsWith('pull')){
     output=await nativeGitReviewAction({store,session,data,stillAllowed:()=>!req.signal.aborted});
+   }else if(typeof data?.action==='string'&&data.action.startsWith('repository')){
+    output=await nativeGitLifecycleAction({store,broker,session,data,stillAllowed:()=>!req.signal.aborted});
    }else return failure(400);
    return Response.json(output,{headers:controls});
   }catch(error){return failure(error?.code==='BUSY'?503:error?.code==='CAPACITY'?413:error?.code==='CONFLICT'?409:error?.code==='INVALID_ARGUMENTS'?400:

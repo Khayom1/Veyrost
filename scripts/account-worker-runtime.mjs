@@ -11,6 +11,7 @@ let attempts=0,rotations=0;
 const bundle=resolve(process.argv[2]);
 async function checkRuntime(version,stale){
  const previous=version==="rollback-workerd";
+ let logoutUnavailable=false;
  const host=previous?"https://accounts.veyrost.com":"https://account.veyrost.com";
  const root=resolve(bundle,version,"source");
  const mf=new Miniflare({
@@ -44,7 +45,7 @@ async function checkRuntime(version,stale){
    return Response.json({access_token:"initial",refresh_token:"temporary",expires_in:60});
   }
   if(u.pathname==="/auth/v1/user")return Response.json({id:"synthetic",email:"user@example.invalid",email_confirmed_at:"today"});
-  if(u.pathname==="/auth/v1/logout")return new Response(null,{status:204});
+  if(u.pathname==="/auth/v1/logout")return new Response(null,{status:logoutUnavailable?503:204});
   return new Response(null,{status:404});
  }
 });
@@ -79,6 +80,11 @@ try{
  const remove=await post("disconnect",first,{id:devices.find(d=>!d.current).id,confirm:true});
  assert.equal(remove.status,200);
  assert.equal((await post("devices",second)).status,401);
+ logoutUnavailable=true;
+ assert.equal((await post("logout",first)).status,503);
+ assert.equal((await post("devices",first)).status,401);
+ assert.equal((await post("refresh",first)).status,401);
+ logoutUnavailable=false;
  assert.equal((await post("logout",first)).status,200);
  assert.equal((await post("devices",first)).status,401);
  assert.equal((await post("login","",{email:"redirect@example.invalid",password:"dummy-fixture",captchaToken:"dummy"})).status,503);

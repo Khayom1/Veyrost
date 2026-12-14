@@ -879,7 +879,7 @@ Object.assign(ru, {
   "Manage your source files": "Управляйте исходными файлами",
   "Search code, import supported public GitHub files and export ZIP or JSON.": "Ищите по коду, импортируйте поддерживаемые публичные файлы GitHub и экспортируйте ZIP или JSON.",
   "Current availability": "Текущая доступность",
-  "Private cloud storage requires account verification and MFA. Code execution, hosting, AI integration and GitHub Marketplace installation are not yet available.": "Для частного облачного хранилища нужны подтверждённый аккаунт и MFA. Выполнение кода, хостинг, интеграция ИИ и установка из GitHub Marketplace пока недоступны."
+  "Private cloud storage, native Git hosting, code execution, website hosting, AI integration and GitHub Marketplace installation are not publicly available yet. Keep an exported copy of your work.": "Частное облачное хранилище, хостинг Git, выполнение кода, хостинг сайтов, интеграция ИИ и установка из GitHub Marketplace пока публично недоступны. Сохраняйте экспортированную копию своей работы."
 });
 Object.assign(tj, {
   "VEYROST · Software services and browser-based coding studio": "VEYROST · Таҳияи нармафзор ва студияи онлайнии барномасозӣ",
@@ -896,7 +896,7 @@ Object.assign(tj, {
   "Manage your source files": "Файлҳои кодро идора кунед",
   "Search code, import supported public GitHub files and export ZIP or JSON.": "Кодро ҷустуҷӯ кунед, файлҳои дастгиришавандаи оммавии GitHub-ро ворид кунед ва ZIP ё JSON содир намоед.",
   "Current availability": "Имкониятҳои ҳозира",
-  "Private cloud storage requires account verification and MFA. Code execution, hosting, AI integration and GitHub Marketplace installation are not yet available.": "Барои захираи хусусии абрӣ ҳисоби тасдиқшуда ва MFA зарур аст. Иҷрои код, hosting, ҳамгироии AI ва насб аз GitHub Marketplace ҳоло дастрас нестанд."
+  "Private cloud storage, native Git hosting, code execution, website hosting, AI integration and GitHub Marketplace installation are not publicly available yet. Keep an exported copy of your work.": "Захираи хусусии абрӣ, хостинги Git, иҷрои код, хостинги сомона, ҳамгироии AI ва насб аз GitHub Marketplace ҳоло барои истифодаи оммавӣ дастрас нестанд. Нусхаи содиркардаи кори худро нигоҳ доред."
 });
 Object.assign(ru, {"VEYROST Studio":"VEYROST Studio"});
 Object.assign(tj, {"VEYROST Studio":"VEYROST Studio"});

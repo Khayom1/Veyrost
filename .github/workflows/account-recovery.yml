@@ -6,6 +6,9 @@ on:
       - 'scripts/account-postgres-recovery.sh'
       - 'scripts/account-recovery-acceptance.sh'
       - 'scripts/account-termux-backup.sh'
+      - 'scripts/account-recovery-*'
+      - 'recovery/**'
+      - 'tests/account_recovery_metadata_test.py'
       - '.github/workflows/account-recovery.yml'
 permissions:
   contents: read
@@ -33,3 +36,21 @@ jobs:
           done
           grep -Fq "$(sha256sum < scripts/account-postgres-recovery.sh)" scripts/account-termux-backup.sh
           bash scripts/account-recovery-acceptance.sh
+  compatible-environment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify metadata rejection and shell syntax
+        run: |
+          python3 -m unittest discover -s tests -p account_recovery_metadata_test.py
+          bash -n scripts/account-recovery-container.sh scripts/account-recovery-entry.sh
+      - name: Build the pinned PostgreSQL 17 and Vault environment before any fixtures
+        run: bash scripts/account-recovery-container.sh --build "$RUNNER_TEMP/account-recovery-image.json"
+      - name: Verify containment and compatible extension binaries
+        run: bash scripts/account-recovery-container.sh --check "$RUNNER_TEMP/account-recovery-image.json"
+      - name: Restore synthetic data with real extensions and fail-closed boundaries
+        run: bash scripts/account-recovery-container.sh --fixture "$RUNNER_TEMP/account-recovery-image.json"

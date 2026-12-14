@@ -65,26 +65,33 @@ reject(){
 # cannot be restored to that source major. Reject before writing an archive.
 server_major=$(psql -XqAtw -c "select current_setting('server_version_num')::int / 10000")
 newer_major=$((server_major + 1))
-mkdir "$root/newer-clients"
-for tool in pg_dump pg_restore psql; do
-  actual=$(command -v "$tool")
-  cat > "$root/newer-clients/$tool" <<EOF
-#!/usr/bin/env bash
-if [[ \$# == 1 && \$1 == --version ]]; then
-  printf '%s\n' '$tool (PostgreSQL) $newer_major.1'
-  exit 0
-fi
-exec '$actual' "\$@"
-EOF
-  chmod 700 "$root/newer-clients/$tool"
-done
-PATH="$root/newer-clients:$PATH" reject source-toolchain backup newer-client
+# Keep the fixture runnable with noexec temporary filesystems. PATH skips an
+# unexecutable shim and would accidentally run the real client. Export these
+# Bash-only version shims inside a subshell, retaining every rejection assertion.
+newer_clients() (
+  export VEYROST_RECOVERY_TEST_MAJOR="$newer_major"
+  pg_dump(){
+    if [[ $# == 1 && $1 == --version ]]; then printf 'pg_dump (PostgreSQL) %s.1\n' "$VEYROST_RECOVERY_TEST_MAJOR";
+    else command pg_dump "$@"; fi
+  }
+  pg_restore(){
+    if [[ $# == 1 && $1 == --version ]]; then printf 'pg_restore (PostgreSQL) %s.1\n' "$VEYROST_RECOVERY_TEST_MAJOR";
+    else command pg_restore "$@"; fi
+  }
+  psql(){
+    if [[ $# == 1 && $1 == --version ]]; then printf 'psql (PostgreSQL) %s.1\n' "$VEYROST_RECOVERY_TEST_MAJOR";
+    else command psql "$@"; fi
+  }
+  export -f pg_dump pg_restore psql
+  "$@"
+)
+newer_clients reject source-toolchain backup newer-client
 test ! -e "$root/newer-client/account.dump.age"
 backup old
 psql -Xq -v ON_ERROR_STOP=1 -c "update public.orders set customer=2 where id=15;"
 ACCOUNT_CLI_READER=1 backup new
 createdb account_restore_fixture
-PATH="$root/newer-clients:$PATH" reject restore-toolchain restore new
+newer_clients reject restore-toolchain restore new
 [[ $(psql -XqAtw -d account_restore_fixture -c "select to_regnamespace('auth') is null") == t ]]
 dropdb account_restore_fixture
 # A valid encrypted receipt from another major must be rejected while the
@@ -96,7 +103,7 @@ age -d -i "$root/key" "$root/new/coverage.age" |
   age -R "$root/pub" -o "$root/wrong-major/coverage.age"
 (cd "$root/wrong-major" && sha256sum account.dump.age coverage.age > SHA256SUMS)
 createdb account_restore_fixture
-PATH="$root/newer-clients:$PATH" reject restore-toolchain restore wrong-major
+newer_clients reject restore-toolchain restore wrong-major
 [[ $(psql -XqAtw -d account_restore_fixture -c "select to_regnamespace('auth') is null") == t ]]
 dropdb account_restore_fixture
 # A correct name and empty public table list are not enough. Test the
