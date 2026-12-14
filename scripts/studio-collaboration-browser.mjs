@@ -1,4 +1,5 @@
 import {createRequire} from 'node:module';
+import {mkdtemp,mkdir,rm} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {createCollaborationApp} from '../studio/collaboration-app.mjs';
@@ -16,10 +17,13 @@ export async function collaborationBrowserAcceptance({store,users,active}){
  const app=createCollaborationApp({enabled:true,store,admit:async()=>admitted,verifyBrowserSession:async header=>{
   const match=/^__Host-studio-session=([A-Za-z0-9_-]{43})$/.exec(header||'');return match?sessions.get(match[1])||null:null;
  }});
- const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',
-  args:['--no-sandbox','--disable-dev-shm-usage']});
- const contexts=[];
+ const scratch=await mkdtemp('/tmp/studio-collab-browser-');
+ await mkdir(scratch+'/config',{mode:0o700});await mkdir(scratch+'/cache',{mode:0o700});
+ const contexts=[];let browser;
  try{
+  browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',
+   env:{...process.env,XDG_CONFIG_HOME:scratch+'/config',XDG_CACHE_HOME:scratch+'/cache'},
+   args:['--no-sandbox','--disable-dev-shm-usage']});
   const pages=[];
   for(const [token] of sessions){
    const context=await browser.newContext({viewport:{width:360,height:800},locale:'en-US'});contexts.push(context);
@@ -112,6 +116,6 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   assert.equal(externalRequests,0);
   console.log('PASS real Chromium + PostgreSQL: three identities, invitations, shared team writes, revoked access, XSS, three locales, mobile reflow and late-response cleanup');
  }finally{
-  releaseDelay?.();for(const context of contexts)await context.close();await browser.close();
+  releaseDelay?.();for(const context of contexts)await context.close();await browser?.close();await rm(scratch,{recursive:true,force:true});
  }
 }
