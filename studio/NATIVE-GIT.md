@@ -23,6 +23,8 @@ Tajik, Russian and English. Passwords expire, disappear after authentication
 denial and are cleared when leaving the page. Responses from a previous page
 lifetime cannot restore private panels or credentials.
 
+The private [canonical web workspace](../docs/GIT-WORKSPACE.md) adds original file/tree browsing, safe README preview, binary download, commit/file history and literal content search. It is read-only and shares the same live owner/session and native resource boundaries.
+
 Only repository owners have access. The backend stores real Git history and
 persisted pull requests for protected `main`. This increment does not implement
 public access, shared membership, independent reviewer requirements, tags, ref
