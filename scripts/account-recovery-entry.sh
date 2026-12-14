@@ -62,11 +62,17 @@ metadata=/input/metadata.json
 archive=/input/archive
 identity=/work/identity
 if [[ $1 == --fixture ]]; then
- stage=synthetic-source
+ stage=synthetic-legacy-regressions
  # The existing corruption/partial-stream/access regressions run unchanged.
  cleanup
  cd /opt/veyrost
- bash scripts/account-recovery-acceptance.sh >/dev/null
+ # Only generated fixture data exists in this mode; no private input is mounted.
+ # Keep the last fixture diagnostics available without exposing private runs.
+ if ! bash scripts/account-recovery-acceptance.sh > /work/synthetic-tests.log 2>&1; then
+  tail -n 12 /work/synthetic-tests.log >&3
+  stop
+ fi
+ stage=synthetic-source
  pg_ctl -D /work/data -l /work/postgres.log -o "-k $PGHOST -p $PGPORT" -w start >/dev/null
  createdb fixture_source
  PGDATABASE=fixture_source sql -f /opt/veyrost/scripts/account-recovery-fixture.sql >/dev/null

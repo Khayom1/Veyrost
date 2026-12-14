@@ -4,6 +4,20 @@ import { protectedDocument, documentPolicy, sensitivePermissions, localBriefDocu
 
 const apex = "veyrost.com";
 const privatePage = /^\/(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i;
+const representationHeaders = ["range", "if-range", "if-none-match", "if-modified-since", "if-match", "if-unmodified-since"];
+
+function unavailable(request, headers) {
+  const result = new Headers(headers);
+  result.set("Cache-Control", "no-store");
+  result.set("X-Robots-Tag", "noindex, nofollow");
+  result.set("Retry-After", "60");
+  result.set("Content-Type", "text/plain; charset=utf-8");
+  result.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+  result.set("X-Frame-Options", "DENY");
+  result.set("Permissions-Policy", sensitivePermissions);
+  result.set("Referrer-Policy", "no-referrer");
+  return new Response(request.method === "HEAD" ? null : "VEYROST — temporarily unavailable. Please try again later.", { status: 503, headers: result });
+}
 
 export default {
   async fetch(request, env) {
@@ -14,6 +28,7 @@ export default {
     const preview = ![apex, "www." + apex].includes(url.hostname);
     const path = url.pathname;
     const localBrief = localBriefDocument.test(path);
+    const protectedPage = protectedDocument.test(path);
     const headers = new Headers({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'", "Referrer-Policy": privatePage.test(path) ? "no-referrer" : "strict-origin-when-cross-origin" });
     if (!preview && url.protocol==="https:") headers.set("Strict-Transport-Security","max-age=31536000");
     if (!privatePage.test(path)) headers.set("Permissions-Policy","camera=(), microphone=(), geolocation=(), payment=()");
@@ -43,37 +58,49 @@ export default {
     // need the query, session cookies or authorization headers.
     if (privatePage.test(path)) url.search="";
     url.pathname = storagePaths.get(path) ?? path;
-    const assetRequest=()=>{
+    const assetRequest=(completeDocument=false)=>{
       const clean=new Headers(request.headers);
       for(const key of ["cookie","authorization","proxy-authorization","referer"])clean.delete(key);
-      return new Request(url,{method:request.method,headers:clean});
+      if(completeDocument)for(const key of representationHeaders)clean.delete(key);
+      return new Request(url,{method:completeDocument?"GET":request.method,headers:clean});
     };
     if (url.pathname === "/404.html" || !allowedPortalAsset(url.pathname)) {
       url.pathname = "/404.html"; url.search = "";
-      const missing = await env.ASSETS.fetch(assetRequest());
+      let missing;
+      try { missing = await env.ASSETS.fetch(assetRequest()); } catch { /* Keep unknown routes 404 even if the error asset fails. */ }
       const result = new Headers(headers);
       result.set("Content-Type", "text/html; charset=utf-8");
       result.set("Cache-Control", "no-store");
       result.set("X-Robots-Tag", "noindex, nofollow");
-      return new Response(request.method === "HEAD" ? null : missing.body, {status:404,headers:result});
+      const body = missing?.status === 200 ? missing.body : "VEYROST — page not found.";
+      if (missing?.status !== 200) try { await missing?.body?.cancel(); } catch { /* Discard provider errors. */ }
+      return new Response(request.method === "HEAD" ? null : body, {status:404,headers:result});
     }
-    const asset = await env.ASSETS.fetch(assetRequest());
+    // Hash the complete protected HTML for both GET and HEAD. Conditional or
+    // partial representations must never bypass its computed script policy.
+    let asset;
+    try { asset = await env.ASSETS.fetch(assetRequest(protectedPage)); } catch { return unavailable(request, headers); }
+    const htmlType = asset?.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() === "text/html";
+    if (!asset || !(asset.ok || asset.status === 304) ||
+        (protectedPage && (asset.status !== 200 || !htmlType || asset.headers.has("content-range")))) {
+      try { await asset?.body?.cancel(); } catch { /* Never expose provider failure details. */ }
+      return unavailable(request, headers);
+    }
     let body = asset.body;
     const result = new Headers(asset.headers);
     // Keep multilingual plain-text public media material readable in browsers.
     if (path === "/press-kit.md" && asset.status === 200) {
       result.set("Content-Type", "text/plain; charset=utf-8");
     }
-    if (protectedDocument.test(path) && asset.status === 200 && /text\/html/i.test(result.get("content-type") || "")) {
+    if (protectedPage) {
       result.set("Permissions-Policy", sensitivePermissions);
-      if (request.method === "GET") {
-        const html = await asset.text();
-        result.set("Content-Security-Policy", await documentPolicy(html));
-        for (const name of ["content-length","content-encoding","etag","last-modified"]) result.delete(name);
-        body = html;
-      }
+      try {
+        body = await asset.text();
+        result.set("Content-Security-Policy", await documentPolicy(body));
+      } catch { return unavailable(request, headers); }
+      for (const name of ["content-length","content-encoding","etag","last-modified","accept-ranges"]) result.delete(name);
     }
-    for (const [name, value] of headers) if (name !== "content-security-policy" || !(protectedDocument.test(path) && request.method === "GET" && asset.status === 200 && /text\/html/i.test(result.get("content-type") || ""))) result.set(name, value);
+    for (const [name, value] of headers) if (name !== "content-security-policy" || !protectedPage) result.set(name, value);
     result.set("Referrer-Policy", privatePage.test(path) || localBrief ? "no-referrer" : "strict-origin-when-cross-origin");
     return new Response(request.method === "HEAD" ? null : body, { status: asset.status, headers: result });
   }
