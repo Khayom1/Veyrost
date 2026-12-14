@@ -14,7 +14,7 @@ export function validProfileAction(v){
    !reserved.has(v.username)&&!v.username.startsWith('veyrost-')&&text(v.displayName,1,80)&&text(v.biography,0,512,true);
   case 'save':return exact(v,['action','revision','displayName','biography'])&&revision(v.revision)&&text(v.displayName,1,80)&&text(v.biography,0,512,true);
   case 'publish':return exact(v,['action','revision','confirmation'])&&revision(v.revision)&&typeof v.confirmation==='string'&&
-   v.confirmation.startsWith('PUBLISH ')&&profileUsername(v.confirmation.slice(7));
+   v.confirmation.startsWith('PUBLISH ')&&profileUsername(v.confirmation.slice(8));
   case 'withdraw':return exact(v,['action','revision'])&&revision(v.revision);
   default:return false;
  }
