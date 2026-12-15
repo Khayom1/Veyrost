@@ -13,9 +13,11 @@ production activation.
 
 The older IndexedDB workspace and PostgreSQL text repository model are not
 converted into canonical Git. A draft is explicitly uncommitted state in its
-own private schema. Only an explicit staged commit updates the existing
-canonical bundle, branch ref, Git revision and native audit through the
-reviewed native collaboration writer. No source, identity, database login,
+own private schema. Draft contents reach the canonical bundle, branch ref,
+Git revision and native audit only through an explicit staged commit and the
+reviewed native collaboration writer. Branch creation and the separately
+gated lifecycle operations change canonical refs through their own verified
+publication paths. No source, identity, database login,
 provider service or public repository is activated by the migration.
 
 The existing canonical workspace supplies broader file/history/raw viewing.
@@ -34,7 +36,7 @@ terminal and a complete language-service IDE are outside this increment.
 | native-git-draft-store.mjs | Restricted runtime pool, separate schema catalog guard and existing native live-session/TLS transaction contract |
 | native-git-draft-policy.mjs | Exact request, path, UTF-8 and size validation; no client actor, role or object metadata |
 | native-git-draft-action.mjs | Pinned read, bounded Git validation, CAS state updates and atomic canonical publication |
-| native-git-process.mjs | Two fixed private Git operations: index/object/commit and explicit create-only branch |
+| native-git-process.mjs | Fixed private Git operations for index/object/commit, explicit create-only branch and separately gated rename/merged-only delete/exact-tip restore |
 | native-git-draft-app.mjs and client | Default-off API and TG/RU/EN browser interface; no browser token/draft persistence |
 | Dedicated tests/workflow | Real PostgreSQL 17, actual Git and Chromium with synthetic identities only |
 
@@ -213,6 +215,25 @@ Only Account identities, trusted admission and provider proofs are synthetic.
 These tests do not verify production SSO, delivery, hosting or customer data.
 Record results from completed exact-head workflows; no pass is inferred from
 this document or from source presence.
+
+## Optional branch lifecycle
+
+The existing editor can additionally rename an unprotected branch, delete a
+branch whose exact tip is already merged into pinned main, and restore that
+original tip from an actor-private receipt. This requires the separate literal
+`branchLifecycle: true` flag (or `gitBranches: true` in the composed factory)
+and the reviewed optional schema. Both flags are false by default.
+
+An active private draft on an affected ref blocks the operation even if it has
+no changes or its latest changes were committed. Saving and committing do not
+close that draft. Save or commit work that must be retained, then explicitly discard the draft;
+another actor handles their own blocking draft, which exposes only its category. Open or approved source reviews also block
+lifecycle changes. Main and configured protected refs remain protected.
+
+The [branch lifecycle runbook](STUDIO-BRANCH-LIFECYCLE.md) defines exact
+confirmations, receipt invalidation, uncertain-outcome recovery, atomic
+publication, migration/rollback and actual acceptance evidence. It does not
+activate a private production service.
 
 ## Migration, release and rollback
 
