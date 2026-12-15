@@ -3,6 +3,10 @@ set +x
 set -euo pipefail
 umask 077
 
+# The image launcher ignores inherited shell startup hooks. Pin executable
+# lookup before the first preflight command, independently of the caller PATH.
+export PATH=/usr/lib/postgresql/17/bin:/usr/local/bin:/usr/bin:/bin
+
 fail(){ printf '%s\n' "$1" >&2; exit 1; }
 [[ "$#" = 0 ]] || fail 'No runtime arguments are accepted.'
 [[ "$(id -u)" != 0 ]] || fail 'Synthetic acceptance must run as an unprivileged user.'
