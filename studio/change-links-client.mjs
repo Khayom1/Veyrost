@@ -6,7 +6,7 @@ export function createChangeLinksClient(options){
  const {enabled=false}=options;
  if(typeof enabled!=='boolean')throw TypeError('changeLinks must be boolean');
  const noop=()=>false;
- if(!enabled)return Object.freeze({bind:noop,refresh:noop,clear:noop,dispose:noop,resolveFragment:async()=>false,identify:async()=>'',hasPending:noop,canLeave:()=>true,relabel:noop});
+ if(!enabled)return Object.freeze({bind:noop,refresh:noop,clear:noop,dispose:noop,resolveFragment:async()=>false,identify:async()=>'',hasPending:noop,canLeave:()=>true,relabel:noop,subjectId:''});
  const doc=options.document||globalThis.document,win=options.window||globalThis.window,mount=options.mount;
  if(!mount||typeof options.getContext!=='function'||typeof options.onIdentityDenied!=='function')throw TypeError('Change link host hooks required');
  const fetcher=options.fetch||globalThis.fetch,uuid=()=>options.randomUUID?options.randomUUID():globalThis.crypto.randomUUID();
@@ -42,14 +42,14 @@ export function createChangeLinksClient(options){
  }
  const matchesIssue=(l,s)=>['orgId','projectId','issueId'].every(k=>l.issue[k]===s[k]);
  const matchesTarget=(l,s)=>l.target.repositoryId===s.repositoryId&&l.target.kind===s.kind&&(s.kind==='commit'?l.target.oid===s.oid:l.target.pullId===s.pullId);
- const receipt=v=>object(v,['operationId','action','linkId','revision','createdAt'])&&id(v.operationId)&&['attachCommit','attachPull','remove'].includes(v.action)&&id(v.linkId)&&integer(v.revision,2)&&date(v.createdAt);
+ const receipt=v=>object(v,['operationId','action','linkId','revision','createdAt'])&&id(v.operationId)&&['attachCommit','attachPull','remove'].includes(v.action)&&id(v.linkId)&&v.revision===(v.action==='remove'?2:1)&&date(v.createdAt);
  function validate(input,v){
   if(!v||!id(v.subjectId))return false;
   const a=input.action;
   if(a==='capability')return object(v,['subjectId','enabled','limits'])&&v.enabled===true&&same(v.limits,{activePerIssue:16,lifetimePerIssue:32,lifetimePerRepository:256,lifetimeGlobal:1024,page:16,requestBytes:4096,responseBytes:65536});
   if(['attachCommit','attachPull','remove','outcome'].includes(a))return object(v,['subjectId','receipt','link'])&&
-   (a==='outcome'&&v.receipt===null&&v.link===null||receipt(v.receipt)&&link(v.link)&&v.receipt.linkId===v.link.linkId);
-  if(a==='resolve')return object(v,['subjectId','link','canOpenIssue','canOpenTarget','commit','pull'])&&link(v.link)&&typeof v.canOpenIssue==='boolean'&&typeof v.canOpenTarget==='boolean'&&
+   (a==='outcome'&&v.receipt===null&&v.link===null||receipt(v.receipt)&&link(v.link)&&v.receipt.linkId===v.link.linkId&&v.link.revision>=v.receipt.revision);
+  if(a==='resolve')return object(v,['subjectId','link','canOpenIssue','canOpenTarget','commit','pull'])&&link(v.link)&&v.link.linkId===input.linkId&&typeof v.canOpenIssue==='boolean'&&typeof v.canOpenTarget==='boolean'&&
    (v.link.state==='active'||!v.canOpenIssue&&!v.canOpenTarget)&&
    (v.commit===null||object(v.commit,['oid','ref','tipOid'])&&oid(v.commit.oid)&&ref(v.commit.ref)&&oid(v.commit.tipOid)&&v.link.target.kind==='commit'&&v.commit.oid===v.link.target.oid)&&
    (v.pull===null||pull(v.pull)&&v.link.target.kind==='pull'&&v.pull.pullId===v.link.target.pullId)&&
@@ -71,7 +71,7 @@ export function createChangeLinksClient(options){
    same(v.repository,{repositoryId:input.repositoryId,revision:input.repositoryRevision})&&Array.isArray(v.pulls)&&v.pulls.length<=64&&v.pulls.every(pull)&&new Set(v.pulls.map(p=>p.pullId)).size===v.pulls.length;
  }
  const el=(tag,label='',props={})=>Object.assign(doc.createElement(tag),{textContent:label,...props});
- let context=null,subject='',generation=0,disposed=false,visible=true,busy=false,identityFlight=null,pending=null;
+ let context=null,subject='',generation=0,disposed=false,visible=true,busy=false,runId=0,identityFlight=null,pending=null;
  let links=[],nextCursor=null,currentCursor=null,canAttach=false,repositories=[],nextAfter=null,repositoryId='',kind='commit',branch='',commits=[],nextOffset=null,offset=0,commitOid='',manualOid='',pulls=[],pullId='',message='',messageKey='';
  const requests=new Set();
  function rawContext(){return options.getContext()||null}
@@ -82,13 +82,13 @@ export function createChangeLinksClient(options){
   return {...scope,kind:v.kind,subjectId:id(v.subjectId)?v.subjectId:'',generation:v.generation??0};
  }
  const contextKey=v=>v?JSON.stringify(v):'';
- const hostLive=()=>visible&&!disposed&&options.isCurrent?.()!==false;
+ const hostLive=()=>visible&&!disposed&&!options.signal?.aborted&&options.isCurrent?.()!==false;
  function snapshot(){return {generation,context:contextKey(context),host:contextKey(normalize(rawContext())),subject:rawContext()?.subjectId||subject}}
  function live(s){return hostLive()&&s.generation===generation&&s.context===contextKey(context)&&s.host===contextKey(normalize(rawContext()))}
  function cancel(){for(const c of requests)c.abort();requests.clear();identityFlight=null}
  function resetData(){links=[];nextCursor=currentCursor=null;canAttach=false;repositories=[];nextAfter=null;repositoryId='';branch='';commits=[];nextOffset=null;offset=0;commitOid=manualOid='';pulls=[];pullId=''}
  function clear(){
-  generation++;cancel();context=null;subject='';pending=null;busy=false;resetData();message='';messageKey='';mount.replaceChildren();mount.hidden=true;
+  generation++;runId++;cancel();context=null;subject='';pending=null;busy=false;resetData();message='';messageKey='';mount.replaceChildren();mount.hidden=true;
  }
  function denied(){clear();options.onIdentityDenied();messageKey='ACCESS_DENIED';message=errorText('ACCESS_DENIED');paint()}
  function adopt(value,s){
@@ -96,13 +96,16 @@ export function createChangeLinksClient(options){
   if(expected&&expected!==value.subjectId||subject&&subject!==value.subjectId||rawContext()?.subjectId&&rawContext().subjectId!==value.subjectId){denied();throw fail('ACCESS_DENIED',403)}
   subject=value.subjectId;
  }
- async function send(input){
+ async function send(input,expectedSubject){
   const body=JSON.stringify(input);if(bytes(body)>4096)throw fail('INVALID_ARGUMENTS',400);
-  const s=snapshot(),abort=new AbortController();requests.add(abort);let timer,reader;
+  const s=snapshot(),subjectPin=expectedSubject||s.subject||subject;
+  if(input.action!=='capability'&&!id(subjectPin))throw fail('ACCESS_DENIED',403);
+  const abort=new AbortController();requests.add(abort);let timer,reader;
   const stop=()=>abort.abort();options.signal?.addEventListener('abort',stop,{once:true});
   const work=async()=>{
+   if(!live(s)||abort.signal.aborted)throw fail('STALE');
    const response=await fetcher('/api/change-links',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'Content-Type':'application/json'},body,signal:abort.signal});
+    headers:{'Content-Type':'application/json',...(input.action==='capability'?{}:{'X-VEYROST-Subject':subjectPin})},body,signal:abort.signal});
    if(!live(s)||abort.signal.aborted)throw fail('STALE');
    if(!response.ok){
     const code={400:'INVALID_ARGUMENTS',401:'ACCESS_DENIED',403:'ACCESS_DENIED',409:'CONFLICT',413:'CAPACITY',429:'BUSY',503:'UNAVAILABLE'}[response.status]||'UNAVAILABLE';
@@ -120,11 +123,11 @@ export function createChangeLinksClient(options){
    adopt(value,s);return value;
   };
   try{return await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>{abort.abort();reject(fail('UNAVAILABLE'))},60000)})])}
-  finally{clearTimeout(timer);requests.delete(abort);options.signal?.removeEventListener('abort',stop);try{void reader?.cancel().catch(()=>{})}catch{}try{reader?.releaseLock()}catch{}}
+  finally{clearTimeout(timer);abort.abort();requests.delete(abort);options.signal?.removeEventListener('abort',stop);try{void reader?.cancel().catch(()=>{})}catch{}try{reader?.releaseLock()}catch{}}
  }
  async function identify(){
   if(!hostLive())throw fail('STALE');
-  if(!identityFlight)identityFlight=send({action:'capability'}).then(v=>v.subjectId).finally(()=>{identityFlight=null});
+  if(!identityFlight){const flight=send({action:'capability'}).then(v=>v.subjectId).finally(()=>{if(identityFlight===flight)identityFlight=null});identityFlight=flight}
   return identityFlight;
  }
  function errorText(code){
@@ -142,10 +145,10 @@ export function createChangeLinksClient(options){
  function note(code){messageKey=code;message=errorText(code)}
  async function run(fn){
   if(busy||!hostLive())return false;
-  busy=true;paint();
+  const ticket=++runId;busy=true;paint();
   try{await fn();return true}
-  catch(e){if(e.code!=='STALE'&&hostLive()){if(e.code!=='ACCESS_DENIED')note(pending?'unknown':e.code||'UNAVAILABLE')}}
-  finally{busy=false;if(hostLive())paint()}
+  catch(e){if(ticket===runId&&e.code!=='STALE'&&hostLive()){if(e.code!=='ACCESS_DENIED')note(pending?'unknown':e.code||'UNAVAILABLE')}}
+  finally{if(ticket===runId){busy=false;if(hostLive())paint()}}
   return false;
  }
  function bind(value=rawContext()){
@@ -153,7 +156,7 @@ export function createChangeLinksClient(options){
   if(next?.subjectId&&subject&&next.subjectId!==subject){denied();return false}
   if(contextKey(next)===contextKey(context))return true;
   if(pending){note('unknown');paint();return false}
-  generation++;cancel();context=next;resetData();message='';messageKey='';
+  generation++;runId++;busy=false;cancel();context=next;resetData();message='';messageKey='';
   if(next?.subjectId)subject=next.subjectId;
   paint();return true;
  }
@@ -180,6 +183,7 @@ export function createChangeLinksClient(options){
  }
  const selectedRepository=()=>repositories.find(r=>r.repositoryId===repositoryId);
  function resetCandidates(){commits=[];pulls=[];commitOid=manualOid=pullId='';nextOffset=null;offset=0}
+ function selectChange(fn){if(pending||!hostLive())return;generation++;runId++;cancel();busy=false;fn();resetCandidates();void run(()=>readCandidates())}
  async function readCandidates(next=0){
   const r=selectedRepository();if(!r||r.archived||!context||context.kind!=='issue')return;
   const input={action:'candidates',...scope(),kind,repositoryId:r.repositoryId,repositoryRevision:r.revision};
@@ -202,7 +206,7 @@ export function createChangeLinksClient(options){
  }
  async function transmit(){
   const saved=pending;
-  try{const value=await send(saved.input);if(pending===saved)committed(value)}
+  try{const value=await send(saved.input,saved.subjectId);if(pending===saved)committed(value)}
   catch(e){
    if(pending===saved){
     if(!saved.uncertain&&[400,409,413,429].includes(e.status)){pending=null;throw e}
@@ -212,9 +216,9 @@ export function createChangeLinksClient(options){
   }
  }
  async function mutate(input){
-  if(pending||busy)return;
+  if(pending||busy||!hostLive())return;
   const operationId=uuid();if(!id(operationId))throw fail('UNAVAILABLE');
-  pending={input:Object.freeze({...input,operationId}),uncertain:false};
+  pending={input:Object.freeze({...input,operationId}),subjectId:subject,uncertain:false};
   return run(transmit);
  }
  async function attach(){
@@ -231,7 +235,7 @@ export function createChangeLinksClient(options){
   }
  }
  async function recover(){
-  return run(async()=>{if(!pending)return;const value=await send({action:'outcome',operationId:pending.input.operationId});
+  return run(async()=>{if(!pending)return;const value=await send({action:'outcome',operationId:pending.input.operationId},pending.subjectId);
    if(value.receipt)committed(value);else note('unknown');
   });
  }
@@ -307,27 +311,27 @@ export function createChangeLinksClient(options){
    const box=el('fieldset');box.disabled=busy||!!pending;box.append(el('legend',t('Attach an existing change','Связать существующее изменение','Пайвастани тағйироти мавҷуда')));mount.append(box);
    const select=field(box,t('Repository','Репозиторий','Репозиторий'),'cl-repository',el('select'));select.append(el('option',t('Choose a repository','Выберите репозиторий','Репозиторийро интихоб кунед'),{value:''}));
    for(const r of repositories)select.append(el('option',r.name+(r.archived?' · '+t('Archived','В архиве','Дар бойгонӣ'):''),{value:r.repositoryId,disabled:r.archived}));
-   select.value=repositoryId;select.onchange=()=>{if(busy||pending)return;repositoryId=select.value;resetCandidates();branch=selectedRepository()?.refs['refs/heads/main']?'refs/heads/main':'';void run(()=>readCandidates())};
+   select.value=repositoryId;select.onchange=()=>selectChange(()=>{repositoryId=select.value;branch=selectedRepository()?.refs['refs/heads/main']?'refs/heads/main':''});
    if(nextAfter)box.append(button(t('More repositories','Ещё репозитории','Репозиторийҳои бештар'),'cl-more-repositories',()=>run(()=>readRepositories(nextAfter))));
    const type=field(box,t('Change type','Тип изменения','Навъи тағйирот'),'cl-kind',el('select'));
    type.append(el('option',t('Commit','Коммит','Commit'),{value:'commit'}),el('option',t('Pull request','Запрос на слияние','Дархости merge'),{value:'pull'}));type.value=kind;
-   type.onchange=()=>{if(busy||pending)return;kind=type.value;resetCandidates();void run(()=>readCandidates())};
+   type.onchange=()=>selectChange(()=>{kind=type.value});
    const r=selectedRepository();
    if(r&&!r.archived&&kind==='commit'){
     const refs=field(box,t('Branch','Ветка','Шоха'),'cl-ref',el('select'));
     for(const name of Object.keys(r.refs))refs.append(el('option',name.slice(11),{value:name}));refs.value=branch;
-    refs.onchange=()=>{if(busy||pending)return;branch=refs.value;resetCandidates();void run(()=>readCandidates())};
+    refs.onchange=()=>selectChange(()=>{branch=refs.value});
     const recent=field(box,t('Recent commit','Недавний коммит','Commit-и охирин'),'cl-commit',el('select'));
     recent.append(el('option',t('Choose a commit','Выберите коммит','Commit-ро интихоб кунед'),{value:''}));
     for(const c of commits)recent.append(el('option',c.oid.slice(0,12)+' · '+(c.subject||t('(no subject)','(без заголовка)','(бе сарлавҳа)')),{value:c.oid}));recent.value=commitOid;
-    recent.onchange=()=>{commitOid=recent.value;manualOid='';paint()};
+    recent.onchange=()=>{if(busy||pending)return;commitOid=recent.value;manualOid='';paint()};
     if(offset>0)box.append(button(t('Previous commits','Предыдущие коммиты','Commit-ҳои пешина'),'cl-previous-commits',()=>run(()=>readCandidates(Math.max(0,offset-25)))));
     if(nextOffset!==null)box.append(button(t('More commits','Ещё коммиты','Commit-ҳои бештар'),'cl-more-commits',()=>run(()=>readCandidates(nextOffset))));
     const exact=field(box,t('Or full commit ID on this branch','Или полный ID коммита в этой ветке','Ё ID-и пурраи commit дар ин шоха'),'cl-exact-oid',el('input','',{type:'text',value:manualOid,maxLength:40,autocomplete:'off',spellcheck:false}));
-    exact.pattern='[0-9a-f]{40}';exact.oninput=()=>{manualOid=exact.value;commitOid='';recent.value='';const b=doc.getElementById('cl-attach');if(b)b.disabled=!oid(manualOid)};
+    exact.pattern='[0-9a-f]{40}';exact.oninput=()=>{if(busy||pending)return;manualOid=exact.value;commitOid='';recent.value='';const b=doc.getElementById('cl-attach');if(b)b.disabled=!oid(manualOid)};
    }else if(r&&!r.archived){
     const pr=field(box,t('Pull request','Запрос на слияние','Дархости merge'),'cl-pull',el('select'));pr.append(el('option',t('Choose a pull request','Выберите запрос','Дархостро интихоб кунед'),{value:''}));
-    for(const p of pulls)pr.append(el('option','#'+p.number+' · '+p.title+' · '+status(p.status),{value:p.pullId}));pr.value=pullId;pr.onchange=()=>{pullId=pr.value;paint()};
+    for(const p of pulls)pr.append(el('option','#'+p.number+' · '+p.title+' · '+status(p.status),{value:p.pullId}));pr.value=pullId;pr.onchange=()=>{if(busy||pending)return;pullId=pr.value;paint()};
     box.append(el('p',t('A link records a reference, not a merge approval.','Связь сохраняет ссылку, а не разрешение на слияние.','Пайванд истинодро сабт мекунад, на иҷозати merge.')));
    }
    box.append(button(t('Attach change','Связать изменение','Пайвастани тағйирот'),'cl-attach',attach,!r||r.archived||(kind==='commit'?!oid(manualOid||commitOid):!pulls.some(p=>p.pullId===pullId))));
@@ -335,12 +339,13 @@ export function createChangeLinksClient(options){
   if(saved?.id){const next=doc.getElementById(saved.id);if(next&&mount.contains?.(next)&&!next.disabled){next.focus();if(Number.isInteger(saved.start)&&typeof next.setSelectionRange==='function')try{next.setSelectionRange(saved.start,saved.end,saved.direction)}catch{}}}
  }
  function canLeave(){if(!pending)return true;note('unknown');paint();return false}
- function dispose(){clear();disposed=true;win?.removeEventListener?.('pagehide',hide);win?.removeEventListener?.('beforeunload',unload)}
+ function dispose(){clear();disposed=true;win?.removeEventListener?.('pagehide',hide);win?.removeEventListener?.('pageshow',show);win?.removeEventListener?.('beforeunload',unload)}
  function hide(){visible=false;clear()}
+ function show(){visible=true}
  function unload(event){if(pending){event.preventDefault();event.returnValue=''}}
- win?.addEventListener?.('pagehide',hide);win?.addEventListener?.('pageshow',()=>{visible=true});
+ win?.addEventListener?.('pagehide',hide);win?.addEventListener?.('pageshow',show);
  win?.addEventListener?.('beforeunload',unload);
  mount.hidden=true;
- return Object.freeze({bind,refresh,clear,dispose,resolveFragment,identify,hasPending:()=>!!pending,canLeave,relabel:paint});
+ return Object.freeze({bind,refresh,clear,dispose,resolveFragment,identify,hasPending:()=>!!pending,canLeave,relabel:paint,get subjectId(){return subject}});
 }
-export const changeLinksCss='\n#change-links{min-width:0;max-width:100%;overflow-wrap:anywhere}#change-links[hidden]{display:none}#change-links fieldset,#change-links article{min-width:0;max-width:100%;box-sizing:border-box}#change-links label{display:block}#change-links input,#change-links select{display:block;width:100%;min-width:0;margin:.35rem 0;box-sizing:border-box}#change-links h3{font-size:1rem;overflow-wrap:anywhere}#change-links button{white-space:normal;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}#cl-status{min-height:1.5rem}#cl-status:focus-visible{outline:3px solid Highlight;outline-offset:3px}';
+export const changeLinksCss='\nheader{flex-wrap:wrap}header>*{min-width:0;max-width:100%}#change-links{min-width:0;max-width:100%;overflow-wrap:anywhere}#change-links[hidden]{display:none}#change-links fieldset,#change-links article{min-width:0;max-width:100%;box-sizing:border-box}#change-links label{display:block}#change-links input,#change-links select{display:block;width:100%;min-width:0;margin:.35rem 0;box-sizing:border-box}#change-links h3{font-size:1rem;overflow-wrap:anywhere}#change-links button{white-space:normal;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}#cl-status{min-height:1.5rem}#cl-status:focus-visible{outline:3px solid Highlight;outline-offset:3px}';

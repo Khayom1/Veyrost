@@ -1,10 +1,12 @@
+import {createChangeLinksClient,changeLinksCss} from './change-links-client.mjs';
 // Private canonical Git view. No source is persisted in browser storage.
-export function nativeGitWorkspaceRoute(req){
+export function nativeGitWorkspaceRoute(req,{changeLinks=false}={}){
+ if(typeof changeLinks!=='boolean')throw TypeError('changeLinks must be boolean');
  const url=new URL(req.url),headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
  if(req.method!=='GET'||url.origin!=='https://studio.veyrost.com'||url.search)return null;
- if(url.pathname==='/native-git-workspace.js')return new Response('('+workspaceClient.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
- if(url.pathname==='/native-git-workspace.css')return new Response(workspaceCss,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
+ if(url.pathname==='/native-git-workspace.js')return new Response('('+workspaceClient.toString()+')('+(changeLinks?createChangeLinksClient.toString():'null')+');',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
+ if(url.pathname==='/native-git-workspace.css')return new Response(workspaceCss+(changeLinks?changeLinksCss:''),{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
  if(url.pathname!=='/git-workspace')return null;
  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
   '<title>Git workspace · VEYROST Studio</title><link rel="stylesheet" href="/native-git-workspace.css"></head><body>'+
@@ -14,11 +16,11 @@ export function nativeGitWorkspaceRoute(req){
   '<label id="ws-branch-label" for="ws-branch"></label><select id="ws-branch"></select><button id="ws-refresh" type="button"></button>'+
   '<button id="ws-files" type="button"></button><button id="ws-history" type="button"></button>'+
   '<label id="ws-search-label" for="ws-query"></label><input id="ws-query" maxlength="128" type="search" autocomplete="off"><button id="ws-search" type="button"></button></fieldset>'+
-  '<p id="ws-pin"></p><div id="ws-content"></div></main><script src="/native-git-workspace.js" defer></script></body></html>',
+  '<p id="ws-pin"></p><div id="ws-content"></div>'+(changeLinks?'<section id="change-links" hidden></section>':'')+'</main><script src="/native-git-workspace.js" defer></script></body></html>',
   {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
 }
 const workspaceCss=":root{color-scheme:light dark;font:1rem/1.5 system-ui,sans-serif}body{margin:0}header,main{max-width:72rem;margin:auto;padding:1rem}header{display:flex;align-items:center;justify-content:space-between;gap:1rem}h1,h2,h3,p,li{overflow-wrap:anywhere}fieldset,article,section{min-width:0;border:1px solid GrayText;border-radius:.5rem;padding:1rem;margin:.75rem 0}button,input,select{font:inherit;min-height:2.75rem;max-width:100%;box-sizing:border-box;margin:.25rem}button{cursor:pointer;padding:.4rem .7rem}label{display:inline-block;margin:.25rem}pre{white-space:pre;overflow:auto;max-width:100%;padding:.75rem;background:color-mix(in srgb,CanvasText 7%,Canvas)}ul{padding-left:1.25rem}#ws-status{min-height:1.5rem}#ws-pin{font-family:monospace}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible{outline:3px solid Highlight;outline-offset:3px}.markdown{overflow-wrap:anywhere}.markdown pre{white-space:pre-wrap}@media(max-width:40rem){header,main{padding:.75rem}fieldset,article,section{padding:.75rem}label{display:block}button{display:block;width:100%;margin:.3rem 0}select,input{width:100%;min-width:0}pre{font-size:.8rem}}";
-function workspaceClient(){
+function workspaceClient(changeLinksFactory){
  'use strict';
  const $=id=>document.getElementById('ws-'+id),lang=$('language');
  lang.value=['ru','tg'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
@@ -26,37 +28,44 @@ function workspaceClient(){
  const el=(tag,text,props={})=>Object.assign(document.createElement(tag),{textContent:text,...props});
  const content=$('content'),urls=new Set();
  let repos=[],repo=null,ref='',oid='',epoch=0,visible=true,busy=false,controller;
+ let changeLinks=null,linkSubject='',viewedOid='';
+ const linkContext=()=>repo?.orgId&&viewedOid?{kind:'commit',repositoryId:repo.repositoryId,repositoryRevision:repo.revision,oid:viewedOid,subjectId:linkSubject,generation:epoch}:{subjectId:linkSubject,generation:epoch};
+ function unbind(){viewedOid='';changeLinks?.bind(null)}
+ function transition(fn){if(busy||!visible||changeLinks&&!changeLinks.canLeave())return;epoch++;unbind();void task(fn)}
  const live=start=>visible&&start===epoch&&!controller?.signal.aborted;
  function clear(){
+  changeLinks?.clear();linkSubject='';viewedOid='';
   content.replaceChildren();$('pin').textContent='';$('query').value='';
   repos=[];repo=null;ref='';oid='';$('repository').replaceChildren();$('branch').replaceChildren();
   for(const url of urls)URL.revokeObjectURL(url);urls.clear();
  }
  window.addEventListener('pagehide',()=>{epoch++;visible=false;controller?.abort();clear()});
- window.addEventListener('pageshow',event=>{visible=true;if(event.persisted){busy=false;task(load)}});
+ window.addEventListener('pageshow',event=>{visible=true;if(event.persisted){busy=false;queueMicrotask(()=>task(start))}});
  async function request(data,raw=false){
   const start=epoch,response=await fetch('/api/native-git',{method:'POST',credentials:'same-origin',redirect:'error',
    headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal,cache:'no-store'});
   if(!live(start))throw Error('cancel');
   if(!response.ok)throw Error([401,403].includes(response.status)?'signin':response.status===409?'conflict':response.status===413?'quota':'failed');
-  if(raw)return response;
-  const value=await response.json();if(!live(start))throw Error('cancel');return value;
+  if(raw){if(changeLinks)linkSubject=await changeLinks.identify();if(!live(start))throw Error('cancel');return response}
+  const value=await response.json();if(changeLinks)linkSubject=await changeLinks.identify();
+  if(!live(start))throw Error('cancel');return value;
  }
  async function task(fn){
   if(busy||!visible)return;busy=true;controller=new AbortController();const start=epoch;
   const timer=setTimeout(()=>controller.abort(),45000);
-  $('controls').disabled=true;content.inert=true;lang.disabled=true;$('status').textContent='…';
+  $('controls').disabled=true;content.inert=true;if(changeLinks)document.getElementById('change-links').inert=true;lang.disabled=true;$('status').textContent='…';
   try{await fn();if(live(start))$('status').textContent=''}
   catch(error){
    if(!visible||start!==epoch)return;
+   if(error.message==='ACCESS_DENIED')error=Error('signin');
    if(error.message==='signin')clear();
    $('status').textContent=error.message==='signin'?t('Sign in and verify MFA in Account.','Войдите и подтвердите MFA в Account.','Ба Account ворид шуда, MFA-ро тасдиқ кунед.'):
     error.message==='conflict'?t('Repository changed. Refresh before continuing.','Репозиторий изменился. Обновите его.','Репозиторий тағйир ёфт. Онро навсозӣ кунед.'):
     error.message==='quota'?t('This view exceeds its safe resource limit. Use the verified Git bundle.','Этот просмотр превышает безопасный лимит. Используйте проверенный Git bundle.','Ин намоиш аз маҳдудияти бехатар гузашт. Git bundle-и санҷидашударо истифода баред.'):
     t('Request failed or this Git object cannot be displayed safely.','Ошибка запроса или объект Git нельзя безопасно показать.','Дархост иҷро нашуд ё ин объекти Git бехатар намоиш дода намешавад.');
-  }finally{clearTimeout(timer);if(start===epoch){busy=false;$('controls').disabled=false;content.inert=false;lang.disabled=false}}
+  }finally{clearTimeout(timer);if(start===epoch){busy=false;$('controls').disabled=false;content.inert=false;lang.disabled=false;if(changeLinks){document.getElementById('change-links').inert=false;void changeLinks.refresh()}}}
  }
- const button=(label,fn)=>el('button',label,{type:'button',onclick:()=>task(fn)});
+ const button=(label,fn)=>el('button',label,{type:'button',onclick:()=>transition(fn)});
  const args=(operation,extra={})=>({action:'workspaceRead',repositoryId:repo.repositoryId,revision:repo.revision,ref,oid,operation,...extra});
  const read=(operation,extra)=>request(args(operation,extra));
  function pin(){$('pin').textContent=repo?repo.name+' · '+ref+' · r'+repo.revision+' · '+oid:''}
@@ -90,6 +99,7 @@ function workspaceClient(){
   ref=Object.hasOwn(repo.refs,ref)?ref:'refs/heads/main';$('branch').value=ref;oid=repo.refs[ref];pin();await tree('');
  }
  async function tree(path,offset=0){
+  unbind();
   const result=await read('tree',{path,offset});pin();
   content.replaceChildren(el('h2',path||t('Files','Файлы','Файлҳо')));
   if(path)content.append(button(t('Parent directory','Родительская папка','Ҷузвдони боло'),()=>tree(path.split('/').slice(0,-1).join('/'))));
@@ -131,12 +141,14 @@ function workspaceClient(){
   const prefix=new TextEncoder().encode('blob '+bytes.length+'\0'),object=new Uint8Array(prefix.length+bytes.length);
   object.set(prefix);object.set(bytes,prefix.length);
   const originalOid=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',object)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(changeLinks)linkSubject=await changeLinks.identify();
   if(actual!==digest||originalOid!==expected.oid||!live(start))throw Error('failed');
   const href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));urls.add(href);
   el('a','',{href,download:filename}).click();
   setTimeout(()=>{URL.revokeObjectURL(href);urls.delete(href)},1000);
  }
  async function file(path){
+  unbind();
   const result=await read('file',{path});pin();
   content.replaceChildren(el('h2',path),el('p',result.entry.oid+' · '+result.entry.size+' bytes'),
    button(t('Download original bytes','Скачать исходные байты','Гирифтани байтҳои аслӣ'),()=>raw(path,result.entry)),
@@ -148,6 +160,7 @@ function workspaceClient(){
    t('Text exceeds the 256 KiB display limit. Download the original file.','Текст превышает лимит просмотра 256 КиБ. Скачайте оригинал.','Матн аз маҳдудияти 256 KiB гузашт. Файли аслиро гиред.')));
  }
  async function history(path='',offset=0){
+  unbind();
   const result=await read('history',{path,offset});pin();
   content.replaceChildren(el('h2',path||t('Commit history','История коммитов','Таърихи commit-ҳо')));
   for(const commit of result.commits){
@@ -161,6 +174,7 @@ function workspaceClient(){
  }
  async function details(commitOid){
   const result=await request({...args('commit'),oid:commitOid}),commit=result.commit;
+  if(commit.oid!==commitOid)throw Error('failed');viewedOid=commit.oid;
   content.replaceChildren(el('h2',commit.message.split('\n')[0]),el('pre',commit.oid+'\n'+commit.message,{tabIndex:0}),
    el('p',t('Parents: ','Родители: ','Волидайн: ')+commit.parents.join(', ')),
    button(t('Browse this commit','Открыть этот коммит','Дидани ин commit'),async()=>{oid=commit.oid;pin();await tree('')}),
@@ -168,8 +182,10 @@ function workspaceClient(){
   if(commit.oid!==oid)content.append(button(t('Compare with selected commit','Сравнить с выбранным коммитом','Муқоиса бо commit-и интихобшуда'),async()=>{
    const result=await read('compare',{baseOid:commit.oid});content.replaceChildren(el('h2',commit.oid+' → '+oid),el('pre',result.diff,{tabIndex:0}));
   }));
+  changeLinks?.bind(linkContext());
  }
  async function search(){
+  unbind();
   const result=await read('search',{query:$('query').value});pin();
   content.replaceChildren(el('h2',t('Search results','Результаты поиска','Натиҷаҳои ҷустуҷӯ')));
   if(!result.matches.length)content.append(el('p',t('No matches.','Совпадений нет.','Мутобиқат ёфт нашуд.')));
@@ -187,14 +203,34 @@ function workspaceClient(){
    refresh:t('Refresh','Обновить','Навсозӣ'),files:t('Files','Файлы','Файлҳо'),history:t('History','История','Таърих'),
    'search-label':t('Literal text search','Поиск точного текста','Ҷустуҷӯи матни дақиқ'),search:t('Search','Найти','Ҷустуҷӯ')};
   for(const [id,value] of Object.entries(values))$(id).textContent=value;
+  lang.setAttribute('aria-label',t('Language','Язык','Забон'));
  }
- $('repository').onchange=()=>task(selectRepository);
- $('branch').onchange=()=>task(async()=>{ref=$('branch').value;oid=repo.refs[ref];pin();await tree('')});
- $('refresh').onclick=()=>task(load);
- $('files').onclick=()=>{if(repo)task(()=>tree(''))};
- $('history').onclick=()=>{if(repo)task(()=>history())};
- $('search').onclick=()=>{if(repo)task(search)};
- $('query').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();if(repo)task(search)}};
- lang.onchange=()=>{labels();task(load)};
- labels();task(load);
+ async function openResolved(value){
+  const target=value.link.target,proof=value.commit,result=await request({action:'list'});
+  const found=result.repositories.find(r=>r.repositoryId===target.repositoryId);
+  if(!found||found.revision!==target.repositoryRevision||found.refs[proof.ref]!==proof.tipOid)throw Error('conflict');
+  repos=result.repositories;repo=found;ref=proof.ref;oid=proof.oid;
+  $('repository').replaceChildren(...repos.map(r=>el('option',r.name,{value:r.repositoryId})));$('repository').value=repo.repositoryId;
+  $('branch').replaceChildren(...Object.keys(repo.refs).map(name=>el('option',name.slice(11),{value:name})));$('branch').value=ref;
+  pin();await details(proof.oid);
+ }
+ async function start(){
+  if(changeLinks){linkSubject=await changeLinks.identify();if(await changeLinks.resolveFragment(location.hash,'commit'))return}
+  await load();
+ }
+ if(typeof changeLinksFactory==='function'){
+  changeLinks=changeLinksFactory({enabled:true,mount:document.getElementById('change-links'),page:'commit',getLocale:()=>lang.value,
+   getContext:linkContext,isCurrent:()=>visible,onIdentityDenied:()=>{controller?.abort();clear();$('status').textContent=t('Access changed. Sign in again and reload.','Доступ изменился. Войдите снова и обновите страницу.','Дастрасӣ тағйир ёфт. Аз нав ворид шуда, саҳифаро нав кунед.')},
+   beforeNavigate:()=>true,applyResolved:openResolved});
+  window.addEventListener('hashchange',()=>transition(start));
+ }
+ $('repository').onchange=()=>{const old=repo?.repositoryId;if(changeLinks&&!changeLinks.canLeave()){$('repository').value=old||'';return}transition(selectRepository)};
+ $('branch').onchange=()=>{const next=$('branch').value;if(changeLinks&&!changeLinks.canLeave()){$('branch').value=ref;return}transition(async()=>{ref=next;oid=repo.refs[ref];pin();await tree('')})};
+ $('refresh').onclick=()=>transition(load);
+ $('files').onclick=()=>{if(repo)transition(()=>tree(''))};
+ $('history').onclick=()=>{if(repo)transition(()=>history())};
+ $('search').onclick=()=>{if(repo)transition(search)};
+ $('query').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();if(repo)transition(search)}};
+ lang.onchange=()=>{labels();changeLinks?.relabel()};
+ labels();task(start);
 }

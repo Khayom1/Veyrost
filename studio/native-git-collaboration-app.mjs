@@ -1,19 +1,22 @@
+import {createChangeLinksClient,changeLinksCss} from './change-links-client.mjs';
 // Opt-in same-origin collaboration page; every action goes to the real native
 // API and scoped PostgreSQL adapter. There is no browser persistence.
 export function nativeGitCollaborationRoute(req,options){
+ const changeLinks=options?.changeLinks===undefined?false:options.changeLinks;
+ if(typeof changeLinks!=='boolean')throw TypeError('changeLinks must be boolean');
  const url=new URL(req.url);
  if(req.method!=='GET'||url.search||url.origin!=='https://studio.veyrost.com'||
   !['/git-collaboration','/git-collaboration.js','/git-collaboration.css'].includes(url.pathname))return null;
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
   'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
  if(options?.enabled!==true||typeof options?.store?.collaborate!=='function')return new Response(null,{status:503,headers});
- if(url.pathname.endsWith('.js'))return new Response('('+client.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
- if(url.pathname.endsWith('.css'))return new Response(css,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
+ if(url.pathname.endsWith('.js'))return new Response('('+client.toString()+')('+(changeLinks?createChangeLinksClient.toString():'null')+');',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
+ if(url.pathname.endsWith('.css'))return new Response(css+(changeLinks?changeLinksCss:''),{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<title>Collaboration · VEYROST Studio</title><link rel="stylesheet" href="/git-collaboration.css"><body><header><a href="/git-repositories">VEYROST Studio · Git</a>'+
  '<select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></header>'+
  '<main><h1 id="heading"></h1><p id="status" role="status" aria-live="polite"></p><div id="controls"><label id="repo-label" for="repository"></label><select id="repository"></select><button type="button" id="refresh"></button></div>'+
- '<section id="access"></section><section id="pulls"></section><section id="detail"></section><section id="audit"></section></main><script src="/git-collaboration.js" defer></script></body></html>',
+ '<section id="access"></section><section id="pulls"></section><section id="detail"></section>'+(changeLinks?'<section id="change-links" hidden></section>':'')+'<section id="audit"></section></main><script src="/git-collaboration.js" defer></script></body></html>',
  {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
 }
 const css=`:root{color-scheme:light dark;font-family:system-ui,sans-serif;line-height:1.5}body{margin:0}
@@ -24,7 +27,7 @@ button,input,textarea,select{font:inherit;min-height:2.75rem;max-width:100%;box-
 button{padding:.4rem .7rem;margin:.3rem;cursor:pointer}p,li{overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #status{min-height:1.5rem}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,pre:focus-visible{outline:3px solid Highlight;outline-offset:3px}
 @media(max-width:40rem){header,main,section,article,fieldset{padding:.7rem}button{width:100%;margin:.3rem 0}header{flex-wrap:wrap}}`;
-function client(){
+function client(changeLinksFactory){
  'use strict';
  const $=id=>document.getElementById(id),language=$('language');
  language.value=['ru','tg'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
@@ -32,8 +35,20 @@ function client(){
  const el=(tag,text='',props={})=>Object.assign(document.createElement(tag),{textContent:text,...props});
  const uuid=v=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
  let selected=uuid(location.hash.slice(1))?location.hash.slice(1):'',selectedPull='',state=null,visible=true,serial=0,current;
- const clear=()=>{state=null;selectedPull='';for(const id of ['access','pulls','detail','audit'])$(id).replaceChildren();$('repository').replaceChildren()};
+ let changeLinks=null,linkSubject='',viewedContext=null,lastLocale=language.value;
+ const linkContext=()=>viewedContext?{...viewedContext,subjectId:linkSubject,generation:serial}:{subjectId:linkSubject,generation:serial};
+ const clear=()=>{changeLinks?.clear();linkSubject='';viewedContext=null;state=null;selectedPull='';for(const id of ['access','pulls','detail','audit'])$(id).replaceChildren();$('repository').replaceChildren()};
  const live=c=>visible&&current===c&&!c.signal.aborted;
+ function dirtyForms(except){return [...document.querySelectorAll('form')].filter(f=>f!==except&&f.dataset.dirty==='true')}
+ function reconcile(except){
+  if(changeLinks&&!changeLinks.canLeave())return false;
+  return !dirtyForms(except).length||window.confirm(t('Discard unsaved form edits and continue?','Сбросить несохранённые изменения формы и продолжить?','Тағйироти захиранашудаи майдонҳо пок шуда, идома ёбад?'));
+ }
+ function transition(fn,except){if(current||!visible||!reconcile(except))return false;changeLinks?.bind(null);return task(fn)}
+ async function identityCheck(){
+  if(!changeLinks)return;
+  try{linkSubject=await changeLinks.identify()}catch(e){throw Error(e.code==='ACCESS_DENIED'?'access':'failed')}
+ }
  async function call(data,c){
   const response=await fetch('/api/native-git',{method:'POST',redirect:'error',signal:c.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   if(!response.ok)throw Error([401,403].includes(response.status)?'access':response.status===409?'conflict':response.status===413?'quota':'failed');
@@ -43,13 +58,17 @@ function client(){
    for(;;){const {value,done}=await reader.read();if(!live(c))throw Error('stale');if(done)break;
     if(++count>8192||!(value instanceof Uint8Array)||(total+=value.length)>1048576)throw Error('failed');chunks.push(value);}
    const all=new Uint8Array(total);let offset=0;for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.length;}
-   return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(all));
+   const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(all));await identityCheck();
+   if(!live(c))throw Error('stale');
+   if(value.subjectId!==undefined&&(linkSubject&&value.subjectId!==linkSubject||state?.subjectId&&value.subjectId!==state.subjectId)){clear();throw Error('access')}
+   return value;
   }finally{void reader.cancel().catch(()=>{});reader.releaseLock()}
  }
  async function task(fn){
   if(!visible||current)return;
   const controller=new AbortController(),c={signal:controller.signal,id:++serial,controller};current=c;
   const timer=setTimeout(()=>controller.abort(),20000);$('controls').inert=true;language.disabled=true;
+  if(changeLinks)document.getElementById('change-links').inert=true;
   for(const id of ['access','pulls','detail','audit'])$(id).inert=true;$('status').textContent='…';
   try{await fn(c);if(live(c))$('status').textContent='';}
   catch(error){if(visible&&current===c){
@@ -61,9 +80,10 @@ function client(){
     t('Request failed. Refresh the current state.','Запрос не выполнен. Обновите состояние.','Дархост иҷро нашуд. Ҳолати ҷориро навсозӣ кунед.');
   }}
   finally{clearTimeout(timer);controller.abort();if(current===c){current=null;$('controls').inert=false;language.disabled=false;
-   for(const id of ['access','pulls','detail','audit'])$(id).inert=false;}}
+   for(const id of ['access','pulls','detail','audit'])$(id).inert=false;
+   if(changeLinks){document.getElementById('change-links').inert=false;void changeLinks.refresh()}}}
  }
- const button=(label,fn)=>el('button',label,{type:'button',onclick:()=>task(fn)});
+ const button=(label,fn)=>el('button',label,{type:'button',onclick:()=>transition(fn)});
  function field(parent,label,{value='',max=2000,area=false,options}={}){
   const labelNode=el('label',label),input=options?el('select','',{ariaLabel:label}):
    el(area?'textarea':'input','',{value,maxLength:max,autocomplete:'off',ariaLabel:label});
@@ -73,7 +93,8 @@ function client(){
  function form(parent,title,build,submit){
   const f=el('form'),group=el('fieldset');group.append(el('legend',title));const values=build(group);
   group.append(el('button',submit||title,{type:'submit'}));f.append(group);
-  f.onsubmit=e=>{e.preventDefault();void task(async c=>{const data=values();await call({repositoryId:selected,...data},c);await load(c);});};
+  f.addEventListener('input',()=>{f.dataset.dirty='true'});f.addEventListener('change',()=>{f.dataset.dirty='true'});
+  f.onsubmit=e=>{e.preventDefault();void transition(async c=>{const data=values();await call({repositoryId:selected,...data},c);await load(c);},f);};
   parent.append(f);
  }
  const roles=()=>[['maintainer',t('Maintainer','Сопровождающий','Нигоҳдоранда')],['developer',t('Developer','Разработчик','Таҳиягар')],
@@ -81,6 +102,7 @@ function client(){
  function labels(){
   document.documentElement.lang=language.value;$('heading').textContent=t('Repository collaboration','Совместная работа в репозитории','Ҳамкорӣ дар репозиторий');
   $('repo-label').textContent=t('Repository','Репозиторий','Репозиторий');$('refresh').textContent=t('Refresh','Обновить','Навсозӣ');
+  language.setAttribute('aria-label',t('Language','Язык','Забон'));
  }
  async function load(c){
   const listing=await call({action:'list'},c);
@@ -94,6 +116,7 @@ function client(){
   render();if(selectedPull&&state.pulls.some(p=>p.pullId===selectedPull))await detail(c);else selectedPull='';
  }
  function render(){
+  viewedContext=null;changeLinks?.bind(null);
   const {repo,access,grants,pulls,audit}=state,manage=access.permissions.includes('manage'),write=access.permissions.includes('write');
   const section=$('access');section.replaceChildren(el('h2',repo.name),el('p',t('Permissions: ','Права: ','Иҷозатҳо: ')+access.permissions.join(', ')),
    el('a',t('Organizations and team identities','Организации и участники команд','Ташкилотҳо ва шахсиятҳои даста'),{href:'/organizations'}));
@@ -147,10 +170,14 @@ function client(){
   $('audit').replaceChildren();if(manage){$('audit').append(el('h2',t('Access and review history','История доступа и рецензирования','Таърихи дастрасӣ ва баррасӣ')));
    for(const event of audit)$('audit').append(el('p','#'+event.sequence+' · '+event.action+' · '+event.actor+' · '+event.at));}
  }
- async function detail(c,cursor=null){
+ async function detail(c,cursor=null,expected=null){
   const result=await call({action:'pullDetail',repositoryId:selected,pullId:selectedPull,cursor},c);
   if(!live(c))return;
   const {repository:repo,pull,comments}=result,section=$('detail'),can=permission=>repo.permissions.includes(permission);
+  if(repo.repositoryId!==selected||pull.pullId!==selectedPull)throw Error('access');
+  if(expected&&(repo.revision!==expected.link.target.repositoryRevision||pull.pullId!==expected.pull.pullId||
+   pull.reviewEpoch!==expected.pull.reviewEpoch||pull.sourceOid!==expected.pull.sourceOid||pull.targetOid!==expected.pull.targetOid))throw Error('conflict');
+  viewedContext=repo.orgId?{kind:'pull',repositoryId:repo.repositoryId,repositoryRevision:repo.revision,pullId:pull.pullId}:null;
   section.replaceChildren(el('h2','#'+pull.number+' · '+pull.title),el('p',t('Author: ','Автор: ','Муаллиф: ')+pull.authorId),
    el('p',t('Stored approvals: ','Сохранённых одобрений: ','Тасдиқҳои сабтшуда: ')+pull.approvalCount+'/'+pull.requiredApprovals),
    el('p',t('Reviewer sessions and permissions are verified again before merge commits.','Перед фиксацией слияния сессии и права рецензентов проверяются повторно.','Пеш аз сабти merge сессия ва иҷозати баррасон аз нав санҷида мешаванд.')),
@@ -204,10 +231,36 @@ function client(){
    }
    section.append(item);
   }
+  changeLinks?.bind(linkContext());
  }
  window.addEventListener('pagehide',()=>{visible=false;serial++;current?.controller.abort();current=null;clear();$('status').textContent='';});
- window.addEventListener('pageshow',event=>{visible=true;if(event.persisted)void task(load)});
- language.onchange=()=>{labels();void task(load)};$('refresh').onclick=()=>task(load);
- $('repository').onchange=()=>{selected=$('repository').value;selectedPull='';void task(load)};
- labels();void task(load);
+ window.addEventListener('pageshow',event=>{visible=true;if(event.persisted)queueMicrotask(()=>void task(start))});
+ async function openResolved(value){
+  const target=value.link.target,c=current;if(!c||!live(c))throw Error('stale');
+  const listing=await call({action:'list'},c);
+  if(!listing.repositories.some(r=>r.repositoryId===target.repositoryId))throw Error('access');
+  const access=await call({action:'accessView',repositoryId:target.repositoryId},c);
+  const pulls=await call({action:'pulls',repositoryId:target.repositoryId},c);
+  if(pulls.repository.revision!==target.repositoryRevision||!pulls.pulls.some(p=>p.pullId===value.pull.pullId))throw Error('conflict');
+  selected=target.repositoryId;selectedPull=value.pull.pullId;
+  state={repo:pulls.repository,access:access.access,grants:access.grants,audit:access.audit,subjectId:access.subjectId,pulls:pulls.pulls};
+  $('repository').replaceChildren(...listing.repositories.map(r=>el('option',r.name,{value:r.repositoryId})));$('repository').value=selected;
+  render();await detail(c,null,value);
+ }
+ async function start(c){
+  await identityCheck();if(changeLinks&&await changeLinks.resolveFragment(location.hash,'pull'))return;
+  await load(c);
+ }
+ if(typeof changeLinksFactory==='function'){
+  changeLinks=changeLinksFactory({enabled:true,mount:document.getElementById('change-links'),page:'pull',getLocale:()=>language.value,
+   getContext:linkContext,isCurrent:()=>visible,onIdentityDenied:()=>{current?.controller.abort();clear();$('status').textContent=t('Access changed. Sign in again and reload.','Доступ изменился. Войдите снова и обновите страницу.','Дастрасӣ тағйир ёфт. Аз нав ворид шуда, саҳифаро нав кунед.')},
+   beforeNavigate:()=>reconcile(),applyResolved:openResolved});
+  document.addEventListener('click',event=>{if(event.target.closest?.('a[href]')&&!reconcile())event.preventDefault()});
+  window.addEventListener('hashchange',()=>void transition(start));
+ }
+ window.addEventListener('beforeunload',event=>{if(dirtyForms().length){event.preventDefault();event.returnValue=''}});
+ language.onchange=()=>{if(transition(async c=>{lastLocale=language.value;labels();await load(c)})===false)language.value=lastLocale};
+ $('refresh').onclick=()=>transition(load);
+ $('repository').onchange=()=>{const next=$('repository').value;if(transition(async c=>{selected=next;selectedPull='';await load(c)})===false)$('repository').value=selected};
+ labels();void task(start);
 }

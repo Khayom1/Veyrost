@@ -3,6 +3,7 @@ import {collaborationIdentity} from './collaboration-store.mjs';
 import {createStudioCollaborationBackend} from './collaboration-app.mjs';
 import {readBoundedUtf8Body} from './cloud-repository-admission.mjs';
 import {projectClient} from './project-client.mjs';
+import {createChangeLinksClient,changeLinksCss} from './change-links-client.mjs';
 
 const headers=Object.freeze({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
  'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
@@ -18,7 +19,8 @@ async function bounded(fn){
  try{return await Promise.race([Promise.resolve().then(fn),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Admission unavailable')),3500)})])}
  finally{clearTimeout(timer)}
 }
-export function createProjectApp({enabled=false,store,verifyBrowserSession,admit,origin='https://studio.veyrost.com'}={}){
+export function createProjectApp({enabled=false,changeLinks=false,store,verifyBrowserSession,admit,origin='https://studio.veyrost.com'}={}){
+ if(typeof changeLinks!=='boolean')throw TypeError('changeLinks must be boolean');
  if(enabled&&(typeof store?.run!=='function'||typeof verifyBrowserSession!=='function'||typeof admit!=='function'||
   new URL(origin).origin!==origin||!origin.startsWith('https://')))throw Error('Private collaboration admission required');
  return async req=>{
@@ -45,23 +47,24 @@ export function createProjectApp({enabled=false,store,verifyBrowserSession,admit
    }catch(error){const code=Object.hasOwn(status,error?.code)?error.code:'UNAVAILABLE';return json(status[code],{error:code})}
   }
   if(req.method!=='GET'||!['/projects','/project.js','/project.css'].includes(url.pathname))return new Response(null,{status:404,headers});
-  if(url.pathname==='/project.js')return new Response('('+projectClient.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
-  if(url.pathname==='/project.css')return new Response(css,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
-  return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+  if(url.pathname==='/project.js')return new Response('('+projectClient.toString()+')('+(changeLinks?createChangeLinksClient.toString():'null')+');',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
+  if(url.pathname==='/project.css')return new Response(css+(changeLinks?changeLinksCss:''),{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
+  return new Response(changeLinks?html.replace('</main>','<section id="change-links" hidden></section></main>'):html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  };
 }
 
 // The host mounts this candidate only after separate private-runtime approval.
-export function createStudioProjectBackend({enabled=false,pool,gateway,admit,origin}={}){
- if(!enabled)return Object.freeze({fetch:createProjectApp()});
+export function createStudioProjectBackend({enabled=false,changeLinks=false,pool,gateway,admit,origin}={}){
+ if(typeof changeLinks!=='boolean')throw TypeError('changeLinks must be boolean');
+ if(!enabled)return Object.freeze({fetch:createProjectApp({changeLinks})});
  if(typeof gateway?.verifyLiveSession!=='function'||typeof gateway?.verifyBrowserSession!=='function')throw Error('Account-bound Studio gateway required');
  const store=createProjectStore({pool,verifyLiveSession:gateway.verifyLiveSession});
- const app=createProjectApp({enabled:true,store,verifyBrowserSession:gateway.verifyBrowserSession,admit,origin});
+ const app=createProjectApp({enabled:true,changeLinks,store,verifyBrowserSession:gateway.verifyBrowserSession,admit,origin});
  const collaboration=createStudioCollaborationBackend({enabled:true,pool,gateway,admit,origin});
  return Object.freeze({store,fetch:request=>['/projects','/api/projects','/project.js','/project.css'].includes(new URL(request.url).pathname)?app(request):collaboration.fetch(request)});
 }
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Projects · VEYROST Studio</title><link rel="stylesheet" href="/project.css"></head><body>'+
- '<header><a href="/organizations">VEYROST Studio · Organizations</a><label>Language <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
+ '<header><a href="/organizations">VEYROST Studio · Organizations</a><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
  '<main><h1 id="heading">Shared projects and issues</h1><p id="description"></p><p id="status" role="status" aria-live="polite"></p><button id="refresh" type="button">Refresh</button>'+
  '<section id="orgs" aria-label="Organization"></section><section id="create-project"></section><section id="projects" aria-label="Projects"></section><section id="project"></section><section id="issue"></section></main><script src="/project.js" defer></script></body></html>';
 const css=`:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}body{margin:0}header,main{max-width:80rem;margin:auto;padding:1rem}

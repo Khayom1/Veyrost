@@ -1,5 +1,5 @@
 // Shared persistence is reached only through the admitted private APIs.
-export function projectClient(){
+export function projectClient(changeLinksFactory){
  'use strict';
  const $=id=>document.getElementById(id),language=$('language');
  language.value=['tg','ru'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
@@ -9,16 +9,36 @@ export function projectClient(){
  const priority=p=>({low:t('Low','Низкий','Паст'),normal:t('Normal','Обычный','Муқаррарӣ'),high:t('High','Высокий','Баланд'),urgent:t('Urgent','Срочный','Фаврӣ')}[p]||p);
  const el=(tag,label,props={})=>Object.assign(document.createElement(tag),{textContent:label,...props});
  let organizations=[],orgId=null,projects=[],projectId=null,board=null,opened=null,after=0,commentAfter=0,query='',filter='',subject='',role='',busy=false,visible=true,resume=false,epoch=0,controller=new AbortController();
+ let changeLinks=null,lastLocale=language.value;
+ function linkContext(){
+  if(!opened||!board)return {subjectId:subject,generation:epoch};
+  return {kind:'issue',orgId,projectId,issueId:opened.issue.id,projectRevision:opened.projectRevision,
+   issueRevision:opened.issue.revision,subjectId:subject,generation:epoch};
+ }
+ function dirtyForms(except){return [...document.querySelectorAll('form')].filter(f=>f!==except&&f.dataset.dirty==='true')}
+ function reconcile(except){
+  if(changeLinks&&!changeLinks.canLeave())return false;
+  return !dirtyForms(except).length||window.confirm(t('Discard unsaved form edits and continue?','Сбросить несохранённые изменения формы и продолжить?','Тағйироти захиранашудаи майдонҳо пок шуда, идома ёбад?'));
+ }
+ function transition(fn,except){
+  if(busy||!visible||!reconcile(except))return false;
+  epoch++;controller.abort();controller=new AbortController();changeLinks?.bind(null);return task(fn);
+ }
+ function checkSubject(next){
+  if(typeof next!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(next)||subject&&next!==subject||changeLinks?.subjectId&&next!==changeLinks.subjectId){epoch++;controller.abort();clear();throw Error('ACCESS_DENIED')}
+  subject=next;
+ }
  const manager=()=>['owner','administrator','maintainer'].includes(role);
  const writer=()=>manager()||role==='developer';
  const commenter=()=>writer()||role==='reviewer';
  function clear(){
+  changeLinks?.clear();
   organizations=[];orgId=null;projects=[];projectId=null;board=opened=null;subject='';role='';after=commentAfter=0;query=filter='';
   for(const input of document.querySelectorAll('input,textarea'))input.value='';
   for(const id of ['orgs','projects','project','issue','create-project'])$(id).replaceChildren();
  }
  window.addEventListener('pagehide',()=>{visible=false;epoch++;controller.abort();clear()});
- window.addEventListener('pageshow',event=>{if(event.persisted){visible=true;controller=new AbortController();if(busy){resume=true;return}void task(loadOrganizations)}});
+ window.addEventListener('pageshow',event=>{if(event.persisted){visible=true;controller=new AbortController();if(busy){resume=true;return}queueMicrotask(()=>void task(start))}});
  async function call(input,organizationsApi=false){
   const start=epoch,abort=new AbortController(),stop=()=>abort.abort(),timer=setTimeout(stop,12000);
   const pageSignal=controller.signal;pageSignal.addEventListener('abort',stop,{once:true});let reader;
@@ -36,13 +56,16 @@ export function projectClient(){
     bytes+=item.value.byteLength;if(bytes>262144||++chunks>4096)throw Error('UNAVAILABLE');
     body+=decoder.decode(item.value,{stream:true});
    }
-   return JSON.parse(body+decoder.decode());
+   const result=JSON.parse(body+decoder.decode());
+   if(changeLinks)await changeLinks.identify();if(result.subjectId!==undefined)checkSubject(result.subjectId);
+   if(!visible||epoch!==start||abort.signal.aborted)throw Error('STALE');
+   return result;
   }finally{clearTimeout(timer);pageSignal.removeEventListener('abort',stop);try{await reader?.cancel()}catch{}try{reader?.releaseLock()}catch{}}
  }
  async function task(fn){
   if(busy||!visible)return;
   busy=true;$('status').textContent=t('Working…','Выполняется…','Иҷро мешавад…');
-  document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=true);
+  document.querySelectorAll('button,input,select,textarea').forEach(n=>{if(!n.closest('#change-links'))n.disabled=true});
   try{await fn();if(visible)$('status').textContent=t('Saved and up to date.','Сохранено и обновлено.','Захира ва нав карда шуд.')}
   catch(error){
    if(!visible)return;
@@ -54,11 +77,11 @@ export function projectClient(){
     INVALID_ARGUMENTS:t('Check the form fields.','Проверьте поля формы.','Майдонҳоро санҷед.')
    }[error.message]||t('Could not confirm the operation. Refresh before retrying.','Не удалось подтвердить операцию. Обновите перед повтором.','Амал тасдиқ нашуд. Пеш аз такрор нав кунед.');
   }finally{
-   busy=false;if(visible)document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=false);
-   if(resume&&visible){resume=false;queueMicrotask(()=>void task(loadOrganizations))}
+   busy=false;if(visible)document.querySelectorAll('button,input,select,textarea').forEach(n=>{if(!n.closest('#change-links'))n.disabled=false});
+   if(resume&&visible){resume=false;queueMicrotask(()=>void task(start))}else if(visible)void changeLinks?.refresh();
   }
  }
- const button=(label,fn)=>{const b=el('button',label,{type:'button'});b.addEventListener('click',()=>void task(fn));return b};
+ const button=(label,fn)=>{const b=el('button',label,{type:'button'});b.addEventListener('click',()=>void transition(fn));return b};
  function form(legend,fields,submit,label){
   const f=el('form',''),box=el('fieldset','');box.append(el('legend',legend));
   for(const [name,title,kind,value,options,max] of fields){
@@ -74,7 +97,8 @@ export function projectClient(){
    input.setAttribute('aria-label',title);wrap.append(input);box.append(wrap);
   }
   box.append(el('button',label||t('Save','Сохранить','Захира кардан'),{type:'submit'}));f.append(box);
-  f.addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(f));void task(()=>submit(values,f))});
+  f.addEventListener('input',()=>{f.dataset.dirty='true'});f.addEventListener('change',()=>{f.dataset.dirty='true'});
+  f.addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(f));void transition(()=>submit(values,f),f)});
   return f;
  }
  const option=(value,label)=>({value,label});
@@ -127,7 +151,7 @@ export function projectClient(){
   $('orgs').replaceChildren();
   const select=el('select','',{id:'organization-select'});select.setAttribute('aria-label',t('Organization','Организация','Ташкилот'));
   for(const o of organizations)select.append(el('option',o.name,{value:o.id}));select.value=orgId||'';
-  select.addEventListener('change',()=>void task(async()=>{orgId=select.value;projectId=null;board=opened=null;after=0;await loadProjects();render()}));
+  select.addEventListener('change',()=>{const next=select.value;if(transition(async()=>{orgId=next;projectId=null;board=opened=null;after=0;await loadProjects();render()})===false)select.value=orgId||''});
   $('orgs').append(select);
   $('create-project').replaceChildren();
   if(orgId&&manager())$('create-project').append(form(t('Create shared project','Создать общий проект','Сохтани лоиҳаи муштарак'),[
@@ -183,7 +207,7 @@ export function projectClient(){
   area.append(events);renderIssue();
  }
  function renderIssue(){
-  const area=$('issue');area.replaceChildren();if(!visible||!opened||!board)return;
+  const area=$('issue');area.replaceChildren();if(!visible||!opened||!board){changeLinks?.bind(null);return}
   const issue=opened.issue;area.append(el('h2','#'+issue.number+' '+issue.title),el('pre',issue.body));
   if(writer()&&!board.project.archived)area.append(issueForm(t('Edit issue','Изменить задачу','Иваз кардани масъала'),issue,d=>mutate('edit_issue',{...d,issueId:issue.id,issueRevision:issue.revision})));
   area.append(el('h3',t('Comments','Комментарии','Шарҳҳо')));
@@ -199,14 +223,41 @@ export function projectClient(){
   if(commenter()&&!board.project.archived)area.append(form(t('Add comment','Добавить комментарий','Иловаи шарҳ'),[
    ['body',t('Comment','Комментарий','Шарҳ'),'textarea','',null,2000]
   ],d=>mutate('comment',{...d,issueId:issue.id}),t('Post comment','Отправить комментарий','Фиристодани шарҳ')));
+  changeLinks?.bind(linkContext());
  }
  function translate(){
   document.documentElement.lang=language.value;
   $('heading').textContent=t('Shared projects and issues','Общие проекты и задачи','Лоиҳаҳо ва масъалаҳои муштарак');
   $('description').textContent=t('Organization members share saved projects. Changes require Save; refreshing discards unsaved form edits.','Участники организации работают с сохранёнными проектами. Нажмите «Сохранить»; обновление сбросит несохранённую форму.','Аъзоёни ташкилот лоиҳаҳои захирашударо истифода мебаранд. «Захира кардан»-ро пахш кунед; навсозӣ тағйироти захиранашударо пок мекунад.');
-  $('refresh').textContent=t('Refresh','Обновить','Нав кардан');render();
+  $('refresh').textContent=t('Refresh','Обновить','Нав кардан');
+  $('language-label').textContent=t('Language','Язык','Забон');language.setAttribute('aria-label',t('Language','Язык','Забон'));render();
  }
- language.addEventListener('change',()=>{epoch++;translate()});
- $('refresh').addEventListener('click',()=>void task(loadOrganizations));
- translate();void task(loadOrganizations);
+ async function openResolved(value){
+  const i=value.link.issue;
+  const orgs=await call({action:'list'},true);
+  if(!orgs.organizations.some(o=>o.id===i.orgId))throw Error('ACCESS_DENIED');
+  const listing=await call({action:'list',orgId:i.orgId});
+  if(!listing.projects.some(p=>p.id===i.projectId))throw Error('ACCESS_DENIED');
+  const nextBoard=await call({action:'board',orgId:i.orgId,projectId:i.projectId,after:0,query:'',status:''});
+  const nextIssue=await call({action:'issue',orgId:i.orgId,projectId:i.projectId,issueId:i.issueId,after:0});
+  if(nextBoard.project.id!==i.projectId||nextIssue.issue.id!==i.issueId||nextIssue.projectRevision!==i.projectRevision||
+   nextIssue.issue.revision!==i.issueRevision||nextBoard.project.revision!==i.projectRevision)throw Error('CONFLICT');
+  organizations=orgs.organizations;projects=listing.projects;orgId=i.orgId;projectId=i.projectId;board=nextBoard;opened=nextIssue;
+  role=nextBoard.role;after=commentAfter=0;query=filter='';render();
+ }
+ async function start(){
+  if(changeLinks){await changeLinks.identify();if(await changeLinks.resolveFragment(location.hash,'issue'))return}
+  await loadOrganizations();
+ }
+ if(typeof changeLinksFactory==='function'){
+  changeLinks=changeLinksFactory({enabled:true,mount:$('change-links'),page:'issue',getLocale:()=>language.value,getContext:linkContext,
+   isCurrent:()=>visible,onIdentityDenied:()=>{epoch++;controller.abort();clear();$('status').textContent=t('Access changed. Reload after signing in.','Доступ изменился. Войдите снова и обновите страницу.','Дастрасӣ тағйир ёфт. Аз нав ворид шуда, саҳифаро нав кунед.')},
+   beforeNavigate:()=>reconcile(),applyResolved:openResolved});
+  document.addEventListener('click',event=>{if(event.target.closest?.('a[href]')&&!reconcile())event.preventDefault()});
+  window.addEventListener('hashchange',()=>void transition(start));
+ }
+ window.addEventListener('beforeunload',event=>{if(dirtyForms().length){event.preventDefault();event.returnValue=''}});
+ language.addEventListener('change',()=>{if(busy||!reconcile()){language.value=lastLocale;return}lastLocale=language.value;epoch++;translate();changeLinks?.relabel();void changeLinks?.refresh()});
+ $('refresh').addEventListener('click',()=>void transition(loadOrganizations));
+ translate();void task(start);
 }
