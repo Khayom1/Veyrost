@@ -45,7 +45,12 @@ export function createProfileApp({enabled=false,publicEnabled=false,store,verify
     if(!validProfileAction(value))return json(400,{error:'INVALID_ARGUMENTS'});
     if(value.action==='publish'&&publicEnabled!==true)return json(503,{error:'PUBLIC_UNAVAILABLE'});
     const expires=Date.now()+8000;
-    const result=await bounded(()=>store.run(identity,value,()=>!request.signal.aborted&&Date.now()<expires),8000);
+    const allowed=()=>!request.signal.aborted&&Date.now()<expires&&!!collaborationIdentity(identity);
+    if(!allowed())return json(403,{error:'ACCESS_DENIED'});
+    const result=await bounded(()=>store.run(identity,value,allowed),8000);
+    // A committed store command can settle after cancellation or identity expiry.
+    // Recheck at the response boundary before serializing private draft or audit data.
+    if(!allowed())return json(403,{error:'ACCESS_DENIED'});
     return json(200,{...result,publishingEnabled:publicEnabled===true});
    }
    const api=path==='/api/developers'||path.startsWith('/api/developers/');
