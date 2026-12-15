@@ -212,12 +212,31 @@ export async function canonicalBranchAcceptance({admin,pool,orgPool,native,org,b
   const unmergedOid=(await git(source,['rev-parse','HEAD'])).toString().trim();
   await git(source,['checkout','--quiet','main']);
   const refs=Object.fromEntries((await git(source,['for-each-ref','--format=%(refname) %(objectname)','refs/heads/'])).toString().trim().split('\n').map(line=>line.split(' ')));
-  await git(source,['bundle','create','--version=2',join(work,'fixture.bundle'),...Object.keys(refs)]);
-  fixture={bundle:await readFile(join(work,'fixture.bundle')),refs};
-  const personal=(await native.create(users.owner,'Branch lifecycle personal',fixture)).repositoryId;
-  const shared=(await native.create(users.owner,'Branch lifecycle shared',fixture)).repositoryId;
-  const races=(await native.create(users.owner,'Branch lifecycle races',fixture)).repositoryId;
-  const browserId=(await native.create(users.owner,'Branch lifecycle browser <img onerror=bad>',fixture)).repositoryId;
+  // Seed main at the common ancestor: the existing receive policy requires
+  // every new branch tip to descend from the current canonical main.
+  await git(source,['update-ref',mainRef,baseOid,mainOid]);
+  try{await git(source,['bundle','create','--version=2',join(work,'fixture.bundle'),mainRef]);}
+  finally{await git(source,['update-ref',mainRef,mainOid,baseOid]);}
+  fixture={bundle:await readFile(join(work,'fixture.bundle')),refs:{[mainRef]:baseOid}};
+  async function seedRepository(who,name){
+   // Initial creation deliberately accepts main only. Additional refs enter
+   // through the normal authenticated Git service, with real CAS/audit/budgets.
+   const id=(await native.create(users[who],name,fixture)).repositoryId;
+   for(const branch of Object.keys(refs).filter(branch=>branch!==mainRef)){
+    await git(source,['push','--quiet',gitOrigin+'/git/'+id+'.git',branch+':'+branch],
+     await broker.issue(users[who],id,'write',branch));
+   }
+   // Personal review permits the owner to approve. This existing flow advances
+   // main by fast-forward to the original two-parent work tip, without adding
+   // a temporary ref or using the lifecycle feature to bootstrap its own tests.
+   await mergeReview(who,who,id,'work');
+   assert.deepEqual((await snapshot(who,id)).refs,refs);
+   return id;
+  }
+  const personal=await seedRepository('owner','Branch lifecycle personal');
+  const shared=await seedRepository('owner','Branch lifecycle shared');
+  const races=await seedRepository('owner','Branch lifecycle races');
+  const browserId=await seedRepository('owner','Branch lifecycle browser <img onerror=bad>');
   orgId=(await org.run(users.owner,{action:'create',slug:'branch-'+uuid().slice(0,8),name:'Branch acceptance organization',description:''})).orgId;
   for(const role of ['administrator','maintainer','developer','reviewer','readonly','former']){
    const invite=await orgEdit('owner','invite',{recipient:users[role].ownerId,role:role==='former'?'administrator':role,hours:1});
@@ -271,7 +290,7 @@ export async function canonicalBranchAcceptance({admin,pool,orgPool,native,org,b
     const data=await action('owner',shared,'renameBranch','work',{newRef:ref('denied-'+who)});
     await unchanged(who,data,403,'ACCESS_DENIED');
    }
-   const formerId=(await native.create(users.former,'Former custodian fixture',fixture)).repositoryId;
+   const formerId=await seedRepository('former','Former custodian fixture');
    const before=await snapshot('former',formerId);
    await native.collaborate(users.former,{action:'accessAdopt',repositoryId:formerId,revision:before.revision,accessRevision:0,orgId,confirmation:before.name},()=>true);
    await orgEdit('owner','remove_member',{subjectId:users.former.ownerId});
@@ -552,7 +571,7 @@ export async function canonicalBranchAcceptance({admin,pool,orgPool,native,org,b
   assert.deepEqual(await git(browserClone,['show',mainOid+':binary.bin']),binary);
   console.log('PASS canonical branch: real HTTPS Git clone confirms all browser-produced ref changes and retained binary objects');
 
-  const capacityId=(await native.create(users.owner,'Branch capacity fixture',fixture)).repositoryId;
+  const capacityId=await seedRepository('owner','Branch capacity fixture');
   await check('the actual 16-ref boundary allows rename but rejects a seventeenth restored ref without data loss',async()=>{
    for(let n=0;n<9;n++)await createBranch('owner',capacityId,'full-'+n);
    assert.equal(Object.keys((await snapshot('owner',capacityId)).refs).length,16);
