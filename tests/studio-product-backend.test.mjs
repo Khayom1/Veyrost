@@ -161,3 +161,45 @@ test('native bundle import has a separate default-off exact binary route and sha
  app.stop();assert.equal((await app.fetch(new Request(origin+'/git-import'))).status,503);
  assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
 });
+
+
+const linkRequest=(path='/api/change-links')=>new Request(origin+path,{method:'POST',
+ headers:{Origin:origin,'Content-Type':'application/json'},body:'{"action":"capability"}'});
+test('change links require a literal opt-in and preserve exact private routes without touching SQL by default',async()=>{
+ const off=createStudioProductBackend(options());
+ assert.equal((await off.fetch(linkRequest())).status,404);
+ for(const value of ['true',1,0,{},[],null]){
+  const o=options();o.changeLinks=value;assert.throws(()=>createStudioProductBackend(o));
+ }
+ const o=options();o.changeLinks=true;let admitted=[];
+ o.admit=async(_request,scope)=>{admitted.push(scope);return true;};
+ const on=createStudioProductBackend(o);
+ const response=await on.fetch(linkRequest());assert.equal(response.status,401);
+ assert.match(response.headers.get('cache-control'),/private.*no-store/);
+ assert.deepEqual(admitted,['change-links']);
+ for(const path of ['/api/change-links/extra','/api/%63hange-links','/api/change-links?extra=1','/api/change-links#fragment'])
+  assert.equal((await on.fetch(linkRequest(path))).status,404,path);
+ assert.equal((await on.fetch(new Request('https://account.veyrost.com/api/change-links',{method:'POST'}))).status,404);
+ assert.equal((await on.gitFetch(new Request(gitOrigin+'/api/change-links',{method:'POST'}))).status,404);
+ on.stop();assert.equal((await on.fetch(linkRequest())).status,503);
+ assert.equal(on.activeRequests,0);assert.equal(on.pendingHostWork,0);
+ off.stop();
+});
+
+test('change-link admission is separately bounded and remains accounted for until timed-out host callbacks settle',async()=>{
+ const o=options();o.changeLinks=true;const releases=[];let admitted=0;
+ o.admit=(_request,scope)=>{assert.equal(scope,'change-links');admitted++;return new Promise(resolve=>releases.push(resolve));};
+ const app=createStudioProductBackend(o);
+ const requests=[app.fetch(linkRequest()),app.fetch(linkRequest())];
+ await new Promise(setImmediate);
+ assert.equal(admitted,2);assert.ok(app.activeRequests>=2);
+ assert.equal((await app.fetch(linkRequest())).status,429);
+ const result=await Promise.all(requests);
+ assert.deepEqual(result.map(r=>r.status),[503,503]);
+ assert.ok(app.pendingHostWork>=2,'a deadline does not cancel trusted host callbacks');
+ app.stop();assert.equal((await app.fetch(linkRequest())).status,503);
+ for(const release of releases)release(false);
+ await new Promise(setImmediate);
+ assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
+ assert.equal(admitted,2);
+});
