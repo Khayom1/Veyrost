@@ -320,7 +320,7 @@ test('resolve accepts only complete fragments, validates the requested link ID a
  const state=fixture(),h=await harness({state});await attach(h);
  const id=state.links[0].linkId,count=h.calls.length;
  assert.equal(await h.client.resolveFragment('#'+repositoryId,'commit'),false);
- assert.equal(await h.client.resolveFragment('#change-link='+id+'&other=1','commit'),true);
+ for(const fragment of ['#change-link='+id+'&other=1','#CHANGE-LINK='+id,'#change%2Dlink='+id])assert.equal(await h.client.resolveFragment(fragment,'commit'),true);
  assert.equal(h.calls.length,count);assert.equal(h.resolved.length,0);
  await h.client.resolveFragment('#change-link='+id,'commit');assert.equal(h.resolved.length,1);assert.equal(h.resolved[0].commit.oid,oid(30));
  h.click('cl-open-'+id);await h.flush();

@@ -263,9 +263,10 @@ export function createChangeLinksClient(options){
   });
  }
  async function resolveFragment(hash=win.location.hash,destination=options.page){
-  if(!String(hash).startsWith('#change-link'))return false;
+  const fragment=String(hash);
+  if(fragment===''||fragment==='#'||/^#[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(fragment))return false;
   if(pending){note('unknown');paint();return true}
-  const matched=/^#change-link=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(hash);
+  const matched=/^#change-link=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(fragment);
   if(!matched){note('unavailable');paint();return true}
   try{
    await identify();const value=await send({action:'resolve',linkId:matched[1]});
