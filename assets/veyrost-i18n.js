@@ -1034,4 +1034,91 @@ for (const [legacy, oldRussian, newRussian] of [["VEYROST is a digital technolog
   ru[source] = ru[legacy].replace(oldRussian, newRussian);
   tj[source] = tj[legacy].replace("бренди технологияҳои рақамӣ ва таҳияи нармафзор", "ширкати технологияҳои рақамӣ ва таҳияи нармафзор");
 }
+// DEVKIT 0.3.0 public source distribution; preserve prior project translations.
+for (const [source, russian, tajik] of [
+  [
+    "Digital products from VEYROST. Explore Studio for browser coding and DEVKIT for local repository review.",
+    "Цифровые продукты VEYROST: Studio для работы с кодом в браузере и DEVKIT для локальной проверки репозиториев.",
+    "Маҳсулоти рақамии VEYROST: Studio барои кор бо рамз дар браузер ва DEVKIT барои санҷиши маҳаллии репозиторийҳо."
+  ],
+  [
+    "Choose a workspace for writing code or install developer tools that run on your own device.",
+    "Выберите среду для работы с кодом или установите инструменты, которые работают на вашем устройстве.",
+    "Барои навиштани рамз муҳити кориро интихоб кунед ё абзорҳои дар дастгоҳи худ коркунандаро насб намоед."
+  ],
+  [
+    "Developer tools",
+    "Инструменты разработчика",
+    "Абзорҳои таҳиягар"
+  ],
+  [
+    "Local CLI · Version 0.3.0",
+    "Локальная CLI · Версия 0.3.0",
+    "CLI-и маҳаллӣ · Версияи 0.3.0"
+  ],
+  [
+    "Run bounded repository checks, save review snapshots and compare changes with explicit coverage.",
+    "Проверяйте репозитории с заданными пределами, сохраняйте снимки проверки и сравнивайте изменения с явным указанием охвата.",
+    "Репозиторийҳоро бо ҳудудҳои муайян санҷед, натиҷаҳоро захира кунед ва тағйиротро бо нишон додани фарогирӣ муқоиса намоед."
+  ],
+  [
+    "Install and use DEVKIT",
+    "Установка и работа с DEVKIT",
+    "Насб ва истифодаи DEVKIT"
+  ],
+  [
+    "Download VEYROST-DEVKIT 0.3.0 for bounded local repository checks, review snapshots and explainable reports.",
+    "Загрузите VEYROST-DEVKIT 0.3.0 для локальных проверок репозитория с заданными пределами, снимками результатов и понятными отчётами.",
+    "VEYROST-DEVKIT 0.3.0-ро барои санҷиши маҳдудшудаи репозиторий дар дастгоҳ, захираи натиҷаҳо ва гузоришҳои фаҳмо зеркашӣ кунед."
+  ],
+  [
+    "Available as a local CLI",
+    "Доступен как локальная CLI",
+    "Ҳамчун CLI-и маҳаллӣ дастрас аст"
+  ],
+  [
+    "Version 0.3.0 is available as a pinned source distribution under the MIT license. Install it with Node.js; an account is not required.",
+    "Версия 0.3.0 доступна в виде исходного кода с закреплённой ревизией под лицензией MIT. Для установки нужен Node.js; аккаунт не требуется.",
+    "Версияи 0.3.0 ҳамчун рамзи манбаъ бо commit-и муайян ва иҷозатномаи MIT дастрас аст. Барои насб Node.js лозим аст; ҳисоб талаб намешавад."
+  ],
+  [
+    "Review changes with clear coverage",
+    "Проверка изменений с явным охватом",
+    "Санҷиши тағйирот бо фарогирии равшан"
+  ],
+  [
+    "Run a scan, save a snapshot and compare it with a later snapshot. Reports distinguish new, persisting, resolved and unobserved findings; incomplete scans remain explicit.",
+    "Запустите проверку, сохраните снимок и сравните его с последующим. Отчёты разделяют новые, сохраняющиеся, устранённые и ненаблюдаемые замечания; неполные проверки обозначаются явно.",
+    "Санҷишро иҷро карда, натиҷаро захира кунед ва бо натиҷаи баъдӣ муқоиса намоед. Гузоришҳо мушкилиҳои нав, боқимонда, ҳалшуда ва мушоҳиданашударо ҷудо мекунанд; санҷиши нопурра ошкор нишон дода мешавад."
+  ],
+  [
+    "No repository upload is needed. Reports can contain file paths and fingerprints; review them before sharing.",
+    "Загружать репозиторий на сервер не нужно. Отчёты могут содержать пути файлов и отпечатки; проверьте их перед отправкой другим людям.",
+    "Бор кардани репозиторий ба сервер лозим нест. Гузоришҳо метавонанд роҳи файлҳо ва fingerprint дошта бошанд; пеш аз мубодила онҳоро санҷед."
+  ],
+  [
+    "Install and review guides",
+    "Руководства по установке и проверке",
+    "Роҳнамоҳои насб ва санҷиш"
+  ],
+  [
+    "Linux CLI installation and Chromium reports were tested. Android/Termux, macOS and Windows remain unverified for this release.",
+    "Установка CLI в Linux и отчёты в Chromium проверены. Android/Termux, macOS и Windows для этого выпуска пока не проверены.",
+    "Насби CLI дар Linux ва гузоришҳо дар Chromium санҷида шуданд. Android/Termux, macOS ва Windows барои ин версия ҳанӯз санҷида нашудаанд."
+  ],
+  [
+    "v0.3.0 · Local CLI",
+    "v0.3.0 · Локальная CLI",
+    "v0.3.0 · CLI-и маҳаллӣ"
+  ],
+  [
+    "Local repository review with bounded scans, explicit coverage, snapshots, comparisons and offline reports.",
+    "Локальная проверка репозиториев с заданными пределами, явным охватом, снимками, сравнением и автономными отчётами.",
+    "Санҷиши маҳаллии репозиторийҳо бо ҳудудҳои муайян, фарогирии равшан, захираи натиҷаҳо, муқоиса ва гузоришҳои офлайн."
+  ]
+]) {
+  en[source] = source;
+  ru[source] = russian;
+  tj[source] = tajik;
+}
 export const dictionaries = { en, ru, tj };
