@@ -39,19 +39,38 @@ jobs:
       - name: Prepare disposable PostgreSQL 17 and Chromium
         run: |
           set -euo pipefail
-          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1 playwright@1.56.1 axe-core@4.10.3
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1 playwright@1.66.0 axe-core@4.10.3
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/studio-native-draft-browser"
+          node node_modules/playwright/cli.js install --no-shell chromium
+          node -e 'const assert = require("node:assert/strict"); const version = require("playwright/package.json").version; assert.equal(version, "1.66.0"); console.log("STUDIO_PLAYWRIGHT_VERSION " + version);'
+          studio_browser_binary=$(node -p 'require("playwright").chromium.executablePath()')
+          test -x "$studio_browser_binary"
+          chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
           docker build --tag studio-native-draft-fixture - <<'DOCKER'
           FROM postgres:17-trixie
-          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates chromium git
+          # Pinned Playwright1.66.0 nativeDeps.ts: Debian13 tools and Chromium libraries.
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates git \
+            xvfb fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable fonts-liberation \
+            fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf fonts-freefont-ttf \
+            libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 \
+            libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 \
+            libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2
           USER postgres
           WORKDIR /repo
           ENTRYPOINT ["/bin/bash"]
           DOCKER
       - name: Verify actual PostgreSQL, HTTPS Git and browser draft/branch workflows offline
         run: |
+          set -euo pipefail
+          studio_browser_executable=$(PLAYWRIGHT_BROWSERS_PATH=/opt/studio-native-draft-browser node -p 'require("playwright").chromium.executablePath()')
+          case "$studio_browser_executable" in /opt/studio-native-draft-browser/*) ;; *) exit 1 ;; esac
+          test -x "$RUNNER_TEMP/studio-native-draft-browser/${studio_browser_executable#/opt/studio-native-draft-browser/}"
           docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
             --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g \
+            --env PLAYWRIGHT_BROWSERS_PATH=/opt/studio-native-draft-browser \
+            --env STUDIO_CHROMIUM_PATH="$studio_browser_executable" \
+            --mount "type=bind,src=$RUNNER_TEMP/studio-native-draft-browser,dst=/opt/studio-native-draft-browser,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
             --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
             studio-native-draft-fixture scripts/studio-native-draft-postgres.sh
