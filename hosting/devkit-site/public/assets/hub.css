@@ -169,3 +169,5 @@ tbody th { font-weight: 500; }
 }
 
 .config-example { background: #e5ebe7; padding: 1.2rem; border: 1px solid #b7c9c5; border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.error-main .eyebrow { color: var(--muted); }
