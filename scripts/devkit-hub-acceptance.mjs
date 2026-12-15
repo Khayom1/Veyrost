@@ -183,6 +183,8 @@ async function contextFor(options = {}) {
 async function pageFor(context, { axe = false } = {}) {
   if (axe) await context.addInitScript({ content: axeSource });
   const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(20000);
   page.on('pageerror', error => browserErrors.push(error.message));
   page.on('console', message => {
     if (message.type() === 'error' && !intentionalCsp && !message.text().includes('404 (Not Found)')) {
@@ -253,6 +255,31 @@ async function verifyLinks(page) {
   }
 }
 
+// The product deliberately disallows clipboard-read. Observe the actual browser
+// clipboard through a separate test-only document, never by weakening product headers
+// or replacing navigator.clipboard.writeText. This route is fulfilled locally even
+// in live mode; no test path is requested from the production server.
+const clipboardObservers = new WeakMap();
+async function attachClipboardObserver(context) {
+  const observer = await context.newPage();
+  const observerUrl = origin + '/__acceptance-clipboard-observer';
+  await observer.route(observerUrl, route => route.fulfill({
+    status: 200, contentType: 'text/html',
+    headers: { 'cache-control': 'no-store', 'permissions-policy': 'clipboard-read=(self), clipboard-write=(self)' },
+    body: '<!doctype html><html lang="en"><head><title>Acceptance clipboard observer</title><link rel="icon" href="data:,"></head><body>Test-only clipboard observer.</body></html>'
+  }));
+  await observer.goto(observerUrl);
+  clipboardObservers.set(context, observer);
+}
+async function readClipboard(page) {
+  await page.waitForFunction(() => document.getElementById('copy-status').textContent.trim().length > 0);
+  const observer = clipboardObservers.get(page.context());
+  assert.ok(observer, 'Independent clipboard observer exists');
+  await observer.bringToFront();
+  try { return await observer.evaluate(() => navigator.clipboard.readText()); }
+  finally { await page.bringToFront(); }
+}
+
 async function keyboardWalk(page) {
   await page.keyboard.press('Tab');
   const first = await page.evaluate(() => ({
@@ -286,7 +313,7 @@ async function keyboardWalk(page) {
   await button.focus();
   await page.keyboard.press('Space');
   await page.waitForFunction(() => document.getElementById('copy-status').textContent.trim().length > 0);
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()),
+  assert.equal(await readClipboard(page),
     await page.locator('#command-compare').textContent(), 'Keyboard copy writes the visible command');
 }
 async function downloadGuide(page, lang) {
@@ -369,6 +396,7 @@ try {
   for (const locale of locales) {
     const context = await contextFor();
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    await attachClipboardObserver(context);
     const page = await pageFor(context, { axe: true });
     await open(page, locale.path);
     assert.equal(await page.locator('html').getAttribute('lang'), locale.lang);
@@ -407,8 +435,7 @@ try {
       assert.ok(value.trim().length > 5);
       commandsByLanguage[locale.lang][id] = value;
       await button.click();
-      await page.waitForFunction(expected => navigator.clipboard.readText().then(text => text === expected), value);
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), value);
+      assert.equal(await readClipboard(page), value);
       const status = (await page.locator('#copy-status').innerText()).trim();
       assert.ok(status.length > 3 && await page.locator('#copy-status').isVisible());
       successfulCopyMessages.add(status);
@@ -436,7 +463,7 @@ try {
     await page.locator('a[href="#coverage"]').first().click();
     assert.equal(new URL(page.url()).hash, '#coverage');
     await page.locator('[data-copy="before"]').click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()),
+    assert.equal(await readClipboard(page),
       commandsByLanguage[locale.lang].before);
     await reflow(page, locale.lang + ' loaded offline');
     record('localized browser journey', {
