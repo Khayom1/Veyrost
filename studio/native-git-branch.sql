@@ -83,7 +83,7 @@ $$;
 -- Every ordinary draft/review/native/ACL/member operation uses this same gate.
 create function studio_git_branch_private.context(input jsonb) returns jsonb
 language plpgsql security invoker set search_path='' as $$
-declare who uuid;rid uuid;operation_key uuid;kind_value text;needed text[];source_ref text;source_oid text;
+declare who uuid;rid uuid;operation_key uuid;kind_value text;needed text[];v_source_ref text;source_oid text;
  destination text;receipt_key uuid;repo studio_git_private.repositories%rowtype;
  receipt studio_git_branch_private.operations%rowtype;a jsonb;expected_refs jsonb;budget_row studio_git_branch_private.budget%rowtype;
 begin
@@ -131,26 +131,26 @@ begin
   if not found then raise exception 'Receipt unavailable' using errcode='PBR06';end if;
   if (studio_git_branch_private.receipt_view(receipt)->>'invalidated')::boolean
   then raise exception 'Receipt unavailable' using errcode='PBR06';end if;
-  source_ref:=receipt.ref;source_oid:=receipt.oid;
-  if input->>'confirmation' is distinct from substring(source_ref from 12)
+  v_source_ref:=receipt.ref;source_oid:=receipt.oid;
+  if input->>'confirmation' is distinct from substring(v_source_ref from 12)
   then raise exception 'Branch confirmation required' using errcode='22023';end if;
-  destination:=source_ref;
+  destination:=v_source_ref;
  else
-  source_ref:=input->>'ref';source_oid:=input->>'oid';
-  if jsonb_typeof(input->'ref') is distinct from 'string' or not studio_git_branch_private.name_ok(source_ref)
+  v_source_ref:=input->>'ref';source_oid:=input->>'oid';
+  if jsonb_typeof(input->'ref') is distinct from 'string' or not studio_git_branch_private.name_ok(v_source_ref)
    or jsonb_typeof(input->'oid') is distinct from 'string' or source_oid !~ '^[0-9a-f]{40}$'
   then raise exception 'Invalid branch' using errcode='22023';end if;
   if kind_value='rename' then
    destination:=input->>'newRef';
-   if jsonb_typeof(input->'newRef') is distinct from 'string' or not studio_git_branch_private.name_ok(destination) or destination=source_ref
+   if jsonb_typeof(input->'newRef') is distinct from 'string' or not studio_git_branch_private.name_ok(destination) or destination=v_source_ref
    then raise exception 'Invalid destination' using errcode='22023';end if;
-  elsif jsonb_typeof(input->'confirmation') is distinct from 'string' or input->>'confirmation' is distinct from substring(source_ref from 12)
+  elsif jsonb_typeof(input->'confirmation') is distinct from 'string' or input->>'confirmation' is distinct from substring(v_source_ref from 12)
   then raise exception 'Branch confirmation required' using errcode='22023';end if;
  end if;
- if source_ref='refs/heads/main' or (a->'protectedRefs')?source_ref
+ if v_source_ref='refs/heads/main' or (a->'protectedRefs')?v_source_ref
   or destination='refs/heads/main' or (destination is not null and (a->'protectedRefs')?destination)
  then raise exception 'Protected branch' using errcode='PBR01';end if;
- if kind_value<>'restore' and repo.refs->>source_ref is distinct from source_oid
+ if kind_value<>'restore' and repo.refs->>v_source_ref is distinct from source_oid
  then raise exception 'Branch changed' using errcode='40001';end if;
  -- Exact and prefix collisions include the old source name. A rename cannot
  -- turn a ref file into its own directory within one native ref transaction.
@@ -158,21 +158,21 @@ begin
   where n=destination or starts_with(n,destination||'/') or starts_with(destination,n||'/'))
  then raise exception 'Branch name in use' using errcode='PBR05';end if;
  if exists(select from studio_git_draft_private.drafts d where d.repository_id=rid
-  and d.state='active' and (d.ref=source_ref or d.ref=destination))
+  and d.state='active' and (d.ref=v_source_ref or d.ref=destination))
  then raise exception 'Active draft blocks branch change' using errcode='PBR03';end if;
  if exists(select from studio_git_private.pull_requests p where p.repository_id=rid
-  and p.status in('open','approved') and (p.source_ref=source_ref or p.source_ref=destination))
+  and p.status in('open','approved') and (p.source_ref=v_source_ref or p.source_ref=destination))
  then raise exception 'Active review blocks branch change' using errcode='PBR04';end if;
  expected_refs:=repo.refs;
- if kind_value='restore' then expected_refs:=expected_refs||jsonb_build_object(source_ref,source_oid);
+ if kind_value='restore' then expected_refs:=expected_refs||jsonb_build_object(v_source_ref,source_oid);
  else
-  expected_refs:=expected_refs-source_ref;
+  expected_refs:=expected_refs-v_source_ref;
   if kind_value='rename' then expected_refs:=expected_refs||jsonb_build_object(destination,source_oid);end if;
  end if;
  if (select count(*) from jsonb_object_keys(expected_refs))>16 then raise exception 'Branch capacity' using errcode='54000';end if;
  if not studio_git_private.valid_refs(expected_refs) then raise exception 'Invalid branch map' using errcode='22023';end if;
  return jsonb_build_object('repository',studio_git_branch_private.repository_view(repo,a),'access',a,
-  'intent',jsonb_build_object('kind',kind_value,'ref',source_ref,'oid',source_oid,
+  'intent',jsonb_build_object('kind',kind_value,'ref',v_source_ref,'oid',source_oid,
    'newRef',case when kind_value='rename' then destination else null end,'mainOid',repo.refs->>'refs/heads/main'),
   'expectedRefs',expected_refs,'receiptId',receipt_key);
 end $$;
