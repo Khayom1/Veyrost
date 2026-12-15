@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "product": "VEYROST-DEVKIT",
+  "version": "0.3.0",
+  "distribution": "source",
+  "checkedAt": "2026-12-15",
+  "sourceCommit": "9c97d4a8490401b14a00c2ba0c1f3b7451e25e2f",
+  "sourceUrl": "https://github.com/Khayom1/VEYROST-DEVKIT/tree/9c97d4a8490401b14a00c2ba0c1f3b7451e25e2f",
+  "archive": {
+    "url": "https://codeload.github.com/Khayom1/VEYROST-DEVKIT/tar.gz/9c97d4a8490401b14a00c2ba0c1f3b7451e25e2f",
+    "sha256": "ce0d0f0eaca02ed6b4ab6ea7d4ab1d57f07a75184d7ba1b5843811eb6001f492",
+    "format": "tar.gz"
+  },
+  "license": {
+    "spdx": "MIT",
+    "url": "https://github.com/Khayom1/VEYROST-DEVKIT/blob/9c97d4a8490401b14a00c2ba0c1f3b7451e25e2f/LICENSE"
+  },
+  "install": {
+    "minimumNode": "18",
+    "recommendedNode": "26 LTS",
+    "minimumCurl": "8.4.0",
+    "verified": {
+      "platform": "Linux x64",
+      "node": "26.13.1",
+      "npm": "11.20.0"
+    },
+    "evidenceUrl": "https://github.com/Khayom1/VEYROST-DEVKIT/actions/runs/49587431248",
+    "registryPublished": false,
+    "gitTag": null,
+    "githubRelease": null
+  },
+  "previousSource": {
+    "version": "0.2.0",
+    "commit": "f5cce2f7fa4c33895468d40d553764702203bede",
+    "sourceUrl": "https://github.com/Khayom1/VEYROST-DEVKIT/tree/f5cce2f7fa4c33895468d40d553764702203bede",
+    "reviewWorkflow": false
+  },
+  "languages": [
+    "en",
+    "tg",
+    "ru"
+  ],
+  "urls": {
+    "home": "https://devkit.veyrost.com/",
+    "docs": "https://github.com/Khayom1/VEYROST-DEVKIT/blob/9c97d4a8490401b14a00c2ba0c1f3b7451e25e2f/docs/review.md",
+    "issues": "https://github.com/Khayom1/VEYROST-DEVKIT/issues"
+  }
+}
