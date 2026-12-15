@@ -23,8 +23,26 @@ export function validDraftChanges(changes,normalized=false){
  }
  return true;
 }
+export const branchLimits=Object.freeze({refs:16,revisions:128,journalEvents:512,journalBytes:1048576});
+export const branchActions=Object.freeze(['branchState','branchOutcome','renameBranch','deleteBranch','restoreBranch']);
+export function validateBranchAction(v){
+ if(!v||typeof v.action!=='string')fail();
+ const shape=(...keys)=>exact(v,['action',...keys]);
+ const base=()=>gitUuid(v.repositoryId),mutation=()=>base()&&integer(v.revision,128)&&gitUuid(v.operationId);
+ let valid=false;
+ switch(v.action){
+  case 'branchState':valid=shape('repositoryId')&&base();break;
+  case 'branchOutcome':valid=shape('repositoryId','operationId')&&base()&&gitUuid(v.operationId);break;
+  case 'renameBranch':valid=shape('repositoryId','revision','ref','oid','newRef','operationId')&&mutation()&&gitBranch(v.ref)&&gitOid(v.oid)&&gitBranch(v.newRef)&&v.newRef!==v.ref;break;
+  case 'deleteBranch':valid=shape('repositoryId','revision','ref','oid','confirmation','operationId')&&mutation()&&gitBranch(v.ref)&&gitOid(v.oid)&&v.confirmation===v.ref.slice(11);break;
+  case 'restoreBranch':valid=shape('repositoryId','revision','receiptId','confirmation','operationId')&&mutation()&&gitUuid(v.receiptId)&&typeof v.confirmation==='string'&&gitBranch('refs/heads/'+v.confirmation);break;
+ }
+ if(!valid)fail();return v;
+}
+
 export function validateDraftAction(v){
  if(!v||typeof v.action!=='string')fail();
+ if(branchActions.includes(v.action))return validateBranchAction(v);
  const shape=(...keys)=>exact(v,['action',...keys]);
  const draft=()=>gitUuid(v.draftId),rev=()=>integer(v.revision,256);
  let valid=false;

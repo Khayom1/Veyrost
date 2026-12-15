@@ -41,6 +41,12 @@ The host must supply:
 - A dedicated cookie-free HTTPS `gitOrigin` and `isolatedGit: true`. These
   are assertions from an approved host configuration, not evidence that a
   server name or a container alone provides adequate isolation.
+- `gitBranches` is separately false by default and accepts only a literal
+  boolean. Enabling it exposes branch rename, merged-only deletion and
+  exact-tip receipt restoration through the existing editor and
+  `/api/native-draft`, after the optional schema and function privileges pass
+  their catalog checks. It does not enable public Git or change production
+  state. See the [branch lifecycle runbook](STUDIO-BRANCH-LIFECYCLE.md).
 - `gitImport` is separately false by default. Explicitly enabling this boolean
   mounts the four private import routes and a TG/RU/EN navigation link.
   It uses the existing native pool, live Account/MFA checks, trusted
@@ -90,6 +96,10 @@ they do not claim a distributed WAF.
 | Dedicated Git HTTPS origin | Only `gitFetch` handles private `/git/...` advertisement/upload/receive and separately gated anonymous `/public/...` advertisement/upload-pack endpoints; cookies and Origin headers are rejected; public receive-pack is unavailable |
 | Private binding only | `revocation` is returned to the host and has no public HTTP route |
 
+The composed workspace serves the exact emitted
+`/native-git-workspace.js` and `/native-git-workspace.css` assets. These names
+match the workspace HTML; unknown paths retain their denial behavior.
+
 No prefix fallback routes internal Account verification, SQL, revocation,
 Git wire protocol or an unknown path. The Account gateway's existing
 `/repositories` callback destination redirects explicitly to
@@ -121,6 +131,11 @@ PostgreSQL 17 fixture:
 12. `studio/inbox-schema.sql`.
 13. `studio/native-git-import.sql`.
 
+When enabling the separate branch lifecycle feature, also apply
+`studio/native-git-branch.sql` after native collaboration and draft migrations.
+Its two private FORCE RLS tables extend the existing restricted native runtime;
+this optional migration is not part of the earlier 13-step fixture claim.
+
 Production requires a reviewed migration ledger matching its actual existing
 schema. This list is not permission to rerun one-time migrations or replace
 existing tables. Every role stays NOLOGIN in source; only the disposable
@@ -135,6 +150,19 @@ Individual logical limits are not a promise that their simultaneous worst
 cases fit a particular free-tier database. Include table/index/WAL overhead,
 existing data, backup headroom and all enabled modules in the capacity check.
 The current provider quota must be read again at release.
+
+## Optional branch acceptance boundary
+
+The dedicated canonical-draft workflow additionally exercises branch lifecycle
+through the real composed workspace/editor and branch API. It uses
+`gitBranches: true` with the branch migration in an isolated PostgreSQL/Git/
+Chromium fixture. Optional public Git, import and inbox routes retain their
+separate acceptance scope; this fixture does not establish a new all-modules
+production or migration result.
+
+See the [branch lifecycle runbook](STUDIO-BRANCH-LIFECYCLE.md) for the
+immutable source, completed run and retained correction evidence. Source flags
+remain off by default and hosted databases are unchanged.
 
 ## Actual combined acceptance
 

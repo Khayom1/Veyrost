@@ -1,6 +1,7 @@
 import {GitStoreError,nativeGitIdentity} from './native-git-store.mjs';
 import {createCollaborativeNativeGitStore} from './native-git-collaboration-store.mjs';
 import {createNativeGitDraftStore} from './native-git-draft-store.mjs';
+import {createNativeGitBranchStore} from './native-git-branch-store.mjs';
 import {nativeGitDraftAction} from './native-git-draft-action.mjs';
 import {draftLimits} from './native-git-draft-policy.mjs';
 import {draftClient} from './native-git-draft-client.mjs';
@@ -8,7 +9,9 @@ const origin='https://studio.veyrost.com';
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
  'X-Robots-Tag':'noindex, nofollow','Cross-Origin-Resource-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()',
  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
-const statuses={ACCESS_DENIED:403,INVALID_ARGUMENTS:400,CONFLICT:409,CAPACITY:413,BUSY:429,UNAVAILABLE:503,INTEGRITY:503};
+const statuses={ACCESS_DENIED:403,INVALID_ARGUMENTS:400,CONFLICT:409,CAPACITY:413,BUSY:429,UNAVAILABLE:503,INTEGRITY:503,ARCHIVED:403,
+ BRANCH_PROTECTED:409,BRANCH_UNMERGED:409,BRANCH_DRAFT_BLOCKED:409,BRANCH_REVIEW_BLOCKED:409,
+ BRANCH_NAME_TAKEN:409,BRANCH_RECEIPT_INVALID:409};
 function answer(value,status=200){
  const body=JSON.stringify(value);
  if(Buffer.byteLength(body)>draftLimits.responseBytes)return new Response(null,{status:503,headers});
@@ -28,9 +31,9 @@ async function body(request){
 }
 // Private Node/Linux factory. Host configuration must establish actual process,
 // network, ingress and free-tier limits before enabling this optional route.
-export function createNativeGitDraftBackend({enabled=false,isolated=false,pool,gateway,admit}={}){
+export function createNativeGitDraftBackend({enabled=false,isolated=false,branchLifecycle=false,pool,gateway,admit}={}){
  if(enabled!==true)return Object.freeze({fetch:async()=>answer({error:'UNAVAILABLE'},503)});
- if(isolated!==true||typeof admit!=='function'||typeof gateway?.verifyBrowserSession!=='function'||typeof gateway?.verifyLiveSession!=='function')
+ if(typeof branchLifecycle!=='boolean'||isolated!==true||typeof admit!=='function'||typeof gateway?.verifyBrowserSession!=='function'||typeof gateway?.verifyLiveSession!=='function')
   throw Error('Isolated private Git and Account gateway required');
  let pendingHostWork=0,active=0,accepting=true;
  function bounded(work){
@@ -43,6 +46,7 @@ export function createNativeGitDraftBackend({enabled=false,isolated=false,pool,g
  const verifyLiveSession=(c,identity)=>bounded(()=>gateway.verifyLiveSession(c,identity));
  const nativeStore=createCollaborativeNativeGitStore({pool,verifyLiveSession});
  const store=createNativeGitDraftStore({pool,verifyLiveSession});
+ const branchStore=branchLifecycle===true?createNativeGitBranchStore({pool,verifyLiveSession}):null;
  async function fetch(request){
   if(!accepting)return answer({error:'UNAVAILABLE'},503);
   const url=new URL(request.url),path=url.pathname;
@@ -64,7 +68,7 @@ export function createNativeGitDraftBackend({enabled=false,isolated=false,pool,g
    if(!nativeGitIdentity(session))return answer({error:'AUTHENTICATION_REQUIRED'},401);
    const data=await body(request),deadline=performance.now()+45000;
    const stillAllowed=()=>!request.signal.aborted&&performance.now()<deadline;
-   const result=await nativeGitDraftAction({store,nativeStore,session,data,stillAllowed});
+   const result=await nativeGitDraftAction({store,nativeStore,branchStore,session,data,stillAllowed});
    if(!stillAllowed())throw new GitStoreError('ACCESS_DENIED');
    return answer(result);
   }catch(error){

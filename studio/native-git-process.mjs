@@ -412,3 +412,50 @@ export function nativeGitDraftBranch(snapshot,{ref,baseRef,baseOid}){
   return {...value,command:{ref,old:'0'.repeat(40),next:baseOid}};
  });
 }
+
+
+// Ref lifecycle changes are prepared only in this isolated temporary object
+// store. Public canonical atomicity is provided by the later SQL publication.
+// Receive-pack continues to reject ref deletion and protected-branch writes.
+export function nativeGitBranchLifecycle(snapshot,intent){
+ const {kind,ref,oid,newRef,mainOid}=intent||{};
+ const id=v=>typeof v==='string'&&/^[0-9a-f]{40}$/.test(v);
+ if(!['rename','delete','restore'].includes(kind)||!gitBranch(ref)||!id(oid)||!id(mainOid)||
+  !gitRefs(snapshot?.refs)||snapshot.refs['refs/heads/main']!==mainOid||
+  !Array.isArray(snapshot.protectedRefs)||typeof snapshot.archived!=='boolean'||
+  (kind==='rename'?(!gitBranch(newRef)||newRef===ref):newRef!==null))throw workspaceError('INVALID_ARGUMENTS');
+ if(snapshot.archived)throw workspaceError('ARCHIVED');
+ if(ref==='refs/heads/main'||snapshot.protectedRefs.includes(ref)||
+  kind==='rename'&&(newRef==='refs/heads/main'||snapshot.protectedRefs.includes(newRef)))throw workspaceError('BRANCH_PROTECTED');
+ if(kind!=='restore'&&snapshot.refs[ref]!==oid)throw workspaceError('CONFLICT');
+ const destination=kind==='rename'?newRef:kind==='restore'?ref:null;
+ if(destination&&Object.keys(snapshot.refs).some(name=>name===destination||
+  name.startsWith(destination+'/')||destination.startsWith(name+'/')))throw workspaceError('BRANCH_NAME_TAKEN');
+ const expected={...snapshot.refs};
+ if(kind==='restore')expected[ref]=oid;
+ else{
+  delete expected[ref];
+  if(kind==='rename')expected[newRef]=oid;
+ }
+ if(Object.keys(expected).length>gitLimits.refs)throw workspaceError('CAPACITY');
+ if(!gitRefs(expected))throw workspaceError('INVALID_ARGUMENTS');
+ return withRepository(snapshot,async dir=>{
+  if(kind!=='rename'){
+   try{await run(dir,['merge-base','--is-ancestor',oid,mainOid],undefined,{conflict:true,maxBuffer:1024});}
+   catch(error){
+    if(error.code==='CONFLICT')throw workspaceError(kind==='delete'?'BRANCH_UNMERGED':'BRANCH_RECEIPT_INVALID');
+    throw error;
+   }
+  }
+  const commands=['start','verify refs/heads/main '+mainOid];
+  if(kind==='rename')commands.push('create '+newRef+' '+oid,'delete '+ref+' '+oid);
+  else if(kind==='delete')commands.push('delete '+ref+' '+oid);
+  else commands.push('create '+ref+' '+oid);
+  commands.push('prepare','commit');
+  await run(dir,['update-ref','--no-deref','--stdin'],commands.join('\n')+'\n',{maxBuffer:2048,conflict:true});
+  const value=await bundleAt(dir);
+  if(Object.keys(value.refs).length!==Object.keys(expected).length||
+   Object.entries(expected).some(([name,valueOid])=>value.refs[name]!==valueOid))throw workspaceError('INTEGRITY');
+  return {...value,intent:{kind,ref,oid,newRef,mainOid}};
+ });
+}

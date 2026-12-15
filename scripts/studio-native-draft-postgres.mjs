@@ -14,6 +14,7 @@ import {createNativeGitDraftBackend} from '../studio/native-git-draft-app.mjs';
 import {createNativeGitGrants,createNativeGitService} from '../studio/native-git-service.mjs';
 import {initialGitRepository,nativeGitDraft} from '../studio/native-git-process.mjs';
 import {draftBrowserAcceptance} from './studio-native-draft-browser.mjs';
+import {canonicalBranchAcceptance} from './studio-native-git-branch-acceptance.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),[root,port]=process.argv.slice(2);
 assert.match(root,/^\/tmp\/studio-native-draft-pg\.[A-Za-z0-9]{8}$/);assert.match(port,/^\d{4,5}$/);
 const cert=readFileSync(root+'/data/server.crt'),base={host:'127.0.0.1',port:Number(port),ssl:{ca:cert,rejectUnauthorized:true,servername:'localhost'}};
@@ -33,7 +34,7 @@ function run(file,args,{cwd,env}={}){
 try{
  await admin.query(buildStandalonePlan('veyrost_studio'));
  for(const name of ['native-git-storage','native-git-review','native-git-lifecycle','collaboration-schema',
-  'project-schema','discussion-schema','profile-schema','native-git-collaboration','native-git-draft'])
+  'project-schema','discussion-schema','profile-schema','native-git-collaboration','native-git-draft','native-git-branch'])
   await admin.query(readFileSync('studio/'+name+'.sql','utf8'));
  assert.equal((await admin.query("select count(*)::int n from pg_roles where rolname like 'studio_%' and rolcanlogin")).rows[0].n,0);
  const passwords={native:randomBytes(32).toString('hex'),org:randomBytes(32).toString('hex')};
@@ -254,6 +255,25 @@ try{
  assert.equal((await admin.query('select count(*)::int n from studio_git_draft_private.events')).rows[0].n,journalCount+1);
  assert.equal((await evidence()).digest,beforeAudit.digest);
  console.log('PASS normal audit saturation rolls back mutations without skipped evidence; reserved discard works at revision255 and retains canonical Git');
+
+ // Restore only the deliberately injected audit boundary after every assertion
+ // above has proved reserved discard. Keep the real event and discarded draft;
+ // no product TTL/MFA rule or retained record is changed by this fixture repair.
+ const repairedEvent=await admin.query("update studio_git_draft_private.events set sequence=$1 where sequence=4097 and draft_id=$2 and action='discard'",[journalCount+1,one.draft.draftId]);
+ assert.equal(repairedEvent.rowCount,1);
+ await admin.query("update studio_git_draft_private.budget set events=(select count(*) from studio_git_draft_private.events),event_bytes=(select coalesce(sum(octet_length(jsonb_build_object('actor',actor,'action',action,'draft',draft_id,'details',details)::text)),0) from studio_git_draft_private.events)");
+ const repairedCounters=(await admin.query("select b.events,b.event_bytes,(select count(*)::int from studio_git_draft_private.events) as actual_events,(select coalesce(sum(octet_length(jsonb_build_object('actor',actor,'action',action,'draft',draft_id,'details',details)::text)),0)::int from studio_git_draft_private.events) as actual_bytes,(select max(sequence) from studio_git_draft_private.events) as last_sequence from studio_git_draft_private.budget b")).rows[0];
+ assert.equal(repairedCounters.events,repairedCounters.actual_events);
+ assert.equal(repairedCounters.event_bytes,repairedCounters.actual_bytes);
+ assert.equal(repairedCounters.last_sequence,repairedCounters.actual_events);
+ assert.equal((await admin.query('select revision from studio_git_draft_private.drafts where id=$1',[one.draft.draftId])).rows[0].revision,256);
+ console.log('PASS fixture-only boundary restoration retains the actual reserved event and discarded revision256; counters equal journal rows');
+
+ // Fresh synthetic branch identities start after the last authenticated legacy
+ // check. Both phases use unchanged real MFA/expiry rules and the same isolated
+ // TLS pools, native Git service and Chromium image.
+ await canonicalBranchAcceptance({admin,pool:debug,orgPool,native,org,broker,verify,active,issuer,
+  git,gitOrigin,clientRoot,fixtureRoot:root});
 
  const snapshot=async()=>(await admin.query("select (select jsonb_agg(jsonb_build_object('id',repository_id,'digest',digest) order by repository_id) from studio_git_private.repositories) repositories,(select count(*)::int from studio_git_draft_private.drafts) drafts,(select count(*)::int from studio_git_draft_private.events) events")).rows[0];
  const retention=await snapshot();app.stop();assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
