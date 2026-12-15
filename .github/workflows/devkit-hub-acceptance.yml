@@ -1,0 +1,112 @@
+name: DEVKIT hub acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - hosting/devkit-site/**
+      - scripts/devkit-hub-*.mjs
+      - scripts/ci-browser-dependencies.sh
+      - .github/workflows/devkit-hub-acceptance.yml
+  push:
+    branches: [main]
+    paths:
+      - hosting/devkit-site/**
+      - scripts/devkit-hub-*.mjs
+      - scripts/ci-browser-dependencies.sh
+      - .github/workflows/devkit-hub-acceptance.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devkit-hub-acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  local:
+    name: Static hub browser and copied commands
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out the exact source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Set up current LTS without persistent cache
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Verify source and test syntax
+        run: |
+          test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
+          node --version
+          npm --version
+          curl --version
+          node --check scripts/devkit-hub-acceptance.mjs
+          node --check scripts/devkit-hub-install-check.mjs
+          node --check hosting/devkit-site/public/assets/hub.mjs
+      - name: Install pinned temporary browser and accessibility tools
+        env:
+          DEVKIT_HUB_DEPS: ${{ runner.temp }}/veyrost-hub-deps
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/veyrost-hub-browsers
+        run: |
+          npm install --prefix "$DEVKIT_HUB_DEPS" --no-package-lock --no-audit --no-fund --ignore-scripts \
+            playwright@1.66.0 axe-core@4.14.1
+          cd "$DEVKIT_HUB_DEPS"
+          bash "$GITHUB_WORKSPACE/scripts/ci-browser-dependencies.sh"
+      - name: Check all locales, keyboard, clipboard, offline reading and source provenance
+        env:
+          DEVKIT_HUB_DEPS: ${{ runner.temp }}/veyrost-hub-deps
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/veyrost-hub-browsers
+          DEVKIT_HUB_COMMANDS_OUT: ${{ runner.temp }}/veyrost-hub-commands.json
+        run: |
+          node scripts/devkit-hub-acceptance.mjs hosting/devkit-site/public
+          node scripts/devkit-hub-install-check.mjs "$DEVKIT_HUB_COMMANDS_OUT"
+
+  public:
+    name: Published hub exact-source verification
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: local
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the exact main source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Set up current LTS without persistent cache
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Install pinned temporary browser and accessibility tools
+        env:
+          DEVKIT_HUB_DEPS: ${{ runner.temp }}/veyrost-hub-deps
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/veyrost-hub-browsers
+        run: |
+          test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
+          npm install --prefix "$DEVKIT_HUB_DEPS" --no-package-lock --no-audit --no-fund --ignore-scripts \
+            playwright@1.66.0 axe-core@4.14.1
+          cd "$DEVKIT_HUB_DEPS"
+          bash "$GITHUB_WORKSPACE/scripts/ci-browser-dependencies.sh"
+      - name: Verify the published static hub and anonymous public HTTP baselines
+        env:
+          DEVKIT_HUB_DEPS: ${{ runner.temp }}/veyrost-hub-deps
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/veyrost-hub-browsers
+          DEVKIT_HUB_LIVE_ORIGIN: https://devkit.veyrost.com
+        run: node scripts/devkit-hub-acceptance.mjs hosting/devkit-site/public
+        # If main runs before deployment, this check must fail truthfully.
+        # Rerun this exact job after the authorized deployment; do not weaken it.
