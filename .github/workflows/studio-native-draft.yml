@@ -7,6 +7,7 @@ on:
       - 'studio/native-git-*'
       - 'scripts/studio-native-git-*'
       - 'tests/studio-native-git*'
+      - 'studio/product-backend.mjs'
       - 'studio/account-gateway.mjs'
       - 'studio/cloud-repository-store.mjs'
       - 'studio/cloud-repository-admission.mjs'
@@ -33,8 +34,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Validate draft API and real canonical Git index/commit behavior
-        run: node --test tests/studio-native-git-draft*.test.mjs tests/studio-native-git-public-scan.test.mjs
+      - name: Validate draft and branch contracts with real canonical Git
+        run: node --test tests/studio-native-git-draft*.test.mjs tests/studio-native-git-branch*.test.mjs tests/studio-native-git-public-scan.test.mjs
       - name: Prepare disposable PostgreSQL 17 and Chromium
         run: |
           set -euo pipefail
@@ -46,7 +47,7 @@ jobs:
           WORKDIR /repo
           ENTRYPOINT ["/bin/bash"]
           DOCKER
-      - name: Verify real PostgreSQL drafts and browser commits without external network
+      - name: Verify actual PostgreSQL, HTTPS Git and browser draft/branch workflows offline
         run: |
           docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
             --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \

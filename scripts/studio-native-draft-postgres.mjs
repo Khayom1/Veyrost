@@ -14,6 +14,7 @@ import {createNativeGitDraftBackend} from '../studio/native-git-draft-app.mjs';
 import {createNativeGitGrants,createNativeGitService} from '../studio/native-git-service.mjs';
 import {initialGitRepository,nativeGitDraft} from '../studio/native-git-process.mjs';
 import {draftBrowserAcceptance} from './studio-native-draft-browser.mjs';
+import {canonicalBranchAcceptance} from './studio-native-git-branch-acceptance.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),[root,port]=process.argv.slice(2);
 assert.match(root,/^\/tmp\/studio-native-draft-pg\.[A-Za-z0-9]{8}$/);assert.match(port,/^\d{4,5}$/);
 const cert=readFileSync(root+'/data/server.crt'),base={host:'127.0.0.1',port:Number(port),ssl:{ca:cert,rejectUnauthorized:true,servername:'localhost'}};
@@ -33,7 +34,7 @@ function run(file,args,{cwd,env}={}){
 try{
  await admin.query(buildStandalonePlan('veyrost_studio'));
  for(const name of ['native-git-storage','native-git-review','native-git-lifecycle','collaboration-schema',
-  'project-schema','discussion-schema','profile-schema','native-git-collaboration','native-git-draft'])
+  'project-schema','discussion-schema','profile-schema','native-git-collaboration','native-git-draft','native-git-branch'])
   await admin.query(readFileSync('studio/'+name+'.sql','utf8'));
  assert.equal((await admin.query("select count(*)::int n from pg_roles where rolname like 'studio_%' and rolcanlogin")).rows[0].n,0);
  const passwords={native:randomBytes(32).toString('hex'),org:randomBytes(32).toString('hex')};
@@ -184,6 +185,10 @@ try{
  assert.equal((await git(browserReader,['show','-s','--format=%an <%ae>;%cn <%ce>',browserCommit.createdOid])).toString().trim(),'VEYROST Studio <review@studio.veyrost.invalid>;VEYROST Studio <review@studio.veyrost.invalid>');
  for(const user of Object.values(users))assert.equal((await git(browserReader,['cat-file','commit',browserCommit.createdOid])).toString().includes(user.ownerId),false);
  await git(browserReader,['fsck','--strict']);
+ // The separate acceptance module uses new synthetic identities/repositories and
+ // the same real TLS pools, Git service, network isolation and Chromium image.
+ await canonicalBranchAcceptance({admin,pool:debug,orgPool,native,org,broker,verify,active,issuer,
+  git,gitOrigin,clientRoot,fixtureRoot:root});
  // A revoked team permission affects both the old Git grant and private draft
  // reads. Its former owner can erase the draft without retrieving source.
  const oldGrant=await broker.issue(b,repositoryId,'read');
