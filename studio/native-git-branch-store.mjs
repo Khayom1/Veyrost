@@ -31,7 +31,8 @@ const catalog=String.raw`select
   from pg_proc where pronamespace='studio_git_branch_private'::regnamespace)
  and (select count(*)=7 and bool_and(proowner='studio_git_collab_owner'::regrole)
   from pg_proc where pronamespace='studio_git_draft_private'::regnamespace)
- and (select count(*)=5 and bool_and(prosecdef and proconfig @> array['search_path=""','row_security=on'])
+ and (select count(*)=5 and bool_and(prosecdef and proconfig @> array['search_path=""','row_security=on']
+  and has_function_privilege(current_user,oid,'EXECUTE'))
   from pg_proc where oid in('studio_git_branch_private.command(text,jsonb)'::regprocedure,
    'studio_git_branch_private.prepare(jsonb)'::regprocedure,
    'studio_git_branch_private.publish(jsonb,text,text,bytea,jsonb)'::regprocedure,
