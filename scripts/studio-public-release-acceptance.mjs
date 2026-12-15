@@ -10,6 +10,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {buildStudioRelease,verifyStudioRelease,studioReleaseModules} from './studio-release.mjs';
 
+const args=process.argv.slice(2);
+assert.ok(args.length===0||(args.length===1&&args[0]==='--live'),'Usage: node scripts/studio-public-release-acceptance.mjs [--live]');
+const liveMode=args[0]==='--live';
 const require=createRequire(import.meta.url);
 const {Miniflare}=require('miniflare');
 const miniflareVersion=require('miniflare/package.json').version;
@@ -29,12 +32,107 @@ const scratch=await mkdtemp(join(tmpdir(),'veyrost-studio-public-'));
 let runtime;
 let outboundAttempts=0;
 const checks=[];
+const publicPaths=['/','/studio.css','/studio.js','/boot.js','/healthz','/studio-policy','/about','/sitemap.xml','/robots.txt'];
+const privatePaths=[
+ '/profile','/api/profile','/inbox','/api/inbox','/developers','/api/developers',
+ '/api/cloud-repository','/api/vault','/mcp','/mcp/review','/oauth/token',
+ '/studio/product-backend.mjs','/studio/cloud-repository-candidate.sql',
+ '/studio/vault-schema.sql','/studio/mcp-storage-candidate.sql'
+];
+const parityHeaders=['content-type','content-security-policy','x-content-type-options','x-frame-options','referrer-policy','permissions-policy','cache-control','x-robots-tag','cross-origin-opener-policy'];
+const responseLimit=2*1024*1024;
+function discard(body){try{void body?.cancel().catch(()=>{});}catch{}}
+async function responseDigest(response,signal){
+ const hash=createHash('sha256');let bytes=0;
+ if(!response.body)return {bytes,sha256:hash.digest('hex')};
+ const reader=response.body.getReader();let complete=false;
+ const cancel=()=>{try{void reader.cancel().catch(()=>{});}catch{}};
+ signal.addEventListener('abort',cancel,{once:true});
+ try{
+  for(;;){
+   if(signal.aborted)throw Error('sample_deadline');
+   const next=await reader.read();
+   if(signal.aborted)throw Error('sample_deadline');
+   if(next.done){complete=true;break;}
+   if(!(next.value instanceof Uint8Array))throw Error('invalid_body');
+   bytes+=next.value.byteLength;
+   if(bytes>responseLimit)throw Error('sample_too_large');
+   hash.update(next.value);
+  }
+  return {bytes,sha256:hash.digest('hex')};
+ }finally{
+  signal.removeEventListener('abort',cancel);
+  if(!complete)cancel();
+  try{reader.releaseLock();}catch{}
+ }
+}
+async function reference(response,signal){
+ return {status:response.status,headers:Object.fromEntries(parityHeaders.map(name=>[name,response.headers.get(name)])),...await responseDigest(response,signal)};
+}
+async function compareResponse(actual,expected,url,signal){
+ const mismatch=(reason,extra={})=>{discard(actual.body);return {ok:false,reason,status:actual.status,...extra};};
+ if(actual.status!==expected.status)return mismatch('HTTP_MISMATCH',{expectedStatus:expected.status});
+ if(actual.redirected||actual.url!==url)return mismatch('ROUTE_MISMATCH');
+ if(actual.headers.has('set-cookie'))return mismatch('UNEXPECTED_COOKIE');
+ if(actual.headers.has('location'))return mismatch('UNEXPECTED_LOCATION');
+ for(const name of parityHeaders)if(actual.headers.get(name)!==expected.headers[name])return mismatch('HEADER_MISMATCH',{header:name});
+ const body=await responseDigest(actual,signal);
+ if(body.bytes!==expected.bytes||body.sha256!==expected.sha256)return {ok:false,reason:'CONTENT_MISMATCH',status:actual.status,expectedSha256:expected.sha256,...body};
+ return {ok:true,status:actual.status,...body};
+}
+async function liveSample(path,method,status,timeoutMs){
+ assert.ok(method==='GET'||method==='HEAD','Production sampling is read-only');
+ assert.ok(path.startsWith('/')&&!path.startsWith('//'));
+ const url=origin+path,controller=new AbortController();let timer;
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('sample_deadline'));},timeoutMs);});
+ const work=(async()=>{
+  const options={method,redirect:'manual',credentials:'omit',cache:'no-store',signal:controller.signal};
+  const local=await runtime.dispatchFetch(url,options);
+  if(local.status!==status||local.headers.has('set-cookie')||local.headers.has('location')){
+   discard(local.body);return {ok:false,reason:'REFERENCE_MISMATCH'};
+  }
+  const expected=await reference(local,controller.signal);
+  // The literal origin is the only network destination; no supplied URL,
+  // authorization, cookie, request body, redirect following or POST is allowed.
+  const actual=await fetch(url,options);
+  return await compareResponse(actual,expected,url,controller.signal);
+ })();
+ try{return await Promise.race([work,timeout]);}
+ catch{return {ok:false,reason:'UNVERIFIED'};}
+ finally{clearTimeout(timer);controller.abort();}
+}
+async function comparatorControls(sample){
+ const url=origin+'/',signal=AbortSignal.timeout(10000);
+ const make=(body,headers=sample.headers,status=200)=>{
+  const response=new Response(body,{status,headers});
+  Object.defineProperty(response,'url',{value:url});
+  return response;
+ };
+ const expected=await reference(make(sample.body),signal);
+ const missing=new Headers(sample.headers);missing.delete('content-security-policy');
+ const cookie=new Headers(sample.headers);cookie.set('set-cookie','synthetic=1');
+ const redirect=new Headers(sample.headers);redirect.set('location',origin+'/about');
+ const controls=[
+  ['matching bytes and headers',make(sample.body),true],
+  ['altered bytes',make(sample.body+' altered'),false,'CONTENT_MISMATCH'],
+  ['missing security header',make(sample.body,missing),false,'HEADER_MISMATCH'],
+  ['redirect',make('',redirect,302),false,'HTTP_MISMATCH'],
+  ['unexpected cookie',make(sample.body,cookie),false,'UNEXPECTED_COOKIE']
+ ];
+ for(const [name,response,ok,reason] of controls){
+  const result=await compareResponse(response,expected,url,signal);
+  assert.equal(result.ok,ok,name);
+  if(reason)assert.equal(result.reason,reason,name);
+ }
+ return controls.map(([name])=>name);
+}
 try{
  const destination=join(scratch,'artifact');
  const manifest=await buildStudioRelease({root,destination,commit:sourceSha});
  assert.equal(manifest.modules.length,7);
  assert.deepEqual(manifest.modules.map(item=>item.name),studioReleaseModules());
- const sourceVerification=await verifyStudioRelease(destination,sourceSha,root);
+ // Live mode performs no POST, including synthetic reference assertions.
+ const sourceVerification=liveMode?null:await verifyStudioRelease(destination,sourceSha,root);
 
  // Load only the verified allowlist. Supplying an explicit manifest prevents
  // automatic module discovery from pulling in dormant private runtimes.
@@ -66,6 +164,30 @@ try{
  await runtime.ready;
  assert.deepEqual(Object.keys(await runtime.getBindings()),[],'Public release must have no bindings');
 
+ if(liveMode){
+  const surfaces=[
+   ...publicPaths.flatMap(path=>[['GET',path,200],['HEAD',path,200]]),
+   ...['/github','/supabase','/github/client.js','/supabase/client.js','/api/capabilities','/github/api/status','/supabase/api/status'].map(path=>['GET',path,200]),
+   ...privatePaths.map(path=>['GET',path,404])
+  ];
+  const results=[],deadline=performance.now()+120000;
+  for(const [method,path,status] of surfaces){
+   const remaining=Math.floor(deadline-performance.now());
+   if(remaining<1)break;
+   results.push({method,path,...await liveSample(path,method,status,Math.min(10000,remaining))});
+  }
+  const complete=results.length===surfaces.length,matched=results.filter(result=>result.ok).length;
+  const passed=complete&&matched===surfaces.length&&outboundAttempts===0;
+  console.log(JSON.stringify({
+   status:passed?'PASS':'FAIL',mode:'live-read-only',sourceSha,origin,manifest,
+   runtime:{miniflare:miniflareVersion,workerd:workerdVersion,compatibilityDate,bindings:[],outboundAttempts},
+   expected:surfaces.length,checked:results.length,matched,complete,results,providerWrites:0,
+   scope:'Public GET/HEAD parity with the exact local workerd artifact; private runtime and Account readiness remain separate'
+  },null,2));
+  if(!passed)process.exitCode=1;
+ }else{
+ let controlSample;
+
  async function request(path,method='GET',status=200){
   const response=await runtime.dispatchFetch(origin+path,{
    method,redirect:'manual',signal:AbortSignal.timeout(10000),
@@ -93,7 +215,6 @@ try{
   for(const [name,sources] of Object.entries(expected))assert.deepEqual(directives.get(name),sources,name);
  }
  const commonCsp={'default-src':["'none'"],'base-uri':["'none'"],'frame-ancestors':["'none'"]};
- const publicPaths=['/','/studio.css','/studio.js','/boot.js','/healthz','/studio-policy','/about','/sitemap.xml','/robots.txt'];
  for(const path of publicPaths){
   const get=await request(path);
   csp(get,{...commonCsp,'object-src':["'none'"],'form-action':["'none'"],'worker-src':["'none'"]});
@@ -103,6 +224,7 @@ try{
   assert.equal(get.headers.get('permissions-policy'),'camera=(), microphone=(), geolocation=()');
   assert.equal(get.headers.get('x-robots-tag'),['/about','/sitemap.xml'].includes(path)?'index, follow':'noindex, nofollow');
   const body=await get.text();
+  if(path==='/')controlSample={body,headers:new Headers(get.headers)};
   assert.ok(body.length>0&&body.length<=1024*1024,'Bounded public response: '+path);
   if(path==='/healthz')assert.deepEqual(JSON.parse(body),{status:'ok',mode:'studio'});
   const headResponse=await request(path,'HEAD');
@@ -143,25 +265,21 @@ try{
  }
  assert.deepEqual(await (await request('/github/marketplace/webhook','GET',405)).json(),{ok:false});
 
- const privatePaths=[
-  '/profile','/api/profile','/inbox','/api/inbox','/developers','/api/developers',
-  '/api/cloud-repository','/api/vault','/mcp','/mcp/review','/oauth/token',
-  '/studio/product-backend.mjs','/studio/cloud-repository-candidate.sql',
-  '/studio/vault-schema.sql','/studio/mcp-storage-candidate.sql'
- ];
  for(const path of privatePaths){
   const response=await request(path,'GET',404);
   assert.match(response.headers.get('x-robots-tag'),/noindex/);
   assert.deepEqual(await response.json(),{message:'Not found.'});
  }
+ const parityControls=await comparatorControls(controlSample);
  assert.equal(outboundAttempts,0,'No tested route may reach an upstream service');
  console.log(JSON.stringify({
   status:'PASS',sourceSha,manifest,sourceVerification,
   runtime:{miniflare:miniflareVersion,workerd:workerdVersion,compatibilityDate,
    bindings:[],cacheAPI:false,devRegistry:false,cfFetch:false,outboundAttempts},
-  checks,deployed:false,
+  checks,parityControls,deployed:false,
   scope:'Exact seven public modules in local workerd; no provider, private backend, browser or production-readiness claim'
  },null,2));
+ }
 }finally{
  try{await runtime?.dispose();}
  finally{await rm(scratch,{recursive:true,force:true});}
