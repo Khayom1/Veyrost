@@ -5,6 +5,11 @@
 // https://www.w3.org/WAI/WCAG22/Understanding/keyboard
 // https://www.w3.org/WAI/WCAG22/Understanding/status-messages
 // https://playwright.dev/docs/accessibility-testing
+// Cloudflare HTML routing and header behavior checked 2026-12-15:
+// https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/
+// https://developers.cloudflare.com/workers/static-assets/headers/
+// Exact directory-index redirects are confirmed by the provider implementation:
+// https://github.com/cloudflare/workers-sdk/blob/74b35d59f41f5bccb09046b4720d2fdefab29b09/packages/workers-shared/asset-worker/src/handler.ts
 // Automated axe checks are partial; explicit keyboard, clipboard and reflow
 // scenarios complement them. They do not certify every assistive technology.
 import assert from 'node:assert/strict';
@@ -91,8 +96,25 @@ assert.deepEqual(manifest.languages, ['en', 'tg', 'ru']);
 assert.equal(manifest.urls.home, expectedOrigin + '/');
 assert.match(assets.get('/checksums.txt').toString('utf8'), new RegExp('^' + nativeSha256 + '\\s+\\S+', 'm'));
 
-// This deliberately narrow local fixture reads the actual provider metadata.
-// It is not claimed to emulate every Cloudflare routing/header behavior.
+// This narrow fixture reads the actual metadata and models the deployed hub's
+// auto-trailing-slash HTML routes. It does not emulate every Cloudflare feature.
+function canonicalAssetPath(path) {
+  if (path.endsWith('/index.html')) return path.slice(0, -'index.html'.length);
+  if (path.endsWith('.html')) return path.slice(0, -'.html'.length);
+  return path;
+}
+const publishedAssets = new Map();
+const htmlRedirects = new Map();
+for (const [path, data] of assets) {
+  if (path === '/_headers' || path === '/_redirects') continue;
+  const canonical = canonicalAssetPath(path);
+  assert.ok(!publishedAssets.has(canonical), 'Unique canonical asset path: ' + canonical);
+  publishedAssets.set(canonical, { sourcePath: path, data });
+  if (canonical !== path) htmlRedirects.set(path, { status: 307, location: canonical });
+}
+assert.deepEqual([...htmlRedirects].map(([path, rule]) => [path, rule.location]).sort(), [
+  ['/404.html', '/404'], ['/index.html', '/'], ['/ru/index.html', '/ru/'], ['/tg/index.html', '/tg/']
+], 'The four reviewed HTML source paths have exact canonical URLs');
 function parseHeaders(text) {
   const rules = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -135,6 +157,8 @@ const contentTypes = {
   '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.ico': 'image/x-icon', '.xml': 'application/xml; charset=utf-8'
 };
+// Fault injection is confined to the disposable localhost HTTP server below.
+let fixtureFault = null;
 const server = createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   const path = url.pathname;
@@ -142,22 +166,26 @@ const server = createServer((request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, headers); response.end(); return;
   }
-  const redirect = redirects.get(path);
+  // Authored redirects precede automatic HTML canonicalization.
+  const redirect = redirects.get(path) || htmlRedirects.get(path);
   if (redirect) {
-    response.writeHead(redirect.status, { ...headers, location: redirect.location }); response.end(); return;
+    const location = fixtureFault === 'wrong-redirect' && path === '/404.html' ?
+      '/incorrect-canonical-target' : redirect.location;
+    response.writeHead(redirect.status, { ...headers, location }); response.end(); return;
   }
-  const key = path.endsWith('/') ? path + 'index.html' : path;
-  const data = /^\/_/.test(path) ? undefined : assets.get(key);
-  const body = data || assets.get('/404.html');
-  response.writeHead(data ? 200 : 404, {
-    ...headers, 'content-type': contentTypes[extname(data ? key : '/404.html')] || 'application/octet-stream',
+  const asset = publishedAssets.get(path);
+  const body = fixtureFault === 'wrong-bytes' && path === '/404' ?
+    Buffer.from('INTENTIONALLY CHANGED SYNTHETIC ASSET') : (asset?.data || assets.get('/404.html'));
+  response.writeHead(asset ? 200 : 404, {
+    ...headers, 'content-type': contentTypes[extname(asset?.sourcePath || '/404.html')] || 'application/octet-stream',
     'content-length': body.length
   });
   response.end(request.method === 'HEAD' ? undefined : body);
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const origin = liveOrigin || 'http://127.0.0.1:' + server.address().port;
+const localOrigin = 'http://127.0.0.1:' + server.address().port;
+const origin = liveOrigin || localOrigin;
 const browser = await chromium.launch({ headless: true });
 let intentionalCsp = false;
 
@@ -386,6 +414,48 @@ async function boundedGet(url, maxBytes = 1024 * 1024) {
   }
   return { response, bytes, sha256: digest.digest('hex') };
 }
+async function assertPublishedAsset(path, expected, baseOrigin = origin) {
+  const url = baseOrigin + path;
+  const result = await boundedGet(url, 512 * 1024);
+  assert.equal(result.response.status, 200, 'Published asset status ' + path);
+  assert.equal(result.response.redirected, false, 'Canonical asset must not follow a redirect');
+  assert.equal(result.response.url, url, 'Exact canonical response URL');
+  assert.equal(result.response.headers.get('location'), null, 'Canonical asset has no Location');
+  assert.equal(result.sha256, sha256(expected), 'Published exact source bytes ' + path);
+  assert.equal(result.bytes, expected.length, 'Published exact byte count ' + path);
+  assertSecurityHeaders(Object.fromEntries(result.response.headers));
+}
+async function assertRedirect(path, expected, baseOrigin = origin) {
+  const url = baseOrigin + path;
+  const result = await boundedGet(url, 512 * 1024);
+  assert.equal(result.response.status, expected.status, 'Redirect status ' + path);
+  assert.equal(result.response.redirected, false, 'Redirect response is inspected without following it');
+  assert.equal(result.response.url, url, 'Exact redirect response URL');
+  assert.equal(result.response.headers.has('set-cookie'), false, 'Redirect does not issue cookies');
+  const location = result.response.headers.get('location');
+  assert.ok(location, 'Redirect Location is required');
+  assert.equal(new URL(location, baseOrigin).href, baseOrigin + expected.location, 'Redirect target ' + path);
+  // Do not assume that asset _headers apply to redirect responses. Full security
+  // headers remain mandatory on the canonical content and the custom 404 page.
+}
+async function canonicalNegativeControls() {
+  const expected = assets.get('/404.html');
+  const redirect = { status: 307, location: '/404' };
+  await assertRedirect('/404.html', redirect, localOrigin);
+  await assertPublishedAsset('/404', expected, localOrigin);
+  try {
+    fixtureFault = 'wrong-redirect';
+    await assert.rejects(() => assertRedirect('/404.html', redirect, localOrigin), /Redirect target \/404\.html/);
+    fixtureFault = 'wrong-bytes';
+    await assert.rejects(() => assertPublishedAsset('/404', expected, localOrigin), /Published exact source bytes \/404/);
+  } finally {
+    fixtureFault = null;
+  }
+  record('local HTTP canonicalization negative controls', {
+    accepted: ['exact 307 and Location', 'exact canonical source bytes'],
+    rejected: ['wrong redirect destination', 'changed asset bytes']
+  });
+}
 async function publicBaselines() {
   for (const base of ['https://veyrost.com', 'https://studio.veyrost.com', 'https://account.veyrost.com']) {
     try {
@@ -407,20 +477,23 @@ async function publicBaselines() {
 }
 
 try {
+  await canonicalNegativeControls();
   if (liveOrigin) await publicBaselines();
   record('static inventory and native source provenance', {
     assets: assets.size, totalBytes, nativeCommit, nativeSha256, mode: liveOrigin ? 'live' : 'local metadata fixture'
   });
   // Verify actual bytes over HTTP; a stale or unrelated deployed version cannot pass.
-  for (const [path, expected] of assets) {
-    if (path === '/_headers' || path === '/_redirects') continue;
-    const route = path.endsWith('/index.html') ? path.slice(0, -10) : path;
-    const result = await boundedGet(origin + route, 512 * 1024);
-    assert.equal(result.response.status, 200, 'Published asset status ' + route);
-    assert.equal(result.sha256, sha256(expected), 'Published exact source bytes ' + route);
-    assertSecurityHeaders(Object.fromEntries(result.response.headers));
+  let verifiedAssets = 0;
+  for (const [path, asset] of publishedAssets) {
+    await assertPublishedAsset(path, asset.data);
+    verifiedAssets++;
   }
-  record('all published assets match checked-out source bytes');
+  assert.equal(verifiedAssets, assets.size - 2, 'Every asset except the two metadata files is verified');
+  record('all published assets match checked-out source bytes', { verifiedAssets });
+  for (const [path, expected] of htmlRedirects) await assertRedirect(path, expected);
+  record('HTML source paths redirect to exact canonical URLs', {
+    redirects: [...htmlRedirects].map(([path, rule]) => ({ path, ...rule }))
+  });
   const successfulCopyMessages = new Set();
   const manualCopyMessages = new Set();
   const pageTitles = new Set();
@@ -559,7 +632,9 @@ try {
 
   const errorContext = await contextFor();
   const errorPage = await pageFor(errorContext, { axe: true });
-  await open(errorPage, '/missing-hub-acceptance-path', 404);
+  const missing = await open(errorPage, '/missing-hub-acceptance-path', 404);
+  assert.equal(sha256(await missing.body()), sha256(assets.get('/404.html')),
+    'Missing-page response is the exact custom 404 source');
   const errorEmblem = await visibleEmblem(errorPage);
   assert.equal(await errorPage.locator('h1').count(), 1);
   for (const locale of locales) assert.ok(await errorPage.locator('a[href="' + locale.path + '"]').count());
@@ -597,11 +672,7 @@ try {
     const result = await boundedGet(origin + path);
     assert.equal(result.response.status, 404, 'Provider metadata is not served: ' + path);
   }
-  for (const [path, expected] of redirects) {
-    const result = await boundedGet(origin + path);
-    assert.equal(result.response.status, expected.status, 'Declared redirect status ' + path);
-    assert.equal(new URL(result.response.headers.get('location'), origin).href, origin + expected.location);
-  }
+  for (const [path, expected] of redirects) await assertRedirect(path, expected);
   record('metadata is private to deployment and explicit redirects match');
   assert.deepEqual(thirdPartyRequests, [], 'No automatic third-party browser request, even if intercepted');
   assert.deepEqual(browserErrors, [], 'No page JavaScript exception');
