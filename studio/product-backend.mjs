@@ -21,7 +21,7 @@ const sharedRoutes=new Set(['/organizations','/collaboration.js','/collaboration
  '/projects','/project.js','/project.css','/api/projects']);
 const discussionRoutes=new Set(['/discussions','/discussion.js','/discussion.css','/api/discussions']);
 const nativeRoutes=new Set(['/git-repositories','/native-git.js','/native-git.css','/api/native-git',
- '/git-workspace','/git-workspace.js','/git-workspace.css','/git-collaboration','/git-collaboration.js','/git-collaboration.css']);
+ '/git-workspace','/native-git-workspace.js','/native-git-workspace.css','/git-collaboration','/git-collaboration.js','/git-collaboration.css']);
 const draftRoutes=new Set(['/git-editor','/native-draft.js','/native-draft.css','/api/native-draft']);
 const inboxRoutes=new Set(['/inbox','/inbox.js','/inbox.css','/api/inbox']);
 const importRoutes=new Set(['/git-import','/native-import.js','/native-import.css','/api/native-import']);
@@ -49,10 +49,10 @@ function dedicatedGit(value){
 // A composition factory, not a deployment entrypoint. Host-owned verified pools,
 // Account gateway and trusted ingress controls are mandatory. Revocation remains
 // a private binding and is never selected by the public HTTP router.
-export function createStudioProductBackend({enabled=false,publicProfiles=false,publicGit=false,gitImport=false,collaborationPool,nativePool,publicGitPool,
+export function createStudioProductBackend({enabled=false,publicProfiles=false,publicGit=false,gitImport=false,gitBranches=false,collaborationPool,nativePool,publicGitPool,
  gateway,admit,gitAdmit,gitOrigin,isolatedGit=false}={}){
  if(enabled!==true)return Object.freeze({fetch:async()=>answer(503),gitFetch:async()=>answer(503)});
- if(typeof publicProfiles!=='boolean'||typeof publicGit!=='boolean'||typeof gitImport!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
+ if(typeof publicProfiles!=='boolean'||typeof publicGit!=='boolean'||typeof gitImport!=='boolean'||typeof gitBranches!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
   collaborationPool===nativePool||!validPool(collaborationPool,'studio_collab_runtime_backend')||
   !validPool(nativePool,'studio_git_runtime_backend')||
   (publicGit&&(publicGitPool===nativePool||publicGitPool===collaborationPool||!validPool(publicGitPool,'studio_git_public_reader_backend')))||
@@ -81,7 +81,7 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
  const broker=createNativeGitGrants({store:nativeStore});
  const native=createNativeGitApp({enabled:true,origin:gitOrigin,store:nativeStore,broker,verifyBrowserSession,admit:controlAdmission});
  const git=createNativeGitService({enabled:true,isolated:true,origin:gitOrigin,store:nativeStore,broker,admit:gitAdmission});
- const drafts=createNativeGitDraftBackend({enabled:true,isolated:true,pool:nativePool,gateway:boundGateway,admit:controlAdmission});
+ const drafts=createNativeGitDraftBackend({enabled:true,isolated:true,branchLifecycle:gitBranches,pool:nativePool,gateway:boundGateway,admit:controlAdmission});
  const inbox=createStudioInboxBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission});
  const imports=createNativeGitImportBackend({enabled:gitImport,isolated:isolatedGit,pool:nativePool,gateway:boundGateway,admit:controlAdmission});
  const publication=createStudioPublicGitBackend({enabled:true,publicEnabled:publicGit,nativePool,readerPool:publicGitPool,
