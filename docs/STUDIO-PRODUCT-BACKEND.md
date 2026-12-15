@@ -4,7 +4,8 @@
 
 This source candidate composes the Account-bound Studio gateway with the real
 organization, project, discussion, private activity inbox, profile and canonical
-Git browsing/editor/publication and private bundle-import implementations.
+Git browsing/editor/publication, private bundle import and optional shared
+issue-to-canonical-change implementations.
 It does not create a server, activate a database login, migrate a hosted
 database, publish customer content or deploy a Worker. Its default is disabled.
 
@@ -47,6 +48,12 @@ The host must supply:
   `/api/native-draft`, after the optional schema and function privileges pass
   their catalog checks. It does not enable public Git or change production
   state. See the [branch lifecycle runbook](STUDIO-BRANCH-LIFECYCLE.md).
+- `changeLinks` is separately false by default and accepts only a literal
+  boolean. It enables the shared issue/commit/PR widget in the three private
+  hosts and only the exact `/api/change-links` route. It uses the restricted
+  native pool, current Account identity and both project/repository authority.
+  Every non-capability request must match `X-VEYROST-Subject` to the actual
+  session before database or native work. See the [change-link runbook](STUDIO-CHANGE-LINKS.md).
 - `gitImport` is separately false by default. Explicitly enabling this boolean
   mounts the four private import routes and a TG/RU/EN navigation link.
   It uses the existing native pool, live Account/MFA checks, trusted
@@ -136,6 +143,13 @@ When enabling the separate branch lifecycle feature, also apply
 Its two private FORCE RLS tables extend the existing restricted native runtime;
 this optional migration is not part of the earlier 13-step fixture claim.
 
+The new combined acceptance candidate additionally applies both
+`studio/native-git-branch.sql` and `studio/change-links.sql`, in that order,
+after the original13steps. The link migration adds three FORCE RLS tables and
+restricted project/native definer bridges without changing the existing
+strict catalog counts. Its completed runtime evidence is pending; this
+candidate does not revise the older fixture's historical counts.
+
 Production requires a reviewed migration ledger matching its actual existing
 schema. This list is not permission to rerun one-time migrations or replace
 existing tables. Every role stays NOLOGIN in source; only the disposable
@@ -163,6 +177,23 @@ production or migration result.
 See the [branch lifecycle runbook](STUDIO-BRANCH-LIFECYCLE.md) for the
 immutable source, completed run and retained correction evidence. Source flags
 remain off by default and hosted databases are unchanged.
+
+## Additive change-link acceptance boundary
+
+The new helper retains the entire existing combined phase and then uses fresh
+synthetic identities against actual PostgreSQL/TLS, native Git and the composed
+HTTPS backend. Its source covers current authority, replay/races, real30commit
+history, visible17repository paging, bounded64PR choice, branch rename/delete/
+restore, reserved removal, catalog drift and full three-language browser
+journeys. Explicit fixture-only unreachable snapshots, prior quota histories
+and saturation setup are labeled separately from real product mutations.
+
+Only settled phases may rotate synthetic sessions; the original240000ms
+lifetime and old-session denial remain. The workflow uses the supported paired
+Playwright1.66.0/Chromium160.0.8195.19 runtime with its original network, memory,
+CPU, process and filesystem bounds. The [feature runbook](STUDIO-CHANGE-LINKS.md)
+will record the exact integrated source and completed outcome; no pending
+scenario is a PASS or a real Account/provider delivery claim.
 
 ## Actual combined acceptance
 

@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'studio/product-*'
+      - 'studio/change-links-*'
+      - 'studio/change-links.sql'
       - 'studio/project-*'
       - 'studio/discussion-*'
       - 'studio/profile-*'
@@ -15,8 +17,10 @@ on:
       - 'studio/cloud-repository-admission.mjs'
       - 'studio/postgres-transport.mjs'
       - 'scripts/studio-product-integration-*'
+      - 'scripts/studio-change-links-*'
       - 'scripts/studio-standalone-postgres-plan.mjs'
       - 'tests/studio-product-backend.test.mjs'
+      - 'tests/studio-change-links*.test.mjs'
       - '.github/workflows/studio-product-integration.yml'
   workflow_dispatch:
 permissions:
@@ -37,23 +41,42 @@ jobs:
         with:
           node-version: 22
       - name: Verify default-off composition and private ingress boundaries
-        run: node --test tests/studio-product-backend.test.mjs
+        run: node --test tests/studio-product-backend.test.mjs tests/studio-change-links*.test.mjs
       - name: Prepare disposable PostgreSQL 17, Git and Chromium
         run: |
           set -euo pipefail
-          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1 playwright@1.56.1 axe-core@4.10.3
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false pg@8.23.1 playwright@1.66.0 axe-core@4.10.3
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/studio-product-integration-browser"
+          node node_modules/playwright/cli.js install --no-shell chromium
+          node -e 'const assert = require("node:assert/strict"); const version = require("playwright/package.json").version; assert.equal(version, "1.66.0"); console.log("STUDIO_PLAYWRIGHT_VERSION " + version);'
+          studio_browser_binary=$(node -p 'require("playwright").chromium.executablePath()')
+          test -x "$studio_browser_binary"
+          chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
           docker build --tag studio-product-integration-fixture - <<'DOCKER'
           FROM postgres:17-trixie
-          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates chromium git
+          # Pinned Playwright1.66.0 nativeDeps.ts: Debian13 tools and Chromium libraries.
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl python3 ca-certificates git \
+            xvfb fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable fonts-liberation \
+            fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf fonts-freefont-ttf \
+            libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 \
+            libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 \
+            libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2
           USER postgres
           WORKDIR /repo
           ENTRYPOINT ["/bin/bash"]
           DOCKER
-      - name: Apply all optional schemas together and exercise composed backend
+      - name: Verify composed PostgreSQL, HTTPS Git and change-link Chromium workflows offline
         run: |
+          set -euo pipefail
+          studio_browser_executable=$(PLAYWRIGHT_BROWSERS_PATH=/opt/studio-product-integration-browser node -p 'require("playwright").chromium.executablePath()')
+          case "$studio_browser_executable" in /opt/studio-product-integration-browser/*) ;; *) exit 1 ;; esac
+          test -x "$RUNNER_TEMP/studio-product-integration-browser/${studio_browser_executable#/opt/studio-product-integration-browser/}"
           docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
             --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g \
+            --env PLAYWRIGHT_BROWSERS_PATH=/opt/studio-product-integration-browser \
+            --env STUDIO_CHROMIUM_PATH="$studio_browser_executable" \
+            --mount "type=bind,src=$RUNNER_TEMP/studio-product-integration-browser,dst=/opt/studio-product-integration-browser,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
             --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
             studio-product-integration-fixture scripts/studio-product-integration-postgres.sh
