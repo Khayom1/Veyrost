@@ -170,7 +170,8 @@ const server = createServer((request, response) => {
   const redirect = redirects.get(path) || htmlRedirects.get(path);
   if (redirect) {
     const location = fixtureFault === 'wrong-redirect' && path === '/404.html' ?
-      '/incorrect-canonical-target' : redirect.location;
+      '/incorrect-canonical-target' : fixtureFault === 'nested-relative-redirect' && path === '/ru/index.html' ?
+        'ru/' : redirect.location;
     response.writeHead(redirect.status, { ...headers, location }); response.end(); return;
   }
   const asset = publishedAssets.get(path);
@@ -434,7 +435,7 @@ async function assertRedirect(path, expected, baseOrigin = origin) {
   assert.equal(result.response.headers.has('set-cookie'), false, 'Redirect does not issue cookies');
   const location = result.response.headers.get('location');
   assert.ok(location, 'Redirect Location is required');
-  assert.equal(new URL(location, baseOrigin).href, baseOrigin + expected.location, 'Redirect target ' + path);
+  assert.equal(new URL(location, url).href, baseOrigin + expected.location, 'Redirect target ' + path);
   // Do not assume that asset _headers apply to redirect responses. Full security
   // headers remain mandatory on the canonical content and the custom 404 page.
 }
@@ -442,18 +443,22 @@ async function canonicalNegativeControls() {
   const expected = assets.get('/404.html');
   const redirect = { status: 307, location: '/404' };
   await assertRedirect('/404.html', redirect, localOrigin);
+  await assertRedirect('/ru/index.html', { status: 307, location: '/ru/' }, localOrigin);
   await assertPublishedAsset('/404', expected, localOrigin);
   try {
     fixtureFault = 'wrong-redirect';
     await assert.rejects(() => assertRedirect('/404.html', redirect, localOrigin), /Redirect target \/404\.html/);
+    fixtureFault = 'nested-relative-redirect';
+    await assert.rejects(() => assertRedirect('/ru/index.html', { status: 307, location: '/ru/' }, localOrigin),
+      /Redirect target \/ru\/index\.html/);
     fixtureFault = 'wrong-bytes';
     await assert.rejects(() => assertPublishedAsset('/404', expected, localOrigin), /Published exact source bytes \/404/);
   } finally {
     fixtureFault = null;
   }
   record('local HTTP canonicalization negative controls', {
-    accepted: ['exact 307 and Location', 'exact canonical source bytes'],
-    rejected: ['wrong redirect destination', 'changed asset bytes']
+    accepted: ['exact 307 and Location', 'nested HTML canonical destination', 'exact canonical source bytes'],
+    rejected: ['wrong redirect destination', 'nested relative redirect destination', 'changed asset bytes']
   });
 }
 async function publicBaselines() {
