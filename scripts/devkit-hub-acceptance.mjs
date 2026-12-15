@@ -44,6 +44,11 @@ const record = (name, details = {}) => {
   console.log('PASS ' + name + ' ' + JSON.stringify(details));
 };
 const sha256 = value => createHash('sha256').update(value).digest('hex');
+const describeViolations = violations => violations.map(item => ({
+  id: item.id,
+  nodes: item.nodes.length,
+  targets: item.nodes.slice(0, 5).map(node => node.target)
+}));
 
 const assets = new Map();
 async function inventory(directory, prefix = '') {
@@ -451,7 +456,7 @@ try {
       const audit = await page.evaluate(() => axe.run(document, {
         runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
       }));
-      assert.deepEqual(audit.violations.map(item => ({ id: item.id, nodes: item.nodes.length })), [],
+      assert.deepEqual(describeViolations(audit.violations), [],
         locale.lang + '/' + width + ' automated accessibility violations');
       for (const item of audit.incomplete) axeIncomplete.add(item.id);
     }
@@ -535,7 +540,7 @@ try {
   const errorAudit = await errorPage.evaluate(() => axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
   }));
-  assert.deepEqual(errorAudit.violations.map(item => item.id), []);
+  assert.deepEqual(describeViolations(errorAudit.violations), [], '404 automated accessibility violations');
   record('real 404 response with localized recovery links', { widths });
   await errorContext.close();
 
