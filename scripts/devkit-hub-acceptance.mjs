@@ -315,6 +315,8 @@ async function keyboardWalk(page) {
   await page.waitForFunction(() => document.getElementById('copy-status').textContent.trim().length > 0);
   assert.equal(await readClipboard(page),
     await page.locator('#command-compare').textContent(), 'Keyboard copy writes the visible command');
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.copy), 'compare',
+    'Successful keyboard copy retains focus on its button');
 }
 async function downloadGuide(page, lang) {
   const link = page.locator('a[download][href$="offline-guide.txt"]');
