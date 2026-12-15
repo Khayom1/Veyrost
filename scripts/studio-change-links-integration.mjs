@@ -53,7 +53,8 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
   options:nativePool.options,
   async connect(){
    const connection=await nativePool.connect();
-   return {release:()=>connection.release(),async query(text,values){
+   return {get connectionParameters(){return connection.connectionParameters},get connection(){return connection.connection},
+    release:value=>connection.release(value),async query(text,values){
     const source=typeof text==='string'?text:text.text;
     if(barrier&&!barrier.used&&source.startsWith(barrier.prefix)){
      const current=barrier;current.used=true;current.enter();await current.hold;
@@ -390,13 +391,24 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
   rr=await repo(repositoryId);
   await branch(0,{action:'createBranch',repositoryId,revision:rr.revision,baseRef:'refs/heads/older-two',baseOid:commits[14],ref:'refs/heads/review-open'});
   rr=await repo(repositoryId);
+  await branch(0,{action:'createBranch',repositoryId,revision:rr.revision,baseRef:main,baseOid:mainOid,ref:'refs/heads/approval-work'});
+  rr=await repo(repositoryId);
+  let approvalDraft=(await branch(0,{action:'open',repositoryId,revision:rr.revision,ref:'refs/heads/approval-work',oid:mainOid})).draft;
+  const approvalChange=randomUUID();
+  approvalDraft=(await branch(0,{action:'save',draftId:approvalDraft.draftId,revision:approvalDraft.revision,
+   changes:[{id:approvalChange,kind:'write',path:'approval.txt',target:null,content:'Actual reviewable change ahead of main\n'}]})).draft;
+  approvalDraft=(await branch(0,{action:'stage',draftId:approvalDraft.draftId,revision:approvalDraft.revision,changeId:approvalChange,staged:true})).draft;
+  const approvalCommit=await branch(0,{action:'commit',draftId:approvalDraft.draftId,revision:approvalDraft.revision,message:'Actual reviewable branch change'});
+  rr=await repo(repositoryId);assert.equal(rr.refs[main],mainOid);
+  assert.equal(rr.refs['refs/heads/approval-work'],approvalCommit.committedOid);assert.notEqual(approvalCommit.committedOid,mainOid);
   const pullTitle='界'.repeat(120),closedPulls=[];
   for(let index=0;index<61;index++){
    const opened=await native(0,{action:'pullOpen',repositoryId,revision:rr.revision,sourceRef:'refs/heads/older-two',title:pullTitle});
    await native(0,{action:'pullClose',repositoryId,pullId:opened.pullId});closedPulls.push(opened.pullId);
   }
-  const approvedPull=(await native(0,{action:'pullOpen',repositoryId,revision:rr.revision,sourceRef:'refs/heads/older-two',title:'Approved linked review'})).pullId;
+  const approvedPull=(await native(0,{action:'pullOpen',repositoryId,revision:rr.revision,sourceRef:'refs/heads/approval-work',title:'Approved linked review'})).pullId;
   const approving=(await native(4,{action:'pullCompare',repositoryId,pullId:approvedPull})).comparison;
+  assert.equal(approving.commits,1);assert.ok(approving.diff.includes('Actual reviewable change ahead of main'));
   await native(4,{action:'pullApprove',repositoryId,pullId:approvedPull,sourceOid:approving.sourceOid,targetOid:approving.targetOid});
 
   const openPull=(await native(0,{action:'pullOpen',repositoryId,revision:rr.revision,sourceRef:'refs/heads/review-open',title:'Open linked review'})).pullId;

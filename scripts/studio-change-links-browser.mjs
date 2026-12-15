@@ -26,7 +26,7 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
  assert.equal(process.env.STUDIO_CHROMIUM_PATH,chromium.executablePath());
  console.log('CHANGE_LINK_BROWSER_RUNTIME '+JSON.stringify(runtime));
  const releases=[],contexts=[],pageErrors=[],transportErrors=[],failures=[],expectedFailures=new WeakSet(),forwarded=new WeakMap();
- const mutationRequests=[],allActions=[],axeEvidence=[],scenarios=[];let external=0,fault=null,dialogs=[];
+ const nativeReads=[],mutationRequests=[],allActions=[],axeEvidence=[],scenarios=[];let external=0,fault=null,dialogs=[];
  const axe=readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
  const mark=name=>{scenarios.push(name);console.log('PASS change links browser '+name);};
  async function contextFor(index,locale='en-US'){
@@ -38,6 +38,7 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
    if(url.origin!==origin){external++;expectedFailures.add(request);await route.abort();return;}
    const raw=request.postDataBuffer(),headers=await request.allHeaders();
    if(action)allActions.push({path:url.pathname,action});
+   if(url.pathname==='/api/native-git'&&action==='workspaceRead'){const data=JSON.parse(raw);nativeReads.push({operation:data.operation,revision:data.revision,ref:data.ref,oid:data.oid});}
    if(url.pathname==='/api/change-links'&&['attachCommit','attachPull','remove'].includes(action))
     mutationRequests.push({data:JSON.parse(raw),subject:headers['x-veyrost-subject']});
    try{
@@ -83,6 +84,11 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
  async function action(page,name,perform,status=200){
   const responsePromise=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/change-links'&&actionOf(response.request())===name);
   await perform();const response=await responsePromise;assert.equal(response.status(),status,name);
+  return completed(response);
+ }
+ async function hostAction(page,path,name,perform,status=200){
+  const awaited=page.waitForResponse(response=>new URL(response.url()).pathname===path&&actionOf(response.request())===name);
+  await perform();const response=await awaited;assert.equal(response.status(),status,path+' '+name);
   return completed(response);
  }
  const settled=page=>page.waitForFunction(()=>{
@@ -166,7 +172,20 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
    assert.equal(await page.locator('#ws-repository').inputValue(),repositoryId);
    assert.ok((await page.locator('#ws-content').textContent()).includes('Synthetic commit 10'));
    assert.equal((await page.locator('#ws-content').textContent()).includes('Synthetic commit 30'),false);
-   await settled(page);await visual(page,language,'commit');
+   await settled(page);
+   const pinnedText=await page.locator('#ws-pin').textContent(),pinnedRef=await page.locator('#ws-branch').inputValue();
+   const alternateLanguage=language==='en'?'ru':'en';
+   await hostAction(page,'/api/native-git','workspaceRead',()=>page.locator('#ws-language').selectOption(alternateLanguage));
+   await page.waitForFunction(value=>document.documentElement.lang===value,alternateLanguage);await settled(page);
+   await page.locator('#ws-content').getByText(oldOid,{exact:false}).first().waitFor();
+   assert.equal(await page.locator('#ws-pin').textContent(),pinnedText);
+   assert.equal(await page.locator('#ws-branch').inputValue(),pinnedRef);
+   assert.equal(await page.locator('#ws-repository').inputValue(),repositoryId);
+   assert.deepEqual(nativeReads.at(-1),{operation:'commit',revision:attached.link.target.repositoryRevision,ref:pinnedRef,oid:oldOid});
+   await hostAction(page,'/api/native-git','workspaceRead',()=>page.locator('#ws-language').selectOption(language));
+   await page.waitForFunction(value=>document.documentElement.lang===value,language);await settled(page);
+   assert.equal(await page.locator('#ws-pin').textContent(),pinnedText);
+   await visual(page,language,'commit');
    await page.locator('[data-link-id="'+attached.link.linkId+'"] [data-cl-action=open-issue]').click();
    await page.waitForURL(origin+'/projects#change-link='+attached.link.linkId);
    await page.locator('#issue').getByText(browserTitle,{exact:false}).first().waitFor();await settled(page);
@@ -209,6 +228,11 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
   await page.locator('[data-link-id="'+editablePull.link.linkId+'"] [data-cl-action=open-target]').click();
   await page.waitForURL(origin+'/git-collaboration#change-link='+editablePull.link.linkId);await settled(page);
   const reviewText=page.locator('#detail textarea').first();assert.equal(await reviewText.count(),1);
+  const commentForm=reviewText.locator('xpath=ancestor::form');
+  await reviewText.fill(' ');
+  await hostAction(page,'/api/native-git','reviewComment',()=>commentForm.locator('button[type=submit]').click(),400);
+  await page.waitForFunction(()=>{const n=document.querySelector('#detail textarea');return n&&!n.disabled;});await settled(page);
+  assert.equal(await reviewText.inputValue(),' ');assert.equal(await page.locator('#change-links').isVisible(),true);
   await reviewText.fill('Unsaved canonical review conversation');await reviewText.focus();await reviewText.evaluate(n=>n.setSelectionRange(3,11));
   const reviewHandle=await reviewText.elementHandle();
   await action(page,'targetLinks',()=>page.locator('#cl-refresh').click());await settled(page);
@@ -222,13 +246,27 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
   setDialog('accept');await page.locator('[data-link-id="'+editablePull.link.linkId+'"] [data-cl-action=open-issue]').click();
   await page.waitForURL(origin+'/projects#change-link='+editablePull.link.linkId);await settled(page);
   await action(page,'remove',()=>page.locator('[data-link-id="'+editablePull.link.linkId+'"] [data-cl-action=remove]').click());await settled(page);
-  mark('open-PR dirty comment value/selection/node survive link refresh and rejected locale change before explicit navigation');
+  mark('open-PR failed comment save retains form/panel; dirty value/selection/node survive link refresh and rejected locale change');
 
   async function prepareCommit(target=commits[2]){
    await issuePage(page);await chooseRepository(page);
    await page.locator('#cl-kind').selectOption('commit');await settled(page);
    await page.locator('#cl-exact-oid').fill(target);
   }
+  await issuePage(page);
+  const failedBody=page.locator('#issue form [name=body]').first(),failedForm=failedBody.locator('xpath=ancestor::form');
+  await failedBody.fill('Unsaved body after actual project conflict');
+  const failedHandle=await failedBody.elementHandle();
+  const currentBoard=await api(0,'/api/projects',{action:'board',orgId:alpha,projectId,after:0,query:'',status:''});
+  await api(0,'/api/projects',{action:'settings',orgId:alpha,projectId,revision:currentBoard.project.revision,
+   name:currentBoard.project.name,description:'Actual edit before browser save',archived:false});
+  await hostAction(page,'/api/projects','edit_issue',()=>failedForm.locator('button[type=submit]').click(),409);
+  await page.waitForFunction(()=>{const n=document.querySelector('#issue form [name=body]');return n&&!n.disabled;});await settled(page);
+  assert.equal(await failedBody.inputValue(),'Unsaved body after actual project conflict');
+  assert.equal(await failedHandle.evaluate(n=>n.isConnected),true);assert.equal(await page.locator('#change-links').isVisible(),true);
+  setDialog('accept');await page.locator('#refresh').click();await settled(page);
+  mark('actual stale project-save conflict retains dirty issue form and its link panel before explicit refresh');
+
   await prepareCommit();
   let before=await persisted(),attempts=mutationRequests.length;
   fault={path:'/api/change-links',action:'attachCommit',mode:'after'};
