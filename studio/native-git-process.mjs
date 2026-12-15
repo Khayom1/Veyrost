@@ -459,3 +459,49 @@ export function nativeGitBranchLifecycle(snapshot,intent){
   return {...value,intent:{kind,ref,oid,newRef,mainOid}};
  });
 }
+
+// Trusted change-link reads use only exact stored OIDs/current refs. They never
+// export source bytes or mutate Git, and stay inside the existing native bounds.
+export async function nativeGitChangeLinkRead(snapshot,request){
+ const validOid=value=>typeof value==='string'&&/^[0-9a-f]{40}$/.test(value);
+ if(!snapshot||!gitRefs(snapshot.refs)||!request||typeof request!=='object'||Array.isArray(request))
+  throw workspaceError('INVALID_ARGUMENTS');
+ if(request.kind==='history'){
+  if(!gitBranch(request.ref)||!validOid(request.tipOid)||snapshot.refs[request.ref]!==request.tipOid||
+   !Number.isSafeInteger(request.offset)||request.offset<0||request.offset>2048)
+   throw workspaceError('INVALID_ARGUMENTS');
+  const value=await nativeGitWorkspaceRead(snapshot,{action:'workspaceRead',repositoryId:snapshot.repositoryId,
+   revision:snapshot.revision,ref:request.ref,oid:request.tipOid,operation:'history',path:'',offset:request.offset});
+  const subject=message=>{
+   const first=message.split(/[\r\n]/,1)[0].replace(/[\x00-\x1f\x7f-\x9f]/g,' ');let result='',size=0;
+   for(const point of first){const bytes=Buffer.byteLength(point);if(size+bytes>256)break;result+=point;size+=bytes;}
+   return result;
+  };
+  return {commits:value.commits.map(commit=>({oid:commit.oid,subject:subject(commit.message)})),nextOffset:value.nextOffset};
+ }
+ if(!['attach','resolve'].includes(request.kind)||!validOid(request.oid)||
+  request.kind==='attach'&&(!gitBranch(request.ref)||!validOid(snapshot.refs[request.ref])))
+  throw workspaceError('INVALID_ARGUMENTS');
+ return withRepository(snapshot,async dir=>{
+  // Batch-check distinguishes a missing object from a process failure. Success
+  // still requires the actual exact object's cat-file -t result to be commit.
+  const entry=(await run(dir,['cat-file','--batch-check=%(objectname) %(objecttype)'],
+   Buffer.from(request.oid+'\n'),{maxBuffer:256})).toString('ascii').trim();
+  if(entry===request.oid+' missing'||entry!==request.oid+' commit'){
+   if(entry!==request.oid+' missing'&&!new RegExp('^'+request.oid+' (blob|tree|tag)$').test(entry))throw workspaceError('INTEGRITY');
+   if(request.kind==='attach')throw workspaceError('CONFLICT');
+   return null;
+  }
+  if((await run(dir,['cat-file','-t',request.oid],undefined,{maxBuffer:64})).toString('ascii').trim()!=='commit')
+   throw workspaceError('INTEGRITY');
+  const refs=request.kind==='attach'?[request.ref]:
+   ['refs/heads/main',...Object.keys(snapshot.refs).filter(ref=>ref!=='refs/heads/main').sort()];
+  for(const ref of refs){
+   try{await run(dir,['merge-base','--is-ancestor',request.oid,snapshot.refs[ref]],undefined,{conflict:true,maxBuffer:1024});}
+   catch(error){if(error?.code==='CONFLICT')continue;throw error;}
+   return {oid:request.oid,ref,tipOid:snapshot.refs[ref]};
+  }
+  if(request.kind==='attach')throw workspaceError('CONFLICT');
+  return null;
+ });
+}

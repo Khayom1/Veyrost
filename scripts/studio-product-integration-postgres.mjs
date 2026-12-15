@@ -9,6 +9,7 @@ import {createServer} from 'node:https';
 import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
 import {createStudioProductBackend} from '../studio/product-backend.mjs';
 import {productIntegrationBrowserAcceptance} from './studio-product-integration-browser.mjs';
+import {changeLinksIntegration} from './studio-change-links-integration.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),[root,port]=process.argv.slice(2);
 assert.match(root,/^\/tmp\/studio-product-pg\.[A-Za-z0-9]{8}$/);assert.match(port,/^\d{4,5}$/);
 const ca=readFileSync(root+'/data/server.crt','utf8');
@@ -29,10 +30,10 @@ function run(file,args,{cwd,env}={}){
 try{
  await admin.query(buildStandalonePlan('veyrost_studio'));
  const migrations=['native-git-storage','native-git-review','native-git-lifecycle','collaboration-schema',
-  'project-schema','discussion-schema','profile-schema','native-git-collaboration','native-git-draft','native-git-public-schema','inbox-schema','native-git-import'];
+  'project-schema','discussion-schema','profile-schema','native-git-collaboration','native-git-draft','native-git-public-schema','inbox-schema','native-git-import','native-git-branch','change-links'];
  for(const name of migrations)await admin.query(readFileSync('studio/'+name+'.sql','utf8'));
  const tables=(await admin.query("select n.nspname schema,count(*)::int tables,bool_and(c.relrowsecurity and c.relforcerowsecurity) protected from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname like 'studio_%_private' and c.relkind in('r','p') group by n.nspname order by n.nspname")).rows;
- for(const schema of ['studio_identity_private','studio_repo_private','studio_git_private','studio_collab_private','studio_project_private','studio_discussion_private','studio_profile_private','studio_git_collab_private','studio_git_draft_private','studio_git_public_private','studio_inbox_private','studio_git_import_private']){
+ for(const schema of ['studio_identity_private','studio_repo_private','studio_git_private','studio_collab_private','studio_project_private','studio_discussion_private','studio_profile_private','studio_git_collab_private','studio_git_draft_private','studio_git_public_private','studio_inbox_private','studio_git_import_private','studio_git_branch_private','studio_change_links_private']){
   assert.ok(tables.some(row=>row.schema===schema&&row.protected===true),schema);
  }
  assert.equal((await admin.query("select count(*)::int n from pg_roles where rolname like 'studio_%' and rolcanlogin")).rows[0].n,0);
@@ -289,7 +290,11 @@ try{
  admitted=false;await profile(0,{action:'get'},429);admitted=true;
  console.log('PASS one membership removal revokes project, discussion and canonical Git including old broker grant; identity-owned profile stays separate and session revocation denies all modules');
 
- const counts=async()=>(await admin.query("select (select count(*) from studio_project_private.issues)::int issues,(select count(*) from studio_discussion_private.messages)::int messages,(select count(*) from studio_profile_private.profiles)::int profiles,(select count(*) from studio_inbox_private.read_state)::int inbox,(select count(*) from studio_git_draft_private.drafts)::int drafts,(select count(*) from studio_git_import_private.receipts)::int imports,(select jsonb_agg(jsonb_build_object('id',id,'digest',digest) order by id) from studio_git_public_private.snapshots) snapshots,(select jsonb_agg(jsonb_build_object('id',repository_id,'digest',digest) order by repository_id) from studio_git_private.repositories) git")).rows[0];
+ // Fresh fixture identities begin only after every retained legacy assertion.
+ // The helper owns explicit, bounded synthetic session phase transitions.
+ await changeLinksIntegration({admin,root,ca,sharedPool,nativePool,publicPool,issuer});
+
+ const counts=async()=>(await admin.query("select (select count(*) from studio_project_private.issues)::int issues,(select count(*) from studio_discussion_private.messages)::int messages,(select count(*) from studio_profile_private.profiles)::int profiles,(select count(*) from studio_inbox_private.read_state)::int inbox,(select count(*) from studio_git_draft_private.drafts)::int drafts,(select count(*) from studio_git_import_private.receipts)::int imports,(select jsonb_agg(jsonb_build_object('id',id,'digest',digest) order by id) from studio_git_public_private.snapshots) snapshots,(select jsonb_agg(jsonb_build_object('id',repository_id,'digest',digest) order by repository_id) from studio_git_private.repositories) git,(select md5(coalesce(jsonb_agg(to_jsonb(l) order by l.id)::text,'null')) from studio_change_links_private.links l) links,(select md5(coalesce(jsonb_agg(to_jsonb(e) order by e.actor_id,e.operation_id)::text,'null')) from studio_change_links_private.events e) link_events,(select to_jsonb(b) from studio_change_links_private.budget b) link_budget,(select md5(coalesce(jsonb_agg(to_jsonb(o) order by o.id)::text,'null')) from studio_git_branch_private.operations o) branches,(select to_jsonb(b) from studio_git_branch_private.budget b) branch_budget")).rows[0];
  const retained=await counts();backend.stop();published.stop();
  assert.equal(backend.activeRequests,0);assert.equal(published.activeRequests,0);
  assert.equal(backend.pendingHostWork,0);assert.equal(published.pendingHostWork,0);

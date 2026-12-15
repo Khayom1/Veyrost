@@ -12,6 +12,7 @@ their actual isolated PostgreSQL, Git and browser evidence.
 | --- | --- |
 | **Local implementation** | Functional browser/device behavior with local persistence and tests. It does not establish a shared authenticated backend. |
 | **Source + isolated** | Backend and/or interface implementation with isolated regression evidence. The row states which parts exist; it does not imply every related interface or production gate is complete. |
+| **Source under review** | Implemented source exists, but its integrated acceptance is pending. It is not a completed isolated result or live behavior. |
 | **Missing** | The required connected backend, authorization, persistence and interface were not found. A card, schema primitive, proposal or similarly named local feature does not establish completion. |
 | **Live** | A behavior actually verified against the deployed service/provider. Source, a passing fixture and a deployed database schema alone are insufficient. |
 
@@ -152,7 +153,8 @@ Review evidence:
 
 | Requested capability | Implemented scope and evidence | Missing behavior |
 | --- | --- | --- |
-| Issues; labels | **Source + isolated:** shared PostgreSQL issues, descriptions, labels, priorities, status, assignees, revision-checked comments, search, pagination and activity exist under current organization roles. Three-identity/two-organization PG/browser acceptance passed. Local IndexedDB issues remain separate. | Commit/PR cross-links, mentions and repository-scoped issue authorization are not yet connected to this organization project service. |
+| Issues; labels | **Source + isolated:** shared PostgreSQL issues, descriptions, labels, priorities, status, assignees, revision-checked comments, search, pagination and activity exist under current organization roles. Three-identity/two-organization PG/browser acceptance passed. Local IndexedDB issues remain separate. | Mentions and repository-scoped issue visibility remain separate. The optional cross-link implementation and its pending integrated evidence are tracked in the following row. |
+| Issue-to-commit/PR traceability | **Source under review:** optional [shared canonical links](STUDIO-CHANGE-LINKS.md) implement real repository/history/PR choosers, both-side current permission checks, exact bidirectional navigation, explicit removal and actor-private uncertain-outcome recovery. EN/TG/RU host adapters preserve unsaved fields and frozen identities. | Integrated PostgreSQL/Git/Chromium acceptance is pending. Default-off; no private production activation, automatic issue closure, approval, notification or arbitrary external links. |
 | Organizations; teams; members; invitations; role-based permissions; repository collaborators | **Source + isolated:** unique organization namespaces, settings, role-aware member lifecycle, owner safeguards, teams and identity-bound one-use invitations with expiry/revocation/replay denial; native repository collaboration uses these current memberships. | Invitations do not create an Account identity or prove real email delivery. Last-owner and concurrency guards remain mandatory. No billing or organization SAML administration. |
 | Developer profiles | **Source + isolated:** immutable unique username, private display-name/biography drafts, separate explicit public snapshot, public lookup/search and withdrawal. Three-field anonymous projection excludes Account UUID/email/security/org data. Current public gate defaults off. | No avatar upload, public organization-membership list, repository/activity aggregate or full profile erasure. |
 | Milestones; projects/boards | **Source + isolated:** shared projects, milestones, labels, assignees, four-state issue board, priorities, search and revision conflicts are persisted with current organization roles and an actual UI. | No arbitrary customizable workflow engine or cross-organization project aggregation. |
@@ -269,7 +271,8 @@ establish live integrations, user authorization grants or secret management.
 
 Remaining source work includes tags/releases,
 browser conflict resolution, repository deletion/retention/recovery,
-issue-to-commit/PR links and mentions, direct messages/repository discussions,
+completion of the optional issue-to-commit/PR acceptance, mentions,
+direct messages/repository discussions,
 profile avatars/public activity, native-Git-to-Pages publication,
 custom-domain workflows and complete customer provider dispatch/credential
 lifecycle. Public moderation and full Account processor erasure are not

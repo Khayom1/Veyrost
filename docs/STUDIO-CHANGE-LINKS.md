@@ -48,7 +48,7 @@ The fragment format is `#change-link=<canonical-lowercase-uuid>`. It conveys an 
 
 Resolution requires both current permissions. For a commit, real native Git finds a currently containing canonical ref, considering main first and then the remaining stable ref order. After native work, SQL rechecks subject, current authority, issue/project context and repository revision/digest/ref pins. The workspace then opens the exact resolved OID. It never silently substitutes the current branch tip.
 
-A branch rename, merged-only deletion, restoration or name reuse must therefore preserve exact-object navigation or return unavailable. An object retained inside a bundle but no longer reachable from current refs is not a permitted raw-object fallback. The relationship and audit remain, but code navigation is unavailable. The authorized issue can still be opened. Removed links open neither side.
+A branch rename, merged-only deletion, restoration or name reuse must therefore preserve exact-object navigation or return unavailable. Current deletion policy requires history already merged into main, so an authorized branch deletion alone does not make that ancestry unreachable. An unavailable-object fixture must be identified separately from ordinary product mutations. An object retained inside a bundle but no longer reachable from current refs is not a permitted raw-object fallback. The relationship and audit remain, but code navigation is unavailable. The authorized issue can still be opened. Removed links open neither side.
 
 PR resolution opens the exact linked PR metadata, including closed and merged PRs. It does not automatically request an ineligible comparison or use an effective status as a fresh approval/merge proof.
 
@@ -67,6 +67,8 @@ A null outcome is not cancellation: an earlier request may still commit. Unrelat
 ## Bounded private API
 
 The only new route is strict same-origin JSON POST `/api/change-links`. It requires the existing verified Account cookie, current MFA and trusted `change-links` admission. It rejects Authorization overrides, cross-origin requests, encoded bodies, unexpected keys, URL queries/fragments and unknown routes. Request and response limits are4KiB and64KiB. Responses use private,no-store and the existing private security headers.
+
+Every action except capability also requires the `X-VEYROST-Subject` header, bound to the subject established by the verified capability/context. The server compares it with the actual current cookie identity before store or native work. A missing, malformed or mismatched value is denied without a persisted effect. This expected-identity check prevents a prepared action from running as a different equally authorized account after a cookie switch; it never grants permission or replaces the actual actor. Capability bootstraps identity without this header. Response subject and request-generation checks remain necessary.
 
 Inputs contain only canonical identifiers and expected versions. Actor, custodian, canonical digest, authority snapshot and native proof remain server-owned. All successful envelopes include subjectId.
 
