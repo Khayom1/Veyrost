@@ -86,3 +86,34 @@ test('profile stores refuse an unbounded or oversized pool before any connection
  }
  assert.equal(connected,0);
 });
+
+for(const scenario of ['abort','session-expiry','mfa-expiry','deadline']){
+ test('private profile responses deny '+scenario+' after a pending store command settles',async t=>{
+  const origin='https://studio.veyrost.com',start=Date.now();let now=start;
+  t.mock.method(Date,'now',()=>now);
+  const who=identity(),controller=new AbortController();
+  if(scenario==='session-expiry')who.expiresAt=start+1;
+  if(scenario==='mfa-expiry')who.mfaAt=start-299999;
+  let releaseStore,notifyStarted,allowedAtStore,calls=0;
+  const storeResult=new Promise(resolve=>{releaseStore=resolve});
+  const storeStarted=new Promise(resolve=>{notifyStarted=resolve});
+  const privateResult={profile:{username:'developer-one',displayName:'Private draft',
+   biography:'UNPUBLISHED_PROFILE_SENTINEL'},events:[{note:'PRIVATE_EVENT_SENTINEL'}]};
+  const app=createProfileApp({enabled:true,admit:async()=>true,verifyBrowserSession:async()=>who,
+   store:{run:async(i,value,allowed)=>{
+    calls++;assert.equal(i.ownerId,who.ownerId);assert.deepEqual(value,{action:'get'});
+    assert.equal(allowed(),true);allowedAtStore=allowed;notifyStarted();return storeResult;
+   },publicRead:async()=>{throw Error('private request reached public storage')}}});
+  const pending=app(new Request(origin+'/api/profile',{method:'POST',signal:controller.signal,
+   headers:{origin,'content-type':'application/json'},body:JSON.stringify({action:'get'})}));
+  await storeStarted;
+  if(scenario==='abort')controller.abort();
+  else now=start+(scenario==='deadline'?8000:1);
+  releaseStore(privateResult);
+  const response=await pending;
+  assert.equal(calls,1);assert.equal(response.status,403);
+  assert.deepEqual(await response.json(),{error:'ACCESS_DENIED'});
+  assert.equal(allowedAtStore(),false);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+ });
+}

@@ -24,13 +24,16 @@ function parseAttributes(tag) {
   return attributes;
 }
 
-function decodeHtml(value) {
-  return String(value || "")
-    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&apos;/gi, "'")
-    .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
-    .replace(/&#(\d+);/g, (_, number) => String.fromCodePoint(Number(number)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, number) => String.fromCodePoint(parseInt(number, 16)))
-    .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+function decodeHtml(value, { stripMarkup = false } = {}) {
+  // Remove real heading markup before decoding: escaped examples are text, not tags.
+  const text = stripMarkup ? String(value || "").replace(/<[^>]*>/g, " ") : String(value || "");
+  const named = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" };
+  return text.replace(/&(amp|quot|apos|lt|gt|#\d+|#x[0-9a-f]+);/gi, (_, entity) => {
+    const key = entity.toLowerCase();
+    if (key.startsWith("#x")) return String.fromCodePoint(parseInt(key.slice(2), 16));
+    if (key.startsWith("#")) return String.fromCodePoint(Number(key.slice(1)));
+    return named[key];
+  }).replace(/\s+/g, " ").trim();
 }
 
 function findMetaContent(html, name) {
@@ -79,7 +82,7 @@ export function parseLabNote(html, route, locale) {
   const description = findMetaContent(html, "description");
   if (!description) throw new Error(route + ": meta description is missing");
   const article = findArticleJsonLd(html, route);
-  const h1 = decodeHtml(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i)?.[1] || "");
+  const h1 = decodeHtml(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i)?.[1] || "", { stripMarkup: true });
   if (!h1 || article.headline !== h1) throw new Error(route + ": visible H1 and Article headline differ");
   if (article.description !== description) throw new Error(route + ": Article description and meta description differ");
   if (article.inLanguage !== expectedLanguage) throw new Error(route + ": Article language mismatch");
