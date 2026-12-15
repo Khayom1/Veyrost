@@ -103,7 +103,14 @@ export async function branchBrowserAcceptance({http,users,active,repositoryId,po
   const button=page.locator('#branch-confirm-submit');
   if(keyboard){await button.focus();await page.keyboard.press('Enter');}else await button.click();
   const response=await awaited,request=response.request();
-  assert.equal(await waitBounded(response.finished(),'completed '+actionName),null);
+  let completed;
+  try{completed=await waitBounded(response.finished(),'completed '+actionName);}
+  catch(error){
+   console.error('BRANCH_RESPONSE_COMPLETION_FAILURE '+JSON.stringify({action:actionName,status:response.status(),
+    requestFailure:request.failure()?.errorText?.slice(0,160)||null,forwarded:forwardedResponses.has(request),pageClosed:page.isClosed()}));
+   throw error;
+  }
+  assert.equal(completed,null);
   assert.equal(request.failure(),null,'Browser request did not finish successfully');
   const forwarded=forwardedResponses.get(request);
   assert.ok(forwarded,'Missing exact Request identity for forwarded TLS response');
@@ -121,7 +128,10 @@ export async function branchBrowserAcceptance({http,users,active,repositoryId,po
  const expectedRefs={},absentRefs=[];
  let page;
  try{
-  console.log('BRANCH_BROWSER_VERSION '+browser.version());
+  const runtime={playwright:require('playwright/package.json').version,chromium:browser.version()};
+  console.log('BRANCH_BROWSER_RUNTIME '+JSON.stringify(runtime));
+  assert.deepEqual(runtime,{playwright:'1.66.0',chromium:'160.0.8195.19'});
+  assert.equal(process.env.STUDIO_CHROMIUM_PATH,chromium.executablePath(),'Use the matching bundled Chromium executable');
   page=await openPage();
   await scenario('real composed HTTPS editor renders literal repository names and clear protected/unmerged blockers',async()=>{
    assert.equal(await page.locator('img').count(),0);
