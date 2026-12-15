@@ -44,6 +44,9 @@ const commandsByLanguage = {};
 const thirdPartyRequests = [];
 const browserErrors = [];
 const consoleErrors = [];
+const httpErrors = [];
+const pageObservations = [];
+const observationsByPage = new WeakMap();
 const record = (name, details = {}) => {
   records.push({ name, ...details });
   console.log('PASS ' + name + ' ' + JSON.stringify(details));
@@ -177,7 +180,8 @@ const server = createServer((request, response) => {
   const asset = publishedAssets.get(path);
   const body = fixtureFault === 'wrong-bytes' && path === '/404' ?
     Buffer.from('INTENTIONALLY CHANGED SYNTHETIC ASSET') : (asset?.data || assets.get('/404.html'));
-  response.writeHead(asset ? 200 : 404, {
+  response.writeHead(asset ? 200 : 404,
+    !asset && fixtureFault === 'empty-404-reason' ? '' : (asset ? 'OK' : 'Not Found'), {
     ...headers, 'content-type': contentTypes[extname(asset?.sourcePath || '/404.html')] || 'application/octet-stream',
     'content-length': body.length
   });
@@ -201,12 +205,12 @@ function assertSecurityHeaders(headers) {
   assert.equal(headers['cross-origin-resource-policy'], 'same-origin');
   assert.ok(!headers['set-cookie'], 'Static hub does not issue cookies');
 }
-async function contextFor(options = {}) {
+async function contextFor(options = {}, allowedOrigin = origin) {
   const context = await browser.newContext({ viewport: { width: 360, height: 900 },
     serviceWorkers: 'allow', ...options });
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.origin !== origin) {
+    if (url.origin !== allowedOrigin) {
       thirdPartyRequests.push({ origin: url.origin, type: route.request().resourceType() });
       return route.abort();
     }
@@ -214,17 +218,72 @@ async function contextFor(options = {}) {
   });
   return context;
 }
-async function pageFor(context, { axe = false } = {}) {
+// Correlate a browser diagnostic with real URL/status/frame evidence. HTTP/2
+// need not supply the HTTP/1 reason phrase; never ignore arbitrary 404 text.
+// https://playwright.dev/docs/api/class-consolemessage#console-message-location
+// https://playwright.dev/docs/api/class-request#request-is-navigation-request
+function observeHttpAndConsole(page, expectedNotFound = null) {
+  const observation = { expectedNotFound, responses: [], errors: [] };
+  page.on('response', response => {
+    if (response.status() < 400) return;
+    const request = response.request();
+    let mainDocument = false;
+    try {
+      mainDocument = request.isNavigationRequest() && request.resourceType() === 'document' &&
+        request.frame() === page.mainFrame();
+    } catch { /* Missing frame evidence cannot qualify for the exception. */ }
+    observation.responses.push({
+      url: response.url(), status: response.status(),
+      resourceType: request.resourceType(), mainDocument
+    });
+  });
+  page.on('console', message => {
+    if (message.type() !== 'error' || intentionalCsp) return;
+    const location = message.location();
+    observation.errors.push({
+      text: message.text().slice(0, 1000), url: location.url,
+      line: location.line ?? location.lineNumber, column: location.column ?? location.columnNumber,
+      page: page.url()
+    });
+  });
+  return observation;
+}
+function diagnosticUrl(value) {
+  try {
+    const url = new URL(value);
+    url.username = url.password = url.search = url.hash = '';
+    return url.href.slice(0, 2048);
+  } catch { return '[unavailable]'; }
+}
+function diagnosticEntry(entry) {
+  return { ...entry, url: diagnosticUrl(entry.url),
+    ...(entry.page !== undefined ? { page: diagnosticUrl(entry.page) } : {}) };
+}
+function classifyPageErrors(observation) {
+  const expectedResponses = observation.responses.filter(response =>
+    observation.expectedNotFound !== null && response.url === observation.expectedNotFound &&
+    response.status === 404 && response.mainDocument && response.resourceType === 'document');
+  const unexpectedResponses = observation.responses.filter(response => !expectedResponses.includes(response));
+  const expectedConsole = observation.errors.filter(error =>
+    expectedResponses.length === 1 && error.url === observation.expectedNotFound &&
+    !unexpectedResponses.some(response => response.url === error.url) &&
+    /^Failed to load resource: the server responded with a status of 404 \([^)]*\)$/.test(error.text));
+  return {
+    expectedResponses: expectedResponses.map(diagnosticEntry),
+    expectedConsole: expectedConsole.map(diagnosticEntry),
+    unexpectedResponses: unexpectedResponses.map(diagnosticEntry),
+    unexpectedConsole: observation.errors.filter(error => !expectedConsole.includes(error)).map(diagnosticEntry)
+  };
+}
+async function pageFor(context, { axe = false, expectedNotFound = null } = {}) {
   if (axe) await context.addInitScript({ content: axeSource });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.setDefaultNavigationTimeout(20000);
   page.on('pageerror', error => browserErrors.push(error.message));
-  page.on('console', message => {
-    if (message.type() === 'error' && !intentionalCsp && !message.text().includes('404 (Not Found)')) {
-      consoleErrors.push(message.text());
-    }
-  });
+  const observation = observeHttpAndConsole(page, expectedNotFound);
+  pageObservations.push(observation);
+  observationsByPage.set(page, observation);
   await page.addInitScript(() => {
     window.__hubCspViolations = [];
     window.addEventListener('securitypolicyviolation', event => {
@@ -461,6 +520,63 @@ async function canonicalNegativeControls() {
     rejected: ['wrong redirect destination', 'nested relative redirect destination', 'changed asset bytes']
   });
 }
+async function consoleNegativeControls() {
+  const outcomes = [];
+  for (const reason of ['Not Found', '']) {
+    const context = await contextFor({}, localOrigin);
+    try {
+      fixtureFault = reason === '' ? 'empty-404-reason' : null;
+      const page = await context.newPage();
+      page.setDefaultTimeout(10000);
+      page.setDefaultNavigationTimeout(20000);
+      const expectedUrl = localOrigin + '/missing-hub-acceptance-path';
+      const observation = observeHttpAndConsole(page, expectedUrl);
+      const response = await page.goto(expectedUrl, { waitUntil: 'networkidle' });
+      assert.equal(response.status(), 404);
+      assert.equal(response.statusText(), reason, 'Actual local HTTP reason-phrase fixture');
+      const positive = classifyPageErrors(observation);
+      assert.equal(positive.expectedResponses.length, 1, 'Exactly the expected main-document 404');
+      assert.equal(positive.expectedConsole.length, 1, 'Actual expected navigation diagnostic');
+      assert.deepEqual(positive.unexpectedResponses, []);
+      assert.deepEqual(positive.unexpectedConsole, []);
+      // Reuse the exact document URL: URL equality alone must never excuse a
+      // failed image request. The real response's request/frame/type distinguishes it.
+      const imageUrl = expectedUrl;
+      const failedResponse = page.waitForResponse(result => result.url() === imageUrl);
+      const failedConsole = page.waitForEvent('console', {
+        predicate: message => message.type() === 'error' && message.location().url === imageUrl
+      });
+      const imageFailed = page.evaluate(url => new Promise(resolve => {
+        const image = document.createElement('img');
+        image.alt = 'Synthetic missing-resource control';
+        image.onload = () => resolve(false);
+        image.onerror = () => resolve(true);
+        image.src = url;
+        document.body.append(image);
+      }), imageUrl);
+      const [missingImage, consoleMessage, failed] = await Promise.all([failedResponse, failedConsole, imageFailed]);
+      assert.equal(missingImage.status(), 404);
+      assert.equal(failed, true, 'Actual missing image load fails');
+      const negative = classifyPageErrors(observation);
+      assert.deepEqual(negative.unexpectedResponses, [{
+        url: imageUrl, status: 404, resourceType: 'image', mainDocument: false
+      }], 'An expected document 404 never permits a missing subresource');
+      assert.ok(negative.unexpectedConsole.some(error => error.url === imageUrl),
+        'Missing-resource console error is retained with its URL');
+      assert.throws(() => assert.deepEqual(negative.unexpectedResponses, []), { code: 'ERR_ASSERTION' });
+      assert.throws(() => assert.deepEqual(negative.unexpectedConsole, []), { code: 'ERR_ASSERTION' });
+      outcomes.push({
+        reason, accepted: positive.expectedConsole[0],
+        rejected: { response: negative.unexpectedResponses[0], text: consoleMessage.text().slice(0, 1000) }
+      });
+    } finally {
+      fixtureFault = null;
+      await context.close();
+    }
+  }
+  record('local browser expected-404 and missing-subresource controls', { outcomes });
+}
+
 async function publicBaselines() {
   for (const base of ['https://veyrost.com', 'https://studio.veyrost.com', 'https://account.veyrost.com']) {
     try {
@@ -483,6 +599,7 @@ async function publicBaselines() {
 
 try {
   await canonicalNegativeControls();
+  await consoleNegativeControls();
   if (liveOrigin) await publicBaselines();
   record('static inventory and native source provenance', {
     assets: assets.size, totalBytes, nativeCommit, nativeSha256, mode: liveOrigin ? 'live' : 'local metadata fixture'
@@ -636,7 +753,9 @@ try {
     'Identical executable commands across translations');
 
   const errorContext = await contextFor();
-  const errorPage = await pageFor(errorContext, { axe: true });
+  const errorPage = await pageFor(errorContext, {
+    axe: true, expectedNotFound: origin + '/missing-hub-acceptance-path'
+  });
   const missing = await open(errorPage, '/missing-hub-acceptance-path', 404);
   assert.equal(sha256(await missing.body()), sha256(assets.get('/404.html')),
     'Missing-page response is the exact custom 404 source');
@@ -651,7 +770,14 @@ try {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
   }));
   assert.deepEqual(describeViolations(errorAudit.violations), [], '404 automated accessibility violations');
-  record('real 404 response with localized recovery links', { widths, emblem: errorEmblem });
+  const errorEvidence = classifyPageErrors(observationsByPage.get(errorPage));
+  assert.equal(errorEvidence.expectedResponses.length, 1, 'Verified expected main-frame navigation 404');
+  assert.deepEqual(errorEvidence.unexpectedResponses, []);
+  assert.deepEqual(errorEvidence.unexpectedConsole, []);
+  record('real 404 response with localized recovery links', {
+    widths, emblem: errorEmblem, expectedResponse: errorEvidence.expectedResponses[0],
+    expectedConsole: errorEvidence.expectedConsole
+  });
   await errorContext.close();
 
   const securityContext = await contextFor();
@@ -681,6 +807,12 @@ try {
   record('metadata is private to deployment and explicit redirects match');
   assert.deepEqual(thirdPartyRequests, [], 'No automatic third-party browser request, even if intercepted');
   assert.deepEqual(browserErrors, [], 'No page JavaScript exception');
+  for (const observation of pageObservations) {
+    const diagnostics = classifyPageErrors(observation);
+    httpErrors.push(...diagnostics.unexpectedResponses);
+    consoleErrors.push(...diagnostics.unexpectedConsole);
+  }
+  assert.deepEqual(httpErrors, [], 'No unexpected browser HTTP error');
   assert.deepEqual(consoleErrors, [], 'No unexpected browser console error');
   if (process.env.DEVKIT_HUB_COMMANDS_OUT && !liveOrigin) {
     await writeFile(process.env.DEVKIT_HUB_COMMANDS_OUT, JSON.stringify(commandsByLanguage.en, null, 2) + '\n',
@@ -692,7 +824,7 @@ try {
     nativeCommit, nativeSha256, node: process.version,
     playwright: playwrightVersion, axe: axeVersion, chromium: browser.version(),
     assets: assets.size, totalBytes, locales: locales.map(value => value.lang), widths,
-    scenarios: records.length, records, thirdPartyRequests, browserErrors, consoleErrors
+    scenarios: records.length, records, thirdPartyRequests, browserErrors, httpErrors, consoleErrors
   }));
 } finally {
   await browser.close();
