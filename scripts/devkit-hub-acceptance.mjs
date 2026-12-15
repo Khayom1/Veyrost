@@ -64,7 +64,7 @@ assert.ok(assets.size >= 10 && assets.size <= 64, 'Bounded complete static asset
 const totalBytes = [...assets.values()].reduce((n, data) => n + data.length, 0);
 assert.ok(totalBytes <= 1024 * 1024, 'Hub asset payload remains below 1 MiB');
 for (const path of ['/index.html', '/tg/index.html', '/ru/index.html', '/404.html', '/assets/hub.css',
-  '/assets/hub.mjs', '/favicon.svg', '/release.json', '/checksums.txt', '/_headers', '/_redirects']) {
+  '/assets/hub.mjs', '/assets/veyrost-emblem.png', '/release.json', '/checksums.txt', '/_headers', '/_redirects']) {
   assert.ok(assets.has(path), 'Required product asset: ' + path);
 }
 const manifest = JSON.parse(assets.get('/release.json').toString('utf8'));

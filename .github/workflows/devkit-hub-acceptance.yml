@@ -55,6 +55,7 @@ jobs:
           node --check scripts/devkit-hub-acceptance.mjs
           node --check scripts/devkit-hub-install-check.mjs
           node --check hosting/devkit-site/public/assets/hub.mjs
+          node hosting/devkit-site/build.mjs --check
       - name: Install pinned temporary browser and accessibility tools
         env:
           DEVKIT_HUB_DEPS: ${{ runner.temp }}/veyrost-hub-deps
