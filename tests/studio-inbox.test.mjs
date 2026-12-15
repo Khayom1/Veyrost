@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validInboxAction,createInboxStore} from '../studio/inbox-store.mjs';
+import {validInboxAction,createInboxStore,createInboxControl} from '../studio/inbox-store.mjs';
 import {createInboxApp,createStudioInboxBackend} from '../studio/inbox-app.mjs';
 const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
 const identity=()=>({ownerId:id,sessionId:other,aal:'aal2',mfaAt:Date.now(),expiresAt:Date.now()+240000,anonymous:false,revoked:false});
@@ -95,3 +95,41 @@ test('stop during a held browser-session proof keeps its slot until settlement a
  release(identity());assert.equal((await pending).status,503);
  assert.equal(backend.activeRequests,0);assert.equal(backend.pendingHostWork,0);assert.equal(downstream,0);
 });
+
+test('inbox response is bound to the verified identity even when two users share an organization',async()=>{
+ let session=identity(),returnedSubject=id;
+ const app=createInboxApp({enabled:true,admit:async()=>true,verifyBrowserSession:async()=>session,
+  store:{run:async()=>({subjectId:returnedSubject,items:[{title:'synthetic private activity'}]})}});
+ const first=await app(request());assert.equal(first.status,200);assert.equal((await first.json()).subjectId,id);
+ session={...identity(),ownerId:other,sessionId:id};returnedSubject=other;
+ const second=await app(request());assert.equal(second.status,200);assert.equal((await second.json()).subjectId,other);
+ returnedSubject=id;
+ const mismatch=await app(request());assert.equal(mismatch.status,503);
+ assert.deepEqual(await mismatch.json(),{error:'INTEGRITY'});
+});
+for(const scenario of ['stop','abort','expired MFA','expired session','deadline']){
+ test('inbox withholds a settled private response after '+scenario,async t=>{
+  let now=Date.now();t.mock.method(Date,'now',()=>now);
+  const control=createInboxControl(),abort=new AbortController();
+  let finish,enter,stillAllowed;
+  const started=new Promise(resolve=>{enter=resolve});
+  const session=identity();
+  if(scenario==='expired MFA')session.mfaAt=now-299999;
+  if(scenario==='expired session')session.expiresAt=now+1;
+  const app=createInboxApp({enabled:true,control,admit:async()=>true,verifyBrowserSession:async()=>session,
+   store:{run:async(_session,_value,allowed)=>{stillAllowed=allowed;return new Promise(resolve=>{finish=resolve;enter()})}}});
+  const pending=app(new Request(request(),{signal:abort.signal}));await started;
+  assert.equal(control.activeRequests,1);assert.equal(stillAllowed(),true);
+  if(scenario==='stop')control.stop();
+  if(scenario==='abort')abort.abort();
+  if(scenario==='expired MFA'||scenario==='expired session')now+=2;
+  if(scenario==='deadline')now+=8000;
+  finish({subjectId:id,items:[{title:'synthetic private activity'}]});
+  const response=await pending;
+  const unavailable=scenario==='stop'||scenario==='deadline';
+  assert.equal(control.activeRequests,0);assert.equal(control.pendingHostWork,0);
+  assert.equal(response.status,unavailable?503:403);
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(await response.json(),{error:unavailable?'UNAVAILABLE':'ACCESS_DENIED'});
+ });
+}
