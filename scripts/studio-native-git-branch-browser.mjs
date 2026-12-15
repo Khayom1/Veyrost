@@ -25,6 +25,7 @@ export async function branchBrowserAcceptance({http,users,active,repositoryId,po
  });
  await context.addCookies([{name:'branch-fixture',value:'owner',url:origin,secure:true,httpOnly:true,sameSite:'Lax'}]);
  const errors=[],requests=[],attempts=[],scenarios=[],accessibility=[];
+ const forwardedResponses=new WeakMap();
  const releases=new Set();let external=0,rule=null,blockOutcomes=false;
  function arm(predicate,{phase='before',drop=false}={}){
   assert.equal(rule,null,'Only one deterministic transport fault can be armed');
@@ -59,7 +60,11 @@ export async function branchBrowserAcceptance({http,users,active,repositoryId,po
     if(matched.drop)return route.abort('failed');
     await matched.hold;
    }
-   await route.fulfill({status:response.status,headers:wireHeaders(response.headers),body:response.bytes});
+   // Preserve the exact TLS bytes forwarded to this browser request. The browser
+   // must still finish successfully before submit() can use this evidence.
+   const forwarded={status:response.status,headers:wireHeaders(response.headers),body:response.bytes};
+   forwardedResponses.set(request,forwarded);
+   await route.fulfill(forwarded);
   }catch(error){
    let livePage=false;try{livePage=!request.frame().page().isClosed();}catch{}
    if(livePage&&!/already|closed|aborted|disposed/i.test(String(error.message)))errors.push('Fixture transport: '+String(error.message).slice(0,240));
@@ -97,7 +102,18 @@ export async function branchBrowserAcceptance({http,users,active,repositoryId,po
   },{timeout:15000});
   const button=page.locator('#branch-confirm-submit');
   if(keyboard){await button.focus();await page.keyboard.press('Enter');}else await button.click();
-  const response=await awaited,body=await response.json();await idle(page);return {status:response.status(),body};
+  const response=await awaited,request=response.request();
+  assert.equal(await waitBounded(response.finished(),'completed '+actionName),null);
+  assert.equal(request.failure(),null,'Browser request did not finish successfully');
+  const forwarded=forwardedResponses.get(request);
+  assert.ok(forwarded,'Missing exact Request identity for forwarded TLS response');
+  assert.equal(response.status(),forwarded.status,'Browser and TLS response statuses differ');
+  const contentType=await waitBounded(response.headerValue('content-type'),'content type '+actionName);
+  assert.equal(contentType,forwarded.headers['content-type'],'Browser and TLS response content types differ');
+  assert.match(contentType,/^application\/json(?:\s*;|$)/i);
+  // Use the route's unchanged TLS bytes after confirmed delivery instead of a
+  // second DevTools body lookup for this exact completed browser request.
+  const body=JSON.parse(forwarded.body.toString('utf8'));await idle(page);return {status:response.status(),body};
  }
  async function scenario(name,work){
   await work();scenarios.push(name);console.log('PASS canonical branch browser: '+name);
@@ -187,6 +203,7 @@ export async function branchBrowserAcceptance({http,users,active,repositoryId,po
      return {violations:report.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>n.target).slice(0,3)})),
       incomplete:report.incomplete.map(v=>v.id).sort()};
     });
+    console.log('BRANCH_BROWSER_ACCESSIBILITY '+JSON.stringify({language,violations:result.violations.length,incomplete:result.incomplete}));
     assert.deepEqual(result.violations,[]);accessibility.push({language,incomplete:result.incomplete});
    });
   }
