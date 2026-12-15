@@ -142,6 +142,69 @@ function parity(actual, expected, protectedPage) {
   if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) return "CONTENT_MISMATCH";
   return null;
 }
+
+// Diagnostic projection only. The strict comparator above remains unchanged.
+function headerEvidence(name, value) {
+  if (value === null) return null;
+  if (!parityHeaders.includes(name) || typeof value !== "string") return { omitted: "UNAPPROVED_HEADER" };
+  if (value.length > 2048) return { omitted: "VALUE_LIMIT", characters: value.length };
+  if (name === "location") {
+    try {
+      const url = new URL(value, origin);
+      const reviewedPaths = new Set(redirects.map(([, to]) => new URL(to, origin).pathname));
+      if (url.origin !== origin || url.username || url.password || !reviewedPaths.has(url.pathname)) {
+        return { omitted: "UNREVIEWED_LOCATION" };
+      }
+      return { value: url.origin + url.pathname, queryOmitted: !!url.search, fragmentOmitted: !!url.hash };
+    } catch { return { omitted: "INVALID_LOCATION" }; }
+  }
+  if (name === "content-security-policy") {
+    return value.replace(/\bnonce-[^\s;\']+/gi, "nonce-[redacted]")
+      .replace(/\b(?:https?|wss?):\/\/[^\s;]+/gi, raw => {
+        try {
+          const url = new URL(raw);
+          if (url.username || url.password) return "[redacted-url]";
+          return url.search || url.hash ? url.origin + url.pathname + "[redacted-query-or-fragment]" : raw;
+        } catch { return "[redacted-url]"; }
+      });
+  }
+  return value;
+}
+function differenceEvidence(actual, expected, protectedPage) {
+  return {
+    expectedStatus: expected.status, expectedBytes: expected.bytes,
+    headerMismatches: parityHeaders.filter(name => actual.headers[name] !== expected.headers[name])
+      .map(name => ({ name, expected: headerEvidence(name, expected.headers[name]), actual: headerEvidence(name, actual.headers[name]) })),
+    unexpectedCookie: actual.cookie,
+    ...(protectedPage ? { protectedValidatorPresence: {
+      etag: actual.etag !== null, lastModified: actual.lastModified !== null, acceptRanges: actual.acceptRanges !== null
+    } } : {})
+  };
+}
+function checkDiagnostics(reference) {
+  const changed = { ...reference, cookie: true, etag: "synthetic-validator", headers: {
+    ...reference.headers, "content-type": "text/plain", "strict-transport-security": "max-age=0",
+    "set-cookie": "session=synthetic-cookie", authorization: "Bearer synthetic-authorization"
+  } };
+  const evidence = differenceEvidence(changed, reference, true);
+  assert.deepEqual(evidence.headerMismatches.map(item => item.name), ["content-type", "strict-transport-security"]);
+  assert.equal(evidence.unexpectedCookie, true);
+  assert.equal(evidence.protectedValidatorPresence.etag, true);
+  assert.doesNotMatch(JSON.stringify(evidence), /synthetic/);
+  assert.notEqual(parity(changed, reference, true), null, "Diagnostics must not turn a rejected response into a pass");
+  const location = headerEvidence("location", origin + "/account?code=synthetic-location#synthetic-fragment");
+  assert.equal(location.value, origin + "/account");
+  assert.doesNotMatch(JSON.stringify(location), /synthetic/);
+  assert.deepEqual(headerEvidence("location", "https://example.invalid/private?token=synthetic"), { omitted: "UNREVIEWED_LOCATION" });
+  const csp = headerEvidence("content-security-policy",
+    "script-src 'nonce-synthetic-nonce'; connect-src https://example.invalid/?token=synthetic-query");
+  assert.doesNotMatch(csp, /synthetic/);
+  assert.deepEqual(headerEvidence("content-type", "x".repeat(2049)), { omitted: "VALUE_LIMIT", characters: 2049 });
+  assert.deepEqual(headerEvidence("set-cookie", "session=synthetic"), { omitted: "UNAPPROVED_HEADER" });
+  assert.equal(parity(reference, reference, true), null, "A matching response still passes");
+  return 4;
+}
+
 function comparatorControls(reference) {
   const clone = () => ({ ...reference, headers: { ...reference.headers } });
   assert.equal(parity(clone(), reference, false), null);
@@ -279,6 +342,7 @@ try {
     checks.push({ group: "native-assets", method: item.method, path: item.path, status: row.status });
   }
   const parityControls = comparatorControls(references[0].row);
+  const diagnosticControls = checkDiagnostics(references[0].row);
 
   if (liveMode) {
     phase = "live-read-only";
@@ -295,7 +359,7 @@ try {
         if (response.redirected || response.url !== url) { discard(response.body); return { ok: false, reason: "ROUTE_MISMATCH" }; }
         const actual = await snapshot(response, signal);
         const reason = parity(actual, expected, item.protectedPage);
-        return { ok: !reason, ...(reason ? { reason } : {}), status: actual.status,
+        return { ok: !reason, ...(reason ? { reason, ...differenceEvidence(actual, expected, item.protectedPage) } : {}), status: actual.status,
           bytes: actual.bytes, sha256: actual.sha256, expectedSha256: expected.sha256 };
       }, Math.min(10000, remaining)).catch(() => ({ ok: false, reason: "SAMPLE_UNVERIFIED" }));
       results.push({ method: item.method, path: item.path, ...result });
@@ -306,7 +370,7 @@ try {
     emit("CORPORATE_RUNTIME_RESULT", {
       status: passed ? "PASS" : "FAIL", mode: "live-read-only", sourceSha,
       sourceArtifactSha256: manifest.sourceArtifactSha256, assetsArtifactSha256: manifest.assetsArtifactSha256,
-      expected: references.length, checked: results.length, matched, complete, results, outboundAttempts,
+      expected: references.length, checked: results.length, matched, complete, results, outboundAttempts, diagnosticControls,
       providerWrites: 0, scope: "Public static GET/HEAD parity only; no login, Auth API, database, or Account activation"
     });
     if (!passed) process.exitCode = 1;
@@ -389,7 +453,7 @@ try {
       status: "PASS", mode: "local-workerd", sourceSha,
       sourceArtifactSha256: manifest.sourceArtifactSha256, assetsArtifactSha256: manifest.assetsArtifactSha256,
       runtime: { miniflare: miniflareVersion, workerd: workerdVersion, settings, outboundAttempts },
-      nativeAssetFiles: 118, productionModules: 4, checks, parityControls, deployed: false,
+      nativeAssetFiles: 118, productionModules: 4, checks, parityControls, diagnosticControls, deployed: false,
       scope: "Native ASSETS plus explicitly isolated failure provider; no production or backend-readiness claim"
     });
   }
