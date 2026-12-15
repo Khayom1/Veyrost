@@ -5,8 +5,11 @@ for (const button of document.querySelectorAll("button[data-copy]")) {
   const pre = code?.closest("pre");
   if (!status || !code || !pre) continue;
   button.hidden = false;
+  let busy = false;
   button.addEventListener("click", async () => {
-    button.disabled = true;
+    if (busy) return;
+    busy = true;
+    button.setAttribute("aria-busy", "true");
     status.textContent = "";
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
@@ -31,7 +34,8 @@ for (const button of document.querySelectorAll("button[data-copy]")) {
         ? document.body.dataset.copyFallback
         : document.body.dataset.copyManual;
     } finally {
-      button.disabled = false;
+      busy = false;
+      button.removeAttribute("aria-busy");
     }
   });
 }
