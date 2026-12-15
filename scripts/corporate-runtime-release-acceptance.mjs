@@ -19,6 +19,37 @@ const settings = {
   assets: { htmlHandling: "none", notFoundHandling: "404-page", runWorkerFirst: true, basePath: "/" },
   bindings: { ASSETS: "assets", PORTAL_LAUNCH_MODE: "live" }
 };
+
+// Independently pinned effective edge policy, not part of the production artifact.
+// Observed on all 38 responses in the immutable job below and confirmed by the
+// owner's read-only unchanged zone configuration. No provider policy is changed.
+const liveEdgeExpectation = Object.freeze({
+  origin: "https://veyrost.com", hostname: "veyrost.com",
+  header: "strict-transport-security", value: "max-age=2592000",
+  evidence: Object.freeze({
+    observedDate: "2026-12-15",
+    sourceSha: "24fa752a3760d2ac0e1602c5b10d6b7e86905ade",
+    liveJob: "https://github.com/Khayom1/Veyrost/actions/runs/49609952177/job/152776518962",
+    configuration: "Unchanged zone HSTS configuration verified read-only on 2026-12-15"
+  })
+});
+const representationFixtures = [
+  { mode: "utf8-html", path: "/account", type: "text/html", expectedType: "text/html; charset=utf-8",
+    text: '<!doctype html><meta charset="utf-8"><script>globalThis.example = "Салом";</script>' },
+  { mode: "utf8-js", path: "/assets/platform-core.mjs", type: "text/javascript", expectedType: "text/javascript; charset=utf-8",
+    text: 'export const message = "Салом — café";\n' },
+  { mode: "quoted-parameter", path: "/assets/platform-core.mjs",
+    type: 'Text/JavaScript; note="literal; charset=inside-quoted-value"; version=1',
+    expectedType: 'Text/JavaScript; note="literal; charset=inside-quoted-value"; version=1; charset=utf-8',
+    text: 'export const message = "Салом";\n' },
+  { mode: "explicit-charset", path: "/assets/platform-core.mjs",
+    type: 'text/javascript; profile=fixture; CHARSET="iso-8859-1"',
+    expectedType: 'text/javascript; profile=fixture; CHARSET="iso-8859-1"',
+    text: "export const code = 1;\n" },
+  { mode: "binary", path: "/assets/veyrost-logo.png", type: "image/png", expectedType: "image/png",
+    bytes: [137, 80, 78, 71, 13, 10, 26, 10] }
+];
+
 const responseLimit = 2 * 1024 * 1024;
 const parityHeaders = ["content-type", "content-security-policy", "x-content-type-options",
   "x-frame-options", "strict-transport-security", "referrer-policy", "permissions-policy",
@@ -205,6 +236,46 @@ function checkDiagnostics(reference) {
   return 4;
 }
 
+
+function referenceAtEdge(native, requestUrl) {
+  const url = new URL(requestUrl);
+  assert.equal(url.origin, liveEdgeExpectation.origin, "The edge expectation is origin-bound");
+  assert.equal(url.hostname, liveEdgeExpectation.hostname);
+  assert.equal(url.username, "");
+  assert.equal(url.password, "");
+  return { ...native, headers: { ...native.headers, [liveEdgeExpectation.header]: liveEdgeExpectation.value } };
+}
+function checkEdgeExpectation(native) {
+  const expected = referenceAtEdge(native, origin + "/account");
+  const controls = ["native one-year assertion retained"];
+  assert.equal(native.headers["strict-transport-security"], "max-age=31536000");
+  const cases = [
+    ["exact pinned age", "max-age=2592000", true],
+    ["missing HSTS", null, false], ["disabled HSTS", "max-age=0", false],
+    ["native age is not the edge age", "max-age=31536000", false],
+    ["different edge age", "max-age=2592001", false],
+    ["unexpected subdomain directive", "max-age=2592000; includeSubDomains", false],
+    ["unexpected preload directive", "max-age=2592000; preload", false]
+  ];
+  for (const [name, value, accepted] of cases) {
+    const actual = { ...expected, headers: { ...expected.headers, "strict-transport-security": value } };
+    assert.equal(parity(actual, expected, true), accepted ? null : "HEADER_MISMATCH:strict-transport-security", name);
+    controls.push(name);
+  }
+  for (const url of ["http://veyrost.com/account", "https://example.invalid/account"]) {
+    assert.throws(() => referenceAtEdge(native, url));
+    controls.push("reject foreign origin " + new URL(url).origin);
+  }
+  const weak = { ...expected, headers: { ...expected.headers,
+    "content-security-policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" } };
+  assert.equal(parity(weak, expected, true), "HEADER_MISMATCH:content-security-policy");
+  controls.push("reject old protected HEAD CSP");
+  const omitted = { ...expected, headers: { ...expected.headers, "content-type": "text/html" } };
+  assert.equal(parity(omitted, expected, true), "HEADER_MISMATCH:content-type");
+  controls.push("reject missing UTF-8 charset");
+  return controls;
+}
+
 function comparatorControls(reference) {
   const clone = () => ({ ...reference, headers: { ...reference.headers } });
   assert.equal(parity(clone(), reference, false), null);
@@ -242,11 +313,16 @@ try {
   const files = publishedPaths();
   assert.equal(new Set(files).size, 118);
   const assetManifest = [], assetBytes = new Map();
+  let utf8AssetFiles = 0;
   for (const path of files) {
     const metadata = await lstat(join(destination, path));
     assert.ok(metadata.isFile() && metadata.size > 0 && metadata.size <= responseLimit);
     const bytes = await readFile(join(destination, path));
     assert.equal(bytes.length, metadata.size);
+    if (/\.(?:html|css|m?js|xml|txt|md|svg)$/.test(path)) {
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      utf8AssetFiles++;
+    }
     assetBytes.set(path, bytes);
     assetManifest.push({ path, bytes: bytes.length, sha256: digest(bytes) });
   }
@@ -269,6 +345,8 @@ try {
     sourceArtifactSha256: digest(JSON.stringify({ settings, modules: moduleManifest, assets: assetManifest }))
   };
   emit("CORPORATE_RUNTIME_MANIFEST", manifest);
+  const edgeExpectationSha256 = digest(JSON.stringify(liveEdgeExpectation));
+  emit("CORPORATE_LIVE_EDGE_EXPECTATION", { ...liveEdgeExpectation, edgeExpectationSha256 });
 
   const denyOutbound = { type: "fetcher", handler: () => {
     outboundAttempts++;
@@ -292,7 +370,13 @@ try {
     workers.push({
       config: { name: "corporate-asset-faults", compatibilityDate: settings.compatibilityDate, env: {},
         manifest: { mainModule: "fault.mjs", modulesRoot: scratch, modules: { "fault.mjs": { type: "esm", contents:
+          "const representations=" + JSON.stringify(representationFixtures.map(item => ({
+            mode: item.mode, type: item.type, bytes: item.bytes || [...Buffer.from(item.text)]
+          }))) + ";" +
           'export default {fetch(request) { const mode=request.headers.get("x-corporate-fixture");' +
+          'const item=representations.find(item=>item.mode===mode);if(item){const bytes=new Uint8Array(item.bytes);' +
+          'const middle=Math.max(1,Math.floor(bytes.length/2));const stream=new ReadableStream({start(c){c.enqueue(bytes.subarray(0,middle));c.enqueue(bytes.subarray(middle));c.close();}});' +
+          'return new Response(request.method==="HEAD"?null:stream,{headers:{"content-type":item.type}});}' +
           'if(mode==="throw")throw Error("synthetic asset provider failure");' +
           'if(mode==="broken")return new Response(new ReadableStream({start(c){c.error(Error("synthetic broken body"));}}),{headers:{"content-type":"text/html"}});' +
           'if(mode==="conditional")return new Response(null,{status:304,headers:{etag:"synthetic"}});' +
@@ -343,11 +427,13 @@ try {
   }
   const parityControls = comparatorControls(references[0].row);
   const diagnosticControls = checkDiagnostics(references[0].row);
+  const edgeControls = checkEdgeExpectation(references[0].row);
 
   if (liveMode) {
     phase = "live-read-only";
     const results = [], expires = performance.now() + 120000;
-    for (const { item, row: expected } of references) {
+    for (const { item, row: nativeExpected } of references) {
+      const expected = referenceAtEdge(nativeExpected, origin + item.path);
       currentCase = item.method + " " + item.path;
       const remaining = Math.floor(expires - performance.now());
       if (remaining < 1) break;
@@ -371,7 +457,8 @@ try {
       status: passed ? "PASS" : "FAIL", mode: "live-read-only", sourceSha,
       sourceArtifactSha256: manifest.sourceArtifactSha256, assetsArtifactSha256: manifest.assetsArtifactSha256,
       expected: references.length, checked: results.length, matched, complete, results, outboundAttempts, diagnosticControls,
-      providerWrites: 0, scope: "Public static GET/HEAD parity only; no login, Auth API, database, or Account activation"
+      liveEdgeExpectation, edgeExpectationSha256, edgeControls,
+      providerWrites: 0, scope: "Public static GET/HEAD source parity with a separately pinned hostname edge HSTS expectation; no login, Auth API, database, or Account activation"
     });
     if (!passed) process.exitCode = 1;
   } else {
@@ -417,6 +504,28 @@ try {
     const faultWorker = await runtime.getWorker("corporate-fault-release");
     const fault = (path, method, mode) => bounded(async signal => snapshot(await faultWorker.fetch(origin + path,
       { method, redirect: "manual", headers: { "x-corporate-fixture": mode }, signal }), signal));
+    phase = "utf8-representations";
+    for (const fixture of representationFixtures) {
+      let getPolicy;
+      const bytes = fixture.bytes ? Buffer.from(fixture.bytes) : Buffer.from(fixture.text);
+      for (const method of ["GET", "HEAD"]) {
+        currentCase = fixture.mode + " " + method + " " + fixture.path;
+        const row = await fault(fixture.path, method, fixture.mode);
+        security(row);
+        assert.equal(row.status, 200);
+        assert.equal(row.headers["content-type"], fixture.expectedType, "Preserve essence and explicit parameters");
+        assert.equal(row.bytes, method === "HEAD" ? 0 : bytes.length);
+        assert.equal(row.sha256, digest(method === "HEAD" ? Buffer.alloc(0) : bytes));
+        if (fixture.path === "/account") {
+          protectedSecurity(row, fixture.text);
+          if (method === "GET") getPolicy = row.headers["content-security-policy"];
+          else assert.equal(row.headers["content-security-policy"], getPolicy, "Protected HEAD retains the full computed CSP");
+        }
+        checks.push({ group: "utf8-representation", mode: fixture.mode, method, path: fixture.path,
+          status: row.status, contentType: row.headers["content-type"] });
+      }
+    }
+    phase = "provider-faults";
     for (const mode of ["partial", "conditional", "media", "broken", "throw"]) {
       for (const method of ["GET", "HEAD"]) {
         currentCase = mode + " " + method + " /account";
@@ -453,7 +562,8 @@ try {
       status: "PASS", mode: "local-workerd", sourceSha,
       sourceArtifactSha256: manifest.sourceArtifactSha256, assetsArtifactSha256: manifest.assetsArtifactSha256,
       runtime: { miniflare: miniflareVersion, workerd: workerdVersion, settings, outboundAttempts },
-      nativeAssetFiles: 118, productionModules: 4, checks, parityControls, diagnosticControls, deployed: false,
+      nativeAssetFiles: 118, utf8AssetFiles, productionModules: 4, checks, parityControls, diagnosticControls,
+      liveEdgeExpectation, edgeExpectationSha256, edgeControls, deployed: false,
       scope: "Native ASSETS plus explicitly isolated failure provider; no production or backend-readiness claim"
     });
   }

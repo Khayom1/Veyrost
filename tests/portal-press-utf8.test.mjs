@@ -15,9 +15,13 @@ test("public press kit uses UTF-8 for multilingual GET and HEAD", async () => {
   }
 });
 
-test("press-kit charset fix leaves other asset MIME types unchanged", async () => {
-  const response = await worker.fetch(new Request("https://veyrost.com/llms.txt"), env);
-  assert.equal(response.headers.get("Content-Type"), "text/plain");
+test("trusted plain-text assets declare UTF-8 and preserve multilingual GET and HEAD", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const response = await worker.fetch(new Request("https://veyrost.com/llms.txt", { method }), env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Content-Type"), "text/plain; charset=utf-8");
+    assert.equal(await response.text(), method === "GET" ? sample : "");
+  }
 });
 
 test("press-kit charset fix preserves preview noindex", async () => {
