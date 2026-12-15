@@ -257,7 +257,9 @@ begin
   values(operation_key,who,rid,intent->>'kind',intent->>'ref',intent->>'oid',intent->>'newRef',pinned_main,
    repo.revision-1,repo.revision,receipt_key,charge) returning * into entry;
  if (a->>'shared')::boolean then
-  perform studio_git_collab_private.event(rid,input->>'action',operation_key,detail);
+  -- Managers may inspect the shared audit, but actor-private recovery and
+  -- request-correlation identifiers belong only to the private journal.
+  perform studio_git_collab_private.event(rid,input->>'action',null,detail-'operationId'-'receiptId');
  end if;
  if entry.kind='delete' then receipt:=entry;
  elsif entry.kind='restore' then select * into receipt from studio_git_branch_private.operations where id=receipt_key;end if;
