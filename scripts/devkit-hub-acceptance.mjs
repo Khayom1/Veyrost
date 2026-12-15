@@ -451,6 +451,10 @@ try {
     for (const id of anchors) assert.equal(await page.locator('[id="' + id + '"]').count(), 1);
     const ids = await page.locator('[id]').evaluateAll(nodes => nodes.map(node => node.id));
     assert.equal(ids.length, new Set(ids).size, 'Unique document IDs');
+    assert.equal(await page.locator('.exit-code[aria-label]').count(), 0,
+      'Plain exit-code spans must not use prohibited generic-role naming');
+    assert.deepEqual(await page.locator('.exit-code').allTextContents(), ['0', '1', '2', '3', '4'],
+      'All native exit-code numbers remain readable');
     const resources = await page.locator('script[src],link[rel="stylesheet"],img[src],source[src]')
       .evaluateAll(nodes => nodes.map(node => node.src || node.href));
     for (const resource of resources) assert.equal(new URL(resource).origin, origin, 'Local runtime asset');
