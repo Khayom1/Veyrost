@@ -3,6 +3,7 @@
 export function draftClient(){
  const $=id=>document.getElementById(id),lang=$('language');
  const words={
+  branchGateUnavailable:["Branch management is currently unavailable. The earlier result is still unconfirmed. Refresh service availability before checking its recorded outcome.","Управление ветками сейчас недоступно. Результат предыдущего действия ещё не подтверждён. Обновите доступность сервиса перед проверкой записанного результата.","Идоракунии шохаҳо ҳоло дастнорас аст. Натиҷаи амали пешина ҳанӯз тасдиқ нашудааст. Пеш аз санҷидани натиҷаи сабтшуда дастрасии хидматро нав кунед."],
   language:["Language","Язык","Забон"],
   branchManage:["Canonical branch management","Управление ветками Git","Идоракунии шохаҳои Git"],
   branchReady:["Load current branch state and your deletion receipts before choosing an action.","Загрузите актуальное состояние веток и свои записи удаления перед выбором действия.","Пеш аз интихоби амал ҳолати ҷории шохаҳо ва сабтҳои ҳазфи худро бор кунед."],
@@ -156,7 +157,8 @@ export function draftClient(){
   branchCapability=r.branchLifecycle?.enabled===true&&validBranchLimits(r.branchLifecycle.limits)?{enabled:true,limits:r.branchLifecycle.limits}:null;
   branchView=null;branchConfirmation=null;branchLastOutcome=null;form['branch-confirm-name']='';form['branch-confirm-ack']=false;
   if(!branchPending)branchMessageSet('branchReady');
-  if(!repos.some(r=>r.repositoryId===repoChoice))repoChoice=repos[0]?.repositoryId||'';
+  if(branchPending)repoChoice=branchPending.request.repositoryId;
+  else if(!repos.some(r=>r.repositoryId===repoChoice))repoChoice=repos[0]?.repositoryId||'';
  }
  async function tree(c,g,offset=0){
   const reply=await api({action:'tree',draftId:current.draft.draftId,path:dir,offset},c,g);
@@ -246,8 +248,11 @@ export function draftClient(){
  function acceptBranchRepository(repo){
   if(!validBranchRepository(repo)||repo.repositoryId!==repoChoice)throw Error('UNAVAILABLE');
   const at=repos.findIndex(r=>r.repositoryId===repo.repositoryId);
-  if(at<0)throw Error('UNAVAILABLE');
-  repos=repos.map((r,i)=>i===at?repo:r);
+  if(at<0){
+   if(branchPending?.request.repositoryId!==repo.repositoryId)throw Error('UNAVAILABLE');
+   repos=[...repos,repo];
+  }else repos=repos.map((r,i)=>i===at?repo:r);
+  if(branchPending?.request.repositoryId===repo.repositoryId)branchPending.repository=repo;
   if(current?.repository?.repositoryId===repo.repositoryId){
    const stale=current.repository.revision!==repo.revision||current.repository.refs[current.draft.ref]!==repo.refs[current.draft.ref];
    current={...current,repository:repo,draft:{...current.draft,stale:current.draft.stale||stale}};
@@ -378,7 +383,7 @@ export function draftClient(){
    if(confirm.kind==='rename')request.newRef=confirm.newRef;else request.confirmation=confirm.ref.slice(11);
    request.operationId=operationId;
   }
-  branchPending={kind:confirm.kind,ref:confirm.ref,oid:confirm.oid,request:Object.freeze(request)};
+  branchPending={kind:confirm.kind,ref:confirm.ref,oid:confirm.oid,repository:structuredClone(repo),request:Object.freeze(request)};
   branchConfirmation=null;form['branch-retry-confirm']=false;branchMessageSet('branchWorking');
   void branchTask((c,g)=>sendBranchMutation(c,g));
  }
@@ -387,17 +392,25 @@ export function draftClient(){
  }
 
  function drawBranches(host,selectedRepo){
-  if(branchCapability?.enabled!==true)return;
+  if(branchCapability?.enabled!==true){
+   if(!branchPending)return;
+   const hold=group('branchManage');hold.id='branch-management';
+   hold.append(node('p',t('branchGateUnavailable'),{id:'branch-status',role:'status','aria-live':'polite','aria-atomic':'true',tabindex:'-1','data-state':'unconfirmed'}),
+    node('p',branchPending.ref.slice(11)+' · '+branchPending.oid),
+    branchButton('refresh','branch-feature-refresh',()=>branchTask(refresh)),
+    node('a',t('branchBrowse'),{href:'/git-workspace'}));
+   host.append(hold);return;
+  }
   const box=group('branchManage');box.id='branch-management';box.setAttribute('aria-busy',String(busy));
   const notice=node('p',null,{id:'branch-status',role:'status','aria-live':'polite','aria-atomic':'true',tabindex:'-1'});
   box.append(notice);
-  const repo=branchRepository(),visible=repo||selectedRepo;
+  const repo=branchRepository(),visible=repo||selectedRepo||branchPending?.repository;
   if(!visible){if(!branchPending)branchMessageSet('branchWriteRequired');host.append(box);branchFeedback();return;}
   const canWrite=Array.isArray(visible.permissions)&&visible.permissions.includes('write'),archived=visible.archived===true;
   const load=branchButton('branchLoad','branch-state-refresh',()=>branchTask(async(c,g)=>{
    if(branchPending)await lookupBranchOutcome(c,g);
    else{await readBranchState(c,g);branchMessageSet('branchRefreshDone');}
-  }),!canWrite||archived);
+  }),!canWrite);
   box.append(load);
   if(!canWrite)box.append(node('p',t('branchWriteRequired')));
   if(archived)box.append(node('p',t('branchArchived')));
@@ -491,30 +504,32 @@ export function draftClient(){
  function drawChoices(){
   const host=$('choices');host.replaceChildren();
   const controls=row(),rLabel=node('label',t('repositories')),rSelect=node('select',null,{id:'repository','aria-label':t('repositories')});
-  for(const repo of repos){const option=node('option',repo.name,{value:repo.repositoryId});rSelect.append(option);}
+  const displayRepos=branchPending&&!repos.some(r=>r.repositoryId===branchPending.request.repositoryId)?[...repos,branchPending.repository]:repos;
+  for(const repo of displayRepos){const option=node('option',repo.name,{value:repo.repositoryId});rSelect.append(option);}
   rSelect.value=repoChoice;rSelect.disabled=busy||dirty||!!branchPending;
   rSelect.onchange=()=>{repoChoice=rSelect.value;refChoice='';branchView=null;branchRef='';branchConfirmation=null;branchLastOutcome=null;branchMessageSet('branchReady');drawChoices();};rLabel.append(rSelect);
   const bLabel=node('label',t('branch')),bSelect=node('select',null,{id:'branch','aria-label':t('branch')});
-  const repo=repos.find(r=>r.repositoryId===repoChoice),refs=Object.keys(repo?.refs||{}).filter(ref=>ref!=='refs/heads/main'&&!repo.protectedRefs?.includes(ref));
+  const repo=displayRepos.find(r=>r.repositoryId===repoChoice),refs=Object.keys(repo?.refs||{}).filter(ref=>ref!=='refs/heads/main'&&!repo.protectedRefs?.includes(ref));
   for(const ref of refs)bSelect.append(node('option',ref.slice(11),{value:ref}));
   if(!refs.includes(refChoice))refChoice=refs[0]||'';bSelect.value=refChoice;bSelect.disabled=busy||dirty;
   bSelect.onchange=()=>{refChoice=bSelect.value;};bLabel.append(bSelect);controls.append(rLabel,bLabel);
   controls.append(button('open',()=>task(async(c,g)=>{
    const reply=await api({action:'open',repositoryId:repo.repositoryId,revision:repo.revision,ref:refChoice,oid:repo.refs[refChoice]},c,g);
    setCurrent(reply);selected=null;dir='';await tree(c,g);await refresh(c,g);
-  }),!repo||!refChoice||dirty));
+  }),!repo||!refChoice||dirty||repo.archived===true||!repo.permissions?.includes('write')));
   controls.append(button('refresh',()=>task(refresh),dirty));host.append(controls);
   if(!refs.length)host.append(node('p',t('noBranch')));
   const branchGroup=group('createBranch'),baseLabel=node('label',t('baseBranch')),baseSelect=node('select',null,{'aria-label':t('baseBranch'),id:'branch-base'});
   for(const source of Object.keys(repo?.refs||{}))baseSelect.append(node('option',source.slice(11),{value:source}));
   if(!Object.hasOwn(repo?.refs||{},form['branch-base']||''))form['branch-base']='refs/heads/main';
-  baseSelect.value=form['branch-base'];baseSelect.disabled=busy||dirty;baseSelect.onchange=()=>{form['branch-base']=baseSelect.value;};baseLabel.append(baseSelect);
-  const name=field('branchName','branch-name');name.input.maxLength=48;name.input.disabled=busy||dirty;
+  baseSelect.value=form['branch-base'];baseSelect.disabled=busy||dirty||!!branchPending||repo?.archived===true||!repo?.permissions?.includes('write');baseSelect.onchange=()=>{form['branch-base']=baseSelect.value;};baseLabel.append(baseSelect);
+  const name=field('branchName','branch-name');name.input.maxLength=48;name.input.disabled=busy||dirty||!!branchPending||repo?.archived===true||!repo?.permissions?.includes('write');
   branchGroup.append(baseLabel,name.label,button('createBranch',()=>{
+   if(branchPending||repo?.archived===true||!repo?.permissions?.includes('write'))return;
    const baseRef=$('branch-base').value,ref='refs/heads/'+$('branch-name').value;
    task(async(c,g)=>{await api({action:'createBranch',repositoryId:repo.repositoryId,revision:repo.revision,baseRef,baseOid:repo.refs[baseRef],ref},c,g);
     form['branch-name']='';refChoice=ref;await refresh(c,g);});
-  },!repo||dirty));host.append(branchGroup);
+  },!repo||dirty||!!branchPending||repo?.archived===true||!repo?.permissions?.includes('write')));host.append(branchGroup);
   drawBranches(host,repo);
   host.append(node('h2',t('available')));
   if(!drafts.length)host.append(node('p',t('none')));
@@ -616,7 +631,7 @@ export function draftClient(){
   if(focused&&$(focused)){ $(focused).focus();if(selection)$('editor').setSelectionRange(...selection); }
  }
  lang.value=['ru','tg'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';lang.onchange=draw;
- window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+ window.addEventListener('beforeunload',event=>{if(dirty||branchPending){event.preventDefault();event.returnValue='';}});
  window.addEventListener('pagehide',()=>{
   epoch++;serial++;clearTimeout(autosave);controller?.abort();controller=null;busy=false;clearBranchMemory();wipe();repos=[];drafts=[];entries=[];
   $('choices').replaceChildren();$('work').replaceChildren();$('work').hidden=true;$('status').textContent='';
