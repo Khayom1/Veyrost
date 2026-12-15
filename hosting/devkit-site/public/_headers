@@ -1,0 +1,24 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), clipboard-read=(), clipboard-write=(self)
+  Cache-Control: public, max-age=0, must-revalidate
+
+/release.json
+  Content-Type: application/json; charset=utf-8
+
+/checksums.txt
+  Content-Type: text/plain; charset=utf-8
+
+/offline-guide.txt
+  Content-Type: text/plain; charset=utf-8
+
+/tg/offline-guide.txt
+  Content-Type: text/plain; charset=utf-8
+
+/ru/offline-guide.txt
+  Content-Type: text/plain; charset=utf-8

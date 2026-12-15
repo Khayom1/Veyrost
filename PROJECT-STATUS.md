@@ -1,5 +1,21 @@
 # VEYROST company status
 
+## 15 December 2026 source integration
+
+The reviewed Account, Studio and Lab Notes foundation is merged in [PR #230](https://github.com/Khayom1/Veyrost/pull/230), merge `5cf335b287e78287784c464d20c4f3aa614ad510`. Its exact corrected head `0a3d8a45684e0ad44ac95e045fbe13057528fbf0` passed all 15 applicable workflows. [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/49591147068) passed 1,498 of 1,500 Node tests with zero failures and two existing shallow-history skips, plus 900 responsive browser checks. The separate [full fetched-history audit](https://github.com/Khayom1/Veyrost/actions/runs/49591146969) passed with no finding or coverage issue in its reachable-object scope. [Isolated Account Auth](https://github.com/Khayom1/Veyrost/actions/runs/49591146941) and the PostgreSQL/Git/Chromium product gates passed with disposable identities and services.
+
+This source adds the separate native DEVKIT product hub in `hosting/devkit-site/`: complete English, Tajik and Russian guides, immutable source download and checksum, selectable installation/review commands, offline guides and explicit platform/coverage limits. DEVKIT remains a local command-line tool; the hub accepts no source upload and requires no account. Its [0.3.0 source](https://github.com/Khayom1/VEYROST-DEVKIT/tree/9c97d4a8490401b14a00c2ba0c1f3b7451e25e2f) and [actual public archive installation](https://github.com/Khayom1/VEYROST-DEVKIT/actions/runs/49587431248) are separate from website deployment.
+
+The new hub workflow requires real Chromium journeys and execution of the unchanged copied installation/review commands. Its main-only live job compares deployed bytes and headers against the exact checked-out source. A source or local-browser pass alone does not establish that `devkit.veyrost.com` is deployed. Corporate discovery publication follows the live hub gate.
+
+The new public Studio release workflow exercises the exact existing seven-module release artifact in local workerd with no bindings or outbound requests. It checks public responses and disabled private/Git/OAuth/webhook boundaries; it does not enable the separate private product backend. Its main-only live job compares 40 anonymous GET/HEAD responses with the exact local workerd artifact. Provider deployment and post-deployment verification remain distinct gates.
+
+A separate main-only corporate content gate first verifies six unchanged public account/auth assets against the transformed source artifact, then verifies the six discovery surfaces being published. It reports the sensitive-asset baseline separately; a content mismatch is still a failed release gate. Neither check logs response bodies or uses customer credentials.
+
+The owner's current instructions authorize routine zero-additional-cost configuration and publication of suitable product subdomains. They do not authorize paid resources, destructive customer changes, secret/permission expansion or activation of a proposed legal retention policy. Production Account still requires the actual private recovery exercise, approved retention decisions, direct Auth product-token boundary and deployed-source/session acceptance. These unresolved gates do not become verified through source CI.
+
+## Previous engineering baseline — 14 December 2026
+
 Advanced engineering evidence updated on **14 December 2026**.
 The cycle began at main `35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3`.
 The verified source checkpoint after all 16 feature/engineering PRs is

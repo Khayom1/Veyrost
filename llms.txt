@@ -6,12 +6,19 @@ New custom development requests are not accepted. Existing customers can access 
 
 ## VEYROST Studio
 
-Users can independently create and edit source files in VEYROST Studio from a phone, tablet or computer. Available features include source templates, code search, local diagnostics, supported public GitHub file import and ZIP/JSON export. Private cloud storage requires a verified account and MFA and has resource limits. Templates do not execute Python or Node.js; code execution, hosting, automatic publishing and AI integration are not currently available. Personal GitHub authorization is not yet generally available. Device-local repositories also support commits, branches, local pull requests with fast-forward merging, and issue tracking; these actions do not publish to GitHub.
+Users can independently create and edit source files in VEYROST Studio from a phone, tablet or computer. Available features include source templates, code search, local diagnostics, supported public GitHub file import and ZIP/JSON export. Private cloud storage and native Git hosting are not publicly available. Templates do not execute Python or Node.js; code execution, hosting, automatic publishing and AI integration are not currently available. Personal GitHub authorization is not yet generally available. Device-local repositories also support commits, branches, local pull requests with fast-forward merging, and issue tracking; these actions do not publish to GitHub.
+
+## VEYROST-DEVKIT
+
+DEVKIT 0.3.0 is an MIT-licensed local Node.js command-line toolkit, published as an immutable source distribution. It provides bounded repository scans, explicit coverage, review snapshots, conservative comparisons and offline reports. It does not require an Account login or upload the scanned repository. Findings support engineering review and do not certify security. The official product hub at https://devkit.veyrost.com/ provides English, Tajik and Russian installation, download and review guides; it does not run the native scanner in a browser. Linux installation and Chromium reports were verified; other operating systems remain unverified for this release. The source revision is 9c97d4a8490401b14a00c2ba0c1f3b7451e25e2f; npm registry publication, a Git tag and a GitHub Release are not claimed.
 
 ## Official public pages
 
 - [Home](https://veyrost.com/)
 - [Products](https://veyrost.com/products)
+- [DEVKIT installation and review guides](https://devkit.veyrost.com/)
+- [DEVKIT роҳнамои тоҷикӣ](https://devkit.veyrost.com/tg/)
+- [DEVKIT руководство на русском](https://devkit.veyrost.com/ru/)
 - [Open VEYROST Studio](https://studio.veyrost.com/)
 - [VEYROST Studio public overview](https://studio.veyrost.com/about)
 - [Studio public sitemap](https://studio.veyrost.com/sitemap.xml)
