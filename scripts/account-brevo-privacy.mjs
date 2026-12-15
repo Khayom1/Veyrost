@@ -3,6 +3,8 @@
 // No message body/OTP, provider secret, or raw provider response is logged or returned.
 import {createHash} from "node:crypto";
 const endpoint="https://api.brevo.com/v3";
+// An internal sentinel cannot be supplied by an untrusted JSON response.
+const contactNotFound=Symbol("contact_not_found");
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const emailPattern=/^[^\s@<>/\\]+@[^\s@<>/\\]+\.[^\s@<>/\\]+$/;
 const datePattern=/^\d{4}-\d{2}-\d{2}$/;
@@ -19,7 +21,7 @@ async function call(input,path,method="GET",query={}){
  const url=new URL(endpoint+path);
  for(const [key,value] of Object.entries(query))url.searchParams.set(key,String(value));
  let res;try{res=await (input.fetchImpl||fetch)(url,{method,headers:{"api-key":input.apiKey,accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});}catch{throw Error("brevo_transport_unavailable");}
- if(res.status===404&&method==="GET"&&path.startsWith("/contacts/"))return {absent:true};
+ if(res.status===404&&method==="GET"&&path.startsWith("/contacts/"))return contactNotFound;
  if(!res.ok)throw Error("brevo_http_"+res.status);
  if(method==="DELETE"){if(res.status!==204)throw Error("brevo_delete_not_confirmed");return {accepted:true};}
  const reader=res.body?.getReader();if(!reader)throw Error("brevo_invalid_response");
@@ -31,8 +33,8 @@ const safeString=v=>typeof v==="string"?v.slice(0,512):null;
 const contactPath=email=>"/contacts/"+encodeURIComponent(email);
 async function getContact(input,email){
  const data=await call(input,contactPath(email),"GET",{identifierType:"email_id"});
- if(data.absent===true)return null;
- if(normalize(data.email)!==email||!Number.isSafeInteger(data.id)||data.id<1)throw Error("brevo_contact_mismatch");
+ if(data===contactNotFound)return null;
+ if(!data||typeof data!=="object"||Array.isArray(data)||data.absent===true||normalize(data.email)!==email||!Number.isSafeInteger(data.id)||data.id<1)throw Error("brevo_contact_mismatch");
  return {id:data.id,email,createdAt:safeString(data.createdAt),modifiedAt:safeString(data.modifiedAt),emailBlacklisted:data.emailBlacklisted===true,smsBlacklisted:data.smsBlacklisted===true};
 }
 async function getEvents(input,scope){
