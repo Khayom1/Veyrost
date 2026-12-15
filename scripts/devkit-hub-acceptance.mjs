@@ -44,6 +44,11 @@ const record = (name, details = {}) => {
   console.log('PASS ' + name + ' ' + JSON.stringify(details));
 };
 const sha256 = value => createHash('sha256').update(value).digest('hex');
+const describeViolations = violations => violations.map(item => ({
+  id: item.id,
+  nodes: item.nodes.length,
+  targets: item.nodes.slice(0, 5).map(node => node.target)
+}));
 
 const assets = new Map();
 async function inventory(directory, prefix = '') {
@@ -64,7 +69,7 @@ assert.ok(assets.size >= 10 && assets.size <= 64, 'Bounded complete static asset
 const totalBytes = [...assets.values()].reduce((n, data) => n + data.length, 0);
 assert.ok(totalBytes <= 1024 * 1024, 'Hub asset payload remains below 1 MiB');
 for (const path of ['/index.html', '/tg/index.html', '/ru/index.html', '/404.html', '/assets/hub.css',
-  '/assets/hub.mjs', '/assets/veyrost-emblem.png', '/release.json', '/checksums.txt', '/_headers', '/_redirects']) {
+  '/assets/hub.mjs', '/assets/veyrost-emblem.svg', '/assets/veyrost-emblem.png', '/release.json', '/checksums.txt', '/_headers', '/_redirects']) {
   assert.ok(assets.has(path), 'Required product asset: ' + path);
 }
 const manifest = JSON.parse(assets.get('/release.json').toString('utf8'));
@@ -204,6 +209,30 @@ async function open(page, path, expected = 200) {
   assert.equal(response.status(), expected, path + ' HTTP status');
   assertSecurityHeaders(await response.allHeaders());
   return response;
+}
+// The canonical SVG embeds the existing raster mark. A successful SVG load alone
+// would not prove that its inner image paints under the actual response CSP.
+async function visibleEmblem(page) {
+  const result = await page.locator('.company-link img').evaluate(async image => {
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0, 64, 64);
+    const pixels = context.getImageData(0, 0, 64, 64).data;
+    let paintedPixels = 0;
+    for (let offset = 3; offset < pixels.length; offset += 4) {
+      if (pixels[offset] !== 0) paintedPixels++;
+    }
+    return {
+      path: new URL(image.currentSrc).pathname,
+      width: image.naturalWidth, height: image.naturalHeight, paintedPixels
+    };
+  });
+  assert.equal(result.path, '/assets/veyrost-emblem.svg', 'Visible canonical brand image');
+  assert.deepEqual([result.width, result.height], [512, 512], 'Canonical emblem dimensions');
+  assert.ok(result.paintedPixels > 0, 'Canonical emblem paints nontransparent pixels under the actual CSP');
+  return result;
 }
 async function reflow(page, label) {
   const measured = await page.evaluate(() => {
@@ -401,6 +430,7 @@ try {
     await attachClipboardObserver(context);
     const page = await pageFor(context, { axe: true });
     await open(page, locale.path);
+    const emblem = await visibleEmblem(page);
     assert.equal(await page.locator('html').getAttribute('lang'), locale.lang);
     assert.equal(await page.locator('main').count(), 1);
     assert.equal(await page.locator('h1').count(), 1);
@@ -451,7 +481,7 @@ try {
       const audit = await page.evaluate(() => axe.run(document, {
         runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
       }));
-      assert.deepEqual(audit.violations.map(item => ({ id: item.id, nodes: item.nodes.length })), [],
+      assert.deepEqual(describeViolations(audit.violations), [],
         locale.lang + '/' + width + ' automated accessibility violations');
       for (const item of audit.incomplete) axeIncomplete.add(item.id);
     }
@@ -469,7 +499,7 @@ try {
       commandsByLanguage[locale.lang].before);
     await reflow(page, locale.lang + ' loaded offline');
     record('localized browser journey', {
-      locale: locale.lang, widths, copiedCommands: commands.length, guide,
+      locale: locale.lang, widths, copiedCommands: commands.length, guide, emblem,
       axeIncomplete: [...axeIncomplete], offline: 'loaded page navigation and copy; no offline reload promise'
     });
     await context.close();
@@ -526,6 +556,7 @@ try {
   const errorContext = await contextFor();
   const errorPage = await pageFor(errorContext, { axe: true });
   await open(errorPage, '/missing-hub-acceptance-path', 404);
+  const errorEmblem = await visibleEmblem(errorPage);
   assert.equal(await errorPage.locator('h1').count(), 1);
   for (const locale of locales) assert.ok(await errorPage.locator('a[href="' + locale.path + '"]').count());
   for (const width of widths) {
@@ -535,8 +566,8 @@ try {
   const errorAudit = await errorPage.evaluate(() => axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
   }));
-  assert.deepEqual(errorAudit.violations.map(item => item.id), []);
-  record('real 404 response with localized recovery links', { widths });
+  assert.deepEqual(describeViolations(errorAudit.violations), [], '404 automated accessibility violations');
+  record('real 404 response with localized recovery links', { widths, emblem: errorEmblem });
   await errorContext.close();
 
   const securityContext = await contextFor();

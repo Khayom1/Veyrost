@@ -6,7 +6,7 @@ New custom development requests are not accepted. Existing customers can access 
 
 ## VEYROST Studio
 
-Users can independently create and edit source files in VEYROST Studio from a phone, tablet or computer. Available features include source templates, code search, local diagnostics, supported public GitHub file import and ZIP/JSON export. Private cloud storage requires a verified account and MFA and has resource limits. Templates do not execute Python or Node.js; code execution, hosting, automatic publishing and AI integration are not currently available. Personal GitHub authorization is not yet generally available. Device-local repositories also support commits, branches, local pull requests with fast-forward merging, and issue tracking; these actions do not publish to GitHub.
+Users can independently create and edit source files in VEYROST Studio from a phone, tablet or computer. Available features include source templates, code search, local diagnostics, supported public GitHub file import and ZIP/JSON export. Private cloud storage and native Git hosting are not publicly available. Templates do not execute Python or Node.js; code execution, hosting, automatic publishing and AI integration are not currently available. Personal GitHub authorization is not yet generally available. Device-local repositories also support commits, branches, local pull requests with fast-forward merging, and issue tracking; these actions do not publish to GitHub.
 
 ## VEYROST-DEVKIT
 

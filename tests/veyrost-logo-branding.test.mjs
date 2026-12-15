@@ -22,8 +22,9 @@ test("all public HTML routes use the canonical self-contained SVG favicon and ke
   const routes = htmlFiles.filter(path => path !== "googlecd88ff81f0b6c527.html");
   for (const path of routes) {
     const html = await read(path);
-    // The 404 body and project profiles can serve at nested canonical URLs; assets must resolve from the origin.
-    const prefix = (path === "404.html" || path === "hosting/account-center-pilot.html" || /^project-[a-z0-9-]+\.html$/.test(path)) ? "/assets/" : "../".repeat(path.split("/").length-1)+"assets/";
+    // The 404 body and project profiles can serve at nested canonical URLs.
+    // The DEVKIT public directory is a separate deployed origin, not a nested corporate URL.
+    const prefix = (path === "404.html" || path === "hosting/account-center-pilot.html" || path.startsWith("hosting/devkit-site/public/") || /^project-[a-z0-9-]+\.html$/.test(path)) ? "/assets/" : "../".repeat(path.split("/").length-1)+"assets/";
     // The canonical home must advertise the crawlable PNG, not the retired noindex image URL.
     const png = path === "index.html" ? "veyrost-logo.png" : "veyrost-emblem.png";
     assert.ok(html.includes(`rel="icon" type="image/png" sizes="256x256" href="${prefix}${png}"`), path + " favicon");
@@ -69,4 +70,15 @@ test("repository social artwork uses the same official mark", async () => {
   const cover = await read("assets/veyrost-social-preview.svg");
   assert.equal(extract(cover), emblem);
   assert.doesNotMatch(cover, /engineering group/i);
+});
+
+
+test("the independent DEVKIT origin retains exact approved company emblem assets", async () => {
+  for (const file of ["veyrost-emblem.png", "veyrost-emblem.svg"]) {
+    const [company, product] = await Promise.all([
+      readFile(resolve(root, "assets", file)),
+      readFile(resolve(root, "hosting/devkit-site/public/assets", file))
+    ]);
+    assert.deepEqual(product, company, file + " must preserve the exact existing brand asset");
+  }
 });
