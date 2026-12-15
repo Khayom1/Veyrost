@@ -185,10 +185,6 @@ try{
  assert.equal((await git(browserReader,['show','-s','--format=%an <%ae>;%cn <%ce>',browserCommit.createdOid])).toString().trim(),'VEYROST Studio <review@studio.veyrost.invalid>;VEYROST Studio <review@studio.veyrost.invalid>');
  for(const user of Object.values(users))assert.equal((await git(browserReader,['cat-file','commit',browserCommit.createdOid])).toString().includes(user.ownerId),false);
  await git(browserReader,['fsck','--strict']);
- // The separate acceptance module uses new synthetic identities/repositories and
- // the same real TLS pools, Git service, network isolation and Chromium image.
- await canonicalBranchAcceptance({admin,pool:debug,orgPool,native,org,broker,verify,active,issuer,
-  git,gitOrigin,clientRoot,fixtureRoot:root});
  // A revoked team permission affects both the old Git grant and private draft
  // reads. Its former owner can erase the draft without retrieving source.
  const oldGrant=await broker.issue(b,repositoryId,'read');
@@ -259,6 +255,25 @@ try{
  assert.equal((await admin.query('select count(*)::int n from studio_git_draft_private.events')).rows[0].n,journalCount+1);
  assert.equal((await evidence()).digest,beforeAudit.digest);
  console.log('PASS normal audit saturation rolls back mutations without skipped evidence; reserved discard works at revision255 and retains canonical Git');
+
+ // Restore only the deliberately injected audit boundary after every assertion
+ // above has proved reserved discard. Keep the real event and discarded draft;
+ // no product TTL/MFA rule or retained record is changed by this fixture repair.
+ const repairedEvent=await admin.query("update studio_git_draft_private.events set sequence=$1 where sequence=4097 and draft_id=$2 and action='discard'",[journalCount+1,one.draft.draftId]);
+ assert.equal(repairedEvent.rowCount,1);
+ await admin.query("update studio_git_draft_private.budget set events=(select count(*) from studio_git_draft_private.events),event_bytes=(select coalesce(sum(octet_length(jsonb_build_object('actor',actor,'action',action,'draft',draft_id,'details',details)::text)),0) from studio_git_draft_private.events)");
+ const repairedCounters=(await admin.query("select b.events,b.event_bytes,(select count(*)::int from studio_git_draft_private.events) as actual_events,(select coalesce(sum(octet_length(jsonb_build_object('actor',actor,'action',action,'draft',draft_id,'details',details)::text)),0)::int from studio_git_draft_private.events) as actual_bytes,(select max(sequence) from studio_git_draft_private.events) as last_sequence from studio_git_draft_private.budget b")).rows[0];
+ assert.equal(repairedCounters.events,repairedCounters.actual_events);
+ assert.equal(repairedCounters.event_bytes,repairedCounters.actual_bytes);
+ assert.equal(repairedCounters.last_sequence,repairedCounters.actual_events);
+ assert.equal((await admin.query('select revision from studio_git_draft_private.drafts where id=$1',[one.draft.draftId])).rows[0].revision,256);
+ console.log('PASS fixture-only boundary restoration retains the actual reserved event and discarded revision256; counters equal journal rows');
+
+ // Fresh synthetic branch identities start after the last authenticated legacy
+ // check. Both phases use unchanged real MFA/expiry rules and the same isolated
+ // TLS pools, native Git service and Chromium image.
+ await canonicalBranchAcceptance({admin,pool:debug,orgPool,native,org,broker,verify,active,issuer,
+  git,gitOrigin,clientRoot,fixtureRoot:root});
 
  const snapshot=async()=>(await admin.query("select (select jsonb_agg(jsonb_build_object('id',repository_id,'digest',digest) order by repository_id) from studio_git_private.repositories) repositories,(select count(*)::int from studio_git_draft_private.drafts) drafts,(select count(*)::int from studio_git_draft_private.events) events")).rows[0];
  const retention=await snapshot();app.stop();assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);

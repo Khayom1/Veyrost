@@ -195,7 +195,7 @@ export async function branchBrowserAcceptance({http,users,active,repositoryId,po
   for(const value of languageLabels){assert.ok(value.rename&&value.remove);if(value.language!=='en')assert.match(value.rename,/[\u0400-\u052f]/);}
   await page.locator('#language').selectOption('en');await page.setViewportSize({width:360,height:840});
 
-  await scenario('lost committed response and manual exact-request recovery never charge a second revision/event',async()=>{
+  await scenario('lost committed response survives archival/list omission; exact manual recovery never charges twice',async()=>{
    const name='spare',before=await snapshot('owner',repositoryId),beforeJournal=await journalStats();
    await page.locator('#branch-state-refresh').click();await idle(page);await deletePanel(page,name);await page.locator('#branch-confirm-name').fill(name);
    blockOutcomes=true;
@@ -208,12 +208,28 @@ export async function branchBrowserAcceptance({http,users,active,repositoryId,po
    await page.locator('#branch-retry-original').waitFor({state:'visible'});
    assert.equal(attempts.length,start+1,'Ambiguous outcome must not trigger automatic mutation retry');
    assert.equal(await page.locator('#branch-retry-original').isDisabled(),true);
+   await post('owner',{action:'repositoryArchive',repositoryId,revision:afterCommit.revision},200,'/api/native-git');
+   const archived=await snapshot('owner',repositoryId);assert.equal(archived.archived,true);
+   assert.equal(archived.revision,afterCommit.revision+1);
+   assert.equal((await post('owner',{action:'repositories'})).repositories.some(r=>r.repositoryId===repositoryId),false);
+   await page.getByRole('button',{name:'Refresh repositories and drafts',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('#branch-management')?.getAttribute('aria-busy')==='false');
+   assert.equal(await page.locator('#repository').inputValue(),repositoryId,'Pending recovery lost its original archived repository');
    await page.locator('#branch-retry-confirm').check();blockOutcomes=false;
    await page.locator('#branch-retry-original').click();await idle(page);
    await page.locator('#branch-restore-'+committed.response.receipt.receiptId).waitFor({state:'visible'});
    for(const attempt of attempts.slice(start))assert.deepEqual(attempt.data,committed.data,'Manual retry changed frozen request or operationId');
-   assert.equal((await snapshot('owner',repositoryId)).revision,afterCommit.revision);assert.deepEqual(await journalStats(),charged);
+   assert.equal((await snapshot('owner',repositoryId)).revision,archived.revision);assert.deepEqual(await journalStats(),charged);
+   assert.equal(attempts.length,start+2,'Manual retry must reuse exactly one original request');
+   assert.equal(await page.locator('#branch-rename-review').isDisabled(),true);
+   assert.equal(await page.locator('#branch-delete-review').isDisabled(),true);
+   assert.equal(await page.locator('#branch-restore-'+committed.response.receipt.receiptId).isDisabled(),true);
+   assert.equal(await page.getByRole('button',{name:'Open private draft',exact:true}).isDisabled(),true);
+   assert.equal(await page.getByRole('group',{name:'Create branch',exact:true}).getByRole('button',{name:'Create branch',exact:true}).isDisabled(),true);
+   assert.equal(await page.locator('#branch-state-refresh').isDisabled(),false);
    fault.release();await page.evaluate(()=>{window.__branchFixtureShortDeadline=false;});
+   await post('owner',{action:'repositoryUnarchive',repositoryId,revision:archived.revision},200,'/api/native-git');
+   await page.locator('#branch-state-refresh').click();await idle(page);
    expectedRefs['spare']=committed.response.receipt.oid;
    await page.locator('#branch-restore-'+committed.response.receipt.receiptId).click();await page.locator('#branch-confirm-name').fill('spare');
    assert.equal((await submit(page,'restoreBranch')).status,200);
