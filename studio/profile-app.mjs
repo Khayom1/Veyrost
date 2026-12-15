@@ -83,7 +83,7 @@ export function createProfileApp({enabled=false,publicEnabled=false,store,verify
  };
 }
 export function createStudioProfileBackend({enabled=false,publicEnabled=false,pool,gateway,admit,origin}={}){
- if(!enabled)return Object.freeze({fetch:createProfileApp()});
+ if(enabled!==true)return Object.freeze({fetch:createProfileApp()});
  if(typeof gateway?.verifyBrowserSession!=='function'||typeof gateway?.verifyLiveSession!=='function')throw Error('Account gateway required');
  const store=createProfileStore({pool,verifyLiveSession:gateway.verifyLiveSession});
  return Object.freeze({store,fetch:createProfileApp({enabled:true,publicEnabled,store,verifyBrowserSession:gateway.verifyBrowserSession,admit,origin})});

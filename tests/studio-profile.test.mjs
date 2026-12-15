@@ -117,3 +117,29 @@ for(const scenario of ['abort','session-expiry','mfa-expiry','deadline']){
   assert.match(response.headers.get('cache-control'),/no-store/);
  });
 }
+
+test('standalone profile activation requires literal true and preserves private API admission',async()=>{
+ const origin='https://studio.veyrost.com';
+ let admissions=0,sessions=0,connections=0;
+ const options={origin,publicEnabled:true,
+  pool:{options:boundedPool,connect:async()=>{connections++;throw Error('Unexpected database connection')}},
+  gateway:{verifyBrowserSession:async()=>{sessions++;return null},verifyLiveSession:async()=>false},
+  admit:async()=>{admissions++;return true}};
+ const request=path=>path==='/api/profile'?new Request(origin+path,{method:'POST',
+  headers:{origin,'content-type':'application/json'},body:JSON.stringify({action:'get'})}):new Request(origin+path);
+ for(const enabled of ['false','true',1,{},[],false,0,null]){
+  const backend=createStudioProfileBackend({...options,enabled});
+  for(const path of ['/profile','/profile.js','/profile.css','/api/profile','/developers','/api/developers?query=&after=']){
+   const response=await backend.fetch(request(path));
+   assert.equal(response.status,503,path+' must remain disabled for '+String(enabled));
+   assert.match(response.headers.get('cache-control'),/no-store/);
+  }
+ }
+ assert.deepEqual({admissions,sessions,connections},{admissions:0,sessions:0,connections:0});
+ const enabled=createStudioProfileBackend({...options,enabled:true,publicEnabled:false});
+ assert.equal((await enabled.fetch(request('/profile'))).status,200);
+ const denied=await enabled.fetch(request('/api/profile'));
+ assert.equal(denied.status,401);assert.deepEqual(await denied.json(),{error:'ACCESS_DENIED'});
+ assert.equal((await enabled.fetch(request('/developers'))).status,503);
+ assert.deepEqual({admissions,sessions,connections},{admissions:1,sessions:1,connections:0});
+});
