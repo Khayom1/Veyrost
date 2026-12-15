@@ -111,8 +111,13 @@ export async function draftBrowserAcceptance({app,users,active,repositoryId,brow
   const after=(await native.get(users.b,repositoryId)).refs['refs/heads/work'];
   assert.notEqual(after,before);assert.equal((await api('b',{action:'get',draftId})).draft.changes.length,0);
   assert.match(await b.locator('#status').textContent(),new RegExp(after));
-  for(const [language,title]of [['tg','Муҳаррири Git-и аслӣ'],['ru','Редактор канонического Git'],['en','Canonical Git editor']]){
-   await b.getByLabel('Language',{exact:true}).selectOption(language);await b.getByRole('heading',{level:1,name:title,exact:true}).waitFor();
+  for(const [language,label,title]of [['tg','Забон','Муҳаррири Git-и аслӣ'],['ru','Язык','Редактор канонического Git'],['en','Language','Canonical Git editor']]){
+   const languageControl=b.locator('#language');
+   await languageControl.selectOption(language);await b.getByRole('heading',{level:1,name:title,exact:true}).waitFor();
+   assert.equal(await languageControl.inputValue(),language);
+   assert.equal(await b.locator('html').getAttribute('lang'),language);
+   assert.equal(await b.getByRole('combobox',{name:label,exact:true}).getAttribute('id'),'language');
+   assert.equal(await languageControl.evaluate(element=>element.parentElement.firstChild.textContent.trim()),label);
    for(const width of [360,768,1280]){
     await b.setViewportSize({width,height:840});assert.equal(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
    }
