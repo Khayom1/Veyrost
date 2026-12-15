@@ -396,7 +396,7 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
   let approvalDraft=(await branch(0,{action:'open',repositoryId,revision:rr.revision,ref:'refs/heads/approval-work',oid:mainOid})).draft;
   const approvalChange=randomUUID();
   approvalDraft=(await branch(0,{action:'save',draftId:approvalDraft.draftId,revision:approvalDraft.revision,
-   changes:[{id:approvalChange,kind:'write',path:'approval.txt',target:null,content:'Actual reviewable change ahead of main\n'}]})).draft;
+   changes:[{id:approvalChange,kind:'create',path:'approval.txt',target:null,content:'Actual reviewable change ahead of main\n'}]})).draft;
   approvalDraft=(await branch(0,{action:'stage',draftId:approvalDraft.draftId,revision:approvalDraft.revision,changeId:approvalChange,staged:true})).draft;
   const approvalCommit=await branch(0,{action:'commit',draftId:approvalDraft.draftId,revision:approvalDraft.revision,message:'Actual reviewable branch change'});
   rr=await repo(repositoryId);assert.equal(rr.refs[main],mainOid);
