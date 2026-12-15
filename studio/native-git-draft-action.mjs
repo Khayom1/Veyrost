@@ -1,17 +1,21 @@
 import {GitStoreError,nativeGitIdentity} from './native-git-store.mjs';
 import {nativeGitDraft,nativeGitDraftBranch,nativeGitWorkspaceRead} from './native-git-process.mjs';
-import {validateDraftAction,draftWritable,validDraftChanges} from './native-git-draft-policy.mjs';
+import {validateDraftAction,draftWritable,validDraftChanges,branchActions} from './native-git-draft-policy.mjs';
+import {nativeGitBranchAction} from './native-git-branch-action.mjs';
 const fail=code=>{throw new GitStoreError(code)};
 const sameChange=(a,b)=>a&&b&&['id','kind','path','target','content','mode','baseOid'].every(k=>a[k]===b[k]);
 const samePins=(a,b)=>a?.repositoryId===b?.repositoryId&&a?.revision===b?.revision&&a?.authority===b?.authority;
-export async function nativeGitDraftAction({store,nativeStore,session,data,stillAllowed}){
+export async function nativeGitDraftAction({store,nativeStore,branchStore,session,data,stillAllowed}){
  validateDraftAction(data);
  const allowed=()=>stillAllowed()===true&&Boolean(nativeGitIdentity(session));
  if(!allowed())fail('ACCESS_DENIED');
+ if(branchActions.includes(data.action))return nativeGitBranchAction({store:branchStore,session,data,stillAllowed:allowed});
  if(data.action==='repositories'){
   const rows=await nativeStore.list(session);
   if(!allowed())fail('ACCESS_DENIED');
-  return {repositories:rows.filter(r=>r.archived===false&&r.permissions?.includes('write'))};
+  const branchLifecycle=branchStore?await branchStore.capability(session,allowed):{enabled:false};
+  if(!allowed())fail('ACCESS_DENIED');
+  return {repositories:rows.filter(r=>r.archived===false&&r.permissions?.includes('write')),branchLifecycle};
  }
  if(data.action==='list')return store.list(session,allowed);
  if(data.action==='createBranch'){
