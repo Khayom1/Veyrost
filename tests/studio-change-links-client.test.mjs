@@ -313,7 +313,7 @@ test('link-only work preserves dirty host value, selection and focus; remove req
  const id=state.links[0].linkId;h.setConfirm(false);h.click('cl-remove-'+id);await h.flush();assert.equal(state.effects,1);
  h.setConfirm(true);h.click('cl-remove-'+id);await h.flush();assert.equal(state.effects,2);
  assert.equal(state.links[0].state,'removed');assert.equal(h.draft.value,'unsaved Тоҷикӣ / русский');
- assert.equal(h.confirmations.length,2);
+ assert.equal(h.confirmations.length,2);assert.equal(h.document.activeElement.id,'cl-status');
 });
 
 test('resolve accepts only complete fragments, validates the requested link ID and constructs fixed destinations',async()=>{
@@ -377,4 +377,21 @@ test('a real client deadline leaves the operation unknown until its actor-privat
  h.click('cl-outcome');await h.flush();assert.equal(h.client.hasPending(),false);
  delivery();await h.flush();assert.equal(state.effects,1);
  assert.equal(h.calls.filter(c=>c.input.action==='attachCommit').length,1);
+});
+
+test('bootstrap identity reads retain raw host generation without a resource scope and never reuse an old flight',async()=>{
+ const state=fixture();let first,second,number=0;
+ const h=await harness({state,ready:false,ignoreAbort:true,route:async(input,headers)=>{
+  const value=await state.respond(input,headers);
+  if(input.action==='capability')return new Promise(resolve=>{if(++number===1)first=()=>resolve(value);else second=()=>resolve(value)});
+  return value;
+ }});
+ h.context({subjectId:actor,generation:1});
+ const old=h.client.identify().then(value=>({value}),error=>({error}));
+ await h.flush();assert.ok(first);
+ h.context({subjectId:actor,generation:2});
+ const fresh=h.client.identify();await h.flush();assert.ok(second);
+ first();await h.flush();const oldResult=await old;assert.equal(oldResult.error.code,'STALE');
+ const shared=h.client.identify();await h.flush();assert.equal(number,2);
+ second();assert.equal(await fresh,actor);assert.equal(await shared,actor);
 });

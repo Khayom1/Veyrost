@@ -35,9 +35,9 @@ function client(changeLinksFactory){
  const el=(tag,text='',props={})=>Object.assign(document.createElement(tag),{textContent:text,...props});
  const uuid=v=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
  let selected=uuid(location.hash.slice(1))?location.hash.slice(1):'',selectedPull='',state=null,visible=true,serial=0,current;
- let changeLinks=null,linkSubject='',viewedContext=null,lastLocale=language.value;
+ let changeLinks=null,linkSubject='',viewedContext=null,lastLocale=language.value,navigationApproved=false;
  const linkContext=()=>viewedContext?{...viewedContext,subjectId:linkSubject,generation:serial}:{subjectId:linkSubject,generation:serial};
- const clear=()=>{changeLinks?.clear();linkSubject='';viewedContext=null;state=null;selectedPull='';for(const id of ['access','pulls','detail','audit'])$(id).replaceChildren();$('repository').replaceChildren()};
+ const clear=()=>{navigationApproved=false;changeLinks?.clear();linkSubject='';viewedContext=null;state=null;selected='';selectedPull='';for(const input of document.querySelectorAll('input,textarea'))input.value='';for(const id of ['access','pulls','detail','audit'])$(id).replaceChildren();$('repository').replaceChildren()};
  const live=c=>visible&&current===c&&!c.signal.aborted;
  function dirtyForms(except){return [...document.querySelectorAll('form')].filter(f=>f!==except&&f.dataset.dirty==='true')}
  function reconcile(except){
@@ -81,7 +81,7 @@ function client(changeLinksFactory){
   }}
   finally{clearTimeout(timer);controller.abort();if(current===c){current=null;$('controls').inert=false;language.disabled=false;
    for(const id of ['access','pulls','detail','audit'])$(id).inert=false;
-   if(changeLinks){document.getElementById('change-links').inert=false;void changeLinks.refresh()}}}
+   if(changeLinks){document.getElementById('change-links').inert=false;changeLinks.bind(linkContext());void changeLinks.refresh()}}}
  }
  const button=(label,fn)=>el('button',label,{type:'button',onclick:()=>transition(fn)});
  function field(parent,label,{value='',max=2000,area=false,options}={}){
@@ -254,11 +254,11 @@ function client(changeLinksFactory){
  if(typeof changeLinksFactory==='function'){
   changeLinks=changeLinksFactory({enabled:true,mount:document.getElementById('change-links'),page:'pull',getLocale:()=>language.value,
    getContext:linkContext,isCurrent:()=>visible,onIdentityDenied:()=>{current?.controller.abort();clear();$('status').textContent=t('Access changed. Sign in again and reload.','Доступ изменился. Войдите снова и обновите страницу.','Дастрасӣ тағйир ёфт. Аз нав ворид шуда, саҳифаро нав кунед.')},
-   beforeNavigate:()=>reconcile(),applyResolved:openResolved});
-  document.addEventListener('click',event=>{if(event.target.closest?.('a[href]')&&!reconcile())event.preventDefault()});
+   beforeNavigate:({resolving})=>{if(resolving)return true;navigationApproved=reconcile();return navigationApproved},applyResolved:openResolved});
+  document.addEventListener('click',event=>{if(event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&event.target.closest?.('a[href]')){navigationApproved=reconcile();if(!navigationApproved)event.preventDefault()}});
   window.addEventListener('hashchange',()=>void transition(start));
  }
- window.addEventListener('beforeunload',event=>{if(dirtyForms().length){event.preventDefault();event.returnValue=''}});
+ window.addEventListener('beforeunload',event=>{const approved=navigationApproved;navigationApproved=false;if(!approved&&dirtyForms().length){event.preventDefault();event.returnValue=''}});
  language.onchange=()=>{if(transition(async c=>{lastLocale=language.value;labels();await load(c)})===false)language.value=lastLocale};
  $('refresh').onclick=()=>transition(load);
  $('repository').onchange=()=>{const next=$('repository').value;if(transition(async c=>{selected=next;selectedPull='';await load(c)})===false)$('repository').value=selected};

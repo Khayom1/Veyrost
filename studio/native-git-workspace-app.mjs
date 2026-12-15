@@ -28,14 +28,15 @@ function workspaceClient(changeLinksFactory){
  const el=(tag,text,props={})=>Object.assign(document.createElement(tag),{textContent:text,...props});
  const content=$('content'),urls=new Set();
  let repos=[],repo=null,ref='',oid='',epoch=0,visible=true,busy=false,controller;
- let changeLinks=null,linkSubject='',viewedOid='';
+ let changeLinks=null,linkSubject='',viewedOid='',currentView={kind:'tree',path:'',offset:0},painted=0,lastLocale=lang.value;
  const linkContext=()=>repo?.orgId&&viewedOid?{kind:'commit',repositoryId:repo.repositoryId,repositoryRevision:repo.revision,oid:viewedOid,subjectId:linkSubject,generation:epoch}:{subjectId:linkSubject,generation:epoch};
  function unbind(){viewedOid='';changeLinks?.bind(null)}
- function transition(fn){if(busy||!visible||changeLinks&&!changeLinks.canLeave())return;epoch++;unbind();void task(fn)}
+ function transition(fn){if(busy||!visible||changeLinks&&!changeLinks.canLeave())return false;epoch++;changeLinks?.bind(null);void task(fn);return true}
  const live=start=>visible&&start===epoch&&!controller?.signal.aborted;
+ function show(...nodes){painted++;content.replaceChildren(...nodes)}
  function clear(){
-  changeLinks?.clear();linkSubject='';viewedOid='';
-  content.replaceChildren();$('pin').textContent='';$('query').value='';
+  changeLinks?.clear();linkSubject='';viewedOid='';currentView={kind:'tree',path:'',offset:0};
+  show();$('pin').textContent='';$('query').value='';
   repos=[];repo=null;ref='';oid='';$('repository').replaceChildren();$('branch').replaceChildren();
   for(const url of urls)URL.revokeObjectURL(url);urls.clear();
  }
@@ -52,6 +53,7 @@ function workspaceClient(changeLinksFactory){
  }
  async function task(fn){
   if(busy||!visible)return;busy=true;controller=new AbortController();const start=epoch;
+  const previous={repos,repo,ref,oid,viewedOid,currentView,painted};
   const timer=setTimeout(()=>controller.abort(),45000);
   $('controls').disabled=true;content.inert=true;if(changeLinks)document.getElementById('change-links').inert=true;lang.disabled=true;$('status').textContent='…';
   try{await fn();if(live(start))$('status').textContent=''}
@@ -59,11 +61,14 @@ function workspaceClient(changeLinksFactory){
    if(!visible||start!==epoch)return;
    if(error.message==='ACCESS_DENIED')error=Error('signin');
    if(error.message==='signin')clear();
+   else if(painted===previous.painted&&previous.repo){({repos,repo,ref,oid,viewedOid,currentView}=previous);
+    $('repository').replaceChildren(...repos.map(r=>el('option',r.name,{value:r.repositoryId})));$('repository').value=repo.repositoryId;
+    $('branch').replaceChildren(...Object.keys(repo.refs).map(name=>el('option',name.slice(11),{value:name})));$('branch').value=ref;pin();}
    $('status').textContent=error.message==='signin'?t('Sign in and verify MFA in Account.','Войдите и подтвердите MFA в Account.','Ба Account ворид шуда, MFA-ро тасдиқ кунед.'):
     error.message==='conflict'?t('Repository changed. Refresh before continuing.','Репозиторий изменился. Обновите его.','Репозиторий тағйир ёфт. Онро навсозӣ кунед.'):
     error.message==='quota'?t('This view exceeds its safe resource limit. Use the verified Git bundle.','Этот просмотр превышает безопасный лимит. Используйте проверенный Git bundle.','Ин намоиш аз маҳдудияти бехатар гузашт. Git bundle-и санҷидашударо истифода баред.'):
     t('Request failed or this Git object cannot be displayed safely.','Ошибка запроса или объект Git нельзя безопасно показать.','Дархост иҷро нашуд ё ин объекти Git бехатар намоиш дода намешавад.');
-  }finally{clearTimeout(timer);if(start===epoch){busy=false;$('controls').disabled=false;content.inert=false;lang.disabled=false;if(changeLinks){document.getElementById('change-links').inert=false;void changeLinks.refresh()}}}
+  }finally{clearTimeout(timer);if(start===epoch){busy=false;$('controls').disabled=false;content.inert=false;lang.disabled=false;if(changeLinks){document.getElementById('change-links').inert=false;changeLinks.bind(linkContext());void changeLinks.refresh()}}}
  }
  const button=(label,fn)=>el('button',label,{type:'button',onclick:()=>transition(fn)});
  const args=(operation,extra={})=>({action:'workspaceRead',repositoryId:repo.repositoryId,revision:repo.revision,ref,oid,operation,...extra});
@@ -99,9 +104,8 @@ function workspaceClient(changeLinksFactory){
   ref=Object.hasOwn(repo.refs,ref)?ref:'refs/heads/main';$('branch').value=ref;oid=repo.refs[ref];pin();await tree('');
  }
  async function tree(path,offset=0){
-  unbind();
-  const result=await read('tree',{path,offset});pin();
-  content.replaceChildren(el('h2',path||t('Files','Файлы','Файлҳо')));
+  const result=await read('tree',{path,offset});unbind();currentView={kind:'tree',path,offset};pin();
+  show(el('h2',path||t('Files','Файлы','Файлҳо')));
   if(path)content.append(button(t('Parent directory','Родительская папка','Ҷузвдони боло'),()=>tree(path.split('/').slice(0,-1).join('/'))));
   const list=el('ul','');
   for(const entry of result.entries){
@@ -148,9 +152,8 @@ function workspaceClient(changeLinksFactory){
   setTimeout(()=>{URL.revokeObjectURL(href);urls.delete(href)},1000);
  }
  async function file(path){
-  unbind();
-  const result=await read('file',{path});pin();
-  content.replaceChildren(el('h2',path),el('p',result.entry.oid+' · '+result.entry.size+' bytes'),
+  const result=await read('file',{path});unbind();currentView={kind:'file',path};pin();
+  show(el('h2',path),el('p',result.entry.oid+' · '+result.entry.size+' bytes'),
    button(t('Download original bytes','Скачать исходные байты','Гирифтани байтҳои аслӣ'),()=>raw(path,result.entry)),
    button(t('File history','История файла','Таърихи файл'),()=>history(path)));
   if(result.renderable){
@@ -160,9 +163,8 @@ function workspaceClient(changeLinksFactory){
    t('Text exceeds the 256 KiB display limit. Download the original file.','Текст превышает лимит просмотра 256 КиБ. Скачайте оригинал.','Матн аз маҳдудияти 256 KiB гузашт. Файли аслиро гиред.')));
  }
  async function history(path='',offset=0){
-  unbind();
-  const result=await read('history',{path,offset});pin();
-  content.replaceChildren(el('h2',path||t('Commit history','История коммитов','Таърихи commit-ҳо')));
+  const result=await read('history',{path,offset});unbind();currentView={kind:'history',path,offset};pin();
+  show(el('h2',path||t('Commit history','История коммитов','Таърихи commit-ҳо')));
   for(const commit of result.commits){
    const item=el('article','');
    item.append(button(commit.message.split('\n')[0]||commit.oid,()=>details(commit.oid)),
@@ -174,20 +176,21 @@ function workspaceClient(changeLinksFactory){
  }
  async function details(commitOid){
   const result=await request({...args('commit'),oid:commitOid}),commit=result.commit;
-  if(commit.oid!==commitOid)throw Error('failed');viewedOid=commit.oid;
-  content.replaceChildren(el('h2',commit.message.split('\n')[0]),el('pre',commit.oid+'\n'+commit.message,{tabIndex:0}),
+  if(commit.oid!==commitOid)throw Error('failed');viewedOid=commit.oid;currentView={kind:'commit',oid:commit.oid};
+  show(el('h2',commit.message.split('\n')[0]),el('pre',commit.oid+'\n'+commit.message,{tabIndex:0}),
    el('p',t('Parents: ','Родители: ','Волидайн: ')+commit.parents.join(', ')),
    button(t('Browse this commit','Открыть этот коммит','Дидани ин commit'),async()=>{oid=commit.oid;pin();await tree('')}),
    el('h3',t('Changes against first parent','Изменения относительно первого родителя','Тағйирот нисбат ба волидайни якум')),el('pre',result.diff,{tabIndex:0}));
-  if(commit.oid!==oid)content.append(button(t('Compare with selected commit','Сравнить с выбранным коммитом','Муқоиса бо commit-и интихобшуда'),async()=>{
-   const result=await read('compare',{baseOid:commit.oid});content.replaceChildren(el('h2',commit.oid+' → '+oid),el('pre',result.diff,{tabIndex:0}));
-  }));
+  if(commit.oid!==oid)content.append(button(t('Compare with selected commit','Сравнить с выбранным коммитом','Муқоиса бо commit-и интихобшуда'),()=>compare(commit.oid)));
   changeLinks?.bind(linkContext());
  }
- async function search(){
-  unbind();
-  const result=await read('search',{query:$('query').value});pin();
-  content.replaceChildren(el('h2',t('Search results','Результаты поиска','Натиҷаҳои ҷустуҷӯ')));
+ async function compare(baseOid){
+  const result=await read('compare',{baseOid});unbind();currentView={kind:'compare',baseOid};
+  show(el('h2',baseOid+' → '+oid),el('pre',result.diff,{tabIndex:0}));
+ }
+ async function search(query=$('query').value){
+  const result=await read('search',{query});unbind();currentView={kind:'search',query};pin();
+  show(el('h2',t('Search results','Результаты поиска','Натиҷаҳои ҷустуҷӯ')));
   if(!result.matches.length)content.append(el('p',t('No matches.','Совпадений нет.','Мутобиқат ёфт нашуд.')));
   for(const match of result.matches){
    const item=el('article','');item.append(button(match.path+':'+match.line,()=>file(match.path)),el('pre',match.text,{tabIndex:0}));content.append(item);
@@ -231,6 +234,19 @@ function workspaceClient(changeLinksFactory){
  $('history').onclick=()=>{if(repo)transition(()=>history())};
  $('search').onclick=()=>{if(repo)transition(search)};
  $('query').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();if(repo)transition(search)}};
- lang.onchange=()=>{labels();changeLinks?.relabel()};
+ async function renderView(view){
+  if(!repo){await load();return}
+  if(view.kind==='commit')await details(view.oid);
+  else if(view.kind==='history')await history(view.path,view.offset);
+  else if(view.kind==='file')await file(view.path);
+  else if(view.kind==='compare')await compare(view.baseOid);
+  else if(view.kind==='search')await search(view.query);
+  else await tree(view.path||'',view.offset||0);
+ }
+ lang.onchange=()=>{
+  const view={...currentView};
+  if(busy||changeLinks&&!changeLinks.canLeave()){lang.value=lastLocale;labels();changeLinks?.relabel();return}
+  lastLocale=lang.value;labels();transition(()=>renderView(view));
+ };
  labels();task(start);
 }

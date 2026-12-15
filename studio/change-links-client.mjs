@@ -71,7 +71,7 @@ export function createChangeLinksClient(options){
    same(v.repository,{repositoryId:input.repositoryId,revision:input.repositoryRevision})&&Array.isArray(v.pulls)&&v.pulls.length<=64&&v.pulls.every(pull)&&new Set(v.pulls.map(p=>p.pullId)).size===v.pulls.length;
  }
  const el=(tag,label='',props={})=>Object.assign(doc.createElement(tag),{textContent:label,...props});
- let context=null,subject='',generation=0,disposed=false,visible=true,busy=false,runId=0,identityFlight=null,pending=null;
+ let context=null,subject='',generation=0,disposed=false,visible=true,busy=false,runId=0,identityFlight=null,identityKey='',pending=null,focusMemory=null;
  let links=[],nextCursor=null,currentCursor=null,canAttach=false,repositories=[],nextAfter=null,repositoryId='',kind='commit',branch='',commits=[],nextOffset=null,offset=0,commitOid='',manualOid='',pulls=[],pullId='',message='',messageKey='';
  const requests=new Set();
  function rawContext(){return options.getContext()||null}
@@ -83,12 +83,13 @@ export function createChangeLinksClient(options){
  }
  const contextKey=v=>v?JSON.stringify(v):'';
  const hostLive=()=>visible&&!disposed&&!options.signal?.aborted&&options.isCurrent?.()!==false;
- function snapshot(){return {generation,context:contextKey(context),host:contextKey(normalize(rawContext())),subject:rawContext()?.subjectId||subject}}
- function live(s){return hostLive()&&s.generation===generation&&s.context===contextKey(context)&&s.host===contextKey(normalize(rawContext()))}
- function cancel(){for(const c of requests)c.abort();requests.clear();identityFlight=null}
+ function hostKey(){const raw=rawContext();return JSON.stringify({subjectId:raw?.subjectId||'',generation:raw?.generation??0,scope:normalize(raw)})}
+ function snapshot(){return {generation,context:contextKey(context),host:hostKey(),subject:rawContext()?.subjectId||subject}}
+ function live(s){return hostLive()&&s.generation===generation&&s.context===contextKey(context)&&s.host===hostKey()}
+ function cancel(){for(const c of requests)c.abort();requests.clear();identityFlight=null;identityKey=''}
  function resetData(){links=[];nextCursor=currentCursor=null;canAttach=false;repositories=[];nextAfter=null;repositoryId='';branch='';commits=[];nextOffset=null;offset=0;commitOid=manualOid='';pulls=[];pullId=''}
  function clear(){
-  generation++;runId++;cancel();context=null;subject='';pending=null;busy=false;resetData();message='';messageKey='';mount.replaceChildren();mount.hidden=true;
+  generation++;runId++;cancel();context=null;subject='';pending=null;focusMemory=null;busy=false;resetData();message='';messageKey='';mount.replaceChildren();mount.hidden=true;
  }
  function denied(){clear();options.onIdentityDenied();messageKey='ACCESS_DENIED';message=errorText('ACCESS_DENIED');paint()}
  function adopt(value,s){
@@ -127,7 +128,8 @@ export function createChangeLinksClient(options){
  }
  async function identify(){
   if(!hostLive())throw fail('STALE');
-  if(!identityFlight){const flight=send({action:'capability'}).then(v=>v.subjectId).finally(()=>{if(identityFlight===flight)identityFlight=null});identityFlight=flight}
+  const key=JSON.stringify([generation,hostKey()]);
+  if(!identityFlight||identityKey!==key){const flight=send({action:'capability'}).then(v=>v.subjectId).finally(()=>{if(identityFlight===flight){identityFlight=null;identityKey=''}});identityFlight=flight;identityKey=key}
   return identityFlight;
  }
  function errorText(code){
@@ -280,7 +282,10 @@ export function createChangeLinksClient(options){
  function status(s){return {open:t('Open','Открыт','Кушода'),approved:t('Approved','Одобрен','Тасдиқшуда'),closed:t('Closed','Закрыт','Баста'),merged:t('Merged','Объединён','Муттаҳидшуда')}[s]||s}
  function paint(){
   if(disposed||!visible)return;
-  const focus=doc.activeElement,inside=mount.contains?.(focus),saved=inside?{id:focus.id,start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection}:null;
+  const focus=doc.activeElement,inside=mount.contains?.(focus);
+  if(inside)focusMemory={id:focus.id,start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection};
+  else if(focus&&focus!==doc.body)focusMemory=null;
+  const saved=focusMemory;
   mount.replaceChildren();mount.hidden=!context&&!message&&!pending;if(mount.hidden)return;
   mount.setAttribute('aria-labelledby','cl-heading');
   mount.append(el('h2',context?.kind==='issue'?t('Linked changes','Связанные изменения','Тағйироти пайваст'):t('Linked issues','Связанные задачи','Масъалаҳои пайваст'),{id:'cl-heading'}));
@@ -336,7 +341,10 @@ export function createChangeLinksClient(options){
    }
    box.append(button(t('Attach change','Связать изменение','Пайвастани тағйирот'),'cl-attach',attach,!r||r.archived||(kind==='commit'?!oid(manualOid||commitOid):!pulls.some(p=>p.pullId===pullId))));
   }
-  if(saved?.id){const next=doc.getElementById(saved.id);if(next&&mount.contains?.(next)&&!next.disabled){next.focus();if(Number.isInteger(saved.start)&&typeof next.setSelectionRange==='function')try{next.setSelectionRange(saved.start,saved.end,saved.direction)}catch{}}}
+  if(saved?.id&&!busy){const next=doc.getElementById(saved.id);let blocked=!next||!mount.contains?.(next);for(let p=next;p;p=p.parentElement)if(p.disabled||p.inert)blocked=true;
+   if(!blocked){next.focus();if(Number.isInteger(saved.start)&&typeof next.setSelectionRange==='function')try{next.setSelectionRange(saved.start,saved.end,saved.direction)}catch{}}
+   else notice.focus();focusMemory=null;
+  }
  }
  function canLeave(){if(!pending)return true;note('unknown');paint();return false}
  function dispose(){clear();disposed=true;win?.removeEventListener?.('pagehide',hide);win?.removeEventListener?.('pageshow',show);win?.removeEventListener?.('beforeunload',unload)}

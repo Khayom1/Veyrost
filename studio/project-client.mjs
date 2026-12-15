@@ -9,7 +9,7 @@ export function projectClient(changeLinksFactory){
  const priority=p=>({low:t('Low','Низкий','Паст'),normal:t('Normal','Обычный','Муқаррарӣ'),high:t('High','Высокий','Баланд'),urgent:t('Urgent','Срочный','Фаврӣ')}[p]||p);
  const el=(tag,label,props={})=>Object.assign(document.createElement(tag),{textContent:label,...props});
  let organizations=[],orgId=null,projects=[],projectId=null,board=null,opened=null,after=0,commentAfter=0,query='',filter='',subject='',role='',busy=false,visible=true,resume=false,epoch=0,controller=new AbortController();
- let changeLinks=null,lastLocale=language.value;
+ let changeLinks=null,lastLocale=language.value,navigationApproved=false;
  function linkContext(){
   if(!opened||!board)return {subjectId:subject,generation:epoch};
   return {kind:'issue',orgId,projectId,issueId:opened.issue.id,projectRevision:opened.projectRevision,
@@ -32,7 +32,7 @@ export function projectClient(changeLinksFactory){
  const writer=()=>manager()||role==='developer';
  const commenter=()=>writer()||role==='reviewer';
  function clear(){
-  changeLinks?.clear();
+  navigationApproved=false;changeLinks?.clear();
   organizations=[];orgId=null;projects=[];projectId=null;board=opened=null;subject='';role='';after=commentAfter=0;query=filter='';
   for(const input of document.querySelectorAll('input,textarea'))input.value='';
   for(const id of ['orgs','projects','project','issue','create-project'])$(id).replaceChildren();
@@ -78,7 +78,7 @@ export function projectClient(changeLinksFactory){
    }[error.message]||t('Could not confirm the operation. Refresh before retrying.','Не удалось подтвердить операцию. Обновите перед повтором.','Амал тасдиқ нашуд. Пеш аз такрор нав кунед.');
   }finally{
    busy=false;if(visible)document.querySelectorAll('button,input,select,textarea').forEach(n=>{if(!n.closest('#change-links'))n.disabled=false});
-   if(resume&&visible){resume=false;queueMicrotask(()=>void task(start))}else if(visible)void changeLinks?.refresh();
+   if(resume&&visible){resume=false;queueMicrotask(()=>void task(start))}else if(visible&&changeLinks){changeLinks.bind(linkContext());void changeLinks.refresh()}
   }
  }
  const button=(label,fn)=>{const b=el('button',label,{type:'button'});b.addEventListener('click',()=>void transition(fn));return b};
@@ -252,11 +252,11 @@ export function projectClient(changeLinksFactory){
  if(typeof changeLinksFactory==='function'){
   changeLinks=changeLinksFactory({enabled:true,mount:$('change-links'),page:'issue',getLocale:()=>language.value,getContext:linkContext,
    isCurrent:()=>visible,onIdentityDenied:()=>{epoch++;controller.abort();clear();$('status').textContent=t('Access changed. Reload after signing in.','Доступ изменился. Войдите снова и обновите страницу.','Дастрасӣ тағйир ёфт. Аз нав ворид шуда, саҳифаро нав кунед.')},
-   beforeNavigate:()=>reconcile(),applyResolved:openResolved});
-  document.addEventListener('click',event=>{if(event.target.closest?.('a[href]')&&!reconcile())event.preventDefault()});
+   beforeNavigate:({resolving})=>{if(resolving)return true;navigationApproved=reconcile();return navigationApproved},applyResolved:openResolved});
+  document.addEventListener('click',event=>{if(event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&event.target.closest?.('a[href]')){navigationApproved=reconcile();if(!navigationApproved)event.preventDefault()}});
   window.addEventListener('hashchange',()=>void transition(start));
  }
- window.addEventListener('beforeunload',event=>{if(dirtyForms().length){event.preventDefault();event.returnValue=''}});
+ window.addEventListener('beforeunload',event=>{const approved=navigationApproved;navigationApproved=false;if(!approved&&dirtyForms().length){event.preventDefault();event.returnValue=''}});
  language.addEventListener('change',()=>{if(busy||!reconcile()){language.value=lastLocale;return}lastLocale=language.value;epoch++;translate();changeLinks?.relabel();void changeLinks?.refresh()});
  $('refresh').addEventListener('click',()=>void transition(loadOrganizations));
  translate();void task(start);
