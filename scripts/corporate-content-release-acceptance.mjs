@@ -7,6 +7,7 @@ import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { buildPortalRelease, publishedPaths } from "./portal-release.mjs";
+import { corporateContentTypeReason } from "./corporate-content-media-type.mjs";
 
 const origin = "https://veyrost.com";
 const timeoutMs = 12000;
@@ -79,10 +80,8 @@ async function sample(path, file, expected) {
     if (response.status !== 200) return refused("HTTP_MISMATCH");
     if (response.redirected || response.url !== url || response.headers.has("location")) return refused("ROUTE_MISMATCH");
     if (response.headers.has("set-cookie")) return refused("UNEXPECTED_COOKIE");
-    const type = (response.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
-    const permittedTypes = file.endsWith(".html") ? ["text/html"] :
-      file.endsWith(".txt") ? ["text/plain"] : ["text/javascript", "application/javascript"];
-    if (!permittedTypes.includes(type)) return refused("MEDIA_TYPE_MISMATCH");
+    const mediaReason = corporateContentTypeReason(response.headers.get("content-type"), file);
+    if (mediaReason) return refused(mediaReason);
     if (response.headers.has("content-range")) return refused("PARTIAL_REPRESENTATION");
     const received = await readDigest(response, controller.signal, expires);
     const ok = received.bytes === expected.bytes && received.sha256 === expected.sha256;
