@@ -94,7 +94,7 @@ Principal source paths:
 | File browsing | Canonical directory tree, branch selection, text/binary classification, file viewer and verified raw download are implemented in `/git-workspace`, alongside separate local/snapshot interfaces. | Symlinks and gitlinks are not followed. Size, path, revision, reachable OID, digest and live permission limits apply. |
 | File history | Canonical bounded per-file history and commit details operate on original Git commits. Snapshot history remains a separate implementation. | Rename detection and unlimited historical traversal are not claimed. |
 | Commit history | Canonical branch/commit log, details and selected-commit browsing preserve original IDs, parent structure and metadata. | This is bounded browsing, not an external indexed activity graph. |
-| Branch management | Device/snapshot branches remain separate. Canonical push can create/fast-forward supported branches. The canonical browser editor now creates a new unprotected branch from a pinned existing branch/OID, with current permission, ref quota and Git/authority CAS. | Canonical branch rename/delete remain missing. Protected main and configured protected refs cannot be updated through browser editing or direct push. |
+| Branch management | Device/snapshot branches remain separate. Canonical push and the browser editor can create supported branches. The optional [canonical lifecycle](STUDIO-BRANCH-LIFECYCLE.md) adds unprotected rename, native-Git-proven merged-only deletion and actor-private exact-tip restoration, with current authority/revision/OID checks, blocker protection, quotas and uncertain-outcome recovery. | Both lifecycle flags remain false by default; private production activation is separate. Main and configured protected refs remain protected. Default-branch rename, arbitrary force deletion and automatic retargeting of drafts/reviews are outside this contract. |
 | Repository permissions | Private organization adoption, individual and intersected team grants, owner/admin/maintainer/developer/reviewer/read roles, read/write/review/merge separation and live revocation are implemented and tested. | Organization adoption retains a physical storage custodian without giving that former owner an authorization fallback. No generic ownership export/transfer or permission delegation beyond the implemented commands. |
 | Safe deletion | Device projects and historical versions have explicit deletion controls. Legacy cloud-project deletion uses project identity/revision checks. Canonical archive preserves data and is reversible. | Canonical/new PostgreSQL repository deletion, retention and recovery workflows are missing. Archive is not deletion. Removing a local/cloud working copy does not erase separately exported or historical Git copies. |
 
@@ -267,7 +267,7 @@ establish live integrations, user authorization grants or secret management.
 
 ## Remaining dependencies and reporting rules
 
-Remaining source work includes canonical branch rename/deletion, tags/releases,
+Remaining source work includes tags/releases,
 browser conflict resolution, repository deletion/retention/recovery,
 issue-to-commit/PR links and mentions, direct messages/repository discussions,
 profile avatars/public activity, native-Git-to-Pages publication,

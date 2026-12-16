@@ -1,0 +1,59 @@
+name: Corporate content release acceptance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - products.html
+      - project-veyrost-devkit.html
+      - projects.html
+      - assets/projects-data.js
+      - assets/veyrost-i18n.js
+      - llms.txt
+      - account.html
+      - orders.html
+      - assets/veyrost-auth-client.mjs
+      - assets/veyrost-auth-guard.mjs
+      - assets/veyrost-backend.js
+      - assets/veyrost-account-flow.mjs
+      - hosting/portal-*.mjs
+      - scripts/portal-release.mjs
+      - scripts/site-integrity.mjs
+      - scripts/seo-integrity.mjs
+      - scripts/corporate-content-release-acceptance.mjs
+      - .github/workflows/corporate-content-release-acceptance.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corporate-content-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public:
+    if: github.ref == 'refs/heads/main'
+    name: Existing Auth bytes and selected corporate content
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the exact main source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Set up Node without persistent cache
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Verify public bytes with anonymous bounded GET requests
+        run: |
+          node --check scripts/corporate-content-release-acceptance.mjs
+          node scripts/corporate-content-release-acceptance.mjs
+        # A content mismatch before deployment must remain a failed job.
+        # BASELINE_PASS covers only six static Auth/account surfaces.
+        # Rerun after publication; do not convert a mismatch into success.

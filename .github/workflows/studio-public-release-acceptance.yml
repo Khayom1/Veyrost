@@ -1,0 +1,62 @@
+name: Studio public release acceptance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-public-release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-release:
+    name: Exact public Studio modules in workerd
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out the actual source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node without cache storage
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Install the reviewed local runtime outside the checkout
+        run: npm install --prefix "$RUNNER_TEMP/studio-public-release-deps" --ignore-scripts --package-lock=false --no-save --no-audit --no-fund miniflare@5.20261208.1
+      - name: Verify the seven-module source artifact and runtime boundaries
+        env:
+          STUDIO_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NODE_PATH: ${{ runner.temp }}/studio-public-release-deps/node_modules
+        run: node scripts/studio-public-release-acceptance.mjs
+
+  live-public-release:
+    name: Exact published Studio responses
+    needs: public-release
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out the exact main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node without cache storage
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Install the reviewed local reference runtime
+        run: npm install --prefix "$RUNNER_TEMP/studio-public-release-deps" --ignore-scripts --package-lock=false --no-save --no-audit --no-fund miniflare@5.20261208.1
+      - name: Compare credential-free live GET and HEAD with exact workerd source
+        env:
+          STUDIO_SOURCE_SHA: ${{ github.sha }}
+          NODE_PATH: ${{ runner.temp }}/studio-public-release-deps/node_modules
+        run: node scripts/studio-public-release-acceptance.mjs --live

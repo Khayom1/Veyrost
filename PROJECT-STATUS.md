@@ -1,5 +1,47 @@
 # VEYROST company status
 
+## 15 December 2026 public release and remaining production gates
+
+The declared public delivery contract is verified. Account and private Studio remain incomplete; source, disposable-service acceptance and live production are tracked separately.
+
+| Public surface | Source and observed result | Scope |
+| --- | --- | --- |
+| [Corporate website](https://veyrost.com/) | Source `9e140d3964cdf76b889293ce496c5fb9ca4abd4c`; [38/38 runtime](https://github.com/Khayom1/Veyrost/actions/runs/49614097469/job/152792883602) and [12/12 content/baseline](https://github.com/Khayom1/Veyrost/actions/runs/49614097490/job/152793013388) after publication | Company/discovery pages and existing public static account documents |
+| [DEVKIT hub](https://devkit.veyrost.com/) | Source `24fa752a3760d2ac0e1602c5b10d6b7e86905ade`; [strict live browser/source proof](https://github.com/Khayom1/Veyrost/actions/runs/49609952174/job/152776810664) | Native product installation, documentation and immutable download |
+| [Public Studio](https://studio.veyrost.com/) | Source `4b335eea0c8edfc7f10db0630d78bf6a063067f6`; [40/40 live comparisons](https://github.com/Khayom1/Veyrost/actions/runs/49600189960/job/152743116954) | Current public editor; private Git, identity and backend boundaries remain disabled |
+
+All observations are dated 15 December 2026. The prior failed attempts remain in the linked runs; final results followed guarded provider publication.
+
+### Delivered product behavior
+
+The [DEVKIT hub](https://devkit.veyrost.com/) provides complete English, Tajik and Russian installation and usage guides for the actual native command-line product. It includes an immutable source archive and SHA-256, accessible command copy with selectable fallback, downloadable offline guides, snapshot/compare/report workflows, honest exit and incomplete-coverage explanations, and explicit platform limits. The hub requires no account and accepts no repository upload. Its native [0.3.0 source](https://github.com/Khayom1/VEYROST-DEVKIT/tree/9c97d4a8490401b14a00c2ba0c1f3b7451e25e2f) and [verified archive installation](https://github.com/Khayom1/VEYROST-DEVKIT/actions/runs/49587431248) remain independently traceable.
+
+[Published hub acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49609952174/job/152776810664) passed on exact source `24fa752a3760d2ac0e1602c5b10d6b7e86905ade` at 18:05:24 UTC. All 13 public assets matched source bytes and hashes; four canonical redirects and three-language journeys at 320/360/1280 pixels passed. The result recorded zero unexpected browser, HTTP, console or third-party requests. Its 23 records comprise 20 acceptance/control records and three anonymous public observations; the local prerequisite also executed five copied-install scenarios. Offline coverage is navigation and copying in an already loaded page. The expected custom-404 exception is tied to actual main-document evidence, with real missing-subresource rejection controls.
+
+The public Studio release uses the exact existing seven-module artifact, with no backend bindings. [Native acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49600189960) exercised 53 workerd cases, five comparator controls and 30 source checks. After publication, the [targeted live job](https://github.com/Khayom1/Veyrost/actions/runs/49600189960/job/152743116954) matched all 40 anonymous GET/HEAD responses, including the 15 disabled private-route checks. Immutable version readback matched all seven source modules (470,422 bytes). This verifies the public editor and its current boundaries; it does not activate private Git, Account, OAuth or webhooks.
+
+The corporate website was published atomically from [PR #236](https://github.com/Khayom1/Veyrost/pull/236), protected merge `9e140d3964cdf76b889293ce496c5fb9ca4abd4c`. Its final source passed all seven applicable workflows. The native gate executed 73 workerd cases and 21 comparator/diagnostic/edge controls, including real multilingual text, explicit charset preservation, quoted MIME parameters and binary assets. All 118 asset source blobs and four runtime modules were matched to the reviewed Git tree before upload. Immutable provider readback matched those modules and preserved existing bindings, compatibility and routing; the previous version remains available for guarded rollback.
+
+[Postpublication runtime acceptance](https://github.com/Khayom1/Veyrost/actions/runs/49614097469/job/152792883602) matched all 19 GET and 19 HEAD responses: statuses, 12 selected headers, body bytes/hashes, protected cache-validator exclusion and no unexpected cookies. Changes fix omitted UTF-8 declarations, incomplete protected HEAD CSP and stale product discovery content. The existing hostname edge HSTS policy is pinned separately and remains unchanged; security headers are compared exactly.
+
+The independent [12-path content/baseline job](https://github.com/Khayom1/Veyrost/actions/runs/49614097490/job/152793013388), observed at 18:25:31 UTC, matched all six unchanged public account/auth static assets and all six selected corporate discovery surfaces. These anonymous static checks do not verify a login, Auth API or customer database operation. The combined runtime/assets artifact SHA-256 is `1618200f6b3e488cc75c994ee6d8af43bef255084228ba498acfa18655defff9`; the 118-file asset artifact is `bbcc9165939515e234a8a63d3140c50fc7526b5c34b03d947c1a2670d1632214`.
+
+### Preserved source foundation
+
+The reviewed Account, Studio and Lab Notes foundation is merged in [PR #230](https://github.com/Khayom1/Veyrost/pull/230), merge `5cf335b287e78287784c464d20c4f3aa614ad510`. Its corrected head `0a3d8a45684e0ad44ac95e045fbe13057528fbf0` passed all 15 applicable workflows. [Site validation](https://github.com/Khayom1/Veyrost/actions/runs/49591147068) passed 1,498 of 1,500 Node tests with zero failures and two existing shallow-history skips, plus 900 responsive browser checks. The separate [full fetched-history audit](https://github.com/Khayom1/Veyrost/actions/runs/49591146969) found no issue in its reachable-object scope. [Isolated Account Auth](https://github.com/Khayom1/Veyrost/actions/runs/49591146941) and PostgreSQL/Git/Chromium product gates used disposable identities and services.
+
+### Account and private Studio remain incomplete
+
+Actual private customer recovery, approved retention decisions, direct Auth product-token boundaries, deployed-source/session acceptance, and the remaining private service/storage prerequisites remain separate gates. The live database observations are not the larger disposable acceptance schema. Existing identities, order history and the paused new-order intake are preserved. No customer archive, recovery identity, provider secret or customer credential was transferred to public CI.
+
+The retention periods remain proposals rather than an effective deletion policy. An approved private operator must perform the real restore using the existing protected materials and return only redacted evidence. These custody and policy dependencies do not make ordinary Auth/SSO, source/deployment parity, authorization, session or private Studio engineering work complete or owner-only. The remaining roadmap is retained below.
+
+The canonical branch lifecycle source is verified in [PR238](https://github.com/Khayom1/Veyrost/pull/238): unprotected rename, deletion limited to history already merged into main, actor-private exact-tip restoration and the private workspace asset-route repair. Exact source `b4be6a64860aa6e4310937acad77c7475f01d586` passed [19 Node tests and 31 new named Git/PostgreSQL/browser scenarios](https://github.com/Khayom1/Veyrost/actions/runs/49625989372/job/152833792326), alongside the retained legacy checks. EN/TG/RU flows, actual races, rollback, quotas and current privileges were exercised. The [runbook](docs/STUDIO-BRANCH-LIFECYCLE.md) records precise browser/accessibility scope, supported runtime versions, five retained correction runs, migration and rollback. Both optional flags remain false by default; this source result does not activate private production. The historical roadmap below describes the preceding 14 December baseline; the current capability matrix records this newly verified source increment.
+
+The owner authorized routine zero-additional-cost product configuration and publication. Paid resources, destructive customer changes, secret/permission expansion and activation of proposed legal retention remain outside that authorization. Standard public CI and the existing connected infrastructure were used; no additional independent Pro session was requested.
+
+## Previous engineering baseline — 14 December 2026
+
 Advanced engineering evidence updated on **14 December 2026**.
 The cycle began at main `35eaf9cf1a29bc689fd1f9c883e9c66b0b1a0ae3`.
 The verified source checkpoint after all 16 feature/engineering PRs is
@@ -24,7 +66,7 @@ any further action.
 - https://account.veyrost.com is the designated central identity and account service. Independent production activation is not established by this source work.
 - https://studio.veyrost.com is an independent developer product with its own backend, authorization, storage and product sessions. Account supplies identity; an Account token is not automatically a Studio permission.
 - Each future product has an independent runtime and data/session boundary. Customer executable content requires a verified namespace isolated from company/Account cookies.
-- Special company subdomains require owner approval. Preserve existing identities and order history; new custom-order intake stays paused. Retired mission names and imaginary agent assignments are not current architecture.
+- Current owner instructions authorize routine zero-additional-cost publication of suitable product subdomains. Sensitive permission, data, cost and policy changes retain their separate approval boundaries. Existing identities and order history are preserved; new custom-order intake stays paused. Retired mission names and imaginary agent assignments are not current architecture.
 
 ## Merged source checkpoints
 

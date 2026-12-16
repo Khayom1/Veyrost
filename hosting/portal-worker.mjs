@@ -6,6 +6,35 @@ const apex = "veyrost.com";
 const privatePage = /^\/(?:account|orders|dashboard|moderator|studio)(?:\.html)?\/?$/i;
 const representationHeaders = ["range", "if-range", "if-none-match", "if-modified-since", "if-match", "if-unmodified-since"];
 
+
+const utf8Types = new Set([
+  "text/html", "text/plain", "text/css", "text/javascript", "application/javascript",
+  "text/xml", "application/xml", "application/xhtml+xml", "image/svg+xml",
+  "application/json", "application/ld+json", "application/manifest+json"
+]);
+
+function declareUtf8(headers) {
+  const type = headers.get("Content-Type");
+  if (!type) return;
+  const first = type.indexOf(";");
+  const essence = (first < 0 ? type : type.slice(0, first)).trim().toLowerCase();
+  if (!utf8Types.has(essence)) return;
+  // Preserve explicit parameters, including quoted semicolons and escaped quotes.
+  // Only the reviewed deployment-owned textual assets receive a default encoding.
+  let start = first + 1, quoted = false, escaped = false;
+  for (let i = first < 0 ? type.length : start; i <= type.length; i++) {
+    const char = type[i];
+    if (escaped) { escaped = false; continue; }
+    if (quoted && char === "\\") { escaped = true; continue; }
+    if (char === '"') { quoted = !quoted; continue; }
+    if ((!quoted && char === ";") || i === type.length) {
+      if (/^\s*charset\s*=/i.test(type.slice(start, i))) return;
+      start = i + 1;
+    }
+  }
+  if (!quoted) headers.set("Content-Type", type + "; charset=utf-8");
+}
+
 function unavailable(request, headers) {
   const result = new Headers(headers);
   result.set("Cache-Control", "no-store");
@@ -92,6 +121,7 @@ export default {
     if (path === "/press-kit.md" && asset.status === 200) {
       result.set("Content-Type", "text/plain; charset=utf-8");
     }
+    declareUtf8(result);
     if (protectedPage) {
       result.set("Permissions-Policy", sensitivePermissions);
       try {

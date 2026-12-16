@@ -37,7 +37,14 @@ export function createInboxApp({enabled=false,store,verifyBrowserSession,admit,o
     if(!control.allowed())return json(503,{error:'UNAVAILABLE'});
     const expires=Date.now()+8000;let timer;
     try{return await Promise.race([
-     store.run(identity,value,()=>control.allowed()&&!request.signal.aborted&&Date.now()<expires).then(result=>json(200,result)),
+     store.run(identity,value,()=>control.allowed()&&!request.signal.aborted&&Date.now()<expires).then(result=>{
+      // The store can settle after the final transaction proof, a stop, or a
+      // cancelled request. Do not serialize private data after admission ends.
+      if(!control.allowed()||Date.now()>=expires)return json(503,{error:'UNAVAILABLE'});
+      if(request.signal.aborted||!collaborationIdentity(identity))return json(403,{error:'ACCESS_DENIED'});
+      if(result?.subjectId!==identity.ownerId)return json(503,{error:'INTEGRITY'});
+      return json(200,result);
+     }),
      new Promise(resolve=>{timer=setTimeout(()=>resolve(json(503,{error:'UNAVAILABLE'})),8000)})
     ]);}finally{clearTimeout(timer)}
    }catch(error){const raw=inboxErrorCode(error),code=raw&&Object.hasOwn(status,raw)?raw:'UNAVAILABLE';return json(status[code],{error:code})}
