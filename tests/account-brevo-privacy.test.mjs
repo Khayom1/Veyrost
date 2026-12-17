@@ -14,3 +14,47 @@ test("rejects changes, shared recipient, holds or suppression concerns before mu
 test("provider failure or ambiguous missing events is never completion",async()=>{for(const status of [403,429,500,404]){const {input}=setup();await assert.rejects(exportBrevoCase({...input,fetchImpl:async(url)=>url.pathname.includes("/contacts/")?Response.json({id:7,email}):new Response(null,{status})}));}});
 
 test("approval binds full event and contact snapshot rather than message IDs alone",async()=>{const {input,changeEvents,calls}=setup();const approved=await exportBrevoCase(input);changeEvents([{email,date:"2026-01-02T12:00:00Z",event:"opened",messageId:"<fixture@example.test>"}]);await assert.rejects(eraseBrevoCase({...input,approvedInventorySha256:approved.inventorySha256}),/inventory_changed/);assert.ok(!calls.some(x=>x[0]==="DELETE"));});
+
+test("only HTTP 404 can establish that a contact is absent",async()=>{
+ const {input}=setup();
+ for(const body of [{absent:true},null,[],{absent:true,id:7,email:"other@example.test"}]){
+  let eventReads=0;
+  await assert.rejects(exportBrevoCase({...input,fetchImpl:async url=>{
+   if(url.pathname.startsWith("/v3/contacts/"))return Response.json(body);
+   eventReads++;return Response.json({events:[]});
+  }}),/brevo_contact_mismatch/);
+  assert.equal(eventReads,0);
+ }
+ const absent=await exportBrevoCase({...input,fetchImpl:async url=>url.pathname.startsWith("/v3/contacts/")?new Response(null,{status:404}):Response.json({events:[]})});
+ assert.equal(absent.contact,null);
+});
+
+test("malformed successful contact readback cannot certify erasure",async()=>{
+ const {input}=setup();const approved=await exportBrevoCase(input);
+ let acceptedDeletion=false;
+ const mock=input.fetchImpl;
+ await assert.rejects(eraseBrevoCase({...input,approvedInventorySha256:approved.inventorySha256,fetchImpl:async(url,options)=>{
+  if(options.method==="DELETE"&&url.pathname==="/v3/contacts/7")acceptedDeletion=true;
+  if(acceptedDeletion&&options.method==="GET"&&url.pathname.startsWith("/v3/contacts/"))return Response.json({absent:true});
+  return mock(url,options);
+ }}),/brevo_contact_mismatch/);
+ assert.equal(acceptedDeletion,true);
+});
+
+test("reviewed inventory cannot authorize a different synthetic subject",async()=>{
+ const {input,calls}=setup(); const approval=await exportBrevoCase(input);
+ const foreign={...input,subject:"00000000-0000-4000-8000-000000000003"};
+ await assert.rejects(eraseBrevoCase({...foreign,approvedInventorySha256:approval.inventorySha256}),/brevo_inventory_changed/);
+ assert.ok(!calls.some(x=>x[0]==="DELETE"));
+});
+test("reviewed inventory cannot authorize a different synthetic request",async()=>{
+ const {input,calls}=setup(); const approval=await exportBrevoCase(input);
+ await assert.rejects(eraseBrevoCase({...input,requestId:"00000000-0000-4000-8000-000000000004",approvedInventorySha256:approval.inventorySha256}),/brevo_inventory_changed/);
+ assert.ok(!calls.some(x=>x[0]==="DELETE"));
+});
+test("non-string identity evidence fails before any provider access",async()=>{
+ for(const patch of [{subject:[subject]},{requestId:[requestId]}]){
+  const {input,calls}=setup(); await assert.rejects(exportBrevoCase({...input,...patch}),/verified_brevo_case_required/);
+  assert.equal(calls.length,0);
+ }
+});
