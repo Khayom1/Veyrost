@@ -17,6 +17,7 @@ on:
       - 'supabase/**'
       - 'assets/veyrost-backend.js'
       - 'tests/veyrost-backend-client.test.cjs'
+      - 'tests/public-default-object-acl.test.mjs'
       - 'generate.py'
       - 'tests/matter-engine.test.cjs'
       - 'tests/matter-lab-integration.test.cjs'
@@ -66,6 +67,8 @@ jobs:
           node --check /tmp/matter-lab-inline.js
       - name: Test browser auth client lifecycle
         run: node --test tests/veyrost-backend-client.test.cjs
+      - name: Test PostgreSQL public default ACL regression contract
+        run: node --test tests/public-default-object-acl.test.mjs
       - name: Run Matter and protected-control regression tests
         run: node --test tests/matter-engine.test.cjs tests/matter-lab-integration.test.cjs tests/protected-control.test.cjs tests/protected-control-source.test.cjs tests/spatial-depth-physics.test.mjs tests/spatial-math.test.cjs tests/spatial-route.test.cjs tests/spatial-world-source.test.cjs
       - name: Set up Deno
