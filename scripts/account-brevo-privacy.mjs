@@ -12,10 +12,10 @@ const day=86400000;
 const normalize=s=>typeof s==="string"?s.trim().toLowerCase():"";
 function date(value){if(typeof value!=="string"||!datePattern.test(value))throw Error("invalid_date_window");const n=Date.parse(value+"T00:00:00Z");if(!Number.isFinite(n)||new Date(n).toISOString().slice(0,10)!==value)throw Error("invalid_date_window");return n;}
 function bind(input){
- if(!uuid.test(input?.subject||"")||!uuid.test(input?.requestId||"")||input.identityVerified!==true||input.recipientHistoryVerified!==true||!emailPattern.test(input.email||"")||input.email.length>254||typeof input.apiKey!=="string"||!input.apiKey.trim())throw Error("verified_brevo_case_required");
+ if(typeof input?.subject!=="string"||typeof input?.requestId!=="string"||!uuid.test(input.subject)||!uuid.test(input.requestId)||input.identityVerified!==true||input.recipientHistoryVerified!==true||!emailPattern.test(input.email||"")||input.email.length>254||typeof input.apiKey!=="string"||!input.apiKey.trim())throw Error("verified_brevo_case_required");
  const start=date(input.startDate),end=date(input.endDate);
  if(end<start||end-start>=90*day||end>Math.floor(Date.now()/day)*day)throw Error("invalid_date_window");
- return {email:normalize(input.email),start,end};
+ return {subject:input.subject.toLowerCase(),requestId:input.requestId.toLowerCase(),email:normalize(input.email),start,end};
 }
 async function call(input,path,method="GET",query={}){
  const url=new URL(endpoint+path);
@@ -53,7 +53,7 @@ async function getEvents(input,scope){
 }
 function fingerprint(scope,contact,events){
  const sorted=events.map(e=>JSON.stringify(e)).sort();
- return createHash("sha256").update(JSON.stringify({email:scope.email,start:scope.start,end:scope.end,contact,events:sorted})).digest("hex");
+ return createHash("sha256").update(JSON.stringify({version:"brevo-case-v2",subject:scope.subject,requestId:scope.requestId,email:scope.email,start:scope.start,end:scope.end,contact,events:sorted})).digest("hex");
 }
 export async function exportBrevoCase(input){
  const scope=bind(input);

@@ -40,3 +40,21 @@ test("malformed successful contact readback cannot certify erasure",async()=>{
  }}),/brevo_contact_mismatch/);
  assert.equal(acceptedDeletion,true);
 });
+
+test("reviewed inventory cannot authorize a different synthetic subject",async()=>{
+ const {input,calls}=setup(); const approval=await exportBrevoCase(input);
+ const foreign={...input,subject:"00000000-0000-4000-8000-000000000003"};
+ await assert.rejects(eraseBrevoCase({...foreign,approvedInventorySha256:approval.inventorySha256}),/brevo_inventory_changed/);
+ assert.ok(!calls.some(x=>x[0]==="DELETE"));
+});
+test("reviewed inventory cannot authorize a different synthetic request",async()=>{
+ const {input,calls}=setup(); const approval=await exportBrevoCase(input);
+ await assert.rejects(eraseBrevoCase({...input,requestId:"00000000-0000-4000-8000-000000000004",approvedInventorySha256:approval.inventorySha256}),/brevo_inventory_changed/);
+ assert.ok(!calls.some(x=>x[0]==="DELETE"));
+});
+test("non-string identity evidence fails before any provider access",async()=>{
+ for(const patch of [{subject:[subject]},{requestId:[requestId]}]){
+  const {input,calls}=setup(); await assert.rejects(exportBrevoCase({...input,...patch}),/verified_brevo_case_required/);
+  assert.equal(calls.length,0);
+ }
+});
