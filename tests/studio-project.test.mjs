@@ -22,6 +22,16 @@ test('project input rejects claimed roles, coercion, unsupported links, invalid 
  ])assert.equal(validProjectAction(value),false,JSON.stringify(value));
  const id=randomUUID();assert.equal(validProjectAction({...good,labelIds:[id,id]}),false);
 });
+test('issue filters accept legacy board requests and a strictly typed optional filter bundle',()=>{
+ const board={action:'board',orgId,projectId,after:0,query:'needle',status:'active'};
+ const filters={assignment:'mine',priority:'high',labelId:randomUUID(),milestoneId:null};
+ assert.equal(validProjectAction(board),true);
+ assert.equal(validProjectAction({...board,filters}),true);
+ assert.equal(validProjectAction({...board,filters:{assignment:'unassigned',priority:'',labelId:null,milestoneId:randomUUID()}}),true);
+ for(const bad of [null,[],{}, {...filters,assignment:'all'},{...filters,priority:['high']},
+  {...filters,labelId:[]},{...filters,milestoneId:''},{...filters,subjectId:randomUUID()},
+  {assignment:'mine',priority:'high',labelId:null}])assert.equal(validProjectAction({...board,filters:bad}),false);
+});
 test('private database is not touched for malformed, stale or cancelled sessions',async()=>{
  let connected=0;
  const store=createProjectStore({pool:{connect:async()=>{connected++;throw Error('unexpected')}},verifyLiveSession:async()=>true});
