@@ -7,8 +7,9 @@ import {join} from 'node:path';
 import {randomUUID, createHash} from 'node:crypto';
 import {nativeGitWorkspaceRead} from '../studio/native-git-process.mjs';
 import {nativeGitWorkspaceAction} from '../studio/native-git-workspace.mjs';
+import {createNativeGitApp} from '../studio/native-git-app.mjs';
 
-let root, snapshot, baseOid, mainOid, sideOid, invalidOid;
+let root, snapshot, baseOid, mainOid, sideOid, invalidOid, checksOid, quotaOid;
 const binary=Buffer.from([0,255,254,10,60,115,99,114,105,112,116,62]);
 const literal=Buffer.from('literal pathspec fixture\n');
 const repositoryId=randomUUID();
@@ -50,7 +51,15 @@ before(async()=>{
   sideOid=await commit(sideTree,[baseOid],'Other branch');
   const badTree=await tree([['100644','blob',readme,Buffer.from([0xff])]]);
   invalidOid=await commit(badTree,[baseOid],'Invalid UTF-8 path');
-  const refs={'refs/heads/main':mainOid,'refs/heads/side':sideOid,'refs/heads/invalid':invalidOid};
+  const validJSON=await blob(Buffer.from('{"scripts":{"test":"would-not-run-fixture"}}'));
+  const invalidJSON=await blob(Buffer.from('{"private":"DO-NOT-ECHO-TEXT"'));
+  const ignoredLink=await blob(Buffer.from('this would not parse as JSON if opened'));
+  const checksTree=await tree([['100644','blob',validJSON,'package.json'],['100644','blob',invalidJSON,'hidden-config.JSON'],
+    ['100644','blob',await blob(Buffer.from([255])),'encoded.json'],['120000','blob',ignoredLink,'link.json']]);
+  checksOid=await commit(checksTree,[baseOid],'Static check candidates');
+  quotaOid=await commit(await tree(Array.from({length:65},(_,i)=>['100644','blob',validJSON,'fixture-'+i+'.json'])),[baseOid],'Too many check candidates');
+  const refs={'refs/heads/main':mainOid,'refs/heads/side':sideOid,'refs/heads/invalid':invalidOid,
+    'refs/heads/checks':checksOid,'refs/heads/quota':quotaOid};
   for(const [ref,id] of Object.entries(refs))await git(['update-ref',ref,id]);
   await git(['bundle','create','--version=2','fixture.bundle','--all']);
   const bundle=await readFile(join(root,'fixture.bundle'));
@@ -177,4 +186,45 @@ test('workspace reads share the native process admission limit and release it af
   await assert.rejects(()=>nativeGitWorkspaceRead(snapshot,data),{code:'BUSY'});
   assert.equal((await Promise.all(running)).length,2);
   await assert.doesNotReject(()=>nativeGitWorkspaceRead(snapshot,data));
+});
+
+test('private branch checks use fixed exact-tip operations, preserve opt-in and do not return source',async()=>{
+  const who=identity(),other=identity();
+  let reads=0,revokeDuringRead=false,mutateDuringRead=false;
+  const store={list(){},create(){},async get(session,id){
+    if(session.ownerId!==who.ownerId||id!==repositoryId)throw Object.assign(Error('Read denied'),{code:'ACCESS_DENIED'});
+    reads++;
+    if(reads%2===0&&revokeDuringRead)throw Object.assign(Error('No longer authorized'),{code:'ACCESS_DENIED'});
+    return reads%2===0&&mutateDuringRead?{...snapshot,revision:2}:snapshot;
+  }};
+  const app=createNativeGitApp({enabled:true,origin:'https://git.example.invalid',store,broker:{issue(){}},
+    verifyBrowserSession:async cookie=>cookie==='session=owner'?who:cookie==='session=other'?other:null,admit:async()=>true});
+  const data=request('commitChecks',{ref:'refs/heads/checks',oid:checksOid});
+  const incoming=(input=data,cookie='session=owner')=>new Request('https://studio.veyrost.com/api/native-git',{
+    method:'POST',headers:{origin:'https://studio.veyrost.com','content-type':'application/json',cookie},body:JSON.stringify(input)
+  });
+  const success=await app(incoming());assert.equal(success.status,200);assert.match(success.headers.get('cache-control'),/no-store/);
+  const body=await success.text();
+  assert.deepEqual(JSON.parse(body),{revision:1,ref:data.ref,oid:checksOid,
+    checks:{format:'veyrost-commit-checks-v1',scope:'static-branch-tip',outcome:'fail',results:[
+      {id:'regular-files',outcome:'pass',checked:3},{id:'json-syntax',outcome:'fail',checked:3,failed:2}
+    ]}});
+  assert.doesNotMatch(body,/DO-NOT-ECHO-TEXT|hidden-config|package\.json|would-not-run-fixture/);
+  assert.equal(await (await app(incoming())).text(),body,'identical branch tip returns identical result');
+  assert.equal((await app(incoming({...data,oid:baseOid}))).status,409,'reachable but stale non-tip');
+  assert.equal((await app(incoming({...data,oid:sideOid}))).status,409,'different branch tip');
+  assert.equal((await app(incoming({...data,revision:2}))).status,409,'stale repository revision');
+  assert.equal((await app(incoming({...data,command:'anything'}))).status,400,'no caller-selected code or inputs');
+  assert.equal((await app(incoming(data,'session=other'))).status,403);
+  assert.equal((await app(incoming(data,'invalid'))).status,401);
+  assert.equal((await createNativeGitApp()(incoming())).status,503);
+  const skipped=await (await app(incoming(request('commitChecks',{ref:'refs/heads/side',oid:sideOid})))).json();
+  assert.deepEqual(skipped.checks.results[1],{id:'json-syntax',outcome:'skip',checked:0,failed:0});
+  assert.equal((await app(incoming(request('commitChecks',{ref:'refs/heads/quota',oid:quotaOid})))).status,413);
+  reads=0;revokeDuringRead=true;
+  assert.equal((await app(incoming())).status,403);assert.equal(reads,2,'authorization checked after computing');
+  reads=0;revokeDuringRead=false;mutateDuringRead=true;
+  assert.equal((await app(incoming())).status,409);assert.equal(reads,2,'changed revision cannot release results');
+  const html=await (await app(new Request('https://studio.veyrost.com/git-workspace'))).text();
+  assert.match(html,/id="ws-checks"/);
 });

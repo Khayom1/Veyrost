@@ -28,6 +28,11 @@ export async function nativeGitWorkspaceSmoke({store,a,b,active,repositoryId}){
  const history=await get({operation:'history',path:'binary.dat',offset:0});
  assert.ok(history.commits.some(row=>row.message.includes('Binary object retained')));
  const commit=await get({operation:'commit'});assert.equal(commit.commit.oid,oid);
+ const checks=await get({operation:'commitChecks'});
+ assert.equal(checks.revision,revision);assert.equal(checks.oid,oid);assert.equal(checks.ref,ref);
+ assert.equal(checks.checks.format,'veyrost-commit-checks-v1');
+ assert.equal(checks.checks.results[0].outcome,'pass');
+ assert.equal((await request('b',{...base,operation:'commitChecks'})).status,403);
  const found=await get({operation:'search',query:'parallel branch'});assert.ok(found.matches.some(row=>row.path==='topic.txt'));
  assert.deepEqual((await get({operation:'search',query:'^NOT-A-REGEX.*'})).matches,[]);
  const initial=history.commits.at(-1)?.parents[0];
@@ -42,7 +47,7 @@ export async function nativeGitWorkspaceSmoke({store,a,b,active,repositoryId}){
  let reads=0;
  const closing={...store,async get(...args){if(++reads===2)active.delete(a.sessionId);return store.get(...args)}};
  try{await assert.rejects(()=>nativeGitWorkspaceAction({store:closing,session:a,
-  data:{...base,operation:'file',path:'README.md'},stillAllowed:()=>true}),{code:'ACCESS_DENIED'})}
+  data:{...base,operation:'commitChecks'},stillAllowed:()=>true}),{code:'ACCESS_DENIED'})}
  finally{active.add(a.sessionId)}
  const after=await store.get(a,repositoryId);
  assert.equal(after.revision,revision);assert.equal(after.digest,snapshot.digest);assert.deepEqual(after.refs,snapshot.refs);
