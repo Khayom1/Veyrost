@@ -92,6 +92,16 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
   }
   const raw=(i,path,data,extra={})=>wire(path,{headers:{origin,'content-type':'application/json',
    cookie:'__Host-studio-session='+tokens[i],...(path==='/api/change-links'&&data.action!=='capability'?{'X-VEYROST-Subject':users[i].ownerId}:{}),...extra},body:Buffer.from(JSON.stringify(data))});
+  async function rotateFixtureSessions(phase){
+   assert.equal(barrier,null);assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
+   const oldTokens=[...tokens];active.clear();mintSessions();
+   for(const token of oldTokens){
+    const denied=await wire('/api/change-links',{headers:{origin,'content-type':'application/json',
+     cookie:'__Host-studio-session='+token},body:Buffer.from('{"action":"capability"}')});
+    assert.equal(denied.status,401);
+   }
+   console.log('FIXTURE_SESSION_PHASE '+phase+' generation='+sessionGenerations+' lifetimeMs=240000 oldSessionsRevoked='+oldTokens.length);
+  }
   async function api(i,path,data,status=200){
    const response=await raw(i,path,data);let value;
    try{value=JSON.parse(response.bytes.toString('utf8'));}catch{value=null;}
@@ -222,6 +232,12 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
    finally{release();await pending.catch(()=>{});barrier=null;}
   }
 
+  // Native Git may inspect audited catalog OIDs, but never gain access to
+  // the shared schemas to resolve their functions by name at runtime.
+  assert.deepEqual((await admin.query(`select
+   has_schema_privilege('studio_git_runtime','studio_project_private','USAGE') as projects,
+   has_schema_privilege('studio_git_runtime','studio_collab_private','USAGE') as collaboration`)).rows[0],
+   {projects:false,collaboration:false});
   const capability=await links(0,{action:'capability'});
   assert.deepEqual(capability,{subjectId:users[0].ownerId,enabled:true,limits:{activePerIssue:16,lifetimePerIssue:32,
    lifetimePerRepository:256,lifetimeGlobal:1024,page:16,requestBytes:4096,responseBytes:65536}});
@@ -389,8 +405,6 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
   check('canonical branch rename/delete/restore/reused-name retains exact old commit and fresh HTTPS clone proves real objects');
 
   rr=await repo(repositoryId);
-  await branch(0,{action:'createBranch',repositoryId,revision:rr.revision,baseRef:'refs/heads/older-two',baseOid:commits[14],ref:'refs/heads/review-open'});
-  rr=await repo(repositoryId);
   await branch(0,{action:'createBranch',repositoryId,revision:rr.revision,baseRef:main,baseOid:mainOid,ref:'refs/heads/approval-work'});
   rr=await repo(repositoryId);
   let approvalDraft=(await branch(0,{action:'open',repositoryId,revision:rr.revision,ref:'refs/heads/approval-work',oid:mainOid})).draft;
@@ -401,9 +415,17 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
   const approvalCommit=await branch(0,{action:'commit',draftId:approvalDraft.draftId,revision:approvalDraft.revision,message:'Actual reviewable branch change'});
   rr=await repo(repositoryId);assert.equal(rr.refs[main],mainOid);
   assert.equal(rr.refs['refs/heads/approval-work'],approvalCommit.committedOid);assert.notEqual(approvalCommit.committedOid,mainOid);
+  // Reauth at settled synthetic phases; never extend a live session's deadline.
+  await rotateFixtureSessions('review-projections');
+  // A source reachable from main has no reviewable changes. Populate
+  // the projection with a real ahead-of-main commit without bypassing review.
+  await unchanged(()=>native(0,{action:'pullOpen',repositoryId,revision:rr.revision,sourceRef:'refs/heads/older-two',title:'Empty review is rejected'},409));
+  await branch(0,{action:'createBranch',repositoryId,revision:rr.revision,baseRef:'refs/heads/approval-work',
+   baseOid:approvalCommit.committedOid,ref:'refs/heads/review-open'});
+  rr=await repo(repositoryId);
   const pullTitle='界'.repeat(120),closedPulls=[];
   for(let index=0;index<61;index++){
-   const opened=await native(0,{action:'pullOpen',repositoryId,revision:rr.revision,sourceRef:'refs/heads/older-two',title:pullTitle});
+   const opened=await native(0,{action:'pullOpen',repositoryId,revision:rr.revision,sourceRef:'refs/heads/approval-work',title:pullTitle});
    await native(0,{action:'pullClose',repositoryId,pullId:opened.pullId});closedPulls.push(opened.pullId);
   }
   const approvedPull=(await native(0,{action:'pullOpen',repositoryId,revision:rr.revision,sourceRef:'refs/heads/approval-work',title:'Approved linked review'})).pullId;
@@ -570,7 +592,7 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
    assert.equal(response.status,404);
    const projectResponse=await disabled.fetch(new Request(origin+'/api/projects',{method:'POST',headers:{origin,
     'content-type':'application/json',cookie:'__Host-studio-session='+tokens[0]},body:JSON.stringify({action:'list',orgId:alpha})}));
-   assert.equal(projectResponse.status,200);disabled.stop();
+   assert.equal(projectResponse.status,200,'legacy project admission with change links off; session remaining ms='+String(users[0].expiresAt-Date.now()));disabled.stop();
   }finally{await admin.query('alter schema fixture_hidden_change_links rename to studio_change_links_private');}
   assert.equal((await links(0,{action:'capability'})).enabled,true);
   check('new and existing-project catalog drift, extra/revoked grants, FORCE RLS and absent-schema fail closed; disabled legacy path stays independent');
@@ -721,14 +743,7 @@ export async function changeLinksIntegration({admin,root,ca,sharedPool,nativePoo
   assert.equal(afterCleanup.budget.event_bytes,savedBudget.event_bytes+cleanupCharge);
   check('global1024/event2048/2MiB reservations preserve authorized remove even when old project/Git audit admission is full');
 
-  assert.equal(barrier,null);assert.equal(app.activeRequests,0);assert.equal(app.pendingHostWork,0);
-  const oldTokens=[...tokens];active.clear();mintSessions();
-  for(let i=0;i<oldTokens.length;i++){
-   const denied=await wire('/api/change-links',{headers:{origin,'content-type':'application/json',
-    cookie:'__Host-studio-session='+oldTokens[i]},body:Buffer.from('{"action":"capability"}')});
-   assert.equal(denied.status,401);
-  }
-  console.log('FIXTURE_SESSION_PHASE browser generation='+sessionGenerations+' lifetimeMs=240000 oldSessionsRevoked='+oldTokens.length);
+  await rotateFixtureSessions('browser');
   const persisted=async()=>{
    const state=await ledgerState();return {links:state.links,events:state.events,active:state.active,bytes:state.bytes,
     digest:(await fingerprint(ledgers))[ledgers[0]].digest};

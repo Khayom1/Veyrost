@@ -25,7 +25,8 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
  assert.deepEqual(runtime,{playwright:'1.66.0',chromium:'160.0.8195.19'});
  assert.equal(process.env.STUDIO_CHROMIUM_PATH,chromium.executablePath());
  console.log('CHANGE_LINK_BROWSER_RUNTIME '+JSON.stringify(runtime));
- const releases=[],contexts=[],pageErrors=[],transportErrors=[],failures=[],expectedFailures=new WeakSet(),forwarded=new WeakMap();
+ const releases=[],contexts=[],pageErrors=[],transportErrors=[],failures=[],observedResponseAborts=[];
+ const expectedFailures=new WeakSet(),forwarded=new WeakMap(),received=new WeakSet();
  const nativeReads=[],mutationRequests=[],allActions=[],axeEvidence=[],scenarios=[];let external=0,fault=null,dialogs=[];
  const axe=readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
  const mark=name=>{scenarios.push(name);console.log('PASS change links browser '+name);};
@@ -63,8 +64,18 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
   });
   const page=await context.newPage();page.setDefaultTimeout(15000);
   page.on('pageerror',error=>pageErrors.push(error.message.slice(0,200)));
-  page.on('requestfailed',request=>{if(!expectedFailures.has(request))failures.push({path:new URL(request.url()).pathname,
-   action:actionOf(request),error:request.failure()?.errorText||'unknown'});});
+  page.on('response',response=>{
+   const request=response.request(),value=forwarded.get(request);
+   if(value&&response.status()===value.status)received.add(request);
+  });
+  page.on('requestfailed',request=>{
+   if(expectedFailures.has(request))return;
+   const event={path:new URL(request.url()).pathname,action:actionOf(request),error:request.failure()?.errorText||'unknown'};
+   // A client may abort after receiving a fully forwarded response. Record
+   // it separately; the required UI and persisted effects are checked below.
+   if(event.path.startsWith('/api/')&&event.error==='net::ERR_ABORTED'&&received.has(request))observedResponseAborts.push(event);
+   else failures.push(event);
+  });
   let dialogChoice='dismiss';
   page.on('dialog',async dialog=>{
    dialogs.push({type:dialog.type(),choice:dialogChoice});
@@ -72,24 +83,38 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
   });
   return {context,page,setDialog:choice=>{dialogChoice=choice;}};
  }
- async function completed(response){
-  const request=response.request(),value=forwarded.get(request);
+ async function completed(page,response){
+  const request=response.request(),value=forwarded.get(request),name=actionOf(request);
   assert.ok(value,'response is correlated with actual forwarded TLS bytes');
-  assert.equal(await bounded(response.finished(),'completed '+actionOf(request)),null);
-  assert.equal(request.failure(),null);assert.equal(response.status(),value.status);
-  assert.equal(await response.headerValue('content-type'),value.headers['content-type']);
-  assert.match(value.headers['content-type']||'',/^application\/json/);
-  return JSON.parse(value.body);
+  assert.equal(response.status(),value.status);
+  const contentType=value.headers['content-type']??null;
+  assert.equal(await response.headerValue('content-type'),contentType);
+  if(contentType===null){
+   // Some legacy validation errors deliberately return no content-type/body.
+   assert.ok(value.status>=400);assert.equal(value.body.length,0);return null;
+  }
+  assert.match(contentType,/^application\/json/);
+  const body=JSON.parse(value.body);
+  if(value.status===200&&['attachCommit','attachPull','remove'].includes(name)){
+   assert.equal(body.receipt.action,name);
+   const row=page.locator('[data-link-id="'+body.link.linkId+'"]');
+   await row.waitFor({state:name==='remove'?'detached':'visible'});
+   const actor=users.findIndex(user=>user.ownerId===body.subjectId);assert.ok(actor>=0);
+   const stored=await links(actor,{action:'outcome',operationId:body.receipt.operationId});
+   assert.deepEqual(stored.receipt,body.receipt);
+   assert.equal(stored.link.linkId,body.link.linkId);assert.equal(stored.link.state,name==='remove'?'removed':'active');
+  }
+  return body;
  }
  async function action(page,name,perform,status=200){
   const responsePromise=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/change-links'&&actionOf(response.request())===name);
   await perform();const response=await responsePromise;assert.equal(response.status(),status,name);
-  return completed(response);
+  return completed(page,response);
  }
  async function hostAction(page,path,name,perform,status=200){
   const awaited=page.waitForResponse(response=>new URL(response.url()).pathname===path&&actionOf(response.request())===name);
   await perform();const response=await awaited;assert.equal(response.status(),status,path+' '+name);
-  return completed(response);
+  return completed(page,response);
  }
  const settled=page=>page.waitForFunction(()=>{
   const panel=document.querySelector('#change-links');
@@ -269,9 +294,12 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
 
   await prepareCommit();
   let before=await persisted(),attempts=mutationRequests.length;
-  fault={path:'/api/change-links',action:'attachCommit',mode:'after'};
+  let responseDropped;
+  const committedResponse=new Promise(resolve=>{responseDropped=resolve;});
+  fault={path:'/api/change-links',action:'attachCommit',mode:'after',respond:responseDropped};
   await page.locator('#cl-attach').click();
-  await page.locator('#cl-retry').waitFor({state:'visible'});
+  await bounded(committedResponse,'server committed before dropping its response');
+  await page.waitForFunction(()=>document.querySelector('#cl-retry')?.disabled===false);
   assert.equal(fault.used,true);assert.equal(fault.result.status,200);
   const frozenAfter=JSON.parse(JSON.stringify(fault.data)),committed=JSON.parse(fault.result.bytes);
   assert.equal(mutationRequests.length,attempts+1,'no automatic retry after a lost committed response');
@@ -287,8 +315,11 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
   mark('lost response after actual commit permits only manual identical replay with one stored effect');
 
   await prepareCommit(commits[3]);before=await persisted();attempts=mutationRequests.length;
-  fault={path:'/api/change-links',action:'attachCommit',mode:'before'};
-  await page.locator('#cl-attach').click();await page.locator('#cl-outcome').waitFor({state:'visible'});
+  let requestIntercepted;
+  const unsentRequest=new Promise(resolve=>{requestIntercepted=resolve;});
+  fault={path:'/api/change-links',action:'attachCommit',mode:'before',enter:requestIntercepted};
+  await page.locator('#cl-attach').click();await bounded(unsentRequest,'request intercepted before forwarding');
+  await page.waitForFunction(()=>document.querySelector('#cl-outcome')?.disabled===false);
   const frozenBefore=JSON.parse(JSON.stringify(fault.data));assert.equal(mutationRequests.length,attempts+1);
   assert.deepEqual(await persisted(),before,'pretransport failure has no server effect');
   fault=null;
@@ -364,7 +395,7 @@ export async function changeLinksBrowserAcceptance({wire,users,tokens,api,links,
 
   assert.equal(external,0);assert.deepEqual(pageErrors,[]);assert.deepEqual(transportErrors,[]);assert.deepEqual(failures,[]);
   assert.ok(allActions.length<1200,'bounded actual request footprint');
-  const result={runtime,scenarios,axe:axeEvidence,external,pageErrors,transportErrors,unexpectedFailures:failures,
+  const result={runtime,scenarios,axe:axeEvidence,external,pageErrors,transportErrors,observedResponseAborts,unexpectedFailures:failures,
    mutatingRequests:mutationRequests.length,apiRequests:allActions.length,viewports:[320,360,1280],
    accessibilityWidth:1280,keyboardStartWidth:360,consoleMonitored:false};
   console.log('CHANGE_LINK_BROWSER_RESULT '+JSON.stringify(result));
