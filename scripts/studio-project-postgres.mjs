@@ -71,6 +71,15 @@ try{
  assert.equal((await board(a,alpha,first,{query:'needle.*'})).issues.length,1);
  assert.equal((await board(a,alpha,first,{query:'.*not-regex'})).issues.length,0);
  assert.equal((await board(a,alpha,first,{status:'done'})).issues.length,0);
+ const filters=(assignment='',priority='',labelId=null,milestoneId=null)=>({assignment,priority,labelId,milestoneId});
+ const filtered=(who,values={},options={})=>board(who,alpha,first,{filters:values,...options});
+ assert.deepEqual((await filtered(b,filters('mine','high',label,milestone),{status:'backlog',query:'needle.*'})).issues.map(i=>i.id),[issueId]);
+ assert.equal((await filtered(a,filters('mine','high',label,milestone))).issues.length,0);
+ assert.equal((await filtered(b,filters('mine','urgent',label,milestone))).issues.length,0);
+ assert.equal((await filtered(b,filters('mine','high',betaLabel,milestone))).issues.length,0);
+ assert.equal((await filtered(b,filters('mine','high',label,betaMilestone))).issues.length,0);
+ await deny(()=>filtered(c,filters('mine','high',label,milestone)));
+ await deny(()=>board(a,beta,other,{filters:filters('', '',betaLabel,betaMilestone)}));
  await deny(()=>run(a,{action:'issue',orgId:alpha,projectId:other,issueId,after:0}));
  console.log('PASS shared PG persistence, role boundaries, literal search, cross-org/project/label/milestone/assignee denial');
 
@@ -100,6 +109,11 @@ try{
  const page1=await board(a);assert.equal(page1.issues.length,33);
  const page2=await board(a,alpha,first,{after:page1.issues[31].number});
  assert.equal(page2.issues.length,3);assert.equal(new Set([...page1.issues.slice(0,32),...page2.issues].map(i=>i.id)).size,35);
+ await edit(b,'create_issue',issueValues({title:'Unique filtered issue after first page',status:'review',priority:'urgent',assignee:null}));
+ const late=await filtered(a,filters('unassigned','urgent'),{status:'review'});
+ assert.deepEqual(late.issues.map(i=>i.title),['Unique filtered issue after first page']);
+ assert.equal(late.issues[0].number>page1.issues[32].number,true);
+ console.log('PASS assignment, priority, label and milestone predicates combine before cursor paging; same actor and tenant are enforced');
  for(let n=0;n<17;n++)await edit(b,'comment',{issueId,body:'Page comment '+n});
  const comments=(await getIssue(a)).comments;assert.equal(comments.length,17);
  assert.equal((await getIssue(a,issueId,{after:comments[15].number})).comments.length,3);

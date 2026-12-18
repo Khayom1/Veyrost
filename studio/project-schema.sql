@@ -128,11 +128,12 @@ declare
  target uuid; assignee_value uuid; milestone_value uuid; label_values uuid[]; entry jsonb;
  title_value text; body_value text; status_value text; priority_value text; color_value text; due_value date;
  next_revision integer; result jsonb; page_after integer; query_value text; total integer;
+ board_filter jsonb; assignment_filter text:=''; priority_filter text:=''; label_filter uuid; milestone_filter uuid;
 begin
  needed:=case act
  when 'list' then array['orgId']
  when 'create' then array['orgId','name','description']
- when 'board' then array['orgId','projectId','after','query','status']
+ when 'board' then array['orgId','projectId','after','query','status'] || case when p ? 'filters' then array['filters'] else array[]::text[] end
  when 'issue' then array['orgId','projectId','issueId','after']
  when 'settings' then array['orgId','projectId','revision','name','description','archived']
  when 'label' then array['orgId','projectId','revision','labelId','name','color']
@@ -194,6 +195,22 @@ begin
   query_value:=studio_project_private.text_arg(p,'query',0,80);
   status_value:=studio_project_private.text_arg(p,'status',0,16);
   if status_value not in ('','backlog','active','review','done') then raise exception 'Invalid arguments' using errcode='22023'; end if;
+  if p ? 'filters' then
+   board_filter:=p->'filters';
+   if jsonb_typeof(board_filter) is distinct from 'object' or not(board_filter ?& array['priority','assignment','labelId','milestoneId']) then
+    raise exception 'Invalid arguments' using errcode='22023';
+   end if;
+   if exists(select from jsonb_object_keys(board_filter) as k where k not in ('priority','assignment','labelId','milestoneId')) then
+    raise exception 'Invalid arguments' using errcode='22023';
+   end if;
+   assignment_filter:=studio_project_private.text_arg(board_filter,'assignment',0,10);
+   priority_filter:=studio_project_private.text_arg(board_filter,'priority',0,6);
+   if assignment_filter not in ('','mine','unassigned') or priority_filter not in ('','low','normal','high','urgent') then
+    raise exception 'Invalid arguments' using errcode='22023';
+   end if;
+   if board_filter->'labelId' <> 'null'::jsonb then label_filter:=studio_collab_private.arg_uuid(board_filter,'labelId'); end if;
+   if board_filter->'milestoneId' <> 'null'::jsonb then milestone_filter:=studio_collab_private.arg_uuid(board_filter,'milestoneId'); end if;
+  end if;
   return jsonb_build_object('subjectId',who,'role',role_name,'members',permission->'members',
    'project',jsonb_build_object('id',r.id,'orgId',o,'name',r.name,'description',r.description,'archived',r.archived,'revision',r.revision),
    'labels',coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'name',l.name,'color',l.color) order by l.name,l.id) from studio_project_private.labels l where l.org_id=o and l.project_id=project),'[]'::jsonb),
@@ -202,6 +219,9 @@ begin
     select jsonb_build_object('id',i.id,'number',i.number,'title',i.title,'status',i.status,'priority',i.priority,'author',i.author,'assignee',i.assignee,'milestoneId',i.milestone_id,'labelIds',i.label_ids,'revision',i.revision) x
     from studio_project_private.issues i where i.org_id=o and i.project_id=project and i.number>page_after
      and (status_value='' or i.status=status_value) and (query_value='' or strpos(lower(i.title||E'\n'||i.body),lower(query_value))>0)
+     and (priority_filter='' or i.priority=priority_filter)
+     and (assignment_filter='' or (assignment_filter='mine' and i.assignee=who) or (assignment_filter='unassigned' and i.assignee is null))
+     and (label_filter is null or label_filter=any(i.label_ids)) and (milestone_filter is null or i.milestone_id=milestone_filter)
     order by i.number limit 33) q),'[]'::jsonb),
    'events',coalesce((select jsonb_agg(x order by (x->>'revision')::int desc) from (
     select jsonb_build_object('revision',e.revision,'actor',e.actor,'action',e.action,'issueId',e.issue_id,'at',e.occurred_at) x
