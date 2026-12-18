@@ -64,6 +64,8 @@ try{
  await reviewPushSmoke({root,a,b,store,created,active});
  active.delete(a.sessionId);
  assert.equal((await store.execute(a,get)).code,'ACCESS_DENIED');
+ const {syntheticStudioPair}=await import('./studio-account-pair-synthetic.mjs');
+ await syntheticStudioPair({issuer,pool:db.pool,writer:db.identityPool,repositoryLogin:db.login,identityLogin:db.identityLogin});
  const drift=async(sql,undo,pool)=>{
   await admin.query(sql);
   await assert.rejects(async()=>{(await pool.connect()).release()},/admission failed/);
