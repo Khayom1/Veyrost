@@ -9,6 +9,7 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {buildStudioRelease,verifyStudioRelease,studioReleaseModules} from './studio-release.mjs';
+import {studioPublicPaths as publicPaths,studioPrivatePaths as privatePaths,studioOperationalSurfaces,studioOperationalGate} from './studio-operational-gate.mjs';
 
 const args=process.argv.slice(2);
 assert.ok(args.length===0||(args.length===1&&args[0]==='--live'),'Usage: node scripts/studio-public-release-acceptance.mjs [--live]');
@@ -32,13 +33,6 @@ const scratch=await mkdtemp(join(tmpdir(),'veyrost-studio-public-'));
 let runtime;
 let outboundAttempts=0;
 const checks=[];
-const publicPaths=['/','/studio.css','/studio.js','/boot.js','/healthz','/studio-policy','/about','/sitemap.xml','/robots.txt'];
-const privatePaths=[
- '/profile','/api/profile','/inbox','/api/inbox','/developers','/api/developers',
- '/api/cloud-repository','/api/vault','/mcp','/mcp/review','/oauth/token',
- '/studio/product-backend.mjs','/studio/cloud-repository-candidate.sql',
- '/studio/vault-schema.sql','/studio/mcp-storage-candidate.sql'
-];
 const parityHeaders=['content-type','content-security-policy','x-content-type-options','x-frame-options','referrer-policy','permissions-policy','cache-control','x-robots-tag','cross-origin-opener-policy'];
 const responseLimit=2*1024*1024;
 function discard(body){try{void body?.cancel().catch(()=>{});}catch{}}
@@ -94,8 +88,10 @@ async function liveSample(path,method,status,timeoutMs){
   const expected=await reference(local,controller.signal);
   // The literal origin is the only network destination; no supplied URL,
   // authorization, cookie, request body, redirect following or POST is allowed.
+  const sampledAt=performance.now();
   const actual=await fetch(url,options);
-  return await compareResponse(actual,expected,url,controller.signal);
+  const result=await compareResponse(actual,expected,url,controller.signal);
+  return {...result,elapsedMs:Math.round(performance.now()-sampledAt)};
  })();
  try{return await Promise.race([work,timeout]);}
  catch{return {ok:false,reason:'UNVERIFIED'};}
@@ -165,11 +161,7 @@ try{
  assert.deepEqual(Object.keys(await runtime.getBindings()),[],'Public release must have no bindings');
 
  if(liveMode){
-  const surfaces=[
-   ...publicPaths.flatMap(path=>[['GET',path,200],['HEAD',path,200]]),
-   ...['/github','/supabase','/github/client.js','/supabase/client.js','/api/capabilities','/github/api/status','/supabase/api/status'].map(path=>['GET',path,200]),
-   ...privatePaths.map(path=>['GET',path,404])
-  ];
+  const surfaces=studioOperationalSurfaces;
   const results=[],deadline=performance.now()+120000;
   for(const [method,path,status] of surfaces){
    const remaining=Math.floor(deadline-performance.now());
@@ -177,11 +169,12 @@ try{
    results.push({method,path,...await liveSample(path,method,status,Math.min(10000,remaining))});
   }
   const complete=results.length===surfaces.length,matched=results.filter(result=>result.ok).length;
-  const passed=complete&&matched===surfaces.length&&outboundAttempts===0;
+  const operation=studioOperationalGate({mode:'live-read-only',samples:results,outboundAttempts});
+  const passed=operation.passed;
   console.log(JSON.stringify({
    status:passed?'PASS':'FAIL',mode:'live-read-only',sourceSha,origin,manifest,
    runtime:{miniflare:miniflareVersion,workerd:workerdVersion,compatibilityDate,bindings:[],outboundAttempts},
-   expected:surfaces.length,checked:results.length,matched,complete,results,providerWrites:0,
+   expected:surfaces.length,checked:results.length,matched,complete,results,providerWrites:0,operation,
    scope:'Public GET/HEAD parity with the exact local workerd artifact; private runtime and Account readiness remain separate'
   },null,2));
   if(!passed)process.exitCode=1;
@@ -272,8 +265,13 @@ try{
  }
  const parityControls=await comparatorControls(controlSample);
  assert.equal(outboundAttempts,0,'No tested route may reach an upstream service');
+ const operation=studioOperationalGate({mode:'synthetic-local',samples:studioOperationalSurfaces.map(([method,path])=>{
+  const check=checks.find(item=>item.method===method&&item.path===path);
+  return check?{...check,ok:true}:null;
+ }).filter(Boolean),outboundAttempts});
+ assert.equal(operation.passed,true,'Synthetic operational gate');
  console.log(JSON.stringify({
-  status:'PASS',sourceSha,manifest,sourceVerification,
+  status:'PASS',sourceSha,manifest,sourceVerification,operation,
   runtime:{miniflare:miniflareVersion,workerd:workerdVersion,compatibilityDate,
    bindings:[],cacheAPI:false,devRegistry:false,cfFetch:false,outboundAttempts},
   checks,parityControls,deployed:false,
