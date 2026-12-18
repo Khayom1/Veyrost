@@ -73,7 +73,25 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   await editor.getByRole('button',{name:'Save',exact:true}).click();
   await a.waitForFunction(()=>document.getElementById('status').textContent.includes('Another member changed'));
   assert.equal(await editor.getByLabel('Title',{exact:true}).inputValue(),'Preserve my unsaved edit');
-  await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
+  // Refresh after a rejected save is a deliberate discard, never an implicit one.
+  // Playwright dismisses unhandled dialogs. Exercise both decisions and retain
+  // the original conflict and persisted-comment checks.
+  const refresh=a.getByRole('button',{name:'Refresh',exact:true});
+  for(const discard of [false,true]){
+   const decision=a.waitForEvent('dialog').then(async dialog=>{
+    const result={kind:dialog.type(),message:dialog.message()};
+    if(discard)await dialog.accept();else await dialog.dismiss();
+    return result;
+   });
+   const [seen]=await Promise.all([decision,refresh.click()]);
+   assert.deepEqual(seen,{kind:'confirm',message:'Discard unsaved form edits and continue?'});
+   if(!discard){
+    assert.equal(await editor.getByLabel('Title',{exact:true}).inputValue(),'Preserve my unsaved edit');
+    assert.match(await a.locator('#status').textContent(),/Another member changed/);
+   }
+  }
+  await idle(a);
+  assert.equal(await editor.getByLabel('Title',{exact:true}).inputValue(),'Browser shared issue');
   assert.match(await a.locator('#issue').textContent(),/Reviewer comment persisted/);
   assert.match(await a.locator('#issue h2').textContent(),/Browser shared issue/);
   console.log('PASS actual Chromium/API/PostgreSQL shared issue creation, reviewer comment, keyboard navigation and conflicting edit preservation');
