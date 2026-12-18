@@ -150,3 +150,17 @@
 15. [GitHub Status](https://www.githubstatus.com/), [Accessibility](https://docs.github.com/en/get-started/accessibility).
 
 Ин феҳрист барои қабули муҳандисии тамоми самтҳои муайяншуда аст. GitHub пайваста тағйир меёбад; ягон рӯйхати собитро ҳамчун шумораи расмӣ ё ҳамаи зеримкониятҳои оянда нишон надиҳед. Ҳар давр бо манбаи расмӣ, инвентаризатсияи repo ва далели озмоиш такмил дода шавад.
+
+
+## 6. Даври якум: шаш тағйироти санҷидашуда (18 декабри 2026)
+
+Натиҷаҳо маҳаллӣ ё Draft мебошанд, на нашри зинда ё 80+ дар зерсамти пурра.
+
+| ID | Номзад ва далели санҷиш | Ҳанӯз намерасад |
+|---|---|---|
+| A07 | [#253](https://github.com/Khayom1/Veyrost/pull/253/commits/a9a79086e3bc9cc1057652588a6ca32f85363c12): Санҷиши офлайнии Git bundle; ду таърихи Git, бинар ва fsck; 1514/1514 Node. | Муҳоҷирати зинда, tags/LFS ва додаҳои forge. |
+| B05 | [#244](https://github.com/Khayom1/Veyrost/pull/244/commits/c9f79d8c3048206c7d0c0fef0eb93c197e4f0f9d): Роҳи CI маҳз барои stacked Draft; actionlint, 7 ҳолати routing ва 31 санҷиши мақсаднок. | [Санҷиши яклухти GitHub](https://github.com/Khayom1/Veyrost/actions/runs/50249354217) дар ҷараён; launch-и Chromium-и pinned дар компютери ҷудогона баста буд. |
+| C05/C06 | [#254](https://github.com/Khayom1/Veyrost/pull/254/commits/cc6583f08ac6f5ae1562d701d6981dbb6b8a3019): Фокус ва IME дар муҳаррири Git; Chromium, Firefox ва 12/12 Node. | WebKit ба даромади fixture нарасид; screen reader ва дастгоҳи воқеӣ тасдиқ нашудаанд. |
+| D01 | [#255](https://github.com/Khayom1/Veyrost/pull/255/commits/bc9985f0bb898113a66c4f54b40c22effd557a1d): Расиди JSON-и commit-и дақиқ; revoke ҳангоми download, Git/API 13/13 ва Chromium. | Имзои криптографӣ, сабти устувори CI, runner ва merge gate; stacked #250. |
+| E01/E02 | [#256](https://github.com/Khayom1/Veyrost/pull/256/commits/6877ecdc451a186859ae0d5b04ffef3fefe93924): Git HTTPS баъди revoke калиди қаблиро рад кард; корбари дуюм фаъол монд; 1513/1513. | Issuer ва ҳувиятҳо санҷишӣ; OTP/MFA ва production-и воқеӣ тасдиқ нашудаанд. |
+| F06 | [#257](https://github.com/Khayom1/Veyrost/pull/257/commits/dda651ed6ba36b6c736db860fbb6ea5de8b13fd5): Public readiness аз private boundary ҷудо; Workerd 53/53, Node 1516/1516. | Private availability, live SLO ва failover санҷида нашудаанд. |
