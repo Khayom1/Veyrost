@@ -4,6 +4,8 @@ import worker from '../studio/ide-worker.mjs';
 const js=await(await worker.fetch(new Request('https://studio.veyrost.com/studio.js'),{})).text();
 const src=js.slice(js.indexOf('function inspectNpmInventory('),js.indexOf('function npmInventoryCurrent('));
 const scan=new Function(src+';return inspectNpmInventory')();
+const sbomStart=js.indexOf('function studioSbom(');
+const buildSbom=new Function(js.slice(sbomStart,js.indexOf('\nfunction ',sbomStart+1))+';return studioSbom')();
 const fixture=(manifest,lock)=>[{path:'package.json',source:JSON.stringify(manifest)},...(lock===undefined?[]:[{path:'package-lock.json',source:JSON.stringify(lock)}])];
 const manifest={dependencies:{'@scope/a':'^1.0.0'},devDependencies:{b:'~2.0.0'}};
 const lock={lockfileVersion:3,packages:{'':manifest,'node_modules/@scope/a':{version:'1.0.0',resolved:'https://registry.example.invalid/a.tgz',integrity:'sha512-YQ=='},'node_modules/b':{version:'2.0.1',dev:true},'node_modules/@scope/a/node_modules/b':{version:'1.0.0'}}};
@@ -68,4 +70,38 @@ test('tilde and caret ranges remain ordinary declarations; HTTP credentials and 
  const r=scan(fixture(m,l));
  assert.equal(has(r,'nonstandard-declaration'),false);
  for(const code of ['insecure-http-source','resolved-url-credentials','weak-integrity-metadata'])assert.ok(has(r,code),code);
+});
+
+test('CycloneDX exports only matched root lock relationships and marks the graph incomplete',()=>{
+ const m={name:'private-workspace-fixture',dependencies:{'@scope/a':'^1','mismatch':'1','local':'file:../private-path','alias':'npm:real@1','missing':'1'},devDependencies:{dev:'2'},optionalDependencies:{optional:'3'},peerDependencies:{peer:'4'}};
+ const l={lockfileVersion:3,packages:{
+  '':{...m,dependencies:{...m.dependencies,mismatch:'2'}},
+  'node_modules/@scope/a':{version:'1.0.0',resolved:'https://registry.example.invalid/fixture.tar.gz'},
+  'node_modules/@scope/a/node_modules/sub':{version:'1.0.0'},
+  'node_modules/@scope/a/node_modules/optional':{version:'2.0.0'},
+  'node_modules/dev':{version:'2.0.0',dev:true},
+  'node_modules/optional':{version:'3.0.0',optional:true},
+  'node_modules/peer':{version:'4.0.0'},
+  'node_modules/mismatch':{version:'2.0.0'},
+  'node_modules/local':{version:'1.0.0',resolved:'file:../private-path'},
+  'node_modules/alias':{name:'real',version:'1.0.0'}
+ }};
+ const report=scan(fixture(m,l)),bom=buildSbom(report),root=bom.metadata.component['bom-ref'];
+ assert.deepEqual(bom.dependencies,[{ref:root,dependsOn:['pkg:npm/%40scope/a@1.0.0','pkg:npm/dev@2.0.0','pkg:npm/optional@3.0.0']}]);
+ assert.deepEqual(bom.compositions,[{aggregate:'incomplete',dependencies:[root]}]);
+ assert.equal(bom.components.filter(c=>c.name==='optional').length,2);
+ const refs=new Set(bom.components.map(c=>c['bom-ref']));
+ assert.equal(refs.size,bom.components.length);
+ assert.ok(bom.dependencies[0].dependsOn.every(ref=>refs.has(ref)));
+ assert.deepEqual(buildSbom(report),bom);
+ for(const secret of ['registry.example.invalid','private-workspace-fixture','private-path','node_modules/','npm:real@1'])assert.equal(JSON.stringify(bom).includes(secret),false);
+});
+
+test('CycloneDX omits graph when there is no confirmed edge; no false empty-complete assertions',()=>{
+ const m={dependencies:{demo:'1'}},l={lockfileVersion:3,packages:{'':m,'node_modules/demo':{version:'1.0.0',resolved:'https://fixture:secret@registry.invalid/demo'}}};
+ const bom=buildSbom(scan(fixture(m,l)));
+ assert.equal(bom.components[0].purl,'pkg:npm/demo@1.0.0');
+ assert.equal(Object.hasOwn(bom,'dependencies'),false);
+ assert.equal(Object.hasOwn(bom.metadata,'component'),false);
+ assert.deepEqual(bom.compositions,[{aggregate:'incomplete'}]);
 });
