@@ -25,8 +25,8 @@ const store=makeStore();
 const edge=createPagesEdge({pool:edgePool,config,admit:async()=>true});
 const run=async(action,user=a)=>store.execute(user,action);
 const ok=async action=>{const result=await run(action);assert.equal(result.ok,true,action.action+' '+result.code);return result};
-const workspace=source=>({name:'Site',files:[
- {path:'public/index.html',source},{path:'public/style.css',source:'body{color:navy}'},{path:'public/app.js',source:'document.body.dataset.js="ok"'},
+const workspace=(source,css='body{color:navy}')=>({name:'Site',files:[
+ {path:'public/index.html',source},{path:'public/style.css',source:css},{path:'public/app.js',source:'document.body.dataset.js="ok"'},
  {path:'private.html',source:'Private'},{path:'public/.hidden.js',source:'Private'},
  {path:'public/data.json',source:'{}'}],active:'public/index.html'});
 try{
@@ -54,12 +54,15 @@ try{
  await assert.rejects(edgePool.query('select * from studio_repo_private.commits'),{code:'42501'});
  await assert.rejects(edgePool.query('select * from studio_repo_private.deployments'),{code:'42501'});
  await ok({action:'branch',repositoryId,expectedRevision:1,name:'feature',startCommit:head});
- const next=await ok({action:'commit',repositoryId,expectedRevision:2,name:'feature',expectedHead:head,workspace:workspace('Салом 🌍\r\n'),message:'Edit'});
+ const unicodeCss='/* Салом 🌍 */\r\nbody{color:navy}';
+ const next=await ok({action:'commit',repositoryId,expectedRevision:2,name:'feature',expectedHead:head,workspace:workspace('Second',unicodeCss),message:'Edit'});
  const second=await ok({...publish,expectedRevision:3,generation:1,branch:'feature',pin:next.head});
  assert.equal(second.url,first.url);
- assert.equal(await (await read()).text(),'Салом 🌍\r\n');
+ assert.equal(await (await read()).text(),'Second');
+ assert.equal(await (await read('style.css')).text(),unicodeCss);
  const secondReceipt=(await history()).deployments.find(d=>d.deployment_id===second.active).integrity;
  assert.deepEqual(secondReceipt.find(a=>a.path==='index.html'),metadata('index.html',await (await read()).text()));
+ assert.deepEqual(secondReceipt.find(a=>a.path==='style.css'),metadata('style.css',unicodeCss));
  assert.notDeepEqual(secondReceipt,firstReceipt);
  await ok({action:'rollback',repositoryId,expectedRevision:3,generation:2,pin:first.active,publicConsent:true});
  assert.equal(await (await read()).text(),'First');
