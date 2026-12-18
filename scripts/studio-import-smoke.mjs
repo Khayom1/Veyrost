@@ -6,6 +6,9 @@ import {join} from 'node:path';
 import worker from '../studio/ide-worker.mjs';
 import {runCloudLibrarySmoke} from './studio-cloud-library-smoke.mjs';
 
+// Complete the isolated cross-device migration before the broad smoke launches Chromium.
+await import('./studio-source-portability-browser.mjs');
+
 const origin='https://studio.veyrost.com';
 const js=await (await worker.fetch(new Request(origin+'/studio.js'),{})).text();
 const zip=new Function(js.slice(js.indexOf('function zipProject(files)'),js.indexOf('function exportZip()'))+';return zipProject')();
