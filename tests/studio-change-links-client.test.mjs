@@ -95,15 +95,16 @@ function dom(){
  const contains=(root,node)=>root===node||root.children?.some(child=>contains(child,node));
  class Text{constructor(value){this.nodeType=3;this.textContent=String(value);this.parentElement=null}}
  class Element{
-  constructor(tag){this.nodeType=1;this.tagName=tag.toUpperCase();this.children=[];this.attributes={};this.value='';this.disabled=false;this.hidden=false;this.parentElement=null;
+  constructor(tag){this.nodeType=1;this.tagName=tag.toUpperCase();this.childNodes=[];this.attributes={};this.value='';this.disabled=false;this.hidden=false;this.parentElement=null;
    this.selectionStart=this.tagName==='INPUT'||this.tagName==='TEXTAREA'?0:null;this.selectionEnd=this.selectionStart;this.selectionDirection='none'}
   get id(){return this.attributes.id||''}set id(value){this.attributes.id=String(value)}
-  get textContent(){return this.children.map(n=>n.textContent).join('')}
-  set textContent(value){this.replaceChildren(new Text(value))}
+  get children(){return this.childNodes.filter(node=>node.nodeType===1)}
+  get textContent(){return this.childNodes.map(n=>n.textContent).join('')}
+  set textContent(value){this.replaceChildren(...(value==null||value===''?[]:[new Text(value)]))}
   setAttribute(key,value){this.attributes[key]=String(value)}
   getAttribute(key){return this.attributes[key]??null}
-  append(...nodes){for(let node of nodes){if(typeof node==='string')node=new Text(node);node.parentElement=this;this.children.push(node)}}
-  replaceChildren(...nodes){if(this.children.some(n=>contains(n,document.activeElement)))document.activeElement=document.body;for(const child of this.children)child.parentElement=null;this.children=[];this.append(...nodes)}
+  append(...nodes){for(let node of nodes){if(typeof node==='string')node=new Text(node);node.parentElement=this;this.childNodes.push(node)}}
+  replaceChildren(...nodes){if(this.children.some(n=>contains(n,document.activeElement)))document.activeElement=document.body;for(const child of this.childNodes)child.parentElement=null;this.childNodes=[];this.append(...nodes)}
   contains(node){return contains(this,node)}
   focus(){if(!disabled(this))document.activeElement=this}
   setSelectionRange(start,end,direction){this.selectionStart=start;this.selectionEnd=end;this.selectionDirection=direction||'none'}

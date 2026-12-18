@@ -73,8 +73,11 @@ export async function nativeCollaborationBrowserAcceptance({app,store,users,acti
   await b.getByRole('button',{name:'Merge approved commits',exact:true}).click();await settle(b);
   assert.equal((await store.getPull(users.b,id,pull.pullId)).pull.status,'merged');
 
-  for(const [lang,title] of [['tg','Ҳамкорӣ дар репозиторий'],['ru','Совместная работа в репозитории'],['en','Repository collaboration']]){
-   await b.getByLabel('Language',{exact:true}).selectOption(lang);await settle(b);await b.getByRole('heading',{level:1,name:title,exact:true}).waitFor();
+  let languageLabel='Language';
+  for(const [lang,title,label] of [['tg','Ҳамкорӣ дар репозиторий','Забон'],['ru','Совместная работа в репозитории','Язык'],['en','Repository collaboration','Language']]){
+   await b.getByRole('combobox',{name:languageLabel,exact:true}).selectOption(lang);await settle(b);await b.getByRole('heading',{level:1,name:title,exact:true}).waitFor();
+   assert.equal(await b.getByRole('combobox',{name:label,exact:true}).inputValue(),lang);
+   languageLabel=label;
    assert.equal(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
   }
   assert.equal(await b.evaluate(()=>localStorage.length),0);assert.equal(await c.evaluate(()=>sessionStorage.length),0);

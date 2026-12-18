@@ -114,13 +114,13 @@ export function createChangeLinksClient(options){
     throw fail(code,response.status);
    }
    if(!response.body||!response.headers.get('content-type')?.startsWith('application/json'))throw fail('UNAVAILABLE');
-   reader=response.body.getReader();let total=0,count=0,body='';const decoder=new TextDecoder('utf-8',{fatal:true});
+   reader=response.body.getReader();let total=0,count=0,responseText='';const decoder=new TextDecoder('utf-8',{fatal:true});
    for(;;){
     const item=await reader.read();if(!live(s)||abort.signal.aborted)throw fail('STALE');if(item.done)break;
     if(!(item.value instanceof Uint8Array)||(total+=item.value.byteLength)>65536||++count>4096)throw fail('UNAVAILABLE');
-    body+=decoder.decode(item.value,{stream:true});
+    responseText+=decoder.decode(item.value,{stream:true});
    }
-   const value=JSON.parse(body+decoder.decode());if(!validate(input,value))throw fail('UNAVAILABLE');
+   const value=JSON.parse(responseText+decoder.decode());if(!validate(input,value))throw fail('UNAVAILABLE');
    adopt(value,s);return value;
   };
   try{return await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>{abort.abort();reject(fail('UNAVAILABLE'))},60000)})])}

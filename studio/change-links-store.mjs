@@ -136,6 +136,8 @@ function projected(value,data,identity){
  return result;
 }
 
+// Resolve foreign-schema signatures via pg_proc OIDs, not regprocedure casts:
+// the native Git runtime intentionally has no USAGE in those schemas.
 const catalog=String.raw`select
  has_schema_privilege(current_user,'studio_change_links_private','USAGE')
  and not exists(select from pg_namespace n where n.nspname in ('studio_project_private','studio_change_links_private') and
@@ -178,17 +180,20 @@ const catalog=String.raw`select
  and (select count(*)=3 and bool_and(polroles=array['studio_git_collab_owner'::regrole::oid] and polcmd='*' and polpermissive
   and pg_get_expr(polqual,polrelid)='true' and pg_get_expr(polwithcheck,polrelid)='true')
   from pg_policy where polrelid in(select oid from pg_class where relnamespace='studio_change_links_private'::regnamespace))
- and (select count(*)=2 and bool_and(prosecdef and proowner='studio_collab_owner'::regrole
-  and proconfig @> array['search_path=""','row_security=on'])
-  from pg_proc where oid in ('studio_project_private.command(text,jsonb)'::regprocedure,'studio_collab_private.command(text,jsonb)'::regprocedure))
+ and (select count(*)=2 and count(distinct p.pronamespace)=2
+  and bool_and(p.prosecdef and p.proowner='studio_collab_owner'::regrole
+   and p.proconfig @> array['search_path=""','row_security=on']
+   and has_function_privilege('studio_collab_runtime',p.oid,'EXECUTE')
+   and (p.pronamespace<>'studio_collab_private'::regnamespace or
+    has_function_privilege('studio_collab_owner',p.oid,'EXECUTE')))
+  from pg_proc p where p.pronamespace in ('studio_project_private'::regnamespace,'studio_collab_private'::regnamespace)
+  and p.proname='command' and p.pronargs=2 and p.proargtypes[0]='text'::regtype and p.proargtypes[1]='jsonb'::regtype)
  and not exists(select from pg_proc p where p.pronamespace in ('studio_project_private'::regnamespace,'studio_collab_private'::regnamespace) and
   (p.proowner<>'studio_collab_owner'::regrole or has_function_privilege('studio_collab_runtime_backend',p.oid,'EXECUTE') or
-   (has_function_privilege('studio_collab_runtime',p.oid,'EXECUTE') and p.oid not in
-    ('studio_project_private.command(text,jsonb)'::regprocedure,'studio_collab_private.command(text,jsonb)'::regprocedure))))
- and has_function_privilege('studio_collab_runtime','studio_project_private.command(text,jsonb)','EXECUTE')
- and has_function_privilege('studio_collab_runtime','studio_collab_private.command(text,jsonb)','EXECUTE')
- and has_function_privilege('studio_collab_owner','studio_collab_private.command(text,jsonb)','EXECUTE')
- and has_function_privilege('studio_collab_owner','studio_collab_private.actor()','EXECUTE')
+   (has_function_privilege('studio_collab_runtime',p.oid,'EXECUTE') and not
+    (p.proname='command' and p.pronargs=2 and p.proargtypes[0]='text'::regtype and p.proargtypes[1]='jsonb'::regtype))))
+ and exists(select from pg_proc p where p.pronamespace='studio_collab_private'::regnamespace and p.proname='actor'
+  and p.pronargs=0 and has_function_privilege('studio_collab_owner',p.oid,'EXECUTE'))
  and has_function_privilege('studio_git_collab_owner','studio_git_collab_private.org_context(uuid,uuid)','EXECUTE')
  and has_function_privilege('studio_git_collab_owner','studio_git_collab_private.actor()','EXECUTE')
  and has_function_privilege('studio_git_collab_owner','studio_git_collab_private.authority(uuid,uuid)','EXECUTE')
