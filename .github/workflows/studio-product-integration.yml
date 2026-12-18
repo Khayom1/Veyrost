@@ -1,7 +1,9 @@
 name: Studio combined product acceptance
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - somon/studio-change-links-integration-20261215
     paths:
       - 'studio/product-*'
       - 'studio/change-links-*'
@@ -30,6 +32,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   product:
+    # The stacked lane is deliberately limited to the repository's own #244.
+    # Leave normal main PRs and the existing manual route unchanged.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.base.ref == 'main' ||
+      (github.event.pull_request.number == 244 &&
+       github.event.pull_request.base.ref == 'somon/studio-change-links-integration-20261215' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.head.ref == 'studio/change-link-startup-repair-20261218')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,6 +48,14 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact acceptance checkout
+        env:
+          STUDIO_EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$STUDIO_EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$STUDIO_EXPECTED_SHA"
+          printf 'Private synthetic Studio acceptance for SHA %s\n' "$STUDIO_EXPECTED_SHA"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
