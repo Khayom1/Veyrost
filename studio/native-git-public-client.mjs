@@ -6,6 +6,8 @@ export function publicGitClient(){
  tg:{title:'Нусхаҳои оммавии Git',scope:'Нашри равшани нусхаи тағйирнопазир. Commit-и хусусии нав нусхаи нашршударо дигар намекунад.',refresh:'Навсозӣ',ready:'Омода',loading:'Боркунӣ…',error:'Дархост рад шуд. Навсозӣ ва дастрасиро санҷед.',private:'Нашри repository',namespace:'Номи таҳиягари шумо',slug:'Ном дар URL',name:'Сарлавҳаи оммавӣ',prepare:'Санҷиши repository',publish:'Нашри тамоми таърихи баста',confirm:'Матни дақиқи тасдиқро ворид кунед',warning:'Нашр ҳамаи объектҳои бастаро ошкор мекунад: ҳар branch, файлҳои пешина ва ҳазфшуда, маълумоти binary, паёмҳои commit, ном ва email-и муаллифон. Санҷиши аломатҳо ҳамаи сирҳоро намеёбад. Ҳар кас метавонад нусха гирад; қатъи дастрасӣ нусхаҳои гирифташударо барнамегардонад. Танҳо соҳиби repository ё соҳиби фаъоли organization метавонад нашр кунад.',screen:'Санҷиши аломатҳои объект',objects:'Объектҳо',bytes:'Ҳаҷми кушодашуда',findings:'Аломатҳои ёфтшуда',clear:'Аломати танзимшуда ёфт нашуд. Ин далели бехатарии тамоми таърих нест.',blocked:'Аломати танзимшуда ёфт шуд. Маълумотро аз тамоми таърих тоза карда, repository-и нав омода кунед.',gate:'Дастрасии оммавӣ бо release gate баста аст. Қатъи дастрасӣ имконпазир аст.',profile:'Аввал номи доимии таҳиягарро дар Profile созед.',pin:'Хеши манбаи санҷидашуда',revision:'Версия',active:'Нашршуда',withdrawn:'Дастрасӣ қатъ шуд',withdraw:'Қатъи дастрасии оммавӣ',reports:'Шикоятҳо ва таърихи нашр',reviewed:'Баррасишуда қайд кардан',audit:'Таърихи нашр',none:'Сабт нест',search:'Ҷустуҷӯ',next:'Саҳифаи оянда',previous:'Ҷузвдони асосӣ',branch:'Branch',history:'Таърихи commit',fileHistory:'Таърихи файл',commit:'Тафсилоти commit',compare:'Муқоиса бо parent',download:'Гирифтани файли санҷидашуда',bundle:'Гирифтани Git bundle-и санҷидашуда',clone:'Clone-и беноми танҳо хондан',tree:'Дарахти файлҳо',binary:'Файли binary ё калон: онро бо санҷиш гиред.',unsupported:'Symlink ва Git link нишон дода мешаванд, вале пайгирӣ намешаванд.',readme:'Намоиши README',contentSearch:'Ҷустуҷӯи матни айнӣ',report:'Гузориши сӯиистифода',reason:'Сабаб',message:'Тафсилоти гузориш',send:'Фиристодани гузориш',accepted:'Гузориш барои ношир сабт шуд. Огоҳии берунӣ ё қатъи худкори дастрасӣ иҷро нашуд.',source:'Манбаъ',back:'Ба repository-ҳо',empty:'Мувофиқат нест',closed:'Намоиши хусусӣ тоза шуд. Барои боркунӣ навсозӣ кунед.',selection:'Repository-ро интихоб кунед',copy:'URL-и нишоншударо нусха гиред',security:'Амният',malware:'Коди зараровар',copyright:'Ҳуқуқи муаллиф',abuse:'Сӯиистифода',other:'Дигар'}
  };
  let language='en',epoch=0,busy=false,controller=new AbortController(),state=null,selected=null,privatePage=location.pathname==='/git-publication';
+ const routeRepository=privatePage&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(location.hash.slice(1))?location.hash.slice(1):'';
+ let targetRepository='',preparedOnce=false;
  const tasks=new Map(),taskMilliseconds=60000;let pendingFetches=0;
  const content=document.querySelector('#content'),status=document.querySelector('#status'),choice=document.querySelector('#language');
  const t=key=>translations[language][key]||key;
@@ -100,7 +102,15 @@ export function publicGitClient(){
   parent.append(node('h2',p.namespace+'/'+p.slug),node('p',p.title),node('p',t('revision')+': '+p.revision+' · '+t(p.active?'active':'withdrawn')));
  }
  async function loadPrivate(ticket){
-  const value=await privateApi({action:'list'},ticket);if(!current(ticket))return;state=value;selected=null;renderPrivate();
+  const value=await privateApi({action:'list'},ticket);if(!current(ticket))return;state=value;selected=null;
+  const target=state.repositories.find(r=>r.repositoryId===routeRepository&&!r.archived);
+  targetRepository=target?.repositoryId||'';
+  renderPrivate();
+  if(!preparedOnce&&target&&state.publishingEnabled&&state.namespace){
+   preparedOnce=true;
+   const prepared=await privateApi({action:'prepare',repositoryId:target.repositoryId},ticket);
+   if(!current(ticket))return;selected=prepared;renderPrivate();
+  }
  }
  function renderPrivate(){
   content.replaceChildren();if(!state)return;
@@ -109,9 +119,13 @@ export function publicGitClient(){
   if(!state.namespace)section.append(node('p',t('profile')),link('Profile','/profile'));
   const label=node('label',t('selection')),select=node('select');select.setAttribute('aria-label',t('selection'));
   for(const repo of state.repositories.filter(r=>!r.archived)){const o=node('option',repo.name);o.value=repo.repositoryId;select.append(o)}
+  if(targetRepository)select.value=selected?.repositoryId||targetRepository;
   label.append(select);section.append(label,button(t('prepare'),async ticket=>{
    if(!select.value)return;const value=await privateApi({action:'prepare',repositoryId:select.value},ticket);if(!current(ticket))return;selected=value;renderPrivate();
   }));
+  if(targetRepository)section.append(link(
+   ({en:'Continue in Git editor (no automatic publication)',ru:'Перейти в редактор Git (без автоматической публикации)',tg:'Ба муҳаррири Git гузаштан (бе нашри худкор)'})[language],
+   '/git-editor#'+targetRepository));
   content.append(section);
   if(selected){
    const p=selected,box=node('fieldset');box.append(node('legend',t('screen')),node('p',t('objects')+': '+p.scan.objects+' · '+t('bytes')+': '+p.scan.expandedBytes),
@@ -121,14 +135,18 @@ export function publicGitClient(){
    ns.readOnly=true;
    const expected=node('p');expected.id='publication-confirmation';box.append(expected);
    const confirmation=field(box,t('confirm'),'',101);confirmation.setAttribute('aria-describedby',expected.id);
-   const hint=()=>{expected.textContent='PUBLISH ALL HISTORY '+ns.value+'/'+slug.value};slug.addEventListener('input',hint);hint();
+   const exact=()=> 'PUBLISH ALL HISTORY '+ns.value+'/'+slug.value;
    const publish=button(t('publish'),async ticket=>{
+    if(confirmation.value!==exact())return;
     const previous=p.publications.find(x=>x.namespace===ns.value&&x.slug===slug.value);
     await privateApi({action:'publish',repositoryId:p.repositoryId,revision:p.revision,authority:p.authority,digest:p.digest,
      namespace:ns.value,slug:slug.value,title:title.value,publicationRevision:previous?.revision||0,confirmation:confirmation.value},ticket);
     await loadPrivate(ticket);
    });
-   publish.disabled=!state.publishingEnabled||!p.namespace||p.scan.findings.length>0;box.append(publish);content.append(box);
+   const hint=()=>{expected.textContent=exact();publish.disabled=!state.publishingEnabled||!p.namespace||p.scan.findings.length>0||
+    !/^[a-z][a-z0-9-]{1,46}[a-z0-9]$/.test(slug.value)||!title.value.trim()||confirmation.value!==exact()};
+   for(const input of [slug,title,confirmation])input.addEventListener('input',hint);
+   hint();box.append(publish);content.append(box);
   }
   for(const p of state.publications){
    const article=node('article');summary(article,p);

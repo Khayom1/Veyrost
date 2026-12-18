@@ -5,6 +5,8 @@ import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createNativeGitApp} from '../studio/native-git-app.mjs';
+import {createNativeGitDraftBackend} from '../studio/native-git-draft-app.mjs';
+import {createPublicGitApp} from '../studio/native-git-public-app.mjs';
 import {initialGitRepository} from '../studio/native-git-process.mjs';
 const require=createRequire(import.meta.url);
 let chromium;try{({chromium}=require('playwright'))}catch{({chromium}=require('playwright-core'))}
@@ -79,7 +81,10 @@ try{
  });
  const ready=()=>page.waitForFunction(()=>document.getElementById('controls')?.disabled===false&&document.getElementById('status').textContent==='');
  await page.goto('https://studio.veyrost.com/git-repositories');await ready();
- await page.locator('#name').fill('Browser fixture');await page.locator('#create').click();await ready();
+ assert.equal(await page.locator('#visibility').isVisible(),false);
+ await page.locator('#name').fill('Browser fixture');await page.locator('#create').click();
+ await page.waitForURL('**/git-editor#11111111-1111-4111-8111-111111111111');
+ await page.goto('https://studio.veyrost.com/git-repositories');await ready();
  assert.equal(await page.locator('#repositories h2').textContent(),'Browser fixture');
  for(const [lang,label] of [['tg','Сохтани репозиторийи хусусӣ'],['ru','Создать приватный репозиторий'],['en','Create private repository']]){
   await page.locator('#language').selectOption(lang);await ready();
@@ -190,5 +195,106 @@ try{
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await page.locator('#repositories').textContent(),'');
  assert.equal(await page.locator('input[type=password]').count(),0);
+ await repositoryFirst(browser);
  console.log('PASS native Git browser create/list/search/rename/archive/unarchive/export, verified binary download, corrupt/late export denial, TG/RU/EN, pinned review/approve/merge/close, stale review, literal source rendering, mobile overflow, scoped grant and private-state cleanup');
 }finally{await browser.close()}
+
+async function repositoryFirst(browser){
+ // Real page assets, synthetic authorized API transports; database/Git
+ // operations retain their own native fixtures. No provider calls.
+ const origin='https://studio.veyrost.com',ownerPage=await browser.newPage({locale:'en-US',viewport:{width:350,height:800}});
+ const draftApp=createNativeGitDraftBackend({enabled:true,isolated:true,pool:{options:{max:1,connectionTimeoutMillis:100,query_timeout:100},connect(){}},
+  gateway:{verifyBrowserSession:async()=>null,verifyLiveSession:async()=>false},admit:async()=>true});
+ const publicationApp=createPublicGitApp({enabled:true,store:{run(){},publish(){}},nativeStore:{get(){},list(){}},
+  verifyBrowserSession:async()=>null,admit:async()=>true});
+ const digest='7'.repeat(64),oid='1'.repeat(40),draftId='55555555-5555-4555-8555-555555555555';
+ const initial={name:'Older repository',repositoryId:'11111111-1111-4111-8111-111111111111',archived:false,revision:1,
+  cloneUrl:'https://git.example.invalid/git/older.git',refs:{'refs/heads/main':oid},permissions:['write','manage']};
+ const repos=[initial],requests=[],publications=[];
+ let gate=false,namespace='fixture-dev',draft;
+ const json=(data,status=200)=>({status,contentType:'application/json',body:JSON.stringify(data)});
+ await ownerPage.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(url.origin!==origin)return route.abort();
+  const action=request.method()==='POST'?request.postDataJSON():null;
+  if(action)requests.push([url.pathname,action]);
+  if(url.pathname==='/api/native-git'){
+   if(action.action==='list')return route.fulfill(json({repositories:repos}));
+   assert.equal(action.action,'create');
+   assert.deepEqual(Object.keys(action).sort(),['action','name']);
+   const repo={...initial,name:action.name,refs:{...initial.refs},
+    repositoryId:'22222222-2222-4222-8222-'+String(repos.length).padStart(12,'0')};
+   repos.push(repo);return route.fulfill(json({repositoryId:repo.repositoryId,revision:1}));
+  }
+  if(url.pathname==='/api/native-draft'){
+   if(action.action==='repositories')return route.fulfill(json({repositories:repos}));
+   if(action.action==='list')return route.fulfill(json({drafts:draft?[draft.draft]:[]}));
+   if(action.action==='createBranch'){
+    const repo=repos.find(x=>x.repositoryId===action.repositoryId);
+    assert.equal(repo.name,'Private first');assert.equal(action.baseRef,'refs/heads/main');assert.equal(action.baseOid,oid);
+    repo.refs[action.ref]=oid;repo.revision++;return route.fulfill(json({revision:repo.revision}));
+   }
+   if(action.action==='open'){
+    const repository=repos.find(x=>x.repositoryId===action.repositoryId);
+    assert.equal(repository.name,'Private first');assert.equal(action.ref,'refs/heads/work');
+    draft={repository,draft:{draftId,repositoryId:repository.repositoryId,ref:action.ref,baseOid:oid,revision:1,changes:[],audit:[]}};
+    return route.fulfill(json(draft));
+   }
+   assert.equal(action.action,'tree');assert.equal(action.draftId,draftId);
+   return route.fulfill(json({entries:[],nextOffset:null}));
+  }
+  if(url.pathname==='/api/git-publication'){
+   if(action.action==='list')return route.fulfill(json({publishingEnabled:gate,namespace,repositories:repos,publications}));
+   const repo=repos.find(x=>x.repositoryId===action.repositoryId);
+   assert.equal(repo.name,'Public first');assert.notEqual(repo.repositoryId,initial.repositoryId);
+   if(action.action==='prepare')return route.fulfill(json({repositoryId:repo.repositoryId,revision:repo.revision,authority:1,digest,namespace,scan:{objects:3,expandedBytes:94,findings:[]},publications}));
+   assert.equal(action.action,'publish');assert.equal(action.digest,digest);
+   assert.equal(action.confirmation,'PUBLISH ALL HISTORY fixture-dev/public-first');assert.equal(action.title,'Public first');
+   publications.push({namespace,slug:action.slug,title:action.title,revision:1,active:true});
+   return route.fulfill(json({published:true}));
+  }
+  const response=await (url.pathname==='/git-editor'||url.pathname.startsWith('/native-draft')?draftApp.fetch:
+   url.pathname.startsWith('/git-publication')?publicationApp:app)(new Request(request.url()));
+  await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+ });
+ const idle=()=>ownerPage.waitForFunction(()=>{const n=document.getElementById('status');return n&&n.textContent!=='…'&&n.textContent!=='Loading…'});
+ await ownerPage.goto(origin+'/git-repositories');await idle();
+ assert.equal(await ownerPage.locator('#visibility').isVisible(),false);
+ await ownerPage.locator('#name').fill('Private first');await ownerPage.locator('#name').press('Enter');
+ await ownerPage.waitForURL(origin+'/git-editor#22222222-2222-4222-8222-000000000001');
+ await ownerPage.waitForFunction(()=>document.getElementById('repository')?.value==='22222222-2222-4222-8222-000000000001');
+ assert.equal(requests.filter(([path,data])=>path==='/api/git-publication'&&data.action!=='list').length,0);
+ await ownerPage.locator('#branch-name').fill('work');
+ await ownerPage.locator('#branch-name').locator('xpath=../..').getByRole('button').click();
+ await ownerPage.waitForFunction(()=>document.getElementById('branch')?.value==='refs/heads/work');
+ await ownerPage.getByRole('button',{name:'Open private draft',exact:true}).click();
+ await ownerPage.getByRole('heading',{name:'Private first — work',exact:true}).waitFor();
+ assert.equal(await ownerPage.locator('#create-path').isEnabled(),true);
+ gate=true;namespace=null;await ownerPage.goto(origin+'/git-repositories');await idle();
+ assert.equal(await ownerPage.locator('#visibility').isVisible(),true);
+ assert.equal(await ownerPage.locator('#public-choice').isDisabled(),true);
+ assert.equal(await ownerPage.locator('#private-choice').isChecked(),true);
+ namespace='fixture-dev';await ownerPage.goto(origin+'/git-repositories');await idle();
+ assert.equal(await ownerPage.locator('#private-choice').isChecked(),true);
+ await ownerPage.locator('#public-choice').check();await ownerPage.locator('#name').fill('Public first');
+ await ownerPage.locator('#create').click();
+ await ownerPage.waitForURL(origin+'/git-publication#22222222-2222-4222-8222-000000000002');await idle();
+ const publish=ownerPage.getByRole('button',{name:'Publish all bundled history',exact:true});
+ await publish.waitFor();assert.equal(await publish.isEnabled(),false);
+ assert.equal(requests.some(([,x])=>x.action==='publish'),false);
+ const continueLink=ownerPage.getByRole('link',{name:'Continue in Git editor (no automatic publication)',exact:true});
+ assert.equal(await continueLink.getAttribute('href'),'/git-editor#22222222-2222-4222-8222-000000000002');
+ await continueLink.click();await ownerPage.waitForURL(origin+'/git-editor#22222222-2222-4222-8222-000000000002');
+ await ownerPage.waitForFunction(()=>document.getElementById('repository')?.value==='22222222-2222-4222-8222-000000000002');
+ assert.equal(requests.some(([,x])=>x.action==='publish'),false);
+ await ownerPage.goto(origin+'/git-publication#22222222-2222-4222-8222-000000000002');await publish.waitFor();
+ await ownerPage.getByLabel('Repository URL name',{exact:true}).fill('public-first');
+ await ownerPage.getByLabel('Public title',{exact:true}).fill('Public first');
+ assert.equal(await publish.isEnabled(),false);
+ await ownerPage.getByLabel('Type the exact confirmation',{exact:true}).fill('PUBLISH ALL HISTORY fixture-dev/public-first');
+ await publish.click();await ownerPage.getByRole('link',{name:'fixture-dev/public-first',exact:true}).waitFor();
+ assert.equal(publications.length,1);assert.equal(repos.length,3);
+ assert.ok(await ownerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await ownerPage.close();
+ console.log('PASS actual repository-first browser with synthetic API: private default, exact new Git editor and branch, gate/profile policy, public continuation without publication, typed confirmation, same canonical repository, mobile.');
+}

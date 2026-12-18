@@ -10,10 +10,11 @@ import {createServer} from 'node:https';
 import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
 import {createCollaborationStore} from '../studio/collaboration-store.mjs';
 import {createProfileStore} from '../studio/profile-store.mjs';
+import {createNativeGitDraftBackend} from '../studio/native-git-draft-app.mjs';
 import {createStudioPublicGitBackend} from '../studio/native-git-public-app.mjs';
 import {createGitPublicationStore} from '../studio/native-git-public-store.mjs';
 import {gitPublicationAction,publicGitReadAction} from '../studio/native-git-public-service.mjs';
-import {createNativeGitGrants,createNativeGitService} from '../studio/native-git-service.mjs';
+import {createNativeGitApi,createNativeGitGrants,createNativeGitService} from '../studio/native-git-service.mjs';
 import {publicGitBrowserAcceptance} from './studio-native-git-public-browser.mjs';
 const {Pool}=createRequire(import.meta.url)('pg');
 const [root,port]=process.argv.slice(2);
@@ -36,7 +37,7 @@ function command(file,args,{cwd,env,input}={}){
 }
 try{
  await admin.query(buildStandalonePlan('veyrost_studio'));
- for(const schema of ['native-git-storage','native-git-review','native-git-lifecycle','collaboration-schema','native-git-collaboration','profile-schema','native-git-public-schema'])
+ for(const schema of ['native-git-storage','native-git-review','native-git-lifecycle','collaboration-schema','native-git-collaboration','profile-schema','native-git-draft','native-git-public-schema'])
   await admin.query(readFileSync('studio/'+schema+'.sql','utf8'));
  const config={...base,database:'veyrost_studio',max:2,enableChannelBinding:true,connectionTimeoutMillis:5000,statement_timeout:5000,query_timeout:6500,options:'-c search_path=pg_catalog'};
  async function poolFor(user){
@@ -116,6 +117,101 @@ try{
  const listing=key=>call(key,{action:'list'});
  const publicRequest=(path,method='GET',data)=>new Request('https://studio.veyrost.com'+path,{method,
   headers:method==='POST'?{origin:'https://studio.veyrost.com','content-type':'application/json'}:{},...(data?{body:JSON.stringify(data)}:{})});
+
+ // A repository-first browser controls flow must exercise the real create
+ // endpoint (not the seeded store above). Visibility is a second authorized
+ // operation: the same canonical ID remains private, with only a pinned
+ // immutable snapshot published under the selected public URL.
+ const control=createNativeGitApi({enabled:true,origin:gitOrigin,store:nativeStore,broker,
+  verifyBrowserSession:gateway.verifyBrowserSession,admit:async()=>true});
+ async function nativeCall(key,data,status=200){
+  const response=await control(new Request('https://studio.veyrost.com/api/native-git',{method:'POST',
+   headers:{origin:'https://studio.veyrost.com','content-type':'application/json',...(key?{cookie:'fixture='+key}:{})},
+   body:JSON.stringify(data)}));
+  assert.equal(response.status,status,'repository-first '+(key||'anonymous')+' '+data.action);
+  return response.ok?response.json():null;
+ }
+ await nativeCall(null,{action:'create',name:'Anonymous creation denied'},401);
+ await nativeCall('a',{action:'create',name:'Implicit visibility rejected',visibility:'public'},400);
+ const privateFirst=await nativeCall('a',{action:'create',name:'Repository-first private'});
+ const publicFirst=await nativeCall('a',{action:'create',name:'Repository-first public'});
+ assert.notEqual(privateFirst.repositoryId,publicFirst.repositoryId);
+ const ref='refs/heads/main';
+ function workspaceData(repo,path='README.md',branch=ref){
+  return {action:'workspaceRead',repositoryId:repo.repositoryId,revision:repo.revision,ref:branch,
+   oid:repo.refs[branch],operation:'file',path};
+ }
+ for(const firstRepo of [privateFirst,publicFirst]){
+  const before=await nativeStore.get(users.a,firstRepo.repositoryId);
+  assert.equal(before.revision,1);
+  assert.match(before.refs[ref],/^[a-f0-9]{40}$/);
+  const command=workspaceData(before);
+  assert.equal((await nativeCall('a',command)).oid,before.refs[ref]);
+  await nativeCall('b',command,403);
+  await nativeCall(null,command,401);
+ }
+ const discovery='/api/public-git?query=repository-first&after=';
+ assert.deepEqual((await (await backend.fetch(publicRequest(discovery))).json()).repositories,[]);
+ const publicPath='/api/public-git/'+namespaces.a+'/repository-first-public';
+ assert.equal((await backend.fetch(publicRequest(publicPath))).status,404);
+ const firstPrepared=await prepare('a',publicFirst.repositoryId);
+ await call('a',{...payload(firstPrepared,'a','repository-first-public'),confirmation:'Publish'},400);
+ assert.equal((await backend.fetch(publicRequest(publicPath))).status,404);
+ const pinned=(await call('a',payload(firstPrepared,'a','repository-first-public'))).publication;
+ const anonymousNamed=await (await backend.fetch(publicRequest(discovery))).json();
+ assert.deepEqual(anonymousNamed.repositories.map(x=>x.slug),['repository-first-public']);
+ assert.equal(JSON.stringify(anonymousNamed).includes(privateFirst.repositoryId),false);
+ assert.equal(JSON.stringify(anonymousNamed).includes(publicFirst.repositoryId),false);
+ const initialPublic=await (await backend.fetch(publicRequest(publicPath))).json();
+ assert.equal(initialPublic.repository.snapshotId,pinned.snapshotId);
+ const original=await nativeStore.get(users.a,publicFirst.repositoryId);
+ const fork=join(work,'repository-first-edit'),firstRemote=gitOrigin+'/git/'+publicFirst.repositoryId+'.git';
+ const readGrant=await broker.issue(users.a,publicFirst.repositoryId,'read',null);
+ await git(work,['clone','--quiet',firstRemote,fork],readGrant.secret);
+ assert.equal((await git(fork,['rev-parse','HEAD'])).toString().trim(),original.refs[ref]);
+ const draftApp=createNativeGitDraftBackend({enabled:true,isolated:true,pool:debug(nativePool),gateway,admit:async()=>true});
+ async function draftCall(key,data,status=200){
+  const response=await draftApp.fetch(new Request('https://studio.veyrost.com/api/native-draft',{method:'POST',
+   headers:{origin:'https://studio.veyrost.com','content-type':'application/json',cookie:'fixture='+key},
+   body:JSON.stringify(data)}));
+  assert.equal(response.status,status,'repository-first editor '+key+' '+data.action);
+  return response.json();
+ }
+ const workRef='refs/heads/next-revision';
+ await draftCall('a',{action:'createBranch',repositoryId:publicFirst.repositoryId,revision:original.revision,
+  baseRef:ref,baseOid:original.refs[ref],ref:workRef});
+ const withBranch=await nativeStore.get(users.a,publicFirst.repositoryId);
+ let out=await draftCall('a',{action:'open',repositoryId:publicFirst.repositoryId,revision:withBranch.revision,
+  ref:workRef,oid:withBranch.refs[workRef]});
+ const draftId=out.draft.draftId,changeId=randomUUID(),text='Next private version\n';
+ await draftCall('b',{action:'get',draftId},403);
+ out=await draftCall('a',{action:'save',draftId,revision:out.draft.revision,
+  changes:[{id:changeId,kind:'create',path:'WORK.md',target:null,content:text}]});
+ out=await draftCall('a',{action:'stage',draftId,revision:out.draft.revision,changeId,staged:true});
+ const commit=await draftCall('a',{action:'commit',draftId,revision:out.draft.revision,message:'Work in the same canonical repo'});
+ const edited=commit.committedOid;
+ assert.match(edited,/^[a-f0-9]{40}$/);
+ assert.notEqual(edited,original.refs[ref]);
+ draftApp.stop();
+ const latestGrant=await broker.issue(users.a,publicFirst.repositoryId,'read',null);
+ await git(fork,['fetch','--quiet',firstRemote,workRef],latestGrant.secret);
+ assert.equal((await git(fork,['show',edited+':WORK.md'])).toString(),text);
+ const current=await nativeStore.get(users.a,publicFirst.repositoryId);
+ assert.equal(current.repositoryId,original.repositoryId);
+ assert.equal(current.refs[workRef],edited);
+ assert.equal(current.refs[ref],original.refs[ref]);
+ assert.ok(current.revision>original.revision);
+ assert.equal((await nativeCall('a',workspaceData(current,'WORK.md',workRef))).oid,edited);
+ await nativeCall('a',workspaceData(original),409);
+ const unchangedSnapshot=await (await backend.fetch(publicRequest(publicPath))).json();
+ assert.deepEqual(unchangedSnapshot,initialPublic);
+ assert.equal(Object.values(unchangedSnapshot.refs).includes(edited),false);
+ assert.equal(Object.hasOwn(unchangedSnapshot.refs,workRef),false);
+ await call('a',{action:'withdraw',publicationId:pinned.publicationId,revision:pinned.revision});
+ assert.equal((await backend.fetch(publicRequest(publicPath))).status,404);
+ assert.equal((await nativeCall('a',workspaceData(current,'WORK.md',workRef))).oid,edited);
+ assert.deepEqual((await (await backend.fetch(publicRequest(discovery))).json()).repositories,[]);
+ console.log('PASS authenticated repository-first API creation, private absence, explicit public discovery, same canonical draft commit and immutable snapshot withdrawal');
 
  assert.deepEqual((await reader.search('','')).repositories,[]);
  assert.equal(await reader.lookup(namespaces.a,'personal'),null);
