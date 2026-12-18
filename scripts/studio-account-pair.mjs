@@ -9,7 +9,7 @@ import {createRepositoryApp} from '../studio/repository-app.mjs';
 import {createReviewPush,reviewGrantEndpoint} from '../studio/git-review-push.mjs';
 import {gitReadSmoke} from './studio-git-read-smoke.mjs';
 
-export async function studioPair({issuer,clientId,account,transport,owners,approve,revoke,pool,writer,fixtureIssuer=issuer}){
+export async function studioPair({issuer,clientId,account,transport,owners,approve,revoke,pool,writer,fixtureIssuer=issuer,repositoryLogin='studio_repo_runtime_test',identityLogin='studio_identity_login_test'}){
  const db=new DatabaseSync(':memory:');
  const storage={sql:{exec:(q,...args)=>db.prepare(q).all(...args)},transactionSync(fn){
   db.exec('BEGIN');
@@ -24,9 +24,9 @@ export async function studioPair({issuer,clientId,account,transport,owners,appro
   assert.notEqual(owners[0],owners[1]);
   for(const owner of owners)entitlement.grant(owner,['repository']);
   const gateway=studioGateway({issuer,clientId,account,storage,transport,local:true,requestIdentity,rateLimit,
-   enroll:(verified,subject)=>verified===issuer&&identityWriter(writer,'studio_identity_login_test')(fixtureIssuer,subject)});
+   enroll:(verified,subject)=>verified===issuer&&identityWriter(writer,identityLogin)(fixtureIssuer,subject)});
   const {auth,verifyBrowserSession,verifyLiveSession}=gateway;
-  const makeStore=gitGrants=>createCloudRepositoryStore({pool,login:'studio_repo_runtime_test',gitGrants,verifyLiveSession});
+  const makeStore=gitGrants=>createCloudRepositoryStore({pool,login:repositoryLogin,gitGrants,verifyLiveSession});
   const store=makeStore();
   const repo=createRepositoryApp({enabled:true,requestIdentity,rateLimit,store,verifyBrowserSession});
   const cookies=[],identities=[];
@@ -58,7 +58,7 @@ export async function studioPair({issuer,clientId,account,transport,owners,appro
    return {status:response.status,...await response.json()};
   };
   const workspace=source=>({name:'Site',files:[{path:'public/index.html',source}],active:'public/index.html'});
-  for(const i of [0,1]){
+  for(const i of [1,0]){
    const ok=async action=>{
     const result=await call(i,action);
     assert.equal(result.status,200,action.action+' '+result.code);
@@ -70,10 +70,6 @@ export async function studioPair({issuer,clientId,account,transport,owners,appro
    assert.ok([403,404].includes((await call(1-i,branch)).status),'Deny unrelated write');
    await ok(branch);
    const next=await ok({action:'commit',repositoryId,expectedRevision:2,name:'feature',expectedHead:head,workspace:workspace('Second'),message:'Edit'});
-   await gitReadSmoke(makeStore,identities[i],repositoryId,async()=>{
-    const pull=await ok({action:'open_pull',repositoryId,expectedRevision:3,source:'feature',target:'main',sourceHead:next.head,targetHead:head,title:'Review'});
-    await ok({action:'decide_pull',repositoryId,expectedRevision:4,pullId:pull.pullId,sourceHead:next.head,targetHead:head,approve:true});
-   });
    if(i===0){
     const requested=await grants(new Request(origin+'/api/review-grant',{method:'POST',
      headers:{origin,cookie:cookies[i],'content-type':'application/json'},
@@ -84,14 +80,17 @@ export async function studioPair({issuer,clientId,account,transport,owners,appro
       headers:{authorization:'Bearer '+secret,'content-type':'application/json'},
       body:JSON.stringify({repositoryId,name:'feature',parent:next.head,message:'Late',files:[{path:'a.txt',source:'late'}]})}));
    }
+   await gitReadSmoke(makeStore,identities[i],repositoryId,async()=>{
+    const pull=await ok({action:'open_pull',repositoryId,expectedRevision:3,source:'feature',target:'main',sourceHead:next.head,targetHead:head,title:'Review'});
+    await ok({action:'decide_pull',repositoryId,expectedRevision:4,pullId:pull.pullId,sourceHead:next.head,targetHead:head,approve:true});
+   },i===0?()=>revoke(gateway.revocation,owners[0]):undefined);
   }
-  await revoke(gateway.revocation,owners[0]);
   assert.equal((await latePush()).status,403,'Account revocation blocks an outstanding Git write grant');
   assert.equal((await call(0,{action:'list'})).status,401);
   assert.equal((await store.execute(identities[0],{action:'list'})).ok,false);
   assert.equal((await call(1,{action:'list'})).repositories.length,1);
   assert.equal((await auth(new Request(origin+'/auth/logout',{method:'POST',headers:{origin,cookie:cookies[1]}}))).status,204);
   assert.equal((await call(1,{action:'list'})).status,401);
-  console.log('PASS two Studio owners, OIDC, one-use callback, restricted SQL, cross-owner denial, commit, TLS Git and selective revocation');
+  console.log('PASS two Studio owners, OIDC, one-use callback, restricted SQL, cross-owner denial, commit, TLS Git read/fetch denied on the same credential after Account revocation, and selective API revocation');
  }finally{db.close()}
 }
