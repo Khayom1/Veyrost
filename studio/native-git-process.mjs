@@ -228,10 +228,39 @@ async function workspaceDiff(dir,oid,base){
   ['diff-tree','--root','-r','--no-commit-id','-p',...common,oid,'--'];
  return workspaceText(await run(dir,args,undefined,{maxBuffer:128*1024}));
 }
+// Static branch-tip checks run over a bounded set of regular object-store
+// blobs, without checking out files, running source, loading configuration or
+// calling a network service. The result contains fixed labels and counts only.
+async function workspaceCommitChecks(dir,entries){
+ const files=entries.filter(row=>row.kind==='file');
+ const selected=files.filter(row=>/\.json$/i.test(row.name));
+ const maxBytes=1024*1024,maxJSON=64;
+ if(selected.length>maxJSON||selected.reduce((total,row)=>total+row.size,0)>maxBytes)throw workspaceError('CAPACITY');
+ let invalid=0;
+ if(selected.length){
+  const bytes=await run(dir,['cat-file','--batch'],selected.map(row=>row.oid+'\n').join(''),{maxBuffer:maxBytes+maxJSON*120});
+  let offset=0;
+  for(const entry of selected){
+   const end=bytes.indexOf(10,offset),header=entry.oid+' blob '+entry.size;
+   if(end-offset!==header.length||bytes.subarray(offset,end).toString('ascii')!==header||
+    bytes[end+1+entry.size]!==10)throw workspaceError('INTEGRITY');
+   const raw=bytes.subarray(end+1,end+1+entry.size);
+   try{if(raw.includes(0))throw Error('Non-text JSON');JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))}catch{invalid++}
+   offset=end+2+entry.size
+  }
+  if(offset!==bytes.length)throw workspaceError('INTEGRITY')
+ }
+ return {checks:{format:'veyrost-commit-checks-v1',scope:'static-branch-tip',
+  outcome:!files.length||invalid?'fail':'pass',results:[
+   {id:'regular-files',outcome:files.length?'pass':'fail',checked:files.length},
+   {id:'json-syntax',outcome:!selected.length?'skip':invalid?'fail':'pass',checked:selected.length,failed:invalid}
+  ]}};
+}
 export function nativeGitWorkspaceRead(snapshot,data){
  validateGitWorkspaceRead(data);
  const tip=snapshot?.refs?.[data.ref];
  if(!/^[0-9a-f]{40}$/.test(tip))throw workspaceError('INVALID_ARGUMENTS');
+ if(data.operation==='commitChecks'&&tip!==data.oid)throw workspaceError('CONFLICT');
  return withRepository(snapshot,async dir=>{
   // Never feed user rev expressions into Git or read an unreachable object.
   await run(dir,['merge-base','--is-ancestor',data.oid,tip],undefined,{conflict:true});
@@ -253,6 +282,7 @@ export function nativeGitWorkspaceRead(snapshot,data){
    return {baseOid:data.baseOid,diff:await workspaceDiff(dir,data.oid,data.baseOid)};
   }
   const entries=await workspaceTree(dir,data.oid);
+  if(data.operation==='commitChecks')return workspaceCommitChecks(dir,entries);
   if(data.operation==='tree'){
    if(data.path&&!entries.some(row=>row.path===data.path&&row.kind==='directory'))throw workspaceError('INVALID_ARGUMENTS');
    const prefix=data.path?data.path+'/':'';
