@@ -171,9 +171,12 @@ function workspaceClient(){
    const result=await read('compare',{baseOid:commit.oid});content.replaceChildren(el('h2',commit.oid+' → '+oid),el('pre',result.diff,{tabIndex:0}));
   }));
  }
- async function checks(){
+ async function checks(download=false){
   content.replaceChildren();
-  const result=await read('commitChecks');
+  const start=epoch,result=await read('commitChecks');
+  const {receipt}=result;
+  if(receipt?.format!=='veyrost-private-check-receipt-v1'||receipt.repositoryId!==repo.repositoryId||
+   !/^[a-f0-9]{64}$/.test(receipt.sha256||''))throw Error('failed');
   if(result.revision!==repo.revision||result.ref!==ref||result.oid!==oid||result.checks?.format!=='veyrost-commit-checks-v1'||
    result.checks.scope!=='static-branch-tip'||!['pass','fail'].includes(result.checks.outcome)||!Array.isArray(result.checks.results)||
    result.checks.results.length!==2)throw Error('failed');
@@ -186,8 +189,20 @@ function workspaceClient(){
     (index&&(!Number.isSafeInteger(row.failed)||row.failed<0||row.failed>row.checked)))throw Error('failed');
    list.append(el('li',titles[row.id]+': '+summary[row.outcome]+' ('+(index?row.failed+'/'+row.checked:row.checked)+')'));
   }
+  const payload={format:receipt.format,repositoryId:repo.repositoryId,revision:repo.revision,ref,oid,checks:result.checks};
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)))),x=>x.toString(16).padStart(2,'0')).join('');
+  if(!live(start))throw Error('cancel');
+  if(digest!==receipt.sha256)throw Error('failed');
+  if(download){
+   const href=URL.createObjectURL(new Blob([JSON.stringify({payload,sha256:digest},null,2)+'\n'],{type:'application/json'}));
+   urls.add(href);
+   el('a','',{href,download:'veyrost-private-check-'+oid+'.json'}).click();
+   setTimeout(()=>{URL.revokeObjectURL(href);urls.delete(href)},1000);
+  }
   content.replaceChildren(el('h2',t('Static checks for this commit','Статические проверки коммита','Санҷишҳои статикии commit')),el('p',summary[result.checks.outcome]),
-   el('p',t('Only file presence and JSON syntax. No code was executed.','Только файлы и синтаксис JSON. Код не запускался.','Танҳо мавҷудияти файлҳо ва синтаксиси JSON. Код иҷро нашуд.')),list);
+   el('p',t('Only file presence and JSON syntax. No code was executed.','Только файлы и синтаксис JSON. Код не запускался.','Танҳо мавҷудияти файлҳо ва синтаксиси JSON. Код иҷро нашуд.')),list,
+   el('p',t('Private receipt: includes repository and commit IDs. The checksum is not a signature.','Приватный отчёт: содержит ID репозитория и коммита. Контрольная сумма не является подписью.','Расиди хусусӣ: ID-и анбор ва commit дорад. Ҳеш имзои рақамӣ нест.')),
+   button(t('Download private check receipt','Скачать приватный отчёт','Гирифтани расиди хусусии санҷиш'),()=>checks(true)));
  }
  async function search(){
   const result=await read('search',{query:$('query').value});pin();

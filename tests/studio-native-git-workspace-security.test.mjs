@@ -205,10 +205,13 @@ test('private branch checks use fixed exact-tip operations, preserve opt-in and 
   });
   const success=await app(incoming());assert.equal(success.status,200);assert.match(success.headers.get('cache-control'),/no-store/);
   const body=await success.text();
-  assert.deepEqual(JSON.parse(body),{revision:1,ref:data.ref,oid:checksOid,
+  const {receipt,...core}=JSON.parse(body);
+  assert.deepEqual(core,{revision:1,ref:data.ref,oid:checksOid,
     checks:{format:'veyrost-commit-checks-v1',scope:'static-branch-tip',outcome:'fail',results:[
       {id:'regular-files',outcome:'pass',checked:3},{id:'json-syntax',outcome:'fail',checked:3,failed:2}
     ]}});
+  const expected={format:'veyrost-private-check-receipt-v1',repositoryId,revision:1,ref:data.ref,oid:checksOid,checks:core.checks};
+  assert.deepEqual(receipt,{format:expected.format,repositoryId,sha256:createHash('sha256').update(JSON.stringify(expected)).digest('hex')});
   assert.doesNotMatch(body,/DO-NOT-ECHO-TEXT|hidden-config|package\.json|would-not-run-fixture/);
   assert.equal(await (await app(incoming())).text(),body,'identical branch tip returns identical result');
   assert.equal((await app(incoming({...data,oid:baseOid}))).status,409,'reachable but stale non-tip');

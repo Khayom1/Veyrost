@@ -22,6 +22,13 @@ export async function nativeGitWorkspaceAction({store,session,data,stillAllowed}
  if(latest.repositoryId!==data.repositoryId||!allowed())fail('ACCESS_DENIED');
  if(latest.revision!==snapshot.revision||!nativeRepositoryAuthority(snapshot,latest)||latest.digest!==snapshot.digest||
   latest.refs[data.ref]!==snapshot.refs[data.ref])fail('CONFLICT');
+ if(data.operation==='commitChecks'){
+  const revision=snapshot.revision,ref=data.ref,oid=data.oid,{checks}=result;
+  // v1 hash input: UTF-8 compact JSON, in the key order below, no newline.
+  const payload={format:'veyrost-private-check-receipt-v1',repositoryId:snapshot.repositoryId,revision,ref,oid,checks};
+  const sha256=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  return {revision,ref,oid,checks,receipt:{format:payload.format,repositoryId:payload.repositoryId,sha256}};
+ }
  if(data.operation!=='raw')return {revision:snapshot.revision,ref:data.ref,oid:data.oid,...result};
  const bytes=result.bytes,digest=createHash('sha256').update(bytes).digest('hex');
  return new Response(bytes,{headers:{
