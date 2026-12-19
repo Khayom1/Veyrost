@@ -133,3 +133,76 @@ for(const scenario of ['stop','abort','expired MFA','expired session','deadline'
   assert.deepEqual(await response.json(),{error:unavailable?'UNAVAILABLE':'ACCESS_DENIED'});
  });
 }
+
+for(const scenario of ['already aborted','aborted during admission','aborted during session verification']){
+ test('inbox stops downstream work when request is '+scenario,async()=>{
+  const control=createInboxControl(),abort=new AbortController();
+  let admissions=0,verifications=0,stores=0;
+  const app=createInboxApp({enabled:true,control,
+   admit:async()=>{admissions++;if(scenario==='aborted during admission')abort.abort();return true},
+   verifyBrowserSession:async()=>{verifications++;if(scenario==='aborted during session verification')abort.abort();return identity()},
+   store:{run:async()=>{stores++;return {subjectId:id}}}});
+  const req=new Request(request(),{signal:abort.signal});
+  if(scenario==='already aborted')abort.abort();
+  const response=await app(req);
+  assert.equal(admissions,scenario==='already aborted'?0:1);
+  assert.equal(verifications,scenario==='aborted during session verification'?1:0);
+  assert.equal(stores,0);
+  assert.equal(response.status,403);
+  assert.deepEqual(await response.json(),{error:'ACCESS_DENIED'});
+  assert.equal(control.activeRequests,0);
+  assert.equal(control.pendingHostWork,0);
+ });
+}
+for(const scenario of ['expired MFA','expired session']){
+ test('inbox rechecks '+scenario+' after streaming body, before store admission',async t=>{
+  let now=Date.now();t.mock.method(Date,'now',()=>now);
+  const session=identity(),control=createInboxControl();
+  if(scenario==='expired MFA')session.mfaAt=now-299999;
+  else session.expiresAt=now+1;
+  let stores=0,bodyController;
+  const body=new ReadableStream({start(c){bodyController=c}});
+  const req=new Request('https://studio.veyrost.com/api/inbox',{method:'POST',
+   headers:{Origin:'https://studio.veyrost.com','Content-Type':'application/json'},body,duplex:'half'});
+  const app=createInboxApp({enabled:true,control,admit:async()=>true,verifyBrowserSession:async()=>session,
+   store:{run:async()=>{stores++;return {subjectId:id}}}});
+  const pending=app(req);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(req.body.locked,true);
+  now+=2;bodyController.enqueue(new TextEncoder().encode(JSON.stringify(list)));bodyController.close();
+  const response=await pending;
+  assert.equal(stores,0);
+  assert.equal(response.status,403);
+  assert.deepEqual(await response.json(),{error:'ACCESS_DENIED'});
+  assert.equal(control.activeRequests,0);
+  assert.equal(control.pendingHostWork,0);
+ });
+}
+
+test('inbox pre-store checks preserve valid independent synthetic identities',async()=>{
+ let session=identity(),calls=[];
+ const control=createInboxControl();
+ const app=createInboxApp({enabled:true,control,admit:async()=>true,verifyBrowserSession:async()=>session,
+  store:{run:async actor=>{calls.push(actor.ownerId);return {subjectId:actor.ownerId}}}});
+ const a=await app(request());assert.equal(a.status,200);assert.equal((await a.json()).subjectId,id);
+ session={...identity(),ownerId:other,sessionId:id};
+ const b=await app(request());assert.equal(b.status,200);assert.equal((await b.json()).subjectId,other);
+ assert.deepEqual(calls,[id,other]);assert.equal(control.activeRequests,0);assert.equal(control.pendingHostWork,0);
+});
+
+test('inbox cancellation of one concurrent identity never enters the store or blocks the other identity',async()=>{
+ const control=createInboxControl(),abort=new AbortController();
+ let release,entered;const started=new Promise(resolve=>{entered=resolve});
+ const verifications=[],stores=[];
+ const app=createInboxApp({enabled:true,control,
+  admit:async req=>{if(req.headers.get('cookie')==='session=a'){entered();await new Promise(resolve=>{release=resolve})}return true},
+  verifyBrowserSession:async cookie=>{verifications.push(cookie);return cookie==='session=a'?identity():{...identity(),ownerId:other,sessionId:id}},
+  store:{run:async actor=>{stores.push(actor.ownerId);return {subjectId:actor.ownerId}}}});
+ const a=app(new Request(request(list,{Cookie:'session=a'}),{signal:abort.signal}));await started;
+ try{
+  abort.abort();
+  const b=await app(request(list,{Cookie:'session=b'}));assert.equal(b.status,200);assert.deepEqual(await b.json(),{subjectId:other});
+ }finally{release()}
+ const cancelled=await a;assert.equal(cancelled.status,403);assert.deepEqual(await cancelled.json(),{error:'ACCESS_DENIED'});
+ assert.deepEqual(verifications,['session=b']);assert.deepEqual(stores,[other]);
+ assert.equal(control.activeRequests,0);assert.equal(control.pendingHostWork,0);
+});
