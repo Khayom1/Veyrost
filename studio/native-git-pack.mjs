@@ -29,7 +29,7 @@ function variable(bytes,start){
 }
 export function inspectGitPack(pack){
  if(!Buffer.isBuffer(pack)||pack.length<32||pack.length>gitLimits.bundle||
-    pack.toString('ascii',0,4)!=='PACK'||![2,3].includes(pack.readUInt32BE(4))||
+    pack.toString('latin1',0,4)!=='PACK'||![2,3].includes(pack.readUInt32BE(4))||
     !sha1(pack.subarray(0,-20)).equals(pack.subarray(-20)))throw invalid();
  const count=pack.readUInt32BE(8);
  if(count>gitLimits.objects)throw invalid();
@@ -100,10 +100,11 @@ export function packetLine(value){
 }
 export function receiveCommand(input){
  if(!Buffer.isBuffer(input)||input.length>gitLimits.input||input.length<8)throw invalid();
- const prefix=input.toString('ascii',0,4);
+ // ASCII decoding masks the high bit; latin1 preserves every input byte.
+ const prefix=input.toString('latin1',0,4);
  if(!/^[0-9a-f]{4}$/.test(prefix))throw invalid();
  const length=parseInt(prefix,16);
- if(length<4||length>2048||length+4>input.length||input.toString('ascii',length,length+4)!=='0000')throw invalid();
+ if(length<4||length>2048||length+4>input.length||input.toString('latin1',length,length+4)!=='0000')throw invalid();
  const command=input.subarray(4,length).toString('utf8');
  const match=/^([0-9a-f]{40}) ([0-9a-f]{40}) (refs\/heads\/[a-z0-9._/-]+)\0([^\n]*)\n?$/.exec(command);
  if(!match||!gitBranch(match[3])||match[3]==='refs/heads/main'||match[2]==='0'.repeat(40)||match[1]===match[2])throw invalid();
