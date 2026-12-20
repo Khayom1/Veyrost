@@ -11,6 +11,10 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 export async function collaborationBrowserAcceptance({store,users,active}){
  const sessions=new Map(users.map(user=>[randomBytes(32).toString('base64url'),user]));
  let admitted=true,externalRequests=0,pendingResolve,releaseDelay,delayNext=false;
+ let inviteFault=null,failRead=null,substituteRead=null;
+ const tokens=[...sessions.keys()],cookie=(context,i)=>context.addCookies([
+  {name:'__Host-studio-session',value:tokens[i],url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}
+ ]);
  const pending=()=>new Promise(resolve=>{pendingResolve=resolve});
  const gate=()=>new Promise(resolve=>{releaseDelay=resolve});
  let delayed;
@@ -31,8 +35,20 @@ export async function collaborationBrowserAcceptance({store,users,active}){
    await context.route('**/*',async route=>{
     const req=route.request();
     if(new URL(req.url()).origin!=='https://studio.veyrost.com'){externalRequests++;await route.abort();return}
-    const post=req.postData(),response=await app(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),
+    const post=req.postData(),action=post&&JSON.parse(post).action,headers=await req.allHeaders();
+    const unavailable=()=>route.fulfill({status:503,headers:{'content-type':'application/json'},body:'{"error":"UNAVAILABLE"}'});
+    if(failRead===context&&action==='list'){failRead=null;return unavailable()}
+    if(substituteRead?.context===context&&action===substituteRead.action){
+     headers.cookie='__Host-studio-session='+tokens[substituteRead.account];substituteRead=null;
+    }
+    const response=await app(new Request(req.url(),{method:req.method(),headers,
      ...(post!==null?{body:post}:{}),redirect:'manual'}));
+    if(inviteFault?.context===context&&action==='invite'&&response.status===200){
+     const mode=inviteFault.mode;inviteFault=null;
+     if(mode==='lost-read')failRead=context;
+     if(mode==='lost-reply')return unavailable();
+     if(mode==='switch')await cookie(context,1);
+    }
     const body=Buffer.from(await response.arrayBuffer());
     if(delayNext&&req.url().endsWith('/api/collaboration')&&post&&JSON.parse(post).action==='list'){
      delayNext=false;pendingResolve?.();await delayed;
@@ -56,21 +72,59 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   await create.getByLabel('Description',{exact:true}).fill('Browser acceptance against PostgreSQL');
   await create.getByRole('button',{name:'Create',exact:true}).click();await settle(a);
   await a.getByRole('heading',{level:2,name:title,exact:true}).waitFor();
+  assert.match(await a.locator('#my-organization-role').textContent(),/Your organization role: Owner/);
+  assert.match(await a.locator('#ownership-recovery').textContent(),/only Owner.*Invite another person/);
+  assert.equal(await a.getByRole('button',{name:'Leave organization',exact:true}).count(),0);
+  assert.equal(await a.getByRole('button',{name:'Remove member',exact:true}).count(),0);
   assert.equal(await a.locator('img').count(),0);assert.equal(await a.evaluate(()=>window.collabXss),undefined);
   const org=(await store.run(actor,{action:'list'})).organizations.find(x=>x.slug==='browser-ui');
   assert.ok(org);
   assert.equal((await api(b,{action:'get',orgId:org.id})).status,403);
   assert.equal((await api(c,{action:'get',orgId:org.id})).status,403);
   const invite=a.getByRole('group',{name:'Invite an existing Account identity',exact:true});
+  assert.match(await a.locator('#invite-account-hint').textContent(),/sign in to Studio first.*does not grant access to Studio sign-in/);
   await invite.getByLabel('Account identifier',{exact:true}).fill(second.ownerId);
   await invite.getByLabel('Role',{exact:true}).selectOption('developer');
   await invite.getByRole('button',{name:'Create invitation',exact:true}).click();await settle(a);
   const token=await a.locator('#invitation-code input').inputValue();assert.match(token,/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
   assert.equal((await api(c,{action:'accept',token})).status,403);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
+  assert.equal(await b.locator('#inbox h3').textContent(),title);
+  assert.equal(await b.locator('main').evaluate(node=>node.querySelector('.invite-entry').compareDocumentPosition(node.querySelector('#create-area'))&Node.DOCUMENT_POSITION_FOLLOWING),4);
+  assert.equal(await b.locator('input[type=password]').inputValue(),'');
+  const choose=b.getByRole('button',{name:'Enter invitation code',exact:true});
+  await choose.focus();await b.keyboard.press('Enter');
   const accept=b.getByRole('group',{name:'Accept invitation',exact:true});
-  await accept.getByLabel('One-time invitation code',{exact:true}).fill(token);
+  const codeField=accept.getByLabel('One-time invitation code',{exact:true});
+  assert.equal(await codeField.evaluate(node=>node===document.activeElement),true);
+  assert.match(await b.locator('#invite-code-instructions').textContent(),/as Developer/);
+  for(const [lang,role] of [['ru','Разработчик'],['tg','Таҳиягар'],['en','Developer']]){
+   await b.locator('#language').selectOption(lang);
+   assert.equal(await b.locator('html').getAttribute('lang'),lang);
+   assert.ok((await b.locator('#invite-code-instructions').textContent()).includes(role));
+   await b.setViewportSize({width:320,height:800});
+   assert.equal(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
+  await codeField.fill('https://studio.example.invalid/organizations');
+  await accept.getByRole('button',{name:'Accept',exact:true}).click();
+  await b.getByText('Paste the complete invitation code, not a link.',{exact:true}).waitFor();
+  const otherToken='11111111-1111-4111-8111-111111111111.'+'A'.repeat(43);
+  await codeField.fill(otherToken);await accept.getByRole('button',{name:'Accept',exact:true}).click();
+  await b.getByText(/That code is for a different invitation/).waitFor();
+  const wrongToken=token.slice(0,-1)+(token.endsWith('A')?'B':'A');
+  await codeField.fill(wrongToken);await accept.getByRole('button',{name:'Accept',exact:true}).click();
+  await b.getByText(/This code could not be accepted/).waitFor();
+  assert.match(await b.locator('#identity').textContent(),new RegExp(second.ownerId));
+  assert.equal(await codeField.inputValue(),'');
+  await codeField.fill(' '+token+' ');
   await accept.getByRole('button',{name:'Accept',exact:true}).click();await settle(b);
   await b.getByRole('heading',{level:2,name:title,exact:true}).waitFor();
+  assert.equal(await b.locator('#join-confirmation').evaluate(node=>node===document.activeElement),true);
+  assert.equal(await b.getByRole('link',{name:'Open shared projects',exact:true}).getAttribute('href'),'/projects#lang=en');
+  assert.equal(await b.getByRole('link',{name:'Open discussions',exact:true}).getAttribute('href'),'/discussions#lang=en');
+  assert.equal(await codeField.inputValue(),'');
+  assert.equal(await b.evaluate(secret=>[location.href,document.documentElement.innerHTML].some(value=>value.includes(secret)),token),false);
+  assert.match(await a.locator('#invitation-code').textContent(),/only to the invited person/);
   assert.equal((await api(b,{action:'accept',token})).status,403);
   assert.equal((await api(b,{action:'member_role',orgId:org.id,revision:(await store.run(actor,{action:'get',orgId:org.id})).organization.revision,
    subjectId:second.ownerId,role:'owner',confirmation:'browser-ui'})).status,403);
@@ -94,6 +148,20 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   assert.equal(await b.getByRole('heading',{level:2,name:title,exact:true}).count(),0);
   assert.equal((await api(b,{action:'get',orgId:org.id})).status,403);
   assert.equal((await store.run(actor,{action:'get',orgId:org.id})).teams[0].members.length,0);
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+  await invite.getByLabel('Account identifier',{exact:true}).fill(second.ownerId);
+  await invite.getByLabel('Role',{exact:true}).selectOption('reviewer');
+  await invite.getByRole('button',{name:'Create invitation',exact:true}).click();await settle(a);
+  const returningToken=await a.locator('#invitation-code input').inputValue();assert.notEqual(returningToken,token);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
+  await b.getByRole('button',{name:'Enter invitation code',exact:true}).click();
+  assert.match(await b.locator('#invite-code-instructions').textContent(),/as Reviewer/);
+  await codeField.fill(returningToken);await accept.getByRole('button',{name:'Accept',exact:true}).click();await settle(b);
+  assert.equal(await b.locator('#join-confirmation').textContent(),'Invitation accepted');
+  const rejoined=await store.run(second,{action:'get',orgId:org.id});
+  assert.equal(rejoined.organization.role,'reviewer');assert.equal(rejoined.teams[0].manage,false);assert.deepEqual(rejoined.teams[0].members,[]);
+  assert.equal(await b.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  console.log('PASS invite-first mobile keyboard flow, verified audience and three locales, wrong-code recovery, secret-free links and revoked-member re-invitation without old team access');
   assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await a.evaluate(()=>[...document.querySelectorAll('input')].every(n=>n.labels.length>0||n.hasAttribute('aria-label'))),true);
   assert.equal(await a.evaluate(()=>localStorage.length+sessionStorage.length),0);
@@ -118,7 +186,89 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   assert.ok((await a.locator('#organizations').textContent()).includes(title));
   assert.equal(await a.locator('#invitation-code').textContent(),'');
   assert.equal(await a.getByRole('button',{name:'Refresh',exact:true}).isEnabled(),true);
+  const selectOrg=page=>page.locator('#organizations button').filter({hasText:'browser-ui'}).click();
+  await selectOrg(a);await settle(a);
+  assert.match(await a.locator('#ownership-recovery').textContent(),/Change member role to make another active member an Owner/);
+  const change=a.getByRole('group',{name:'Change member role',exact:true});
+  const member=change.getByLabel('Member',{exact:true}),assign=change.getByLabel('Role',{exact:true}),confirmation=change.getByLabel(/Type the organization namespace/);
+  await member.selectOption(second.ownerId);
+  assert.equal(await assign.inputValue(),'reviewer');
+  const beforeRole=(await store.run(actor,{action:'get',orgId:org.id})).organization.revision;
+  await confirmation.fill('browser-ui');
+  await change.getByRole('button',{name:'Save',exact:true}).click();
+  await a.getByText(/This is already the member’s role/).waitFor();
+  assert.equal((await store.run(actor,{action:'get',orgId:org.id})).organization.revision,beforeRole);
+  await assign.selectOption('owner');
+  assert.equal(await confirmation.inputValue(),'');
+  assert.match(await a.locator('#member-role-hint').textContent(),/appoint other Owners/);
+  await confirmation.fill('browser-ui');await change.getByRole('button',{name:'Save',exact:true}).click();await settle(a);
+  assert.equal((await store.run(second,{action:'get',orgId:org.id})).organization.role,'owner');
+  assert.equal(await a.locator('#ownership-recovery').count(),0);
+  const leave=a.getByRole('button',{name:'Leave organization',exact:true});
+  const swapAccount=i=>cookie(a.context(),i);
+  const inviteThird=async mode=>{
+   inviteFault={context:a.context(),mode};
+   await invite.getByLabel('Account identifier',{exact:true}).fill(users[2].ownerId);
+   await invite.getByRole('button',{name:'Create invitation',exact:true}).click();
+  };
+  const openOwnOrg=async()=>{
+   await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+   await selectOrg(a);await settle(a);
+  };
+  const pendingForC=async()=>(await store.run(users[2],{action:'inbox'})).invitations.find(i=>i.orgId===org.id);
+  const revokeFromHistory=async()=>{
+   assert.ok(await pendingForC());
+   await a.getByRole('button',{name:'Revoke invitation',exact:true}).click();await settle(a);
+   assert.equal(await pendingForC(),undefined);
+  };
+  await inviteThird('lost-read');
+  await a.getByText(/Invitation created, but its code could not be shown safely/).waitFor();
+  assert.equal(await a.locator('#invitation-code input').count(),0);
+  assert.ok(await pendingForC());
+  // Different, independently verified Accounts supplying list and inbox data
+  // must never produce a single rendered panel, even with a valid pending row.
+  substituteRead={context:a.context(),action:'inbox',account:2};
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();
+  await a.getByText(/Access denied/).waitFor();
+  for(const id of ['identity','inbox','organizations','organization','invitation-code'])
+   assert.equal(await a.locator('#'+id).textContent(),'');
+  await openOwnOrg();await revokeFromHistory();
+  await inviteThird('lost-reply');
+  await a.getByText(/Studio could not confirm whether the invitation was created/).waitFor();
+  assert.equal(await a.locator('#invitation-code input').count(),0);
+  await openOwnOrg();await revokeFromHistory();
+  // Both A and B now are real Owners. Account B is installed only after A's
+  // authenticated creation succeeds, but before the browser refreshes the view.
+  await inviteThird('switch');
+  await a.getByText(/Access denied/).waitFor();
+  assert.equal((await api(a,{action:'list'})).value.subjectId,second.ownerId);
+  assert.equal(await a.locator('#invitation-code input').count(),0);
+  assert.ok(await pendingForC());
+  await swapAccount(0);await openOwnOrg();await revokeFromHistory();
+  // A separately authorized detail response under B is not A's detail.
+  substituteRead={context:a.context(),action:'get',account:1};
+  await selectOrg(a);await a.getByText(/Access denied/).waitFor();
+  assert.equal(await a.locator('#organization').textContent(),'');
+  await openOwnOrg();
+  console.log('PASS owner invitation recovery: acknowledged/read loss, unknown reply, no code on post-commit Account switch, mixed inbox/detail fail closed and history revoke');
+  await swapAccount(1);
+  assert.equal((await api(a,{action:'list'})).value.subjectId,second.ownerId);
+  await leave.click();await a.getByText(/Access denied/).waitFor();
+  assert.equal((await store.run(second,{action:'get',orgId:org.id})).organization.role,'owner');
+  await swapAccount(0);
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+  await selectOrg(a);await settle(a);
+  await leave.focus();await a.keyboard.press('Enter');await settle(a);
+  assert.match(await a.locator('#left-organization').textContent(),/new invitation/);
+  assert.equal(await a.locator('#left-organization').evaluate(node=>node===document.activeElement),true);
+  assert.equal(await a.locator('#organization').textContent(),'');
+  assert.equal((await api(a,{action:'get',orgId:org.id})).status,403);
+  assert.equal((await store.run(second,{action:'get',orgId:org.id})).organization.role,'owner');
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
+  assert.match(await b.locator('#ownership-recovery').textContent(),/only Owner/);
+  assert.equal(await b.getByRole('button',{name:'Leave organization',exact:true}).count(),0);
   assert.equal(externalRequests,0);
+  console.log('PASS real two-phase owner handover, same-role no-op, stale-Account leave denial, keyboard leave, revoked access and surviving last-owner recovery');
   console.log('PASS real Chromium + PostgreSQL: three identities, invitations, shared team writes, revoked access, XSS, three locales, mobile reflow, late-response cleanup and persisted-page restoration');
  }finally{
   releaseDelay?.();for(const context of contexts)await context.close();await browser?.close();await rm(scratch,{recursive:true,force:true});

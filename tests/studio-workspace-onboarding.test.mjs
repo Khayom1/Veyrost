@@ -42,3 +42,32 @@ test('slim workspace capability is explicit and per served document, not caller-
  }
  assert.equal(workspaceOnboardingPage(getPath('/workspace-start?nativeGit=true'),{...base,nativeGit:false}).status,404);
 });
+
+test('activity shortcut is an explicit host capability, never advertised by the slim runtime by default',async()=>{
+ const base={binding:'f'.repeat(64)};
+ for(const [option,expected] of [[{},false],[{activityInbox:true},true],[{activityInbox:'true'},false],[{nativeGit:false,personalProjects:true},false]]){
+  assert.ok((await workspaceOnboardingPage(getPath(),{...base,...option}).text()).includes('data-activity-inbox="'+expected+'"'));
+ }
+});
+
+test('native sign-in can redirect only to canonical registered issuer and fixed first-party Account',()=>{
+ const r=authorizationOrigin=>workspaceOnboardingPage(getPath(),{authorizationOrigin}),csp=x=>r(x).headers.get('content-security-policy');
+ const base=csp(null);
+ assert.equal(r(null).headers.get('referrer-policy'),'same-origin');
+ assert.equal(csp('https://example.identity.invalid:8443'),base+' https://example.identity.invalid:8443 https://account.veyrost.com');
+ for(const value of ['https:','https://*.identity.invalid','http://localhost','https://name@example.com','https://example.com;',
+  'https://example.com/path','https://example.com?next=x','https://example.com#fragment','https://example.com\n','https://EXAMPLE.com','https://example.com:443']){
+  assert.equal(csp(value),base,value);
+ }
+ for(const p of ['/workspace-start.js','/workspace-start.css']){
+  const asset=workspaceOnboardingPage(getPath(p),{authorizationOrigin:'https://example.identity.invalid'});
+  assert.equal(asset.headers.get('content-security-policy'),base);
+  assert.equal(asset.headers.get('referrer-policy'),'no-referrer');
+ }
+ const signed=workspaceOnboardingPage(getPath(),{binding:'a'.repeat(64),authorizationOrigin:'https://example.identity.invalid'});
+ assert.equal(signed.status,200);
+ assert.equal(signed.headers.get('content-security-policy'),base);
+ assert.equal(signed.headers.get('referrer-policy'),'no-referrer');
+ const unsafe=workspaceOnboardingPage(getPath('/workspace-start?authorizationOrigin=https%3A%2F%2Fother.invalid'));
+ assert.equal(unsafe.status,404);assert.equal(unsafe.headers.get('content-security-policy'),base);
+});

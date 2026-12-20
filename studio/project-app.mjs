@@ -1,3 +1,4 @@
+import {workspaceScopeHint} from './workspace-scope-hint.mjs';
 import {bindTeamLanguage} from './team-language.mjs';
 import {createProjectStore,validProjectAction} from './project-store.mjs';
 import {collaborationIdentity} from './collaboration-store.mjs';
@@ -53,7 +54,7 @@ export function createProjectApp({enabled=false,store,verifyBrowserSession,admit
    }catch(error){const code=Object.hasOwn(status,error?.code)?error.code:'UNAVAILABLE';return json(status[code],{error:code})}
   }
   if(req.method!=='GET'||!['/projects','/project.js','/project.css'].includes(url.pathname))return new Response(null,{status:404,headers});
-  if(url.pathname==='/project.js')return new Response('('+projectClient.toString()+')('+bindTeamLanguage.toString()+');',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
+  if(url.pathname==='/project.js')return new Response('('+projectClient.toString()+')('+bindTeamLanguage.toString()+','+workspaceScopeHint.toString()+');',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
   if(url.pathname==='/project.css')return new Response(css,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
   return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  };
@@ -77,7 +78,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:1rem}h1
 section,fieldset,article{min-width:0}fieldset,article{border:1px solid GrayText;border-radius:.5rem;margin:1rem 0;padding:1rem}
 label{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.5rem 0}button,input,select,textarea{font:inherit;box-sizing:border-box;max-width:100%;min-height:2.75rem}
 input{min-width:0;flex:1}button{padding:.5rem .8rem;margin:.25rem;cursor:pointer}input,select{padding:.4rem}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid Highlight;outline-offset:3px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,#project-heading:focus-visible{outline:3px solid Highlight;outline-offset:3px}
 .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}.column{border:1px solid GrayText;padding:.5rem;border-radius:.5rem}.column article{padding:.4rem}textarea{width:100%;padding:.5rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}.label{display:inline-block;border:1px solid GrayText;border-radius:.3rem;padding:.1rem .3rem;margin:.2rem}#status{min-height:1.5em}#invitation-code input{width:100%;font-family:monospace}li{margin:.5rem 0}
 .project-help{border:1px solid GrayText;border-radius:.6rem;padding:.75rem;margin:1rem 0}.project-help summary{cursor:pointer;font-weight:650;line-height:1.5;padding:.6rem .25rem;min-block-size:2.75rem;box-sizing:border-box}.project-help p{margin:.35rem .25rem}.project-help summary:focus-visible,#issue-heading:focus-visible{outline:3px solid Highlight;outline-offset:3px}.project-help-badge{font-weight:650}
 @media(max-width:60rem){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:40rem){.board{grid-template-columns:1fr}header,main{padding:.7rem}fieldset,article{padding:.65rem}label{display:block}label input,label select{display:block;width:100%}button{margin:.3rem 0;width:100%}}`;

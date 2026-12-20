@@ -74,7 +74,7 @@ export function createStudioTeamRuntime({enabled=false,pool,gateway,admit,person
     if(!['GET','HEAD'].includes(req.method)||url.search)return reply(404);
     if(!await admission(req,'auth'))return reply(429);
     const id=path==='/workspace-start'?collaborationIdentity(await session(req.headers.get('cookie'))):null;
-    return workspaceOnboardingPage(req,{binding:id?sessionBinding(id):null,nativeGit:false,personalProjects,teamLocale:true});
+    return workspaceOnboardingPage(req,{binding:id?sessionBinding(id):null,nativeGit:false,personalProjects,teamLocale:true,authorizationOrigin:gateway.authorizationOrigin});
    }
    if(req.headers.has('x-studio-onboarding')){
     const value=req.headers.get('x-studio-onboarding');

@@ -7,6 +7,8 @@ import {userInfo} from 'node:os';
 import {createRequire} from 'node:module';
 import {request as https} from 'node:https';
 import {once} from 'node:events';
+import {fixtureKeys,freePort} from './studio-authority-fixture.mjs';
+import {studioPrivateBridge,startAccountPrivateBridge} from '../hosting/studio-authority/bridge.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {identityWriter,studioGateway} from '../studio/account-gateway.mjs';
 import {composeStudioTeamHttps} from '../studio/team-https-ingress.mjs';
@@ -38,7 +40,7 @@ export async function studioTeamAccountPair({root,port,issuer,fixtureIssuer,clie
  }finally{await boot.end();}
  const db=new Pool({...adminOptions,database:'veyrost_studio'});
  const sql=new DatabaseSync(':memory:');
- let teamPool,writerPool,ingress;
+ let teamPool,writerPool,ingress,accountBridge,detach;
  try{
   await db.query(buildStandalonePlan('veyrost_studio'));
   await db.query(teamMigrationPlan().sql);
@@ -55,11 +57,25 @@ export async function studioTeamAccountPair({root,port,issuer,fixtureIssuer,clie
    try{const result=fn();sql.exec('COMMIT');return result;}catch(e){sql.exec('ROLLBACK');throw e;}
   }};
   const allowed=new Set(owners);
-  const options={issuer,clientId,account,transport,local:true,storage,
+  // The OIDC provider itself is a disposable loopback instance; Account maps that instance to the
+  // fixture's canonical issuer, as does identity enrollment below. Never relax real bridge issuers.
+  const authorityReg={issuer:fixtureIssuer,clientId,origin:studioOrigin};
+  const pki=await fixtureKeys(root),ports={accountPort:await freePort(),studioPort:await freePort()};
+  let accountReads=0,reverseAcks=0;
+  accountBridge=await startAccountPrivateBridge(authorityReg,{...ports,tls:pki.account,
+   receiptAuthority:{async fetch(r){accountReads++;return account.fetch(r);}},
+   // Only the client just provisioned by the actual disposable provider; no production policy here.
+   readRegistration:async()=>({...authorityReg,redirect:studioOrigin+'/auth/callback',scopes:['openid'],active:true}),
+   eligible:async v=>v.issuer===fixtureIssuer&&v.clientId===clientId&&allowed.has(v.subject),healthy:async()=>true});
+  const studio=studioPrivateBridge(authorityReg,{...ports,tls:pki.studio});
+  assert.equal(await studio.readyToServe({}),true);
+  const options={issuer,clientId,account:{fetch:r=>studio.verify(r)},transport,local:true,storage,
    requestIdentity:async()=> 'local-team-auth-fixture',rateLimit:{consume:async()=>true},
    enroll:(verified,subject)=>verified===issuer&&insertIdentity(fixtureIssuer,subject)};
   const gateway=studioGateway({...options,admissionScope:'workspace',
-   workspaceEligibility:({issuer:source,clientId:client,subject})=>source===issuer&&client===clientId&&allowed.has(subject)});
+   workspaceEligibility:({issuer:source,clientId:client,subject})=>source===issuer&&client===clientId&&studio.workspaceEligibility({issuer:fixtureIssuer,clientId:client,subject})});
+  detach=await studio.attach({async revoke(r){const answer=await gateway.revocation.fetch(r);if(answer.status===204)reverseAcks++;return answer;}});
+  assert.equal(await studio.ready({}),true,'Both directions ready over mutually authenticated loopback TLS');
   const repositoryGateway=studioGateway(options);
   assert.equal(sql.prepare('SELECT count(*) n FROM product_grants').get().n,0,'Start without any Studio grants');
   ingress=composeStudioTeamHttps({enabled:true,pool:teamPool,gateway,admit:async()=>true,tls:{cert:ca,key}});
@@ -132,15 +148,19 @@ export async function studioTeamAccountPair({root,port,issuer,fixtureIssuer,clie
   assert.equal((await command(1,'projects',{action:'list',orgId},bindings[1])).status,403,'Different verified Account cannot read private project');
   const {rows}=await db.query('select id,issuer from studio_identity_private.subjects order by id');
   assert.deepEqual(rows,owners.toSorted().map(id=>({id,issuer:fixtureIssuer})));
-  await revoke(ingress.runtime.revocation,owners[0]);
+  assert.ok(accountReads>=4,'Two actual fresh Account checks per callback, plus guarded project operations');
+  await revoke(accountBridge.revocation,owners[0]);
+  assert.equal(reverseAcks,1,'Actual Account grant removal waited for the private durable gateway acknowledgement');
   assert.equal((await req('/workspace-start',{cookie:cookies[0]})).status,401,'Revoked Account grant invalidates Studio browser session');
   assert.equal((await command(0,'projects',{action:'list',orgId})).status,401);
   assert.equal((await req('/workspace-start',{cookie:cookies[1]})).status,200,'Unrelated Studio owner unaffected');
   assert.equal((await req('/auth/logout',{method:'POST',cookie:cookies[1]})).status,204);
   assert.equal((await req('/workspace-start',{cookie:cookies[1]})).status,401);
+  console.log('PASS team private authority bridge: real disposable Account receipt, two authenticated TLS directions and acknowledged reverse revocation');
   console.log('PASS team Account provider pairing: real disposable signed OIDC and MFA, workspace-only fresh grants, fixed HTTPS callback, restricted project isolation, selective revocation and logout');
  }finally{
   if(ingress){ingress.drain();ingress.server.closeAllConnections();await new Promise(r=>ingress.server.close(r));}
+  await detach?.();await accountBridge?.stop();
   if(teamPool)await teamPool.end();if(writerPool)await writerPool.end();
   sql.close();await db.end();
  }

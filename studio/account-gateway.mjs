@@ -220,7 +220,10 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
    return res;
   }catch{return reply(403,callback?flow:undefined)}
  }
- return Object.freeze({admissionScope,auth,verifyBrowserSession,verifyLiveSession,revocation:productRevocationService(clientId,{revoke:revokeSubject})});
+ // productClient has already validated the exact configured issuer. Publish
+ // only its transport origin internally for the form navigation policy.
+ const provider=new URL(issuer),authorizationOrigin=provider.protocol==='https:'?provider.origin:null;
+ return Object.freeze({admissionScope,authorizationOrigin,auth,verifyBrowserSession,verifyLiveSession,revocation:productRevocationService(clientId,{revoke:revokeSubject})});
 }
 
 export function createStudioBackend(options){

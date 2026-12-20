@@ -1,6 +1,8 @@
+import {workspaceScopeHint} from './workspace-scope-hint.mjs';
 // Real onboarding on the private, Account-gated Studio product, not public Studio.
 const labels={
  "en": {
+  "accessChanged": "Workspace access changed", "expired": "Sign in again to continue", "expiredHelp": "Studio can no longer verify this session. Sign in through VEYROST Account, then check for any existing work before creating it again.", "accessHelp": "This document no longer has access. Reopen Studio to use the current Account and permissions.", "accessCheckHelp": "Studio couldn’t check your session. Try again when your connection returns.", "revalidate": "Checking workspace access", "revalidateHint": "Your work stays hidden until Studio confirms this session.", "recoverSetup": "Check the previous request", "recoverHint": "The confirmation did not reach this tab. Check what was saved before creating anything again.", "switchScope": "Switch workspace", "openScope": "Open a workspace", "scopeHelp": "Choose where to work. Reloading this tab will reopen your choice while you still have access.", "ownScope": "Personal workspace", "orgScopes": "Your companies and teams", "emptyScopes": "You are not a member of any organization yet.", "newScope": "Create an organization", "lastScope": "Last opened in this tab", "scopeBack": "Back to workspace choices", "join": "Join a team", "inbox": "My activity inbox", "inboxHint": "See your private activity across workspaces.",
   "language": "Language",
   "nav": "Developer workspace",
   "intro": "Get started in Studio",
@@ -81,6 +83,7 @@ const labels={
   "choiceOrg": "02 / TEAM"
  },
  "tg": {
+  "accessChanged": "Дастрасӣ ба фазои корӣ тағйир ёфт", "expired": "Барои идома аз нав ворид шавед", "expiredHelp": "Studio дигар ин сессияро тасдиқ карда наметавонад. Бо VEYROST Account ворид шавед ва пеш аз сохтани нав санҷед, ки кори қаблӣ захира шудааст ё не.", "accessHelp": "Ин саҳифа дигар дастрасӣ надорад. Studio-ро аз нав кушоед, то ҳисоби ҷорӣ ва иҷозатҳои он истифода шаванд.", "accessCheckHelp": "Studio сессияи шуморо санҷида натавонист. Вақте пайваст барқарор шуд, аз нав санҷед.", "revalidate": "Санҷиши дастрасӣ ба фазои корӣ", "revalidateHint": "То тасдиқи ин сессия Studio кори шуморо нишон намедиҳад.", "recoverSetup": "Санҷидани дархости қаблӣ", "recoverHint": "Тасдиқ ба ин ҷадвал нарасид. Пеш аз такрори дархост санҷед, ки чӣ захира шудааст.", "switchScope": "Иваз кардани фазои корӣ", "openScope": "Кушодани фазои корӣ", "scopeHelp": "Фазои кориро интихоб кунед. То вақте ки дастрасӣ доред, ҳангоми нав кардани ин ҷадвал ҳамон фазо кушода мешавад.", "ownScope": "Фазои шахсӣ", "orgScopes": "Ширкатҳо ва дастаҳои шумо", "emptyScopes": "Шумо ҳоло узви ягон ташкилот нестед.", "newScope": "Сохтани ташкилот", "lastScope": "Охирин фазои кушода дар ин ҷадвал", "scopeBack": "Бозгашт ба интихоби фазои корӣ", "join": "Ҳамроҳ шудан ба даста", "inbox": "Фаъолияти ман", "inboxHint": "Фаъолияти хусусии худро дар фазоҳои корӣ бинед.",
   "language": "Забон",
   "nav": "Муҳити таҳиягар",
   "intro": "Оғози кор дар Studio",
@@ -161,6 +164,7 @@ const labels={
   "choiceOrg": "02 / ДАСТА"
  },
  "ru": {
+  "accessChanged": "Доступ к пространству изменился", "expired": "Войдите снова, чтобы продолжить", "expiredHelp": "Studio больше не может подтвердить этот сеанс. Войдите через VEYROST Account и проверьте, сохранилась ли предыдущая работа, прежде чем создавать её заново.", "accessHelp": "У этой страницы больше нет доступа. Откройте Studio заново, чтобы использовать текущий аккаунт и его разрешения.", "accessCheckHelp": "Studio не смогла проверить ваш сеанс. Попробуйте снова, когда восстановится соединение.", "revalidate": "Проверка доступа к пространству", "revalidateHint": "Работа скрыта, пока Studio не подтвердит эту сессию.", "recoverSetup": "Проверить предыдущий запрос", "recoverHint": "Подтверждение не дошло до этой вкладки. Перед повторной отправкой проверьте, что сохранилось.", "switchScope": "Сменить пространство", "openScope": "Открыть пространство", "scopeHelp": "Выберите, где работать. При обновлении этой вкладки выбор сохранится, пока у вас есть доступ.", "ownScope": "Личное пространство", "orgScopes": "Ваши компании и команды", "emptyScopes": "Вы пока не состоите ни в одной организации.", "newScope": "Создать организацию", "lastScope": "Последнее в этой вкладке", "scopeBack": "Назад к выбору пространства", "join": "Присоединиться к команде", "inbox": "Мои события", "inboxHint": "Посмотрите свою личную ленту активности из рабочих пространств.",
   "language": "Язык",
   "nav": "Среда разработчика",
   "intro": "Начало работы в Studio",
@@ -264,46 +268,63 @@ h2{margin-block:1.5rem .5rem}h3{margin:.2rem 0 .6rem}.project-list,.issue-list{l
 .issue-number,.pill{font-variant-numeric:tabular-nums;color:#c0cce1;font-size:.8rem}.pill{background:#263245;padding:.12rem .45rem;border-radius:.35rem;display:inline-block}
 button[aria-pressed=true]{border-color:var(--accent)}#board-heading:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:32rem){.choice{grid-template-columns:1fr}.shortcuts{grid-template-columns:1fr}}
+.scope-nav{margin:0 0 1.2rem;display:flex;gap:.9rem;align-items:center;flex-wrap:wrap}.scope-nav a{display:inline-flex;align-items:center;min-height:44px}.scope-nav button{background:transparent;border-color:#526078}.scope-row{display:grid;gap:.2rem;width:100%;text-align:start;justify-items:start;overflow-wrap:anywhere}
 @media(forced-colors:active){.shortcut,.project-overview,.choice,.pill{border:1px solid CanvasText}}
 `;
-function html(binding,nativeGit,personalProjects,teamLocale){
+function html(binding,nativeGit,personalProjects,teamLocale,activityInbox){
  const signed=/^[a-f0-9]{64}$/.test(binding||'');
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
  (signed?'<meta name="studio-onboarding" content="'+binding+'">':'')+
  '<title>Get started in Studio</title><link rel="stylesheet" href="'+path+'.css"></head><body>'+
  '<header><a id="brand" href="/workspace">VEYROST <span>STUDIO</span></a><select id="language" aria-label="Language">'+
  '<option value="en">English</option><option value="tg">Тоҷикӣ</option><option value="ru">Русский</option></select></header>'+
- '<main id="main" data-native-git="'+String(nativeGit===true)+'" data-personal-projects="'+String(personalProjects===true)+'" data-team-locale="'+String(teamLocale===true)+'"><p id="status" role="status" aria-live="polite"></p><div id="content"><section>'+
+ '<main id="main" data-native-git="'+String(nativeGit===true)+'" data-personal-projects="'+String(personalProjects===true)+'" data-team-locale="'+String(teamLocale===true)+'" data-activity-inbox="'+String(activityInbox===true)+'"><p id="status" role="status" aria-live="polite"></p><div id="content"><section>'+
  '<h1 id="opening">'+(signed?'Get started in Studio':'Sign in with VEYROST Account')+'</h1>'+
  (signed?'<noscript>Enable JavaScript to continue in Studio.</noscript>':
   '<p id="sign-in-help">Sign in to set up your personal workspace or a private organization.</p><form action="/auth/start" method="post">'+
   '<button id="sign-in" class="primary" type="submit">Sign in with VEYROST Account</button></form>')+
  '</section></div></main><script defer src="'+path+'.js"></script></body></html>';
 }
-export function workspaceOnboardingPage(request,{binding=null,nativeGit=true,personalProjects=false,teamLocale=false}={}){
+function formIssuer(value){
+ // Only a canonical configured HTTPS origin is printable in the policy.
+ // Reject keywords, wildcards, paths, credentials and header delimiters.
+ if(typeof value!=='string'||!/^https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?$/.test(value))return null;
+ try{return new URL(value).origin===value?value:null;}catch{return null;}
+}
+export function workspaceOnboardingPage(request,{binding=null,nativeGit=true,personalProjects=false,teamLocale=false,activityInbox=false,authorizationOrigin=null}={}){
  const u=new URL(request.url),name=u.pathname, method=request.method;
  if(!['HEAD','GET'].includes(method)||u.search||![path,path+'.css',path+'.js'].includes(name))
   return new Response(null,{status:404,headers});
  const kind=name===path?'text/html':name.endsWith('.css')?'text/css':'text/javascript';
- const get=()=>name===path?html(binding,nativeGit,personalProjects,teamLocale):name.endsWith('.css')?css:'('+onboard.toString()+')('+JSON.stringify(labels)+');';
- return new Response(method==='HEAD'?null:get(),{status:name===path&&!/^[a-f0-9]{64}$/.test(binding||'')?401:200,headers:{...headers,'Content-Type':kind+'; charset=utf-8'}});
+ const get=()=>name===path?html(binding,nativeGit,personalProjects,teamLocale,activityInbox):name.endsWith('.css')?css:'('+onboard.toString()+')('+JSON.stringify(labels)+','+workspaceScopeHint.toString()+');';
+ const signInPage=name===path&&!/^[a-f0-9]{64}$/.test(binding||'');
+ const issuer=signInPage?formIssuer(authorizationOrigin):null, policy=signInPage?{
+  // Native form POSTs otherwise carry an opaque Origin in Chromium. Keep the
+  // legitimate CSRF check and omit Referer after leaving the Studio origin.
+  'Referrer-Policy':'same-origin',
+  // Form navigations also check redirects. The second hop is Studio's fixed
+  // first-party Account consent UI, never a caller-supplied destination.
+  ...(issuer?{'Content-Security-Policy':headers['Content-Security-Policy']+' '+[...new Set([issuer,'https://account.veyrost.com'])].join(' ')}:{})
+ }:{};
+ return new Response(method==='HEAD'?null:get(),{status:signInPage?401:200,
+  headers:{...headers,...policy,'Content-Type':kind+'; charset=utf-8'}});
 }
-function onboard(dict){
+function onboard(dict,scopeHintFactory){
  'use strict';
  const $=id=>document.getElementById(id),status=$('status'),content=$('content'),language=$('language');
- const {nativeGit:git,personalProjects:personal,teamLocale:handoff}=$('main').dataset;
- const nativeGit=git==='true',personalProjects=personal==='true',teamLocale=handoff==='true';
+ const {nativeGit:git,personalProjects:personal,teamLocale:handoff,activityInbox:inbox}=$('main').dataset;
+ const nativeGit=git==='true',personalProjects=personal==='true',teamLocale=handoff==='true',activityInbox=inbox==='true';
  const supported=x=>Object.hasOwn(dict,x);
  let locale=navigator.language.slice(0,2);if(!supported(locale))locale='en';
- // Only the existing locale preference is remembered. Input data and IDs
- // are never stored in browser persistence or included in URLs.
+ // Locale is the only value carried in a URL. Private input and raw IDs
+ // are never persisted between sessions.
  try{const saved=sessionStorage.getItem('studio.locale');if(supported(saved))locale=saved}catch{}
  const localeHandoff=teamLocale||personalProjects,parseLocale=()=>/^#lang=(en|tg|ru)$/.exec(location.hash)?.[1];
  const saveLocale=next=>{locale=next;try{sessionStorage.setItem('studio.locale',locale)}catch{}};
  // The fixed Account return path has no fragment. Remember only the validated
  // language before leaving the tab for sign-in, without touching signed state.
  const fragment=parseLocale();if(localeHandoff&&fragment)saveLocale(fragment);
- const chooseLocale=()=>{saveLocale(language.value);if(localeHandoff)try{history.replaceState(null,'','#lang='+locale)}catch{}};
+ const chooseLocale=()=>{saveLocale(language.value);if(localeHandoff)try{history.replaceState(history.state,'','#lang='+locale)}catch{}};
  const followLocale=fn=>{if(localeHandoff)window.addEventListener('hashchange',()=>{
   const next=parseLocale();if(next&&next!==locale){saveLocale(next);fn();}
  });};
@@ -343,19 +364,46 @@ function onboard(dict){
  }
  const binding=document.querySelector('meta[name=studio-onboarding]')?.content;
  if(!/^[a-f0-9]{64}$/.test(binding||''))return;
+ // A browser-history entry can remember an explicit switch. It contains only
+ // a session-specific fingerprint: never a name, raw ID, capability or token.
+ // It is a UI hint, not authority. Re-list current memberships and read the
+ // selected workspace again before displaying it; another session cannot match.
+ const scopeMark=async key=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+  new TextEncoder().encode('studio-scope:v1:'+binding+':'+key))),v=>v.toString(16).padStart(2,'0')).join('');
+ function savedMark(){try{const v=history.state?.studioScope;return typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)?v:null}catch{return null}}
+ function saveMark(mark){try{const next={...(history.state||{})};if(mark)next.studioScope=mark;else delete next.studioScope;
+  history.replaceState(Object.keys(next).length?next:null,'');}catch{}}
+ const handoffScope=scopeHintFactory();let previous=null,projectsHandoff=null,pendingSetup=null,resumeData=null,inFlightWrite=null,accessStatus=null;
  const orgApi=arg=>api('/api/collaboration',arg),projectApi=arg=>api('/api/projects',arg),profileApi=arg=>api('/api/profile',arg);
  function lock(value){content.querySelectorAll('button,input').forEach(el=>el.disabled=value);content.setAttribute('aria-busy',String(value));}
- async function task(fn,{write=false,projectWrite=false}={}){
-  if(busy||!visible)return;const version=epoch;busy=true;lock(true);say('loading');
+ async function task(fn,{write=false,projectWrite=false,setup=null}={}){
+  if(busy||!visible)return;const version=epoch;busy=true;if(write)inFlightWrite={setup,projectWrite};lock(true);say('loading');
   try{await fn();if(version===epoch&&visible)say(write?'saved':'')}
   catch(e){
    if(!visible||version!==epoch)return;
    const key=['denied','invalid','conflict','blocked'].includes(e?.message)?e.message:'unknown';
-   if(key==='denied'){clearView();stage='denied';show()}
+   if(key==='denied'){
+    resumeData=null;saveMark(null);clearView();stage='denied';accessStatus=null;show();
+    await checkAccess();return;
+   }
    if(projectWrite&&key==='unknown'){skipProjectWrite=true;show(false)}
+   if(setup&&key==='unknown'){pendingSetup=setup;stage='recover';show()}
    say(key,true)
   }
-  finally{if(version===epoch&&visible){busy=false;lock(false)}}
+  finally{if(version===epoch&&visible){inFlightWrite=null;busy=false;lock(false)}}
+ }
+ // This checks only whether the current browser session can enter Studio.
+ // It never replays a mutation, grants access, or reads private workspace data.
+ async function checkAccess(){
+  const version=epoch,pageSignal=abort.signal,local=new AbortController(),cancel=()=>local.abort();
+  const timer=setTimeout(cancel,5000);pageSignal.addEventListener('abort',cancel,{once:true});
+  let result='unavailable';
+  try{
+   const report=await fetch('/workspace-start',{method:'HEAD',credentials:'same-origin',cache:'no-store',redirect:'error',signal:local.signal});
+   if(report.status===401||report.status===200)result=report.status;
+  }catch{}finally{clearTimeout(timer);pageSignal.removeEventListener('abort',cancel);}
+  if(!visible||epoch!==version||pageSignal.aborted)return;
+  accessStatus=result;show();say('');
  }
  const form=(section,label,onSubmit)=>{
   const f=node('form');f.noValidate=true;f.addEventListener('submit',e=>{e.preventDefault();if(!busy)onSubmit(f)});section.append(f);
@@ -375,15 +423,59 @@ function onboard(dict){
  async function openOrg(org,{recovery=false}={}){
   const data=await projectApi({action:'list',orgId:org.id});
   if(data.orgId!==org.id||!Array.isArray(data.projects))throw Error('unknown');
+  const version=epoch,send=await handoffScope.prepare(data.subjectId,org.id);
+  if(!visible||epoch!==version)throw stale();projectsHandoff=send;
   activeOrg={...org,role:data.role};projects=data.projects;peek=null;stage='team';
   if(recovery){draft.project='';skipProjectWrite=false;}
   show();
  }
+ async function availableScopes(){
+  const data=await orgApi({action:'list'});if(!Array.isArray(data.organizations))throw Error('unknown');
+  return data.organizations;
+ }
+ async function pickScope(org){
+  const version=epoch,mark=await scopeMark(org?'org:'+org.id:'personal');
+  if(!visible||version!==epoch)throw stale();
+  draft.project='';skipProjectWrite=false;
+  if(org)await openOrg(org,{recovery:true});else{activeOrg=peek=null;projects=[];await getPersonal();}
+  if(visible&&version===epoch)saveMark(mark);
+ }
+ async function scopeMenu({restore=false,verifiedRows=null}={}){
+  const version=epoch,rows=verifiedRows??await availableScopes(),mark=savedMark();
+  const keys=mark?await Promise.all(['personal',...rows.map(o=>'org:'+o.id)].map(scopeMark)):[];
+  if(!visible||version!==epoch)throw stale();
+  const i=mark?keys.indexOf(mark):-1;
+  if(restore&&i>=0){await pickScope(i===0?null:rows[i-1]);return;}
+  clearView();orgs=rows;stage='scope';previous=i<0?null:i===0?'personal':rows[i-1].id;
+  if(mark&&i<0)saveMark(null);
+  show();
+ }
+ async function reconcileSetup(){
+  const intent=pendingSetup;if(!intent)return;
+  if(intent.kind==='personal'){
+   const data=await profileApi({action:'get'});if(!Object.hasOwn(data,'profile'))throw Error('unknown');
+   profile=data.profile;pendingSetup=null;stage='personal';
+   if(profile){draft.display=draft.username='';}show();return;
+  }
+  const rows=await availableScopes();orgs=rows;
+  const found=rows.find(x=>x.slug===intent.slug&&x.role==='owner'&&x.name===intent.name);
+  if(found){
+   // The right owner/slug is confirmed; never POST a second time. Keep the
+   // recovery screen and intent if even the subsequent workspace read fails.
+   await openOrg(found,{recovery:true});pendingSetup=null;draft.name=draft.slug='';return;
+  }
+  // The namespace uniqueness constraint remains authoritative if another
+  // tab is still committing. Let the person retry deliberately, not silently.
+  pendingSetup=null;stage='company';show();
+ }
  function choose(title,help,meta,fn){const b=btn('',()=>void task(fn),'choice');
   b.append(node('span',meta,{'aria-hidden':'true',class:'eyebrow'}),node('strong',title),node('small',help));return b}
- function shortcut(title,hint,href){const a=node('a','',{href,class:'shortcut','aria-label':title});a.append(node('strong',title),node('small',hint));return a}
+ function shortcut(title,hint,href){const a=node('a','',{href,class:'shortcut','aria-label':title});
+  if(href.split('#')[0]==='/projects'&&projectsHandoff){const send=projectsHandoff,version=epoch;
+   a.addEventListener('click',e=>{if(visible&&version===epoch&&projectsHandoff===send&&!e.defaultPrevented&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0)send();});}
+  a.append(node('strong',title),node('small',hint));return a}
  function shortcuts(section,cards){const h=node('h2',w().shortcuts),nav=node('nav','',{'aria-label':w().shortcuts,class:'shortcuts'});nav.append(...cards);section.append(h,nav)}
- function clearView(){profile=activeOrg=peek=null;orgs=[];projects=[];draft={display:'',username:'',name:'',slug:'',project:''};skipProjectWrite=false;}
+ function clearView(){pendingSetup=null;projectsHandoff=null;previous=profile=activeOrg=peek=null;orgs=[];projects=[];draft={display:'',username:'',name:'',slug:'',project:''};skipProjectWrite=false;}
  async function loadPeek(org,p){
   const view=await projectApi({action:'board',orgId:org.id,projectId:p.id,after:0,query:'',status:''});
   if(view.project?.id!==p.id||view.project?.orgId!==org.id||!Array.isArray(view.issues))throw Error('unknown');
@@ -394,15 +486,34 @@ function onboard(dict){
  }
  function show(focus=true){
   languageUi();const t=w();content.replaceChildren();
-  const section=node('section'),heading=node('h1',({choose:t.choose,personal:t.profileTitle,company:t.orgTitle,team:activeOrg?.name,denied:t.denied})[stage],{tabindex:'-1'});section.append(node('p',({choose:t.chooseMeta,personal:t.personalMeta,company:t.orgMeta,team:t.workspaceMeta,denied:t.nav})[stage],{class:'eyebrow'}),heading);content.append(section);
+  const section=node('section'),heading=node('h1',({choose:t.choose,personal:t.profileTitle,company:t.orgTitle,team:activeOrg?.name,scope:t.openScope,resuming:t.revalidate,recover:t.recoverSetup,denied:accessStatus===401?t.expired:t.accessChanged})[stage],{tabindex:'-1'});section.append(node('p',({choose:t.chooseMeta,personal:t.personalMeta,company:t.orgMeta,team:t.workspaceMeta,scope:t.chooseMeta,resuming:t.chooseMeta,recover:t.chooseMeta,denied:t.nav})[stage],{class:'eyebrow'}),heading);content.append(section);
   const actions=(...nodes)=>{const div=node('div','',{class:'actions'});div.append(...nodes);section.append(div)};
-  if(stage==='choose'){const choices=node('div','',{class:'choices'});
+  if(!['scope','denied','recover','resuming'].includes(stage)){
+   const buttons=node('nav','',{'aria-label':t.openScope,class:'scope-nav'});
+   const sw=btn(t.switchScope,()=>void task(scopeMenu));sw.id='switch-workspace';buttons.append(sw);
+   if(stage==='choose'&&teamLocale)buttons.append(link(t.join,teamHref('/organizations')));section.append(buttons);
+  }
+  if(stage==='resuming'){
+   section.append(node('p',t.revalidateHint,{class:'lede'}));actions(btn(t.retry,()=>void task(restoreVisible),'primary'));
+  }else if(stage==='recover'){
+   section.append(node('p',t.recoverHint,{class:'lede'}));
+   actions(btn(t.retry,()=>void task(reconcileSetup),'primary'));
+  }else if(stage==='scope'){
+   section.append(node('p',t.scopeHelp,{class:'lede'}));
+   const row=(title,hint,org)=>{const item=btn('',()=>void task(()=>pickScope(org)),'scope-row');
+    item.append(node('strong',title));if(hint)item.append(node('small',hint));if(previous===(org?org.id:'personal'))item.append(node('small',t.lastScope,{class:'pill'}));return item};
+   section.append(row(t.ownScope,personalProjects?t.personalProjectsHint:nativeGit?t.personalHint:t.personalPlain,null),node('h2',t.orgScopes));
+   if(orgs.length){const list=node('ul','',{class:'project-list'});for(const org of orgs){
+    const li=node('li');li.append(row(org.name,'@'+org.slug+' · '+(t[org.role]||''),org));list.append(li);}section.append(list);
+   }else section.append(node('p',t.emptyScopes,{class:'muted'}));
+   actions(btn(t.newScope,()=>{saveMark(null);void task(getOrganizations)}),btn(t.scopeBack,()=>{saveMark(null);clearView();stage='choose';say('');show()}));
+  }else if(stage==='choose'){const choices=node('div','',{class:'choices'});
    choices.append(choose(t.personal,personalProjects?t.personalPlan:nativeGit?t.personalHint:t.personalPlain,t.choicePersonal,getPersonal),choose(t.company,t.companyHint,t.choiceOrg,getOrganizations));section.append(node('p',t.chooseHelp,{class:'lede'}),choices);
   }else if(stage==='personal'){
    if(profile){
     section.append(node('h2',profile.displayName),node('p',t.profileExisting+' · @'+profile.username));
     shortcuts(section,[...(personalProjects?[shortcut(t.personalProjects,t.personalProjectsHint,'/personal-projects#lang='+locale)]:[]),
-     shortcut(t.profile,t.profileHint,'/profile'),...(nativeGit?[shortcut(t.repositories,t.repoHint,'/git-repositories')]:[])]);
+     shortcut(t.profile,t.profileHint,'/profile'),...(activityInbox?[shortcut(t.inbox,t.inboxHint,'/inbox#lang='+locale)]:[]),...(nativeGit?[shortcut(t.repositories,t.repoHint,'/git-repositories')]:[])]);
    }else{
     section.append(node('p',t.private,{class:'muted'}));
     const {f,controls}=form(section,t.createProfile,()=>{
@@ -410,7 +521,7 @@ function onboard(dict){
      if(!username(user.value))return error(user,'badIdentifier');
      void task(async()=>{const data=await profileApi({action:'create',displayName:display.value.trim(),username:user.value,biography:''});
       if(!data.profile||data.profile.username!==user.value||data.profile.published!==false)throw Error('unknown');
-      profile=data.profile;draft.display=draft.username='';show();},{write:true});
+      profile=data.profile;draft.display=draft.username='';show();},{write:true,setup:{kind:'personal'}});
     });
     const display=field(f,'display',t.name,80),user=field(f,'username',t.username,32,t.userHelp);
     controls.append(btn(t.retry,()=>void task(getPersonal)));
@@ -430,13 +541,21 @@ function onboard(dict){
      const data=await orgApi({action:'create',name:name.value.trim(),slug:slug.value,description:''});
      const view=await orgApi({action:'list'}),org=view.organizations.find(x=>x.id===data.orgId&&x.slug===slug.value&&x.role==='owner');
      if(!org)throw Error('unknown');
-     orgs=view.organizations;draft.name=draft.slug='';await openOrg(org,{recovery:true});
-    },{write:true});
+     orgs=view.organizations;await openOrg(org,{recovery:true});draft.name=draft.slug='';
+    },{write:true,setup:{kind:'company',name:name.value.trim(),slug:slug.value}});
    });
    const name=field(f,'name',t.companyName,80),slug=field(f,'slug',t.slug,40,t.slugHelp);
    controls.append(btn(t.retry,()=>void task(getOrganizations)));f.append(controls);
   }else if(stage==='denied'){
-   actions(link(t.reload,teamHref('/workspace-start')));
+   if(accessStatus===401){
+    section.append(node('p',t.expiredHelp,{class:'lede'}));
+    const entry=node('form','',{method:'post',action:'/auth/start'});entry.append(node('button',t.signIn,{type:'submit',class:'primary'}));section.append(entry);
+   }else if(accessStatus===200){
+    section.append(node('p',t.accessHelp,{class:'lede'}));actions(link(t.reload,teamHref('/workspace-start')));
+   }else{
+    section.append(node('p',accessStatus===null?t.loading:t.accessCheckHelp,{class:'lede'}));
+    actions(btn(t.retry,()=>void task(checkAccess),'primary'),link(t.reload,teamHref('/workspace-start')));
+   }
   }else{
    section.append(node('p','@'+activeOrg.slug+' · '+(t[activeOrg.role]||''),{class:'muted'}),node('h2',t.work));
    if(projects.length){
@@ -473,16 +592,50 @@ function onboard(dict){
     const input=field(f,'project',t.projectName,80);f.append(controls);
    }
    shortcuts(section,[shortcut(t.projects,t.taskHint,teamHref('/projects')),shortcut(t.discuss,t.discussHint,teamHref('/discussions')),
-    ...(['owner','administrator'].includes(activeOrg.role)?[shortcut(t.invites,t.inviteHint,teamHref('/organizations'))]:[])]);
+    ...(activityInbox?[shortcut(t.inbox,t.inboxHint,'/inbox#lang='+locale)]:[]),...(['owner','administrator'].includes(activeOrg.role)?[shortcut(t.invites,t.inviteHint,teamHref('/organizations'))]:[])]);
    actions(btn(t.retry,()=>void task(()=>openOrg(activeOrg,{recovery:true}))));
   }
-  if(stage!=='choose'&&stage!=='denied')actions(btn(t.back,()=>{stage='choose';activeOrg=peek=null;skipProjectWrite=false;say('');show()}));
+  if(!['choose','denied','scope','resuming'].includes(stage))actions(btn(t.back,()=>{saveMark(null);clearView();stage='choose';say('');show()}));
   lock(busy);if(focus)heading.focus();
  }
  const repaintLanguage=()=>{show(false);if(busy)say('loading');else say('')};
  language.onchange=()=>{chooseLocale();repaintLanguage()};followLocale(repaintLanguage);
- window.addEventListener('pagehide',()=>{visible=false;epoch++;abort.abort();clearView();stage='choose';
+ // Normal tab switches do not necessarily fire pagehide. Hide sensitive DOM
+ // immediately and only restore ephemeral drafts after a current binding check.
+ async function restoreVisible(){
+  const pending=resumeData;if(!pending)return;
+  const version=epoch,rows=await availableScopes();
+  if(!visible||epoch!==version)throw stale();
+  draft={...pending.draft};pendingSetup=pending.setup;
+  if(pendingSetup){stage='recover';show();}
+  else if(pending.stage==='personal'){await getPersonal();}
+  else if(pending.stage==='team'){
+   const org=rows.find(o=>o.id===pending.org);
+   if(org){await openOrg(org);skipProjectWrite=pending.projectUnknown;
+    const project=projects.find(p=>p.id===pending.peek);if(project)await loadPeek(org,project);else show(false);}
+   else{clearView();saveMark(null);stage='scope';orgs=rows;show();}
+  }else if(pending.stage==='scope'||pending.stage==='boot'&&savedMark()){await scopeMenu({restore:pending.stage==='boot',verifiedRows:rows});}
+  else if(pending.stage==='denied'){stage='denied';await checkAccess();}
+  else if(pending.stage==='company'){orgs=rows;stage='company';show();}
+  else{stage='choose';show();}
+  if(visible&&epoch===version)resumeData=null;
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){
+   if(!visible)return;
+   if(!resumeData)resumeData={stage,org:activeOrg?.id,peek:peek?.id,draft:{...draft},setup:inFlightWrite?.setup||pendingSetup,
+    projectUnknown:!!inFlightWrite?.projectWrite||skipProjectWrite};
+   visible=false;epoch++;abort.abort();clearView();inFlightWrite=null;busy=false;stage='resuming';content.replaceChildren();say('');
+  }else if(document.visibilityState==='visible'&&resumeData&&!visible){
+   visible=true;abort=new AbortController();show(false);void task(restoreVisible);
+  }
+ });
+ window.addEventListener('pagehide',()=>{resumeData=inFlightWrite=null;visible=false;epoch++;abort.abort();clearView();stage='choose';
   draft={display:'',username:'',name:'',slug:'',project:''};skipProjectWrite=busy=false;content.replaceChildren();say('');});
- window.addEventListener('pageshow',e=>{if(e.persisted){visible=true;abort=new AbortController();show(false)}});
- show(false);
+ const boot=()=>{
+  if(document.visibilityState==='hidden'){visible=false;resumeData={stage:'boot',draft:{...draft}};stage='resuming';content.replaceChildren();return;}
+  show(false);if(savedMark())void task(()=>scopeMenu({restore:true}));
+ };
+ window.addEventListener('pageshow',e=>{if(e.persisted){visible=true;abort=new AbortController();boot()}});
+ boot();
 }

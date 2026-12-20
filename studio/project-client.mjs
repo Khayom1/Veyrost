@@ -1,9 +1,10 @@
 // Shared persistence is reached only through the admitted private APIs.
-export function projectClient(bindTeamLanguage){
+export function projectClient(bindTeamLanguage,scopeHintFactory){
  'use strict';
  const $=id=>document.getElementById(id),language=$('language');
  language.value=['tg','ru'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
  bindTeamLanguage(language);
+ const scopeHint=scopeHintFactory();
  const t=(en,ru,tg)=>({en,ru,tg}[language.value]||en);
  const stages=['backlog','active','review','done'],priorities=['low','normal','high','urgent'];
  const helpPrefix='[Help] ', helpTitleLimit=160-helpPrefix.length;
@@ -66,7 +67,8 @@ export function projectClient(bindTeamLanguage){
     CONFLICT:t('Another member changed this project. Your form remains here; refresh and review before saving again.','Другой участник изменил проект. Форма сохранена на экране; обновите и проверьте данные перед повтором.','Узви дигар лоиҳаро тағйир дод. Майдонҳо дар экран мемонанд; пеш аз такрор нав карда санҷед.'),
     CAPACITY:t('The request or project limit was reached. Existing records are retained.','Достигнут лимит запросов или проекта. Записи сохранены.','Ҳадди дархост ё лоиҳа расид. Сабтҳо нигоҳ дошта мешаванд.'),
     INVALID_ARGUMENTS:t('Check the form fields.','Проверьте поля формы.','Майдонҳоро санҷед.'),
-    HELP_SAVED:t('Help request saved. Refresh to open it.','Просьба о помощи сохранена. Обновите страницу, чтобы открыть её.','Дархости кумак сабт шуд. Барои кушодан саҳифаро нав кунед.')
+    PROJECT_SAVED:t('Project saved. Refresh to open it.','Проект сохранён. Обновите страницу, чтобы открыть его.','Лоиҳа захира шуд. Барои кушодани он саҳифаро нав кунед.'),
+   HELP_SAVED:t('Help request saved. Refresh to open it.','Просьба о помощи сохранена. Обновите страницу, чтобы открыть её.','Дархости кумак сабт шуд. Барои кушодан саҳифаро нав кунед.')
    }[error.message]||t('Could not confirm the operation. Refresh before retrying.','Не удалось подтвердить операцию. Обновите перед повтором.','Амал тасдиқ нашуд. Пеш аз такрор нав кунед.');
   }finally{
    busy=false;if(visible)document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=false);
@@ -98,7 +100,14 @@ export function projectClient(bindTeamLanguage){
   const data=await call({action:'list'},true);
   if(subject&&data.subjectId!==subject)clear();
   organizations=data.organizations;subject=data.subjectId;
-  if(!organizations.some(o=>o.id===orgId)){discardHelpDraft();orgId=organizations[0]?.id||null;projectId=null;board=opened=null}
+  const version=epoch,requested=await scopeHint.consume(subject,organizations);
+  if(!visible||version!==epoch)throw Error('STALE');
+  if(requested!==null||!organizations.some(o=>o.id===orgId)){discardHelpDraft();
+   // Unmatched or expired handoffs never guess another company's board. Direct
+   // entry with multiple organizations also asks for an explicit selection.
+   orgId=requested||((requested===null&&organizations.length===1)?organizations[0].id:null);
+   projects=[];role='';projectId=null;board=opened=null;
+  }
   if(orgId)await loadProjects();render();
  }
  async function loadProjects(){
@@ -109,12 +118,42 @@ export function projectClient(bindTeamLanguage){
   if(!projects.some(p=>p.id===projectId)){discardHelpDraft();projectId=null;board=opened=null}
   if(projectId)await loadBoard();
  }
- async function loadBoard(){
-  const result=await call({action:'board',orgId,projectId,after,query,status:filter});
-  if(result.subjectId!==subject)throw Error('ACCESS_DENIED');
+ async function readBoard(id,offset){
+  const organization=orgId,actor=subject;
+  const result=await call({action:'board',orgId:organization,projectId:id,after:offset,query,status:filter});
+  if(result.subjectId!==actor||subject!==actor)throw Error('ACCESS_DENIED');
+  if(orgId!==organization||result.project?.id!==id||result.project?.orgId!==organization)throw Error('UNAVAILABLE');
+  return result;
+ }
+ function setBoard(result){
   board=result;role=board.role;
   if(!writer()||board.project.archived)discardHelpDraft();
+ }
+ async function loadBoard(){
+  setBoard(await readBoard(projectId,after));
   if(opened){opened=await call({action:'issue',orgId,projectId,issueId:opened.issue.id,after:commentAfter})}
+ }
+ function focusProject(){$('project-heading')?.focus()}
+ function showProject(id,next){
+  // Only commit the new write target after its board has been read for
+  // the same authorized account and company. Until then keep the old view.
+  discardHelpDraft();projectId=id;after=commentAfter=0;opened=null;
+  setBoard(next);render();focusProject();
+ }
+ async function activateProject(id){showProject(id,await readBoard(id,0))}
+ async function createProject(fields){
+  const result=await call({action:'create',orgId,...fields});
+  try{
+   const listed=await call({action:'list',orgId});
+   if(listed.subjectId!==subject)throw Error('ACCESS_DENIED');
+   if(!listed.projects.some(p=>p.id===result.projectId))throw Error('UNAVAILABLE');
+   const next=await readBoard(result.projectId,0);
+   projects=listed.projects;
+   showProject(result.projectId,next);
+  }catch(error){
+   if(['ACCESS_DENIED','STALE'].includes(error.message))throw error;
+   throw Error('PROJECT_SAVED');
+  }
  }
  async function mutate(action,values={}){
   const result=await call({action,orgId,projectId,revision:board.project.revision,...values});
@@ -198,18 +237,29 @@ export function projectClient(bindTeamLanguage){
   if(!visible)return;
   $('orgs').replaceChildren();
   const select=el('select','',{id:'organization-select'});select.setAttribute('aria-label',t('Organization','Организация','Ташкилот'));
+  if(!orgId){const prompt=el('option',t('Choose a company or team','Выберите компанию или команду','Ширкат ё дастаро интихоб кунед'),{value:'',disabled:true});select.append(prompt);}
   for(const o of organizations)select.append(el('option',o.name,{value:o.id}));select.value=orgId||'';
   select.addEventListener('change',()=>void task(async()=>{discardHelpDraft();orgId=select.value;projectId=null;board=opened=null;after=0;await loadProjects();render()}));
   $('orgs').append(select);
   $('create-project').replaceChildren();
   if(orgId&&manager())$('create-project').append(form(t('Create shared project','Создать общий проект','Сохтани лоиҳаи муштарак'),[
    ['name',t('Name','Название','Ном'),'text','',null,80],['description',t('Description','Описание','Тавсиф'),'text','',null,500]
-  ],async d=>{const result=await call({action:'create',orgId,...d});discardHelpDraft();projectId=result.projectId;after=0;await loadProjects();render()},t('Create project','Создать проект','Сохтани лоиҳа')));
+  ],createProject,t('Create project','Создать проект','Сохтани лоиҳа')));
   const list=$('projects');list.replaceChildren();
-  for(const p of projects)list.append(button(p.name+(p.archived?' · '+t('Archived','Архив','Бойгонӣ'):''),async()=>{if(projectId!==p.id)discardHelpDraft();projectId=p.id;after=0;opened=null;await loadBoard();render()}));
-  if(!projects.length)list.append(el('p',t('No shared projects.','Общих проектов нет.','Лоиҳаи муштарак нест.')));
+  for(const p of projects){
+   const current=board?.project.id===p.id&&projectId===p.id;
+   const pick=el('button',p.name+(p.archived?' · '+t('Archived','Архив','Бойгонӣ'):''),{type:'button'});
+   if(current)pick.setAttribute('aria-current','true');
+   pick.addEventListener('click',()=>{
+    if(!visible||busy)return;
+    if(board?.project.id===p.id&&projectId===p.id){focusProject();return;}
+    void task(()=>activateProject(p.id));
+   });
+   list.append(pick);
+  }
+  if(orgId&&!projects.length)list.append(el('p',t('No shared projects.','Общих проектов нет.','Лоиҳаи муштарак нест.')));
   const area=$('project');area.replaceChildren();$('issue').replaceChildren();if(!board)return;
-  const p=board.project;area.append(el('h2',p.name),el('p',p.description));
+  const p=board.project;area.append(el('h2',p.name,{id:'project-heading',tabIndex:-1}),el('p',p.description));
   if(p.archived)area.append(el('p',t('Archived project: records are read-only.','Архивный проект: записи доступны для чтения.','Лоиҳаи бойгонӣ: сабтҳо танҳо барои хондананд.')));
   if(writer()&&!p.archived)area.append(askForHelp(p));
   if(manager())area.append(form(t('Project settings','Настройки проекта','Танзимоти лоиҳа'),[

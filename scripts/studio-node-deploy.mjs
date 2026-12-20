@@ -12,6 +12,8 @@ import {openStudioNodeState} from '../studio/team-node-state.mjs';
 import {checkTeamHostPool,startStudioTeamHost,validateTeamHostAdapter} from './studio-team-serve.mjs';
 
 const origin='https://studio.veyrost.com';
+const activationHeld='Studio routing held: current private Account activation approval did not pass.';
+class AccountActivationHold extends Error{}
 const identityLogin='studio_identity_login_backend',teamLogin='studio_collab_runtime_backend';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const label=/^[A-Za-z0-9][A-Za-z0-9-]{0,61}[A-Za-z0-9]$|^[A-Za-z0-9]$/;
@@ -26,7 +28,7 @@ export function validStudioNodeRegistration(o){
  try{const u=new URL(o.issuer);return u.protocol==='https:'&&o.issuer===u.origin+'/auth/v1'&&u.port===''&&
   u.hostname.includes('.')&&!u.hostname.endsWith('.localhost')&&!/^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname);}catch{return false;}
 }
-async function getCredential(dir,name,max){
+export async function getCredential(dir,name,max){
  if(resolve(dir)!==dir||await realpath(dir)!==dir)throw Error('Unsafe credentials directory');
  const folder=await lstat(dir);
  if(!folder.isDirectory()||![0,process.getuid()].includes(folder.uid)||(folder.mode&0o022)!==0)throw Error('Unsafe credentials directory');
@@ -101,7 +103,10 @@ export async function startStudioNodeDeployment({credentialsDirectory,stateDirec
  const team=new Pool({...base,user:teamLogin,password:teamPassword.trimEnd()});
  const identities=new Pool({...base,user:identityLogin,password:identityPassword.trimEnd(),max:1});
  for(const pool of [team,identities])pool.on('error',()=>{});
- let disk,host,health,detach,allow=false,shutting=false,activeProbe=null;
+ let disk,host,health,detach,allow=false,shutting=false,activeProbe=null,coldApproved=false,notified=false;
+ async function activationProbe(){
+  try{return await bound(Promise.resolve().then(()=>bridge.readyToServe({signal:AbortSignal.timeout(3500)})),4000)===true;}catch{return false;}
+ }
  async function bridgeProbe(){
   if(activeProbe)return false;
   activeProbe=Promise.resolve().then(()=>bridge.ready({signal:AbortSignal.timeout(3500)}));
@@ -109,7 +114,7 @@ export async function startStudioNodeDeployment({credentialsDirectory,stateDirec
   return await bound(activeProbe,4000)===true;
  }
  try{
-  if(await bound(Promise.resolve().then(()=>bridge.readyToServe({signal:AbortSignal.timeout(3500)})),4000)!==true)throw Error('Account release gate not ready');
+  if(!await activationProbe())throw new AccountActivationHold();
   await checkIdentity(identities);
   disk=await openStudioNodeState(stateDirectory);
   const enroll=identityWriter({async connect(){const c=await identities.connect();try{requirePostgresTls(c);return c;}catch(e){c.release(e);throw e;}}},identityLogin);
@@ -121,12 +126,24 @@ export async function startStudioNodeDeployment({credentialsDirectory,stateDirec
   // Control capabilities are attached only through trusted operator code, never exposed on either HTTP listener.
   detach=await bridge.attach(control,{signal:AbortSignal.timeout(3500)});
   if(typeof detach!=='function'||!await bridgeProbe())throw Error('Signed-in Account authority unavailable');
+  if(!await activationProbe())throw new AccountActivationHold();
   host=await startStudioTeamHost({pool:team,gateway,admit:(req,scope)=>allow&&!shutting&&bridge.admit(req,scope),tls:{key:tlsKey,cert:tlsCert},
    port:cfg.appPort,personalProjects:cfg.enablePersonal,createPersonalProjectsBackend});
   health=monitor(cfg.healthPort,async()=>{
    try{
     if(!disk.healthy()||!await bridgeProbe()){allow=false;return false;}
-    await checkTeamHostPool(team,cfg.enablePersonal);await checkIdentity(identities);allow=!shutting;return allow;
+    await checkTeamHostPool(team,cfg.enablePersonal);await checkIdentity(identities);
+    // The attached connector and the databases may have changed after the earlier
+    // release probes. Check the exact cold approval as the last async dependency
+    // before first allowing ingress; never accidentally become warm after a hold.
+    if(!coldApproved){
+     coldApproved=await activationProbe();
+     if(!coldApproved){
+      if(!shutting&&!notified){console.warn(activationHeld);notified=true;}
+      allow=false;return false;
+     }
+    }
+    allow=!shutting;return allow;
    }catch{allow=false;return false;}
   });
   await health.listen();
@@ -149,5 +166,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.argv.length!==2||!process.env.CREDENTIALS_DIRECTORY||!process.env.STATE_DIRECTORY)throw Error('Supervised Studio Node only');
   service=await startStudioNodeDeployment({credentialsDirectory:process.env.CREDENTIALS_DIRECTORY,stateDirectory:process.env.STATE_DIRECTORY});
   if(pending)stop();else console.info('Studio loopback service started; check readiness before routing.');
- })().catch(()=>{console.error('Studio not started: review protected credentials, Account authority and dedicated DB privately.');process.exitCode=1;});
+ })().catch(e=>{console.error(e instanceof AccountActivationHold?activationHeld:'Studio not started: review protected credentials, Account authority and dedicated DB privately.');process.exitCode=1;});
 }

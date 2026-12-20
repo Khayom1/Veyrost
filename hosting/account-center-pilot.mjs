@@ -87,7 +87,7 @@ function setMode(next){
 for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy){setMode(button.dataset.mode);$("login").elements.email.focus();}});
 
 function status(key=""){message=key;$("status").textContent=copy[lang][key]||copy[lang].unavailable;if(!key)$("status").textContent="";}
-function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);renderPrivacy();privacyHint();renderRecovery();recoveryHint();}
+function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);renderPrivacy();privacyHint();renderRecovery();recoveryHint();renderConsent();}
 $("language").addEventListener("change",language);
 function ready(){
  // Finish cookie rotation or a pending account operation before revoking the session.
@@ -184,10 +184,21 @@ Object.assign(copy.tg,{devices:"Дастгоҳҳо ва тасдиқкунанд
 Object.assign(copy.en,{revocationPending:"Disconnect pending; retry"});
 Object.assign(copy.ru,{revocationPending:"Отключение не завершено; повторите"});
 Object.assign(copy.tg,{revocationPending:"Қатъ ҳанӯз тасдиқ нашуд; такрор кунед"});
+Object.assign(copy.en,{studioMfaEnroll:"Studio needs an authenticator. Choose Add authenticator here, then sign in again with its code. If the request expires, start sign-in again from Studio.",studioMfaReauthenticate:"Sign out and sign in again with a fresh authenticator code before approving Studio. If the request expires, restart it from Studio.",studioMfaUnavailable:"Studio approval isn't available with this Account setup."});
+Object.assign(copy.ru,{studioMfaEnroll:"Для Studio нужен аутентификатор. Здесь нажмите «Добавить аутентификатор», затем войдите снова с его кодом. Если запрос истечёт, начните вход заново в Studio.",studioMfaReauthenticate:"Выйдите и войдите снова с новым кодом аутентификатора, прежде чем разрешить доступ Studio. Если запрос истечёт, начните вход заново в Studio.",studioMfaUnavailable:"В этой конфигурации Account нельзя разрешить доступ Studio."});
+Object.assign(copy.tg,{studioMfaEnroll:"Барои Studio барномаи тасдиқкунанда лозим аст. «Иловаи тасдиқкунанда»-ро пахш кунед ва бо рамзи он аз нав ворид шавед. Агар муҳлати дархост гузашт, воридшавиро аз Studio аз нав оғоз кунед.",studioMfaReauthenticate:"Пеш аз иҷозат додан ба Studio, аз ҳисоб бароед ва бо рамзи нави тасдиқкунанда аз нав ворид шавед. Агар муҳлати дархост гузашт, аз Studio аз нав оғоз кунед.",studioMfaUnavailable:"Бо ин танзимоти Account ба Studio иҷозат додан мумкин нест."});
 const flags=document.body.dataset,totp=flags.totp==="true",oauthEnabled=flags.oauth==="true";
 const query=new URLSearchParams(location.search);
 const authorizationId=flags.sso==="true"&&query.get("authorization_id");
 let step=oauthEnabled&&query.get("mfa")==="1",pendingId,subject,securityGeneration=0,activeSubject=null;
+let consentView=null,consentGeneration=0;
+function renderConsent(){
+ const view=consentView;
+ $("consent").hidden=!view;
+ $("approve").disabled=!view||view.hint!=="";
+ $("details").textContent=view?[copy[lang].grantPrompt,view.host,scopeLabels(view.scopes),view.hint?copy[lang][view.hint]:""].filter(Boolean).join(" · "):"";
+}
+function clearConsent(){consentGeneration++;consentView=null;renderConsent();}
 function clearSecurity(){
  clearPrivacy();
  securityGeneration++;activeSubject=null;
@@ -195,7 +206,7 @@ function clearSecurity(){
  $("edit-profile").reset();$("change-password").reset();$("grants").replaceChildren();$("codes").hidden=true;
  clearChangeCaptcha();
  $("list").replaceChildren();$("secret").textContent="";$("setup").hidden=true;
- $("setup").reset();$("step").reset();$("consent").hidden=true;$("details").textContent="";
+ $("setup").reset();$("step").reset();clearConsent();
  pendingId=subject=null;
 }
 async function perform(action,body,success){
@@ -257,16 +268,26 @@ $("devices").onclick=()=>perform("devices",{},data=>{
  if(totp)for(const f of data.factors)row("TOTP · "+f.id.slice(0,8)+" · "+copy[lang][f.status],f.id,"remove",f.status==="verified");
 });
 async function inspect(id){
- const generation=securityGeneration;
+ clearConsent();
+ const generation=securityGeneration, probe=consentGeneration;
+ const current=()=>$("signed").hidden===false&&generation===securityGeneration&&probe===consentGeneration&&activeSubject===id;
  try{
   const r=await call("/api/session/consent",{authorizationId,action:"inspect"});
-  if($("signed").hidden||generation!==securityGeneration||activeSubject!==id)return;
+  if(!current())return;
+  if(r.status===403&&r.data.error==="reauthentication_required"){status(r.data.error);return;}
   if(r.status!==200)throw Error();
-  subject=id;$("details").textContent=[copy[lang].grantPrompt,new URL(r.data.redirect).hostname,scopeLabels(r.data.scopes)].join(" · ");
-  $("consent").hidden=false;
- }catch{if(generation===securityGeneration&&activeSubject===id&&!$("signed").hidden)status("unavailable");}
+  const target=new URL(r.data.redirect);
+  let hint="";
+  if(target.origin+target.pathname==="https://studio.veyrost.com/auth/callback"&&r.data.studioMfa!=="ready"){
+   hint=r.data.studioMfa==="enroll"?"studioMfaEnroll":r.data.studioMfa==="reauthenticate"?"studioMfaReauthenticate":"studioMfaUnavailable";
+  }
+  subject=id;consentView={host:target.hostname,scopes:r.data.scopes,hint};renderConsent();
+ }catch{if(current())status("unavailable");}
 }
-for(const action of ["approve","deny"])$(action).onclick=()=>perform("consent",{authorizationId,subject,action},data=>location.assign(data.url));
+for(const action of ["approve","deny"])$(action).onclick=()=>{
+ if(!consentView||action==="approve"&&consentView.hint)return;
+ return perform("consent",{authorizationId,subject,action},data=>location.assign(data.url));
+};
 
 let changeWidget=null,changeCaptcha="";
 function clearChangeCaptcha(){

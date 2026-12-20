@@ -22,7 +22,7 @@ Required standard credentials:
 | `pg-ca.pem`, `https-cert.pem`, `https-key.pem` | Independently approved trust root and private upstream HTTPS certificate/key |
 | `identity-password`, `team-password` | Distinct secrets for the two fixed restricted logins |
 
-The bridge is an **operator-installed trusted implementation**, not supplied by this package, the network or an ordinary user. Its factory `createStudioAuthorityBridge({issuer,clientId,origin})` must bind the reviewed registration and return:
+The bridge is an **operator-installed trusted capability**, never selected by a network client or ordinary user. The package now includes a [typed private mTLS transport and operator adapter](../studio-authority/README.md); the verified Account authority, registry, policy and private trust material must still come from the operator. Its factory `createStudioAuthorityBridge({issuer,clientId,origin})` must bind the reviewed registration and return:
 
 - `readyToServe({signal})`: an explicit release assertion for this registration, transport and storage boundary, not a magic dev/test flag.
 - `ready({signal})`: current non-mutating private Account control plane check; receives no private app data. Honor its deadline; never cache user/session/entitlement results.

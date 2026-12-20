@@ -7,6 +7,10 @@ import {createServer} from 'node:net';
 import {request} from 'node:https';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {fileURLToPath} from 'node:url';
+import {studioAccountBinding} from '../hosting/account-server-session.mjs';
+import {startAccountPrivateBridge} from '../hosting/studio-authority/bridge.mjs';
+import {fixtureKeys} from './studio-authority-fixture.mjs';
 import {createRequire} from 'node:module';
 import {openStudioNodeState} from '../studio/team-node-state.mjs';
 import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
@@ -30,7 +34,8 @@ const team=randomBytes(28).toString('hex'),identity=randomBytes(28).toString('he
 const port=async()=>{const s=createServer();s.listen(0,'127.0.0.1');await once(s,'listening');const v=s.address().port;await new Promise(r=>s.close(r));return v};
 const credentials=join(dir,'credentials'),state=join(dir,'state'),bridge=join(dir,'authority.mjs');
 await mkdir(credentials,{mode:0o700});await mkdir(state,{mode:0o700});
-let app;
+let app,account;
+const syntheticSubject=randomUUID();
 try{
  await db.query(buildStandalonePlan('veyrost_studio'));
  for(const n of ['identity-enrollment.sql','backend-roles.sql'])await db.query(await readFile('studio/'+n,'utf8'));
@@ -39,13 +44,20 @@ try{
  await db.query("alter role studio_identity_login_backend login password '"+identity+"'");
  const registration={clientId:randomUUID(),issuer:'https://identity.example.invalid/auth/v1',dbHost:'localhost',dbPort:Number(rawPort),
   bridgeModule:bridge,enablePersonal:false,appPort:await port(),healthPort:await port()};
- // No account sessions minted. Issuer is reserved, browser redirects are never followed.
- await writeFile(bridge,`export function createStudioAuthorityBridge(){return {
-  readyToServe:async()=>true,ready:async()=>true,verify:async()=>new Response(null,{status:403}),
-  attach:()=>async()=>{},workspaceEligibility:async()=>false,admit:async()=>true,requestIdentity:()=> 'fixture-budget',consume:async()=>true
- };}`,{mode:0o600});
+ // All endpoints and certificates are disposable. Existing Account receipt verifier with no configured
+ // provider explicitly denies proofs; this suite grants no account or user session.
+ const keys=await fixtureKeys(dir),controls={accountPort:await port(),studioPort:await port()};
+ const origin='https://studio.veyrost.com';
+ let activationChecks=0,denyAt=Infinity;
+ account=await startAccountPrivateBridge({...registration,origin},{...controls,tls:keys.account,
+  receiptAuthority:studioAccountBinding({}),eligible:async()=>false,healthy:async()=>true,
+  activationReady:async()=>++activationChecks<denyAt,
+  readRegistration:async()=>({issuer:registration.issuer,clientId:registration.clientId,redirect:origin+'/auth/callback',scopes:['openid'],active:true})});
+ const module=fileURLToPath(new URL('../hosting/studio-authority/operator-module.mjs',import.meta.url));
+ await writeFile(bridge,'export {createStudioAuthorityBridge} from '+JSON.stringify(module)+';', {mode:0o600});
  const creds={'registration.json':JSON.stringify(registration),'pg-ca.pem':ca,'https-cert.pem':ca,'https-key.pem':key,
-   'team-password':team,'identity-password':identity};
+   'team-password':team,'identity-password':identity,'authority-ports.json':JSON.stringify(controls),'authority-ca.pem':keys.studio.ca,
+   'authority-cert.pem':keys.studio.cert,'authority-key.pem':keys.studio.key};
  for(const [n,v] of Object.entries(creds))await writeFile(join(credentials,n),v,{mode:0o600});
  const run=()=>{const child=spawn(process.execPath,['scripts/studio-node-deploy.mjs'],{
    env:{...process.env,CREDENTIALS_DIRECTORY:credentials,STATE_DIRECTORY:state},stdio:['ignore','pipe','pipe']});
@@ -54,7 +66,7 @@ try{
  const health=(path)=>fetch('http://127.0.0.1:'+registration.healthPort+path,{signal:AbortSignal.timeout(800)});
  async function ready(){
   const until=Date.now()+14000;
-  while(Date.now()<until&&!app.child.exitCode){
+  while(Date.now()<until&&app.child.exitCode===null){
    try{if((await health('/readyz')).status===204)return;}catch{}
    await new Promise(r=>setTimeout(r,70));
   }
@@ -66,6 +78,10 @@ try{
   req.on('error',fail);req.end();
  });
  app=run();await ready();
+ const revoke=()=>account.revocation.fetch('https://internal/revoke',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({clientId:registration.clientId,subject:syntheticSubject})});
+ assert.equal((await revoke()).status,204,'Account reverse ACK via authenticated dedicated endpoint');
+ assert.equal(activationChecks,3,'Cold pin verified before attach, after attach and before first admission');
  assert.equal((await health('/livez')).status,204);assert.equal((await health('/internal/revoke')).status,404);
  assert.equal((await call('/workspace-start')).statusCode,401);
  assert.equal((await call('/workspace-start','GET','other.invalid')).statusCode,421);
@@ -75,11 +91,32 @@ try{
  assert.match(auth.headers['set-cookie'][0],/^__Host-studio-flow=.*Secure; HttpOnly/);
  app.child.kill('SIGTERM');assert.equal((await app.closed)[0],0);assert.match(app.output(),/drained/);assert.ok(!app.output().includes(team));assert.ok(!app.output().includes(identity));app=null;
  let disk=await openStudioNodeState(state);
- assert.equal(disk.storage.sql.exec('SELECT count(*) n FROM studio_flows')[0].n,1);disk.close();
+ assert.equal(disk.storage.sql.exec('SELECT count(*) n FROM studio_flows')[0].n,1);
+ assert.equal(disk.storage.sql.exec('SELECT count(*) n FROM studio_workspace_revocations WHERE client=? AND subject=?',registration.clientId,syntheticSubject)[0].n,1,'Reverse acknowledgment matches durable tombstone');disk.close();
+ assert.equal((await revoke()).status,503,'No acknowledgment from stopped host');
  app=run();await ready();assert.equal((await call('/workspace-start')).statusCode,401);
  app.child.kill('SIGTERM');assert.equal((await app.closed)[0],0);app=null;
+ // Scope registry and warm health remain valid, but the exact release pin changes
+ // during startup. Neither attaching nor binding loopback may qualify a new process.
+ denyAt=activationChecks+2;
+ app=run();assert.equal((await app.closed)[0],1);assert.match(app.output(),/current private Account activation approval did not pass/);
+ assert.ok(!app.output().includes(registration.clientId));app=null;await assert.rejects(health('/readyz'));
+ denyAt=activationChecks+3;
+ app=run();
+ const checkUntil=Date.now()+6000;
+ while(activationChecks<denyAt&&Date.now()<checkUntil)await new Promise(r=>setTimeout(r,20));
+ assert.equal(activationChecks,denyAt,'Fixture reached final activation after successful early checks');
+ assert.equal((await health('/livez')).status,204);
+ assert.equal((await health('/readyz')).status,503);
+ assert.equal((await call('/auth/start','POST')).statusCode,429);
+ app.child.kill('SIGTERM');assert.equal((await app.closed)[0],0);assert.match(app.output(),/current private Account activation approval did not pass/);
+ assert.ok(!app.output().includes(registration.clientId));app=null;denyAt=Infinity;
+ // Correct PostgreSQL credentials cannot override an untrusted Account bridge.
+ await writeFile(join(credentials,'authority-ca.pem'),keys.other.cert);
+ app=run();assert.equal((await app.closed)[0],1);app=null;await assert.rejects(health('/readyz'));
+ await writeFile(join(credentials,'authority-ca.pem'),keys.studio.ca);
  await db.query('alter role studio_identity_login_backend nologin');
  app=run();assert.equal((await app.closed)[0],1);assert.match(app.output(),/Studio not started/);app=null;
  await assert.rejects(health('/readyz'));
- console.log('PASS actual supervised Node subprocess + restricted TLS PostgreSQL 17 pools + private readiness + canonical HTTPS + existing OAuth start + durable SQLite restart + bounded drain + NOLOGIN blocks startup');
-}finally{if(app&&app.child.exitCode===null){app.child.kill('SIGKILL');await app.closed;}await db.end();}
+ console.log('PASS actual supervised Node subprocess + restricted TLS PostgreSQL 17 pools + private readiness + canonical HTTPS + existing OAuth start + durable SQLite restart + bounded drain + authenticated two-way Account bridge + durable revocation + lost cold approval blocks first admission + wrong authority trust/NOLOGIN block startup');
+}finally{if(app&&app.child.exitCode===null){app.child.kill('SIGKILL');await app.closed;}await account?.stop();await db.end();}

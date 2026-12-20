@@ -181,6 +181,7 @@ jobs:
           done
           if [[ "$STUDIO_REAL_WORKSPACE_AUTH" == true ]]; then
             test "$STUDIO_REAL_WORKSPACE_AUTH_HEAD" = "$(git rev-parse HEAD)"
+            grep -F 'PASS team private authority bridge: real disposable Account receipt, two authenticated TLS directions and acknowledged reverse revocation' "$RUNNER_TEMP/account-integration.log"
             grep -F 'PASS team Account provider pairing: real disposable signed OIDC and MFA, workspace-only fresh grants' "$RUNNER_TEMP/account-integration.log"
           fi
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

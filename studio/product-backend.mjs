@@ -112,7 +112,7 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
    handler=async req=>{
     if((await controlAdmission(req,'auth'))!==true)return answer(429);
     const identity=path==='/workspace-start'?collaborationIdentity(await verifyBrowserSession(req.headers.get('cookie'))):null;
-    return workspaceOnboardingPage(req,{binding:identity?await onboardingBinding(identity):null});
+    return workspaceOnboardingPage(req,{binding:identity?await onboardingBinding(identity):null,activityInbox:true,authorizationOrigin:gateway.authorizationOrigin});
    };
   }
   else if(sharedRoutes.has(path))handler=projects.fetch;

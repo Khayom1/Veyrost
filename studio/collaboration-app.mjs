@@ -35,8 +35,17 @@ export function createCollaborationApp({enabled=false,store,verifyBrowserSession
     const body=await readBoundedUtf8Body(req,{maxBytes:4096,deadlineMs:3000});
     if(!body.ok)return json(body.status,{error:body.code});
     let value;try{value=JSON.parse(body.value)}catch{return json(400,{error:'INVALID_ARGUMENTS'})}
+    if(['invite','revoke_invitation','leave','member_role','remove_member'].includes(value?.action)&&Object.hasOwn(value,'expectedSubject')){
+     // A concurrently switched browser Account cannot apply a stale panel's
+     // membership action. The assertion can only deny; it never sets actor.
+     if(value.expectedSubject!==identity.ownerId)return json(403,{error:'ACCESS_DENIED'});
+     delete value.expectedSubject;
+    }
     if(!validCollaborationAction(value))return json(400,{error:'INVALID_ARGUMENTS'});
-    return json(200,await store.run(identity,value,()=>!req.signal.aborted));
+    const result=await store.run(identity,value,()=>!req.signal.aborted);
+    // Bind each independent browser read to its verified principal so
+    // parallel list/inbox/detail responses cannot paint a mixed Account view.
+    return json(200,['list','inbox','get'].includes(value.action)?{...result,subjectId:identity.ownerId}:result);
    }catch(error){const code=Object.hasOwn(status,error?.code)?error.code:'UNAVAILABLE';return json(status[code],{error:code})}
   }
   if(req.method!=='GET'||!['/organizations','/collaboration.js','/collaboration.css'].includes(url.pathname))return new Response(null,{status:404,headers});
@@ -58,9 +67,9 @@ export function createStudioCollaborationBackend({enabled=false,pool,gateway,adm
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<title>Organizations · VEYROST Studio</title><link rel="stylesheet" href="/collaboration.css"></head><body>'+
  '<header><a href="/">VEYROST Studio</a><label><span data-studio-language-label>Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
- '<main><h1 id="heading">Organizations and teams</h1><p id="description"></p><p id="status" role="status" aria-live="polite"></p>'+
- '<button id="refresh" type="button">Refresh</button><p id="identity"></p><section id="create-area"></section>'+
- '<section id="organizations" aria-label="Organizations"></section><section id="inbox"></section><section id="accept-area"></section>'+
+ '<main><h1 id="heading">Organizations and teams</h1><p id="description"></p><p id="status" role="status" aria-live="polite" tabindex="-1"></p>'+
+ '<button id="refresh" type="button">Refresh</button><p id="identity"></p><div class="invite-entry"><section id="inbox"></section><section id="accept-area"></section></div>'+
+ '<section id="create-area"></section><section id="organizations" aria-label="Organizations"></section>'+
  '<section id="invitation-code" aria-live="polite"></section><section id="organization"></section></main><script src="/collaboration.js" defer></script></body></html>';
 const css=`:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}body{margin:0}header,main{max-width:68rem;margin:auto;padding:1rem}
 header{display:flex;align-items:center;justify-content:space-between;gap:1rem}h1,h2,h3,h4,p,li{overflow-wrap:anywhere}
@@ -69,4 +78,5 @@ label{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.5rem 0}bu
 input{min-width:0;flex:1}button{padding:.5rem .8rem;margin:.25rem;cursor:pointer}input,select{padding:.4rem}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid Highlight;outline-offset:3px}
 #status{min-height:1.5em}#invitation-code input{width:100%;font-family:monospace}li{margin:.5rem 0}
+.invite-entry:has(form){border-block-end:1px solid GrayText;margin-block-end:1rem}.invite-entry article h3{margin-block:.1rem}.join-next{border:1px solid GrayText;border-radius:.5rem;padding:.8rem}.join-next a{display:inline-block;padding:.65rem .7rem;min-block-size:2.75rem;box-sizing:border-box}.join-next h3{margin-block-start:0}#ownership-recovery{border:1px solid GrayText;border-radius:.5rem;padding:.4rem .8rem;margin:1rem 0}#join-confirmation:focus-visible,#status:focus-visible,#left-organization:focus-visible{outline:3px solid Highlight;outline-offset:3px}
 @media(max-width:40rem){header,main{padding:.7rem}fieldset,article{padding:.65rem}label{display:block}label input,label select{display:block;width:100%}button{margin:.3rem 0;width:100%}}`;
