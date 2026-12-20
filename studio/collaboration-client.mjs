@@ -245,14 +245,18 @@ export function collaborationClient(bindTeamLanguage){
   const invitations=$('inbox');invitations.replaceChildren();
   if(overview){
    invitations.append(el('h2',t('Your invitations','Ваши приглашения','Даъватҳои шумо')));
-   for(const invite of inbox){
+   for(const [index,invite] of inbox.entries()){
     const row=el('article',''),choose=el('button',t('Enter invitation code','Ввести код приглашения','Рамзи даъватро гузоштан'),{type:'button'});
-    row.append(el('h3',invite.name),el('p',roleLabel(invite.role)+' · '+t('Expires: ','Действует до: ','Муҳлат: ')+inviteDate(invite.expiresAt)),
-     choose,button(t('Decline','Отклонить','Рад кардан'),async()=>{
+    const name=el('h3',invite.name,{id:'invite-name-'+index}),terms=el('p',roleLabel(invite.role)+' · '+
+     t('Expires: ','Действует до: ','Муҳлат: ')+inviteDate(invite.expiresAt),{id:'invite-terms-'+index});
+    const decline=button(t('Decline','Отклонить','Рад кардан'),async()=>{
       if(window.confirm(t('Decline the invitation from '+invite.name+'?','Отклонить приглашение от «'+invite.name+'»?','Даъвати «'+invite.name+'»-ро рад мекунед?'))){
        await call({action:'decline',inviteId:invite.id});await load();
       }
-     }));
+     });
+    // Repeated controls keep their visible names; keyboard and assistive technology receive the specific invitation context.
+    for(const control of [choose,decline])control.setAttribute('aria-describedby',name.id+' '+terms.id);
+    row.append(name,terms,choose,decline);
     choose.addEventListener('click',()=>{
      if(busy||!visible)return;
      chosenInvite=invite.id;renderAcceptance();$('accept-area').querySelector('input')?.focus();

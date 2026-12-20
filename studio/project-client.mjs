@@ -300,9 +300,18 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
   for(const status of stages){
    const column=el('section','',{className:'column'});column.append(el('h3',stage(status)));
    for(const issue of board.issues.slice(0,32).filter(i=>i.status===status)){
-    const card=el('article','');card.append(button('#'+issue.number+' '+issueTitle(issue),async()=>{commentAfter=0;opened=await call({action:'issue',orgId,projectId,issueId:issue.id,after:0});renderIssue()}),
-     el('p',priority(issue.priority)));
-    if(isHelp(issue))card.append(el('span',helpLabel(),{className:'label project-help-badge'}));
+    const card=el('article',''),help=isHelp(issue);
+    const openIssue=button('#'+issue.number+' '+issueTitle(issue),async()=>{
+     commentAfter=0;opened=await call({action:'issue',orgId,projectId,issueId:issue.id,after:0});renderIssue();
+     // Opening private help reveals details far below the board. Follow the activation,
+     // but don't take focus back from a different control chosen while the read was pending.
+     if(help&&(document.activeElement===document.body||document.activeElement===openIssue))$('issue-heading')?.focus();
+    });
+    card.append(openIssue,el('p',priority(issue.priority)));
+    if(help){
+     const badge=el('span',helpLabel(),{id:'project-help-type-'+issue.number,className:'label project-help-badge'});
+     openIssue.setAttribute('aria-describedby',badge.id);card.append(badge);
+    }
     for(const id of issue.labelIds){const label=board.labels.find(l=>l.id===id);if(label)card.append(el('span',label.name,{className:'label'}))}
     column.append(card);
    }

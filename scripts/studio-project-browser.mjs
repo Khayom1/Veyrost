@@ -123,7 +123,10 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   await search.getByRole('button',{name:'Search',exact:true}).click();await idle(a);
   const helpCard=a.locator('.column article').filter({hasText:helpTitle});
   assert.equal(await helpCard.locator('.project-help-badge').textContent(),'Help request');
-  await helpCard.getByRole('button').click();await idle(a);
+  const openHelp=helpCard.getByRole('button');
+  assert.equal(await openHelp.evaluate(el=>document.getElementById(el.getAttribute('aria-describedby'))?.textContent),'Help request');
+  await openHelp.focus();await a.keyboard.press('Enter');await idle(a);
+  assert.equal(await a.locator('#issue-heading').evaluate(el=>el===document.activeElement),true);
   const reply=a.getByRole('group',{name:'Add comment',exact:true});
   await reply.getByLabel('Comment',{exact:true}).fill('Include the compiler version in the cache key.');
   await reply.getByRole('button',{name:'Post comment',exact:true}).click();await idle(a);
