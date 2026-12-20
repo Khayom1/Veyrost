@@ -180,9 +180,15 @@ export function collaborationClient(bindTeamLanguage){
    ||result.token.slice(0,36)!==pending.id)throw Error('INVITE_CREATED_NO_CODE');
   const area=$('invitation-code'),code=el('input','',{value:result.token,readOnly:true,autocomplete:'off',spellcheck:false});
   code.setAttribute('aria-label',t('One-time invitation code','Одноразовый код приглашения','Рамзи яккаратаи даъват'));
-  area.replaceChildren(el('p',t('Send this one-time code only to the invited person. Ask them to sign in with their invited Account and open Studio → Organizations → Accept invitation.',
+  // Use the re-read organization and pending invitation, not submitted labels.
+  const scope=detail.organization.name+' ('+detail.organization.slug+')',role=roleLabel(pending.role);
+  const receipt=el('p',t('Organization: '+scope+' · Invited Account: '+pending.recipient+' · Role: '+role,
+   'Организация: '+scope+' · Приглашённый аккаунт: '+pending.recipient+' · Роль: '+role,
+   'Ташкилот: '+scope+' · Ҳисоби даъватшуда: '+pending.recipient+' · Нақш: '+role),{id:'issued-invite-scope'});
+  code.setAttribute('aria-describedby','issued-invite-scope issued-invite-help');
+  area.replaceChildren(el('h2',actionLabel('invite')),receipt,el('p',t('Send this one-time code only to the invited person. Ask them to sign in with their invited Account and open Studio → Organizations → Accept invitation.',
    'Передайте одноразовый код только приглашённому. Попросите войти в приглашённый аккаунт и открыть Studio → Организации → Принять приглашение.',
-   'Рамзи яккаратаро танҳо ба шахси даъватшуда расонед. Аз ӯ хоҳиш кунед бо Account-и даъватшуда ворид шавад ва Studio → Ташкилотҳо → Қабули даъватро кушояд.')),code,
+   'Рамзи яккаратаро танҳо ба шахси даъватшуда расонед. Аз ӯ хоҳиш кунед бо Account-и даъватшуда ворид шавад ва Studio → Ташкилотҳо → Қабули даъватро кушояд.'),{id:'issued-invite-help'}),code,
    button(t('Clear code','Скрыть код','Пок кардани рамз'),hideInviteCode));
   code.focus();
  }

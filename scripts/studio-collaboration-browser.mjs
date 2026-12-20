@@ -81,12 +81,37 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   assert.ok(org);
   assert.equal((await api(b,{action:'get',orgId:org.id})).status,403);
   assert.equal((await api(c,{action:'get',orgId:org.id})).status,403);
+  // The owner may have several outstanding codes. The verified recipient and
+  // scope must travel with the one-time field, even on a narrow screen.
+  const receipt=async(recipient,role,created)=>{
+   const pane=a.locator('#invitation-code'), field=pane.locator('input');
+   const copy=await pane.innerText();
+   for(const expected of [created,title,org.slug,recipient,role])assert.ok(copy.includes(expected),'missing owner receipt detail: '+expected);
+   const described=await field.evaluate(n=>(n.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean).map(id=>document.getElementById(id)?.textContent||'').join(' '));
+   for(const expected of [title,org.slug,recipient,role])assert.ok(described.includes(expected),'missing spoken receipt context: '+expected);
+   assert.equal(await field.evaluate(n=>document.activeElement===n),true);
+   assert.ok(!copy.includes(await field.inputValue()),'the code itself is not in the live description');
+   assert.ok(await pane.evaluate(n=>n.getBoundingClientRect().right<=innerWidth && document.documentElement.scrollWidth<=innerWidth));
+  };
+  await a.setViewportSize({width:320,height:800});
+  for(const [lang,created,role] of [['tg','Даъват сохта шуд','Барраскунанда'],['ru','Приглашение создано','Рецензент']]){
+   await a.locator('#language').selectOption(lang);
+   const f=a.locator('form').filter({has:a.locator('input[name=recipient]')});
+   await f.locator('[name=recipient]').fill(users[2].ownerId);
+   await f.locator('[name=role]').selectOption('reviewer');await f.locator('button[type=submit]').click();
+   await a.locator('#invitation-code input').waitFor();
+   await receipt(users[2].ownerId,role,created);
+   await a.locator('#language').selectOption('en');
+   assert.equal(await a.locator('#invitation-code').textContent(),'');
+   await a.getByRole('button',{name:'Revoke invitation',exact:true}).click();await settle(a);
+  }
   const invite=a.getByRole('group',{name:'Invite an existing Account identity',exact:true});
   assert.match(await a.locator('#invite-account-hint').textContent(),/sign in to Studio first.*does not grant access to Studio sign-in/);
   await invite.getByLabel('Account identifier',{exact:true}).fill(second.ownerId);
   await invite.getByLabel('Role',{exact:true}).selectOption('developer');
   await invite.getByRole('button',{name:'Create invitation',exact:true}).click();await settle(a);
   const token=await a.locator('#invitation-code input').inputValue();assert.match(token,/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
+  await receipt(second.ownerId,'Developer','Invitation created');
   assert.equal((await api(c,{action:'accept',token})).status,403);
   await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
   assert.equal(await b.locator('#inbox h3').textContent(),title);

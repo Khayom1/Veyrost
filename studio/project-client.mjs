@@ -354,7 +354,22 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
   area.append(el('h3',t('Recent activity','Последние действия','Фаъолияти охирин')));
   const events=el('ol','');
   const actions={create:t('Project created','Создан проект','Лоиҳа сохта шуд'),settings:t('Settings changed','Изменены настройки','Танзимот иваз шуд'),label:t('Label changed','Изменена метка','Нишона иваз шуд'),milestone:t('Milestone changed','Изменён этап','Марҳила иваз шуд'),create_issue:t('Issue created','Создана задача','Масъала сохта шуд'),edit_issue:t('Issue updated','Обновлена задача','Масъала нав шуд'),comment:t('Comment added','Добавлен комментарий','Шарҳ илова шуд'),edit_comment:t('Comment edited','Изменён комментарий','Шарҳ иваз шуд')};
-  for(const event of board.events)events.append(el('li',event.revision+' · '+(actions[event.action]||event.action)+' · '+event.actor+' · '+new Date(event.at).toLocaleString()));
+  for(const event of board.events){
+   const row=el('li',''),stamp=el('span',event.revision+' · '+(actions[event.action]||event.action)+' · '+event.actor+' · '+new Date(event.at).toLocaleString(),{id:'project-activity-'+event.revision});
+   row.append(stamp);
+   // The board can be filtered or paginated. A reply already identifies its exact
+   // discussion, even when that issue has no visible card. Keep IDs out of URLs.
+   if((event.action==='comment'||event.action==='edit_comment')&&event.issueId){
+    const open=button(t('Open discussion','Открыть обсуждение','Кушодани муҳокима'),async()=>{
+     const next=await call({action:'issue',orgId,projectId,issueId:event.issueId,after:0});
+     if(next.issue?.id!==event.issueId)throw Error('UNAVAILABLE');
+     opened=next;commentAfter=0;renderIssue();
+     if(document.activeElement===document.body||document.activeElement===open)$('issue-comments-heading')?.focus();
+    });
+    open.setAttribute('aria-describedby',stamp.id);row.append(' ',open);
+   }
+   events.append(row);
+  }
   area.append(events);renderIssue();
  }
  function renderIssue(){
@@ -364,7 +379,8 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
   if(isHelp(issue))area.append(el('span',helpLabel(),{className:'label project-help-badge'}));
   area.append(el('pre',issue.body));
   if(writer()&&!board.project.archived)area.append(issueForm(t('Edit issue','Изменить задачу','Иваз кардани масъала'),issue,d=>mutate('edit_issue',{...d,issueId:issue.id,issueRevision:issue.revision})));
-  area.append(el('h3',t('Comments','Комментарии','Шарҳҳо')));
+  const discussion=el('h3',t('Comments','Комментарии','Шарҳҳо'),{id:'issue-comments-heading',tabIndex:-1});
+  discussion.setAttribute('aria-describedby','issue-heading');area.append(discussion);
   for(const comment of opened.comments.slice(0,16)){
    const row=el('article','');row.append(el('p',comment.author+' · '+new Date(comment.updatedAt).toLocaleString()),el('pre',comment.body));
    if(commenter()&&!board.project.archived&&comment.author===subject)row.append(form(t('Edit your comment','Изменить свой комментарий','Иваз кардани шарҳи худ'),[

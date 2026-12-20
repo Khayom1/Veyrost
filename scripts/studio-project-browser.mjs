@@ -138,6 +138,23 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   assert.match(await b.locator('#issue').textContent(),/Include the compiler version/);
   assert.equal(await b.locator('#issue .project-help-badge').textContent(),'Help request');
   assert.equal(await b.getByRole('group',{name:'Edit issue',exact:true}).getByLabel('Status',{exact:true}).inputValue(),'done');
+  // A teammate's activity must reopen the exact private discussion even when its card is absent.
+  await b.setViewportSize({width:320,height:740});
+  const bSearch=b.getByRole('group',{name:'Search issues',exact:true});
+  await bSearch.getByLabel('Literal text',{exact:true}).fill('Browser shared issue');
+  await bSearch.getByRole('button',{name:'Search',exact:true}).click();await idle(b);
+  await b.locator('.board button').first().click();await idle(b);
+  assert.match(await b.locator('#issue-heading').textContent(),/Browser shared issue/);
+  assert.equal(await b.locator('.board article').filter({hasText:helpTitle}).count(),0);
+  const activity=b.locator('#project li').filter({hasText:'Comment added'}).filter({hasText:users[0].ownerId});
+  const discussion=activity.getByRole('button',{name:'Open discussion',exact:true});
+  assert.equal(await discussion.count(),1);
+  await discussion.focus();await b.keyboard.press('Enter');await idle(b);
+  assert.equal(await b.locator('#issue-comments-heading').evaluate(n=>n===document.activeElement),true);
+  assert.match(await b.locator('#issue-heading').textContent(),/Need help with build cache/);
+  assert.match(await b.locator('#issue').textContent(),/Include the compiler version/);
+  assert.equal(await bSearch.getByLabel('Literal text',{exact:true}).inputValue(),'Browser shared issue');
+  await b.setViewportSize({width:360,height:850});
   assert.equal((await post(c,{action:'issue',orgId:beta,projectId:other,issueId:helpIssueId,after:0})).status,403);
   assert.equal(await b.locator('.project-help').evaluate(el=>el.open),false);
   await ask();assert.equal(await title.inputValue(),'');assert.equal(await details.inputValue(),'');
