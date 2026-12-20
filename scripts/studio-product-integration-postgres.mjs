@@ -10,6 +10,7 @@ import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
 import {createStudioProductBackend} from '../studio/product-backend.mjs';
 import {productIntegrationBrowserAcceptance} from './studio-product-integration-browser.mjs';
 import {verifyStudioCompanyJourney} from './studio-company-journey-browser.mjs';
+import {exerciseProductRestore} from './studio-product-integration-restore.mjs';
 import {verifyStudioOnboarding} from './studio-workspace-onboarding-browser.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),[root,port]=process.argv.slice(2);
 assert.match(root,/^\/tmp\/studio-product-pg\.[A-Za-z0-9]{8}$/);assert.match(port,/^\d{4,5}$/);
@@ -158,6 +159,8 @@ try{
  assert.equal((await backend.fetch(new Request(origin+'/public-repositories'))).status,503);
  assert.equal((await backend.gitFetch(new Request(gitOrigin+'/public/combined-developer/combined-release.git/info/refs?service=git-upload-pack'))).status,503);
  console.log('PASS all optional schemas together: real shared source metadata reaches a private inbox; actor comparisons and cross-organization denial remain enforced');
+
+ await exerciseProductRestore({root,port,Pool,config,options,backend,api,alpha,beta,team,users,projectId,issueId,channelId,message});
 
  const repositoryId=(await native(0,{action:'create',name:'Combined canonical repository'})).repositoryId;
  await native(0,{action:'accessAdopt',repositoryId,revision:1,accessRevision:0,orgId:alpha,confirmation:'Combined canonical repository'});

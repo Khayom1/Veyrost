@@ -8,6 +8,7 @@ export PATH="${STUDIO_PG_BINDIR:-$(pg_config --bindir)}:$PATH"
 unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS PGPASSWORD PGPASSFILE PGSSLROOTCERT PGSSLMODE
 fixture_root=$(mktemp -d /tmp/studio-product-pg.XXXXXXXX)
 cleanup(){
+ if [[ -f "$fixture_root/recovery/data/PG_VERSION" ]]; then pg_ctl -D "$fixture_root/recovery/data" -m immediate stop >/dev/null 2>&1 || true; fi
  pg_ctl -D "$fixture_root/data" -m immediate stop >/dev/null 2>&1 || true
  rm -rf -- "$fixture_root"
 }
