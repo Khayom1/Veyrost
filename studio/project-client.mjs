@@ -69,6 +69,7 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
     CONFLICT:t('Another member changed this project. Your form remains here; refresh and review before saving again.','Другой участник изменил проект. Форма сохранена на экране; обновите и проверьте данные перед повтором.','Узви дигар лоиҳаро тағйир дод. Майдонҳо дар экран мемонанд; пеш аз такрор нав карда санҷед.'),
     CAPACITY:t('The request or project limit was reached. Existing records are retained.','Достигнут лимит запросов или проекта. Записи сохранены.','Ҳадди дархост ё лоиҳа расид. Сабтҳо нигоҳ дошта мешаванд.'),
     INVALID_ARGUMENTS:t('Check the form fields.','Проверьте поля формы.','Майдонҳоро санҷед.'),
+    ISSUE_SAVED:t('Issue saved. Refresh the board before making more changes.','Задача сохранена. Обновите доску перед следующими изменениями.','Масъала сабт шуд. Пеш аз тағйири дигар тахтаро нав кунед.'),
     PROJECT_SAVED:t('Project saved. Refresh to open it.','Проект сохранён. Обновите страницу, чтобы открыть его.','Лоиҳа захира шуд. Барои кушодани он саҳифаро нав кунед.'),
    HELP_SAVED:t('Help request saved. Refresh to open it.','Просьба о помощи сохранена. Обновите страницу, чтобы открыть её.','Дархости кумак сабт шуд. Барои кушодан саҳифаро нав кунед.')
    }[error.message]||t('Could not confirm the operation. Refresh before retrying.','Не удалось подтвердить операцию. Обновите перед повтором.','Амал тасдиқ нашуд. Пеш аз такрор нав кунед.');
@@ -157,6 +158,21 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
    throw Error('PROJECT_SAVED');
   }
  }
+ async function createIssue(values,submitted){
+  const ownerProject=projectId;
+  const result=await call({action:'create_issue',orgId,projectId,revision:board.project.revision,...values});
+  // A valid create receipt confirms the write independently of the following list and detail reads.
+  if(typeof result?.issueId!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(result.issueId))throw Error('UNAVAILABLE');
+  submitted.elements.title.value=submitted.elements.body.value='';opened=null;commentAfter=0;
+  try{
+   await loadProjects();render();
+   if(projectId!==ownerProject||!board)throw Error('UNAVAILABLE');
+   opened=await call({action:'issue',orgId,projectId,issueId:result.issueId,after:0});renderIssue();$('issue-heading')?.focus();
+  }catch(error){
+   if(error.message==='ACCESS_DENIED'||error.message==='STALE')throw error;
+   throw Error('ISSUE_SAVED');
+  }
+ }
  async function mutate(action,values={}){
   const result=await call({action,orgId,projectId,revision:board.project.revision,...values});
   await loadProjects();render();return result;
@@ -180,7 +196,7 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
     if(!d.title.trim())throw Error('INVALID_ARGUMENTS');
     d.title=helpPrefix+d.title.trim();
    }
-   await submit({...d,assignee:d.assignee||null,milestoneId:d.milestoneId||null,labelIds});
+   await submit({...d,assignee:d.assignee||null,milestoneId:d.milestoneId||null,labelIds},f);
   });
   f.elements.body.required=false;
   const group=el('fieldset','');group.append(el('legend',t('Labels (up to eight)','Метки (до восьми)','Нишонаҳо (то ҳашт)')));
@@ -319,7 +335,7 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
   }
   if(after>0)area.append(button(t('First page','Первая страница','Саҳифаи аввал'),async()=>{after=0;await loadBoard();render()}));
   if(board.issues.length>32)area.append(button(t('Next issues','Следующие задачи','Масъалаҳои баъдӣ'),async()=>{after=board.issues[31].number;await loadBoard();render()}));
-  if(writer()&&!p.archived)area.append(issueForm(t('New issue','Новая задача','Масъалаи нав'),null,async d=>{const r=await mutate('create_issue',d);opened=await call({action:'issue',orgId,projectId,issueId:r.issueId,after:0});renderIssue();$('issue-heading')?.focus()}));
+  if(writer()&&!p.archived)area.append(issueForm(t('New issue','Новая задача','Масъалаи нав'),null,createIssue));
   if(manager()&&!p.archived){
    const labelForm=form(t('Create or edit label','Создать или изменить метку','Сохтан ё иваз кардани нишона'),[
     ['labelId',t('Existing label','Существующая метка','Нишонаи мавҷуда'),'select','',[option('',t('New label','Новая метка','Нишонаи нав')),...board.labels.map(l=>option(l.id,l.name))]],

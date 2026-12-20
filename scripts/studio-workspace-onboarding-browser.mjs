@@ -72,7 +72,14 @@ export async function verifyStudioOnboarding({backend,tokens,users,active,admin}
   await personal.getByLabel('Username',{exact:true}).fill('1bad');
   await personal.getByRole('button',{name:'Create private profile',exact:true}).click();
   pass(await personal.getByLabel('Username',{exact:true}).getAttribute('aria-invalid')==='true','bad username rejected');
-  await personal.getByLabel('Username',{exact:true}).fill('fixture-personal-start');dropProfile=true;
+  const badUser=personal.getByLabel('Username',{exact:true}),badUserError=await badUser.getAttribute('aria-errormessage');
+  pass(!!badUserError&&await personal.locator('form #'+badUserError).isVisible(),'identifier error is visible inside the relevant form');
+  await personal.getByLabel('Display name').fill('Fixture corrected');await personal.getByLabel('Display name').fill('Ситораи Озмоиш');
+  pass(await personal.locator('form #'+badUserError).innerText()==='Use the format described below.'&&await badUser.inputValue()==='1bad'&&profileCreates===0,
+   'editing a different field preserves identifier guidance and values without saving');
+  await badUser.fill('fixture-personal-start');
+  pass(await badUser.getAttribute('aria-invalid')===null&&await badUser.getAttribute('aria-errormessage')===null&&await personal.locator('#'+badUserError).count()===0,
+   'correcting the offending field removes the old error and its reference');dropProfile=true;
   await personal.getByRole('button',{name:'Create private profile',exact:true}).click();
   await h(personal,'Check the previous request').waitFor();
   pass(await personal.getByRole('button',{name:'Create private profile',exact:true}).count()===0,'no unconfirmed profile re-submit');

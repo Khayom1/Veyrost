@@ -226,6 +226,30 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   const stored=await post(a,{action:'issue',orgId:alpha,projectId:first,issueId,after:0});
   assert.equal(JSON.parse(stored.body).issue.assignee,users[1].ownerId);
   console.log('PASS former assignee is visibly retained on unrelated edit without restoring membership');
+  // A real create can commit and return its ID even when the next board refresh is temporarily unavailable.
+  let posted=0,failedList=false;
+  const dropOneRead=async route=>{
+   const data=route.request().postDataJSON();
+   if(data.action==='create_issue')posted++;
+   if(posted&&!failedList&&data.action==='list'){
+    failedList=true;return route.fulfill({status:503,contentType:'application/json',body:'{}'});
+   }
+   return route.fallback();
+  };
+  await a.route('**/api/projects',dropOneRead);
+  const newIssue=a.getByRole('group',{name:'New issue',exact:true}),receiptTitle='Confirmed task after interrupted board refresh';
+  await newIssue.getByLabel('Title',{exact:true}).fill(receiptTitle);
+  await newIssue.getByLabel('Description',{exact:true}).fill('Disposable create receipt check');
+  await newIssue.getByRole('button',{name:'Save',exact:true}).click();
+  await a.getByText('Issue saved. Refresh the board before making more changes.',{exact:true}).waitFor();
+  assert.equal(await newIssue.getByLabel('Title',{exact:true}).inputValue(),'');
+  assert.equal(await newIssue.getByLabel('Description',{exact:true}).inputValue(),'');
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
+  const readBack=await post(a,{action:'board',orgId:alpha,projectId:first,after:0,query:receiptTitle,status:''});
+  assert.equal(readBack.status,200);
+  assert.equal(JSON.parse(readBack.body).issues.filter(i=>i.title===receiptTitle).length,1);
+  assert.equal(failedList,true);assert.equal(posted,1);await a.unroute('**/api/projects',dropOneRead);
+  console.log('PASS acknowledged task survives interrupted board refresh; no automatic resubmit');
   assert.deepEqual(errors,[]);
   console.log('PASS pagehide drops late private response, persisted page re-verifies, revoked-session UI clears');
  }finally{

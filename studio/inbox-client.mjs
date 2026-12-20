@@ -125,7 +125,10 @@ export function inboxClient(){
     const result=await request({action:'mark',orgId,kind:item.kind,sourceId:item.sourceId,position:item.position,expectedSubject:owner},token);
     assertSubject(result);await load(token,state.cursor);
    })));
-   const link=el('a',t(item.kind==='discussion'?'moduleDiscussion':'moduleProject'));link.href=item.kind==='discussion'?'/discussions':'/projects';article.append(link);items.append(article);
+   const link=el('a',t(item.kind==='discussion'?'moduleDiscussion':'moduleProject'));
+   const path=item.kind==='discussion'?'/discussions':'/projects';
+   // Handoff only the supported language. Keep identifiers, filters and cursor off the destination URL.
+   link.href=path+(requestedLanguage()?'#lang='+lang:'');article.append(link);items.append(article);
   }
   const nav=$('pagination');nav.replaceChildren();
   if(state.cursor)nav.append(button(t('first'),()=>operate(token=>load(token,null))));

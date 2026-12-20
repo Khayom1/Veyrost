@@ -250,7 +250,7 @@ const headers=Object.freeze({'Cache-Control':'private, no-store','Referrer-Polic
  'X-Robots-Tag':'noindex, nofollow','Cross-Origin-Resource-Policy':'same-origin',
  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
  'Permissions-Policy':'camera=(), microphone=(), geolocation=()'});
-const css=`:root{color-scheme:dark;--bg:#0b0e14;--surface:#121722;--panel:#171d29;--muted:#a1adbf;--text:#e6eaf1;--accent:#b5a0ff;--border:#59657b;font:16px/1.55 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}header,main{width:min(100%,62rem);margin:auto;padding:1rem 1.15rem;overflow-wrap:anywhere}header{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;border-bottom:1px solid var(--border)}#language{margin-left:auto}a{color:var(--accent)}header a{font-weight:800;text-decoration:none}main{padding-block:clamp(1.35rem,6vh,4rem)}section,.panel{background:var(--surface);padding:clamp(1rem,4vw,2.2rem);border:1px solid var(--border);border-radius:1rem;margin-top:1rem}h1{font-size:clamp(1.65rem,5vw,2.75rem);line-height:1.12;margin:.3rem 0 1rem}h2{font-size:1.2rem}small,.muted{color:var(--muted)}small{display:block;margin:.25rem 0}button,input,select{color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:.55rem;font:inherit;padding:.55rem .8rem;min-height:44px}button{cursor:pointer}button:disabled{opacity:.67;cursor:wait}button:hover,a:hover{border-color:var(--accent)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,h1:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.primary{background:#6047ba;color:#fff;border-color:#6047ba;font-weight:700}.choices,.actions{display:flex;gap:.8rem;flex-wrap:wrap}.choice{display:grid;align-content:start;gap:.2rem;flex:1 1 12rem;text-align:left;min-width:0}.choice strong{font-size:1.07rem}.actions{margin-top:1rem;align-items:center}label.field{display:block;font-weight:650;margin:1rem 0 .25rem}input{width:min(100%,34rem);display:block}ul{padding-left:1.3rem}li{margin:.35rem 0}#status:not(:empty){border-left:3px solid var(--accent);padding-left:.7rem}#status.error{color:#ffadba}form{margin:0}#brand span{color:var(--accent)}@media(max-width:34rem){.choices,.actions{display:grid}header,main{padding-inline:.85rem}.actions button{width:100%}}
+const css=`:root{color-scheme:dark;--bg:#0b0e14;--surface:#121722;--panel:#171d29;--muted:#a1adbf;--text:#e6eaf1;--accent:#b5a0ff;--border:#59657b;font:16px/1.55 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}header,main{width:min(100%,62rem);margin:auto;padding:1rem 1.15rem;overflow-wrap:anywhere}header{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;border-bottom:1px solid var(--border)}#language{margin-left:auto}a{color:var(--accent)}header a{font-weight:800;text-decoration:none}main{padding-block:clamp(1.35rem,6vh,4rem)}section,.panel{background:var(--surface);padding:clamp(1rem,4vw,2.2rem);border:1px solid var(--border);border-radius:1rem;margin-top:1rem}h1{font-size:clamp(1.65rem,5vw,2.75rem);line-height:1.12;margin:.3rem 0 1rem}h2{font-size:1.2rem}small,.muted{color:var(--muted)}small{display:block;margin:.25rem 0}button,input,select{color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:.55rem;font:inherit;padding:.55rem .8rem;min-height:44px}button{cursor:pointer}button:disabled{opacity:.67;cursor:wait}button:hover,a:hover{border-color:var(--accent)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,h1:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.primary{background:#6047ba;color:#fff;border-color:#6047ba;font-weight:700}.choices,.actions{display:flex;gap:.8rem;flex-wrap:wrap}.choice{display:grid;align-content:start;gap:.2rem;flex:1 1 12rem;text-align:left;min-width:0}.choice strong{font-size:1.07rem}.actions{margin-top:1rem;align-items:center}label.field{display:block;font-weight:650;margin:1rem 0 .25rem}input{width:min(100%,34rem);display:block}ul{padding-left:1.3rem}li{margin:.35rem 0}#status:not(:empty){border-left:3px solid var(--accent);padding-left:.7rem}#status.error,.field-error{color:#ffadba}form{margin:0}#brand span{color:var(--accent)}@media(max-width:34rem){.choices,.actions{display:grid}header,main{padding-inline:.85rem}.actions button{width:100%}}
 /* Quiet hierarchy: one purpose per card, one primary action per form. */
 :root{--bg:#0c1018;--surface:#151b26;--panel:#1a2331;--border:#64728b;--accent:#c5b6ff}
 main{max-width:54rem}section{border-color:#384456;box-shadow:0 1.3rem 3rem -2.65rem #000}
@@ -411,13 +411,21 @@ function onboard(dict,scopeHintFactory){
  };
  function field(f,key,label,max,help=''){
   const id='onboarding-'+key,input=node('input','',{id,maxlength:String(max),required:'',autocomplete:'off'});
-  input.value=draft[key];input.addEventListener('input',()=>{draft[key]=input.value;input.removeAttribute('aria-invalid');say('')});
+  input.value=draft[key];input.addEventListener('input',()=>{
+   draft[key]=input.value;input.removeAttribute('aria-invalid');input.removeAttribute('aria-errormessage');
+   $(id+'-error')?.remove();say('');
+  });
   f.append(node('label',label,{for:id,class:'field'}),input);
   if(help){input.setAttribute('autocapitalize','none');input.spellcheck=false;input.setAttribute('aria-describedby',id+'-help');
    f.append(node('small',help,{id:id+'-help'}))}
   return input;
  }
- function error(input,key){input.setAttribute('aria-invalid','true');input.setAttribute('aria-errormessage','status');say(key,true);input.focus()}
+ function error(input,key){
+  // The page status may clear when another field changes; keep the actual guidance beside its field.
+  const id=input.id+'-error',note=$(id)||node('small','',{id,class:'field-error'});
+  note.textContent=w()[key];if(!note.isConnected)input.after(note);
+  input.setAttribute('aria-invalid','true');input.setAttribute('aria-errormessage',id);say(key,true);input.focus();
+ }
  async function getPersonal(){const data=await profileApi({action:'get'});profile=data.profile;stage='personal';show();}
  async function getOrganizations(){const data=await orgApi({action:'list'});orgs=data.organizations;stage='company';activeOrg=null;skipProjectWrite=false;show();}
  async function openOrg(org,{recovery=false}={}){
