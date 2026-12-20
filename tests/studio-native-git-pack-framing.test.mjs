@@ -111,3 +111,21 @@ test('malformed framing is rejected before the receiver and leaves refs unchange
  f.deliver(Buffer.concat([f.frame,flush,f.pack]));assert.equal(f.current(),f.next);
  assert.equal(f.calls(),1);
 }));
+
+// Capability tokens use literal ASCII space separators. Unicode trim must
+// not turn a different wire token into the required report-status capability.
+test('reject non-space capability whitespace before native ref mutation',()=>receiverFixture(f=>{
+ for(const caps of ['report-status\u00a0','\ufeffreport-status','report-status\t','report-status\r','report-status\u2003','report-status-v2\u00a0']){
+  const bad=Buffer.concat([packetLine(`${f.old} ${f.next} refs/heads/topic\0${caps}\n`),flush,f.pack]);
+  assert.throws(()=>f.deliver(bad),/Invalid or over-limit Git input/);
+  assert.equal(f.calls(),0);assert.equal(f.current(),f.old);
+  assert.equal(f.dst('rev-parse','refs/heads/main').toString().trim(),f.old);
+ }
+ f.deliver(Buffer.concat([f.frame,flush,f.pack]));assert.equal(f.current(),f.next);
+ assert.equal(f.calls(),1);assert.equal(f.dst('fsck','--strict','--no-reflogs').length,0);
+}));
+test('preserve ASCII spaces and recognized report-status capabilities',()=>{
+ for(const caps of ['report-status ',' report-status','report-status  ofs-delta','report-status-v2 agent=git/2.47.3 object-format=sha1']){
+  assert.deepEqual(receiveCommand(Buffer.concat([packetLine(`${command.old} ${command.next} ${command.ref}\0${caps}\n`),flush,pack])),command);
+ }
+});

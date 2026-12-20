@@ -110,7 +110,8 @@ export function receiveCommand(input){
  if(!match||!gitBranch(match[3])||match[3]==='refs/heads/main'||match[2]==='0'.repeat(40)||match[1]===match[2])throw invalid();
  // No push options, signed-push side channel or multiple commands. Signatures
  // inside a commit remain exact Git bytes and do not require this capability.
- const capabilities=match[4].trim().split(' ').filter(Boolean);
+ // Capability separators are ASCII SP, not JavaScript Unicode whitespace.
+ const capabilities=match[4].split(' ').filter(Boolean);
  if(!capabilities.includes('report-status')&&!capabilities.includes('report-status-v2'))throw invalid();
  if(capabilities.some(x=>!['report-status','report-status-v2','side-band-64k','ofs-delta','atomic','quiet'].includes(x)&&
     !/^agent=[A-Za-z0-9./_-]{1,100}$/.test(x)&&x!=='object-format=sha1'))throw invalid();
