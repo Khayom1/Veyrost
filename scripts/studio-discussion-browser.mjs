@@ -6,6 +6,7 @@ import {createDiscussionApp} from '../studio/discussion-app.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 
 export async function discussionBrowserAcceptance({store,organizations,users,active,orgId}){
+ const reads=new Map();
  const sessions=new Map(users.map(user=>[randomBytes(32).toString('base64url'),user]));
  let lastFailure=null;let admitted=true,external=0,dropPost=false,delayNext=false,pendingResolve,releaseDelay,delayed;
  const app=createDiscussionApp({enabled:true,store,organizations,admit:async()=>admitted,verifyBrowserSession:async header=>{
@@ -23,6 +24,7 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
    await context.route('**/*',async route=>{
     const req=route.request();if(new URL(req.url()).origin!=='https://studio.veyrost.com'){external++;await route.abort();return}
     const post=req.postData(),value=post?JSON.parse(post):null;
+    if(value?.action==='messages')reads.set(token,(reads.get(token)||0)+1);
     const response=await app(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(post!==null?{body:post}:{}),redirect:'manual'}));
     const bytes=Buffer.from(await response.arrayBuffer());
     if(response.status>=400)lastFailure={action:value?.action,status:response.status,error:bytes.toString('utf8')};
@@ -44,6 +46,18 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
    return {status:r.status,data:await r.json()};
   },value);
   for(const page of pages){await page.getByRole('button',{name:'Alpha',exact:true}).click();await settle(page)}
+  await c.getByRole('button',{name:/^Pagination archived ·/}).click();await settle(c);
+  const archive=(await store.run(users[2],{action:'channels',orgId})).channels.find(x=>x.slug==='pagination');
+  const firstArchive=await store.run(users[2],{action:'messages',channelId:archive.id,cursor:0,threadId:null});
+  const secondArchive=await store.run(users[2],{action:'messages',channelId:archive.id,cursor:firstArchive.nextCursor,threadId:null});
+  const archiveIds=[...firstArchive.messages,...secondArchive.messages].map(m=>m.id);
+  assert.equal(archiveIds.length,32);
+  const renderedIds=()=>c.locator('#messages article').evaluateAll(rows=>rows.map(n=>n.dataset.messageId));
+  assert.deepEqual(await renderedIds(),archiveIds.slice(-20));
+  await c.getByRole('button',{name:'Load earlier messages',exact:true}).click();await settle(c);
+  assert.deepEqual(await renderedIds(),archiveIds);assert.equal(await c.getByRole('button',{name:'Load earlier messages',exact:true}).count(),0);
+  assert.equal((await store.run(users[2],{action:'channels',orgId})).channels.find(x=>x.id===archive.id).unread,archive.unread);
+  await c.locator('#follow').click(); // testing the archive must not generate incidental reads in other scenarios.
   const create=a.getByRole('group',{name:'Create channel',exact:true});
   await create.getByLabel('Unique namespace',{exact:true}).fill('browser-chat');
   await create.getByLabel('Channel name',{exact:true}).fill('Browser chat');
@@ -62,15 +76,31 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
   await b.getByRole('button',{name:/^Browser chat ·/}).click();await settle(b);
   await b.locator('#messages article').filter({hasText:xss}).getByRole('button',{name:'Reply',exact:true}).click();await settle(b);
+  const draft=a.locator('#composer textarea');
+  await draft.fill('An unsent, private draft');await draft.focus();await draft.evaluate(n=>n.setSelectionRange(3,7));
+  const initialUnreads=(await store.run(actor,{action:'channels',orgId})).channels.find(x=>x.id===channel.id).unread;
   const reply=b.getByRole('group',{name:'Reply in thread',exact:true});
   await reply.getByLabel('Message text',{exact:true}).fill('Reply from another authorized member');
   await reply.getByRole('button',{name:'Send message',exact:true}).click();await settle(b);
+  // No click, refresh or hidden application page: the already-open channel receives the new post.
+  await a.locator('#messages article pre').filter({hasText:'Reply from another authorized member'}).waitFor({timeout:30000});
+  assert.equal(await draft.inputValue(),'An unsent, private draft');
+  assert.deepEqual(await draft.evaluate(n=>[n===document.activeElement,n.selectionStart,n.selectionEnd]),[true,3,7]);
+  assert.equal((await store.run(actor,{action:'channels',orgId})).channels.find(x=>x.id===channel.id).unread,initialUnreads+1);
+  await a.getByRole('button',{name:'Automatic chat updates',exact:true}).click();
+  assert.equal(await a.locator('#follow').getAttribute('aria-pressed'),'false');
+  const ownerToken=[...sessions.keys()][0],pausedReads=reads.get(ownerToken);
   let posted=(await store.run(actor,{action:'messages',channelId:channel.id,cursor:0,threadId:null})).messages.find(x=>x.author===second.ownerId);
   assert.equal(posted.parentId,root.id);
   const edit=b.getByRole('group',{name:'Edit message',exact:true});
   await edit.getByLabel('Message text',{exact:true}).fill('Updated reply from second member');
   await edit.getByRole('button',{name:'Save edit',exact:true}).click();await settle(b);
   posted=(await store.run(actor,{action:'messages',channelId:channel.id,cursor:0,threadId:null})).messages.find(x=>x.author===second.ownerId);
+  await new Promise(resolve=>setTimeout(resolve,5500));assert.equal(reads.get(ownerToken),pausedReads);
+  assert.equal(await a.locator('#messages article pre').filter({hasText:'Updated reply from second member'}).count(),0);
+  await a.getByRole('button',{name:'Automatic chat updates',exact:true}).click();
+  await a.locator('#messages article pre').filter({hasText:'Updated reply from second member'}).waitFor({timeout:30000});
+  assert.equal(await draft.inputValue(),'An unsent, private draft');
   assert.equal(posted.revision,2);assert.equal(posted.body,'Updated reply from second member');
   assert.equal((await api(a,{action:'edit',channelId:channel.id,messageId:posted.id,revision:2,body:'Unauthorized author edit'})).status,403);
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
@@ -101,7 +131,16 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   assert.equal(await a.evaluate(()=>[...document.querySelectorAll('input,textarea,select')].every(n=>n.labels.length>0||n.hasAttribute('aria-label'))),true);
   await a.keyboard.press('Tab');assert.equal(await a.evaluate(()=>document.activeElement!==document.body),true);
   admitted=false;assert.equal((await api(c,{action:'channels',orgId})).status,429);admitted=true;
-  active.delete(actor.sessionId);assert.equal((await api(a,{action:'messages',channelId:channel.id,cursor:0,threadId:null})).status,403);active.add(actor.sessionId);
+  active.delete(actor.sessionId);
+  await a.getByText('Access changed. Refresh to reopen your available discussions.',{exact:true}).waitFor({timeout:30000});
+  assert.equal(await a.locator('#messages').textContent(),'');assert.equal(await a.locator('#composer').textContent(),'');
+  assert.equal(await a.locator('#identity').textContent(),'');
+  assert.equal((await api(a,{action:'messages',channelId:channel.id,cursor:0,threadId:null})).status,403);active.add(actor.sessionId);
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+  await a.getByRole('button',{name:'Alpha',exact:true}).click();await settle(a);
+  await a.getByRole('button',{name:/^Browser chat ·/}).click();await settle(a);
+  console.log('PASS foreground delivery: second member appears without refresh, same composer value/focus/selection, opt-out/in, edit reconciliation, no implicit read receipt, and revoked session clears private UI.');
+
   const started=new Promise(resolve=>{pendingResolve=resolve});delayed=new Promise(resolve=>{releaseDelay=resolve});delayNext=true;
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await started;
   await a.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));

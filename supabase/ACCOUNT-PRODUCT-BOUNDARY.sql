@@ -23,6 +23,31 @@ begin
    where s.setrole in (0,'authenticator'::regrole) and c like 'pgrst.db_pre_request=%') then
   raise exception 'Review existing PostgREST hook before composing guards';
  end if;
+ -- Refuse to commit an install that the read-only catalog gate would already
+ -- reject. Unknown surfaces require operator review, not automatic grants or
+ -- changes to other services' policies. This does not replace postflight.
+ if not exists (select from pg_roles where rolname='authenticated' and not rolsuper and not rolbypassrls) then
+  raise exception 'Review authenticated role before SSO';
+ end if;
+ if exists (
+  select from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public' and c.relkind in ('v','m','f') and
+   (has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE')
+    or has_any_column_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))
+ ) then
+  raise exception 'Review exposed public views or foreign relations before SSO';
+ end if;
+ if exists (
+  select from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='storage' and c.relkind in ('r','p') and c.relname<>'objects' and exists (
+   select from pg_policy p where p.polrelid=c.oid and p.polpermissive and exists (
+    select from unnest(p.polroles) as r(id)
+    where case when id=0 then true else pg_has_role('authenticated'::regrole,id,'MEMBER') end
+   )
+  )
+ ) then
+  raise exception 'Review additional authorized Storage relations before SSO';
+ end if;
 end $guard$;
 -- Keep the private operations schema private. PostgREST invokes the hook in
 -- the request role, so expose just this no-data function through a dedicated schema.

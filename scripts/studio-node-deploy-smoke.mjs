@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {userInfo} from 'node:os';
+import {createServer} from 'node:net';
+import {request} from 'node:https';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createRequire} from 'node:module';
+import {openStudioNodeState} from '../studio/team-node-state.mjs';
+import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
+import {teamMigrationPlan} from './studio-team-migration-plan.mjs';
+
+const [dir,rawPort]=process.argv.slice(2);
+assert.match(dir,/^\/tmp\/studio-node-deploy\.[A-Za-z0-9]{8}$/);assert.match(rawPort,/^\d{4,5}$/);
+const {Pool}=createRequire(new URL('../hosting/studio-synthetic-runtime/package.json',import.meta.url))('pg');
+const data=n=>readFile(join(dir,'data',n),'utf8');
+const ca=await data('server.crt'),key=await data('server.key');
+const cfg={host:'127.0.0.1',port:Number(rawPort),user:userInfo().username,ssl:{ca,rejectUnauthorized:true},enableChannelBinding:true,
+ password:(await readFile(join(dir,'admin'),'utf8')).trim(),connectionTimeoutMillis:5000};
+const owner=new Pool({...cfg,database:'postgres'});
+try{
+ assert.equal((await owner.query("show cluster_name")).rows[0].cluster_name,'studio-node-deploy-fixture');
+ assert.match((await owner.query("show server_version_num")).rows[0].server_version_num,/^17\d{4}$/);
+ await owner.query("create database veyrost_studio");
+}finally{await owner.end();}
+const db=new Pool({...cfg,database:'veyrost_studio',max:1});
+const team=randomBytes(28).toString('hex'),identity=randomBytes(28).toString('hex');
+const port=async()=>{const s=createServer();s.listen(0,'127.0.0.1');await once(s,'listening');const v=s.address().port;await new Promise(r=>s.close(r));return v};
+const credentials=join(dir,'credentials'),state=join(dir,'state'),bridge=join(dir,'authority.mjs');
+await mkdir(credentials,{mode:0o700});await mkdir(state,{mode:0o700});
+let app;
+try{
+ await db.query(buildStandalonePlan('veyrost_studio'));
+ for(const n of ['identity-enrollment.sql','backend-roles.sql'])await db.query(await readFile('studio/'+n,'utf8'));
+ await db.query(teamMigrationPlan().sql);
+ await db.query("alter role studio_collab_runtime_backend login password '"+team+"'");
+ await db.query("alter role studio_identity_login_backend login password '"+identity+"'");
+ const registration={clientId:randomUUID(),issuer:'https://identity.example.invalid/auth/v1',dbHost:'localhost',dbPort:Number(rawPort),
+  bridgeModule:bridge,enablePersonal:false,appPort:await port(),healthPort:await port()};
+ // No account sessions minted. Issuer is reserved, browser redirects are never followed.
+ await writeFile(bridge,`export function createStudioAuthorityBridge(){return {
+  readyToServe:async()=>true,ready:async()=>true,verify:async()=>new Response(null,{status:403}),
+  attach:()=>async()=>{},workspaceEligibility:async()=>false,admit:async()=>true,requestIdentity:()=> 'fixture-budget',consume:async()=>true
+ };}`,{mode:0o600});
+ const creds={'registration.json':JSON.stringify(registration),'pg-ca.pem':ca,'https-cert.pem':ca,'https-key.pem':key,
+   'team-password':team,'identity-password':identity};
+ for(const [n,v] of Object.entries(creds))await writeFile(join(credentials,n),v,{mode:0o600});
+ const run=()=>{const child=spawn(process.execPath,['scripts/studio-node-deploy.mjs'],{
+   env:{...process.env,CREDENTIALS_DIRECTORY:credentials,STATE_DIRECTORY:state},stdio:['ignore','pipe','pipe']});
+  let out='';child.stdout.on('data',b=>{out+=b});child.stderr.on('data',b=>{out+=b});
+  return {child,closed:once(child,'close'),output:()=>out};};
+ const health=(path)=>fetch('http://127.0.0.1:'+registration.healthPort+path,{signal:AbortSignal.timeout(800)});
+ async function ready(){
+  const until=Date.now()+14000;
+  while(Date.now()<until&&!app.child.exitCode){
+   try{if((await health('/readyz')).status===204)return;}catch{}
+   await new Promise(r=>setTimeout(r,70));
+  }
+  throw Error('Synthetic dedicated deployment failed: '+app.output());
+ }
+ const call=(path,method='GET',host='studio.veyrost.com')=>new Promise((done,fail)=>{
+  const req=request({host:'127.0.0.1',port:registration.appPort,servername:'localhost',path,method,ca,
+   headers:{host,...(method==='POST'?{origin:'https://studio.veyrost.com'}:{})}},res=>{res.resume();res.on('end',()=>done(res));});
+  req.on('error',fail);req.end();
+ });
+ app=run();await ready();
+ assert.equal((await health('/livez')).status,204);assert.equal((await health('/internal/revoke')).status,404);
+ assert.equal((await call('/workspace-start')).statusCode,401);
+ assert.equal((await call('/workspace-start','GET','other.invalid')).statusCode,421);
+ for(const x of ['/','/readyz','/internal/revoke','/personal-projects'])assert.equal((await call(x)).statusCode,404);
+ const auth=await call('/auth/start','POST');assert.equal(auth.statusCode,303);
+ assert.match(auth.headers.location,/^https:\/\/identity\.example\.invalid\/auth\/v1\/oauth\/authorize\?/);
+ assert.match(auth.headers['set-cookie'][0],/^__Host-studio-flow=.*Secure; HttpOnly/);
+ app.child.kill('SIGTERM');assert.equal((await app.closed)[0],0);assert.match(app.output(),/drained/);assert.ok(!app.output().includes(team));assert.ok(!app.output().includes(identity));app=null;
+ let disk=await openStudioNodeState(state);
+ assert.equal(disk.storage.sql.exec('SELECT count(*) n FROM studio_flows')[0].n,1);disk.close();
+ app=run();await ready();assert.equal((await call('/workspace-start')).statusCode,401);
+ app.child.kill('SIGTERM');assert.equal((await app.closed)[0],0);app=null;
+ await db.query('alter role studio_identity_login_backend nologin');
+ app=run();assert.equal((await app.closed)[0],1);assert.match(app.output(),/Studio not started/);app=null;
+ await assert.rejects(health('/readyz'));
+ console.log('PASS actual supervised Node subprocess + restricted TLS PostgreSQL 17 pools + private readiness + canonical HTTPS + existing OAuth start + durable SQLite restart + bounded drain + NOLOGIN blocks startup');
+}finally{if(app&&app.child.exitCode===null){app.child.kill('SIGKILL');await app.closed;}await db.end();}

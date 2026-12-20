@@ -1,3 +1,4 @@
+import {bindTeamLanguage} from './team-language.mjs';
 import {createCollaborationStore,validCollaborationAction,collaborationIdentity} from './collaboration-store.mjs';
 import {readBoundedUtf8Body} from './cloud-repository-admission.mjs';
 import {collaborationClient} from './collaboration-client.mjs';
@@ -39,7 +40,7 @@ export function createCollaborationApp({enabled=false,store,verifyBrowserSession
    }catch(error){const code=Object.hasOwn(status,error?.code)?error.code:'UNAVAILABLE';return json(status[code],{error:code})}
   }
   if(req.method!=='GET'||!['/organizations','/collaboration.js','/collaboration.css'].includes(url.pathname))return new Response(null,{status:404,headers});
-  if(url.pathname==='/collaboration.js')return new Response('('+collaborationClient.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
+  if(url.pathname==='/collaboration.js')return new Response('('+collaborationClient.toString()+')('+bindTeamLanguage.toString()+');',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
   if(url.pathname==='/collaboration.css')return new Response(css,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
   return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  };
@@ -56,7 +57,7 @@ export function createStudioCollaborationBackend({enabled=false,pool,gateway,adm
 }
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<title>Organizations · VEYROST Studio</title><link rel="stylesheet" href="/collaboration.css"></head><body>'+
- '<header><a href="/">VEYROST Studio</a><label>Language <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
+ '<header><a href="/">VEYROST Studio</a><label><span data-studio-language-label>Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
  '<main><h1 id="heading">Organizations and teams</h1><p id="description"></p><p id="status" role="status" aria-live="polite"></p>'+
  '<button id="refresh" type="button">Refresh</button><p id="identity"></p><section id="create-area"></section>'+
  '<section id="organizations" aria-label="Organizations"></section><section id="inbox"></section><section id="accept-area"></section>'+

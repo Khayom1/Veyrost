@@ -1,11 +1,12 @@
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
  'X-Robots-Tag':'noindex, nofollow','Cross-Origin-Resource-Policy':'same-origin',
  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
-export function productNavigation(request,{publicProfiles=false,publicGit=false,gitImport=false}={}){
+export function productNavigation(request,{publicProfiles=false,publicGit=false,gitImport=false,workspaceOnboarding=false}={}){
  const path=new URL(request.url).pathname;
  if(path==='/product-navigation.js')return new Response('('+navigation.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
  if(path==='/product-navigation.css')return new Response(css,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
  const links=[
+  ...(workspaceOnboarding===true?[['/workspace-start','onboarding','Get started in Studio']]:[]),
   ['/git-repositories','repositories','Repositories'],['/git-workspace','workspace','Git workspace'],
   ...(gitImport===true?[['/git-import','gitImport','Import a private Git bundle']]:[]),
   ['/git-editor','editor','Canonical Git editor'],['/git-collaboration','review','Code review and access'],['/organizations','organizations','Organizations and teams'],
@@ -16,7 +17,7 @@ export function productNavigation(request,{publicProfiles=false,publicGit=false,
  ];
  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
   '<title>VEYROST Studio</title><link rel="stylesheet" href="/product-navigation.css"></head><body><header><a href="/">VEYROST Studio</a>'+
-  '<label>Language <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
+  '<label>Language <select id="language" aria-label="Language"'+(workspaceOnboarding===true?' data-use-studio-locale="true"':'')+'><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
   '<main><h1 id="heading">Developer workspace</h1><p id="intro">Manage repositories and work with your organization.</p>'+
   '<nav aria-label="Workspace" id="navigation"><ul>'+links.map(([url,id,label])=>'<li><a id="'+id+'" href="'+url+'">'+label+'</a></li>').join('')+'</ul></nav>'+
   '<form action="/auth/start" method="post"><button id="login" type="submit">Sign in with Account</button></form>'+
@@ -32,6 +33,7 @@ function navigation(){
  const words={
   heading:['Developer workspace','Среда разработчика','Муҳити таҳиягар'],
   intro:['Manage repositories and work with your organization.','Управляйте репозиториями и работайте с организацией.','Репозиторийҳоро идора кунед ва бо ташкилот ҳамкорӣ намоед.'],
+  onboarding:['Get started in Studio','Начало работы в Studio','Оғози кор дар Studio'],
   repositories:['Repositories','Репозитории','Репозиторийҳо'],workspace:['Git workspace','Рабочая область Git','Муҳити Git'],
   editor:['Canonical Git editor','Редактор канонического Git','Муҳаррири Git-и аслӣ'],
   gitImport:['Import a private Git bundle','Импорт приватного пакета Git','Ворид кардани бастаи хусусии Git'],
@@ -50,7 +52,9 @@ function navigation(){
  function translate(){document.documentElement.lang=language.value;for(const [id,labels]of Object.entries(words))if($(id))$(id).textContent=labels[index()];
   $('navigation').ariaLabel=words.heading[index()];}
  language.value=['ru','tg'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
- language.onchange=translate;
+ const shareLocale=language.dataset.useStudioLocale==='true';
+ if(shareLocale){try{const saved=sessionStorage.getItem('studio.locale');if(['en','ru','tg'].includes(saved))language.value=saved}catch{}}
+ language.onchange=()=>{if(shareLocale){try{sessionStorage.setItem('studio.locale',language.value)}catch{}}translate()};
  $('logout').onclick=async()=>{
   if(pending)return;
   const controller=new AbortController(),generation=epoch;pending=controller;$('logout').disabled=true;

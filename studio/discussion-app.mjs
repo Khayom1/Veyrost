@@ -1,3 +1,4 @@
+import {bindTeamLanguage} from './team-language.mjs';
 import {createDiscussionStore,validDiscussionAction} from './discussion-store.mjs';
 import {createCollaborationStore,collaborationIdentity,validCollaborationAction} from './collaboration-store.mjs';
 import {readBoundedUtf8Body} from './cloud-repository-admission.mjs';
@@ -49,7 +50,7 @@ export function createDiscussionApp({enabled=false,store,organizations,verifyBro
    }catch(error){const code=Object.hasOwn(codes,error?.code)?error.code:'UNAVAILABLE';return json(codes[code],{error:code})}
   }
   if(req.method!=='GET'||!['/discussions','/discussion.js','/discussion.css'].includes(url.pathname))return new Response(null,{status:404,headers});
-  if(url.pathname==='/discussion.js')return new Response('('+discussionClient.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
+  if(url.pathname==='/discussion.js')return new Response('('+discussionClient.toString()+')('+bindTeamLanguage.toString()+');',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
   if(url.pathname==='/discussion.css')return new Response(css,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
   return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  };
@@ -63,8 +64,8 @@ export function createStudioDiscussionBackend({enabled=false,pool,gateway,admit}
 }
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<title>Discussions · VEYROST Studio</title><link rel="stylesheet" href="/discussion.css"></head><body><header><a href="/organizations">VEYROST Studio</a>'+
- '<label>Language <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
- '<main><h1 id="heading">Private discussions</h1><p id="scope"></p><p id="status" role="status" aria-live="polite"></p><button id="refresh" type="button">Refresh</button>'+
+ '<label><span data-studio-language-label>Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
+ '<main><h1 id="heading">Private discussions</h1><p id="scope"></p><p id="status" role="status" aria-live="polite"></p><button id="refresh" type="button">Refresh</button><button id="follow" type="button" aria-pressed="true" hidden>Automatic chat updates</button><span id="live-status" role="status" aria-live="polite"></span>'+
  '<p id="identity"></p><section id="organizations"></section><section id="channels"></section><section id="channel-create"></section>'+
  '<section id="channel-settings"></section><section id="search"></section><section id="messages" aria-label="Messages"></section><section id="composer"></section>'+
  '<section id="reports"></section><section id="blocks"></section><section id="audit"></section></main><script src="/discussion.js" defer></script></body></html>';

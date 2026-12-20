@@ -11,12 +11,11 @@ implementation described in STUDIO-COLLABORATION.md.
 The /discussions page and /api/discussions backend share actual PostgreSQL
 persistence. English, Russian and Tajik controls support organization and team
 channels, plain-text messages, one-level thread replies, author edits, retained
-tombstones, search, pagination, unread cursors, manual refresh, private author
+tombstones, search, pagination, unread cursors, opt-out foreground updates, manual refresh, private author
 hiding, abuse reports, moderator report closure and recent audit events.
 
 There are no fake conversations, local-only organization records, WebSockets,
-direct messages, external deliveries or background polling. A user explicitly
-refreshes to see new messages. Repository discussions require the later native
+direct messages, external deliveries, or polling of background tabs. While a channel is open, the foreground view makes at most one bounded read per cycle: after 5 seconds when changing, backing off to 20 seconds when idle and 60 seconds on transient failure. The last ten displayed sequence positions are rechecked for edits, removals or hidden authors as newer messages arrive. Opening a channel shows the latest 20 sequence positions; earlier pages are explicitly prepended in bounded reads. Older edits, search results and thread views can be refreshed manually. Nothing is marked read automatically. The pause button, hidden tab, navigation, page replacement and manual work cancel the pending read. Incoming posts do not replace the composer or its selection; edits to existing messages defer replacing the message list. Denied membership/session clears the private view. This is bounded polling, not guaranteed instant delivery. Repository discussions require the later native
 repository collaboration authority; this candidate does not grant Git access.
 
 ## Authorization and private teams

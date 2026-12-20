@@ -1,5 +1,6 @@
-// One private SQLite store per Studio registration. Only the entitlement
-// coordinator may call productSessionStore(storage).grant(subject,['repository']).
+// One private SQLite store per Studio registration. Repository admission
+// requires an operator's separate grant. An approved workspace eligibility
+// policy can provision only a narrow workspace login for a new subject.
 import {productClient,productSessionStore,productRevocationService} from '../hosting/account-product-client.mjs';
 import {cloudIdentity,createCloudRepositoryStore} from './cloud-repository-store.mjs';
 import {reviewGrantEndpoint} from './git-review-push.mjs';
@@ -50,14 +51,36 @@ export function identityWriter(pool,login){
  };
 }
 
-export function studioGateway({issuer,clientId,storage,account,enroll,requestIdentity,rateLimit,transport,local=false}){
+export function studioGateway({issuer,clientId,storage,account,enroll,requestIdentity,rateLimit,transport,local=false,
+ admissionScope='repository',workspaceEligibility}={}){
+ const workspace=admissionScope==='workspace';
  if(!uuid(clientId)||typeof account?.fetch!=='function'||typeof enroll!=='function'||
-    typeof requestIdentity!=='function'||typeof rateLimit?.consume!=='function')throw Error('Missing admission controls');
+    typeof requestIdentity!=='function'||typeof rateLimit?.consume!=='function'||
+    !['repository','workspace'].includes(admissionScope)||
+    (workspace?typeof workspaceEligibility!=='function':workspaceEligibility!==undefined))throw Error('Missing admission controls');
  const adapter=productClient({issuer,clientId,redirect,transport,local});
  const sessions=productSessionStore(storage);
  const run=(q,...args)=>[...storage.sql.exec(q,...args)];
  run('CREATE TABLE IF NOT EXISTS studio_flows (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, data TEXT NOT NULL)');
  run("CREATE UNIQUE INDEX IF NOT EXISTS studio_lease ON product_sessions(json_extract(record,'$.sessionId'))");
+ run("CREATE TABLE IF NOT EXISTS studio_workspace_revocations (client TEXT NOT NULL, subject TEXT NOT NULL, revoked INTEGER NOT NULL, PRIMARY KEY(client,subject))");
+ function workspaceFresh(subject,mfaAt){
+  if(!workspace)return true;
+  const [current]=run('SELECT revoked FROM studio_workspace_revocations WHERE client=? AND subject=?',clientId,subject);
+  return !current||mfaAt>current.revoked;
+ }
+ function revokeSubject(subject){
+  if(uuid(subject)){
+   // Record the acknowledgement before removing the session/grant. A paused
+   // callback cannot reprovision an older MFA receipt while Account revokes
+   // its upstream grant. The receipt itself lasts at most five minutes.
+   const now=Date.now();
+   run('DELETE FROM studio_workspace_revocations WHERE revoked<=?',now-300000);
+   run('INSERT INTO studio_workspace_revocations VALUES(?,?,?) ON CONFLICT(client,subject) DO UPDATE SET revoked=max(revoked,excluded.revoked)',
+    clientId,subject,now);
+  }
+  sessions.revoke(subject);
+ }
  async function check(proof,subject){
   const response=await account.fetch(new Request('https://internal/studio/verify',{method:'POST',redirect:'manual',
    headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(3500),body:JSON.stringify({proof,clientId,subject})}));
@@ -71,18 +94,40 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
   const [grant]=run('SELECT permissions FROM product_grants WHERE subject=?',subject);
   if(!grant)return false;
   const permissions=JSON.parse(grant.permissions);
-  return Array.isArray(permissions)&&permissions.includes('repository');
+  return Array.isArray(permissions)&&permissions.includes(admissionScope);
  }
- const app=proof=>adapter.sessions({permissions:['repository'],store:{
+ // Missing scope is allowed only for legacy repository flows and sessions.
+ const belongs=record=>record?.admissionScope===admissionScope||(!workspace&&record?.admissionScope===undefined);
+ const registered=record=>record?.clientId===clientId&&record?.issuer===issuer&&record?.allowEmail===false&&belongs(record);
+ async function eligible(subject){
+  if(!workspace)return true;
+  try{
+   return await workspaceEligibility(Object.freeze({issuer,clientId,subject}))===true;
+  }catch{return false;}
+ }
+ function provision(subject){
+  // Do not overwrite explicit grants, denials or quotas, including on races
+  // with an operator. Never mint or inherit any repository permission.
+  run("INSERT INTO product_grants(subject,permissions,window,used) VALUES(?, ?, 0, 0) ON CONFLICT(subject) DO NOTHING",
+   subject,'["workspace"]');
+  return entitled(subject);
+ }
+ const app=proof=>adapter.sessions({permissions:[admissionScope],store:{
   async create(key,record){
-   if(!uuid(record.subject)||!entitled(record.subject))return false;
+   if(!uuid(record.subject)||(!workspace&&!entitled(record.subject)))return false;
    const verified=await check(proof,record.subject);
-   if(!verified||!entitled(record.subject))return false;
+   if(!verified||!await eligible(record.subject)||!workspaceFresh(record.subject,verified.mfaAt)||
+      (!entitled(record.subject)&&!(workspace&&provision(record.subject))))return false;
    // Stage an inaccessible session. Only a successful enrollment can activate it.
    const sessionId=crypto.randomUUID(),expiresAt=Math.min(record.expiresAt,verified.expiresAt);
-   if(!sessions.create(key,{...record,expiresAt,sessionId,proof,mfaAt:verified.mfaAt,active:false}))return false;
+   if(!sessions.create(key,{...record,admissionScope,expiresAt,sessionId,proof,mfaAt:verified.mfaAt,active:false}))return false;
    try{
     if(await enroll(issuer,record.subject)!==true)throw Error('Enrollment denied');
+    if(workspace){
+     const current=await check(proof,record.subject);
+     if(!current||current.mfaAt!==verified.mfaAt||current.expiresAt<expiresAt||
+        !await eligible(record.subject)||!workspaceFresh(record.subject,verified.mfaAt))throw Error('Workspace authority changed');
+    }
     if(!entitled(record.subject))throw Error('Entitlement revoked');
     const result=run("UPDATE product_sessions SET record=json_set(record,'$.active',1) WHERE key=? AND expires>? RETURNING key",key,Date.now());
     if(result.length!==1)throw Error('Admission expired');
@@ -96,13 +141,26 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
     WHERE json_extract(s.record,'$.sessionId')=? AND s.expires>?`,id,Date.now());
   if(!r)return null;
   const record=JSON.parse(r.record);
-  return record.allowEmail===false&&record.subject===r.subject&&entitled(r.subject)?record:null;
+  return registered(record)&&record.subject===r.subject&&entitled(r.subject)&&workspaceFresh(r.subject,record.mfaAt)?record:null;
+ }
+ function stored(key){
+  const [row]=run('SELECT record FROM product_sessions WHERE key=?',key);
+  return row?JSON.parse(row.record):null;
+ }
+ async function logoutOwned(handle){
+  const key=encode(await hash(handle));
+  if(!registered(stored(key)))return false;
+  sessions.remove(key);
+  return true;
  }
  async function verifyBrowserSession(header){
   const handle=cookie(header,session);
   if(!handle)return null;
-  const r=sessions.admit(encode(await hash(handle)),'repository');
-  if(r?.active!==1||r.clientId!==clientId||r.issuer!==issuer||r.allowEmail!==false)return null;
+  const key=encode(await hash(handle));
+  // Scope-check before incrementing a different scope's access quota.
+  if(!registered(stored(key)))return null;
+  const r=sessions.admit(key,admissionScope);
+  if(r?.active!==1||!registered(r)||!await eligible(r.subject)||lookup(r.sessionId)?.active!==1)return null;
   return cloudIdentity({ownerId:r.subject,sessionId:r.sessionId,aal:'aal2',anonymous:false,revoked:false,
    expiresAt:r.expiresAt,mfaAt:r.mfaAt},Date.now());
  }
@@ -111,7 +169,7 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
   if(r?.active!==1||r.issuer!==issuer||r.clientId!==clientId||r.subject!==identity.ownerId||
      r.mfaAt!==identity.mfaAt||r.expiresAt!==identity.expiresAt)return false;
   const live=await check(r.proof,r.subject);
-  if(!live||live.mfaAt!==r.mfaAt||live.expiresAt<r.expiresAt)return false;
+  if(!live||live.mfaAt!==r.mfaAt||live.expiresAt<r.expiresAt||!await eligible(r.subject))return false;
   const {rows}=await connection.query(`select current_setting('studio_repo.owner_id',true)=$1
     and not pg_has_role(session_user,'studio_identity_writer','MEMBER')
     and not pg_has_role(session_user,'studio_identity_owner','MEMBER') as bound`,[r.subject]);
@@ -130,26 +188,28 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
    if(path==='/auth/logout'){
     const handle=cookie(header,session);
     if(!handle)return reply(401,session);
-    await app().logout(handle);
-    return reply(204,session);
+    const removed=await logoutOwned(handle);
+    return removed?reply(204,session):reply(401);
    }
    if(!callback){
     const handle=encode(crypto.getRandomValues(new Uint8Array(32))),id=encode(await hash(handle));
     const {url:location,transaction}=await adapter.start();
     run('DELETE FROM studio_flows WHERE expires<=?',Date.now());
     if(run('SELECT count(*) AS n FROM studio_flows')[0].n>=256)return reply(429);
-    run('INSERT INTO studio_flows VALUES(?,?,?)',id,transaction.expiresAt,JSON.stringify(transaction));
+    run('INSERT INTO studio_flows VALUES(?,?,?)',id,transaction.expiresAt,JSON.stringify({...transaction,admissionScope}));
     return reply(303,flow,handle,300,location);
    }
    const handle=cookie(header,flow);
    if(!handle)return reply(401,flow);
    const id=encode(await hash(handle));
-   const [row]=run('DELETE FROM studio_flows WHERE id=? AND expires>? RETURNING data',id,Date.now());
-   if(!row)return reply(401,flow);
-   const product=app(await proofOf(url.searchParams.get('code')||''));
-   const result=await product.login(req.url,async()=>JSON.parse(row.data));
+   const [row]=run('SELECT data FROM studio_flows WHERE id=? AND expires>?',id,Date.now());
+   const transaction=row?JSON.parse(row.data):null;
+   if(!transaction||!belongs(transaction))return reply(401);
+   const [consumed]=run('DELETE FROM studio_flows WHERE id=? AND expires>? RETURNING id',id,Date.now());
+   if(!consumed)return reply(401,flow);
+   const result=await app(await proofOf(url.searchParams.get('code')||'')).login(req.url,async()=>transaction);
    const old=cookie(header,session);
-   if(old)await product.logout(old);
+   if(old)await logoutOwned(old);
    // Bind the cookie to the shorter lifetime of the verified Account approval.
    const key=encode(await hash(result.handle));
    const [saved]=run('SELECT expires FROM product_sessions WHERE key=?',key);
@@ -160,12 +220,13 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
    return res;
   }catch{return reply(403,callback?flow:undefined)}
  }
- return Object.freeze({auth,verifyBrowserSession,verifyLiveSession,revocation:productRevocationService(clientId,sessions)});
+ return Object.freeze({admissionScope,auth,verifyBrowserSession,verifyLiveSession,revocation:productRevocationService(clientId,{revoke:revokeSubject})});
 }
 
 export function createStudioBackend(options){
  const {pool,login,identityPool,identityLogin,rateLimit,requestIdentity,gitGrants}=options;
  if(!pool||pool===identityPool)throw Error('Separate pools required');
+ if(options.admissionScope!==undefined&&options.admissionScope!=='repository')throw Error('Repository authority required');
  const gateway=studioGateway({...options,enroll:identityWriter(identityPool,identityLogin)});
  const store=createCloudRepositoryStore({pool,login,gitGrants,verifyLiveSession:gateway.verifyLiveSession});
  const repository=createRepositoryApp({enabled:true,store,rateLimit,requestIdentity,verifyBrowserSession:gateway.verifyBrowserSession});

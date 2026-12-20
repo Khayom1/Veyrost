@@ -4,6 +4,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      verify_studio_workspace:
+        description: Verify the disposable Studio workspace callback on review/studio-104h; does not deploy
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +26,30 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Gate the disposable Studio workspace provider acceptance
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {appendFileSync,readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const env=process.env;
+          const event=JSON.parse(readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
+          const repo='Khayom1/Veyrost', branch='review/studio-104h';
+          const pr=event.pull_request;
+          const isDraft=env.GITHUB_EVENT_NAME==='pull_request' && pr?.draft===true &&
+            pr?.head?.repo?.full_name===repo && pr?.base?.repo?.full_name===repo &&
+            Number.isSafeInteger(pr?.head?.repo?.id) && pr.head.repo.id===pr.base.repo.id &&
+            pr.head.ref===branch && pr.base.ref==='main';
+          const isManual=env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_REF==='refs/heads/'+branch &&
+            (event.inputs?.verify_studio_workspace==='true'||event.inputs?.verify_studio_workspace===true);
+          const enabled=env.GITHUB_REPOSITORY===repo && (isDraft||isManual);
+          const checked=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+          const expected=isDraft?pr.head.sha:env.GITHUB_SHA;
+          if(enabled && (!/^[a-f0-9]{40}$/.test(expected??'')||checked!==expected))throw Error('Expected the exact opted-in source head');
+          const newline=String.fromCharCode(10);
+          appendFileSync(env.GITHUB_ENV,'STUDIO_REAL_WORKSPACE_AUTH='+String(enabled)+newline);
+          if(enabled)appendFileSync(env.GITHUB_ENV,'STUDIO_REAL_WORKSPACE_AUTH_HEAD='+checked+newline);
+          JS
       - name: Build pinned candidate and rollback and run provider contract tests
         run: |
           set -euo pipefail
@@ -138,13 +167,22 @@ jobs:
             sleep 1
           done
           docker exec studio-account-pair pg_isready -U postgres -d studio_fixture
-          node --experimental-strip-types scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json" "$RUNNER_TEMP/account-release" | tee "$RUNNER_TEMP/account-integration.log"
+          unset STUDIO_AUTH_PAIR_FIXTURE STUDIO_AUTH_PAIR_PORT
+          if [[ "$STUDIO_REAL_WORKSPACE_AUTH" == true ]]; then
+            bash scripts/studio-team-account-ci-postgres.sh "$ACCOUNT_LOCAL_DIR/status.json" "$RUNNER_TEMP/account-release" | tee "$RUNNER_TEMP/account-integration.log"
+          else
+            node --experimental-strip-types scripts/account-local-auth-smoke.mjs "$ACCOUNT_LOCAL_DIR/status.json" "$RUNNER_TEMP/account-release" | tee "$RUNNER_TEMP/account-integration.log"
+          fi
       - name: Verify evidence for this exact head
         run: |
           set -euo pipefail
           for check in 'two Studio owners' 'two product SSO' 'product OIDC client' 'local client grant' 'isolated profile' 'local OAuth server' 'signed OIDC' 'signed OAuth token' 'local TOTP' 'rollback to previous Worker' 'actual Worker recovery' 'synthetic OTP rejection' 'password length enforced' 'two isolated accounts' 'isolated operator deletion' 'Edge rollback' 'lost-factor intake'; do
             grep "^PASS $check" "$RUNNER_TEMP/account-integration.log"
           done
+          if [[ "$STUDIO_REAL_WORKSPACE_AUTH" == true ]]; then
+            test "$STUDIO_REAL_WORKSPACE_AUTH_HEAD" = "$(git rev-parse HEAD)"
+            grep -F 'PASS team Account provider pairing: real disposable signed OIDC and MFA, workspace-only fresh grants' "$RUNNER_TEMP/account-integration.log"
+          fi
           echo "Account verification for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           grep '^PASS ' "$RUNNER_TEMP/account-integration.log" >> "$GITHUB_STEP_SUMMARY"
           cd "$RUNNER_TEMP/account-release"

@@ -44,6 +44,7 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   await c.locator('#organization-select').selectOption(alpha);await idle(c);
   await c.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(c);
   assert.equal(await c.getByRole('group',{name:'New issue',exact:true}).count(),0);
+  assert.equal(await c.getByText('Ask for help',{exact:true}).count(),0);
   const create=b.getByRole('group',{name:'New issue',exact:true});
   await create.getByLabel('Title',{exact:true}).fill('Browser shared issue');
   await create.getByLabel('Description',{exact:true}).fill('Literal <script>globalThis.projectXss=1</script> and needle.*');
@@ -82,6 +83,85 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
    const response=await fetch('/api/projects',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(value)});
    return {status:response.status,body:await response.text()};
   },{value,headers});
+  // A developer submits a real request; another member finds it, replies, and closes it.
+  // The author is still on the older revision from before the reviewer's comment.
+  const helpTitle='Need help with build cache';
+  const helpBody='A clean build passes, but the second build keeps stale metadata. I cleared the cache and checked the lockfile. Can someone review the cache key?';
+  const ask=()=>b.getByText('Ask for help',{exact:true}).click();
+  const request=b.getByRole('group',{name:'Help request',exact:true});
+  const submitRequest=()=>request.getByRole('button',{name:'Post to this project',exact:true}).click();
+  const title=request.getByLabel('What are you stuck on?',{exact:true});
+  const details=request.getByLabel('What happened, what have you tried, and what would help?',{exact:true});
+  await ask();
+  assert.match(await b.locator('#help-audience').textContent(),/Alpha.*Real collaboration.*not public/i);
+  await title.fill('   ');await details.fill(helpBody);await submitRequest();
+  await b.waitForFunction(()=>document.querySelector('#status').textContent==='Check the form fields.');
+  await title.fill(helpTitle);await submitRequest();
+  await b.waitForFunction(()=>document.querySelector('#status').textContent.includes('Another member changed'));
+  assert.equal(await title.inputValue(),helpTitle);assert.equal(await details.inputValue(),helpBody);
+  await b.locator('#language').selectOption('tg');
+  assert.equal(await b.locator('.project-help').evaluate(el=>el.open),true);
+  assert.equal(await b.locator('.project-help [name=title]').inputValue(),helpTitle);
+  assert.equal(await b.locator('.project-help [name=body]').inputValue(),helpBody);
+  await b.locator('#language').selectOption('en');
+  assert.equal(await title.inputValue(),helpTitle);assert.equal(await details.inputValue(),helpBody);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  assert.equal(await b.locator('.project-help').evaluate(el=>el.open),true);
+  assert.equal(await title.inputValue(),helpTitle);assert.equal(await details.inputValue(),helpBody);
+  await submitRequest();await idle(b);
+  assert.match(await b.locator('#issue h2').textContent(),/Need help with build cache/);
+  assert.equal(await b.locator('#issue h2').evaluate(el=>document.activeElement===el),true);
+  assert.equal(await b.locator('#issue .project-help-badge').textContent(),'Help request');
+  assert.equal(await b.locator('#issue pre').first().textContent(),helpBody);
+  const listed=await post(b,{action:'board',orgId:alpha,projectId:first,after:0,query:helpTitle,status:'backlog'});
+  assert.equal(listed.status,200);const saved=JSON.parse(listed.body).issues;
+  assert.equal(saved.length,1);const helpIssueId=saved[0].id;
+  assert.equal(saved[0].title,'[Help] '+helpTitle);assert.equal(saved[0].author,users[1].ownerId);
+  assert.equal(saved[0].assignee,null);assert.equal(saved[0].priority,'normal');
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
+  await search.getByLabel('Literal text',{exact:true}).fill(helpTitle);
+  await search.getByRole('button',{name:'Search',exact:true}).click();await idle(a);
+  const helpCard=a.locator('.column article').filter({hasText:helpTitle});
+  assert.equal(await helpCard.locator('.project-help-badge').textContent(),'Help request');
+  await helpCard.getByRole('button').click();await idle(a);
+  const reply=a.getByRole('group',{name:'Add comment',exact:true});
+  await reply.getByLabel('Comment',{exact:true}).fill('Include the compiler version in the cache key.');
+  await reply.getByRole('button',{name:'Post comment',exact:true}).click();await idle(a);
+  const editHelp=a.getByRole('group',{name:'Edit issue',exact:true});
+  assert.equal(await editHelp.getByLabel('Title',{exact:true}).inputValue(),helpTitle);
+  await editHelp.getByLabel('Status',{exact:true}).selectOption('done');
+  await editHelp.getByRole('button',{name:'Save',exact:true}).click();await idle(a);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  assert.match(await b.locator('#issue').textContent(),/Include the compiler version/);
+  assert.equal(await b.locator('#issue .project-help-badge').textContent(),'Help request');
+  assert.equal(await b.getByRole('group',{name:'Edit issue',exact:true}).getByLabel('Status',{exact:true}).inputValue(),'done');
+  assert.equal((await post(c,{action:'issue',orgId:beta,projectId:other,issueId:helpIssueId,after:0})).status,403);
+  assert.equal(await b.locator('.project-help').evaluate(el=>el.open),false);
+  await ask();assert.equal(await title.inputValue(),'');assert.equal(await details.inputValue(),'');
+  await title.fill('Discard this before leaving');await details.fill('Not posted anywhere');
+  await b.getByRole('button',{name:'Bounded archive · Archived',exact:true}).click();await idle(b);
+  assert.equal(await b.getByText('Ask for help',{exact:true}).count(),0);
+  await b.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(b);
+  await ask();assert.equal(await title.inputValue(),'');assert.equal(await details.inputValue(),'');
+  // Signing into a second eligible account in another tab may rotate the
+  // browser cookie without navigating or invalidating this visible tab.
+  const switchCookie=i=>b.context().addCookies([{name:'__Host-studio-session',value:tokens[i],url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}]);
+  await title.fill('Draft before Account cookie changed');await details.fill('Must never post as the new account');
+  await switchCookie(0);
+  const switched=await post(b,{action:'list',orgId:alpha});
+  assert.equal(switched.status,200);assert.equal(JSON.parse(switched.body).subjectId,users[0].ownerId);
+  await submitRequest();
+  await b.waitForFunction(()=>document.querySelector('#status').textContent.includes('Access denied'));
+  assert.equal(await b.locator('.project-help').count(),0);
+  const afterSwitch=await post(a,{action:'board',orgId:alpha,projectId:first,after:0,query:'Draft before Account cookie changed',status:''});
+  assert.equal(afterSwitch.status,200);assert.deepEqual(JSON.parse(afterSwitch.body).issues,[]);
+  await switchCookie(1);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  await b.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(b);
+  await ask();assert.equal(await title.inputValue(),'');assert.equal(await details.inputValue(),'');
+  assert.equal(await b.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  console.log('PASS private Ask for help: same-project draft survives conflict, locale and Refresh without refilling; save/scope clears, peer reply/resolution and cross-org denial');
+
   assert.equal((await post(a,{action:'board',orgId:beta,projectId:other,after:0,query:'',status:''})).status,403);
   assert.equal((await post(a,{action:'issue',orgId:alpha,projectId:first,issueId,after:0},{authorization:'Bearer forbidden'})).status,403);
   const direct=await app.fetch(new Request('https://studio.veyrost.com/api/projects',{method:'POST',headers:{origin:'https://attacker.invalid',cookie:'__Host-studio-session='+tokens[0],'content-type':'application/json'},body:JSON.stringify({action:'list',orgId:alpha})}));
@@ -111,11 +191,15 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   assert.equal(await a.locator('#issue').textContent(),'');
   assert.equal(await a.getByRole('button',{name:'Real collaboration',exact:true}).isEnabled(),true);
   await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  await title.fill('Draft with session revoked');await details.fill('Discard on lost access');
   active.delete(users[1].sessionId);
   await b.getByRole('button',{name:'Refresh',exact:true}).click();
   await b.waitForFunction(()=>document.getElementById('status').textContent.includes('Access denied'));
   assert.equal(await b.locator('#project').textContent(),'');assert.equal(await b.locator('#issue').textContent(),'');
   active.add(users[1].sessionId);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  await b.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(b);
+  await ask();assert.equal(await title.inputValue(),'');assert.equal(await details.inputValue(),'');
   // Removing an assignee does not silently rewrite historical assignment
   // when another member edits unrelated issue fields.
   const orgPost=async input=>{
@@ -124,6 +208,7 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   };
   const orgState=await orgPost({action:'get',orgId:alpha});
   await orgPost({action:'remove_member',orgId:alpha,revision:orgState.organization.revision,subjectId:users[1].ownerId});
+  assert.equal((await post(b,{action:'issue',orgId:alpha,projectId:first,issueId:helpIssueId,after:0})).status,403);
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
   await a.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(a);
   const historicalSearch=a.getByRole('group',{name:'Search issues',exact:true});

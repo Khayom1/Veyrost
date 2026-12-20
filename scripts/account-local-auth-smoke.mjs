@@ -601,6 +601,27 @@ try{
    await studioPair({issuer:base.origin+'/auth/v1',clientId,account,transport,owners:[...cookies.keys()],approve,revoke,pool,writer,
     fixtureIssuer:fixtureOrigin+'/auth/v1'});
    assert.equal((await admin.query('select count(*)::int as n from studio_identity_private.subjects')).rows[0].n,2);
+   if(process.env.STUDIO_AUTH_PAIR_FIXTURE||process.env.STUDIO_AUTH_PAIR_PORT){
+    const {studioTeamAccountPair}=await import('./studio-team-account-pair.mjs');
+    // Use a distinct client so consent and revocation from the snapshot/Git
+    // fixture cannot be carried into the new HTTPS onboarding fixture.
+    const teamRegistration=await actualFetch(new URL('/auth/v1/admin/oauth/clients',base),{
+     method:'POST',redirect:'error',headers:adminHeaders,body:JSON.stringify({client_name:'Studio team fixture',
+      redirect_uris:[redirect],grant_types:['authorization_code'],client_type:'public',token_endpoint_auth_method:'none'})});
+    assert.equal(teamRegistration.status,201);
+    const teamClient=(await teamRegistration.json()).client_id;
+    env.ACCOUNT_TEST_CLIENTS=JSON.stringify([{id:teamClient,redirect}]);
+    await studioTeamAccountPair({root:process.env.STUDIO_AUTH_PAIR_FIXTURE,port:process.env.STUDIO_AUTH_PAIR_PORT,
+     issuer:base.origin+'/auth/v1',fixtureIssuer:fixtureOrigin+'/auth/v1',clientId:teamClient,account,transport,
+     owners:[...cookies.keys()],approve,async revoke(service,subject){
+      const binding='PRODUCT_'+teamClient.replaceAll('-','').toUpperCase();
+      env[binding]={fetch:(url,init)=>service.fetch(new Request(url,init))};
+      try{
+       assert.equal((await post('revoke-grant',cookies.get(subject),{id:teamClient,confirm:true})).status,200);
+       assert.equal((await post('devices',cookies.get(subject),{})).status,200,'Corporate Account remains available');
+      }finally{delete env[binding];}
+     }});
+   }
   }finally{
    env.ACCOUNT_TEST_CLIENTS=previous;
    await Promise.all([admin.end(),pool.end(),writer.end()]);

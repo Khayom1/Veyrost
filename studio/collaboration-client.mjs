@@ -1,8 +1,9 @@
 // No browser storage, HTML injection, URLs or external delivery for invitation secrets.
-export function collaborationClient(){
+export function collaborationClient(bindTeamLanguage){
  'use strict';
  const $=id=>document.getElementById(id), language=$('language');
  language.value=['tg','ru'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
+ bindTeamLanguage(language);
  const t=(en,ru,tg)=>({en,ru,tg}[language.value]||en);
  const roles=['owner','administrator','maintainer','developer','reviewer','readonly'];
  const roleLabel=r=>({
