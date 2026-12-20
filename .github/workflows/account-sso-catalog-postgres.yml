@@ -51,5 +51,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export PATH="$(pg_config --bindir):$PATH"
+          bindir="$(pg_config --bindir)"
+          export PATH="$bindir:$PATH"
           bash scripts/account-sso-catalog-loopback.sh
