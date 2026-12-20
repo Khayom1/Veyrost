@@ -17,14 +17,20 @@ export function parseCatalogGate(output) {
 export function runCatalogGate({ run = spawnSync, env = process.env } = {}) {
   // Connection configuration is supplied privately through libpq's environment.
   // Never include a DSN, password or database output in command arguments or logs.
-  const result = run('psql', [
-    '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-f',
-    fileURLToPath(new URL('../supabase/ACCOUNT-SSO-PREFLIGHT.sql', import.meta.url)),
-  ], {
-    encoding: 'utf8', timeout: 20000, maxBuffer: 65536,
-    env: { ...env, PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=10000 -c lock_timeout=1000' },
-  });
-  return result.status === 0 && !result.error && parseCatalogGate(result.stdout);
+  try {
+    const result = run('psql', [
+      '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-f',
+      fileURLToPath(new URL('../supabase/ACCOUNT-SSO-PREFLIGHT.sql', import.meta.url)),
+    ], {
+      encoding: 'utf8', timeout: 20000, maxBuffer: 65536,
+      env: { ...env, PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=10000 -c lock_timeout=1000' },
+    });
+    return result?.status === 0 && !result.error && result.signal == null && parseCatalogGate(result.stdout);
+  } catch {
+    // Node may include private environment values in synchronous validation
+    // errors. Treat all launch/adapter exceptions as a redacted blocked gate.
+    return false;
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

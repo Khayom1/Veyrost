@@ -41,3 +41,16 @@ test('connection, subprocess and negative-catalog failures block activation', ()
     { status: 0, stdout: JSON.stringify({ ...pass, ok: false, blocked: ['rls_guard_coverage'], unguarded_relations: 10 }) },
   ]) assert.equal(runCatalogGate({ run: () => result }), false);
 });
+
+test('invalid libpq configuration returns a redacted failure instead of throwing', () => {
+  // Node validates the embedded NUL before executing psql. PATH also prevents
+  // launching a real client even if subprocess validation behavior changes.
+  assert.equal(runCatalogGate({ env: { PATH: '/nonexistent', PGPASSWORD: 'synthetic\0private' } }), false);
+});
+
+test('thrown or malformed subprocess results are never positive evidence', () => {
+  assert.equal(runCatalogGate({ env: {}, run() { throw new Error('synthetic private diagnostic'); } }), false);
+  for (const result of [null, undefined, { status: 0, signal: 'SIGTERM', stdout: JSON.stringify(pass) }]) {
+    assert.equal(runCatalogGate({ env: {}, run: () => result }), false);
+  }
+});
