@@ -45,6 +45,29 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   await c.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(c);
   assert.equal(await c.getByRole('group',{name:'New issue',exact:true}).count(),0);
   assert.equal(await c.getByText('Ask for help',{exact:true}).count(),0);
+  // An ordinary member's search belongs to the current project, not the next one.
+  await b.setViewportSize({width:320,height:740});
+  const boardSearch=b.getByRole('group',{name:'Search issues',exact:true});
+  await boardSearch.getByLabel('Literal text',{exact:true}).fill('Paging');
+  await boardSearch.getByLabel('Status',{exact:true}).selectOption('backlog');
+  await boardSearch.getByRole('button',{name:'Search',exact:true}).click();await idle(b);
+  assert.ok(await b.locator('.board article').count()>0);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  assert.equal(await boardSearch.getByLabel('Literal text',{exact:true}).inputValue(),'Paging');
+  assert.equal(await boardSearch.getByLabel('Status',{exact:true}).inputValue(),'backlog');
+  // Observe only the ordinary browser reads, leaving the real API/database path intact.
+  const readAtSwitch=b.waitForRequest(req=>req.url().endsWith('/api/projects')&&req.postDataJSON()?.action==='board');
+  await b.getByRole('button',{name:'Bounded archive · Archived',exact:true}).click();await idle(b);
+  const firstRead=(await readAtSwitch).postDataJSON();
+  assert.deepEqual([firstRead.query,firstRead.status,firstRead.after],['','',0],'A newly selected project must not receive the previous project’s filters');
+  assert.equal(await boardSearch.getByLabel('Literal text',{exact:true}).inputValue(),'');
+  assert.equal(await boardSearch.getByLabel('Status',{exact:true}).inputValue(),'');
+  assert.equal(await b.getByText('No tasks yet.',{exact:true}).count(),1);
+  await b.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(b);
+  assert.equal(await b.locator('.board article').count(),32);
+  assert.ok(await b.locator('.board article').filter({hasText:'Winner with historical assignee'}).count()>0);
+  await b.setViewportSize({width:360,height:850});
+  console.log('PASS 320px member task search survives refresh, resets on project switch and restores unfiltered first-page records');
   const create=b.getByRole('group',{name:'New issue',exact:true});
   await create.getByLabel('Title',{exact:true}).fill('Browser shared issue');
   await create.getByLabel('Description',{exact:true}).fill('Literal <script>globalThis.projectXss=1</script> and needle.*');

@@ -123,7 +123,10 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
  }
  async function readBoard(id,offset){
   const organization=orgId,actor=subject;
-  const result=await call({action:'board',orgId:organization,projectId:id,after:offset,query,status:filter});
+  // A search is scoped to the selected project. Don't send an old search to a
+  // different board, or discard it unless the new board actually opens.
+  const sameProject=id===projectId;
+  const result=await call({action:'board',orgId:organization,projectId:id,after:offset,query:sameProject?query:'',status:sameProject?filter:''});
   if(result.subjectId!==actor||subject!==actor)throw Error('ACCESS_DENIED');
   if(orgId!==organization||result.project?.id!==id||result.project?.orgId!==organization)throw Error('UNAVAILABLE');
   return result;
@@ -140,7 +143,7 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
  function showProject(id,next){
   // Only commit the new write target after its board has been read for
   // the same authorized account and company. Until then keep the old view.
-  discardHelpDraft();projectId=id;after=commentAfter=0;opened=null;
+  discardHelpDraft();projectId=id;after=commentAfter=0;query=filter='';opened=null;
   setBoard(next);render();focusProject();
  }
  async function activateProject(id){showProject(id,await readBoard(id,0))}

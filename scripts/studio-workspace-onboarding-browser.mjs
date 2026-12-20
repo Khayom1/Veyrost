@@ -77,6 +77,17 @@ export async function verifyStudioOnboarding({backend,tokens,users,active,admin}
   await personal.getByLabel('Display name').fill('Fixture corrected');await personal.getByLabel('Display name').fill('Ситораи Озмоиш');
   pass(await personal.locator('form #'+badUserError).innerText()==='Use the format described below.'&&await badUser.inputValue()==='1bad'&&profileCreates===0,
    'editing a different field preserves identifier guidance and values without saving');
+  // A person may switch languages specifically to understand an identifier error.
+  for(const [lang,message] of [['tg','Формати дар поён бударо истифода баред.'],['ru','Используйте указанный ниже формат.'],['en','Use the format described below.']]){
+   await personal.locator('#language').focus();await personal.locator('#language').selectOption(lang);
+   const outcome=await personal.evaluate(()=>{
+    const input=document.getElementById('onboarding-username');
+    return [input.value,input.getAttribute('aria-invalid'),document.getElementById(input.getAttribute('aria-errormessage'))?.textContent,
+     document.getElementById('onboarding-display').value,document.activeElement?.id];
+   });
+   pass(outcome[0]==='1bad'&&outcome[1]==='true'&&outcome[2]===message&&outcome[3]==='Ситораи Озмоиш'&&outcome[4]==='language'&&profileCreates===0,
+    'switching language keeps invalid username and translates its inline guidance: '+lang);
+  }
   await badUser.fill('fixture-personal-start');
   pass(await badUser.getAttribute('aria-invalid')===null&&await badUser.getAttribute('aria-errormessage')===null&&await personal.locator('#'+badUserError).count()===0,
    'correcting the offending field removes the old error and its reference');dropProfile=true;
@@ -121,6 +132,11 @@ export async function verifyStudioOnboarding({backend,tokens,users,active,admin}
   pass(companyCreates===1,'the verified existing owner workspace opens without a second create');
   const org=(await admin.query('select o.id,m.role from studio_collab_private.organizations o join studio_collab_private.memberships m on m.org_id=o.id where o.slug=$1 and m.subject_id=$2',['fixture-studio-onboarding',users[1].ownerId])).rows[0];
   pass(org?.role==='owner','real organization and owner persisted');
+  await team.getByRole('button',{name:'Create project',exact:true}).click();
+  await team.locator('#language').focus();await team.locator('#language').selectOption('tg');
+  pass(await team.locator('#onboarding-project[aria-invalid="true"]').count()===1&&await team.locator('#status.error').textContent()==='Номро аз 1 то 80 аломат ворид кунед.'&&writes===0,
+   'rejected empty project retains the localized error without creating a project');
+  await team.locator('#language').selectOption('en');
   suppressProjectResult=true;
   await team.getByLabel('Project name').fill('Долони аввал');
   await team.getByRole('button',{name:'Create project',exact:true}).click();

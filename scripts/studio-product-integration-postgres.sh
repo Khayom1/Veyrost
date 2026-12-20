@@ -28,3 +28,4 @@ mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 node scripts/studio-product-integration-postgres.mjs "$fixture_root" "$fixture_port"
 node scripts/studio-personal-keyboard-browser.mjs
 node scripts/studio-invite-choice-browser.mjs
+node scripts/studio-navigation-locale-browser.mjs

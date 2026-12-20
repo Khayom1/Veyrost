@@ -154,6 +154,26 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   assert.equal((await api(b,{action:'member_role',orgId:org.id,revision:(await store.run(actor,{action:'get',orgId:org.id})).organization.revision,
    subjectId:second.ownerId,role:'owner',confirmation:'browser-ui'})).status,403);
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+  // Opening a membership from the keyboard should land on the verified
+  // organization itself, not leave the user searching again from the page.
+  const memberUrl=b.url().split('#')[0];
+  await b.setViewportSize({width:320,height:700});
+  for(const [lang,ready] of [['ru','Обновлено.'],['tg','Нав карда шуд.'],['en','Up to date.']]){
+   await b.goto('about:blank');await b.goto(memberUrl+'#lang='+lang);await b.getByText(ready,{exact:true}).waitFor();
+   assert.equal(await b.locator('#organization h2').count(),0,'no implicit organization selection');
+   const choice=b.locator('#organizations button').filter({hasText:'browser-ui'});
+   await choice.focus();await b.keyboard.press('Enter');
+   const subject=b.locator('#organization h2');await subject.waitFor();
+   await b.getByText(ready,{exact:true}).waitFor();
+   assert.equal(await subject.textContent(),title);
+   assert.equal(await subject.evaluate(n=>n===document.activeElement),true,'after choosing an organization, keyboard focus was '+await b.evaluate(()=>document.activeElement.tagName));
+   const position=await subject.evaluate(n=>({top:n.getBoundingClientRect().top,bottom:n.getBoundingClientRect().bottom,height:innerHeight}));
+   assert.ok(position.top>=0&&position.bottom<=position.height,'chosen heading must be visible: '+JSON.stringify(position));
+   assert.equal(b.url(),memberUrl+'#lang='+lang);
+   await b.keyboard.press('Tab');
+   assert.ok(await b.locator('#organization').evaluate(n=>n.contains(document.activeElement)),'Tab continues within chosen organization');
+  }
+  console.log('PASS mobile organization selection: explicit Enter focuses the verified member view, Tab continues inside, EN/RU/TG at 320px');
   const createTeam=a.getByRole('group',{name:'Create team',exact:true});
   await createTeam.getByLabel('Namespace',{exact:true}).fill('web-team');
   await createTeam.getByLabel('Team name',{exact:true}).fill('Web team');

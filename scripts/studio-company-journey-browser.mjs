@@ -245,6 +245,13 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
   }
   yes((await post(a,chat,{action:'messages',channelId:ch,cursor:0,threadId:null})).data.messages.some(v=>v.body===message&&v.author===users[1].ownerId),'owner receives persisted member message');
   await denied(c,chat,{action:'messages',channelId:ch,cursor:0,threadId:null},'unrelated Account cannot read discussion');
+  // These are two valid ways for an open discussion to learn about removal.
+  // Select the mode *before* revocation; a live poll may otherwise remove the
+  // Refresh button between a successful removal and the next browser action.
+  const liveRemoval=slim||process.env.STUDIO_QA_EXPECT_LIVE_CHAT==='1';
+  const follow=button(b,'Automatic chat updates');
+  if(!liveRemoval)await follow.click();
+  yes(await follow.getAttribute('aria-pressed')===String(liveRemoval),'member selected the intended chat update mode before removal');
   await goto(a,'/organizations');await a.locator('#organizations button').filter({hasText:orgName}).click();
   await a.locator('#organization > ul > li').filter({hasText:users[1].ownerId}).getByRole('button',{name:'Remove member',exact:true}).click();
   await a.waitForFunction(id=>!document.querySelector('#organization > ul')?.textContent.includes(id),users[1].ownerId);
@@ -252,8 +259,16 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
   await denied(b,proj,{action:'issue',orgId:org,projectId:pid,issueId,after:0},'former member cannot read task');
   if(helpId)await denied(b,proj,{action:'issue',orgId:org,projectId:pid,issueId:helpId,after:0},'former member cannot read their old private help history');
   await denied(b,chat,{action:'messages',channelId:ch,cursor:0,threadId:null},'former member cannot read discussion');
-  await button(b,'Refresh').click();await b.waitForFunction(()=>document.querySelector('#messages').textContent==='');
-  yes(!(await b.locator('#messages').textContent()).includes(message),'refresh removes stale discussion from page');
+  if(liveRemoval){
+   await b.bringToFront();
+   await b.getByRole('heading',{name:'Discussion access changed',exact:true}).waitFor({timeout:35000});
+   yes(await button(b,'Reopen discussions').isVisible()&&!await button(b,'Refresh').isVisible(),'live removal shows recovery without manual refresh');
+  }else{
+   await button(b,'Refresh').click();
+   await b.getByRole('heading',{name:'Organizations',exact:true}).waitFor();
+  }
+  await b.waitForFunction(()=>document.querySelector('#messages').textContent==='');
+  yes(!(await b.locator('#messages').textContent()).includes(message)&&await b.locator('#composer textarea').count()===0,'membership removal clears stale conversation and composer');
   const retained=(await post(a,proj,{action:'issue',orgId:org,projectId:pid,issueId,after:0})).data.issue;
   yes(retained.title===subject&&retained.assignee===users[1].ownerId,'membership revocation retains historical task');
   yes((await post(a,chat,{action:'messages',channelId:ch,cursor:0,threadId:null})).data.messages.some(m=>m.body===message),'membership revocation retains authorized history');

@@ -17,7 +17,7 @@ export function productNavigation(request,{publicProfiles=false,publicGit=false,
  ];
  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
   '<title>VEYROST Studio</title><link rel="stylesheet" href="/product-navigation.css"></head><body><header><a href="/">VEYROST Studio</a>'+
-  '<label>Language <select id="language" aria-label="Language"'+(workspaceOnboarding===true?' data-use-studio-locale="true"':'')+'><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
+  '<label><span id="languageLabel">Language</span> <select id="language" aria-labelledby="languageLabel"'+(workspaceOnboarding===true?' data-use-studio-locale="true"':'')+'><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
   '<main><h1 id="heading">Developer workspace</h1><p id="intro">Manage repositories and work with your organization.</p>'+
   '<nav aria-label="Workspace" id="navigation"><ul>'+links.map(([url,id,label])=>'<li><a id="'+id+'" href="'+url+'">'+label+'</a></li>').join('')+'</ul></nav>'+
   '<form action="/auth/start" method="post"><button id="login" type="submit">Sign in with Account</button></form>'+
@@ -31,6 +31,7 @@ const css=':root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}body
 function navigation(){
  const $=id=>document.getElementById(id),language=$('language');
  const words={
+  languageLabel:['Language','Язык','Забон'],
   heading:['Developer workspace','Среда разработчика','Муҳити таҳиягар'],
   intro:['Manage repositories and work with your organization.','Управляйте репозиториями и работайте с организацией.','Репозиторийҳоро идора кунед ва бо ташкилот ҳамкорӣ намоед.'],
   onboarding:['Get started in Studio','Начало работы в Studio','Оғози кор дар Studio'],
@@ -47,10 +48,15 @@ function navigation(){
   developers:['Public developer directory','Открытый каталог разработчиков','Феҳристи оммавии таҳиягарон'],
   login:['Sign in with Account','Войти через Account','Воридшавӣ тавассути Account'],logout:['Sign out of Studio','Выйти из Studio','Баромадан аз Studio']
  };
- let epoch=0,pending=null;
+ const feedback={
+  signedOut:['Signed out of Studio.','Вы вышли из Studio.','Шумо аз Studio баромадед.'],
+  unconfirmed:['Sign-out could not be confirmed. Retry.','Выход не подтверждён. Повторите.','Баромадан тасдиқ нашуд. Такрор кунед.']
+ };
+ let epoch=0,pending=null,statusKey=null;
  const index=()=>Math.max(0,['en','ru','tg'].indexOf(language.value));
+ function showStatus(key){statusKey=key;$('status').textContent=feedback[key]?.[index()]??'';}
  function translate(){document.documentElement.lang=language.value;for(const [id,labels]of Object.entries(words))if($(id))$(id).textContent=labels[index()];
-  $('navigation').ariaLabel=words.heading[index()];}
+  $('navigation').ariaLabel=words.heading[index()];showStatus(statusKey);}
  language.value=['ru','tg'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
  const shareLocale=language.dataset.useStudioLocale==='true';
  if(shareLocale){try{const saved=sessionStorage.getItem('studio.locale');if(['en','ru','tg'].includes(saved))language.value=saved}catch{}}
@@ -62,12 +68,10 @@ function navigation(){
   try{
    const response=await fetch('/auth/logout',{method:'POST',credentials:'same-origin',redirect:'error',signal:controller.signal});
    if(generation!==epoch)return;
-   $('status').textContent=([204,401].includes(response.status)?
-    ['Signed out of Studio.','Вы вышли из Studio.','Шумо аз Studio баромадед.']:
-    ['Sign-out could not be confirmed. Retry.','Выход не подтверждён. Повторите.','Баромадан тасдиқ нашуд. Такрор кунед.'])[index()];
-  }catch{if(generation===epoch)$('status').textContent=['Sign-out could not be confirmed. Retry.','Выход не подтверждён. Повторите.','Баромадан тасдиқ нашуд. Такрор кунед.'][index()];}
+   showStatus([204,401].includes(response.status)?'signedOut':'unconfirmed');
+  }catch{if(generation===epoch)showStatus('unconfirmed');}
   finally{clearTimeout(timer);if(pending===controller){pending=null;$('logout').disabled=false;}}
  };
- window.addEventListener('pagehide',()=>{epoch++;pending?.abort();pending=null;$('logout').disabled=false;$('status').textContent='';});
+ window.addEventListener('pagehide',()=>{epoch++;pending?.abort();pending=null;$('logout').disabled=false;showStatus(null);});
  translate();
 }

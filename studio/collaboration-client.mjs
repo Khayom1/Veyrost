@@ -242,7 +242,9 @@ export function collaborationClient(bindTeamLanguage){
   for(const o of overview?.organizations||[]){
    const row=el('article','');row.append(button(o.name+' · '+o.slug+' · '+roleLabel(o.role),async()=>{hideInviteCode();const view=await call({action:'get',orgId:o.id});
     if(view.subjectId!==overview?.subjectId)throw Error('ACCESS_DENIED');
-    selected=o.id;detail=view;left=false;render()}));list.append(row);
+    selected=o.id;detail=view;left=false;render();
+    const heading=$('organization-heading');heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});
+   }));list.append(row);
   }
   if(!overview?.organizations?.length)list.append(el('p',t('No organizations yet.','Организаций пока нет.','Ҳоло ташкилот нест.')));
   if(left)list.append(el('p',t('You left the organization. You’ll need a new invitation to return.',
@@ -274,7 +276,7 @@ export function collaborationClient(bindTeamLanguage){
   renderAcceptance();
   const panel=$('organization');panel.replaceChildren();if(!detail)return;
   const o=detail.organization;
-  panel.append(el('h2',o.name),el('p',o.slug+' · '+roleLabel(o.role)),el('p',o.description),
+  panel.append(el('h2',o.name,{id:'organization-heading',tabIndex:-1}),el('p',o.slug+' · '+roleLabel(o.role)),el('p',o.description),
    el('p',t('Your organization role: ','Ваша роль в организации: ','Нақши шумо дар ташкилот: ')+roleLabel(o.role)+'. '+roleGuide(o.role),{id:'my-organization-role'}));
   if(o.id===joined){
    const next=el('div','',{className:'join-next'});

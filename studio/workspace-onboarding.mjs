@@ -340,7 +340,8 @@ function onboard(dict,scopeHintFactory){
  }
  let visible=true,epoch=0,busy=false,abort=new AbortController(),stage='choose',profile=null,orgs=[],activeOrg=null,projects=[],peek=null,skipProjectWrite=false,
   draft={display:'',username:'',name:'',slug:'',project:''};
- const say=(key,error=false)=>{status.textContent=key?w()[key]:'';status.classList.toggle('error',error)};
+ let statusKeyShown='';
+ const say=(key,error=false)=>{statusKeyShown=key;status.textContent=key?w()[key]:'';status.classList.toggle('error',error)};
  const named=x=>x.trim().length>0&&x.length<=80&&x.isWellFormed()&&!/[\x00-\x1f\x7f]/.test(x);
  const username=x=>/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(x),namespace=x=>/^[a-z][a-z0-9-]{2,38}[a-z0-9]$/.test(x);
  const manager=x=>['owner','administrator','maintainer'].includes(x);
@@ -420,12 +421,13 @@ function onboard(dict,scopeHintFactory){
    f.append(node('small',help,{id:id+'-help'}))}
   return input;
  }
- function error(input,key){
+ function markError(input,key){
   // The page status may clear when another field changes; keep the actual guidance beside its field.
   const id=input.id+'-error',note=$(id)||node('small','',{id,class:'field-error'});
-  note.textContent=w()[key];if(!note.isConnected)input.after(note);
-  input.setAttribute('aria-invalid','true');input.setAttribute('aria-errormessage',id);say(key,true);input.focus();
+  note.dataset.messageKey=key;note.textContent=w()[key];if(!note.isConnected)input.after(note);
+  input.setAttribute('aria-invalid','true');input.setAttribute('aria-errormessage',id);
  }
+ function error(input,key){markError(input,key);say(key,true);input.focus();}
  async function getPersonal(){const data=await profileApi({action:'get'});profile=data.profile;stage='personal';show();}
  async function getOrganizations(){const data=await orgApi({action:'list'});orgs=data.organizations;stage='company';activeOrg=null;skipProjectWrite=false;show();}
  async function openOrg(org,{recovery=false}={}){
@@ -612,7 +614,15 @@ function onboard(dict,scopeHintFactory){
   if(!['choose','denied','scope','resuming'].includes(stage))actions(btn(t.back,()=>{saveMark(null);clearView();stage='choose';say('');show()}));
   lock(busy);if(focus)heading.focus();
  }
- const repaintLanguage=()=>{show(false);if(busy)say('loading');else say('')};
+ const repaintLanguage=()=>{
+  if(!visible){languageUi();return;}
+  // Translate the current form, including its validation, without resubmitting it or moving focus away from the language picker.
+  const invalid=[...content.querySelectorAll('input[aria-invalid="true"]')].map(i=>[i.id,$(i.getAttribute('aria-errormessage'))?.dataset.messageKey]);
+  const currentStatus=statusKeyShown,isError=status.classList.contains('error');
+  show(false);
+  for(const [id,key] of invalid){const input=$(id);if(input&&['badIdentifier','badName'].includes(key))markError(input,key);}
+  say(busy?'loading':currentStatus,!busy&&isError);
+ };
  language.onchange=()=>{chooseLocale();repaintLanguage()};followLocale(repaintLanguage);
  // Normal tab switches do not necessarily fire pagehide. Hide sensitive DOM
  // immediately and only restore ephemeral drafts after a current binding check.
