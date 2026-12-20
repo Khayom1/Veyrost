@@ -380,10 +380,26 @@ export function collaborationClient(bindTeamLanguage){
     box.append(form(t('Team settings','Настройки команды','Танзимоти гурӯҳ'),[
      ['name',t('Team name','Название команды','Номи гурӯҳ'),'text',team.name]
     ],d=>mutate('team_settings',{teamId:team.id,...d})));
-    box.append(form(t('Add or change team member','Добавить или изменить участника команды','Илова ё иваз кардани узви гурӯҳ'),[
+    const assignable=roles.slice(detail.permissions.manage?2:3);
+    const currentRole=id=>team.members.find(m=>m.subjectId===id)?.role;
+    const editMember=form(t('Add or change team member','Добавить или изменить участника команды','Илова ё иваз кардани узви гурӯҳ'),[
      ['subjectId',t('Member','Участник','Узв'),'select',undefined,detail.members.map(m=>({value:m.subjectId,label:m.subjectId}))],
-     ['role',t('Team role','Роль в команде','Нақш дар гурӯҳ'),'select','developer',roleOptions(roles.slice(detail.permissions.manage?2:3))]
-    ],d=>mutate('team_member',{teamId:team.id,...d})));
+     ['role',t('Team role','Роль в команде','Нақш дар гурӯҳ'),'select','developer',roleOptions(assignable)]
+    ],d=>{
+     if(currentRole(d.subjectId)===d.role)throw Error('ROLE_UNCHANGED');
+     return mutate('team_member',{teamId:team.id,...d});
+    });
+    const membersField=editMember.elements.subjectId,roleField=editMember.elements.role;
+    const showSelectedRole=()=>{
+     const current=currentRole(membersField.value);
+     roleField.querySelector('option[disabled]')?.remove();
+     if(current&&!assignable.includes(current)){
+      // Show a nonassignable existing role without making it a possible grant or submission.
+      roleField.prepend(el('option',roleLabel(current),{value:'',disabled:true}));
+      roleField.value='';
+     }else roleField.value=current||'developer';
+    };
+    membersField.addEventListener('change',showSelectedRole);showSelectedRole();box.append(editMember);
    }
    if(detail.permissions.manage)box.append(button(t('Delete team','Удалить команду','Ҳазфи гурӯҳ'),async()=>{
     if(window.confirm(t('Delete the team and its memberships?','Удалить команду и её состав?','Гурӯҳ ва аъзогии онро ҳазф мекунед?')))await mutate('delete_team',{teamId:team.id});

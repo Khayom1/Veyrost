@@ -540,7 +540,8 @@ function onboard(dict,scopeHintFactory){
    section.append(node('p',t.legal,{class:'muted'}));
    if(orgs.length){
     section.append(node('h2',t.existing));const list=node('ul');
-    for(const org of orgs){const li=node('li');li.append(btn(org.name+' · @'+org.slug,()=>{draft.project='';void task(()=>openOrg(org,{recovery:true}))}));list.append(li)}section.append(list)
+    // Choosing a named workspace here is just as explicit as choosing it from the switcher.
+    for(const org of orgs){const li=node('li');li.append(btn(org.name+' · @'+org.slug,()=>void task(()=>pickScope(org))));list.append(li)}section.append(list)
    }
    const {f,controls}=form(section,t.createOrg,()=>{
     if(!named(name.value))return error(name,'badName');

@@ -213,6 +213,20 @@ export async function verifyStudioOnboarding({backend,tokens,users,active,admin}
     body:JSON.stringify({action:'create',name:'Aardvark',slug:'aardvark-earlier',description:''})});return r.status;
   });
   pass(createEarlier===200,'second real authorized company created and sorted before the intended company');
+  // Enter through the ordinary company list, not the workspace switcher. Back and reload should
+  // revalidate that explicit choice, without opening the first company in sorted order.
+  await team.getByRole('button',{name:'Change purpose',exact:true}).click();
+  await team.getByRole('button',{name:/For a company or team/}).click();
+  const namedCompany=team.getByRole('button',{name:'Дастаи Озмоиш · @fixture-studio-onboarding',exact:true});
+  await namedCompany.focus();await team.keyboard.press('Enter');await h(team,'Дастаи Озмоиш').waitFor();
+  await team.waitForFunction(()=>document.querySelector('#content').getAttribute('aria-busy')==='false');
+  pass(await team.evaluate(()=>/^[a-f0-9]{64}$/.test(history.state?.studioScope)&&Object.keys(history.state).length===1),'named company choice stores only an opaque entry hint');
+  await team.getByRole('link',{name:'My activity inbox',exact:true}).click();await team.waitForURL('**/inbox*');
+  await team.goBack();await h(team,'Дастаи Озмоиш').waitFor();
+  await team.goForward();await team.waitForURL('**/inbox*');
+  await team.goBack();await h(team,'Дастаи Озмоиш').waitFor();
+  await team.reload();await h(team,'Дастаи Озмоиш').waitFor();
+  pass(await team.evaluate(()=>document.activeElement?.tagName==='H1'&&!location.search),'named company returns to its focused heading after history navigation and reload');
   await team.getByRole('link',{name:'Open projects and tasks',exact:true}).click();
   await team.getByRole('button',{name:'Долони аввал',exact:true}).waitFor();
   pass(await team.locator('#organization-select option:checked').innerText()==='Дастаи Озмоиш','private Project board opens intentionally selected non-first company');

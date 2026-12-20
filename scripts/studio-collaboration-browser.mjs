@@ -137,6 +137,12 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   await membership.getByLabel('Member',{exact:true}).selectOption(second.ownerId);
   await membership.getByLabel('Team role',{exact:true}).selectOption('maintainer');
   await membership.getByRole('button',{name:'Save',exact:true}).click();await settle(a);
+  await membership.getByLabel('Member',{exact:true}).selectOption(second.ownerId);
+  assert.equal(await membership.getByLabel('Team role',{exact:true}).inputValue(),'maintainer');
+  const teamRevision=(await store.run(actor,{action:'get',orgId:org.id})).organization.revision;
+  await membership.getByRole('button',{name:'Save',exact:true}).click();
+  await a.getByText('This is already the member’s role. Choose a different role if you want to make a change.',{exact:true}).waitFor();
+  assert.equal((await store.run(actor,{action:'get',orgId:org.id})).organization.revision,teamRevision);
   await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
   const teamSettings=b.getByRole('group',{name:'Team settings',exact:true});
   await teamSettings.getByLabel('Team name',{exact:true}).fill('Maintained by second identity');
