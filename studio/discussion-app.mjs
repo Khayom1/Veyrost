@@ -67,7 +67,8 @@ const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta nam
  '<label><span data-studio-language-label>Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></label></header>'+
  '<main><h1 id="heading">Private discussions</h1><p id="scope"></p><p id="status" role="status" aria-live="polite"></p><button id="refresh" type="button">Refresh</button><button id="follow" type="button" aria-pressed="true" hidden>Automatic chat updates</button><span id="live-status" role="status" aria-live="polite"></span>'+
  '<section id="discussion-recovery" aria-labelledby="discussion-recovery-heading" hidden></section><p id="identity"></p><section id="organizations"></section><section id="channels"></section><section id="channel-create"></section>'+
- '<section id="channel-settings"></section><section id="search"></section><section id="messages" aria-label="Messages"></section><section id="composer"></section>'+
+ '<section id="channel-settings"></section><section id="search"></section><section id="messages" aria-label="Messages"></section>'+
+ '<div id="discussion-post-announcement" role="status" aria-live="polite" aria-atomic="true" class="visually-hidden"></div><section id="composer"></section>'+
  '<section id="reports"></section><section id="blocks"></section><section id="audit"></section></main><script src="/discussion.js" defer></script></body></html>';
 const css=':root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}body{margin:0}header,main{max-width:64rem;margin:auto;padding:1rem}'+
  'header{display:flex;justify-content:space-between;align-items:center;gap:1rem}h1,h2,h3,p,li,pre{overflow-wrap:anywhere}'+
@@ -76,6 +77,7 @@ const css=':root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}body
  'button,input,select,textarea{font:inherit;box-sizing:border-box;max-width:100%;min-height:2.75rem}input,textarea{width:100%;padding:.5rem}textarea{min-height:6rem}'+
  'button{padding:.5rem .8rem;margin:.25rem;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid Highlight;outline-offset:3px}'+
  'pre{white-space:pre-wrap;font:inherit}#status{min-height:1.5em}small{display:block}'+
+ '.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}'+
  '#discussion-recovery:not([hidden]){border:1px solid GrayText;border-radius:.65rem;padding:.8rem;margin:.8rem 0}'+
  '#discussion-recovery h2{margin-block-start:0}#discussion-recovery a{display:inline-flex;align-items:center;min-height:2.75rem;margin:.25rem .55rem}'+
  '#discussion-recovery-heading:focus-visible,#discussion-list-heading:focus-visible,#discussion-post-status:focus-visible{outline:3px solid Highlight;outline-offset:3px}'+

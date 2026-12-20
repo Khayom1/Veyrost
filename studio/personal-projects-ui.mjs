@@ -227,11 +227,9 @@ export function personalProjectsClient(){
     const edit=()=>button(w('edit'),()=>{
      delete drafts.editName;delete drafts.editDescription;editing=true;show();$('entry-editName')?.focus();
     },{id:'edit-details'});
-    const firstTask=!selected.tasks.length;
     if(editing)detailsForm(detail,'edit');
     else{
      if(selected.description)detail.append(n('p',selected.description,{class:'dim'}));
-     if(!firstTask)detail.append(edit());
     }
     detail.append(n('h3',w('tasks')));
     if(!selected.tasks.length)detail.append(n('p',w('noTasks'),{class:'dim'}));
@@ -256,7 +254,7 @@ export function personalProjectsClient(){
       accept(await api({action:'addTask',projectId:id,taskId,title}),id);requests.task=null;delete drafts.taskMemo;
      },{write:true,focus:'entry-taskMemo'});
     };detail.append(f);
-    if(firstTask&&!editing){const other=n('div','',{class:'actions'});other.append(edit());detail.append(other);}
+    if(!editing){const other=n('div','',{class:'actions'});other.append(edit());detail.append(other);}
    }
    layout.append(detail);
   }

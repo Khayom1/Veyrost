@@ -11,6 +11,7 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
  const reads=new Map(),posts=new Map(),recoveryVisits=[],postAttempts=[];
  const sessions=new Map(users.map(user=>[randomBytes(32).toString('base64url'),user]));
  let lastFailure=null;let admitted=true,external=0,dropPost=null,releasePost,failHistoryAfterAck=false,failHistory=null,delayNext=false,pendingResolve,releaseDelay,delayed;
+ let holdConfirmedHistory=null;
  const app=createDiscussionApp({enabled:true,store,organizations,admit:async()=>admitted,verifyBrowserSession:async header=>{
   const match=/^__Host-studio-session=([A-Za-z0-9_-]{43})$/.exec(header||'');return match?sessions.get(match[1])||null:null;
  }});
@@ -30,6 +31,9 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
     if(value?.action==='post'){posts.set(token,(posts.get(token)||0)+1);postAttempts.push({token,value})}
     const unavailable=()=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'UNAVAILABLE'})});
     if(failHistory===token&&value?.action==='organization'){failHistory=null;return unavailable()}
+    if(holdConfirmedHistory?.token===token&&value?.action==='organization'){
+     const hold=holdConfirmedHistory;holdConfirmedHistory=null;hold.enter();await hold.resume;
+    }
     const request=new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(post!==null?{body:post}:{}),redirect:'manual'});
     const path=new URL(request.url).pathname;
     let response;
@@ -83,6 +87,10 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   await create.getByLabel('Channel name',{exact:true}).fill('Browser chat');
   await create.getByRole('button',{name:'Create',exact:true}).click();await settle(a);
   const channel=(await store.run(actor,{action:'channels',orgId})).channels.find(x=>x.slug==='browser-chat');assert.ok(channel);
+  const liveReceipt=a.locator('#discussion-post-announcement');
+  const liveReceiptNode=await liveReceipt.elementHandle();
+  assert.ok(liveReceiptNode);assert.equal(await liveReceipt.getAttribute('role'),'status');
+  assert.equal(await liveReceipt.getAttribute('aria-atomic'),'true');assert.equal(await liveReceipt.textContent(),'');
   const xss='<img src=x onerror=window.discussionXss=1>';
   const composer=a.getByRole('group',{name:'New message',exact:true});
   let enterPost;const enteredPost=new Promise(resolve=>{enterPost=resolve});
@@ -109,7 +117,20 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   assert.equal(await a.locator('#composer textarea').count(),0);
   await a.getByRole('button',{name:/^Browser chat ·/}).click();await settle(a);
   assert.equal(await savedText.inputValue(),xss);assert.equal(postAttempts.length,1);
-  await a.getByRole('button',{name:'Retry message',exact:true}).click();await settle(a);
+  let enterHistory,releaseHistory;
+  const enteredHistory=new Promise(resolve=>{enterHistory=resolve}),resumeHistory=new Promise(resolve=>{releaseHistory=resolve});
+  holdConfirmedHistory={token:[...sessions.keys()][0],enter:enterHistory,resume:resumeHistory};
+  const headingLink=a.getByRole('link',{name:'VEYROST Studio',exact:true});
+  try{
+   await a.getByRole('button',{name:'Retry message',exact:true}).click();
+   await a.waitForFunction(()=>document.querySelector('#discussion-post-announcement')?.textContent==='Posted to this discussion.');
+   await enteredHistory;
+   assert.equal(await liveReceipt.textContent(),'Posted to this discussion.');
+   assert.equal(await liveReceiptNode.evaluate(n=>n===document.getElementById('discussion-post-announcement')),true);
+   await headingLink.focus();
+  }finally{releaseHistory()}
+  await settle(a);
+  assert.equal(await headingLink.evaluate(n=>n===document.activeElement),true);
   assert.equal(postAttempts.length,2);assert.deepEqual(postAttempts[0].value,postAttempts[1].value);
   assert.equal(await postStatus.textContent(),'Posted to this discussion.');
   assert.equal(await savedText.inputValue(),'');
@@ -119,7 +140,13 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   const root=initial.messages[0];
   await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
   await b.getByRole('button',{name:/^Browser chat ·/}).click();await settle(b);
-  await b.locator('#messages article').filter({hasText:xss}).getByRole('button',{name:'Reply',exact:true}).click();await settle(b);
+  const beginReply=b.locator('#messages article').filter({hasText:xss}).getByRole('button',{name:'Reply',exact:true});
+  const replyFocused=()=>b.waitForFunction(()=>document.activeElement===document.querySelector('#composer form textarea:not([disabled])')&&document.activeElement?.tagName==='TEXTAREA');
+  await beginReply.focus();await beginReply.press('Enter');await settle(b);await replyFocused();
+  const cancelReply=b.getByRole('button',{name:'Cancel reply',exact:true});
+  await cancelReply.focus();await cancelReply.press('Enter');await settle(b);await replyFocused();
+  assert.equal(await b.getByRole('group',{name:'New message',exact:true}).count(),1);
+  await beginReply.focus();await beginReply.press('Enter');await settle(b);await replyFocused();
   const draft=a.locator('#composer textarea');
   await draft.fill('An unsent, private draft');await draft.focus();await draft.evaluate(n=>n.setSelectionRange(3,7));
   const initialUnreads=(await store.run(actor,{action:'channels',orgId})).channels.find(x=>x.id===channel.id).unread;

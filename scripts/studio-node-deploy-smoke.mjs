@@ -14,6 +14,7 @@ import {fixtureKeys} from './studio-authority-fixture.mjs';
 import guest from '../studio/ide-worker.mjs';
 import {createStudioPrivateEdge} from '../studio/team-fixed-edge.mjs';
 import {createStudioNodeEdgeBinding} from './studio-node-edge-binding.mjs';
+import {proveGracefulStudioWrite} from './studio-node-graceful-write-fixture.mjs';
 import {createRequire} from 'node:module';
 import {openStudioNodeState} from '../studio/team-node-state.mjs';
 import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
@@ -48,12 +49,13 @@ try{
  const registration={clientId:randomUUID(),issuer:'https://identity.example.invalid/auth/v1',dbHost:'localhost',dbPort:Number(rawPort),
   bridgeModule:bridge,enablePersonal:false,appPort:await port(),healthPort:await port()};
  // All endpoints and certificates are disposable. Existing Account receipt verifier with no configured
- // provider explicitly denies proofs; this suite grants no account or user session.
+ // provider explicitly denies proofs; an optional later fixture separately exercises a real signed synthetic session.
  const keys=await fixtureKeys(dir),controls={accountPort:await port(),studioPort:await port()};
  const origin='https://studio.veyrost.com';
- let activationChecks=0,denyAt=Infinity;
+ let activationChecks=0,denyAt=Infinity,fixtureSubject=null,fixtureAuthority=null;
+ const rejecting=studioAccountBinding({});
  account=await startAccountPrivateBridge({...registration,origin},{...controls,tls:keys.account,
-  receiptAuthority:studioAccountBinding({}),eligible:async()=>false,healthy:async()=>true,
+  receiptAuthority:{fetch:req=>(fixtureAuthority??rejecting).fetch(req)},eligible:async q=>q.subject===fixtureSubject,healthy:async()=>true,
   activationReady:async()=>++activationChecks<denyAt,
   readRegistration:async()=>({issuer:registration.issuer,clientId:registration.clientId,redirect:origin+'/auth/callback',scopes:['openid'],active:true})});
  const module=fileURLToPath(new URL('../hosting/studio-authority/operator-module.mjs',import.meta.url));
@@ -127,6 +129,11 @@ try{
  await writeFile(join(credentials,'authority-ca.pem'),keys.other.cert);
  app=run();assert.equal((await app.closed)[0],1);app=null;await assert.rejects(health('/readyz'));
  await writeFile(join(credentials,'authority-ca.pem'),keys.studio.ca);
+ if(process.env.STUDIO_QA_GRACEFUL_WRITE==='1'){
+  await proveGracefulStudioWrite({dir,adapter:bridge,operatorModule:module,reg:registration,db,at,health,
+   start:async()=>{app=run();await ready();return app;},clear:()=>{app=null;},
+   setAuthority:(subject,authority)=>{fixtureSubject=subject;fixtureAuthority=authority;}});
+ }
  await db.query('alter role studio_identity_login_backend nologin');
  app=run();assert.equal((await app.closed)[0],1);assert.match(app.output(),/Studio not started/);app=null;
  await assert.rejects(health('/readyz'));

@@ -61,6 +61,7 @@ export function discussionClient(bindTeamLanguage){
  const areas=['organizations','channels','channel-create','channel-settings','search','messages','composer','reports','blocks','audit'];
  function clearPrivate(){
   stopPulse();catchingUp=false;historyFloor=0;dirtyMessageForm=false;$('live-status').textContent='';$('follow').hidden=true;
+  announcePostReceipt('');
   subject='';orgId=channelId=null;organizations=[];organization=null;channels=messages=reports=blocks=audit=[];
   nextCursor=latestSeq=0;threadId=replyId=null;query='';pendingPost=postReceipt=null;reportCursor=0;reportMore=false;$('identity').textContent='';
   document.querySelectorAll('input,textarea').forEach(n=>n.value='');areas.forEach(id=>$(id).replaceChildren());
@@ -128,7 +129,7 @@ export function discussionClient(bindTeamLanguage){
   stopPulse();pulseWait=5000;busy=true;const start=epoch,token=++serial;
   $('status').textContent=t('Working…','Выполняется…','Иҷро мешавад…');
   document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=true);
-  try{await fn();if(start===epoch&&token===serial&&visible)$('status').textContent=t('Up to date.','Обновлено.','Нав карда шуд.')}
+  try{await fn();if(start===epoch&&token===serial&&visible){$('status').textContent=t('Up to date.','Обновлено.','Нав карда шуд.');return true}}
   catch(error){
    if(start!==epoch||token!==serial||!visible)return;
    if(error.message==='ACCESS_DENIED'||error.message==='SIGN_IN_REQUIRED'){loseAccess(error.message,true);return}
@@ -143,7 +144,11 @@ export function discussionClient(bindTeamLanguage){
    if(start===epoch&&token===serial){busy=false;if(visible)document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=false);schedulePulse()}
   }
  }
- function button(label,action){const n=el('button',label,{type:'button'});n.onclick=()=>task(action);return n}
+ function button(label,action,after){
+  const n=el('button',label,{type:'button'});n.onclick=async()=>{if(await task(action))after?.()};return n;
+ }
+ // Local composer transitions redraw a temporarily disabled field; focus it only after task cleanup.
+ const focusComposer=()=>$('composer').querySelector('form textarea')?.focus();
  function form(title,fields,label,submit){
   const f=el('form',''),group=el('fieldset','');group.append(el('legend',title));
   for(const field of fields){
@@ -215,6 +220,18 @@ export function discussionClient(bindTeamLanguage){
   await loadOrg();return result;
  }
  const samePostScope=post=>post?.subject===subject&&post.orgId===orgId&&post.channelId===channelId;
+ function announcePostReceipt(text){
+  // The live region is present before the post and survives composer/history redraws.
+  const status=$('discussion-post-announcement');if(status.textContent!==text)status.textContent=text;
+ }
+ const receiptLabel=()=>postReceipt.removed?
+  t('The earlier post was confirmed but has been removed.','Предыдущая отправка подтверждена, но сообщение удалено.','Паёми пешина тасдиқ шуд, аммо он ҳазф шудааст.'):
+  postReceipt.historyPending?t('Posted to this discussion. Refresh history to see it.','Сообщение отправлено. Обновите историю, чтобы увидеть его.','Паём фиристода шуд. Барои дидан таърихро нав кунед.'):
+  t('Posted to this discussion.','Сообщение отправлено в обсуждение.','Паём ба ин муҳокима фиристода шуд.');
+ function focusPostReceipt(){
+  // An async confirmation must not take focus back from another control.
+  if(document.activeElement===document.body)$('discussion-post-status')?.focus();
+ }
  async function sendDiscussionPost(post){
   if(post!==pendingPost||!samePostScope(post)||!chosen()?.writable)return;
   const retry=post.state==='uncertain';post.state='sending';renderComposer(chosen());
@@ -235,21 +252,24 @@ export function discussionClient(bindTeamLanguage){
   // create a new post with a new key after a refresh error.
   pendingPost=null;
   postReceipt={subject:post.subject,orgId:post.orgId,channelId:post.channelId,removed:receipt.deleted===true,historyPending:false};
-  replyId=null;query='';renderComposer(chosen());
+  replyId=null;query='';renderComposer(chosen());announcePostReceipt(receiptLabel());
   try{await loadOrg()}
   catch(error){
    if(['ACCESS_DENIED','SIGN_IN_REQUIRED','STALE'].includes(error.message))throw error;
    if(!visible||!samePostScope(postReceipt))throw Error('STALE');
-   postReceipt.historyPending=true;renderComposer(chosen());$('discussion-post-status')?.focus();
+   postReceipt.historyPending=true;renderComposer(chosen());announcePostReceipt(receiptLabel());focusPostReceipt();
    throw Error('POST_HISTORY_PENDING');
   }
-  $('discussion-post-status')?.focus();
+  focusPostReceipt();
  }
  function renderComposer(ch,draft=''){
   const area=$('composer');area.replaceChildren();
-  if(!ch?.writable){if(samePostScope(pendingPost))pendingPost=null;return}
-  const notice=text=>el('p',text,{id:'discussion-post-status',role:'status',tabIndex:-1,className:'post-status'});
-  if(pendingPost?.subject===subject){
+  if(!ch?.writable){if(samePostScope(pendingPost))pendingPost=null;announcePostReceipt('');return}
+  const hasPendingPost=pendingPost?.subject===subject;
+  const receiptText=!hasPendingPost&&samePostScope(postReceipt)?receiptLabel():'';
+  if($('discussion-post-announcement').textContent!==receiptText)announcePostReceipt('');
+  const notice=(text,live=true)=>el('p',text,{id:'discussion-post-status',...(live?{role:'status'}:{}),tabIndex:-1,className:'post-status'});
+  if(hasPendingPost){
    const post=pendingPost,here=samePostScope(post),sending=post.state==='sending';
    area.append(notice(here?(sending?t('Sending message…','Отправка сообщения…','Паём фиристода мешавад…'):
     t('Posting was not confirmed. Retry this exact message without creating a duplicate.','Отправка не подтверждена. Повторите отправку того же сообщения без дубликата.','Фиристодани паём тасдиқ нашуд. Ҳамин паёмро бе нусхаи такрорӣ аз нав фиристед.')):
@@ -266,11 +286,7 @@ export function discussionClient(bindTeamLanguage){
     pendingPost=null;renderComposer(ch);
    }));
   }else{
-   if(samePostScope(postReceipt)){
-    area.append(notice(postReceipt.removed?t('The earlier post was confirmed but has been removed.','Предыдущая отправка подтверждена, но сообщение удалено.','Паёми пешина тасдиқ шуд, аммо он ҳазф шудааст.'):
-     postReceipt.historyPending?t('Posted to this discussion. Refresh history to see it.','Сообщение отправлено. Обновите историю, чтобы увидеть его.','Паём фиристода шуд. Барои дидан таърихро нав кунед.'):
-     t('Posted to this discussion.','Сообщение отправлено в обсуждение.','Паём ба ин муҳокима фиристода шуд.')));
-   }
+   if(receiptText)area.append(notice(receiptText,false));
    area.append(form(replyId?t('Reply in thread','Ответ в ветке','Ҷавоб дар ришта'):t('New message','Новое сообщение','Паёми нав'),[
     ['body',t('Message text','Текст сообщения','Матни паём'),'textarea',draft]
    ],t('Send message','Отправить сообщение','Фиристодани паём'),v=>{
@@ -278,7 +294,7 @@ export function discussionClient(bindTeamLanguage){
     postReceipt=null;pendingPost={subject,orgId,channelId,parentId:replyId,body:v.body,key:crypto.randomUUID(),state:'ready'};
     return sendDiscussionPost(pendingPost);
    }));
-   if(replyId)area.append(button(t('Cancel reply','Отменить ответ','Бекор кардани ҷавоб'),async()=>{replyId=null;render()}));
+   if(replyId)area.append(button(t('Cancel reply','Отменить ответ','Бекор кардани ҷавоб'),()=>{replyId=null;render()},focusComposer));
   }
   if(busy)area.querySelectorAll('button,textarea').forEach(n=>n.disabled=true);
  }
@@ -299,7 +315,7 @@ export function discussionClient(bindTeamLanguage){
    if(msg.parentId)article.append(el('small',t('Reply to ','Ответ на ','Ҷавоб ба ')+msg.parentId));
    article.append(el('pre',msg.deleted?t('Message removed','Сообщение удалено','Паём ҳазф шуд'):msg.body));
    if(!msg.deleted&&!msg.parentId)article.append(button(t('View thread','Открыть ветку','Дидани ришта'),async()=>{threadId=msg.id;query='';await loadMessages(false)}));
-   if(ch.writable&&!msg.deleted&&!msg.parentId)article.append(button(t('Reply','Ответить','Ҷавоб'),async()=>{replyId=msg.id;render();$('composer').querySelector('textarea')?.focus()}));
+   if(ch.writable&&!msg.deleted&&!msg.parentId)article.append(button(t('Reply','Ответить','Ҷавоб'),()=>{replyId=msg.id;render()},focusComposer));
    if(msg.editable)article.append(form(t('Edit message','Изменить сообщение','Таҳрири паём'),[
     ['body',t('Message text','Текст сообщения','Матни паём'),'textarea',msg.body]
    ],t('Save edit','Сохранить изменение','Сабти таҳрир'),v=>change({action:'edit',channelId,messageId:msg.id,revision:msg.revision,body:v.body})));
@@ -335,7 +351,9 @@ export function discussionClient(bindTeamLanguage){
   $('scope').textContent=t('Recent messages update while this chat is open. Older history and searches can be refreshed manually.','Новые сообщения появляются в открытом чате. Для истории и поиска используйте обновление.','Паёмҳои нав дар чати кушода намоён мешаванд. Таърих ва натиҷаҳои ҷустуҷӯро дастӣ нав кунед.');
   $('refresh').textContent=t('Refresh','Обновить','Нав кардан');
   $('identity').textContent=subject?t('Account identifier: ','Идентификатор Account: ','Шиносаи Account: ')+subject:'';
-  areas.forEach(id=>$(id).replaceChildren());renderRecovery();if(recovery)return;
+  areas.forEach(id=>$(id).replaceChildren());renderRecovery();
+  if(!chosen()?.writable)announcePostReceipt('');
+  if(recovery)return;
   $('organizations').append(el('h2',t('Organizations','Организации','Ташкилотҳо'),{id:'discussion-list-heading',tabIndex:-1}));
   if(!organizations.length&&subject)$('organizations').append(el('p',t(
    'Create or join a team from your Studio workspace to see its discussions here.',
