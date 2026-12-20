@@ -184,18 +184,21 @@ export function discussionClient(bindTeamLanguage){
   if(channelId&&!channels.some(c=>c.id===channelId))channelId=null;
   if(channelId)await loadMessages(false);else{messages=reports=audit=[];render()}
  }
- async function loadMessages(more){
+ async function loadMessages(more,view=null){
   catchingUp=false;
   const start=epoch,id=channelId;
   // Enter an active channel at its recent conversation; explicit earlier-history loads are separate.
-  if(!more)historyFloor=query||threadId?0:Math.max(0,(chosen()?.latestSeq||0)-20);
-  const cursor=more?nextCursor:historyFloor;
-  const value=await call(query?{action:'search',channelId:id,cursor,query}:
-   {action:'messages',channelId:id,cursor,threadId});
+  const nextQuery=view?view.query:query,nextThread=view?view.threadId:threadId;
+  const floor=more?historyFloor:nextQuery||nextThread?0:Math.max(0,(chosen()?.latestSeq||0)-20);
+  const cursor=more?nextCursor:floor;
+  const value=await call(nextQuery?{action:'search',channelId:id,cursor,query:nextQuery}:
+   {action:'messages',channelId:id,cursor,threadId:nextThread});
   const cases=await call({action:'reports',channelId:id,cursor:0});
   const history=chosen()?.manage?await call({action:'audit',channelId:id}):{audit:[]};
   if(start!==epoch||!visible||channelId!==id)throw Error('STALE');
-  messages=more?[...messages,...value.messages]:value.messages;
+  // Change the composer destination only when the corresponding history is ready.
+  if(view){threadId=nextThread;query=nextQuery;replyId=null;}
+  historyFloor=floor;messages=more?[...messages,...value.messages]:value.messages;
   nextCursor=value.nextCursor;latestSeq=value.latestSeq;reports=cases.reports;reportCursor=cases.nextCursor;reportMore=cases.more;audit=history.audit;
   if(samePostScope(postReceipt))postReceipt.historyPending=false;
   render();
@@ -287,20 +290,23 @@ export function discussionClient(bindTeamLanguage){
    }));
   }else{
    if(receiptText)area.append(notice(receiptText,false));
-   area.append(form(replyId?t('Reply in thread','Ответ в ветке','Ҷавоб дар ришта'):t('New message','Новое сообщение','Паёми нав'),[
+   const parentId=threadId||replyId;
+   if(threadId&&!messages.some(m=>m.id===threadId&&!m.deleted))return;
+   area.append(form(parentId?t('Reply in thread','Ответ в ветке','Ҷавоб дар ришта'):t('New message','Новое сообщение','Паёми нав'),[
     ['body',t('Message text','Текст сообщения','Матни паём'),'textarea',draft]
    ],t('Send message','Отправить сообщение','Фиристодани паём'),v=>{
     if(pendingPost||!chosen()?.writable)return;
-    postReceipt=null;pendingPost={subject,orgId,channelId,parentId:replyId,body:v.body,key:crypto.randomUUID(),state:'ready'};
+    postReceipt=null;pendingPost={subject,orgId,channelId,parentId,body:v.body,key:crypto.randomUUID(),state:'ready'};
     return sendDiscussionPost(pendingPost);
    }));
-   if(replyId)area.append(button(t('Cancel reply','Отменить ответ','Бекор кардани ҷавоб'),()=>{replyId=null;render()},focusComposer));
+   if(replyId&&!threadId)area.append(button(t('Cancel reply','Отменить ответ','Бекор кардани ҷавоб'),()=>{replyId=null;render()},focusComposer));
   }
   if(busy)area.querySelectorAll('button,textarea').forEach(n=>n.disabled=true);
  }
  function renderMessages(ch){
   dirtyMessageForm=false;
   $('messages').replaceChildren();
+  if(threadId)$('messages').append(el('h3',t('Thread','Ветка','Ришта'),{id:'discussion-thread-title',tabIndex:-1}));
   if(historyFloor>0&&!query&&!threadId)$('messages').append(button(t('Load earlier messages','Предыдущие сообщения','Паёмҳои пешинаро нишон деҳ'),loadEarlier));
   if(ch.archived)$('messages').append(el('p',t('This channel is archived.','Канал архивирован.','Канал бойгонӣ шудааст.')));
   if(!messages.length&&query)$('messages').append(el('p',t(
@@ -314,8 +320,8 @@ export function discussionClient(bindTeamLanguage){
    article.append(el('small',msg.author+' · '+new Date(msg.at).toLocaleString(locale())));
    if(msg.parentId)article.append(el('small',t('Reply to ','Ответ на ','Ҷавоб ба ')+msg.parentId));
    article.append(el('pre',msg.deleted?t('Message removed','Сообщение удалено','Паём ҳазф шуд'):msg.body));
-   if(!msg.deleted&&!msg.parentId)article.append(button(t('View thread','Открыть ветку','Дидани ришта'),async()=>{threadId=msg.id;query='';await loadMessages(false)}));
-   if(ch.writable&&!msg.deleted&&!msg.parentId)article.append(button(t('Reply','Ответить','Ҷавоб'),()=>{replyId=msg.id;render()},focusComposer));
+   if(!threadId&&!msg.deleted&&!msg.parentId)article.append(button(t('View thread','Открыть ветку','Дидани ришта'),()=>loadMessages(false,{threadId:msg.id,query:''}),()=>$('discussion-thread-title')?.focus()));
+   if(ch.writable&&!threadId&&!msg.deleted&&!msg.parentId)article.append(button(t('Reply','Ответить','Ҷавоб'),()=>{replyId=msg.id;render()},focusComposer));
    if(msg.editable)article.append(form(t('Edit message','Изменить сообщение','Таҳрири паём'),[
     ['body',t('Message text','Текст сообщения','Матни паём'),'textarea',msg.body]
    ],t('Save edit','Сохранить изменение','Сабти таҳрир'),v=>change({action:'edit',channelId,messageId:msg.id,revision:msg.revision,body:v.body})));
@@ -385,7 +391,7 @@ export function discussionClient(bindTeamLanguage){
     ['name',t('Channel name','Название канала','Номи канал'),'text','']
    ],t('Create','Создать','Сохтан'),async v=>{
     const result=await call({action:'create_channel',orgId,teamId:v.scope||null,slug:v.slug,name:v.name});
-    channelId=result.channelId;await loadOrg();
+    channelId=result.channelId;threadId=replyId=null;query='';await loadOrg();
    }));
   }
   $('blocks').append(el('h2',t('Hidden authors','Скрытые авторы','Муаллифони пинҳон')));
@@ -400,8 +406,8 @@ export function discussionClient(bindTeamLanguage){
   ],t('Save settings','Сохранить настройки','Сабти танзимот'),v=>change({action:'channel_settings',channelId,revision:ch.revision,name:v.name,archived:v.archived==='true'})));
   $('search').append(form(t('Search messages','Поиск сообщений','Ҷустуҷӯи паёмҳо'),[
    ['query',t('Search text','Текст поиска','Матни ҷустуҷӯ'),'text',query]
-  ],t('Search','Найти','Ҷустуҷӯ'),async v=>{query=v.query;threadId=null;await loadMessages(false)}));
-  if(query||threadId)$('search').append(button(t('Show all messages','Все сообщения','Ҳамаи паёмҳо'),async()=>{query='';threadId=null;await loadMessages(false)}));
+  ],t('Search','Найти','Ҷустуҷӯ'),v=>loadMessages(false,{query:v.query,threadId:null})));
+  if(query||threadId)$('search').append(button(t('Show all messages','Все сообщения','Ҳамаи паёмҳо'),()=>loadMessages(false,{query:'',threadId:null})));
   renderMessages(ch);
   renderComposer(ch);
   $('reports').append(el('h2',t('Reports','Жалобы','Шикоятҳо')));

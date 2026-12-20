@@ -193,6 +193,34 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   await a.getByRole('group',{name:'Search messages',exact:true}).getByRole('button',{name:'Search',exact:true}).click();await settle(a);
   assert.equal(await a.locator('#messages article').count(),1);
   await a.getByRole('button',{name:'Show all messages',exact:true}).click();await settle(a);
+  // The visible thread determines where the ordinary composer posts, even without a separate Reply click.
+  await a.setViewportSize({width:320,height:760});
+  const rootCard=a.locator('#messages article').filter({has:a.locator('pre').filter({hasText:root.body})});
+  await rootCard.getByRole('button',{name:'View thread',exact:true}).click();await settle(a);
+  const threadText='Thread composer: a teammate should see this beneath the root.';
+  await a.locator('#composer form textarea').fill(threadText);
+  await a.getByRole('button',{name:'Send message',exact:true}).click();await settle(a);
+  const checkParent=async(body,parentId)=>{
+   const all=await store.run(second,{action:'messages',channelId:channel.id,cursor:0,threadId:null});
+   const matches=all.messages.filter(m=>m.body===body);
+   assert.equal(matches.length,1);assert.equal(matches[0].parentId,parentId,'Stored message parent must match the open conversation');
+  };
+  await checkParent(threadText,root.id);
+  const inThread=await store.run(second,{action:'messages',channelId:channel.id,cursor:0,threadId:root.id});
+  assert.equal(inThread.messages.filter(m=>m.body===threadText).length,1);
+  assert.equal(await a.locator('#messages article pre').filter({hasText:threadText}).count(),1);
+  for(const [lang,title] of [['ru','Ответ в ветке'],['tg','Ҷавоб дар ришта'],['en','Reply in thread']]){
+   await a.locator('#language').selectOption(lang);
+   assert.equal(await a.getByRole('group',{name:title,exact:true}).count(),1);
+   assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
+  await a.getByRole('button',{name:'Show all messages',exact:true}).click();await settle(a);
+  const generalText='Channel composer: a separate top-level conversation.';
+  await a.getByRole('group',{name:'New message',exact:true}).getByLabel('Message text',{exact:true}).fill(generalText);
+  await a.getByRole('button',{name:'Send message',exact:true}).click();await settle(a);
+  await checkParent(generalText,null);
+  assert.equal((await store.run(second,{action:'messages',channelId:channel.id,cursor:0,threadId:root.id})).messages.some(m=>m.body===generalText),false);
+  console.log('PASS 320px active thread sends exactly one persisted reply without extra Reply click; EN/RU/TG composer stays in thread; Show all restores channel posting');
   for(const [lang,heading] of [['ru','Приватные обсуждения'],['tg','Муҳокимаҳои хусусӣ'],['en','Private discussions']]){
    await a.locator('#language').selectOption(lang);await a.getByRole('heading',{level:1,name:heading,exact:true}).waitFor();
    assert.equal(await a.locator('html').getAttribute('lang'),lang);

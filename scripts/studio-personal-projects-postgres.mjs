@@ -165,12 +165,53 @@ try{
  await page.getByRole('combobox',{name:'Забон'}).selectOption('ru');
  await page.getByRole('button',{name:'Изменить сведения о проекте'}).click();
  await page.getByLabel('Название проекта',{exact:true}).last().fill('Приложение Сомон');
- await page.getByRole('button',{name:'Сохранить изменения'}).click();
+ // Chromium headless has no OS app switcher. Drive only visibility; the entry
+ // page, reads, revision and later explicit save use the actual PG-backed app.
+ const visibility=state=>page.evaluate(state=>{
+  Object.defineProperty(document,'visibilityState',{configurable:true,value:state});
+  document.dispatchEvent(new Event('visibilitychange'));
+ },state);
+ const settled=()=>page.waitForFunction(()=>document.querySelector('#contents').getAttribute('aria-busy')==='false');
+ const savedName='Барномаи Сомон ҒӢҚӮҲҶ',saveLabel='Сохранить изменения';
+ const second=(await rpc(0,{action:'list'})).projects.find(x=>x.name===savedName).id;
+ await page.locator('#entry-editDescription').fill('Локальный черновик, не сохранён');
+ await visibility('hidden');same(await page.locator('#contents').innerText(),'','hidden editor removed');
+ await visibility('visible');await settled();
+ same(await page.getByRole('button',{name:saveLabel}).count(),1,'unchanged owner project reopens its unsaved detail editor');
+ same(await page.locator('#entry-editName').inputValue(),'Приложение Сомон','draft name survives temporary hide');
+ same(await page.locator('#entry-editDescription').inputValue(),'Локальный черновик, не сохранён','draft description survives temporary hide');
+ same((await rpc(0,{action:'get',projectId:second})).project.name,savedName,'returning to app does not write the draft');
+ const persisted=await page.evaluate(()=>[...Object.values(sessionStorage),...Object.values(localStorage)].join(' '));
+ same(persisted.includes('Локальный черновик'),false,'draft is not saved to browser storage');
+ await page.getByRole('button',{name:saveLabel}).click();
  await wait(page.locator('#project-title'),'Приложение Сомон');
  await page.goto(href('/personal-projects#lang=en'));
  await page.getByRole('button',{name:/Приложение Сомон/}).click();
  same(await page.getByRole('checkbox',{name:'Санҷидани лоиҳа'}).isChecked(),true,'stored checkbox survives navigation');
  same(await page.locator('html').getAttribute('lang'),'en','explicit fragment beats previous language');
+ await page.getByRole('button',{name:'Edit project details'}).click();
+ await page.locator('#entry-editName').fill('Unsaved older name');await visibility('hidden');
+ const rev=(await rpc(0,{action:'get',projectId:second})).project.revision;
+ await rpc(0,{action:'update',projectId:second,revision:rev,name:'Приложение Сомон',description:'Newer confirmed edit'});
+ await visibility('visible');await settled();
+ same(await page.locator('#entry-editName').count(),0,'a concurrently updated revision does not reopen the old editor');
+ same(await page.locator('#status').textContent(),'This project changed while you were away. The latest details are shown; your draft was not saved.','a changed revision explains the discarded draft');
+ await page.getByText('Newer confirmed edit',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Edit project details'}).click();
+ same(await page.locator('#entry-editName').inputValue(),'Приложение Сомон','fresh edit starts from confirmed version');
+ await page.locator('#entry-editName').fill('Cancelled draft');
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();await visibility('hidden');await visibility('visible');await settled();
+ same(await page.locator('#entry-editName').count(),0,'explicit cancel is not reopened');
+ await page.getByRole('button',{name:'Edit project details'}).click();
+ await page.locator('#entry-editName').fill('Only the selected project');
+ await page.getByRole('button',{name:/Updated title/}).click();await settled();
+ await page.getByRole('button',{name:'Edit project details'}).click();
+ same(await page.locator('#entry-editName').inputValue(),'Updated title','selecting a different project starts its own editor');
+ await page.locator('#entry-editName').fill('Page-local draft');await page.reload();
+ await page.getByRole('button',{name:/Updated title/}).click();await page.getByRole('button',{name:'Edit project details'}).click();
+ same(await page.locator('#entry-editName').inputValue(),'Updated title','full page reload does not retain the draft');
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByRole('button',{name:/Приложение Сомон/}).click();await settled();
  browserActor=1;
  await page.getByRole('button',{name:'Refresh projects'}).click();
  await page.getByText(/Your account changed/).waitFor();
@@ -178,6 +219,13 @@ try{
  same(await page.getByText('Independent B',{exact:true}).count(),0,'stale page does not reveal new account');
  await page.reload();await page.getByRole('button',{name:/Independent B/}).waitFor();
  same(await page.getByText('Приложение Сомон',{exact:true}).count(),0,'new browser account sees only its own project');
+ await page.getByRole('button',{name:/Independent B/}).click();
+ await page.getByRole('button',{name:'Edit project details'}).click();
+ await page.locator('#entry-editDescription').fill('Unsaved B-only details');
+ await visibility('hidden');browserActor=0;await visibility('visible');
+ await page.getByText(/Your account changed/).waitFor();
+ same(await page.locator('#entry-editDescription').count(),0,'no editor on return to a changed Account');
+ same(await page.locator('#contents').innerText(),'Sign in with VEYROST Account','return reveals no prior draft or new-account data');
  for(const [width,language] of [[360,'tg'],[412,'ru']]){
   const fresh=make();browserActor=users.length;users.push(fresh);tokens.push(randomBytes(32).toString('base64url'));active.add(fresh.sessionId);
   await db.query('insert into studio_identity_private.subjects(id,issuer) values($1,$2)',[fresh.ownerId,issuer]);

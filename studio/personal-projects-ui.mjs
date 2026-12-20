@@ -66,6 +66,7 @@ export function personalProjectsClient(){
   saved:['Saved.','Захира шуд.','Сохранено.'],
   denied:['Your account changed or your session expired. Open Studio again to continue.','Ҳисоб иваз шуд ё муҳлати нишаст гузашт. Барои идома Studio-ро боз кушоед.','Аккаунт сменился или срок сеанса истёк. Откройте Studio заново.'],
   conflict:['This item changed in another tab. Refresh to see the latest version.','Ин ҷузъ дар варақаи дигар тағйир ёфт. Барои дидани нусхаи охирин рӯйхатро нав кунед.','Элемент изменился в другой вкладке. Обновите данные, чтобы увидеть актуальную версию.'],
+  changedAway:['This project changed while you were away. The latest details are shown; your draft was not saved.','Дар вақти набуданатон лоиҳа тағйир ёфт. Ҷузъиёти охирин нишон дода шудааст; сиёҳнависи шумо захира нашуд.','Пока вас не было, проект изменился. Показаны актуальные сведения; ваш черновик не сохранён.'],
   blocked:['Too many requests or this workspace reached its current limit.','Дархост аз ҳад зиёд аст ё фазо ба ҳадди ҷории худ расид.','Слишком много запросов или достигнут лимит рабочего пространства.'],
   invalid:['Check the fields and try again.','Майдонҳоро тафтиш кунед ва аз нав кӯшиш кунед.','Проверьте поля и попробуйте снова.'],
   unknown:['Could not confirm the result. Refresh, or retry with the same values.','Натиҷа тасдиқ нашуд. Рӯйхатро нав кунед ё бо ҳамон маълумот такрор кунед.','Не удалось подтвердить результат. Обновите или повторите с теми же данными.']
@@ -108,8 +109,8 @@ export function personalProjectsClient(){
   lang.onchange=()=>{switchLocale();translate()};followLocale(translate);translate();return;
  }
  let view=[],selected=null,editing=false,denied=false,loaded=false,busy=false,visible=true,epoch=0,abort=new AbortController();
- let drafts={},requests={},resumeId=null;
- const reset=()=>{view=[];selected=null;editing=false;loaded=false;busy=false;drafts={};requests={};};
+ let drafts={},requests={},resumeId=null,resumeEdit=null;
+ const reset=()=>{view=[];selected=null;editing=false;loaded=false;busy=false;drafts={};requests={};resumeEdit=null;};
  function lock(state){content.setAttribute('aria-busy',String(state));content.querySelectorAll('button,input').forEach(el=>el.disabled=state);}
  async function api(value){
   const signal=abort.signal,local=new AbortController(),stop=()=>local.abort(),timer=setTimeout(stop,14000);
@@ -128,9 +129,9 @@ export function personalProjectsClient(){
   const generation=epoch;
   busy=true;lock(true);say('loading');
   try{
-   await fn();
+   const outcome=await fn();
    if(generation!==epoch||!visible)return;
-   show();say(write?'saved':'');
+   show();say(write?'saved':outcome==='changedAway'?'changedAway':'');
   }catch(e){
    if(generation!==epoch||!visible)return;
    const code=['denied','conflict','blocked','invalid'].includes(e?.message)?e.message:'unknown';
@@ -182,7 +183,7 @@ export function personalProjectsClient(){
   const name=field(form,prefix+'Name',w('name'),80,true,create?'':selected.name);
   const description=field(form,prefix+'Description',w('description'),300,false,create?'':selected.description);
   const submit=n('button',w(create?'create':'save'),{class:'primary',type:'submit'}),actions=n('div','',{class:'actions'});
-  actions.append(submit);if(!create)actions.append(button(w('cancel'),()=>{editing=false;show();$('edit-details')?.focus();}));
+  actions.append(submit);if(!create)actions.append(button(w('cancel'),()=>{delete drafts.editName;delete drafts.editDescription;editing=false;show();$('edit-details')?.focus();}));
   form.append(actions);container.append(form);
   form.onsubmit=e=>{
    e.preventDefault();if(!name.value.trim()){say('invalid',true);name.focus();return;}
@@ -262,15 +263,32 @@ export function personalProjectsClient(){
  }
  lang.onchange=()=>{switchLocale();show();};followLocale(show);
  function hide(discard=false){
-  if(visible){resumeId=selected?.id??null;visible=false;epoch++;abort.abort();content.replaceChildren();say('');}
+  if(visible){
+   resumeId=selected?.id??null;
+   // Retain only an idle edit in this document. A write with an uncertain
+   // outcome must be reread, never resumed as a second edit or resent.
+   resumeEdit=!discard&&editing&&!busy&&selected?{id:selected.id,revision:selected.revision,
+    name:drafts.editName??selected.name,description:drafts.editDescription??selected.description}:null;
+   delete drafts.editName;delete drafts.editDescription;
+   visible=false;epoch++;abort.abort();content.replaceChildren();say('');
+  }
   if(discard){reset();resumeId=null;}else{view=[];selected=null;loaded=busy=false;editing=false;}
  }
  function resume(){
   if(visible||document.visibilityState==='hidden')return;
+  const id=resumeId,edit=resumeEdit;resumeId=resumeEdit=null;
   visible=true;abort=new AbortController();show();
-  void run(async()=>{await fetchList();if(resumeId&&view.some(p=>p.id===resumeId)){
-   const id=resumeId;const result=await api({action:'get',projectId:id});accept(result,id);
-  }resumeId=null;});
+  void run(async()=>{
+   await fetchList();
+   if(!id||!view.some(p=>p.id===id))return;
+   accept(await api({action:'get',projectId:id}),id);
+   // Both reads use this document's current Account/session binding. Do not
+   // place drafts in the DOM until the id and saved revision still agree.
+   if(edit?.id===selected.id){
+    if(edit.revision!==selected.revision)return 'changedAway';
+    drafts.editName=edit.name;drafts.editDescription=edit.description;editing=true;
+   }
+  });
  }
  window.addEventListener('pagehide',()=>hide(true));
  window.addEventListener('pageshow',e=>{if(e.persisted)resume();});
