@@ -86,7 +86,12 @@ function setMode(next){
 }
 for(const button of document.querySelectorAll("[data-mode]"))button.addEventListener("click",()=>{if(!busy){setMode(button.dataset.mode);$("login").elements.email.focus();}});
 
-function status(key=""){message=key;$("status").textContent=copy[lang][key]||copy[lang].unavailable;if(!key)$("status").textContent="";}
+Object.assign(copy.en,{consentUnavailable:"This sign-in request is no longer available. Return to the app and start sign-in again, or stay in VEYROST Account.",stayInAccount:"Stay in VEYROST Account"});
+Object.assign(copy.ru,{consentUnavailable:"Этот запрос на вход больше недоступен. Вернитесь в приложение и начните вход заново или останьтесь в VEYROST Account.",stayInAccount:"Остаться в VEYROST Account"});
+Object.assign(copy.tg,{consentUnavailable:"Ин дархости воридшавӣ дигар дастрас нест. Ба барнома баргардед ва воридшавиро аз нав оғоз кунед, ё дар VEYROST Account бимонед.",stayInAccount:"Дар VEYROST Account мондан"});
+function status(key=""){message=key;$("status").textContent=copy[lang][key]||copy[lang].unavailable;if(!key)$("status").textContent="";
+ $("consent-home").hidden=key!=="consentUnavailable";}
+const unavailableConsentStatus=statusCode=>[400,403,404].includes(statusCode);
 function language(){lang=Object.hasOwn(copy,$("language").value)?$("language").value:"en";document.documentElement.lang=lang;for(const el of document.querySelectorAll("[data-i]"))el.textContent=copy[lang][el.dataset.i];$("expires").textContent=copy[lang][refreshable?"renewableExpiry":"expires"];status(message);renderPrivacy();privacyHint();renderRecovery();recoveryHint();renderConsent();}
 $("language").addEventListener("change",language);
 function ready(){
@@ -219,6 +224,7 @@ async function perform(action,body,success){
   checkExpiry();if(logoutPending||(signed&&$("signed").hidden))return;
   if(r.status===401)expireView();
   else if(r.data.error==="reauthentication_required"){clearSecurity();status(r.data.error);}
+  else if(action==="consent"&&unavailableConsentStatus(r.status)){clearConsent();status("consentUnavailable");}
   else if(r.status!==200)status(r.data.error);
   else if(r.data.signedOut){showLogin();if(r.data.passwordChanged)status(r.data.sessionsRevoked?"passwordChanged":"passwordChangedPartial");}
   else success(r.data);
@@ -275,6 +281,7 @@ async function inspect(id){
   const r=await call("/api/session/consent",{authorizationId,action:"inspect"});
   if(!current())return;
   if(r.status===403&&r.data.error==="reauthentication_required"){status(r.data.error);return;}
+  if(unavailableConsentStatus(r.status)){status("consentUnavailable");return;}
   if(r.status!==200)throw Error();
   const target=new URL(r.data.redirect);
   let hint="";

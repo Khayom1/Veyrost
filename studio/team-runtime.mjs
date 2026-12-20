@@ -4,23 +4,15 @@ import {createStudioDiscussionBackend} from './discussion-app.mjs';
 import {createStudioProfileBackend} from './profile-app.mjs';
 import {collaborationIdentity} from './collaboration-store.mjs';
 import {workspaceOnboardingPage} from './workspace-onboarding.mjs';
-import {authRecoveryAsset,authRecoveryPage,authRecoveryScript,presentAuthRecovery} from './team-auth-recovery.mjs';
+import {authRecoveryAsset,authRecoveryPage,presentAuthRecovery} from './team-auth-recovery.mjs';
 
-export const studioOrigin='https://studio.veyrost.com';
+import {studioOrigin,studioTeamScope} from './team-routes.mjs';
+export {studioOrigin,ownsStudioTeamPath} from './team-routes.mjs';
+
 const security=Object.freeze({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
  'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",'X-Robots-Tag':'noindex, nofollow','Cross-Origin-Resource-Policy':'same-origin'});
 const reply=(status,h={})=>new Response(null,{status,headers:{...security,...h}});
-const assets=new Map(Object.entries({
- '/api/personal-projects':'personal','/personal-projects':'personal','/personal-projects.js':'personal','/personal-projects.css':'personal',
- '/workspace-start':'onboard','/workspace-start.css':'onboard','/workspace-start.js':'onboard',
- '/projects':'projects','/project.js':'projects','/project.css':'projects','/api/projects':'projects',
- '/organizations':'org','/collaboration.js':'org','/collaboration.css':'org','/api/collaboration':'org',
- '/discussions':'discussions','/discussion.js':'discussions','/discussion.css':'discussions','/api/discussions':'discussions',
- '/profile':'profile','/profile.js':'profile','/profile.css':'profile','/api/profile':'profile',
- [authRecoveryScript]:'recovery','/auth/start':'auth','/auth/callback':'auth','/auth/logout':'auth','/repositories':'start','/workspace':'start'
-}));
 const boundApis=new Set(['/api/personal-projects','/api/collaboration','/api/projects','/api/profile']);
-export const ownsStudioTeamPath=path=>assets.has(path);
 function validPool(p){
  const o=p?.options;
  return typeof p?.connect==='function'&&o?.user==='studio_collab_runtime_backend'&&o.database==='veyrost_studio'&&
@@ -47,14 +39,14 @@ export function createStudioTeamRuntime({enabled=false,pool,gateway,admit,person
  const authority=Object.freeze({verifyBrowserSession:session,verifyLiveSession:(c,id)=>guarded(()=>gateway.verifyLiveSession(c,id))});
  const admission=(req,scope)=>guarded(()=>admit(req,scope)).then(result=>result===true);
  // Each backend retains Origin/POST, size, post-checkout transport, session and SQL access control.
- const projects=createStudioProjectBackend({enabled:true,pool,gateway:authority,admit:r=>admission(r,assets.get(new URL(r.url).pathname)),origin:studioOrigin});
+ const projects=createStudioProjectBackend({enabled:true,pool,gateway:authority,admit:r=>admission(r,studioTeamScope(new URL(r.url).pathname)),origin:studioOrigin});
  const discussions=createStudioDiscussionBackend({enabled:true,pool,gateway:authority,admit:r=>admission(r,'discussions')});
  const personal=personalProjects?createPersonalProjectsBackend({enabled:true,pool,gateway:authority,admit:r=>admission(r,'private-personal-projects'),origin:studioOrigin}):null;
  if(personalProjects&&typeof personal?.fetch!=='function')throw Error('Missing private personal-projects integration');
  const profiles=createStudioProfileBackend({enabled:true,pool,gateway:authority,publicEnabled:false,admit:r=>admission(r,'profile'),origin:studioOrigin});
  async function fetch(req){
   if(!open)return reply(503);
-  const url=new URL(req.url),path=url.pathname,scope=assets.get(path);
+  const url=new URL(req.url),path=url.pathname,scope=studioTeamScope(path);
   if(url.origin!==studioOrigin||url.hash||url.username||url.password||req.url.length>4096||!scope||(scope==='personal'&&!personalProjects))return reply(404);
   if(scope==='start'){if(req.method!=='GET'||url.search)return reply(404);return reply(303,{Location:studioOrigin+'/workspace-start'});}
   if(active>=4)return reply(503);

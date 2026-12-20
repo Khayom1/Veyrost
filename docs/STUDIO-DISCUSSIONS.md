@@ -6,6 +6,31 @@ changes no production database or login, and creates no paid service. Merge is
 not release approval. Its prerequisite is the persisted organizations/teams
 implementation described in STUDIO-COLLABORATION.md.
 
+## Recovering discussion access
+
+If current Studio admission or recent Account MFA is no longer available,
+Studio clears the private conversation, local composer, edits and any pending
+post. It does not send or retry any message automatically.
+
+Open Studio from the recovery panel and follow its Account sign-in and MFA
+instructions when prompted. Then return to the discussion tab and choose
+**Reopen discussions** to see only currently available organizations. Pick the
+conversation again and check its history before repeating any earlier send.
+The link is the fixed Workspace page with optional language only. It carries no
+Account, organization, channel, draft or return identifiers. The existing
+five-minute approval rule and tenant permissions are unchanged.
+
+A weak connection can lose a message acknowledgment. The composer distinguishes
+sending, unconfirmed and posted. One unconfirmed message stays read-only in the
+same tab and only appears in its original discussion. Refresh and language
+selection do not send it. **Retry message** uses exactly the same post and
+idempotency key; resolving an acknowledgment is not a read receipt. A confirmed
+post clears the composer before history refresh. If history cannot load, refresh
+it rather than posting again. **Stop tracking** is local and cannot remove a
+message the server may have received. Closing or reloading the tab, or losing access, clears
+the local record; this is not an offline queue.
+
+
 ## Connected product scope
 
 The /discussions page and /api/discussions backend share actual PostgreSQL

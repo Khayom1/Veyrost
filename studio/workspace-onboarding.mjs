@@ -549,7 +549,12 @@ function onboard(dict,scopeHintFactory){
   }else if(stage==='denied'){
    if(accessStatus===401){
     section.append(node('p',t.expiredHelp,{class:'lede'}));
-    const entry=node('form','',{method:'post',action:'/auth/start'});entry.append(node('button',t.signIn,{type:'submit',class:'primary'}));section.append(entry);
+    // The failed document keeps its original restrictive signed policy.
+    // Fetch the guarded page anew so only an anonymous document can POST
+    // to the existing Account flow. A same-hash click may not reload.
+    const entry=node('a',t.signIn,{href:teamHref('/workspace-start'),class:'shortcut primary'});
+    entry.addEventListener('click',e=>{if(!e.defaultPrevented&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();location.reload();}});
+    actions(entry);
    }else if(accessStatus===200){
     section.append(node('p',t.accessHelp,{class:'lede'}));actions(link(t.reload,teamHref('/workspace-start')));
    }else{

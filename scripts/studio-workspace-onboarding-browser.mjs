@@ -252,11 +252,15 @@ export async function verifyStudioOnboarding({backend,tokens,users,active,admin}
    await team.getByRole('button',{name:'Check again',exact:true}).click();
    await h(team,'Sign in again to continue').waitFor();
    pass(probeCount===beforeProbe+2&&companyCreates===createsBeforeExpiry+1,'explicit recheck is read-only; no blind company creation');
-   const form=team.locator('form[action="/auth/start"]');
-   pass(await form.count()===1&&await form.getAttribute('method')==='post'&&await form.locator('input').count()===0,'expiry shows only the fixed same-origin Account POST; no identity or previous write data');
+   const recovery=team.getByRole('link',{name:'Sign in with VEYROST Account',exact:true});
+   pass(await recovery.getAttribute('href')==='/workspace-start'&&!await team.locator('form[action="/auth/start"]').count(),'expired signed document shows fixed recovery link without a native POST');
    await team.locator('#language').selectOption('tg');await h(team,'Барои идома аз нав ворид шавед').waitFor();
-   pass(await form.getByRole('button',{name:'Воридшавӣ бо VEYROST Account'}).count()===1,'expiry recovery respects active Tajik language');
-   pass((await team.reload()).status()===401,'revoked Account session cannot enter onboarding');
+   const next=team.getByRole('link',{name:'Воридшавӣ бо VEYROST Account',exact:true});
+   pass(await next.count()===1,'expiry recovery respects active Tajik language');
+   const fresh=team.waitForResponse(r=>new URL(r.url()).pathname==='/workspace-start'&&r.request().isNavigationRequest());
+   await next.click();
+   const response=await fresh;await team.getByRole('button',{name:'Воридшавӣ бо VEYROST Account',exact:true}).waitFor();
+   pass(response.status()===401,'fresh anonymous document supplies the localized sign-in form after entry');
   }finally{active.add(users[1].sessionId)}
   // Re-enable only the synthetic fixture Account; the page still must perform
   // a real authorized read and must not resend the expired document's form.

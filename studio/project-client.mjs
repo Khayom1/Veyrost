@@ -54,11 +54,13 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
    return JSON.parse(body+decoder.decode());
   }finally{clearTimeout(timer);pageSignal.removeEventListener('abort',stop);try{await reader?.cancel()}catch{}try{reader?.releaseLock()}catch{}}
  }
- async function task(fn){
+ async function task(fn,{write=false}={}){
   if(busy||!visible)return;
   busy=true;$('status').textContent=t('Working…','Выполняется…','Иҷро мешавад…');
   document.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=true);
-  try{await fn();if(visible)$('status').textContent=t('Saved and up to date.','Сохранено и обновлено.','Захира ва нав карда шуд.')}
+  try{await fn();if(visible)$('status').textContent=write?
+   t('Saved and up to date.','Сохранено и обновлено.','Захира ва нав карда шуд.'):
+   t('Up to date.','Обновлено.','Нав карда шуд.')}
   catch(error){
    if(!visible)return;
    if(error.message==='ACCESS_DENIED')clear();
@@ -76,7 +78,7 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
   }
  }
  const button=(label,fn)=>{const b=el('button',label,{type:'button'});b.addEventListener('click',()=>void task(fn));return b};
- function form(legend,fields,submit,label){
+ function form(legend,fields,submit,label,{write=true}={}){
   const f=el('form',''),box=el('fieldset','');box.append(el('legend',legend));
   for(const [name,title,kind,value,options,max] of fields){
    const wrap=el('label',title+' ');let input;
@@ -91,7 +93,7 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
    input.setAttribute('aria-label',title);wrap.append(input);box.append(wrap);
   }
   box.append(el('button',label||t('Save','Сохранить','Захира кардан'),{type:'submit'}));f.append(box);
-  f.addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(f));void task(()=>submit(values,f))});
+  f.addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(f));void task(()=>submit(values,f),{write})});
   return f;
  }
  const option=(value,label)=>({value,label});
@@ -236,11 +238,22 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
  function render(){
   if(!visible)return;
   $('orgs').replaceChildren();
-  const select=el('select','',{id:'organization-select'});select.setAttribute('aria-label',t('Organization','Организация','Ташкилот'));
-  if(!orgId){const prompt=el('option',t('Choose a company or team','Выберите компанию или команду','Ширкат ё дастаро интихоб кунед'),{value:'',disabled:true});select.append(prompt);}
-  for(const o of organizations)select.append(el('option',o.name,{value:o.id}));select.value=orgId||'';
-  select.addEventListener('change',()=>void task(async()=>{discardHelpDraft();orgId=select.value;projectId=null;board=opened=null;after=0;await loadProjects();render()}));
-  $('orgs').append(select);
+  if(organizations.length){
+   const select=el('select','',{id:'organization-select'});select.setAttribute('aria-label',t('Organization','Организация','Ташкилот'));
+   if(!orgId){const prompt=el('option',t('Choose a company or team','Выберите компанию или команду','Ширкат ё дастаро интихоб кунед'),{value:'',disabled:true});select.append(prompt);}
+   for(const o of organizations)select.append(el('option',o.name,{value:o.id}));select.value=orgId||'';
+   select.addEventListener('change',()=>void task(async()=>{
+    discardHelpDraft();orgId=select.value;projectId=null;board=opened=null;after=0;
+    await loadProjects();render();$('organization-select')?.focus();
+   }));
+   $('orgs').append(select);
+  }else if(subject){
+   $('orgs').append(el('p',t(
+    'Create or join a team from your Studio workspace to see shared projects here.',
+    'Создайте команду или вступите в неё в рабочем пространстве Studio, чтобы увидеть здесь общие проекты.',
+    'Дар фазои кории Studio даста созед ё ба даста ҳамроҳ шавед, то лоиҳаҳои муштаракро дар ин ҷо бинед.'
+   )),el('a',t('Open Studio workspace','Открыть рабочее пространство Studio','Кушодани фазои кории Studio'),{href:'/workspace-start#lang='+language.value}));
+  }
   $('create-project').replaceChildren();
   if(orgId&&manager())$('create-project').append(form(t('Create shared project','Создать общий проект','Сохтани лоиҳаи муштарак'),[
    ['name',t('Name','Название','Ном'),'text','',null,80],['description',t('Description','Описание','Тавсиф'),'text','',null,500]
@@ -257,7 +270,14 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
    });
    list.append(pick);
   }
-  if(orgId&&!projects.length)list.append(el('p',t('No shared projects.','Общих проектов нет.','Лоиҳаи муштарак нест.')));
+  if(orgId&&!projects.length){
+   list.append(el('p',t('No shared projects.','Общих проектов нет.','Лоиҳаи муштарак нест.')));
+   list.append(el('p',manager()?t(
+    'Create the first shared project to start adding tasks.','Создайте первый общий проект, чтобы добавлять задачи.','Барои иловаи вазифаҳо лоиҳаи аввалини муштаракро созед.'
+   ):t(
+    'Ask a team manager to create the first shared project.','Попросите руководителя команды создать первый общий проект.','Аз роҳбари даста хоҳиш кунед, ки лоиҳаи аввалини муштаракро созад.'
+   )));
+  }
   const area=$('project');area.replaceChildren();$('issue').replaceChildren();if(!board)return;
   const p=board.project;area.append(el('h2',p.name,{id:'project-heading',tabIndex:-1}),el('p',p.description));
   if(p.archived)area.append(el('p',t('Archived project: records are read-only.','Архивный проект: записи доступны для чтения.','Лоиҳаи бойгонӣ: сабтҳо танҳо барои хондананд.')));
@@ -269,7 +289,13 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
   area.append(form(t('Search issues','Поиск задач','Ҷустуҷӯи масъалаҳо'),[
    ['query',t('Literal text','Точный текст','Матни айнӣ'),'text',query,null,80],
    ['status',t('Status','Статус','Ҳолат'),'select',filter,[option('',t('All','Все','Ҳама')),...stages.map(s=>option(s,stage(s)))]]
-  ],async d=>{query=d.query;filter=d.status;after=0;await loadBoard();render()},t('Search','Найти','Ҷустуҷӯ')));
+  ],async d=>{query=d.query;filter=d.status;after=0;await loadBoard();render()},t('Search','Найти','Ҷустуҷӯ'),{write:false}));
+  if(!board.issues.length)area.append(el('p',query||filter?t(
+   'No tasks match this search or status.','Нет задач, подходящих под этот поиск или статус.','Ягон вазифа ба ин ҷустуҷӯ ё ҳолат мувофиқ нест.'
+  ):after>0?t('No tasks on this page.','На этой странице нет задач.','Дар ин саҳифа вазифае нест.'):
+  writer()&&!p.archived?t(
+   'No tasks yet. Use New issue below to add the first one.','Задач пока нет. Воспользуйтесь формой «Новая задача» ниже.','Ҳанӯз вазифае нест. Бо «Масъалаи нав» вазифаи аввалро илова кунед.'
+  ):t('No tasks yet.','Задач пока нет.','Ҳанӯз вазифае нест.')));
   const columns=el('div','',{className:'board'});area.append(columns);
   for(const status of stages){
    const column=el('section','',{className:'column'});column.append(el('h3',stage(status)));
@@ -284,7 +310,7 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
   }
   if(after>0)area.append(button(t('First page','Первая страница','Саҳифаи аввал'),async()=>{after=0;await loadBoard();render()}));
   if(board.issues.length>32)area.append(button(t('Next issues','Следующие задачи','Масъалаҳои баъдӣ'),async()=>{after=board.issues[31].number;await loadBoard();render()}));
-  if(writer()&&!p.archived)area.append(issueForm(t('New issue','Новая задача','Масъалаи нав'),null,async d=>{const r=await mutate('create_issue',d);opened=await call({action:'issue',orgId,projectId,issueId:r.issueId,after:0});renderIssue()}));
+  if(writer()&&!p.archived)area.append(issueForm(t('New issue','Новая задача','Масъалаи нав'),null,async d=>{const r=await mutate('create_issue',d);opened=await call({action:'issue',orgId,projectId,issueId:r.issueId,after:0});renderIssue();$('issue-heading')?.focus()}));
   if(manager()&&!p.archived){
    const labelForm=form(t('Create or edit label','Создать или изменить метку','Сохтан ё иваз кардани нишона'),[
     ['labelId',t('Existing label','Существующая метка','Нишонаи мавҷуда'),'select','',[option('',t('New label','Новая метка','Нишонаи нав')),...board.labels.map(l=>option(l.id,l.name))]],

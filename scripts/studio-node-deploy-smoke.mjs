@@ -11,6 +11,9 @@ import {fileURLToPath} from 'node:url';
 import {studioAccountBinding} from '../hosting/account-server-session.mjs';
 import {startAccountPrivateBridge} from '../hosting/studio-authority/bridge.mjs';
 import {fixtureKeys} from './studio-authority-fixture.mjs';
+import guest from '../studio/ide-worker.mjs';
+import {createStudioPrivateEdge} from '../studio/team-fixed-edge.mjs';
+import {createStudioNodeEdgeBinding} from './studio-node-edge-binding.mjs';
 import {createRequire} from 'node:module';
 import {openStudioNodeState} from '../studio/team-node-state.mjs';
 import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
@@ -77,7 +80,14 @@ try{
    headers:{host,...(method==='POST'?{origin:'https://studio.veyrost.com'}:{})}},res=>{res.resume();res.on('end',()=>done(res));});
   req.on('error',fail);req.end();
  });
+ const binding=createStudioNodeEdgeBinding({appPort:registration.appPort,healthPort:registration.healthPort,ca,serverName:'localhost'});
+ const dispatcher=createStudioPrivateEdge({enabled:true,guest,binding,issuerOrigin:new URL(registration.issuer).origin});
+ const at=(path,opt)=>dispatcher.fetch(new Request(origin+path,opt));
+ const checkGuest=async()=>{const original=await guest.fetch(new Request(origin+'/'));const routed=await at('/');
+  assert.deepEqual([...routed.headers],[...original.headers]);assert.equal(await routed.text(),await original.text());};
  app=run();await ready();
+ await checkGuest();
+ assert.equal((await at('/workspace-start')).status,401,'Actual private ingress reached via certificate-verified canonical edge');
  const revoke=()=>account.revocation.fetch('https://internal/revoke',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({clientId:registration.clientId,subject:syntheticSubject})});
  assert.equal((await revoke()).status,204,'Account reverse ACK via authenticated dedicated endpoint');
@@ -86,14 +96,16 @@ try{
  assert.equal((await call('/workspace-start')).statusCode,401);
  assert.equal((await call('/workspace-start','GET','other.invalid')).statusCode,421);
  for(const x of ['/','/readyz','/internal/revoke','/personal-projects'])assert.equal((await call(x)).statusCode,404);
- const auth=await call('/auth/start','POST');assert.equal(auth.statusCode,303);
- assert.match(auth.headers.location,/^https:\/\/identity\.example\.invalid\/auth\/v1\/oauth\/authorize\?/);
- assert.match(auth.headers['set-cookie'][0],/^__Host-studio-flow=.*Secure; HttpOnly/);
+ const auth=await at('/auth/start',{method:'POST',headers:{origin}});assert.equal(auth.status,303);
+ assert.match(auth.headers.get('location'),/^https:\/\/identity\.example\.invalid\/auth\/v1\/oauth\/authorize\?/);
+ assert.match(auth.headers.getSetCookie()[0],/^__Host-studio-flow=.*Secure; HttpOnly/);
  app.child.kill('SIGTERM');assert.equal((await app.closed)[0],0);assert.match(app.output(),/drained/);assert.ok(!app.output().includes(team));assert.ok(!app.output().includes(identity));app=null;
  let disk=await openStudioNodeState(state);
  assert.equal(disk.storage.sql.exec('SELECT count(*) n FROM studio_flows')[0].n,1);
  assert.equal(disk.storage.sql.exec('SELECT count(*) n FROM studio_workspace_revocations WHERE client=? AND subject=?',registration.clientId,syntheticSubject)[0].n,1,'Reverse acknowledgment matches durable tombstone');disk.close();
  assert.equal((await revoke()).status,503,'No acknowledgment from stopped host');
+ assert.equal((await at('/workspace-start')).status,503,'Edge holds protected route when private launch unavailable');
+ await checkGuest();
  app=run();await ready();assert.equal((await call('/workspace-start')).statusCode,401);
  app.child.kill('SIGTERM');assert.equal((await app.closed)[0],0);app=null;
  // Scope registry and warm health remain valid, but the exact release pin changes
@@ -118,5 +130,5 @@ try{
  await db.query('alter role studio_identity_login_backend nologin');
  app=run();assert.equal((await app.closed)[0],1);assert.match(app.output(),/Studio not started/);app=null;
  await assert.rejects(health('/readyz'));
- console.log('PASS actual supervised Node subprocess + restricted TLS PostgreSQL 17 pools + private readiness + canonical HTTPS + existing OAuth start + durable SQLite restart + bounded drain + authenticated two-way Account bridge + durable revocation + lost cold approval blocks first admission + wrong authority trust/NOLOGIN block startup');
+ console.log('PASS actual supervised Node subprocess + restricted TLS PostgreSQL 17 pools + private readiness + canonical edge/HTTPS without guest changes + real OAuth start handler + durable SQLite restart + bounded drain + authenticated two-way Account bridge + durable revocation + lost cold approval blocks first admission + wrong authority trust/NOLOGIN block startup');
 }finally{if(app&&app.child.exitCode===null){app.child.kill('SIGKILL');await app.closed;}await account?.stop();await db.end();}

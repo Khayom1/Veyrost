@@ -100,7 +100,7 @@ try{
    const oldButtons=await page.locator('#projects button').count();
    assert.equal(oldButtons,2);
    await btn('Ravzan build').focus();
-   await step('keyboardOpenProject',async()=>{await page.keyboard.press('Enter');await page.getByText('Ask for help',{exact:true}).waitFor();await page.getByText('Saved and up to date.',{exact:true}).waitFor();});
+   await step('keyboardOpenProject',async()=>{await page.keyboard.press('Enter');await page.getByText('Ask for help',{exact:true}).waitFor();await page.getByText('Up to date.',{exact:true}).waitFor();});
    metrics.focus=await focused();
    await page.keyboard.press('Tab');metrics.firstTab=await focused();
    await step('openHelp',async()=>{await page.getByText('Ask for help',{exact:true}).click();await page.getByRole('group',{name:'Help request',exact:true}).waitFor();});

@@ -178,6 +178,25 @@ try{
  same(await page.getByText('Independent B',{exact:true}).count(),0,'stale page does not reveal new account');
  await page.reload();await page.getByRole('button',{name:/Independent B/}).waitFor();
  same(await page.getByText('Приложение Сомон',{exact:true}).count(),0,'new browser account sees only its own project');
+ for(const [width,language] of [[360,'tg'],[412,'ru']]){
+  const fresh=make();browserActor=users.length;users.push(fresh);tokens.push(randomBytes(32).toString('base64url'));active.add(fresh.sessionId);
+  await db.query('insert into studio_identity_private.subjects(id,issuer) values($1,$2)',[fresh.ownerId,issuer]);
+  await page.setViewportSize({width,height:740});await page.goto('about:blank');await page.goto(href('/personal-projects#lang='+language));
+  const copy=language==='tg'?['Лоиҳаи аввалро оғоз кунед','Номи лоиҳа','Сохтани лоиҳаи хусусӣ','Номи вазифа']:
+    ['Начните первый проект','Название проекта','Создать частный проект','Название задачи'];
+  await page.getByRole('heading',{name:copy[0],exact:true}).waitFor();
+  same(await page.locator('#contents .panel:visible').count(),1,'one authorized first-project panel at '+width);
+  same(await page.locator('#project-title').count(),0,'no duplicate placeholder panel at '+width);
+  const name='Phone fixture '+width;await page.getByLabel(copy[1],{exact:true}).fill(name);
+  same((await db.query('select 1 from studio_personal_private.projects where subject_id=$1',[fresh.ownerId])).rowCount,0,'typing alone writes nothing at '+width);
+  if(width===360){await page.getByRole('button',{name:copy[2],exact:true}).focus();await page.keyboard.press('Enter');}
+  else await page.getByRole('button',{name:copy[2],exact:true}).tap();
+  await wait(page.locator('#project-title'),name);await page.waitForFunction(()=>document.activeElement.id==='project-title');
+  same((await db.query('select name from studio_personal_private.projects where subject_id=$1',[fresh.ownerId])).rows.map(x=>x.name),[name],'explicit create saves exactly one private project at '+width);
+  await page.keyboard.press('Tab');
+  same(await page.getByLabel(copy[3],{exact:true}).evaluate(el=>el===document.activeElement),true,'the first keyboard step adds a task instead of editing metadata at '+width);
+  same(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal clipping at '+width);
+ }
  await ctx.close();
  console.log('PASS phone-size Chromium journey, language, axe, restore, auth switch; '+checks+' assertions total');
 }finally{await browser?.close();await pool?.end();await db.end();}

@@ -47,8 +47,9 @@ export function personalProjectsClient(){
   intro:['Plan your own work and keep a checklist. These projects are separate from companies and teams.','Кори худро ба нақша гиред ва рӯйхати вазифаҳоро нигоҳ доред. Ин лоиҳаҳо аз ширкату дастаҳо ҷудоанд.','Планируйте свою работу и ведите список задач. Эти проекты отделены от организаций и команд.'],
   signin:['Sign in with VEYROST Account','Воридшавӣ бо VEYROST Account','Войти через VEYROST Account'],
   list:['Your projects','Лоиҳаҳои шумо','Ваши проекты'],
-  empty:['You don’t have any personal projects yet.','Ҳанӯз лоиҳаи шахсӣ надоред.','У вас пока нет личных проектов.'],
   pick:['Choose a project or create a new one.','Лоиҳаеро кушоед ё лоиҳаи нав созед.','Откройте проект или создайте новый.'],
+  first:['Start your first project','Лоиҳаи аввалро оғоз кунед','Начните первый проект'],
+  draft:['Nothing is saved until you choose Create private project. Only you can see the saved project.','То пахш кардани «Сохтани лоиҳаи хусусӣ» чизе захира намешавад. Лоиҳаи захирашударо танҳо шумо мебинед.','Ничего не сохранится, пока вы не нажмёте «Создать частный проект». Сохранённый проект увидите только вы.'],
   createHeading:['New project','Лоиҳаи нав','Новый проект'],
   create:['Create private project','Сохтани лоиҳаи хусусӣ','Создать частный проект'],
   name:['Project name','Номи лоиҳа','Название проекта'],
@@ -200,7 +201,10 @@ export function personalProjectsClient(){
   const layout=n('div','',{class:'layout'}),sidebar=n('div','',{class:'stack'});
   const list=n('section','',{class:'panel','aria-labelledby':'projects-heading'});
   list.append(n('h2',w('list'),{id:'projects-heading'}));
-  if(loaded&&!view.length)list.append(n('p',w('empty'),{class:'dim'}));
+  const first=loaded&&!view.length;
+  if(first){
+   list.classList.add('full');list.append(n('h3',w('first')),n('p',w('draft'),{class:'dim'}));detailsForm(list,'create');
+  }
   if(view.length){
    const ul=n('ul');
    for(const p of view){
@@ -212,20 +216,22 @@ export function personalProjectsClient(){
    list.append(ul);
   }
   list.append(button(w('refresh'),()=>void run(refresh,{focus:'refresh'}),{id:'refresh'}));
-  sidebar.append(list);layout.append(sidebar);
-  if(loaded){
+  if(first)layout.append(list);else{sidebar.append(list);layout.append(sidebar);}
+  if(loaded&&!first){
    const create=n('section','',{class:'panel','aria-labelledby':'new-heading'});
    create.append(n('h2',w('createHeading'),{id:'new-heading'}));detailsForm(create,'create');sidebar.append(create);
    const detail=n('section','',{class:'panel','aria-labelledby':'project-title'});
    detail.append(n('h2',selected?.name||w('title'),{id:'project-title',tabindex:'-1'}));
    if(!selected)detail.append(n('p',w('pick'),{class:'dim'}));
    else{
+    const edit=()=>button(w('edit'),()=>{
+     delete drafts.editName;delete drafts.editDescription;editing=true;show();$('entry-editName')?.focus();
+    },{id:'edit-details'});
+    const firstTask=!selected.tasks.length;
     if(editing)detailsForm(detail,'edit');
     else{
      if(selected.description)detail.append(n('p',selected.description,{class:'dim'}));
-     detail.append(button(w('edit'),()=>{
-      delete drafts.editName;delete drafts.editDescription;editing=true;show();$('entry-editName')?.focus();
-     },{id:'edit-details'}));
+     if(!firstTask)detail.append(edit());
     }
     detail.append(n('h3',w('tasks')));
     if(!selected.tasks.length)detail.append(n('p',w('noTasks'),{class:'dim'}));
@@ -250,6 +256,7 @@ export function personalProjectsClient(){
       accept(await api({action:'addTask',projectId:id,taskId,title}),id);requests.task=null;delete drafts.taskMemo;
      },{write:true,focus:'entry-taskMemo'});
     };detail.append(f);
+    if(firstTask&&!editing){const other=n('div','',{class:'actions'});other.append(edit());detail.append(other);}
    }
    layout.append(detail);
   }

@@ -88,7 +88,7 @@ export async function productIntegrationBrowserAcceptance({backend,published,use
   await b.getByRole('heading',{name:'Developer workspace',exact:true}).waitFor();
   await a.goto('https://studio.veyrost.com/projects');
   await b.getByRole('link',{name:'Projects and issues',exact:true}).focus();await b.keyboard.press('Enter');
-  const idle=page=>page.getByText('Saved and up to date.',{exact:true}).waitFor();
+  const idle=page=>page.getByText(/^(?:Saved and up to date|Up to date)\.$/).waitFor();
   await idle(a);await idle(b);
   await a.getByRole('button',{name:'Combined project',exact:true}).click();await idle(a);
   await b.getByRole('button',{name:'Combined project',exact:true}).click();await idle(b);

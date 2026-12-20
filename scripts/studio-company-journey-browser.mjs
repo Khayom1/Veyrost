@@ -204,7 +204,7 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
    await button(comments,'Post comment').click();await a.locator('#issue').getByText(reply,{exact:true}).waitFor();
    const edit=group(a,'Edit issue');await edit.getByLabel('Status',{exact:true}).selectOption('done');
    await button(edit,'Save').click();
-   await a.waitForFunction(()=>document.querySelector('#status').textContent.includes('up to date'));
+   await a.waitForFunction(()=>document.querySelector('#status').textContent.toLowerCase().includes('up to date'));
    const resolved=await post(b,proj,{action:'issue',orgId:org,projectId:pid,issueId:helpId,after:0});
    yes(resolved.data.issue.status==='done'&&resolved.data.comments.some(row=>row.body===reply&&row.author===users[0].ownerId),'owner reply and resolution appear in the actual member record');
    await denied(c,proj,{action:'issue',orgId:org,projectId:pid,issueId:helpId,after:0},'unrelated member cannot read persisted help or reply');
@@ -212,7 +212,7 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
    // Account switching in a different tab must never submit the old actor's
    // draft as the newly active, still otherwise authorized actor.
    await button(b,'Refresh').click();
-   await b.waitForFunction(()=>document.querySelector('#status').textContent.includes('up to date'));
+   await b.waitForFunction(()=>document.querySelector('#status').textContent.toLowerCase().includes('up to date'));
    await b.getByText('Ask for help',{exact:true}).click();
    const accountDraft='Do not transfer this help draft';
    await titleField().fill(accountDraft);await details().fill('Only intended for the developer session.');

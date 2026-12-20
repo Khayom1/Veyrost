@@ -25,7 +25,7 @@ try{
  const gateway=studioGateway({issuer:issuerOrigin+'/auth/v1',clientId,storage,enroll:async()=>false,
   account:{fetch:async()=>new Response(null,{status:403})},requestIdentity:async()=> 'workspace-csp-fixture',
   rateLimit:{consume:async()=>true}});
- let mode='baseline',present=[],postContext=[],events=[],unexpected=[],blockedProxy=[];
+ let mode='baseline',stillSigned=false,present=[],postContext=[],events=[],unexpected=[],blockedProxy=[];
  const deny=(res,status)=>res.writeHead(status,{'content-type':'text/plain'}).end('Fixture route unavailable');
  server=httpsServer({key:readFileSync(root+'/key'),cert:readFileSync(root+'/cert')},async(q,s)=>{
   try{
@@ -57,7 +57,12 @@ try{
     const response=await gateway.auth(request);
     return s.writeHead(response.status,{'content-type':'text/html'}).end('<h1>Fixture callback reached</h1>');
    }
+   if(url.pathname==='/api/collaboration'&&mode==='recovered'){
+    assert.equal(q.method,'POST');assert.equal(q.headers['x-studio-onboarding'],'e'.repeat(64));assert.equal(stillSigned,true);
+    stillSigned=false;return deny(s,403);
+   }
    const opts=['original','baseline','issuerOnly'].includes(mode)?{}:{authorizationOrigin:gateway.authorizationOrigin};
+   if(mode==='recovered'){opts.teamLocale=true;if(stillSigned)opts.binding='e'.repeat(64);}
    const response=workspaceOnboardingPage(request,opts),out=Object.fromEntries(response.headers);
    if(url.pathname==='/workspace-start'){
     if(mode==='issuerOnly')out['content-security-policy']+=' '+issuerOrigin;
@@ -116,8 +121,30 @@ try{
    assert.ok(present[0].includes("form-action 'self'"),scenario);
   }finally{await context.close();}
  }
+ for(const [width,interaction] of [[360,'keyboard'],[412,'tap']]){
+  mode='recovered';stillSigned=true;postContext=[];events=[];
+  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:740},isMobile:true,hasTouch:true,locale:'en'}),page=await context.newPage();
+  try{
+   const initial=await page.goto(origin+'/workspace-start#lang=tg');assert.equal(initial.status(),200);
+   await page.locator('#switch-workspace').click();await page.getByRole('heading',{name:'Барои идома аз нав ворид шавед'}).waitFor();
+   const label='Воридшавӣ бо VEYROST Account',recovery=page.getByRole('link',{name:label,exact:true});
+   assert.equal(await page.locator('form[action="/auth/start"]').count(),0);
+   assert.equal(await recovery.getAttribute('href'),'/workspace-start#lang=tg');
+   const reopened=page.waitForResponse(r=>new URL(r.url()).pathname==='/workspace-start'&&r.request().isNavigationRequest());
+   if(interaction==='keyboard'){await recovery.focus();await page.keyboard.press('Enter');}else await recovery.tap();
+   assert.equal((await reopened).status(),401);
+   const button=page.getByRole('button',{name:label,exact:true});
+   await button.waitFor();assert.equal(page.url(),origin+'/workspace-start#lang=tg');
+   assert.deepEqual(postContext,[],'entering anonymous sign-in never repeats a write or starts auth automatically');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(interaction==='keyboard'){await button.focus();await page.keyboard.press('Enter');}else await button.tap();
+   await page.getByRole('heading',{name:'Fixture consent reached'}).waitFor({timeout:10000});
+   assert.deepEqual(postContext,[['POST',origin,303]]);
+   assert.deepEqual(events.filter(row=>row[1]==='studio.veyrost.com/api/collaboration'),[['POST','studio.veyrost.com/api/collaboration']]);
+  }finally{await context.close();}
+ }
  assert.deepEqual(unexpected,[]);assert.deepEqual(blockedProxy,[]);
- console.log('PASS Chromium native Studio POST → pinned TLS issuer → fixed Account consent → Studio callback; issuer-only and unrelated redirects blocked');
+ console.log('PASS Chromium native Studio POST → pinned TLS issuer → fixed Account consent → Studio callback; issuer-only and unrelated redirects blocked; expired signed tab reopens anonymous sign-in at 360px and 412px');
 }finally{
  await browser?.close();for(const socket of sockets)socket.destroy();
  await Promise.all([proxy,server].filter(Boolean).map(s=>new Promise(resolve=>s.close(resolve))));

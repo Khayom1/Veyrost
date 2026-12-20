@@ -16,7 +16,7 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
  const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
  const contexts=[],pages=[],errors=[];
  const axe=readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
- const idle=page=>page.waitForFunction(()=>document.getElementById('status').textContent.includes('Saved and up to date.'));
+ const idle=page=>page.waitForFunction(()=>/^(?:Saved and up to date|Up to date)\.$/.test(document.getElementById('status').textContent));
  try{
   for(const token of tokens){
    const context=await browser.newContext({viewport:{width:360,height:850},locale:'en-US'});contexts.push(context);

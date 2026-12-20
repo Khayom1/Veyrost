@@ -3,12 +3,14 @@ import {mkdtemp,mkdir,rm} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {createDiscussionApp} from '../studio/discussion-app.mjs';
+import {workspaceOnboardingPage} from '../studio/workspace-onboarding.mjs';
+import {collaborationIdentity} from '../studio/collaboration-store.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 
 export async function discussionBrowserAcceptance({store,organizations,users,active,orgId}){
- const reads=new Map();
+ const reads=new Map(),posts=new Map(),recoveryVisits=[],postAttempts=[];
  const sessions=new Map(users.map(user=>[randomBytes(32).toString('base64url'),user]));
- let lastFailure=null;let admitted=true,external=0,dropPost=false,delayNext=false,pendingResolve,releaseDelay,delayed;
+ let lastFailure=null;let admitted=true,external=0,dropPost=null,releasePost,failHistoryAfterAck=false,failHistory=null,delayNext=false,pendingResolve,releaseDelay,delayed;
  const app=createDiscussionApp({enabled:true,store,organizations,admit:async()=>admitted,verifyBrowserSession:async header=>{
   const match=/^__Host-studio-session=([A-Za-z0-9_-]{43})$/.exec(header||'');return match?sessions.get(match[1])||null:null;
  }});
@@ -25,10 +27,28 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
     const req=route.request();if(new URL(req.url()).origin!=='https://studio.veyrost.com'){external++;await route.abort();return}
     const post=req.postData(),value=post?JSON.parse(post):null;
     if(value?.action==='messages')reads.set(token,(reads.get(token)||0)+1);
-    const response=await app(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(post!==null?{body:post}:{}),redirect:'manual'}));
+    if(value?.action==='post'){posts.set(token,(posts.get(token)||0)+1);postAttempts.push({token,value})}
+    const unavailable=()=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'UNAVAILABLE'})});
+    if(failHistory===token&&value?.action==='organization'){failHistory=null;return unavailable()}
+    const request=new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(post!==null?{body:post}:{}),redirect:'manual'});
+    const path=new URL(request.url).pathname;
+    let response;
+    if(['/workspace-start','/workspace-start.css','/workspace-start.js'].includes(path)){
+     const cookie=request.headers.get('cookie'),user=sessions.get(/^__Host-studio-session=([A-Za-z0-9_-]{43})$/.exec(cookie||'')?.[1]);
+     if(path==='/workspace-start'){
+      assert.equal(req.method(),'GET');assert.equal(new URL(request.url).search,'');
+      assert.equal(post,null);recoveryVisits.push(path);
+     }
+     response=workspaceOnboardingPage(request,{binding:collaborationIdentity(user)?'a'.repeat(64):null,nativeGit:false,teamLocale:true});
+    }else response=await app(request);
     const bytes=Buffer.from(await response.arrayBuffer());
     if(response.status>=400)lastFailure={action:value?.action,status:response.status,error:bytes.toString('utf8')};
-    if(dropPost&&value?.action==='post'){dropPost=false;await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'UNAVAILABLE'})});return}
+    if(dropPost&&value?.action==='post'){
+     assert.equal(response.status,200);const drop=dropPost;dropPost=null;drop.enter();await drop.resume;return unavailable();
+    }
+    if(failHistoryAfterAck&&value?.action==='post'){
+     assert.equal(response.status,200);failHistoryAfterAck=false;failHistory=token;
+    }
     if(delayNext&&value?.action==='messages'){delayNext=false;pendingResolve?.();await delayed}
     try{await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:bytes})}catch{}
    });
@@ -65,10 +85,34 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   const channel=(await store.run(actor,{action:'channels',orgId})).channels.find(x=>x.slug==='browser-chat');assert.ok(channel);
   const xss='<img src=x onerror=window.discussionXss=1>';
   const composer=a.getByRole('group',{name:'New message',exact:true});
-  await composer.getByLabel('Message text',{exact:true}).fill(xss);dropPost=true;
-  await composer.getByRole('button',{name:'Send message',exact:true}).click();
-  await a.getByText('The operation could not be confirmed. Refresh before retrying.',{exact:true}).waitFor();
-  await composer.getByRole('button',{name:'Send message',exact:true}).click();await settle(a);
+  let enterPost;const enteredPost=new Promise(resolve=>{enterPost=resolve});
+  const resumePost=new Promise(resolve=>{releasePost=resolve});
+  await composer.getByLabel('Message text',{exact:true}).fill(xss);dropPost={enter:enterPost,resume:resumePost};
+  await composer.getByRole('button',{name:'Send message',exact:true}).click();await enteredPost;
+  const postStatus=a.locator('#discussion-post-status'),savedText=a.locator('#composer textarea');
+  assert.equal(await postStatus.textContent(),'Sending message…');
+  assert.equal(await savedText.evaluate(n=>n.readOnly),true);
+  assert.equal(await a.getByRole('button',{name:'Send message',exact:true}).count(),0);
+  releasePost();
+  await a.getByText('Posting was not confirmed. The original message is kept in this tab.',{exact:true}).waitFor();
+  assert.equal(await savedText.inputValue(),xss);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
+  await b.getByRole('button',{name:/^Browser chat ·/}).click();await settle(b);
+  assert.equal(await b.locator('#messages article pre').filter({hasText:xss}).count(),1);
+  assert.equal(postAttempts.length,1);
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+  assert.equal(await savedText.inputValue(),xss);
+  await a.locator('#language').selectOption('tg');
+  assert.match(await postStatus.textContent(),/тасдиқ нашуд/);assert.equal(await savedText.inputValue(),xss);
+  await a.locator('#language').selectOption('en');
+  await a.getByRole('button',{name:/^Pagination archived ·/}).click();await settle(a);
+  assert.equal(await a.locator('#composer textarea').count(),0);
+  await a.getByRole('button',{name:/^Browser chat ·/}).click();await settle(a);
+  assert.equal(await savedText.inputValue(),xss);assert.equal(postAttempts.length,1);
+  await a.getByRole('button',{name:'Retry message',exact:true}).click();await settle(a);
+  assert.equal(postAttempts.length,2);assert.deepEqual(postAttempts[0].value,postAttempts[1].value);
+  assert.equal(await postStatus.textContent(),'Posted to this discussion.');
+  assert.equal(await savedText.inputValue(),'');
   const initial=await store.run(actor,{action:'messages',channelId:channel.id,cursor:0,threadId:null});
   assert.equal(initial.messages.length,1);assert.equal(initial.messages[0].body,xss);
   assert.equal(await a.locator('img').count(),0);assert.equal(await a.evaluate(()=>window.discussionXss),undefined);
@@ -131,14 +175,78 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   assert.equal(await a.evaluate(()=>[...document.querySelectorAll('input,textarea,select')].every(n=>n.labels.length>0||n.hasAttribute('aria-label'))),true);
   await a.keyboard.press('Tab');assert.equal(await a.evaluate(()=>document.activeElement!==document.body),true);
   admitted=false;assert.equal((await api(c,{action:'channels',orgId})).status,429);admitted=true;
+  const aToken=[...sessions.keys()][0],sentBeforeRecovery=posts.get(aToken);
+  await a.locator('#composer textarea').fill('Unsent text before revocation');
   active.delete(actor.sessionId);
-  await a.getByText('Access changed. Refresh to reopen your available discussions.',{exact:true}).waitFor({timeout:30000});
+  await a.getByText('Access changed. Reopen your available discussions.',{exact:true}).waitFor({timeout:30000});
   assert.equal(await a.locator('#messages').textContent(),'');assert.equal(await a.locator('#composer').textContent(),'');
   assert.equal(await a.locator('#identity').textContent(),'');
+  assert.equal(await a.locator('#discussion-sign-in').getAttribute('href'),'/workspace-start#lang=en');
   assert.equal((await api(a,{action:'messages',channelId:channel.id,cursor:0,threadId:null})).status,403);active.add(actor.sessionId);
-  await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+  const reopen=a.getByRole('button',{name:'Reopen discussions',exact:true});
+  await reopen.click();await settle(a);
+  assert.equal(await a.locator('#discussion-list-heading').evaluate(node=>node===document.activeElement),true);
+  assert.equal(await a.locator('#messages').textContent(),'');
   await a.getByRole('button',{name:'Alpha',exact:true}).click();await settle(a);
   await a.getByRole('button',{name:/^Browser chat ·/}).click();await settle(a);
+  assert.equal(await a.locator('#composer textarea').inputValue(),'');
+  if((await a.locator('#follow').getAttribute('aria-pressed'))==='true')await a.locator('#follow').click();
+  await a.locator('#composer textarea').fill('Unsent text before MFA freshness expired');
+  actor.mfaAt=Date.now()-300001;
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();
+  await a.getByText('Sign in again to open private discussions.',{exact:true}).waitFor();
+  assert.equal(await a.locator('#discussion-recovery-heading').evaluate(node=>node===document.activeElement),true);
+  assert.equal(await a.locator('#identity').textContent(),'');
+  assert.equal(await a.locator('#composer').textContent(),'');
+  assert.equal(await a.locator('#messages').textContent(),'');
+  const beforePopup=recoveryVisits.length;
+  await a.setViewportSize({width:320,height:790});
+  for(const [lang,heading] of [['tg','Вуруд ба Studio лозим аст'],['ru','Требуется вход в Studio'],['en','Studio sign-in required']]){
+   await a.locator('#language').selectOption(lang);
+   assert.equal(await a.locator('#discussion-recovery-heading').textContent(),heading);
+   assert.equal(await a.locator('#discussion-sign-in').getAttribute('href'),'/workspace-start#lang='+lang);
+   assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
+  assert.equal(recoveryVisits.length,beforePopup);
+  const opened=a.context().waitForEvent('page');
+  await a.locator('#discussion-sign-in').focus();await a.keyboard.press('Enter');
+  const tab=await opened;await tab.locator('#sign-in').waitFor();
+  assert.equal(new URL(tab.url()).pathname,'/workspace-start');assert.equal(new URL(tab.url()).hash,'#lang=en');
+  assert.equal(await tab.locator('#sign-in').evaluate(node=>node.form.getAttribute('action')),'/auth/start');
+  assert.equal(recoveryVisits.length,beforePopup+1);await tab.close();
+  await reopen.click();
+  await a.getByText('Sign in again to open private discussions.',{exact:true}).waitFor();
+  assert.equal(posts.get(aToken),sentBeforeRecovery);
+  actor.mfaAt=Date.now();actor.expiresAt=Date.now()+240000;
+  await reopen.click();await settle(a);
+  assert.equal(await a.locator('#discussion-recovery').isVisible(),false);
+  assert.equal(await a.locator('#discussion-list-heading').evaluate(node=>node===document.activeElement),true);
+  assert.equal(await a.locator('#messages').textContent(),'');
+  await a.getByRole('button',{name:'Alpha',exact:true}).click();await settle(a);
+  await a.getByRole('button',{name:/^Browser chat ·/}).click();await settle(a);
+  assert.equal(await a.locator('#composer textarea').inputValue(),'');
+  assert.equal(posts.get(aToken),sentBeforeRecovery);
+  assert.equal(await a.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  const ackBody='Server confirmed this post before its history read failed';
+  await composer.getByLabel('Message text',{exact:true}).fill(ackBody);
+  failHistoryAfterAck=true;
+  await composer.getByRole('button',{name:'Send message',exact:true}).click();
+  await a.getByText('Message posted. Refresh the discussion to update its history.',{exact:true}).waitFor();
+  assert.equal(await postStatus.textContent(),'Posted to this discussion. Refresh history to see it.');
+  assert.equal(await savedText.inputValue(),'');
+  assert.equal(await a.getByRole('button',{name:'Retry message',exact:true}).count(),0);
+  const callsAfterAcknowledgment=posts.get(aToken);
+  await composer.getByRole('button',{name:'Send message',exact:true}).click();
+  assert.equal(posts.get(aToken),callsAfterAcknowledgment);
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+  assert.equal(posts.get(aToken),callsAfterAcknowledgment);
+  assert.equal(await postStatus.textContent(),'Posted to this discussion.');
+  assert.equal(await a.locator('#messages article pre').filter({hasText:ackBody}).count(),1);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
+  assert.equal(await b.locator('#messages article pre').filter({hasText:ackBody}).count(),1);
+  assert.equal((await store.run(actor,{action:'messages',channelId:channel.id,cursor:0,threadId:null})).messages.filter(m=>m.body===ackBody).length,1);
+  console.log('PASS weak network: sending and unconfirmed UI, untouched in-tab text across Refresh/language/scope, explicit identical retry, and acknowledged post with lost history never duplicates');
+  console.log('PASS revoked/expired chat clears private content, opens localized canonical Studio sign-in on keyboard, and reopens only with fresh approval without replaying drafts');
   console.log('PASS foreground delivery: second member appears without refresh, same composer value/focus/selection, opt-out/in, edit reconciliation, no implicit read receipt, and revoked session clears private UI.');
 
   const started=new Promise(resolve=>{pendingResolve=resolve});delayed=new Promise(resolve=>{releaseDelay=resolve});delayNext=true;
@@ -153,6 +261,6 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   assert.equal(external,0);
   console.log('PASS real Chromium + PostgreSQL: shared post/reply/edit, lost-response idempotency, report/mute/unread/tombstone, XSS, TG/RU/EN, responsive keyboard UI and stale-page cleanup');
  }finally{
-  releaseDelay?.();for(const context of contexts)await context.close();await browser?.close();await rm(scratch,{recursive:true,force:true});
+  releasePost?.();releaseDelay?.();for(const context of contexts)await context.close();await browser?.close();await rm(scratch,{recursive:true,force:true});
  }
 }
