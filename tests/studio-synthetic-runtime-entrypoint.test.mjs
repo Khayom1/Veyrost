@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,3 +47,41 @@ test('synthetic runtime pins executable lookup before preflight', () => {
 });
 
 test('synthetic runtime retains early configuration rejection', () => run());
+
+// Each value is synthetic; no provider configuration or customer data is used.
+for (const name of ['NODE_V8_COVERAGE', 'NODE_COMPILE_CACHE', 'NODE_EXTRA_CA_CERTS', 'NODE_REDIRECT_WARNINGS']) {
+  test(`synthetic runtime rejects inherited ${name} before Node preflight`, { skip: process.getuid() === 0 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'studio-node-config-'));
+    try {
+      run({ NODE_OPTIONS: undefined, [name]: join(dir, 'marker') });
+      assert.deepEqual(readdirSync(dir), [], 'preflight must not create caller-selected files');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+}
+
+for (const name of ['NODE_V8_COVERAGE', 'NODE_COMPILE_CACHE', 'NODE_EXTRA_CA_CERTS', 'NODE_REDIRECT_WARNINGS']) {
+  test(`synthetic runtime rejects even empty inherited ${name}`, { skip: process.getuid() === 0 }, () => {
+    run({ NODE_OPTIONS: undefined, [name]: '' });
+  });
+}
+
+// Run the actual diagnostic command against native Git, without requiring the
+// PostgreSQL image. Trace paths are synthetic and belong only to this test.
+test('synthetic Git version diagnostic ignores caller-selected trace files', () => {
+  const source = readFileSync(new URL('entrypoint.sh', runtime), 'utf8');
+  const diagnostics = source.split('\n').filter(line => /(?:^| )git --version$/.test(line));
+  assert.equal(diagnostics.length, 1);
+  const dir = mkdtempSync(join(tmpdir(), 'studio-git-trace-'));
+  try {
+    const result = spawnSync('/bin/bash', ['-p', '-c', diagnostics[0]], {
+      env: { PATH: base.PATH, LANG: base.LANG, GIT_TRACE: join(dir, 'trace'),
+        GIT_TRACE2_EVENT: join(dir, 'event'), GIT_TRACE2_PERF: join(dir, 'perf') },
+      encoding: 'utf8', timeout: 5000, cwd: dir,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /^git version \d+\.\d+/);
+    assert.equal(result.stderr, '');
+    assert.deepEqual(readdirSync(dir), [], 'Git diagnostic must not create caller-selected trace files');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
