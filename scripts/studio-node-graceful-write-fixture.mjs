@@ -105,16 +105,21 @@ export async function createStudioAuthorityBridge(reg){
   assert.equal((await resolved.json()).organization.id,orgId,'Acknowledged database row remains accessible after restart');
   assert.deepEqual((await rows()).rows,[{id:orgId,created_by:subject}],'One ordinary write, not a replay');
   if(companyJourney){
-   assert.equal(reg.enablePersonal,false);assert.notEqual(process.env.STUDIO_TEST_PERSONAL,'1','team-only fixture');
+   assert.equal(reg.enablePersonal,process.env.STUDIO_TEST_PERSONAL==='1','explicit operator and smoke modes must match');
    assert.equal(process.env.STUDIO_QA_TEAM_HELP,'1','explicitly include native Help in this qualification');
    assert.equal(process.env.STUDIO_QA_EXPECT_LIVE_CHAT,'1','explicitly include cross-account automatic updates');
    await checkGuest();
-   for(const path of ['/inbox','/api/inbox','/api/native-git','/public-repositories','/developers','/personal-projects']){
+   for(const path of ['/inbox','/api/inbox','/api/native-git','/public-repositories','/developers',...(reg.enablePersonal?[]:['/personal-projects'])]){
     assert.equal((await call(path)).statusCode,404,'private launcher must not claim '+path);
    }
    const tokens=[];
    for(const actor of actors)tokens.push((await signIn(actor)).split('=')[1]);
    assert.equal(new Set(tokens).size,actors.length,'independent Account sessions');
+   if(reg.enablePersonal){
+    const page=await at('/personal-projects',{headers:{Cookie:'__Host-studio-session='+tokens[0]}});
+    assert.equal(page.status,200,'Signed personal document through both private edge hops');
+    assert.match(await page.text(),/<meta name="studio-personal" content="[0-9a-f]{64}">/);
+   }
    const {verifyStudioCompanyJourney}=await import('./studio-company-journey-browser.mjs');
    const rejected=new Map();
    const observed={async fetch(request){
@@ -139,10 +144,24 @@ export async function createStudioAuthorityBridge(reg){
     throw error;
    }
    await checkGuest();
-   console.log('PASS native operator company journey: three independently signed fixture accounts via canonical edge and real Node child; team/Help/chat exercised, guest unchanged, six non-team routes absent');
+   if(reg.enablePersonal){
+    assert.equal(restarted.child.kill('SIGTERM'),true);assert.equal((await restarted.closed)[0],0);clear();
+    const relaunched=await start();
+    try{
+     const headers={Cookie:'__Host-studio-session='+tokens[0]};
+     const page=await at('/personal-projects',{headers});assert.equal(page.status,200);
+     const binding=/<meta name="studio-personal" content="([0-9a-f]{64})">/.exec(await page.text())?.[1];assert.ok(binding);
+     const response=await at('/api/personal-projects',{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/json','X-Studio-Personal':binding},body:JSON.stringify({action:'list'})});
+     assert.equal(response.status,200);
+     const projects=(await response.json()).projects;assert.equal(projects.length,1);
+     assert.equal(projects[0].name,'Шуълаи хусусӣ');assert.equal(projects[0].done,1);assert.equal(projects[0].total,1);
+    }finally{relaunched.child.kill('SIGTERM');await relaunched.closed;clear();}
+    console.log('PASS native operator personal journey: opted-in owner created a private project and checked a task, team member denied access, signed personal list survived real child restart');
+   }else console.log('PASS native operator company journey: three independently signed fixture accounts via canonical edge and real Node child; team/Help/chat exercised, guest unchanged, six non-team routes absent');
   }
-  assert.equal(restarted.child.kill('SIGTERM'),true);
-  assert.equal((await restarted.closed)[0],0);clear();
+  if(restarted.child.exitCode===null){
+   assert.equal(restarted.child.kill('SIGTERM'),true);assert.equal((await restarted.closed)[0],0);clear();
+  }
   console.log('PASS SIGTERM closes new intake, waits for live verified restricted SQL write and sends HTTP 200, then persists one authorized organization across actual supervised restart');
  }finally{gate.resolve();setAuthority(null,null);await writeFile(adapter,original,{mode:0o600});}
 }

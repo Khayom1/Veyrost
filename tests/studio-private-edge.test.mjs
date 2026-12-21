@@ -89,6 +89,22 @@ test('canonical guest and private product paths through real certificate-verifie
     {method:'POST',headers:{Cookie:session},body:'ignored'}])assert.ok((await edge.fetch(request(workspace,init))).status>=400);
    assert.equal(seen.length,n);assert.equal(probes.length,m);
   });
+  await t.test('only the opted-in personal HTML and API receive the Studio session, not static assets',async()=>{
+   const path='/personal-projects',headers={Cookie:continuation+'; __Host-veyrost-account=unrelated; '+session};
+   const before=seen.length,probesBefore=probes.length;
+   await get(path,headers);assert.equal(seen.length,before);assert.equal(probes.length,probesBefore,'default personal gate has no private ingress');
+   const opted=createStudioPrivateEdge({enabled:true,guest,issuerOrigin,personal:true,binding:createStudioNodeEdgeBinding({...config,personal:true})});
+   for(const suffix of ['', '.js', '.css']){
+    await opted.fetch(request(path+suffix,{headers}));
+    assert.equal(seen.at(-1).url,root+path+suffix);
+    assert.deepEqual(seen.at(-1).headers,suffix?{}:{cookie:session});
+   }
+   const api='/api/personal-projects';
+   await opted.fetch(request(api,{method:'POST',headers:{...headers,origin:root,'content-type':'application/json'},body:'{"action":"list"}'}));
+   assert.equal(seen.at(-1).url,root+api);assert.equal(seen.at(-1).headers.cookie,session);
+   const n=seen.length;const res=await opted.fetch(request(path,{headers:{cookie:session+'; '+session}}));
+   assert.equal(res.status,400);assert.equal(seen.length,n,'duplicate session not forwarded');
+  });
   await t.test('preserves POST Origin, callback query and separate host-only cookies; never follows redirects',async()=>{
    const start=()=>edge.fetch(request('/auth/start',{method:'POST',headers:{Origin:root,Cookie:session}}));
    const callback=()=>get('/auth/callback?code=example&state=example',{Cookie:continuation+'; __Host-veyrost-account=unrelated; '+session,'Sec-Fetch-Site':'cross-site'});

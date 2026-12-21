@@ -19,6 +19,7 @@ import {createRequire} from 'node:module';
 import {openStudioNodeState} from '../studio/team-node-state.mjs';
 import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
 import {teamMigrationPlan} from './studio-team-migration-plan.mjs';
+import {personalMigrationPlan} from './studio-personal-migration-plan.mjs';
 
 const [dir,rawPort]=process.argv.slice(2);
 assert.match(dir,/^\/tmp\/studio-node-deploy\.[A-Za-z0-9]{8}$/);assert.match(rawPort,/^\d{4,5}$/);
@@ -44,10 +45,15 @@ try{
  await db.query(buildStandalonePlan('veyrost_studio'));
  for(const n of ['identity-enrollment.sql','backend-roles.sql'])await db.query(await readFile('studio/'+n,'utf8'));
  await db.query(teamMigrationPlan().sql);
+ const enablePersonal=process.env.STUDIO_TEST_PERSONAL==='1';
+ if(enablePersonal){
+  assert.equal(process.env.STUDIO_QA_OPERATOR_COMPANY,'1','Opt-in personal requires the actual operator browser journey');
+  await db.query(personalMigrationPlan().sql); // SQL migration ahead of restricted role activation, never live.
+ }
  await db.query("alter role studio_collab_runtime_backend login password '"+team+"'");
  await db.query("alter role studio_identity_login_backend login password '"+identity+"'");
  const registration={clientId:randomUUID(),issuer:'https://identity.example.invalid/auth/v1',dbHost:'localhost',dbPort:Number(rawPort),
-  bridgeModule:bridge,enablePersonal:false,appPort:await port(),healthPort:await port()};
+  bridgeModule:bridge,enablePersonal,appPort:await port(),healthPort:await port()};
  // All endpoints and certificates are disposable. Existing Account receipt verifier with no configured
  // provider explicitly denies proofs; an optional later fixture separately exercises a real signed synthetic session.
  const keys=await fixtureKeys(dir),controls={accountPort:await port(),studioPort:await port()};
@@ -82,8 +88,8 @@ try{
    headers:{host,...(method==='POST'?{origin:'https://studio.veyrost.com'}:{})}},res=>{res.resume();res.on('end',()=>done(res));});
   req.on('error',fail);req.end();
  });
- const binding=createStudioNodeEdgeBinding({appPort:registration.appPort,healthPort:registration.healthPort,ca,serverName:'localhost'});
- const dispatcher=createStudioPrivateEdge({enabled:true,guest,binding,issuerOrigin:new URL(registration.issuer).origin});
+ const binding=createStudioNodeEdgeBinding({appPort:registration.appPort,healthPort:registration.healthPort,ca,serverName:'localhost',personal:enablePersonal});
+ const dispatcher=createStudioPrivateEdge({enabled:true,guest,binding,personal:enablePersonal,issuerOrigin:new URL(registration.issuer).origin});
  const at=(path,opt)=>dispatcher.fetch(new Request(origin+path,opt));
  const checkGuest=async()=>{const original=await guest.fetch(new Request(origin+'/'));const routed=await at('/');
   assert.deepEqual([...routed.headers],[...original.headers]);assert.equal(await routed.text(),await original.text());};
@@ -97,7 +103,11 @@ try{
  assert.equal((await health('/livez')).status,204);assert.equal((await health('/internal/revoke')).status,404);
  assert.equal((await call('/workspace-start')).statusCode,401);
  assert.equal((await call('/workspace-start','GET','other.invalid')).statusCode,421);
- for(const x of ['/','/readyz','/internal/revoke','/personal-projects'])assert.equal((await call(x)).statusCode,404);
+ for(const x of ['/','/readyz','/internal/revoke'])assert.equal((await call(x)).statusCode,404);
+ assert.equal((await call('/personal-projects')).statusCode,enablePersonal?401:404);
+ const anonymous=await at('/personal-projects');
+ assert.equal(anonymous.status,enablePersonal?401:(await guest.fetch(new Request(origin+'/personal-projects'))).status);
+ if(enablePersonal)assert.doesNotMatch(await anonymous.text(),/name="studio-personal"/);
  const auth=await at('/auth/start',{method:'POST',headers:{origin}});assert.equal(auth.status,303);
  assert.match(auth.headers.get('location'),/^https:\/\/identity\.example\.invalid\/auth\/v1\/oauth\/authorize\?/);
  assert.match(auth.headers.getSetCookie()[0],/^__Host-studio-flow=.*Secure; HttpOnly/);

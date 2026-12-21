@@ -37,7 +37,7 @@ export function teamForwardHeaders(request,path){
   const value=request.headers.get(k);
   if(value!==null){if(value.length>256||/[,\u0000-\u001f\u007f]/.test(value))throw Error('Invalid Studio header');headers.set(k,value);}
  }
- const names=path==='/auth/callback'?both:path==='/auth/logout'||path==='/workspace-start'||path.startsWith('/api/')?sessions:none;
+ const names=path==='/auth/callback'?both:path==='/auth/logout'||path==='/workspace-start'||path==='/personal-projects'||path.startsWith('/api/')?sessions:none;
  const value=cookie(request.headers.get('cookie'),names);
  if(value)headers.set('Cookie',value);
  return headers;
