@@ -435,8 +435,13 @@ function onboard(dict,scopeHintFactory){
   if(data.orgId!==org.id||!Array.isArray(data.projects))throw Error('unknown');
   const version=epoch,send=await handoffScope.prepare(data.subjectId,org.id);
   if(!visible||epoch!==version)throw stale();projectsHandoff=send;
+  if(recovery){
+   // Rechecking an empty first-project form is a read. Preserve its in-memory name only
+   // within the same authorized workspace while its manager can still create the first project.
+   if(activeOrg?.id!==org.id||data.projects.length||!manager(data.role))draft.project='';
+   skipProjectWrite=false;
+  }
   activeOrg={...org,role:data.role};projects=data.projects;peek=null;stage='team';
-  if(recovery){draft.project='';skipProjectWrite=false;}
   show();
  }
  async function availableScopes(){

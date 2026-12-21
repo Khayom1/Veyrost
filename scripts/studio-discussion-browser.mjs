@@ -293,13 +293,26 @@ export async function discussionBrowserAcceptance({store,organizations,users,act
   const callsAfterAcknowledgment=posts.get(aToken);
   await composer.getByRole('button',{name:'Send message',exact:true}).click();
   assert.equal(posts.get(aToken),callsAfterAcknowledgment);
+  // A colleague may start typing a different message before following the history-recovery prompt.
+  const followup='Unsent follow-up: пас аз барқароршавии алоқа';
+  await a.setViewportSize({width:320,height:790});
+  await savedText.fill(followup);await savedText.evaluate(n=>n.setSelectionRange(7,13));
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await settle(a);
+  assert.equal(await savedText.inputValue(),followup,'Refresh after a confirmed post must not erase the new, unsubmitted message');
+  assert.deepEqual(await savedText.evaluate(n=>[n.selectionStart,n.selectionEnd]),[7,13]);
   assert.equal(posts.get(aToken),callsAfterAcknowledgment);
   assert.equal(await postStatus.textContent(),'Posted to this discussion.');
   assert.equal(await a.locator('#messages article pre').filter({hasText:ackBody}).count(),1);
   await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
   assert.equal(await b.locator('#messages article pre').filter({hasText:ackBody}).count(),1);
   assert.equal((await store.run(actor,{action:'messages',channelId:channel.id,cursor:0,threadId:null})).messages.filter(m=>m.body===ackBody).length,1);
+  const unseen=(await store.run(second,{action:'messages',channelId:channel.id,cursor:0,threadId:null})).messages;
+  assert.equal(unseen.some(m=>m.body===followup),false);assert.equal(await b.locator('#composer textarea').inputValue(),'');
+  await a.getByRole('button',{name:/^Pagination archived ·/}).click();await settle(a);
+  assert.equal(await a.locator('#composer textarea').count(),0);
+  await a.getByRole('button',{name:/^Browser chat ·/}).click();await settle(a);
+  assert.equal(await savedText.inputValue(),'','Switching destinations must not resurrect another draft');
+  console.log('PASS following message survives same-discussion reconnect refresh with selection intact, not posted or shown to another member or channel');
   console.log('PASS weak network: sending and unconfirmed UI, untouched in-tab text across Refresh/language/scope, explicit identical retry, and acknowledged post with lost history never duplicates');
   console.log('PASS revoked/expired chat clears private content, opens localized canonical Studio sign-in on keyboard, and reopens only with fresh approval without replaying drafts');
   console.log('PASS foreground delivery: second member appears without refresh, same composer value/focus/selection, opt-out/in, edit reconciliation, no implicit read receipt, and revoked session clears private UI.');

@@ -4,7 +4,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const origin='https://studio.veyrost.com';
 export async function verifyStudioOnboarding({backend,tokens,users,active,admin}){
  const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
- let expireOnCompanySave=false,skipAccessProbe=false,probeCount=0,committed=null,finishDrop=null,blockCreate=false,dropRecoveryRead=false,dropProfile=false,dropCompany=false,profileCreates=0,companyCreates=0,suppressProjectResult=false,writes=0,external=0,assertions=0;
+ let expireOnCompanySave=false,skipAccessProbe=false,probeCount=0,committed=null,finishDrop=null,blockCreate=false,blockFirst=false,dropProjectList=false,dropRecoveryRead=false,dropProfile=false,dropCompany=false,profileCreates=0,companyCreates=0,suppressProjectResult=false,writes=0,external=0,assertions=0;
  const errors=[],pass=(value,label)=>{assert.ok(value,label);assertions++};
  try{
   async function pageFor(token,locale='en-US'){
@@ -20,6 +20,11 @@ export async function verifyStudioOnboarding({backend,tokens,users,active,admin}
      const action=JSON.parse(raw).action;
      if(blockCreate&&action==='create'){blockCreate=false;return route.abort();}
      if(dropRecoveryRead&&action==='list'){dropRecoveryRead=false;return route.abort();}
+    }
+    if(raw&&resource==='/api/projects'){
+     const action=JSON.parse(raw).action;
+     if(blockFirst&&action==='create_first'){blockFirst=false;return route.abort();}
+     if(dropProjectList&&action==='list'){dropProjectList=false;return route.abort();}
     }
     const response=await backend.fetch(new Request(r.url(),{method:r.method(),headers:await r.allHeaders(),
      ...(raw?{body:raw}:{}),redirect:'manual'}));
@@ -137,14 +142,24 @@ export async function verifyStudioOnboarding({backend,tokens,users,active,admin}
   pass(await team.locator('#onboarding-project[aria-invalid="true"]').count()===1&&await team.locator('#status.error').textContent()==='Номро аз 1 то 80 аломат ворид кунед.'&&writes===0,
    'rejected empty project retains the localized error without creating a project');
   await team.locator('#language').selectOption('en');
+  const projectName=team.getByLabel('Project name'),checkTeam=team.getByRole('button',{name:'Check again',exact:true});
+  await projectName.fill('Долони аввал');blockFirst=true;
+  await team.getByRole('button',{name:'Create project',exact:true}).click();
+  await team.getByText(/^The service could not confirm the result/).waitFor();
+  pass(await projectName.count()===0&&writes===0,'blocked first submission cannot be replayed blindly');
+  dropProjectList=true;await checkTeam.click();
+  await team.waitForFunction(()=>document.querySelector('#status.error')&&document.querySelector('#content')?.getAttribute('aria-busy')==='false');
+  pass(await projectName.count()===0&&writes===0,'a failed verification read does not reopen the form');
+  await checkTeam.click();await projectName.waitFor();
+  pass(await projectName.inputValue()==='Долони аввал'&&writes===0,'empty authoritative read restores the unsent same-team first-project name without writing');
+  pass((await admin.query('select 1 from studio_project_private.projects where org_id=$1',[org.id])).rowCount===0,'no project until explicit retry');
   suppressProjectResult=true;
-  await team.getByLabel('Project name').fill('Долони аввал');
   await team.getByRole('button',{name:'Create project',exact:true}).click();
   await team.getByText(/^The service could not confirm the result/).waitFor();
   pass(await team.getByRole('button',{name:'Create project'}).count()===0,'no blind retry after lost response');
   await team.getByRole('button',{name:'Check again',exact:true}).click();
   await team.getByText('Долони аввал',{exact:true}).waitFor();
-  pass(writes===1,'check again only reads after missed response');
+  pass(writes===1&&await projectName.count()===0,'confirmed creation removes the input; check again only reads after missed response');
   const replay=await team.evaluate(async id=>{
    const post=async(action,name)=>{
     const response=await fetch('/api/projects',{method:'POST',headers:{'Content-Type':'application/json',

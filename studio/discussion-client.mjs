@@ -437,7 +437,18 @@ export function discussionClient(bindTeamLanguage){
   $('follow').setAttribute('aria-pressed',String(following));$('live-status').textContent='';
   schedulePulse();
  };
- $('refresh').onclick=()=>task(load);
+ // A refresh revalidates the caller and destination and redraws the composer. Keep the
+ // next, unsubmitted message only for that same writable conversation, never across navigation.
+ $('refresh').onclick=()=>task(async()=>{
+  const field=$('composer').querySelector('form textarea[name="body"]'),start=epoch;
+  const scope={subject,orgId,channelId},thread=threadId,reply=replyId;
+  await load();
+  if(!field?.value||start!==epoch||!visible||!samePostScope(scope)||!chosen()?.writable||
+    thread!==threadId||reply!==replyId||pendingPost)return;
+  const next=$('composer').querySelector('form textarea[name="body"]');
+  if(!next||next.value)return;
+  next.value=field.value;next.setSelectionRange(field.selectionStart,field.selectionEnd,field.selectionDirection);
+ });
  $('language').onchange=()=>{if(visible)render()};
  render();task(load);
 }
