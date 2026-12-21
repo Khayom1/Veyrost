@@ -39,6 +39,18 @@ If any bridge capability, readiness, DB role or volume is unavailable, leave pub
 - During release, keep a reversible edge rule, exact source fingerprint and protected backup. On rollback, remove the edge rule **first**, stop the app orderly, verify its drain and retain all data. Rotate or deactivate restricted connections only after verified drain. Never automatically drop a database, directory, grant, organization, or project. Keep service secrets out of logs at both edge and host.
 - Offline checks: `node --test tests/studio-node-deploy.test.mjs`; then `bash scripts/studio-node-deploy-smoke.sh` with PostgreSQL 17/openssl and the locked pg driver installed. The latter starts a new temporary database, proves real TLS transport and actual subprocess startup, confirms durable flow storage and extends no authenticated trust to any synthetic fixture. It neither simulates a successful production login nor proves encrypted disks or provider readiness.
 
+### Optional company journey on the actual operator launcher (disposable only)
+
+In a reviewed test checkout, with the smoke prerequisites above plus Playwright and Chromium, run:
+
+```sh
+STUDIO_QA_OPERATOR_COMPANY=1 STUDIO_QA_OPERATOR_READING_TIME=1 \
+STUDIO_QA_TEAM_HELP=1 STUDIO_QA_EXPECT_LIVE_CHAT=1 \
+  bash scripts/studio-node-deploy-smoke.sh
+```
+
+Set `STUDIO_CHROMIUM_PATH` if the local Chromium executable is not at the default path. The test includes the signed write/restart proof below. It then signs in separate synthetic founder, teammate and unrelated accounts, passing the browser requests through the canonical edge and the actual restarted Node child. It exercises private organization creation, an invitation, project/task assignment, Help and group chat, and checks that the guest home is unchanged and non-team private routes are not mounted. The reading-time option pauses for 15 seconds between four simulated user decisions; omit it for the unpaced stress case. It does not change application request limits, timers or authentication. The independent baseline `tests/account-product-client.test.mjs` checks that over-limit requests fail closed. Personal projects stay off. This is not a systemd host test, a hosted Account login, or the release-required two-real-account operator qualification.
+
 ### Verify a live write before restarting an isolated candidate
 
 Run `STUDIO_QA_GRACEFUL_WRITE=1 bash scripts/studio-node-deploy-smoke.sh` with the same locked Node/pg/OpenSSL/PostgreSQL requirements. Only the ephemeral restricted database receives a write. The real launcher, private edge and Account mTLS transport perform a signed synthetic OAuth flow; a fixture pauses the second live Account receipt after the restricted SQL INSERT. SIGTERM must hold new ingress immediately, let that admitted command reach COMMIT and return HTTP 200, and stop cleanly. A fresh process then proves the original private session and exactly one matching authorized organization persisted. No hosted Account or provider is contacted.

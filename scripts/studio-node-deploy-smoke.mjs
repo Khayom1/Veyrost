@@ -52,10 +52,10 @@ try{
  // provider explicitly denies proofs; an optional later fixture separately exercises a real signed synthetic session.
  const keys=await fixtureKeys(dir),controls={accountPort:await port(),studioPort:await port()};
  const origin='https://studio.veyrost.com';
- let activationChecks=0,denyAt=Infinity,fixtureSubject=null,fixtureAuthority=null;
+ let activationChecks=0,denyAt=Infinity,fixtureSubjects=null,fixtureAuthority=null;
  const rejecting=studioAccountBinding({});
  account=await startAccountPrivateBridge({...registration,origin},{...controls,tls:keys.account,
-  receiptAuthority:{fetch:req=>(fixtureAuthority??rejecting).fetch(req)},eligible:async q=>q.subject===fixtureSubject,healthy:async()=>true,
+  receiptAuthority:{fetch:req=>(fixtureAuthority??rejecting).fetch(req)},eligible:async q=>fixtureSubjects?.has(q.subject)===true,healthy:async()=>true,
   activationReady:async()=>++activationChecks<denyAt,
   readRegistration:async()=>({issuer:registration.issuer,clientId:registration.clientId,redirect:origin+'/auth/callback',scopes:['openid'],active:true})});
  const module=fileURLToPath(new URL('../hosting/studio-authority/operator-module.mjs',import.meta.url));
@@ -129,10 +129,11 @@ try{
  await writeFile(join(credentials,'authority-ca.pem'),keys.other.cert);
  app=run();assert.equal((await app.closed)[0],1);app=null;await assert.rejects(health('/readyz'));
  await writeFile(join(credentials,'authority-ca.pem'),keys.studio.ca);
- if(process.env.STUDIO_QA_GRACEFUL_WRITE==='1'){
-  await proveGracefulStudioWrite({dir,adapter:bridge,operatorModule:module,reg:registration,db,at,health,
+ const companyJourney=process.env.STUDIO_QA_OPERATOR_COMPANY==='1';
+ if(process.env.STUDIO_QA_GRACEFUL_WRITE==='1'||companyJourney){
+  await proveGracefulStudioWrite({dir,adapter:bridge,operatorModule:module,reg:registration,db,at,health,companyJourney,backend:dispatcher,call,checkGuest,
    start:async()=>{app=run();await ready();return app;},clear:()=>{app=null;},
-   setAuthority:(subject,authority)=>{fixtureSubject=subject;fixtureAuthority=authority;}});
+   setAuthority:(subjects,authority)=>{fixtureSubjects=subjects;fixtureAuthority=authority;}});
  }
  await db.query('alter role studio_identity_login_backend nologin');
  app=run();assert.equal((await app.closed)[0],1);assert.match(app.output(),/Studio not started/);app=null;

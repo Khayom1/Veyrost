@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import guestWorker from '../studio/ide-worker.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const origin='https://studio.veyrost.com';
-export async function verifyStudioCompanyJourney({backend,tokens,users,admin,slim=false,guestEntry=false}){
+export async function verifyStudioCompanyJourney({backend,tokens,users,admin,slim=false,guestEntry=false,betweenSteps=null}){
  const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
  const errors=[],contexts=[],traffic=[],external=[],guestAssets=[];let checks=0;
  const legacyGuestAssets=new Set([
@@ -122,6 +122,7 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
    yes(await a.locator('html').getAttribute('lang')==='ru','explicit Russian switch survives real return from personal project to onboarding');
    await a.locator('#language').selectOption('en');
   }
+  if(betweenSteps)await betweenSteps();
   await goto(a,'/workspace-start');await a.getByRole('button',{name:/For a company or team/}).click();
   await a.getByLabel('Company or team name').fill(orgName);await a.getByLabel('Organization namespace').fill('ravzan-journey');
   await button(a,'Create private organization').click();await a.getByRole('heading',{level:1,name:orgName,exact:true}).waitFor();
@@ -148,7 +149,10 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
   // Dashboard may open the organization directly; both are legitimate ways to reach manage members.
   await a.locator('#organizations button').filter({hasText:orgName}).waitFor();
   if(!await group(a,'Invite an existing Account identity').count()) await a.locator('#organizations button').filter({hasText:orgName}).click();
-  await goto(b,'/organizations');await b.locator('#identity').getByText(/Your Account identifier:/).waitFor();
+  await goto(b,'/organizations');
+  // The label is rendered before its two authenticated reads complete. Wait for the
+  // expected recipient, not a label that can still lack the returned identifier.
+  await b.locator('#identity').filter({hasText:users[1].ownerId}).waitFor();
   yes((await b.locator('#identity').textContent()).includes(users[1].ownerId),'invitation uses recipient own existing Account identity');
   const inv=group(a,'Invite an existing Account identity');
   await inv.getByLabel('Account identifier').fill(users[1].ownerId);await inv.getByLabel('Role',{exact:true}).selectOption('developer');
@@ -166,6 +170,7 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
    yes(ownList.mine.status===200&&ownList.mine.body.projects.length===0,'active company member cannot list founder private projects');
    yes(ownList.other.status===403||ownList.other.status===404,'active company member cannot open known private project');
   }
+  if(betweenSteps)await betweenSteps();
   await goto(b,'/projects');await button(b,projectName).focus();await b.keyboard.press('Enter');
   const issue=group(b,'New issue');await issue.getByLabel('Title',{exact:true}).fill(subject);
   await issue.getByLabel('Description',{exact:true}).fill('Three-account isolated acceptance');
@@ -228,6 +233,7 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
 
   }
 
+  if(betweenSteps)await betweenSteps();
   await goto(a,'/discussions');await button(a,orgName).click();
   const form=group(a,'Create channel');await form.getByLabel('Unique namespace').fill('release-review');await form.getByLabel('Channel name').fill('Release review');await button(form,'Create').click();
   await group(a,'New message').waitFor();
@@ -252,6 +258,7 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
   const follow=button(b,'Automatic chat updates');
   if(!liveRemoval)await follow.click();
   yes(await follow.getAttribute('aria-pressed')===String(liveRemoval),'member selected the intended chat update mode before removal');
+  if(betweenSteps)await betweenSteps();
   await goto(a,'/organizations');await a.locator('#organizations button').filter({hasText:orgName}).click();
   await a.locator('#organization > ul > li').filter({hasText:users[1].ownerId}).getByRole('button',{name:'Remove member',exact:true}).click();
   await a.waitForFunction(id=>!document.querySelector('#organization > ul')?.textContent.includes(id),users[1].ownerId);
