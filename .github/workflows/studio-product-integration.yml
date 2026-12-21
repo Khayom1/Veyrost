@@ -62,6 +62,7 @@ jobs:
       - name: Verify private personal projects against a fresh isolated database
         run: |
           docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
+            --env STUDIO_CHROMIUM_PATH=/usr/bin/chromium \
             --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
