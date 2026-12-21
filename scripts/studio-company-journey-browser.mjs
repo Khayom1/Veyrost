@@ -7,7 +7,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const origin='https://studio.veyrost.com';
 export async function verifyStudioCompanyJourney({backend,tokens,users,admin,slim=false,guestEntry=false,betweenSteps=null}){
  const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
- const errors=[],contexts=[],traffic=[],external=[],guestAssets=[];let checks=0;
+ const errors=[],contexts=[],traffic=[],external=[],guestAssets=[];let checks=0,observeDiscussion=null;
  const legacyGuestAssets=new Set([
   'https://veyrost.com/assets/veyrost-emblem.svg',
   'https://veyrost.com/assets/veyrost-emblem.png',
@@ -32,7 +32,10 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
    const body=q.postDataBuffer();
    const resp=await backend.fetch(new Request(q.url(),{method:q.method(),headers:await q.allHeaders(),...(body?{body}:{})}));
    traffic.push([new URL(q.url()).pathname,q.method(),resp.status]);
-   await route.fulfill({status:resp.status,headers:Object.fromEntries(resp.headers),body:Buffer.from(await resp.arrayBuffer())});
+   const bytes=Buffer.from(await resp.arrayBuffer());
+   if(observeDiscussion&&url.pathname==='/api/discussions'&&q.method()==='POST'&&resp.status===200)
+    observeDiscussion(context,q.postDataJSON(),resp.status,JSON.parse(bytes.toString('utf8')));
+   await route.fulfill({status:resp.status,headers:Object.fromEntries(resp.headers),body:bytes});
   });
   const p=await context.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));
   p.on('dialog',d=>void d.accept());return p;
@@ -239,16 +242,34 @@ export async function verifyStudioCompanyJourney({backend,tokens,users,admin,sli
   await group(a,'New message').waitFor();
   const ch=(await post(a,chat,{action:'channels',orgId:org})).data.channels.find(v=>v.slug==='release-review').id;
   await goto(b,'/discussions');await button(b,orgName).click();await b.getByRole('button',{name:/^Release review ·/}).click();
-  const compose=group(b,'New message');await compose.getByLabel('Message text').fill(message);await button(compose,'Send message').click();
-  await b.locator('#messages article pre').filter({hasText:message}).waitFor();
-  if(process.env.STUDIO_QA_EXPECT_LIVE_CHAT==='1'){
-   await a.bringToFront();
-   yes(await button(a,'Automatic chat updates').getAttribute('aria-pressed')==='true','new company channel enables automatic updates');
-   await a.locator('#messages article pre').filter({hasText:message}).waitFor({timeout:18000});
-   yes(true,'peer message arrived without a manual refresh');
-  }else{
-   await button(a,'Refresh').click();await a.locator('#messages article pre').filter({hasText:message}).waitFor();
-  }
+  const compose=group(b,'New message'),live=process.env.STUDIO_QA_EXPECT_LIVE_CHAT==='1';
+  let receipt=null;const peerIds=new Set();
+  // Observe the actual transport before sending. A peer may already have received
+  // the automatic update before the sender has redrawn its own history.
+  if(live)observeDiscussion=(context,cmd,status,data)=>{
+   if(status!==200||cmd.channelId!==ch)return;
+   if(context===b.context()&&cmd.action==='post'&&cmd.parentId===null&&cmd.body===message&&data.subjectId===users[1].ownerId)
+    receipt=data.messageId;
+   if(context===a.context()&&cmd.action==='messages'&&cmd.threadId===null&&data.channelId===ch&&data.subjectId===users[0].ownerId)
+    for(const m of data.messages||[])if(m.author===users[1].ownerId&&m.body===message)peerIds.add(m.id);
+  };
+  try{
+   await compose.getByLabel('Message text').fill(message);await button(compose,'Send message').click();
+   await b.locator('#messages article pre').filter({hasText:message}).waitFor();
+   if(live){
+    assert.match(receipt,/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+    const row=p=>p.locator('#messages article[data-message-id="'+receipt+'"] pre').filter({hasText:message});
+    assert.equal(await row(b).count(),1,'sender history matches the successful post receipt');
+    await a.bringToFront();
+    yes(await button(a,'Automatic chat updates').getAttribute('aria-pressed')==='true','new company channel enables automatic updates');
+    // Idle automatic updates can take 20s before the next read plus up to 10s
+    // for its bounded response. The focused discussion suite uses the same window.
+    await row(a).waitFor({timeout:30000});
+    yes(peerIds.has(receipt),'scoped automatic peer history and both screens agree with the original post receipt');
+   }else{
+    await button(a,'Refresh').click();await a.locator('#messages article pre').filter({hasText:message}).waitFor();
+   }
+  }finally{if(live)observeDiscussion=null}
   yes((await post(a,chat,{action:'messages',channelId:ch,cursor:0,threadId:null})).data.messages.some(v=>v.body===message&&v.author===users[1].ownerId),'owner receives persisted member message');
   await denied(c,chat,{action:'messages',channelId:ch,cursor:0,threadId:null},'unrelated Account cannot read discussion');
   // These are two valid ways for an open discussion to learn about removal.
