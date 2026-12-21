@@ -35,7 +35,7 @@ export function createStudioTeamRuntime({enabled=false,pool,gateway,admit,person
   let timer;try{return await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('deadline')),3500)})]);}
   finally{clearTimeout(timer);}
  }
- const session=header=>guarded(()=>gateway.verifyBrowserSession(header));
+ const session=(header,options)=>guarded(()=>gateway.verifyBrowserSession(header,options));
  const authority=Object.freeze({verifyBrowserSession:session,verifyLiveSession:(c,id)=>guarded(()=>gateway.verifyLiveSession(c,id))});
  const admission=(req,scope)=>guarded(()=>admit(req,scope)).then(result=>result===true);
  // Each backend retains Origin/POST, size, post-checkout transport, session and SQL access control.

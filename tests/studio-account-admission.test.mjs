@@ -4,6 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {productSessionStore} from '../hosting/account-product-client.mjs';
 import {studioGateway,createStudioBackend} from '../studio/account-gateway.mjs';
 import {createGitGrants} from '../studio/git-grants.mjs';
+import {createDiscussionApp} from '../studio/discussion-app.mjs';
+import {createStudioTeamRuntime} from '../studio/team-runtime.mjs';
 import {createGitReader} from '../studio/git-read-service.mjs';
 import {cloudGitRepositoryExport} from '../studio/cloud-repository-git-export.mjs';
 
@@ -270,4 +272,56 @@ test('Only one concurrent review submission can consume a grant and its pinned r
   assert.equal((await send(grant)).status,401);
  }
  assert.equal(submissions.length,1);
+});
+
+
+test('a workspace discussion quota returns capacity, not a sign-in prompt, and preserves the existing lease',async t=>{
+ const start=Date.UTC(2026,0,1,12,0,55);
+ t.mock.timers.enable({apis:['Date'],now:start});
+ let policyCalls=0;
+ const f=await fixture(t,{admissionScope:'workspace',workspaceEligibility:async()=>{policyCalls++;return true;}});
+ const login=await f.finish();assert.equal(login.status,303);
+ const cookie=login.headers.getSetCookie()[0].split(';')[0],channelId=uuid();
+ const messages={action:'messages',channelId,cursor:0,threadId:null};
+ const post={action:'post',channelId,parentId:null,body:'fixture',idempotencyKey:uuid()};
+ const request=(body,session=cookie)=>new Request(origin+'/api/discussions',{method:'POST',
+  headers:{origin,cookie:session,'content-type':'application/json'},body:JSON.stringify(body)});
+ const actions=[],store={run:async(id,op)=>{assert.equal(id.ownerId,f.subject);actions.push(op.action);return {subjectId:id.ownerId};}};
+ const app=createDiscussionApp({enabled:true,store,organizations:store,verifyBrowserSession:f.gateway.verifyBrowserSession,admit:()=>true});
+ let connections=0;
+ const team=createStudioTeamRuntime({enabled:true,gateway:f.gateway,admit:()=>true,
+  pool:{options:{user:'studio_collab_runtime_backend',database:'veyrost_studio',max:1,connectionTimeoutMillis:5000,
+   query_timeout:6500,ssl:{ca:'synthetic',rejectUnauthorized:true}},connect(){connections++;throw Error('unexpected data-store checkout');}}});
+ t.after(()=>team.stop());
+ // Seed ordinary usage just below the existing store limit; never flood a service.
+ f.db.prepare('UPDATE product_grants SET window=?,used=59 WHERE subject=?').run(Math.floor(start/60000),f.subject);
+ assert.equal((await app(request(messages))).status,200);
+ const policyCallsBeforeDenials=policyCalls;
+ for(const result of [await app(request(messages)),await app(request(post)),await team.fetch(request(messages))]){
+  assert.equal(result.status,429);assert.deepEqual(await result.json(),{error:'CAPACITY'});
+  assert.equal(result.headers.get('cache-control'),'private, no-store');
+  assert.equal(result.headers.has('set-cookie'),false);assert.equal(result.headers.has('retry-after'),false);
+ }
+ // A locally recorded revocation must take precedence even if lease cleanup has not run.
+ f.db.prepare('INSERT INTO studio_workspace_revocations VALUES(?,?,?)').run(f.clientId,f.subject,start);
+ const stale=await team.fetch(request(messages));
+ assert.equal(stale.status,401);assert.deepEqual(await stale.json(),{error:'ACCESS_DENIED'});
+ f.db.prepare('DELETE FROM studio_workspace_revocations WHERE client=? AND subject=?').run(f.clientId,f.subject);
+ // A deliberately inconsistent local fixture isolates an MFA expiry from the SQLite lease expiry.
+ const current=f.db.prepare('SELECT key,record FROM product_sessions WHERE subject=?').get(f.subject);
+ const writeRecord=f.db.prepare('UPDATE product_sessions SET record=? WHERE key=?');
+ writeRecord.run(JSON.stringify({...JSON.parse(current.record),mfaAt:start-300000}),current.key);
+ const oldMfa=await app(request(messages));
+ assert.equal(oldMfa.status,401);assert.deepEqual(await oldMfa.json(),{error:'ACCESS_DENIED'});
+ writeRecord.run(current.record,current.key);
+ assert.equal(policyCalls,policyCallsBeforeDenials,'Quota and stale local state require no eligibility calls');
+ assert.deepEqual(actions,['messages']);assert.equal(connections,0);
+ assert.equal(f.db.prepare('SELECT used FROM product_grants WHERE subject=?').get(f.subject).used,60);
+ assert.equal(await f.gateway.verifyBrowserSession(cookie),null,'Identity-only callers never receive a truthy denial');
+ assert.equal((await app(request(messages,''))).status,401);
+ t.mock.timers.tick(5000);
+ assert.equal((await app(request(messages))).status,200);
+ assert.deepEqual(actions,['messages','messages']);
+ f.grants.revoke(f.subject);assert.equal((await app(request(messages))).status,401);
+ assert.deepEqual(actions,['messages','messages']);
 });

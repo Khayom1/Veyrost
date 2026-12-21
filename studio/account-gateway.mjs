@@ -153,16 +153,26 @@ export function studioGateway({issuer,clientId,storage,account,enroll,requestIde
   sessions.remove(key);
   return true;
  }
- async function verifyBrowserSession(header){
+ const browserIdentity=(r,now)=>cloudIdentity({ownerId:r.subject,sessionId:r.sessionId,aal:'aal2',anonymous:false,revoked:false,
+  expiresAt:r.expiresAt,mfaAt:r.mfaAt},now);
+ async function verifyBrowserSession(header,{reportWorkspaceQuota=false}={}){
   const handle=cookie(header,session);
   if(!handle)return null;
   const key=encode(await hash(handle));
   // Scope-check before incrementing a different scope's access quota.
-  if(!registered(stored(key)))return null;
+  const record=stored(key);
+  if(!registered(record))return null;
   const r=sessions.admit(key,admissionScope);
+  // Report throttling only for a locally current workspace lease. Do not
+  // authorize the request or contact upstream eligibility on a quota denial.
+  if(r===429&&workspace&&reportWorkspaceQuota===true){
+   const current=lookup(record.sessionId),now=Date.now();
+   if(current?.active===1&&browserIdentity(current,now)&&current.mfaAt+300000>now)
+    throw Object.assign(Error('Workspace session quota reached'),{code:'CAPACITY'});
+   return null;
+  }
   if(r?.active!==1||!registered(r)||!await eligible(r.subject)||lookup(r.sessionId)?.active!==1)return null;
-  return cloudIdentity({ownerId:r.subject,sessionId:r.sessionId,aal:'aal2',anonymous:false,revoked:false,
-   expiresAt:r.expiresAt,mfaAt:r.mfaAt},Date.now());
+  return browserIdentity(r,Date.now());
  }
  async function verifyLiveSession(connection,identity){
   const r=lookup(identity.sessionId);

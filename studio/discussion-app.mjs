@@ -31,7 +31,7 @@ export function createDiscussionApp({enabled=false,store,organizations,verifyBro
    if(req.headers.has('content-encoding')||!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers.get('content-type')||''))return json(400,{error:'INVALID_ARGUMENTS'});
    try{
     if(await bounded(()=>admit(req))!==true)return json(429,{error:'CAPACITY'});
-    const identity=collaborationIdentity(await bounded(()=>verifyBrowserSession(req.headers.get('cookie'))));
+    const identity=collaborationIdentity(await bounded(()=>verifyBrowserSession(req.headers.get('cookie'),{reportWorkspaceQuota:true})));
     if(!identity)return json(401,{error:'ACCESS_DENIED'});
     const body=await readBoundedUtf8Body(req,{maxBytes:6144,deadlineMs:3000});
     if(!body.ok)return json(body.status,{error:body.code});
