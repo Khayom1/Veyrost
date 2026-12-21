@@ -74,3 +74,40 @@ jobs:
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
             --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
             studio-native-draft-fixture scripts/studio-native-draft-postgres.sh
+      # Review evidence only. Never invoke the operator from a fork, dispatch or push.
+      - name: Select the operator's exact Node release
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 261 && github.event.pull_request.draft == true && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/studio-104h'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verify the actual private operator company journey offline
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 261 && github.event.pull_request.draft == true && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/studio-104h'
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          # Install only during preparation, from the launcher's reviewed lockfile.
+          npm ci --prefix hosting/studio-synthetic-runtime --omit=dev --ignore-scripts --no-audit --no-fund
+          browser_root=/opt/studio-native-draft-browser
+          chromium=$(PLAYWRIGHT_BROWSERS_PATH="$browser_root" node -p 'require("playwright").chromium.executablePath()')
+          case "$chromium" in "$browser_root"/*) ;; *) exit 1 ;; esac
+          test -x "$RUNNER_TEMP/studio-native-draft-browser/${chromium#"$browser_root"/}"
+          docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
+            --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,mode=1777,size=1g \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/studio-native-draft-browser,dst=$browser_root,readonly" \
+            --env HOME=/tmp --env PLAYWRIGHT_BROWSERS_PATH="$browser_root" --env STUDIO_CHROMIUM_PATH="$chromium" \
+            --env STUDIO_QA_OPERATOR_COMPANY=1 --env STUDIO_QA_OPERATOR_READING_TIME=1 \
+            --env STUDIO_QA_TEAM_HELP=1 --env STUDIO_QA_EXPECT_LIVE_CHAT=1 \
+            studio-native-draft-fixture -euo pipefail -c '
+              test "$(id -u)" -ne 0
+              test "$(node --version)" = v24.24.0
+              test -r hosting/studio-synthetic-runtime/node_modules/pg/package.json
+              "$STUDIO_CHROMIUM_PATH" --version | grep -Fx "Google Chrome for Testing 160.0.8195.19"
+              timeout --kill-after=10s 300s bash scripts/studio-node-deploy-smoke.sh | tee /tmp/operator.log
+              grep -Eq "^PASS [1-9][0-9]* cross-module company lifecycle checks; four Chromium contexts and actual PostgreSQL" /tmp/operator.log
+              grep -Fq "PASS native operator company journey:" /tmp/operator.log
+              grep -Fq "PASS actual supervised Node subprocess" /tmp/operator.log
+            '
