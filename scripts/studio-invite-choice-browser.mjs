@@ -15,13 +15,16 @@ async function verifyNarrowControls(page,lang,state){
  for(const width of [768,320,240]){
   await page.setViewportSize({width,height:740});
   const layout=await page.evaluate(()=>{
-   const actionable=[...document.querySelectorAll('button,#language')].filter(el=>el.getClientRects().length);
+   const actionable=[...document.querySelectorAll('button,#language,.join-next a')].filter(el=>el.getClientRects().length);
+   const card=document.querySelector('.join-next'),cardRect=card?.getBoundingClientRect(),cardStyle=card&&getComputedStyle(card);
    return {page:document.documentElement.scrollWidth,controls:actionable.map(el=>{
     const r=el.getBoundingClientRect();return {name:el.id||el.textContent.slice(0,42),
-     left:r.left,right:r.right,contentFits:el.scrollWidth<=el.clientWidth+1};
+     left:r.left,right:r.right,contentFits:el.scrollWidth<=el.clientWidth+1,
+     fitsJoinCard:!card?.contains(el)||(r.left>=cardRect.left+parseFloat(cardStyle.borderLeftWidth)+parseFloat(cardStyle.paddingLeft)-1
+      &&r.right<=cardRect.right-parseFloat(cardStyle.borderRightWidth)-parseFloat(cardStyle.paddingRight)+1)};
    })};
   });
-  assert.ok(layout.page<=width && layout.controls.every(el=>el.left>=0 && el.right<=width+1 && el.contentFits),
+  assert.ok(layout.page<=width && layout.controls.every(el=>el.left>=0 && el.right<=width+1 && el.contentFits && el.fitsJoinCard),
    lang+' '+state+' at '+width+' CSS px: '+JSON.stringify(layout));
  }
  await page.setViewportSize({width:320,height:740});
@@ -75,6 +78,7 @@ try{
    await picker.waitFor();
    assert.ok((await picker.textContent()).includes(org.name));
    await verifyNarrowControls(page,lang,'organization picker');
+   assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('href')),'/projects#lang='+lang);
    console.log('PASS '+lang+': two invitation choices and declines have distinct context; keyboard joined the second and reached projects.');
   }finally{await context.close();}
  }
