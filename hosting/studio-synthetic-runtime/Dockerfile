@@ -37,4 +37,5 @@ ENV PATH=/usr/lib/postgresql/17/bin:/usr/local/bin:/usr/bin:/bin
 USER postgres
 # PID 1 bounds the entire test, including bootstrap and cleanup. The hosting
 # service must also use restartPolicyType=NEVER and a single resource-limited replica.
-ENTRYPOINT ["/usr/bin/timeout", "--signal=TERM", "--kill-after=10s", "300s", "/bin/bash", "/opt/veyrost/scripts/runtime-entrypoint.sh"]
+# Bash -p ignores BASH_ENV and inherited shell functions before preflight.
+ENTRYPOINT ["/usr/bin/timeout", "--signal=TERM", "--kill-after=10s", "300s", "/bin/bash", "-p", "/opt/veyrost/scripts/runtime-entrypoint.sh"]
