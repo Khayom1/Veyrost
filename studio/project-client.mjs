@@ -21,6 +21,8 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
  // At most one transient draft, bound to the current verified actor and project.
  // No browser storage, URL state, queued post, or drafts retained on departure.
  let helpDraft=null;
+ // Only the live new-issue form that encountered an uncertain write is eligible for one read-only recheck.
+ const interruptedIssues=new WeakMap();
  function discardHelpDraft(){
   if(helpDraft){helpDraft.title=helpDraft.body='';helpDraft.open=false;helpDraft=null}
   const panel=document.querySelector('.project-help');
@@ -163,9 +165,19 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
  }
  async function createIssue(values,submitted){
   const ownerProject=projectId;
-  const result=await call({action:'create_issue',orgId,projectId,revision:board.project.revision,...values});
+  const proof={subject,orgId,projectId,role,revision:board.project.revision};
+  interruptedIssues.delete(submitted);
+  let result;
+  try{
+   result=await call({action:'create_issue',orgId,projectId,revision:proof.revision,draftSubject:proof.subject,...values});
+   if(typeof result?.issueId!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(result.issueId))throw Error('UNAVAILABLE');
+  }
+  catch(error){
+   if(visible&&submitted.isConnected&&!['ACCESS_DENIED','STALE','CONFLICT','CAPACITY','INVALID_ARGUMENTS'].includes(error.message))
+    interruptedIssues.set(submitted,proof);
+   throw error;
+  }
   // A valid create receipt confirms the write independently of the following list and detail reads.
-  if(typeof result?.issueId!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(result.issueId))throw Error('UNAVAILABLE');
   submitted.elements.title.value=submitted.elements.body.value='';opened=null;commentAfter=0;
   try{
    await loadProjects();render();
@@ -202,6 +214,7 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
    await submit({...d,assignee:d.assignee||null,milestoneId:d.milestoneId||null,labelIds},f);
   });
   f.elements.body.required=false;
+  if(!issue)f.id='new-issue-form';
   const group=el('fieldset','');group.append(el('legend',t('Labels (up to eight)','Метки (до восьми)','Нишонаҳо (то ҳашт)')));
   for(const label of board.labels){
    const wrap=el('label',label.name),input=el('input','',{name:'labelIds',type:'checkbox',value:label.id,checked:(issue?.labelIds||[]).includes(label.id)});
@@ -400,10 +413,26 @@ export function projectClient(bindTeamLanguage,scopeHintFactory){
  function translate(){
   document.documentElement.lang=language.value;
   $('heading').textContent=t('Shared projects and issues','Общие проекты и задачи','Лоиҳаҳо ва масъалаҳои муштарак');
-  $('description').textContent=t('Organization members share saved projects. Changes require Save. Refresh discards other unsaved form edits; a help-request draft stays in this project until you leave.','Участники организации работают с сохранёнными проектами. Изменения нужно сохранять. Обновление сбрасывает другие формы; черновик просьбы о помощи остаётся до выхода из проекта.','Аъзоён дар лоиҳаҳои муштарак кор мекунанд. Тағйиротро захира кунед. Навсозӣ дигар майдонҳои сабтнашударо пок мекунад; пешнависи дархости кумак то баромадан аз лоиҳа мемонад.');
+  $('description').textContent=t('Organization members share saved projects. Changes require Save. Save edits before refreshing. After an interrupted task submission, refresh to check the board before trying again. Help drafts stay in this project until you leave.','Участники организации работают с сохранёнными проектами. Изменения нужно сохранять. Сохраняйте правки до обновления. Если отправка задачи прервалась, обновите доску перед повтором. Черновик просьбы о помощи остаётся до выхода из проекта.','Аъзоён дар лоиҳаҳои муштарак кор мекунанд. Тағйиротро захира кунед. Пеш аз навсозӣ таҳрирҳоро сабт кунед. Агар фиристодани вазифа қатъ шавад, пеш аз такрор тахтаро нав кунед. Пешнависи дархости кумак то баромадан аз лоиҳа мемонад.');
   $('refresh').textContent=t('Refresh','Обновить','Нав кардан');render();
  }
  language.addEventListener('change',()=>{epoch++;translate()});
- $('refresh').addEventListener('click',()=>void task(loadOrganizations));
+ $('refresh').addEventListener('click',()=>void task(async()=>{
+  const previous=$('new-issue-form'),proof=interruptedIssues.get(previous),start=epoch;
+  await loadOrganizations();
+  const next=$('new-issue-form');
+  if(!proof||!next||!visible||epoch!==start||subject!==proof.subject||orgId!==proof.orgId||
+   projectId!==proof.projectId||role!==proof.role||!writer()||board?.project.archived||board?.project.revision!==proof.revision)return;
+  // A changed board might already contain the task. Never replay a write or restore into a different revision.
+  // Keep only values offered by the newly authorized form (members can change independently of the board).
+  for(const field of next.querySelectorAll('[name]')){
+   if(field.type==='checkbox'){
+    field.checked=Array.from(previous.querySelectorAll('input[type="checkbox"]')).some(old=>old.value===field.value&&old.checked);
+   }else{
+    const old=previous.elements.namedItem(field.name);
+    if(old&&(field.tagName!=='SELECT'||Array.from(field.options).some(o=>o.value===old.value)))field.value=old.value;
+   }
+  }
+ }));
  translate();void task(loadOrganizations);
 }

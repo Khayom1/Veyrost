@@ -6,7 +6,7 @@ import {createStudioProjectBackend} from '../studio/project-app.mjs';
 const require=createRequire(import.meta.url),{chromium}=require('playwright');
 export async function projectBrowserAcceptance({pool,verify,users,active,alpha,beta,first,other,issueId}){
  const tokens=users.map(()=>randomBytes(32).toString('base64url')),sessions=new Map(tokens.map((token,i)=>[token,users[i]]));
- let admitted=true,external=0,hold=null;
+ let admitted=true,external=0,hold=null,dropIssueToken=null,loseReceiptToken=null;
  const app=createStudioProjectBackend({enabled:true,pool,admit:async()=>admitted,gateway:{
   verifyLiveSession:verify,verifyBrowserSession:async header=>{
    const match=/^__Host-studio-session=([A-Za-z0-9_-]{43})$/.exec(header||'');
@@ -25,8 +25,13 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
    await context.route('**/*',async route=>{
     const request=route.request();
     if(new URL(request.url()).origin!=='https://studio.veyrost.com'){external++;return route.abort()}
-    const raw=request.postDataBuffer(),response=await app.fetch(new Request(request.url(),{method:request.method(),headers:await request.allHeaders(),...(raw?{body:raw}:{}),redirect:'manual'}));
+    const raw=request.postDataBuffer();
+    if(token===dropIssueToken&&request.url().endsWith('/api/projects')&&raw&&JSON.parse(raw).action==='create_issue'){dropIssueToken=null;return route.abort()}
+    const response=await app.fetch(new Request(request.url(),{method:request.method(),headers:await request.allHeaders(),...(raw?{body:raw}:{}),redirect:'manual'}));
     const body=Buffer.from(await response.arrayBuffer());
+    if(token===loseReceiptToken&&request.url().endsWith('/api/projects')&&raw&&JSON.parse(raw).action==='create_issue'){
+     assert.equal(response.status,200);loseReceiptToken=null;return route.abort();
+    }
     if(hold&&request.url().endsWith('/api/collaboration')&&raw&&JSON.parse(raw).action==='list'){
      const pending=hold;hold=null;pending.enter();await pending.gate;
     }
@@ -69,13 +74,43 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   await b.setViewportSize({width:360,height:850});
   console.log('PASS 320px member task search survives refresh, resets on project switch and restores unfiltered first-page records');
   const create=b.getByRole('group',{name:'New issue',exact:true});
+  await create.getByLabel('Title',{exact:true}).fill('Ordinary unsaved draft');
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  assert.equal(await create.getByLabel('Title',{exact:true}).inputValue(),'','ordinary Refresh still discards other edits as documented');
   await create.getByLabel('Title',{exact:true}).fill('Browser shared issue');
   await create.getByLabel('Description',{exact:true}).fill('Literal <script>globalThis.projectXss=1</script> and needle.*');
   await create.getByLabel('Status',{exact:true}).selectOption('active');
   await create.getByLabel('Priority',{exact:true}).selectOption('urgent');
+  await create.getByLabel('Assignee',{exact:true}).selectOption(users[1].ownerId);
+  await create.getByLabel('Milestone',{exact:true}).selectOption({label:'First milestone'});
+  await create.getByLabel('Security',{exact:true}).check();
+  const interruptSave=async(page,index,group)=>{
+   dropIssueToken=tokens[index];
+   await group.getByRole('button',{name:'Save',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Refresh before retrying'));
+   assert.equal(dropIssueToken,null);
+  };
+  await b.setViewportSize({width:320,height:740});
+  await interruptSave(b,1,create);const requests=[];
+  const record=req=>{if(req.url().endsWith('/api/projects'))requests.push(req.postDataJSON()?.action)};
+  b.on('request',record);
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  assert.deepEqual(await create.locator('[name=title],[name=body],[name=status],[name=priority]').evaluateAll(xs=>xs.map(x=>x.value)),
+   ['Browser shared issue','Literal <script>globalThis.projectXss=1</script> and needle.*','active','urgent'],
+   'a failed submission followed by the requested refresh preserves the unsent task on the unchanged board');
+  assert.equal(await create.getByLabel('Assignee',{exact:true}).inputValue(),users[1].ownerId);
+  assert.equal(await create.getByLabel('Milestone',{exact:true}).locator('option:checked').textContent(),'First milestone');
+  assert.equal(await create.getByLabel('Security',{exact:true}).isChecked(),true);
+  assert.ok(!requests.includes('create_issue'),'recovery must never replay the task');
+  const staleForm=a.getByRole('group',{name:'New issue',exact:true});
+  await staleForm.getByLabel('Title',{exact:true}).fill('Do not reapply after teammate changes the board');
+  await interruptSave(a,0,staleForm);
   await create.getByRole('button',{name:'Save',exact:true}).click();await idle(b);
+  assert.equal(requests.filter(action=>action==='create_issue').length,1);b.off('request',record);
+
   await b.locator('#issue h2').waitFor();assert.match(await b.locator('#issue h2').textContent(),/Browser shared issue/);
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
+  assert.equal(await staleForm.getByLabel('Title',{exact:true}).inputValue(),'','revision changed; do not restore a possibly stale task');
   const search=a.getByRole('group',{name:'Search issues',exact:true});
   await search.getByLabel('Literal text',{exact:true}).fill('Browser shared issue');
   await search.getByRole('button',{name:'Search',exact:true}).click();await idle(a);
@@ -83,6 +118,12 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   assert.match(await a.locator('#issue h2').textContent(),/Browser shared issue/);
   assert.equal(await a.evaluate(()=>globalThis.projectXss),undefined);
   assert.equal(await a.locator('#issue script,#issue img').count(),0);
+  await create.getByLabel('Title',{exact:true}).fill('Do not carry across projects');
+  await interruptSave(b,1,create);
+  await b.getByRole('button',{name:'Bounded archive · Archived',exact:true}).click();await idle(b);
+  assert.equal(await create.count(),0);
+  await b.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(b);
+  assert.equal(await create.getByLabel('Title',{exact:true}).inputValue(),'');
   const byReviewer=c.getByRole('group',{name:'Search issues',exact:true});
   await byReviewer.getByLabel('Literal text',{exact:true}).fill('Browser shared issue');
   await byReviewer.getByRole('button',{name:'Search',exact:true}).click();await idle(c);
@@ -131,6 +172,7 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
   assert.equal(await b.locator('.project-help').evaluate(el=>el.open),true);
   assert.equal(await title.inputValue(),helpTitle);assert.equal(await details.inputValue(),helpBody);
+  console.log('PASS interrupted new issue survives prescribed read-only refresh only on the unchanged project; explicit retry creates once');
   await submitRequest();await idle(b);
   assert.match(await b.locator('#issue h2').textContent(),/Need help with build cache/);
   assert.equal(await b.locator('#issue h2').evaluate(el=>document.activeElement===el),true);
@@ -250,7 +292,11 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
    assert.equal(response.status,200);return response.json();
   };
   const orgState=await orgPost({action:'get',orgId:alpha});
+  await create.getByLabel('Title',{exact:true}).fill('Do not restore after losing membership');
+  await interruptSave(b,1,create);
   await orgPost({action:'remove_member',orgId:alpha,revision:orgState.organization.revision,subjectId:users[1].ownerId});
+  await b.getByRole('button',{name:'Refresh',exact:true}).click();await idle(b);
+  assert.equal(await create.count(),0);assert.equal(await b.locator('#project').textContent(),'');
   assert.equal((await post(b,{action:'issue',orgId:alpha,projectId:first,issueId:helpIssueId,after:0})).status,403);
   await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
   await a.getByRole('button',{name:'Real collaboration',exact:true}).click();await idle(a);
@@ -290,6 +336,16 @@ export async function projectBrowserAcceptance({pool,verify,users,active,alpha,b
   assert.equal(JSON.parse(readBack.body).issues.filter(i=>i.title===receiptTitle).length,1);
   assert.equal(failedList,true);assert.equal(posted,1);await a.unroute('**/api/projects',dropOneRead);
   console.log('PASS acknowledged task survives interrupted board refresh; no automatic resubmit');
+  const lostTitle='Committed task whose response was lost';
+  await newIssue.getByLabel('Title',{exact:true}).fill(lostTitle);loseReceiptToken=tokens[0];
+  await newIssue.getByRole('button',{name:'Save',exact:true}).click();
+  await a.waitForFunction(()=>document.querySelector('#status').textContent.includes('Refresh before retrying'));
+  assert.equal(loseReceiptToken,null);
+  await a.getByRole('button',{name:'Refresh',exact:true}).click();await idle(a);
+  assert.equal(await newIssue.getByLabel('Title',{exact:true}).inputValue(),'');
+  const afterLost=await post(a,{action:'board',orgId:alpha,projectId:first,after:0,query:lostTitle,status:''});
+  assert.equal(afterLost.status,200);assert.equal(JSON.parse(afterLost.body).issues.filter(i=>i.title===lostTitle).length,1);
+  console.log('PASS lost write receipt is not mistaken for an unsaved task; unchanged-scope recovery never replays it');
   assert.deepEqual(errors,[]);
   console.log('PASS pagehide drops late private response, persisted page re-verifies, revoked-session UI clears');
  }finally{
