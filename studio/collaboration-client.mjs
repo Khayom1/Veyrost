@@ -39,7 +39,16 @@ export function collaborationClient(bindTeamLanguage){
  }[a]||a);
  const el=(tag,label,props={})=>Object.assign(document.createElement(tag),{textContent:label,...props});
  let epoch=0,taskSerial=0,visible=true,busy=false,controller=new AbortController(),selected=null,overview=null,detail=null,inbox=[],chosenInvite=null,joined=null,left=false;
+ let issuedInvite=null;
+ // Retain only its scope in state. The one-time code lives in its readonly field.
+ function issuedScopeMatches(scope){
+  return scope&&overview?.subjectId===scope.issuer&&selected===scope.orgId&&detail?.subjectId===scope.issuer
+   &&detail.organization.id===scope.orgId&&detail.permissions.manage&&detail.invitations.some(invite=>
+    invite.id===scope.id&&invite.state==='pending'&&invite.recipient===scope.recipient&&invite.role===scope.role
+    &&Date.parse(invite.expiresAt)>Date.now());
+ }
  function hideInviteCode(){
+  issuedInvite=null;
   const area=$('invitation-code'),input=area.querySelector('input');
   if(input)input.value='';
   area.replaceChildren();
@@ -186,9 +195,29 @@ export function collaborationClient(bindTeamLanguage){
    'Организация: '+scope+' · Приглашённый аккаунт: '+pending.recipient+' · Роль: '+role,
    'Ташкилот: '+scope+' · Ҳисоби даъватшуда: '+pending.recipient+' · Нақш: '+role),{id:'issued-invite-scope'});
   code.setAttribute('aria-describedby','issued-invite-scope issued-invite-help');
+  const bound={issuer,orgId:o.id,id:pending.id,recipient:pending.recipient,role:pending.role};
+  issuedInvite=bound;
+  const copy=el('button',t('Copy code','Скопировать код','Нусха гирифтани рамз'),{type:'button'});
+  const feedback=el('p','');feedback.setAttribute('role','status');feedback.setAttribute('aria-atomic','true');
+  let copying=false;
+  const current=()=>!busy&&visible&&!document.hidden&&issuedInvite===bound&&code.isConnected&&area.contains(code)
+   &&area.contains(copy)&&copy.getClientRects().length>0&&issuedScopeMatches(bound);
+  copy.addEventListener('click',async event=>{
+   if(!event.isTrusted||copying||!current())return;
+   copying=true;feedback.textContent='';
+   try{
+    await navigator.clipboard.writeText(code.value);
+    if(current())feedback.textContent=t('Code copied.','Код скопирован.','Рамз нусхабардорӣ шуд.');
+   }catch{
+    if(current()){
+     code.focus();code.select();
+     feedback.textContent=t('Code selected. Use your device’s Copy command.','Код выделен. Нажмите «Копировать» на устройстве.','Рамз интихоб шуд. Дар дастгоҳ «Нусха гирифтан»-ро пахш кунед.');
+    }
+   }finally{copying=false}
+  });
   area.replaceChildren(el('h2',actionLabel('invite')),receipt,el('p',t('Send this one-time code only to the invited person. Ask them to sign in with their invited Account and open Studio → Organizations → Accept invitation.',
    'Передайте одноразовый код только приглашённому. Попросите войти в приглашённый аккаунт и открыть Studio → Организации → Принять приглашение.',
-   'Рамзи яккаратаро танҳо ба шахси даъватшуда расонед. Аз ӯ хоҳиш кунед бо Account-и даъватшуда ворид шавад ва Studio → Ташкилотҳо → Қабули даъватро кушояд.'),{id:'issued-invite-help'}),code,
+   'Рамзи яккаратаро танҳо ба шахси даъватшуда расонед. Аз ӯ хоҳиш кунед бо Account-и даъватшуда ворид шавад ва Studio → Ташкилотҳо → Қабули даъватро кушояд.'),{id:'issued-invite-help'}),code,copy,feedback,
    button(t('Clear code','Скрыть код','Пок кардани рамз'),hideInviteCode));
   code.focus();
  }
@@ -237,6 +266,7 @@ export function collaborationClient(bindTeamLanguage){
  }
  function render(){
   if(!visible)return;
+  if(issuedInvite&&!issuedScopeMatches(issuedInvite))hideInviteCode();
   $('identity').textContent=t('Your Account identifier: ','Ваш идентификатор Account: ','Шиносаи Account-и шумо: ')+(overview?.subjectId||'');
   const list=$('organizations');list.replaceChildren();
   for(const o of overview?.organizations||[]){
@@ -443,7 +473,7 @@ export function collaborationClient(bindTeamLanguage){
    ['slug',t('Unique namespace, 4–40 lowercase letters, digits or hyphens','Уникальное имя, 4–40 строчных букв, цифр или дефисов','Номи ягона, 4–40 ҳарфи хурди лотинӣ, рақам ё дефис'),'text',''],
    ['name',t('Organization name','Название организации','Номи ташкилот'),'text',''],
    ['description',t('Description','Описание','Тавсиф'),'text','']
-  ],async d=>{const r=await call({action:'create',...d});selected=r.orgId;await load()},t('Create','Создать','Сохтан')));
+  ],async d=>{const r=await call({action:'create',...d});hideInviteCode();selected=r.orgId;await load()},t('Create','Создать','Сохтан')));
   render();
  }
  language.addEventListener('change',()=>{epoch++;hideInviteCode();translate()});

@@ -10,7 +10,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 // server-held synthetic identities; no product persistence route is mocked.
 export async function collaborationBrowserAcceptance({store,users,active}){
  const sessions=new Map(users.map(user=>[randomBytes(32).toString('base64url'),user]));
- let admitted=true,externalRequests=0,pendingResolve,releaseDelay,delayNext=false;
+ let admitted=true,browserRequests=0,externalRequests=0,pendingResolve,releaseDelay,delayNext=false;
  let inviteFault=null,failRead=null,substituteRead=null;
  const tokens=[...sessions.keys()],cookie=(context,i)=>context.addCookies([
   {name:'__Host-studio-session',value:tokens[i],url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}
@@ -33,7 +33,7 @@ export async function collaborationBrowserAcceptance({store,users,active}){
    const context=await browser.newContext({viewport:{width:360,height:800},locale:'en-US'});contexts.push(context);
    await context.addCookies([{name:'__Host-studio-session',value:token,url:'https://studio.veyrost.com',secure:true,httpOnly:true,sameSite:'Lax'}]);
    await context.route('**/*',async route=>{
-    const req=route.request();
+    browserRequests++;const req=route.request();
     if(new URL(req.url()).origin!=='https://studio.veyrost.com'){externalRequests++;await route.abort();return}
     const post=req.postData(),action=post&&JSON.parse(post).action,headers=await req.allHeaders();
     const unavailable=()=>route.fulfill({status:503,headers:{'content-type':'application/json'},body:'{"error":"UNAVAILABLE"}'});
@@ -83,6 +83,23 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   assert.equal((await api(c,{action:'get',orgId:org.id})).status,403);
   // The owner may have several outstanding codes. The verified recipient and
   // scope must travel with the one-time field, even on a narrow screen.
+  const copyLocale={
+   tg:['Нусха гирифтани рамз','Рамз нусхабардорӣ шуд.','Рамз интихоб шуд. Дар дастгоҳ «Нусха гирифтан»-ро пахш кунед.'],
+   ru:['Скопировать код','Код скопирован.','Код выделен. Нажмите «Копировать» на устройстве.'],
+   en:['Copy code','Code copied.','Code selected. Use your device’s Copy command.']
+  };
+  await a.bringToFront();await a.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(a.url()).origin});
+  // Only a disposable headless context sees these synthetic codes. Successful writes use the real browser clipboard.
+  await a.evaluate(()=>{
+   const native=navigator.clipboard,write=native.writeText.bind(native);
+   window.copyProbe={calls:0,mode:'native'};
+   Object.defineProperty(native,'writeText',{configurable:true,value:value=>{
+    const probe=window.copyProbe;probe.calls++;
+    if(probe.mode==='denied')throw new DOMException('Denied','NotAllowedError');
+    if(probe.mode==='hold')return new Promise((_,reject)=>{probe.finish=()=>reject(new DOMException('Denied','NotAllowedError'))});
+    return write(value);
+   }});
+  });
   const receipt=async(recipient,role,created)=>{
    const pane=a.locator('#invitation-code'), field=pane.locator('input');
    const copy=await pane.innerText();
@@ -92,6 +109,25 @@ export async function collaborationBrowserAcceptance({store,users,active}){
    assert.equal(await field.evaluate(n=>document.activeElement===n),true);
    assert.ok(!copy.includes(await field.inputValue()),'the code itself is not in the live description');
    assert.ok(await pane.evaluate(n=>n.getBoundingClientRect().right<=innerWidth && document.documentElement.scrollWidth<=innerWidth));
+   const [label,success,manual]=copyLocale[await a.locator('html').getAttribute('lang')];
+   const action=pane.getByRole('button',{name:label,exact:true}),feedback=pane.getByRole('status');
+   const network=browserRequests,attempts=await a.evaluate(()=>window.copyProbe.calls);
+   assert.equal(await feedback.textContent(),'');
+   await action.focus();await a.keyboard.press('Enter');
+   await a.waitForFunction(text=>document.querySelector('#invitation-code [role=status]')?.textContent===text,success);
+   assert.equal(await field.evaluate(async n=>await navigator.clipboard.readText()===n.value),true,'native clipboard matches entire one-time code exactly');
+   assert.equal(await a.evaluate(()=>window.copyProbe.calls),attempts+1);
+   for(const mode of ['denied','absent']){
+    await a.evaluate(mode=>{if(mode==='absent')Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true});else window.copyProbe.mode=mode},mode);
+    await action.click();assert.equal(await feedback.textContent(),manual);
+    assert.equal(await field.evaluate(n=>document.activeElement===n&&n.selectionStart===0&&n.selectionEnd===n.value.length),true);
+    assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   }
+   await a.evaluate(()=>{delete navigator.clipboard;window.copyProbe.mode='native'});
+   assert.equal(await a.evaluate(()=>window.copyProbe.calls),attempts+2,'no write attempted when clipboard is absent');
+   assert.equal(await field.evaluate(n=>![location.href,JSON.stringify(localStorage),JSON.stringify(sessionStorage),document.documentElement.innerHTML].some(v=>v.includes(n.value))),true);
+   assert.equal(browserRequests,network,'copy and manual fallback do not even read the network');
+
   };
   await a.setViewportSize({width:320,height:800});
   for(const [lang,created,role] of [['tg','Даъват сохта шуд','Барраскунанда'],['ru','Приглашение создано','Рецензент']]){
@@ -100,8 +136,27 @@ export async function collaborationBrowserAcceptance({store,users,active}){
    await f.locator('[name=recipient]').fill(users[2].ownerId);
    await f.locator('[name=role]').selectOption('reviewer');await f.locator('button[type=submit]').click();
    await a.locator('#invitation-code input').waitFor();
+   assert.equal(await a.evaluate(()=>window.copyProbe.calls),lang==='tg'?0:3,'issuance does not auto-copy');
    await receipt(users[2].ownerId,role,created);
+   // Clear while a clipboard permission decision is pending; its delayed rejection must not steal focus or announce a stale result.
+   await a.evaluate(()=>{window.copyProbe.mode='hold'});
+   const action=a.locator('#invitation-code').getByRole('button',{name:copyLocale[lang][0],exact:true});
+   const old=await a.locator('#invitation-code input').elementHandle(),oldFeedback=await a.locator('#invitation-code [role=status]').elementHandle();
+   const detached=await action.elementHandle();await action.click();
+   if(lang==='ru'){
+    // Creating B switches to it without going via the organization picker. Never retain A's invitation under B.
+    const form=a.locator('#create-area form');
+    await form.locator('[name=slug]').fill('receipt-other');await form.locator('[name=name]').fill('Other workspace');
+    await form.locator('[type=submit]').click();await a.locator('#organization-heading').filter({hasText:'Other workspace'}).waitFor();
+   }else await a.locator('#invitation-code button').last().click();
+   assert.equal(await a.locator('#invitation-code').textContent(),'');
+   assert.equal(await old.evaluate(n=>!n.isConnected&&n.value===''),true);
+   await a.evaluate(()=>{window.copyProbe.finish();window.copyProbe.mode='native'});
+   const count=await a.evaluate(()=>window.copyProbe.calls);
+   await detached.evaluate(n=>n.click());assert.equal(await a.evaluate(()=>window.copyProbe.calls),count);
+   assert.equal(await oldFeedback.evaluate(n=>n.textContent),'');
    await a.locator('#language').selectOption('en');
+   if(lang==='ru'){await a.locator('#organizations button').filter({hasText:'browser-ui'}).click();await settle(a)}
    assert.equal(await a.locator('#invitation-code').textContent(),'');
    await a.getByRole('button',{name:'Revoke invitation',exact:true}).click();await settle(a);
   }
@@ -111,7 +166,9 @@ export async function collaborationBrowserAcceptance({store,users,active}){
   await invite.getByLabel('Role',{exact:true}).selectOption('developer');
   await invite.getByRole('button',{name:'Create invitation',exact:true}).click();await settle(a);
   const token=await a.locator('#invitation-code input').inputValue();assert.match(token,/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
+  assert.equal(await a.evaluate(()=>window.copyProbe.calls),6,'no implicit copy on organization changes or English issuance');
   await receipt(second.ownerId,'Developer','Invitation created');
+  console.log('PASS 320px issued-code handoff: native clipboard exact bytes, keyboard, denied/unavailable selection, zero copy requests, cleared/stale/switch safety in EN/RU/TG');
   assert.equal((await api(c,{action:'accept',token})).status,403);
   await b.getByRole('button',{name:'Refresh',exact:true}).click();await settle(b);
   assert.equal(await b.locator('#inbox h3').textContent(),title);
