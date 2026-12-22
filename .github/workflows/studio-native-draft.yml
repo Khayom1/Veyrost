@@ -81,7 +81,7 @@ jobs:
         with:
           node-version: '24.24.0'
           package-manager-cache: false
-      - name: Verify the actual private operator company journey offline
+      - name: Verify the actual private operator company and personal journeys offline
         if: github.event_name == 'pull_request' && github.event.pull_request.number == 261 && github.event.pull_request.draft == true && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/studio-104h'
         timeout-minutes: 7
         run: |
@@ -99,7 +99,7 @@ jobs:
             --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/studio-native-draft-browser,dst=$browser_root,readonly" \
             --env HOME=/tmp --env PLAYWRIGHT_BROWSERS_PATH="$browser_root" --env STUDIO_CHROMIUM_PATH="$chromium" \
-            --env STUDIO_QA_OPERATOR_COMPANY=1 --env STUDIO_QA_OPERATOR_READING_TIME=1 \
+            --env STUDIO_TEST_PERSONAL=1 --env STUDIO_QA_OPERATOR_COMPANY=1 --env STUDIO_QA_OPERATOR_READING_TIME=1 \
             --env STUDIO_QA_TEAM_HELP=1 --env STUDIO_QA_EXPECT_LIVE_CHAT=1 \
             studio-native-draft-fixture -euo pipefail -c '
               uid=$(id -u)
@@ -114,6 +114,6 @@ jobs:
               printf "Operator preflight passed: non-root, Node %s, pg %s, %s\n" "$node_version" "$pg_version" "$browser_version"
               timeout --kill-after=10s 300s bash scripts/studio-node-deploy-smoke.sh | tee /tmp/operator.log
               grep -Eq "^PASS [1-9][0-9]* cross-module company lifecycle checks; four Chromium contexts and actual PostgreSQL" /tmp/operator.log
-              grep -Fq "PASS native operator company journey:" /tmp/operator.log
+              grep -Fq "PASS native operator personal journey:" /tmp/operator.log
               grep -Fq "PASS actual supervised Node subprocess" /tmp/operator.log
             '
