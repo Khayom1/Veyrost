@@ -61,7 +61,7 @@ const protectedPaths = [
 const publicPaths = [
   ["/", "index.html"], ["/products", "products.html"], ["/projects/veyrost-devkit", "project-veyrost-devkit.html"],
   ["/brief", "brief.html"], ["/brief-ru", "brief-ru.html"], ["/brief-tg", "brief-tg.html"],
-  ["/press-kit.md", "press-kit.md"], ["/assets/platform-core.mjs", "assets/platform-core.mjs"]
+  ["/press-kit.md", "press-kit.md"], ["/ads.txt", "ads.txt"], ["/assets/platform-core.mjs", "assets/platform-core.mjs"]
 ];
 const redirects = [
   ["/projects.html?smoke=corporate-runtime", "/projects?smoke=corporate-runtime"],
@@ -309,9 +309,9 @@ try {
   scratch = await mkdtemp(join(tmpdir(), "veyrost-corporate-runtime-"));
   const destination = join(scratch, "assets");
   const artifact = await buildPortalRelease({ root, destination, commit: sourceSha });
-  assert.equal(artifact.files, 118);
+  assert.equal(artifact.files, 119);
   const files = publishedPaths();
-  assert.equal(new Set(files).size, 118);
+  assert.equal(new Set(files).size, 119);
   const assetManifest = [], assetBytes = new Map();
   let utf8AssetFiles = 0;
   for (const path of files) {
@@ -562,7 +562,7 @@ try {
       status: "PASS", mode: "local-workerd", sourceSha,
       sourceArtifactSha256: manifest.sourceArtifactSha256, assetsArtifactSha256: manifest.assetsArtifactSha256,
       runtime: { miniflare: miniflareVersion, workerd: workerdVersion, settings, outboundAttempts },
-      nativeAssetFiles: 118, utf8AssetFiles, productionModules: 4, checks, parityControls, diagnosticControls,
+      nativeAssetFiles: 119, utf8AssetFiles, productionModules: 4, checks, parityControls, diagnosticControls,
       liveEdgeExpectation, edgeExpectationSha256, edgeControls, deployed: false,
       scope: "Native ASSETS plus explicitly isolated failure provider; no production or backend-readiness claim"
     });
