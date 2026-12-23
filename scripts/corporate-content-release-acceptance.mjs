@@ -1,12 +1,13 @@
 // Read-only public release boundary: six static Auth/account samples, then
 // six corporate-content samples. No login, cookies, API mutation or deployment.
-// Uses the existing explicit 118-file builder; never publishes the checkout.
+// Uses the existing explicit 119-file builder; never publishes the checkout.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { buildPortalRelease, publishedPaths } from "./portal-release.mjs";
+import { corporateContentTypeReason } from "./corporate-content-media-type.mjs";
 
 const origin = "https://veyrost.com";
 const timeoutMs = 12000;
@@ -79,10 +80,8 @@ async function sample(path, file, expected) {
     if (response.status !== 200) return refused("HTTP_MISMATCH");
     if (response.redirected || response.url !== url || response.headers.has("location")) return refused("ROUTE_MISMATCH");
     if (response.headers.has("set-cookie")) return refused("UNEXPECTED_COOKIE");
-    const type = (response.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
-    const permittedTypes = file.endsWith(".html") ? ["text/html"] :
-      file.endsWith(".txt") ? ["text/plain"] : ["text/javascript", "application/javascript"];
-    if (!permittedTypes.includes(type)) return refused("MEDIA_TYPE_MISMATCH");
+    const mediaReason = corporateContentTypeReason(response.headers.get("content-type"), file);
+    if (mediaReason) return refused(mediaReason);
     if (response.headers.has("content-range")) return refused("PARTIAL_REPRESENTATION");
     const received = await readDigest(response, controller.signal, expires);
     const ok = received.bytes === expected.bytes && received.sha256 === expected.sha256;
@@ -114,13 +113,13 @@ try {
   if (!/^[0-9a-f]{40}$/.test(sourceSha) || sourceSha !== head) throw new Error("EXACT_SOURCE_REQUIRED");
   if (git("status", "--porcelain", "--untracked-files=no")) throw new Error("CLEAN_SOURCE_REQUIRED");
   const allowlist = new Set(publishedPaths());
-  if (allowlist.size !== 118 || [...baseline, ...content].some(([, file]) => !allowlist.has(file))) {
+  if (allowlist.size !== 119 || [...baseline, ...content].some(([, file]) => !allowlist.has(file))) {
     throw new Error("REVIEWED_ALLOWLIST_CHANGED");
   }
   scratch = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), "veyrost-corporate-content-"));
   const destination = join(scratch, "site");
   const artifact = await buildPortalRelease({ root, destination, commit: sourceSha });
-  if (artifact.files !== 118) throw new Error("REFERENCE_FILE_COUNT");
+  if (artifact.files !== 119) throw new Error("REFERENCE_FILE_COUNT");
   const expected = new Map();
   for (const [, file] of [...baseline, ...content]) {
     const path = join(destination, file);
