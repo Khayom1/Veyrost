@@ -1,29 +1,34 @@
 # VEYROST
 
-**[VEYROST](https://veyrost.com/) is a digital technology and software development company in Tajikistan, founded by Khayom Abdurahmonov.** We build digital products, applications, web platforms, developer tools and automation software. We do not currently manufacture hardware or physical products. VEYROST currently focuses on its own digital products. Custom development services and new orders are postponed; existing customers retain access to their order history. The intended domain structure is documented below; existing customer access is maintained during the transition.
+[VEYROST](https://veyrost.com/) is a digital technology and software development company in Tajikistan, founded by Khayom Abdurahmonov. We build our own software: web platforms, developer tools and automation. We do not manufacture hardware.
 
-## Company architecture
+[Company news](https://veyrost.com/company) · [Explore products](https://veyrost.com/products) · [Open Studio](https://studio.veyrost.com/) · [Release status](PROJECT-STATUS.md)
 
-- **[veyrost.com](https://veyrost.com/)** — the corporate website: company information, official announcements and product discovery.
-- **[account.veyrost.com](https://account.veyrost.com/)** — the intended central registration, sign-in and account management service. Its production readiness must be verified independently; an isolated implementation is not a production release.
-- **Project subdomains** — independent company products, including the browser workspace currently named Studio. Each product has its own scope, release status and security requirements.
+## Where to start
 
-See [current company status and release gates](PROJECT-STATUS.md) and [repository instructions](AGENTS.md).
+| Destination | What you will find |
+| --- | --- |
+| [Corporate website](https://veyrost.com/) | Company information, announcements and the product directory. |
+| [VEYROST Studio](https://studio.veyrost.com/about) | A browser-based editor for developers. The public workspace and private development work are described separately below. |
+| [VEYROST Account](https://account.veyrost.com/) | The designated service for registration, sign-in and account management. Independent production sign-in has not been verified. |
 
-## VEYROST Studio — browser-based coding workspace
+Each product has its own release status. Contributors can find the review process in the [repository instructions](AGENTS.md).
 
-[VEYROST Studio](https://studio.veyrost.com/about) is an independent browser-based workspace. Users can create and edit source files from a phone, tablet or computer, choose web, Python or Node.js source templates, search code, run local diagnostics, import supported public GitHub files and export ZIP or JSON. Templates do not execute Python or Node.js. Private cloud storage requires a verified account and MFA and has resource limits. Code execution, hosting, automatic publishing and AI integration are not currently available; personal GitHub authorization is not yet generally available.
+## VEYROST Studio
 
-- [Public Studio overview](https://studio.veyrost.com/about)
-- [Open the workspace](https://studio.veyrost.com/)
+**Available in the public editor.** Create and edit files on a phone, tablet or computer; search code; run local diagnostics; import supported public GitHub files; and export a workspace as ZIP or JSON. Web, Python and Node.js templates provide starting files. They do not run Python or Node.js code.
+
+**In development, not in the public editor.** The [personal and team workspace proposal](https://github.com/Khayom1/Veyrost/pull/261) covers personal projects, company onboarding, team invitations, shared tasks and in-project help. Its tests use disposable accounts and services. The broader product direction is a global developer platform for independent developers and software companies, with team management, developer profiles, project discovery, community contributions, recruiting and website publishing. These are development goals, not claims of public availability. Private cloud storage, private Git access, account-linked collaboration, hosting, automatic publishing and AI integration are not part of the public release.
+
+[Open the public editor](https://studio.veyrost.com/) · [Read the product overview](https://studio.veyrost.com/about) · [Check release evidence](PROJECT-STATUS.md)
 
 ## Official company updates
 
-[Company & newsroom](https://veyrost.com/company) — dated announcements, documented product status, roadmap and official contact links. Update the dated news and roadmap sections in `company.html`, including the RU/TJ translations, and verify the production URL after publishing. Do not publish customer data, unverified metrics or promised release dates.
+[Company & newsroom](https://veyrost.com/company) — dated announcements, documented product status, roadmap and official contact links. Update the dated news and roadmap sections in `company.html`, including the Russian and Tajik translations, and verify the production URL after publishing. Do not publish customer data, unverified metrics or promised release dates.
 
 ## Existing customer orders
 
-New custom development orders are paused. Existing customers can [track their orders](https://veyrost.com/orders) and access support through their account.
+Custom development services and new orders are postponed. Existing customers can [track their orders](https://veyrost.com/orders) and access support through their account.
 
 
 <p align="center">
@@ -134,9 +139,13 @@ The 3D simulation and spatial interface remain in the repository for development
 - **SkillGuard:** https://github.com/Khayom1/SkillGuard
 - **VEYROST-DEVKIT:** https://github.com/Khayom1/VEYROST-DEVKIT
 - **Community contributions:** https://veyrost.com/request-help
-- **Official service information:** https://veyrost.com/services · [Русский](https://veyrost.com/services-ru) · [Тоҷикӣ](https://veyrost.com/services-tg)
-- **Official founder information:** [English](https://veyrost.com/person) · [Русский](https://veyrost.com/person-ru) · [Тоҷикӣ](https://veyrost.com/person-tg)
+- **Official service information:** https://veyrost.com/services · [Russian](https://veyrost.com/services-ru) · [Tajik](https://veyrost.com/services-tg)
+- **Official founder information:** [English](https://veyrost.com/person) · [Russian](https://veyrost.com/person-ru) · [Tajik](https://veyrost.com/person-tg)
 - **Founder:** https://github.com/Khayom1
+
+## Licenses and third-party notices
+
+This public repository does not declare a single license for all of its contents. See the [licensing review](docs/CORPORATE-LICENSING-REVIEW.md) and [third-party notices](THIRD-PARTY-NOTICES.md). SkillGuard and VEYROST-DEVKIT document their licenses in their own repositories.
 
 ## Founder
 
