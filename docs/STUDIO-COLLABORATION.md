@@ -29,6 +29,20 @@ authorization in every SQL read/write and in the Git broker, and bind temporary
 grants to the current organization/repository authority revision. Do not pass an
 organization owner's Account ID as a different user's identity.
 
+## Joining from a private invitation
+
+A signed-in recipient can see pending invitations on **Organizations** before the organization creation form. **Enter invitation code** names the intended organization and role and focuses the masked field. If the invitation has not appeared yet, the same page accepts a complete one-time code entered manually. Leave through the normal workspace navigation to switch Accounts; the code does not travel with a link or through browser storage. The recipient must first sign in through approved Studio admission and share the Account identifier shown in Organizations privately; an organization invitation does not grant Studio admission. Only the designated, currently verified Account can accept it. After server-confirmed membership, the page shows the assigned role and direct language-only links to shared projects and discussions. Re-inviting a former member restores only the new organization role; old team assignments remain removed.
+
+The creator sees the raw code only after the same Account and current pending
+invitation are reverified. The verified same-Account subject must also match on
+the organization-list, invitation-inbox, and organization-detail responses before
+their data is rendered. A switched Account, private-view loss, or failed refresh
+never exposes the previous issuer's code. If confirmed creation cannot
+show the code, **Invitation history → Revoke invitation** provides recovery.
+If creation is uncertain, refresh and verify before attempting any replacement.
+The backend cannot read a prior raw code back from the stored hash.
+
+
 ## Permission contract
 
 | Actor | Organization authority |
@@ -39,6 +53,15 @@ organization owner's Account ID as a different user's identity.
 | Team maintainer | Rename that team and manage lower team roles among already active members of the same organization. Cannot create a new organization membership, create another team maintainer, remove a maintainer, or change an organization role. |
 | Team developer, reviewer, read-only member | Read the team's organization-visible metadata. These roles do not grant native Git access in this increment. |
 | Non-member | No organization details or member/team/audit data. A specifically invited subject can see the minimal name/namespace/role/expiry for its invitation. |
+
+The member list identifies the signed-in member, and role changes start from the
+selected member's actual current role. Choosing the same role does not write a
+new revision or revoke invitations. The sole Owner sees the real two-step
+handover: invite a person if needed, promote a different existing active member,
+and verify their role before leaving. This is not an atomic ownership transfer.
+Leaving clears visible private organization details only after server
+confirmation; return requires a fresh invitation. Membership actions from an
+open panel are rejected if another tab has switched its Account.
 
 A last owner cannot leave, be removed or be demoted. All writes acquire the same
 bounded pilot advisory lock followed by the organization row lock; owner-count,

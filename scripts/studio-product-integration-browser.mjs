@@ -26,8 +26,9 @@ export async function productIntegrationBrowserAcceptance({backend,published,use
    await page.getByRole('heading',{name:'Developer workspace',exact:true}).waitFor();
   }
   const [a,b,c]=pages;
-  for(const [language,title]of [['tg','Муҳити таҳиягар'],['ru','Среда разработчика'],['en','Developer workspace']]){
-   await a.getByLabel('Language',{exact:true}).selectOption(language);
+  for(const [language,title,previousLabel,nextLabel]of [['tg','Муҳити таҳиягар','Language','Забон'],['ru','Среда разработчика','Забон','Язык'],['en','Developer workspace','Язык','Language']]){
+   await a.getByRole('combobox',{name:previousLabel,exact:true}).selectOption(language);
+   await a.getByRole('combobox',{name:nextLabel,exact:true}).waitFor();
    await a.getByRole('heading',{level:1,name:title,exact:true}).waitFor();
    for(const width of [360,768,1280]){
     await a.setViewportSize({width,height:820});
@@ -40,11 +41,25 @@ export async function productIntegrationBrowserAcceptance({backend,published,use
   const links=await a.locator('#navigation a').evaluateAll(nodes=>nodes.map(n=>new URL(n.href).pathname));
   assert.deepEqual(links,['/git-repositories','/git-workspace','/git-import','/git-editor','/git-collaboration','/organizations','/inbox','/projects','/discussions','/profile','/git-publication']);
   for(const path of links){
-   const response=await a.goto('https://studio.veyrost.com'+path);
-   assert.equal(response.status(),200,path);
-   assert.match(response.headers()['cache-control'],/no-store/);
-   await a.waitForFunction(()=>[...document.scripts].filter(s=>s.src).length===1);
-   await a.waitForLoadState('networkidle');
+   const assets=new Map();
+   const observe=response=>{const kind=response.request().resourceType();if(kind==='script'||kind==='stylesheet')assets.set(response.url(),{kind,status:response.status()});};
+   a.on('response',observe);
+   try{
+    const response=await a.goto('https://studio.veyrost.com'+path,{waitUntil:'load'});
+    assert.equal(response.status(),200,path);
+    assert.match(response.headers()['cache-control'],/no-store/);
+    const loaded=await a.evaluate(()=>({scripts:[...document.scripts].filter(s=>s.src).map(s=>s.src),styles:[...document.querySelectorAll('link[rel=stylesheet]')].map(s=>s.href)}));
+    assert.equal(loaded.scripts.length,1,path);
+    assert.ok(loaded.styles.length>0,path);
+    // A real document and all of its entry assets must load; chat background
+    // refresh is not a readiness signal and may never become network-idle.
+    for(const [kind,urls] of [['script',loaded.scripts],['stylesheet',loaded.styles]]){
+     for(const url of urls){
+      assert.equal(new URL(url).origin,'https://studio.veyrost.com',path);
+      assert.deepEqual(assets.get(url),{kind,status:200},path+' '+new URL(url).pathname);
+     }
+    }
+   }finally{a.off('response',observe);}
   }
 
   await b.getByRole('link',{name:'Import a private Git bundle',exact:true}).click();
@@ -88,7 +103,7 @@ export async function productIntegrationBrowserAcceptance({backend,published,use
   await b.getByRole('heading',{name:'Developer workspace',exact:true}).waitFor();
   await a.goto('https://studio.veyrost.com/projects');
   await b.getByRole('link',{name:'Projects and issues',exact:true}).focus();await b.keyboard.press('Enter');
-  const idle=page=>page.getByText('Saved and up to date.',{exact:true}).waitFor();
+  const idle=page=>page.getByText(/^(?:Saved and up to date|Up to date)\.$/).waitFor();
   await idle(a);await idle(b);
   await a.getByRole('button',{name:'Combined project',exact:true}).click();await idle(a);
   await b.getByRole('button',{name:'Combined project',exact:true}).click();await idle(b);

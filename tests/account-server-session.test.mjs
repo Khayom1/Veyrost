@@ -480,6 +480,57 @@ test("OIDC requires a registered client, verified subject, limited scopes and ex
  }
  for(location of ["https://wrong.example.invalid/cb?code=example&state=a",redirect+"?code=a",redirect+"?code=a&code=b&state=c",redirect+"?code=a&state=b#token"])assert.equal((await decide()).status,403);
 });
+test("Studio consent inspection reports MFA readiness without granting consent or extending it",async t=>{
+ const {env,objects}=fixture(), authorizationId="u".repeat(32), client=crypto.randomUUID();
+ const redirect="https://studio.veyrost.com/auth/callback", subject=crypto.randomUUID(), sessionId=crypto.randomUUID();
+ const user={id:subject,email:login.email,email_confirmed_at:"today",factors:[]};
+ const details={client:{id:client},authorization_id:authorizationId,user,redirect_uri:redirect,scope:"openid"};
+ Object.assign(env,{ACCOUNT_TEST_MFA:"true",ACCOUNT_TEST_SSO:"true",ACCOUNT_TEST_CLIENT_ID:client,ACCOUNT_TEST_CLIENT_CALLBACK:redirect});
+ let approvals=0;
+ t.mock.method(globalThis,"fetch",async url=>{
+  if(url.endsWith("/user"))return Response.json(user);
+  if(url.endsWith("/oauth/authorizations/"+authorizationId))return Response.json(details);
+  if(url.endsWith("/oauth/authorizations/"+authorizationId+"/consent")){
+   approvals++;return Response.json({redirect_url:redirect+"?code=isolated-test-code&state=bound-state"});
+  }
+  throw Error("unexpected consent upstream");
+ });
+ const cookie=async (aal,age=0)=>{
+  const handle=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex"),now=Date.now();
+  const claims={aal,sub:subject,session_id:sessionId,exp:Math.floor(now/1000)+600,
+   amr:age!==null?[{method:"totp",timestamp:Math.floor(now/1000)-age}]:[]};
+  const result=await env.ACCOUNT_SESSIONS.get(handle).fetch("https://internal/create",{method:"POST",
+   body:JSON.stringify({createdAt:now,userId:subject,accessToken:"e30."+Buffer.from(JSON.stringify(claims)).toString("base64url")+".fixture",expiresAt:now+300000,absoluteExpiresAt:now+300000})});
+  assert.equal(result.status,201);
+  return SESSION_COOKIE+"="+handle;
+ };
+ const send=(action,handle)=>handleAccountSession(request("/api/session/consent","POST",handle,{authorizationId,action,subject}),env);
+ const a1=await cookie("aal1",null);
+ assert.deepEqual(await (await send("inspect",a1)).json(),{client,redirect,scopes:["openid"],studioMfa:"enroll"});
+ assert.equal((await send("approve",a1)).status,403);
+ env.ACCOUNT_TEST_MFA="false";
+ assert.equal((await (await send("inspect",a1)).json()).studioMfa,"unavailable");
+ env.ACCOUNT_TEST_MFA="true";
+ user.factors=[{id:crypto.randomUUID(),factor_type:"totp",status:"verified"}];
+ const stale=await cookie("aal2",301);
+ assert.equal((await (await send("inspect",stale)).json()).studioMfa,"reauthenticate");
+ assert.equal((await send("approve",stale)).status,403);
+ const fresh=await cookie("aal2",1);
+ const shown=await send("inspect",fresh);
+ assert.equal(shown.status,200);
+ assert.equal(shown.headers.has("set-cookie"),false);
+ assert.deepEqual(await shown.json(),{client,redirect,scopes:["openid"],studioMfa:"ready"});
+ assert.equal(approvals,0);
+ assert.ok(![...objects.keys()].some(key=>key.startsWith("studio:")),"Inspection does not issue a Studio approval");
+ const wrongSubject=await handleAccountSession(request("/api/session/consent","POST",fresh,{authorizationId,action:"approve",subject:crypto.randomUUID()}),env);
+ assert.equal(wrongSubject.status,403);assert.equal(approvals,0);
+ const accepted=await send("approve",fresh);assert.equal(accepted.status,200);assert.equal(approvals,1);
+ assert.match((await accepted.json()).url,/^https:\/\/studio\.veyrost\.com\/auth\/callback\?code=/);
+ assert.equal([...objects.keys()].filter(key=>key.startsWith("studio:")).length,1);
+ // Inspection for a different registered product is byte-for-byte the older contract.
+ env.ACCOUNT_TEST_CLIENT_CALLBACK=details.redirect_uri="https://client.example.invalid/cb";
+ assert.deepEqual(await (await send("inspect",fresh)).json(),{client,redirect:details.redirect_uri,scopes:["openid"]});
+});
 test("OAuth with a verified factor never issues a session before successful MFA",async t=>{
  const {env}=fixture();env.ACCOUNT_TEST_OAUTH="true";
  const user={id:"existing",email:login.email,email_confirmed_at:"today",app_metadata:{providers:["google"]},identities:[{provider:"google",user_id:"existing",identity_data:{email:login.email,email_verified:true}}],factors:[{id:crypto.randomUUID(),status:"verified",factor_type:"totp"}]};

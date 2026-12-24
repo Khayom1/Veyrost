@@ -1,0 +1,43 @@
+[Unit]
+Description=VEYROST Studio private Node runtime
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/var/lib/veyrost-studio-node
+
+[Service]
+Type=exec
+User=veyrost-studio
+Group=veyrost-studio
+WorkingDirectory=/opt/veyrost-studio
+ExecStart=/usr/bin/node /opt/veyrost-studio/scripts/studio-node-deploy.mjs
+StateDirectory=veyrost-studio-node
+StateDirectoryMode=0700
+UMask=0077
+LoadCredential=registration.json:/etc/veyrost-studio/registration.json
+LoadCredential=pg-ca.pem:/etc/veyrost-studio/pg-ca.pem
+LoadCredential=https-cert.pem:/etc/veyrost-studio/https-cert.pem
+LoadCredentialEncrypted=https-key.pem:/etc/credstore.encrypted/veyrost-studio-https-key
+LoadCredentialEncrypted=team-password:/etc/credstore.encrypted/veyrost-studio-team-password
+LoadCredentialEncrypted=identity-password:/etc/credstore.encrypted/veyrost-studio-identity-password
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+KillSignal=SIGTERM
+TimeoutStopSec=35s
+Restart=on-failure
+RestartSec=8s
+MemoryMax=384M
+TasksMax=32
+LimitNOFILE=128
+
+[Install]
+WantedBy=multi-user.target

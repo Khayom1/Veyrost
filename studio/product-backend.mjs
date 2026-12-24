@@ -6,6 +6,8 @@ import {createNativeGitGrants,createNativeGitService} from './native-git-service
 import {createNativeGitApp} from './native-git-app.mjs';
 import {GitStoreError} from './native-git-store.mjs';
 import {productNavigation} from './product-navigation.mjs';
+import {workspaceOnboardingPage} from './workspace-onboarding.mjs';
+import {collaborationIdentity} from './collaboration-store.mjs';
 import {createNativeGitDraftBackend} from './native-git-draft-app.mjs';
 import {createStudioPublicGitBackend} from './native-git-public-app.mjs';
 import {createStudioInboxBackend} from './inbox-app.mjs';
@@ -27,6 +29,12 @@ const inboxRoutes=new Set(['/inbox','/inbox.js','/inbox.css','/api/inbox']);
 const importRoutes=new Set(['/git-import','/native-import.js','/native-import.css','/api/native-import']);
 const publicationRoutes=new Set(['/git-publication','/git-publication.js','/git-publication.css','/api/git-publication',
  '/public-repositories','/public-git.js','/public-git.css','/api/public-git']);
+const onboardingApi=new Set(['/api/collaboration','/api/profile','/api/projects']);
+async function onboardingBinding(identity){
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+  new TextEncoder().encode('studio-onboarding:v1:'+identity.sessionId))),b=>b.toString(16).padStart(2,'0')).join('');
+}
+const onboardingRoutes=new Set(['/workspace-start','/workspace-start.js','/workspace-start.css']);
 const authRoutes=new Set(['/auth/start','/auth/callback','/auth/logout']);
 function validPool(pool,username){
  const p=pool?.options;
@@ -49,15 +57,16 @@ function dedicatedGit(value){
 // A composition factory, not a deployment entrypoint. Host-owned verified pools,
 // Account gateway and trusted ingress controls are mandatory. Revocation remains
 // a private binding and is never selected by the public HTTP router.
-export function createStudioProductBackend({enabled=false,publicProfiles=false,publicGit=false,gitImport=false,gitBranches=false,collaborationPool,nativePool,publicGitPool,
+export function createStudioProductBackend({enabled=false,publicProfiles=false,publicGit=false,gitImport=false,gitBranches=false,workspaceOnboarding=false,collaborationPool,nativePool,publicGitPool,
  gateway,admit,gitAdmit,gitOrigin,isolatedGit=false}={}){
  if(enabled!==true)return Object.freeze({fetch:async()=>answer(503),gitFetch:async()=>answer(503)});
- if(typeof publicProfiles!=='boolean'||typeof publicGit!=='boolean'||typeof gitImport!=='boolean'||typeof gitBranches!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
+ if(typeof publicProfiles!=='boolean'||typeof publicGit!=='boolean'||typeof gitImport!=='boolean'||typeof gitBranches!=='boolean'||typeof workspaceOnboarding!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
   collaborationPool===nativePool||!validPool(collaborationPool,'studio_collab_runtime_backend')||
   !validPool(nativePool,'studio_git_runtime_backend')||
   (publicGit&&(publicGitPool===nativePool||publicGitPool===collaborationPool||!validPool(publicGitPool,'studio_git_public_reader_backend')))||
   [gateway?.auth,gateway?.verifyBrowserSession,gateway?.verifyLiveSession,admit,gitAdmit].some(fn=>typeof fn!=='function')||
-  !gateway?.revocation)throw Error('Separate verified private pools, Account gateway and Git ingress required');
+  (gateway?.admissionScope!==undefined&&gateway.admissionScope!=='repository')||
+  !gateway?.revocation)throw Error('Separate verified private pools, repository Account gateway and Git ingress required');
  // Deadlines bound HTTP responses; they do not prove cancellation of a trusted
  // host callback. Keep its slot until actual settlement, including after a
  // timeout, so retries cannot create an unbounded queue of invisible work.
@@ -98,6 +107,14 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
    if((await controlAdmission(req,'auth'))!==true)return answer(429);
    return hostBounded(()=>gateway.auth(req));
   };
+  else if(onboardingRoutes.has(path)){
+   if(!workspaceOnboarding||!['GET','HEAD'].includes(request.method)||url.search)return answer(404);
+   handler=async req=>{
+    if((await controlAdmission(req,'auth'))!==true)return answer(429);
+    const identity=path==='/workspace-start'?collaborationIdentity(await verifyBrowserSession(req.headers.get('cookie'))):null;
+    return workspaceOnboardingPage(req,{binding:identity?await onboardingBinding(identity):null,activityInbox:true,authorizationOrigin:gateway.authorizationOrigin});
+   };
+  }
   else if(sharedRoutes.has(path))handler=projects.fetch;
   else if(discussionRoutes.has(path))handler=discussions.fetch;
   else if(nativeRoutes.has(path))handler=native;
@@ -109,15 +126,24 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
    path.startsWith('/developers/')||path.startsWith('/api/developers/'))handler=profiles.fetch;
   else if(['/','/workspace','/product-navigation.js','/product-navigation.css'].includes(path)){
    if(request.method!=='GET'||url.search)return answer(404);
-   return productNavigation(request,{publicProfiles,publicGit,gitImport});
+   return productNavigation(request,{publicProfiles,publicGit,gitImport,workspaceOnboarding});
   }else if(path==='/repositories'&&request.method==='GET'&&!url.search){
-   // Account's existing callback points here. This explicit navigation alias
-   // never imports or converts the older text-snapshot repository model.
-   return new Response(null,{status:303,headers:{...headers,Location:origin+'/git-repositories'}});
+   // Keep the existing Account callback. A host that explicitly opted into
+   // private onboarding offers that first, without changing the SSO flow.
+   return new Response(null,{status:303,headers:{...headers,Location:origin+(workspaceOnboarding?'/workspace-start':'/git-repositories')}});
   }else return answer(404);
   if(inFlight>=4)return answer(503);
   inFlight++;
-  try{return await handler(request)}
+  try{
+   if(onboardingApi.has(path)&&request.headers.has('x-studio-onboarding')){
+    const presented=request.headers.get('x-studio-onboarding');
+    if(!workspaceOnboarding||!/^[a-f0-9]{64}$/.test(presented))return answer(403);
+    if((await controlAdmission(request,'auth'))!==true)return answer(429);
+    const identity=collaborationIdentity(await verifyBrowserSession(request.headers.get('cookie')));
+    if(!identity||await onboardingBinding(identity)!==presented)return answer(403);
+   }
+   return await handler(request);
+  }
   catch{return answer(503)}
   finally{inFlight--}
  }

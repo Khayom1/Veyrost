@@ -33,7 +33,8 @@ test('composition is disabled by default and rejects shared, overprivileged, unb
   o=>{o.publicGit=true;o.publicGitPool=o.collaborationPool;},
   o=>{o.publicGit=true;o.publicGitPool=pool('postgres');},
   o=>{o.publicGit=true;o.publicGitPool=pool('studio_git_public_reader_backend');o.publicGitPool.options.ssl.rejectUnauthorized=false;},
-  o=>{delete o.gateway.revocation;}
+  o=>{delete o.gateway.revocation;},
+  o=>{o.gateway.admissionScope='workspace';}
  ]){
   const o=options();mutate(o);assert.throws(()=>createStudioProductBackend(o));
  }

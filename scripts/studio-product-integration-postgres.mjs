@@ -9,6 +9,9 @@ import {createServer} from 'node:https';
 import {buildStandalonePlan} from './studio-standalone-postgres-plan.mjs';
 import {createStudioProductBackend} from '../studio/product-backend.mjs';
 import {productIntegrationBrowserAcceptance} from './studio-product-integration-browser.mjs';
+import {verifyStudioCompanyJourney} from './studio-company-journey-browser.mjs';
+import {exerciseProductRestore} from './studio-product-integration-restore.mjs';
+import {verifyStudioOnboarding} from './studio-workspace-onboarding-browser.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),[root,port]=process.argv.slice(2);
 assert.match(root,/^\/tmp\/studio-product-pg\.[A-Za-z0-9]{8}$/);assert.match(port,/^\d{4,5}$/);
 const ca=readFileSync(root+'/data/server.crt','utf8');
@@ -47,9 +50,11 @@ try{
  publicPool=new Pool({...config,user:'studio_git_public_reader_backend',password:passwords.public});
  const make=()=>({ownerId:randomUUID(),sessionId:randomUUID(),mfaAt:Date.now(),expiresAt:Date.now()+240000,aal:'aal2',anonymous:false,revoked:false});
  const users=[make(),make(),make()],tokens=users.map(()=>randomBytes(32).toString('base64url')),active=new Set(users.map(u=>u.sessionId));
+ const onboardingUsers=[make(),make()],onboardingTokens=onboardingUsers.map(()=>randomBytes(32).toString('base64url'));
  const sessions=new Map(tokens.map((token,i)=>[token,users[i]])),issuer='https://combined-fixture.example.invalid/auth/v1';
  await admin.query('insert into studio_identity_private.authority(issuer) values($1)',[issuer]);
- for(const u of users)await admin.query('insert into studio_identity_private.subjects(id,issuer) values($1,$2)',[u.ownerId,issuer]);
+ for(const u of [...users,...onboardingUsers])await admin.query('insert into studio_identity_private.subjects(id,issuer) values($1,$2)',[u.ownerId,issuer]);
+ for(const [i,u] of onboardingUsers.entries()){active.add(u.sessionId);sessions.set(onboardingTokens[i],u);}
  let checks=0,admitted=true;
  const lookup=header=>sessions.get(/^__Host-studio-session=([A-Za-z0-9_-]{43})$/.exec(header||'')?.[1]);
  const gateway={
@@ -81,6 +86,19 @@ try{
  const options={enabled:true,isolatedGit:true,gitImport:true,gitOrigin,collaborationPool:sharedPool,nativePool,publicGitPool:publicPool,gateway,
   admit:async()=>admitted,gitAdmit:async()=>admitted};
  backend=createStudioProductBackend(options);
+ assert.equal((await backend.fetch(new Request(origin+'/workspace-start'))).status,404);
+ const onboarding=createStudioProductBackend({...options,workspaceOnboarding:true});
+ try{
+  await verifyStudioOnboarding({backend:onboarding,tokens:onboardingTokens,users:onboardingUsers,active,admin});
+  const participants=[make(),make(),make()], keys=participants.map(()=>randomBytes(32).toString('base64url'));
+  for(const [i,u] of participants.entries()){
+   await admin.query('insert into studio_identity_private.subjects(id,issuer) values($1,$2)',[u.ownerId,issuer]);
+   active.add(u.sessionId);sessions.set(keys[i],u);
+  }
+  try{await verifyStudioCompanyJourney({backend:onboarding,tokens:keys,users:participants,admin});}
+  finally{for(const [i,u] of participants.entries()){active.delete(u.sessionId);sessions.delete(keys[i]);}}
+ }
+ finally{onboarding.stop();}
  const importDisabled=createStudioProductBackend({...options,gitImport:false});
  for(const path of ['/git-import','/native-import.js','/native-import.css','/api/native-import'])
   assert.equal((await importDisabled.fetch(new Request(origin+path))).status,503);
@@ -141,6 +159,8 @@ try{
  assert.equal((await backend.fetch(new Request(origin+'/public-repositories'))).status,503);
  assert.equal((await backend.gitFetch(new Request(gitOrigin+'/public/combined-developer/combined-release.git/info/refs?service=git-upload-pack'))).status,503);
  console.log('PASS all optional schemas together: real shared source metadata reaches a private inbox; actor comparisons and cross-organization denial remain enforced');
+
+ await exerciseProductRestore({root,port,Pool,config,options,backend,api,alpha,beta,team,users,projectId,issueId,channelId,message});
 
  const repositoryId=(await native(0,{action:'create',name:'Combined canonical repository'})).repositoryId;
  await native(0,{action:'accessAdopt',repositoryId,revision:1,accessRevision:0,orgId:alpha,confirmation:'Combined canonical repository'});

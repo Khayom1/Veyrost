@@ -138,6 +138,20 @@ export function profileClient(){
   $('scope').textContent=privateMode?t('Manage your private draft and consent to its publication. Recent Account MFA is required.','Управляйте закрытым черновиком и согласием на публикацию. Нужна недавняя MFA Account.','Пешнависи хусусӣ ва ризоияти нашрро идора кунед. MFA-и нави Account лозим аст.'):t('Only explicitly published profile snapshots are listed.','Здесь только явно опубликованные версии профилей.','Танҳо нусхаҳои бо ризоият нашршуда нишон дода мешаванд.');
   $('refresh').textContent=t('Refresh','Обновить','Нав кардан');render();
  }
- language.addEventListener('change',()=>{epoch++;translate()});$('refresh').addEventListener('click',()=>void task(load));
+ language.addEventListener('change',()=>{
+  if(!visible||busy)return;
+  // Translate the open form without interpreting the action as a save/discard.
+  // This synchronous handoff never stores values, reads a different identity,
+  // changes the saved preview, or carries typed publication consent forward.
+  const editForm=()=>privateMode&&$('content').querySelector('input[name="displayName"]')?.form;
+  const before=editForm(),fields=['username','displayName','biography'];
+  const typed=before?fields.filter(name=>before.elements.namedItem(name)).map(name=>[name,before.elements.namedItem(name).value]):[];
+  const dirty=before?.dataset?.dirty==='true'||(!!state?.profile&&typed.some(([name,value])=>value!==(state.profile[name]??'')));
+  epoch++;translate();
+  const after=editForm();
+  if(after){for(const [name,value] of typed)after.elements.namedItem(name).value=value;
+   if(dirty&&after.id==='draft-form')after.dataset.dirty='true';applyPublicationGuard()}
+ });
+ $('refresh').addEventListener('click',()=>void task(load));
  translate();void task(load);
 }

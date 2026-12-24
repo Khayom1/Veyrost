@@ -63,6 +63,28 @@ export async function draftBrowserAcceptance({app,users,active,repositoryId,brow
   await a.getByRole('button',{name:'Commit staged changes',exact:true}).click();await idle(a);
   const createdSnapshot=await native.get(users.a,browserRepositoryId),createdOid=createdSnapshot.refs['refs/heads/browser-work'];
   assert.notEqual(createdOid,initialMain);assert.equal(createdSnapshot.refs['refs/heads/main'],initialMain);
+  // This receipt describes this draft's canonical commit, not the whole editor.
+  await a.setViewportSize({width:320,height:760});
+  assert.ok((await a.locator('#status').textContent()).includes(createdOid));
+  await a.getByRole('button',{name:'Refresh repositories and drafts',exact:true}).click();await idle(a);
+  assert.ok((await a.locator('#status').textContent()).includes(createdOid),'refresh of the same draft retains its receipt');
+  await a.getByLabel('Repository',{exact:true}).selectOption(repositoryId);
+  await a.getByLabel('Branch',{exact:true}).selectOption('refs/heads/work');
+  const ownDrafts=async()=>(await api('a',{action:'list'})).drafts;
+  const ids=rows=>rows.map(d=>d.draftId).sort();
+  const priorIds=ids(await ownDrafts());
+  const priorCanonical=(await native.get(users.a,repositoryId)).refs['refs/heads/work'];
+  await a.getByRole('button',{name:'Open private draft',exact:true}).click();await idle(a);
+  await a.getByRole('heading',{name:'Canonical editor fixture — work',exact:true}).waitFor();
+  assert.doesNotMatch(await a.locator('#status').textContent(),/Canonical commit created/,'opening another draft does not claim a canonical commit there');
+  assert.ok(!(await a.locator('#status').textContent()).includes(createdOid));
+  assert.equal((await native.get(users.a,repositoryId)).refs['refs/heads/work'],priorCanonical);
+  const added=(await ownDrafts()).filter(d=>!priorIds.includes(d.draftId));
+  assert.equal(added.length,1);assert.equal(added[0].repositoryId,repositoryId);assert.equal(added[0].ref,'refs/heads/work');
+  assert.deepEqual((await api('a',{action:'get',draftId:added[0].draftId})).draft.changes,[]);
+  await api('a',{action:'discard',draftId:added[0].draftId,revision:added[0].revision});
+  assert.deepEqual(ids(await ownDrafts()),priorIds);
+  console.log('PASS 320px canonical commit receipt stays with its draft after refresh and never follows a switch to another repository');
   assert.equal((await browserApi(b,{action:'get',draftId:ownA})).status,403);
   await b.getByRole('button',{name:'Canonical editor fixture — work',exact:true}).click();await idle(b);
   await b.getByRole('button',{name:'README.md',exact:true}).click();await idle(b);

@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'studio/product-*'
+      - 'studio/personal-projects-*'
       - 'studio/project-*'
       - 'studio/discussion-*'
       - 'studio/profile-*'
@@ -15,6 +16,7 @@ on:
       - 'studio/cloud-repository-admission.mjs'
       - 'studio/postgres-transport.mjs'
       - 'scripts/studio-product-integration-*'
+      - 'scripts/studio-personal-projects-*'
       - 'scripts/studio-standalone-postgres-plan.mjs'
       - 'tests/studio-product-backend.test.mjs'
       - '.github/workflows/studio-product-integration.yml'
@@ -57,3 +59,12 @@ jobs:
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
             --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
             studio-product-integration-fixture scripts/studio-product-integration-postgres.sh
+      - name: Verify private personal projects against a fresh isolated database
+        run: |
+          docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
+            --env STUDIO_CHROMIUM_PATH=/usr/bin/chromium \
+            --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
+            studio-product-integration-fixture scripts/studio-personal-projects-postgres.sh

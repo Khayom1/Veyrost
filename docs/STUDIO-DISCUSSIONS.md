@@ -6,17 +6,41 @@ changes no production database or login, and creates no paid service. Merge is
 not release approval. Its prerequisite is the persisted organizations/teams
 implementation described in STUDIO-COLLABORATION.md.
 
+## Recovering discussion access
+
+If current Studio admission or recent Account MFA is no longer available,
+Studio clears the private conversation, local composer, edits and any pending
+post. It does not send or retry any message automatically.
+
+Open Studio from the recovery panel and follow its Account sign-in and MFA
+instructions when prompted. Then return to the discussion tab and choose
+**Reopen discussions** to see only currently available organizations. Pick the
+conversation again and check its history before repeating any earlier send.
+The link is the fixed Workspace page with optional language only. It carries no
+Account, organization, channel, draft or return identifiers. The existing
+five-minute approval rule and tenant permissions are unchanged.
+
+A weak connection can lose a message acknowledgment. The composer distinguishes
+sending, unconfirmed and posted. One unconfirmed message stays read-only in the
+same tab and only appears in its original discussion. Refresh and language
+selection do not send it. **Retry message** uses exactly the same post and
+idempotency key; resolving an acknowledgment is not a read receipt. A confirmed
+post clears the composer before history refresh. If history cannot load, refresh
+it rather than posting again. **Stop tracking** is local and cannot remove a
+message the server may have received. Closing or reloading the tab, or losing access, clears
+the local record; this is not an offline queue.
+
+
 ## Connected product scope
 
 The /discussions page and /api/discussions backend share actual PostgreSQL
 persistence. English, Russian and Tajik controls support organization and team
 channels, plain-text messages, one-level thread replies, author edits, retained
-tombstones, search, pagination, unread cursors, manual refresh, private author
+tombstones, search, pagination, unread cursors, opt-out foreground updates, manual refresh, private author
 hiding, abuse reports, moderator report closure and recent audit events.
 
 There are no fake conversations, local-only organization records, WebSockets,
-direct messages, external deliveries or background polling. A user explicitly
-refreshes to see new messages. Repository discussions require the later native
+direct messages, external deliveries, or polling of background tabs. While a channel is open, the foreground view makes at most one bounded read per cycle: after 5 seconds when changing, backing off to 20 seconds when idle and 60 seconds on transient failure. The last ten displayed sequence positions are rechecked for edits, removals or hidden authors as newer messages arrive. Opening a channel shows the latest 20 sequence positions; earlier pages are explicitly prepended in bounded reads. Older edits, search results and thread views can be refreshed manually. Nothing is marked read automatically. The pause button, hidden tab, navigation, page replacement and manual work cancel the pending read. Incoming posts do not replace the composer or its selection; edits to existing messages defer replacing the message list. Denied membership/session clears the private view. This is bounded polling, not guaranteed instant delivery. Repository discussions require the later native
 repository collaboration authority; this candidate does not grant Git access.
 
 ## Authorization and private teams

@@ -47,10 +47,33 @@ export async function profileBrowserAcceptance({pool,verify,users,active}){
   const [a,b,c,anon]=pages,maximumUsername='maximum-'+'x'.repeat(24);assert.equal(maximumUsername.length,32);
   assert.match(await a.locator('#content').textContent(),/@developer-one/);
   assert.match(await b.locator('#content').textContent(),/@developer-two/);
+  // A language change is a presentation action, not a save, publish, or discard.
+  async function keepPrivateTyping(page,fields,editing){
+   await page.setViewportSize({width:320,height:780});
+   const captured=[],listen=req=>captured.push(req.url());page.on('request',listen);
+   await page.locator('#language').focus();
+   try{
+    for(const lang of ['tg','ru','en']){
+     await page.locator('#language').selectOption(lang);
+     const form=page.locator('#content form').first();
+     for(const [key,expected] of Object.entries(fields))assert.equal(await form.locator('[name="'+key+'"]').inputValue(),expected,'typed '+key+' survives '+lang);
+     assert.equal(await page.evaluate(()=>document.activeElement.id),'language');
+     if(editing){
+      assert.equal(await page.locator('#publish-submit').isDisabled(),true);
+      assert.equal(await page.locator('input[name="confirmation"]').inputValue(),'');
+      assert.equal(await page.locator('#publication-preview pre').textContent()===fields.biography,false);
+     }
+    }
+    assert.deepEqual(captured,[]);
+    assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+   }finally{page.off('request',listen)}
+  }
   const create=c.getByRole('group',{name:'Create private profile',exact:true});
   await create.getByLabel(/Permanent username/).fill(maximumUsername);
   await create.getByLabel('Display name',{exact:true}).fill('Third developer');
   await create.getByLabel('Biography',{exact:true}).fill('Private third profile');
+  await keepPrivateTyping(c,{username:maximumUsername,displayName:'Third developer',biography:'Private third profile'},false);
+  assert.equal((await app.store.run(users[2],{action:'get'})).profile,null);
   await create.getByRole('button',{name:'Create private profile',exact:true}).click();await idle(c);
   assert.ok((await c.locator('#content').textContent()).includes('@'+maximumUsername));
   assert.match(await anon.locator('#content').textContent(),/No published profiles/);
@@ -67,10 +90,16 @@ export async function profileBrowserAcceptance({pool,verify,users,active}){
   console.log('PASS maximum 32-character username and exact 40-character typed publication through Chromium and PostgreSQL');
 
 
+  const unchangedDraft=(await app.store.run(users[0],{action:'get'})).profile;
   const editor=a.getByRole('group',{name:'Edit private draft',exact:true});
   await editor.getByLabel('Display name',{exact:true}).fill('Public <img src=x onerror=window.profileXss=1>');
   await editor.getByLabel('Biography',{exact:true}).fill('Published literal <script>window.profileXss=1</script>');
   assert.equal(await a.locator('#publish-submit').isDisabled(),true);
+  // Never restore a confirmation with the editable draft fields.
+  await a.locator('input[name="confirmation"]').fill('PUBLISH developer-one');
+  await keepPrivateTyping(a,{displayName:await editor.getByLabel('Display name',{exact:true}).inputValue(),biography:await editor.getByLabel('Biography',{exact:true}).inputValue()},true);
+  assert.deepEqual((await app.store.run(users[0],{action:'get'})).profile,unchangedDraft);
+  console.log('PASS 320px private profile: create/edit typing retained through TG/RU/EN; keyboard focus and dirty guard preserved, no requests/storage, saved data unchanged');
   await editor.getByRole('button',{name:'Save private draft',exact:true}).click();await idle(a);
   assert.equal(await a.locator('#publication-preview img,#publication-preview script').count(),0);
   const publish=a.getByRole('group',{name:'Publish saved profile',exact:true});

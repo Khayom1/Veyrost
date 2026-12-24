@@ -6,6 +6,7 @@ on:
       - 'supabase/ACCOUNT-PRODUCT-BOUNDARY.sql'
       - 'supabase/ACCOUNT-SSO-PREFLIGHT.sql'
       - 'scripts/account-sso-catalog-*.mjs'
+      - 'scripts/account-sso-catalog-loopback.sh'
       - 'tests/account-sso-catalog-gate.test.mjs'
       - 'tests/fixtures/account-sso-catalog-fixture.sql'
       - '.github/workflows/account-sso-catalog-postgres.yml'
@@ -46,3 +47,10 @@ jobs:
           export PGDATABASE=account_sso_fixture
           node --test tests/account-sso-catalog-gate.test.mjs
           node scripts/account-sso-catalog-acceptance.mjs
+      - name: Verify the loopback TLS-only operator rehearsal
+        shell: bash
+        run: |
+          set -euo pipefail
+          bindir="$(pg_config --bindir)"
+          export PATH="$bindir:$PATH"
+          bash scripts/account-sso-catalog-loopback.sh
