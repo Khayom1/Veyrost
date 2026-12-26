@@ -20,7 +20,13 @@ export function validProjectAction(v){
  switch(v.action){
   case 'list':return shape();
   case 'create':return shape('name','description')&&text(v.name,1,80)&&text(v.description,0,500);
-  case 'board':return shape('projectId','after','query','status')&&scope()&&integer(v.after,0,128)&&text(v.query,0,80)&&['',...projectStatus].includes(v.status);
+  case 'board':{
+  const keys=['projectId','after','query','status'];
+  const f=v.filters;
+  return (shape(...keys)||(shape(...keys,'filters')&&exact(f,['priority','assignment','labelId','milestoneId'])&&
+   ['',...projectPriority].includes(f.priority)&&['','mine','unassigned'].includes(f.assignment)&&nullable(f.labelId)&&nullable(f.milestoneId)))&&
+   scope()&&integer(v.after,0,128)&&text(v.query,0,80)&&['',...projectStatus].includes(v.status);
+ }
   case 'issue':return shape('projectId','issueId','after')&&scope()&&uuid(v.issueId)&&integer(v.after,0,64);
   case 'settings':return shape('projectId','revision','name','description','archived')&&edit()&&text(v.name,1,80)&&text(v.description,0,500)&&typeof v.archived==='boolean';
   case 'label':return shape('projectId','revision','labelId','name','color')&&edit()&&nullable(v.labelId)&&text(v.name,1,28)&&typeof v.color==='string'&&/^#[0-9a-f]{6}$/.test(v.color);

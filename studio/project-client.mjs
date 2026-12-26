@@ -9,11 +9,14 @@ export function projectClient(){
  const priority=p=>({low:t('Low','Низкий','Паст'),normal:t('Normal','Обычный','Муқаррарӣ'),high:t('High','Высокий','Баланд'),urgent:t('Urgent','Срочный','Фаврӣ')}[p]||p);
  const el=(tag,label,props={})=>Object.assign(document.createElement(tag),{textContent:label,...props});
  let organizations=[],orgId=null,projects=[],projectId=null,board=null,opened=null,after=0,commentAfter=0,query='',filter='',subject='',role='',busy=false,visible=true,resume=false,epoch=0,controller=new AbortController();
+ const emptyFilters=()=>({priority:'',assignment:'',labelId:null,milestoneId:null});
+ let filters=emptyFilters();
+ const resetSearch=()=>{after=0;query=filter='';filters=emptyFilters()};
  const manager=()=>['owner','administrator','maintainer'].includes(role);
  const writer=()=>manager()||role==='developer';
  const commenter=()=>writer()||role==='reviewer';
  function clear(){
-  organizations=[];orgId=null;projects=[];projectId=null;board=opened=null;subject='';role='';after=commentAfter=0;query=filter='';
+  organizations=[];orgId=null;projects=[];projectId=null;board=opened=null;subject='';role='';commentAfter=0;resetSearch();
   for(const input of document.querySelectorAll('input,textarea'))input.value='';
   for(const id of ['orgs','projects','project','issue','create-project'])$(id).replaceChildren();
  }
@@ -81,16 +84,16 @@ export function projectClient(){
  const none=()=>option('',t('None','Нет','Нест'));
  async function loadOrganizations(){
   const data=await call({action:'list'},true);organizations=data.organizations;subject=data.subjectId;
-  if(!organizations.some(o=>o.id===orgId)){orgId=organizations[0]?.id||null;projectId=null;board=opened=null}
+  if(!organizations.some(o=>o.id===orgId)){orgId=organizations[0]?.id||null;projectId=null;board=opened=null;resetSearch()}
   if(orgId)await loadProjects();render();
  }
  async function loadProjects(){
   const data=await call({action:'list',orgId});projects=data.projects;role=data.role;subject=data.subjectId;
-  if(!projects.some(p=>p.id===projectId)){projectId=null;board=opened=null}
+  if(!projects.some(p=>p.id===projectId)){projectId=null;board=opened=null;resetSearch()}
   if(projectId)await loadBoard();
  }
  async function loadBoard(){
-  board=await call({action:'board',orgId,projectId,after,query,status:filter});role=board.role;
+  board=await call({action:'board',orgId,projectId,after,query,status:filter,...(Object.values(filters).some(Boolean)?{filters}:{})});role=board.role;
   if(opened){opened=await call({action:'issue',orgId,projectId,issueId:opened.issue.id,after:commentAfter})}
  }
  async function mutate(action,values={}){
@@ -127,14 +130,14 @@ export function projectClient(){
   $('orgs').replaceChildren();
   const select=el('select','',{id:'organization-select'});select.setAttribute('aria-label',t('Organization','Организация','Ташкилот'));
   for(const o of organizations)select.append(el('option',o.name,{value:o.id}));select.value=orgId||'';
-  select.addEventListener('change',()=>void task(async()=>{orgId=select.value;projectId=null;board=opened=null;after=0;await loadProjects();render()}));
+  select.addEventListener('change',()=>void task(async()=>{orgId=select.value;projectId=null;board=opened=null;resetSearch();await loadProjects();render()}));
   $('orgs').append(select);
   $('create-project').replaceChildren();
   if(orgId&&manager())$('create-project').append(form(t('Create shared project','Создать общий проект','Сохтани лоиҳаи муштарак'),[
    ['name',t('Name','Название','Ном'),'text','',null,80],['description',t('Description','Описание','Тавсиф'),'text','',null,500]
-  ],async d=>{const result=await call({action:'create',orgId,...d});projectId=result.projectId;after=0;await loadProjects();render()},t('Create project','Создать проект','Сохтани лоиҳа')));
+  ],async d=>{const result=await call({action:'create',orgId,...d});projectId=result.projectId;opened=null;resetSearch();await loadProjects();render()},t('Create project','Создать проект','Сохтани лоиҳа')));
   const list=$('projects');list.replaceChildren();
-  for(const p of projects)list.append(button(p.name+(p.archived?' · '+t('Archived','Архив','Бойгонӣ'):''),async()=>{projectId=p.id;after=0;opened=null;await loadBoard();render()}));
+  for(const p of projects)list.append(button(p.name+(p.archived?' · '+t('Archived','Архив','Бойгонӣ'):''),async()=>{if(projectId!==p.id)resetSearch();projectId=p.id;opened=null;await loadBoard();render()}));
   if(!projects.length)list.append(el('p',t('No shared projects.','Общих проектов нет.','Лоиҳаи муштарак нест.')));
   const area=$('project');area.replaceChildren();$('issue').replaceChildren();if(!board)return;
   const p=board.project;area.append(el('h2',p.name),el('p',p.description));
@@ -143,10 +146,20 @@ export function projectClient(){
    ['name',t('Name','Название','Ном'),'text',p.name,null,80],['description',t('Description','Описание','Тавсиф'),'text',p.description,null,500],
    ['archived',t('Archive','Архив','Бойгонӣ'),'select',String(p.archived),[option('false',t('Active','Активный','Фаъол')),option('true',t('Archived','В архиве','Дар бойгонӣ'))]]
   ],d=>mutate('settings',{...d,archived:d.archived==='true'})));
+  const all=()=>option('',t('All','Все','Ҳама'));
   area.append(form(t('Search issues','Поиск задач','Ҷустуҷӯи масъалаҳо'),[
    ['query',t('Literal text','Точный текст','Матни айнӣ'),'text',query,null,80],
-   ['status',t('Status','Статус','Ҳолат'),'select',filter,[option('',t('All','Все','Ҳама')),...stages.map(s=>option(s,stage(s)))]]
-  ],async d=>{query=d.query;filter=d.status;after=0;await loadBoard();render()},t('Search','Найти','Ҷустуҷӯ')));
+   ['status',t('Status','Статус','Ҳолат'),'select',filter,[all(),...stages.map(s=>option(s,stage(s)))]],
+   ['priority',t('Priority','Приоритет','Афзалият'),'select',filters.priority,[all(),...priorities.map(p=>option(p,priority(p)))]],
+   ['assignment',t('Assignment','Назначение','Таъинот'),'select',filters.assignment,[all(),option('mine',t('Assigned to me','Назначено мне','Ба ман таъин шудааст')),option('unassigned',t('Unassigned','Без исполнителя','Бе масъул'))]],
+   ['labelId',t('Label','Метка','Нишона'),'select',filters.labelId,[all(),...board.labels.map(l=>option(l.id,l.name))]],
+   ['milestoneId',t('Milestone','Этап','Марҳила'),'select',filters.milestoneId,[all(),...board.milestones.map(m=>option(m.id,m.title))]]
+  ],async d=>{
+   query=d.query;filter=d.status;filters={priority:d.priority,assignment:d.assignment,labelId:d.labelId||null,milestoneId:d.milestoneId||null};
+   after=0;opened=null;await loadBoard();render();
+   area.querySelector('form input[name=query]')?.focus();
+  },t('Search','Найти','Ҷустуҷӯ')));
+  if(!board.issues.length)area.append(el('p',t('No issues match these filters.','Нет задач по этим фильтрам.','Бо ин филтрҳо масъалае ёфт нашуд.'),{id:'issues-no-match',role:'status'}));
   const columns=el('div','',{className:'board'});area.append(columns);
   for(const status of stages){
    const column=el('section','',{className:'column'});column.append(el('h3',stage(status)));
