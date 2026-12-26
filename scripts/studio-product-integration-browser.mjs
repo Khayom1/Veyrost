@@ -6,8 +6,12 @@ const require=createRequire(import.meta.url),{chromium}=require('playwright');
 export async function productIntegrationBrowserAcceptance({backend,published,users,tokens,active,alpha,projectId,repositoryId,privateDraftId,publicPath,importBundle}){
  const root=await mkdtemp('/tmp/studio-product-browser-');
  await mkdir(root+'/config');await mkdir(root+'/cache');
- const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH||'/usr/bin/chromium',
+ const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_CHROMIUM_PATH,
   env:{...process.env,XDG_CONFIG_HOME:root+'/config',XDG_CACHE_HOME:root+'/cache'},args:['--no-sandbox','--disable-dev-shm-usage']});
+ const runtime={playwright:require('playwright/package.json').version,chromium:browser.version()};
+ assert.deepEqual(runtime,{playwright:'1.66.0',chromium:'160.0.8195.19'});
+ assert.equal(process.env.STUDIO_CHROMIUM_PATH,chromium.executablePath());
+ console.log('STUDIO_PRODUCT_BROWSER_RUNTIME '+JSON.stringify(runtime));
  const contexts=[],pages=[],errors=[];let external=0;
  const axe=readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
  try{

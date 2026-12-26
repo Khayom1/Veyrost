@@ -6,7 +6,13 @@ This is an opt-in private backend candidate. It is not mounted by the serving St
 
 The candidate adds shared projects, archived read-only projects, issues, four board states, priorities, active-member assignment, labels, milestones and due dates, literal text search, bounded keyset pages, shared comments, author-only comment editing and revisioned activity. Records persist in PostgreSQL and are visible to current members of the same organization. There are no fake records in the product UI.
 
-It does not implement repository/commit/PR links, mentions, per-team project visibility, arbitrary board columns, notifications, attachments or realtime delivery. Native Git authorization and canonical data remain separate. Those capabilities must not be described as enabled by this change.
+The separately gated [canonical change links](STUDIO-CHANGE-LINKS.md) increment adds shared issue-to-commit/PR relationships and reciprocal navigation. It is under integration review, defaults off and is not a live release. It checks current project and repository authority together while leaving canonical Git and project storage separate. Mentions, per-team project visibility, arbitrary board columns, notifications, attachments and realtime delivery remain outside this project implementation.
+
+## Optional canonical change links
+
+With the separately reviewed `changeLinks: true` composition and additive migration, an opened issue has a real repository and commit/PR chooser. Commit and PR detail pages show the same currently authorized relationships and can open the exact issue. Link-only requests preserve unsaved issue and comment fields. Failed host saves retain the authorized link panel; access denial clears private host state.
+
+The widget supports English, Tajik and Russian, visible-only pagination, exact commit IDs, explicit removal and manual recovery of uncertain mutations. Every non-capability request carries the originally verified subject as an expected-identity comparison; the actual Account session remains authority. No automatic issue closure, review approval, notification or project revision change follows from a relationship. Source and runtime evidence are recorded in the [feature runbook](STUDIO-CHANGE-LINKS.md); acceptance is pending at this source checkpoint.
 
 ## Components and installation order
 

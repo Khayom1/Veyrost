@@ -5,6 +5,8 @@ import {createNativeGitApi} from './native-git-service.mjs';
 // Standalone opt-in Studio page. The owner must connect this with the existing
 // Studio gateway and an isolated native Git service before mounting the routes.
 export function createNativeGitApp(options={}){
+ const {changeLinks=false}=options;
+ if(typeof changeLinks!=='boolean')throw TypeError('changeLinks must be boolean');
  const api=createNativeGitApi(options);
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
   'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
@@ -14,7 +16,7 @@ export function createNativeGitApp(options={}){
   if(url.origin!=='https://studio.veyrost.com'||url.search)return new Response(null,{status:404,headers});
   if(url.pathname==='/api/native-git')return api(req);
   const collaboration=nativeGitCollaborationRoute(req,options);if(collaboration)return collaboration;
-  const workspace=nativeGitWorkspaceRoute(req);if(workspace)return workspace;
+  const workspace=nativeGitWorkspaceRoute(req,{changeLinks});if(workspace)return workspace;
   if(req.method!=='GET'||!['/git-repositories','/native-git.js','/native-git.css'].includes(url.pathname))return new Response(null,{status:404,headers});
   if(url.pathname==='/native-git.js')return new Response('('+nativeGitClient.toString()+')();',{headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}});
   if(url.pathname==='/native-git.css')return new Response(nativeGitCss,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});

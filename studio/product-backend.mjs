@@ -10,6 +10,7 @@ import {createNativeGitDraftBackend} from './native-git-draft-app.mjs';
 import {createStudioPublicGitBackend} from './native-git-public-app.mjs';
 import {createStudioInboxBackend} from './inbox-app.mjs';
 import {createNativeGitImportBackend} from './native-git-import-app.mjs';
+import {createStudioChangeLinksBackend} from './change-links-app.mjs';
 
 const origin='https://studio.veyrost.com';
 const headers=Object.freeze({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
@@ -49,10 +50,10 @@ function dedicatedGit(value){
 // A composition factory, not a deployment entrypoint. Host-owned verified pools,
 // Account gateway and trusted ingress controls are mandatory. Revocation remains
 // a private binding and is never selected by the public HTTP router.
-export function createStudioProductBackend({enabled=false,publicProfiles=false,publicGit=false,gitImport=false,gitBranches=false,collaborationPool,nativePool,publicGitPool,
+export function createStudioProductBackend({enabled=false,publicProfiles=false,publicGit=false,gitImport=false,gitBranches=false,changeLinks=false,collaborationPool,nativePool,publicGitPool,
  gateway,admit,gitAdmit,gitOrigin,isolatedGit=false}={}){
  if(enabled!==true)return Object.freeze({fetch:async()=>answer(503),gitFetch:async()=>answer(503)});
- if(typeof publicProfiles!=='boolean'||typeof publicGit!=='boolean'||typeof gitImport!=='boolean'||typeof gitBranches!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
+ if(typeof publicProfiles!=='boolean'||typeof publicGit!=='boolean'||typeof gitImport!=='boolean'||typeof gitBranches!=='boolean'||typeof changeLinks!=='boolean'||isolatedGit!==true||!dedicatedGit(gitOrigin)||
   collaborationPool===nativePool||!validPool(collaborationPool,'studio_collab_runtime_backend')||
   !validPool(nativePool,'studio_git_runtime_backend')||
   (publicGit&&(publicGitPool===nativePool||publicGitPool===collaborationPool||!validPool(publicGitPool,'studio_git_public_reader_backend')))||
@@ -74,16 +75,17 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
  const controlAdmission=(request,scope)=>hostBounded(()=>admit(request,scope));
  const gitAdmission=request=>hostBounded(()=>gitAdmit(request));
  const boundGateway=Object.freeze({verifyBrowserSession,verifyLiveSession});
- const projects=createStudioProjectBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission,origin});
+ const projects=createStudioProjectBackend({enabled:true,changeLinks,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission,origin});
  const discussions=createStudioDiscussionBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission});
  const profiles=createStudioProfileBackend({enabled:true,publicEnabled:publicProfiles,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission,origin});
  const nativeStore=createCollaborativeNativeGitStore({pool:nativePool,verifyLiveSession});
  const broker=createNativeGitGrants({store:nativeStore});
- const native=createNativeGitApp({enabled:true,origin:gitOrigin,store:nativeStore,broker,verifyBrowserSession,admit:controlAdmission});
+ const native=createNativeGitApp({enabled:true,changeLinks,origin:gitOrigin,store:nativeStore,broker,verifyBrowserSession,admit:controlAdmission});
  const git=createNativeGitService({enabled:true,isolated:true,origin:gitOrigin,store:nativeStore,broker,admit:gitAdmission});
  const drafts=createNativeGitDraftBackend({enabled:true,isolated:true,branchLifecycle:gitBranches,pool:nativePool,gateway:boundGateway,admit:controlAdmission});
  const inbox=createStudioInboxBackend({enabled:true,pool:collaborationPool,gateway:boundGateway,admit:controlAdmission});
  const imports=createNativeGitImportBackend({enabled:gitImport,isolated:isolatedGit,pool:nativePool,gateway:boundGateway,admit:controlAdmission});
+ const links=createStudioChangeLinksBackend({enabled:changeLinks,isolated:isolatedGit,pool:nativePool,gateway:boundGateway,admit:controlAdmission});
  const publication=createStudioPublicGitBackend({enabled:true,publicEnabled:publicGit,nativePool,readerPool:publicGitPool,
   gateway:boundGateway,admit:controlAdmission,gitAdmit:gitAdmission,gitOrigin,isolatedGit:true});
  let inFlight=0,gitInFlight=0,accepting=true;
@@ -102,6 +104,7 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
   else if(discussionRoutes.has(path))handler=discussions.fetch;
   else if(nativeRoutes.has(path))handler=native;
   else if(draftRoutes.has(path))handler=drafts.fetch;
+  else if(path==='/api/change-links'&&changeLinks)handler=links.fetch;
   else if(inboxRoutes.has(path))handler=inbox.fetch;
   else if(importRoutes.has(path))handler=imports.fetch;
   else if(publicationRoutes.has(path)||path.startsWith('/public-repositories/')||path.startsWith('/api/public-git/'))handler=publication.fetch;
@@ -136,8 +139,8 @@ export function createStudioProductBackend({enabled=false,publicProfiles=false,p
   // Stops new admissions. The host must then drain active requests/pools before
   // NOLOGIN; this method deliberately never drops data or reenables a legacy
   // owner-only adapter. Existing requests retain their normal final live checks.
-  stop(){accepting=false;drafts.stop();inbox.stop();imports.stop();publication.stop();},
-  get activeRequests(){return inFlight+gitInFlight+drafts.activeRequests+inbox.activeRequests+inbox.activeStoreCommands+imports.activeRequests+publication.activeRequests;},
-  get pendingHostWork(){return pendingHostWork+drafts.pendingHostWork+inbox.pendingHostWork+imports.pendingHostWork+publication.pendingHostWork;}
+  stop(){accepting=false;drafts.stop();inbox.stop();imports.stop();links.stop();publication.stop();},
+  get activeRequests(){return inFlight+gitInFlight+drafts.activeRequests+inbox.activeRequests+inbox.activeStoreCommands+imports.activeRequests+links.activeRequests+publication.activeRequests;},
+  get pendingHostWork(){return pendingHostWork+drafts.pendingHostWork+inbox.pendingHostWork+imports.pendingHostWork+links.pendingHostWork+publication.pendingHostWork;}
  });
 }
