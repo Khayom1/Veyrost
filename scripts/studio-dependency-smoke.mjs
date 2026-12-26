@@ -17,11 +17,19 @@ export async function runStudioDependencySmoke(browser,worker,origin){
    assert.match(await page.locator('#npm-inventory-result').textContent(),/demo@1.0.0/);
    const event=page.waitForEvent('download');await page.locator('#npm-inventory-export').click();const file=await event;
    const report=JSON.parse(await readFile(await file.path(),'utf8'));assert.equal(report.packages[0].name,'demo');assert.equal(report.packages[0].version,'1.0.0');assert.equal(JSON.stringify(report).includes('registry.example.invalid'),false);
+   const bomEvent=page.waitForEvent('download');await page.locator('#npm-sbom').click();const bomFile=await bomEvent;
+   assert.equal(bomFile.suggestedFilename(),'veyrost-sbom.cdx.json');
+   const bom=JSON.parse(await readFile(await bomFile.path(),'utf8'));
+   assert.equal(bom.bomFormat,'CycloneDX');assert.equal(bom.specVersion,'1.7');
+   const root=bom.metadata.component['bom-ref'];
+   assert.deepEqual(bom.dependencies,[{ref:root,dependsOn:['pkg:npm/demo@1.0.0']}]);
+   assert.deepEqual(bom.compositions,[{aggregate:'incomplete',dependencies:[root]}]);
+   assert.doesNotMatch(JSON.stringify(bom),/registry.example.invalid|Dependency fixture|sha512|\^1/);
    await page.locator('.workspace-tabs [data-jump=editor]').click();await page.locator('#source').fill('{"dependencies":{"other":"1.0.0"}}');
-   await openTools();assert.equal(await page.locator('#npm-inventory-export').isDisabled(),true);assert.equal(await page.locator('#npm-inventory-result').isVisible(),false);
+   await openTools();assert.equal(await page.locator('#npm-inventory-export').isDisabled(),true);assert.equal(await page.locator('#npm-inventory-result').isVisible(),false);assert.equal(await page.locator('#npm-sbom').isDisabled(),true);
    await page.locator('#npm-inventory-scan').click();assert.match(await page.locator('#npm-inventory-result').textContent(),/manifest-lock-declaration-mismatch/);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.deepEqual(errors,[]);
-   console.log('PASS Studio local npm dependency inventory, export and stale-state guard',viewport);
+   console.log('PASS Studio local npm dependency inventory, CycloneDX direct-root graph and stale-state guard',viewport);
   }finally{await context.close()}
  }
 }
