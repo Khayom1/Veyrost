@@ -3,12 +3,18 @@ set +x
 set -euo pipefail
 umask 077
 
+# The image launcher ignores inherited shell startup hooks. Pin executable
+# lookup before the first preflight command, independently of the caller PATH.
+export PATH=/usr/lib/postgresql/17/bin:/usr/local/bin:/usr/bin:/bin
+
 fail(){ printf '%s\n' "$1" >&2; exit 1; }
 [[ "$#" = 0 ]] || fail 'No runtime arguments are accepted.'
 [[ "$(id -u)" != 0 ]] || fail 'Synthetic acceptance must run as an unprivileged user.'
 
-# Node preflight itself must not load an inherited module or injected option.
-for name in NODE_OPTIONS NODE_PATH; do
+# Node preflight itself must not load inherited modules, injected options,
+# or caller-selected file inputs and outputs.
+for name in NODE_OPTIONS NODE_PATH NODE_V8_COVERAGE NODE_COMPILE_CACHE \
+    NODE_EXTRA_CA_CERTS NODE_REDIRECT_WARNINGS; do
   [[ ! -v "$name" ]] || fail 'Inherited Node configuration is forbidden in synthetic acceptance.'
 done
 
@@ -22,7 +28,7 @@ for name in DATABASE_URL DATABASE_PUBLIC_URL PGHOST PGPORT PGDATABASE PGUSER PGP
 done
 [[ "$(postgres --version)" = 'postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)' ]] \
     || fail 'The reviewed PostgreSQL 17.12 runtime is required.'
-node -e 'if(Number(process.versions.node.split(".")[0])<22)process.exit(1)'
+/usr/bin/env -i PATH="$PATH" LANG=C.UTF-8 node -e 'if(Number(process.versions.node.split(".")[0])<22)process.exit(1)'
 [[ -x /usr/bin/git && -x /usr/bin/prlimit && -x /usr/bin/setpriv ]] \
     || fail 'Required native process controls are unavailable.'
 
@@ -31,8 +37,9 @@ ulimit -u 128
 cd /opt/veyrost
 sha256sum --check --status source-files.sha256
 printf 'Synthetic runtime: '
-node --version
-git --version
+/usr/bin/env -i PATH="$PATH" LANG=C.UTF-8 node --version
+# Git tracing can write to inherited caller-selected paths even for --version.
+/usr/bin/env -i PATH="$PATH" LANG=C.UTF-8 git --version
 postgres --version
 printf 'Source inventory SHA-256: '
 sha256sum source-files.sha256 | cut -d ' ' -f 1
