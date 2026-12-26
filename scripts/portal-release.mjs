@@ -8,6 +8,7 @@ import { routes } from "../hosting/portal-routes.mjs";
 import { portalAssets } from "../hosting/portal-assets.mjs";
 import { auditSeo } from "./seo-integrity.mjs";
 import { auditSite } from "./site-integrity.mjs";
+import { auditPortalArchitecture } from "./portal-architecture.mjs";
 
 export const PRIMARY_ORIGIN = "https://veyrost.com";
 const LEGACY_ORIGIN = "https://veyrost.is-a.dev";
@@ -76,6 +77,8 @@ export async function buildPortalRelease({ root, destination, commit }) {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, data, { flag: "wx" });
   }
+  const architecture = await auditPortalArchitecture(out);
+  if (architecture.findings.length) throw new Error("Portal architecture audit failed: " + JSON.stringify(architecture.findings));
   const seo = await auditSeo({ root: out, baseUrl: PRIMARY_ORIGIN, cleanRoutes: true });
   if (seo.findings.length) {
     throw new Error("SEO audit failed; do not deploy this directory: " + JSON.stringify(seo.findings));
