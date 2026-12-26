@@ -19,3 +19,5 @@ The project library supports case-insensitive name search and newest, oldest or 
 
 ## Verification
 Run `node --test tests/studio-device-versions.test.mjs` and `node scripts/studio-import-smoke.mjs` in the existing CI environment. The latter checks save, reload, opt-in version retention, filter, download, duplicate, recovery and clear history on desktop and mobile. The integration candidate must pass all existing required checks on its exact head before release.
+
+For a step-by-step import, edit and export example, see [Try Studio without moving your repository](PROJECT-PORTABILITY.md).
