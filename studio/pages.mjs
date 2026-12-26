@@ -67,8 +67,18 @@ export async function pageOperation(q,zone,owner,a) {
   left join studio_repo_private.sites s using(owner_id,repository_id)
   where r.owner_id=$1 and r.repository_id=$2`,[owner,id])).rows[0];
  if (!site) throw Object.assign(Error(),{code:'42501'});
+ // Hash stored release bytes, not the current branch or browser editor. Only
+ // the existing authenticated, tenant-scoped history read includes receipts.
+ const integrity = a.action==='pages' ? `, (
+   select jsonb_agg(jsonb_build_object(
+    'path', entry.key,
+    'bytes', octet_length(convert_to(entry.value,'UTF8')),
+    'sha256', encode(sha256(convert_to(entry.value,'UTF8')),'hex')
+   ) order by entry.key collate "C")
+   from jsonb_each_text(files) as entry
+  ) as integrity` : '';
  const {rows} = await q(`select deployment_id,commit_id,branch,directory,created_at,
-  array(select jsonb_object_keys(files)) as paths from studio_repo_private.deployments
+  array(select jsonb_object_keys(files)) as paths${integrity} from studio_repo_private.deployments
   where owner_id=$1 and repository_id=$2 order by created_at desc limit 8`,[owner,id]);
  if (a.action==='publish') {
   const actual = rows.find(row=>row.deployment_id===site.active)?.paths;

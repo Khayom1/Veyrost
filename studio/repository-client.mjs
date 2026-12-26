@@ -111,6 +111,13 @@ export function repositoryClient(){
    const active=d.deployment_id===state.active;
    history.append(el('h3',d.branch+' · '+d.commit_id.slice(0,8)+(active?' ✓':'')),
     el('p',new Date(d.created_at).toLocaleString(locale.value)+' · /'+d.directory),el('pre',d.paths.join('\n')));
+   if(Array.isArray(d.integrity)&&d.integrity.length)history.append(
+    button(t('Download integrity manifest','Скачать манифест целостности','Боргирии санади якпорчагӣ'),()=>{
+     const data={format:'veyrost-studio-pages-integrity-v1',deployment:d.deployment_id,revision:d.commit_id,assets:d.integrity};
+     const href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));
+     el('a','',{href,download:'studio-pages-'+d.deployment_id+'.json'}).click();
+     setTimeout(()=>URL.revokeObjectURL(href),30000);
+    }));
    if(!active){
     const {box,label}=consent();
     history.append(label,button(t('Roll back','Восстановить','Баргардонидан'),async()=>{

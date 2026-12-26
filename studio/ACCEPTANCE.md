@@ -75,3 +75,16 @@ The table is retained as a snapshot of the earlier implementations, not current 
 | Private and group chat | Not implemented | No Studio messaging service. GitHub Discussions is a separate category. |
 | Owner-approved VEYROST domains | Not implemented | Company-specific approval and revocation workflow absent. |
 | Company submissions and owner console | Not implemented | No decision or administrative route enabled. |
+
+
+### Pages release integrity manifests
+
+From an authenticated repository's **Studio Pages → Deployments**, download a
+manifest for the desired deployment. This local JSON file lists the immutable
+artifact's filename, UTF-8 byte length and SHA-256 for each published asset.
+It contains no source body, account identifier, session or deployment secret.
+Its deployment and revision IDs identify the exact historical release; it
+continues to describe that artifact when the active site changes. The file
+does not grant access, publish the site or prove hosting ownership. Treat it as
+a comparison record obtained through a trusted Studio session, not a digital
+signature or security certification.

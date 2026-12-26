@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {gitReadSmoke} from './studio-git-read-smoke.mjs';
 import {resourceSmoke} from './studio-resource-smoke.mjs';
 import {chromium} from 'playwright';
@@ -24,8 +25,8 @@ const store=makeStore();
 const edge=createPagesEdge({pool:edgePool,config,admit:async()=>true});
 const run=async(action,user=a)=>store.execute(user,action);
 const ok=async action=>{const result=await run(action);assert.equal(result.ok,true,action.action+' '+result.code);return result};
-const workspace=source=>({name:'Site',files:[
- {path:'public/index.html',source},{path:'public/style.css',source:'body{color:navy}'},{path:'public/app.js',source:'document.body.dataset.js="ok"'},
+const workspace=(source,css='body{color:navy}')=>({name:'Site',files:[
+ {path:'public/index.html',source},{path:'public/style.css',source:css},{path:'public/app.js',source:'document.body.dataset.js="ok"'},
  {path:'private.html',source:'Private'},{path:'public/.hidden.js',source:'Private'},
  {path:'public/data.json',source:'{}'}],active:'public/index.html'});
 try{
@@ -40,6 +41,10 @@ try{
  const race=await Promise.all([run(publish),run(publish)]);
  assert.equal(race.filter(r=>r.ok).length,1);
  const first=race.find(r=>r.ok);
+ const metadata=(path,body)=>({path,bytes:Buffer.byteLength(body),sha256:createHash('sha256').update(body).digest('hex')});
+ const history=()=>ok({action:'pages',repositoryId});
+ const firstReceipt=(await history()).deployments.find(d=>d.deployment_id===first.active).integrity;
+ assert.deepEqual(firstReceipt,[metadata('app.js','document.body.dataset.js=\"ok\"'),metadata('index.html','First'),metadata('style.css','body{color:navy}')]);
  assert.equal(first.generation,1);
  const read=(path='',method='GET')=>edge(new Request(first.url+path,{method}));
  assert.equal(await (await read()).text(),'First');
@@ -49,16 +54,28 @@ try{
  await assert.rejects(edgePool.query('select * from studio_repo_private.commits'),{code:'42501'});
  await assert.rejects(edgePool.query('select * from studio_repo_private.deployments'),{code:'42501'});
  await ok({action:'branch',repositoryId,expectedRevision:1,name:'feature',startCommit:head});
- const next=await ok({action:'commit',repositoryId,expectedRevision:2,name:'feature',expectedHead:head,workspace:workspace('Second'),message:'Edit'});
+ const unicodeCss='/* Салом 🌍 */\r\nbody{color:navy}';
+ const next=await ok({action:'commit',repositoryId,expectedRevision:2,name:'feature',expectedHead:head,workspace:workspace('Second',unicodeCss),message:'Edit'});
  const second=await ok({...publish,expectedRevision:3,generation:1,branch:'feature',pin:next.head});
  assert.equal(second.url,first.url);
  assert.equal(await (await read()).text(),'Second');
+ assert.equal(await (await read('style.css')).text(),unicodeCss);
+ const secondReceipt=(await history()).deployments.find(d=>d.deployment_id===second.active).integrity;
+ assert.deepEqual(secondReceipt.find(a=>a.path==='index.html'),metadata('index.html',await (await read()).text()));
+ assert.deepEqual(secondReceipt.find(a=>a.path==='style.css'),metadata('style.css',unicodeCss));
+ assert.notDeepEqual(secondReceipt,firstReceipt);
  await ok({action:'rollback',repositoryId,expectedRevision:3,generation:2,pin:first.active,publicConsent:true});
  assert.equal(await (await read()).text(),'First');
+ const rolled=await history();
+ assert.equal(rolled.active,first.active);
+ assert.deepEqual(rolled.deployments.find(d=>d.deployment_id===first.active).integrity,firstReceipt);
+ assert.deepEqual(rolled.deployments.find(d=>d.deployment_id===second.active).integrity,secondReceipt);
  const unpublish={action:'unpublish',repositoryId,expectedRevision:3,generation:3};
  assert.equal((await run(unpublish,b)).ok,false);
  await ok(unpublish);
  assert.equal((await read()).status,404);
+ assert.deepEqual((await history()).deployments.find(d=>d.deployment_id===first.active).integrity,firstReceipt);
+ assert.equal((await run({action:'pages',repositoryId},{...a,revoked:true})).ok,false);
  assert.equal((await run(unpublish)).code,'REVISION_CONFLICT');
  console.log('PASS Pages tenant isolation, consent, concurrency, branch, rollback, revocation and edge permissions');
  await gitReadSmoke(makeStore,a,repositoryId,async()=>{
@@ -130,6 +147,14 @@ try{
     const link=page.getByRole('link',{name:/^https:/});
     const url=await link.getAttribute('href');
     await checkLayout();
+    const integrity=page.waitForEvent('download');
+    await click('Download integrity manifest');
+    const manifestDownload=await integrity;
+    const manifest=JSON.parse(await readFile(await manifestDownload.path(),'utf8'));
+    assert.match(manifestDownload.suggestedFilename(),/^studio-pages-[0-9a-f-]+\.json$/);
+    assert.deepEqual(Object.keys(manifest),['format','deployment','revision','assets']);
+    assert.equal(manifest.format,'veyrost-studio-pages-integrity-v1');
+    assert.deepEqual(manifest.assets,[metadata('index.html','<h1>Edited</h1>')]);
     await context.clearCookies();
     const visitor=await context.newPage();
     assert.equal((await visitor.goto(url)).status(),200);
