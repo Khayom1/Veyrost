@@ -6,6 +6,9 @@ import {join} from 'node:path';
 import worker from '../studio/ide-worker.mjs';
 import {runCloudLibrarySmoke} from './studio-cloud-library-smoke.mjs';
 
+// Complete the isolated cross-device migration before the broad smoke launches Chromium.
+await import('./studio-source-portability-browser.mjs');
+
 const origin='https://studio.veyrost.com';
 const js=await (await worker.fetch(new Request(origin+'/studio.js'),{})).text();
 const zip=new Function(js.slice(js.indexOf('function zipProject(files)'),js.indexOf('function exportZip()'))+';return zipProject')();
@@ -73,6 +76,8 @@ try{
   await page.locator('.editor-options summary').click();
   assert.equal(await page.locator('#font-size').isVisible(),true);
   await page.locator('.editor-options summary').click();
+  const openFiles=async()=>{if(await page.locator('#toggle-explorer').getAttribute('aria-expanded')==='false')await page.locator('#toggle-explorer').click()};
+  await openFiles();
   assert.equal(await page.locator('#import-options').getAttribute('open'),null);
   await page.locator('#import-options summary').click();
   await page.locator('#import-mode').selectOption('new');
@@ -103,12 +108,12 @@ try{
   assert.deepEqual((await page.locator('#file-list .file-button span:last-child').allTextContents()).sort(),['README.md','src/a.txt']);
   // A new workspace has no history from earlier projects.
   await page.locator('#history-undo').isDisabled().then(v=>assert.equal(v,true));
-  const selectFile=async name=>page.locator('#file-list .file-button').filter({hasText:name}).click();
+  const selectFile=async name=>{await openFiles();await page.locator('#file-list .file-button').filter({hasText:name}).click()};
   await selectFile('README.md');
   await page.locator('#file-options summary').click();await page.locator('#duplicate-file').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),1);await page.locator('#history-undo').click();assert.equal(await page.locator('#file-list .file-button').filter({hasText:'README-copy.md'}).count(),0);await page.locator('#file-options summary').click();
   // The local outline navigates text without changing the file; stale rows are cleared.
   await selectFile('README.md');const outlineSource='# Intro\n\n## Салом\n~~~\n# hidden\n~~~';
-  await page.locator('#source').fill(outlineSource);await page.locator('#file-outline summary').click();
+  await page.locator('#source').fill(outlineSource);await openFiles();await page.locator('#file-outline summary').click();
   const outlineItems=page.locator('#outline-list button');await outlineItems.first().waitFor();
   assert.equal(await outlineItems.count(),2);await outlineItems.filter({hasText:'Салом'}).click();
   assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),outlineSource.indexOf('## Салом'));
@@ -117,7 +122,7 @@ try{
   assert.match(await page.locator('#outline-status').textContent(),/File changed/);
   await page.locator('#outline-refresh').click();assert.equal(await outlineItems.count(),1);
   await selectFile('src/a.txt');assert.match(await page.locator('#outline-status').textContent(),/not supported/);
-  await page.locator('#file-outline summary').click();
+  await openFiles();await page.locator('#file-outline summary').click();
   await selectFile('README.md');await page.locator('#source').fill('first\nsecond\nthird');await page.locator('.editor-options summary').click();await page.locator('#goto-line').fill('2');await page.locator('#goto-line-apply').click();assert.equal(await page.locator('#source').evaluate(e=>e.selectionStart),6);
   await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),false);
   await page.locator('#tab-indent').check();await page.locator('#source').focus();await page.locator('#source').press('Tab');assert.equal(await page.locator('#source').evaluate(e=>e===document.activeElement),true);await page.locator('#tab-indent').uncheck();await page.locator('#font-size').selectOption('17');await page.locator('.editor-options summary').click();await page.locator('#source').fill('needle needle');
@@ -152,7 +157,7 @@ try{
   await page.locator('#source').fill('keyboard change');await page.locator('#source').press('Control+z');
   assert.equal(await page.locator('#source').inputValue(),'updated updated');
   await page.locator('#source').press('Control+Shift+z');assert.equal(await page.locator('#source').inputValue(),'keyboard change');
-  await page.locator('#new-file').click();await page.locator('#file-path').fill('readme.MD');
+  await openFiles();await page.locator('#new-file').click();await page.locator('#file-path').fill('readme.MD');
   await page.locator('#file-form button[type=submit]').click();assert.equal(await page.locator('#file-dialog').isVisible(),true);
   await page.locator('#file-path').fill('README.md/child');await page.locator('#file-form button[type=submit]').click();assert.equal(await page.locator('#file-dialog').isVisible(),true);
   await page.locator('#file-path').fill('src/new.txt');await page.locator('#file-form button[type=submit]').click();
@@ -374,9 +379,11 @@ try{
  await page.locator('#save-cloud').click();await waitText(page,'save-state','Cloud saved');assert.equal(await page.evaluate(()=>window.__studioMockWrites),1);
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Studio mocked MFA: explicit post-verification cloud save');
  await runCloudLibrarySmoke(browser,worker,origin);
+ const {runStudioWorkspacePreflightSmoke}=await import('./studio-workspace-preflight-smoke.mjs');await runStudioWorkspacePreflightSmoke(browser,worker,origin);
  const {runStudioLocalToolsSmoke}=await import('./studio-local-tools-smoke.mjs');await runStudioLocalToolsSmoke(browser,worker,origin);
  const {runStudioDiagnosticsSmoke}=await import('./studio-diagnostics-smoke.mjs');await runStudioDiagnosticsSmoke(browser,worker,origin);
  const {runStudioDependencySmoke}=await import('./studio-dependency-smoke.mjs');await runStudioDependencySmoke(browser,worker,origin);
  const {runStudioMergeSmoke}=await import('./studio-divergent-merge-smoke.mjs');await runStudioMergeSmoke(browser,worker,origin);
+ const {runStudioEditorReflowSmoke}=await import('./studio-editor-reflow-smoke.mjs');await runStudioEditorReflowSmoke(browser,worker,origin);
  await import('./studio-responsive-accessibility-smoke.mjs');
 }finally{await browser.close();await rm(temp,{recursive:true,force:true})}
