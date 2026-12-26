@@ -8,7 +8,7 @@ export function gitWorkspacePath(value,empty=false){
 }
 export function validateGitWorkspaceRead(data){
  const fields={tree:['path','offset'],file:['path'],raw:['path'],history:['path','offset'],
-  commit:[],compare:['baseOid'],search:['query']};
+  commit:[],commitChecks:[],compare:['baseOid'],search:['query']};
  const extra=typeof data?.operation==='string'&&Object.hasOwn(fields,data.operation)?fields[data.operation]:null,keys=['action','repositoryId','revision','ref','oid','operation',...(extra||[])];
  if(!extra||!data||Array.isArray(data)||data.action!=='workspaceRead'||
   Object.keys(data).length!==keys.length||!keys.every(key=>Object.hasOwn(data,key))||

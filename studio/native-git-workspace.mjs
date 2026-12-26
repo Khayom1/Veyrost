@@ -15,6 +15,7 @@ export async function nativeGitWorkspaceAction({store,session,data,stillAllowed}
  if(snapshot.repositoryId!==data.repositoryId)fail('ACCESS_DENIED');
  if(snapshot.revision!==data.revision)fail('CONFLICT');
  if(!Object.hasOwn(snapshot.refs,data.ref))fail('INVALID_ARGUMENTS');
+ if(data.operation==='commitChecks'&&snapshot.refs[data.ref]!==data.oid)fail('CONFLICT');
  const result=await nativeGitWorkspaceRead(snapshot,data);
  if(!allowed())fail('ACCESS_DENIED');
  const latest=await store.get(session,data.repositoryId);
