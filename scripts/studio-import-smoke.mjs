@@ -14,6 +14,43 @@ const temp=await mkdtemp(join(tmpdir(),'studio-import-'));
 const browser=await chromium.launch({headless:true});
 const waitText=async(page,id,pattern)=>{await page.waitForFunction(({id,pattern})=>new RegExp(pattern).test(document.getElementById(id).textContent),{id,pattern})};
 const assertFiles=async(page,expected)=>assert.deepEqual((await page.locator('#file-list .file-button span:last-child').allTextContents()).sort(),[...expected].sort());
+// Called in the existing isolated locale/viewport matrix; no live identity or uploads.
+async function checkGuestProjects(page, viewport, language) {
+  const entry=page.locator('#page-projects');
+  const tag=language+' '+viewport.width+'px';
+  assert.ok(await entry.isVisible(),tag+' Projects open');
+  const order=await entry.evaluate(el=>{
+    const nodes=['#project-stat','#open-editor','#open-repository','#new-project-options'].map(s=>el.querySelector(s));
+    return nodes.every((n,i)=>n&&(!i||Boolean(nodes[i-1].compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING)));
+  });
+  assert.ok(order,tag+' current workspace and edit action precede setup');
+  assert.ok(await entry.locator('#open-editor').evaluate(el=>el.classList.contains('primary')),tag+' clear primary');
+  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth);
+  assert.ok(await fits(),tag+' closed entry reflows');
+  const projectsTab=page.locator('.workspace-tabs [data-jump=projects]');
+  // Finish in the original guest editor mode, without changing any file.
+  await entry.locator('#open-repository').click();
+  await page.locator('#repo-browser').waitFor({state:'visible'});
+  await projectsTab.click();
+  await entry.locator('#open-editor').click();
+  await page.locator('#ide').waitFor({state:'visible'});
+  await projectsTab.click();
+  const summary=entry.locator('#backup-options > summary');
+  await summary.click();
+  await entry.locator('#zip').focus();
+  for(const id of ['restore','native-restore']){
+    await page.keyboard.press('Tab');
+    const field=entry.locator('#'+id),bounds=await field.boundingBox();
+    assert.ok(await field.evaluate(el=>el===document.activeElement),tag+' Tab focuses '+id);
+    assert.ok(await field.evaluate(el=>{const style=getComputedStyle(el.parentElement);return style.outlineStyle==='solid'&&parseFloat(style.outlineWidth)>=2}),tag+' visible native input focus');
+    assert.ok(bounds&&bounds.width>=44&&bounds.height>=44&&bounds.width<=viewport.width,tag+' native input hit area');
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.keyboard.press('Enter')]);
+    assert.equal(await chooser.element().getAttribute('id'),id,tag+' correct native chooser');
+    await chooser.setFiles([]); // Cancel with no file. Never read/import the fixture or a user file here.
+  }
+  assert.ok(await fits(),tag+' expanded entry reflows');
+  await summary.click();
+}
 try{
  const root=join(temp,'folder-project');await mkdir(join(root,'src'),{recursive:true});await writeFile(join(root,'src','a.txt'),'Салом');await writeFile(join(root,'README.md'),'folder');
  for(const viewport of [{width:1280,height:800},{width:768,height:1024},{width:390,height:844},{width:320,height:700}]){
@@ -43,6 +80,7 @@ try{
   for(const language of ['tg','ru','en']){
    await page.locator('#language').selectOption(language);
    assert.equal(await page.locator('html').getAttribute('lang'),language);
+   await checkGuestProjects(page,viewport,language);
   }
   if(viewport.width<=390){
    for(const selector of ['#menu','#account-nav','#language']){
