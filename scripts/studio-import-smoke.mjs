@@ -14,8 +14,44 @@ const temp=await mkdtemp(join(tmpdir(),'studio-import-'));
 const browser=await chromium.launch({headless:true});
 const waitText=async(page,id,pattern)=>{await page.waitForFunction(({id,pattern})=>new RegExp(pattern).test(document.getElementById(id).textContent),{id,pattern})};
 const assertFiles=async(page,expected)=>assert.deepEqual((await page.locator('#file-list .file-button span:last-child').allTextContents()).sort(),[...expected].sort());
+// Use a long-lived Playwright observer while repeatedly exercising keyboard pickers.
+// In Playwright 1.56.1 the first/last listener toggles the Chromium file-chooser
+// interception asynchronously. Leaving an observer attached prevents each
+// short-lived waitForEvent from disabling/re-enabling that interception.
+async function observeGuestPickerEvents(page){
+  await page.addInitScript(()=>{
+    if(window!==window.top)return;
+    const events=[];
+    Object.defineProperty(window,'__studioGuestPickerTrace',{value:events});
+    const focused=()=>document.activeElement?.getAttribute('data-guest-import')||document.activeElement?.id||document.activeElement?.tagName||null;
+    for(const type of ['keydown','keyup','click']){
+      document.addEventListener(type,event=>{
+        if(!(event.target instanceof Element))return;
+        const control=event.target.closest('button[data-guest-import],input#restore,input#native-restore');
+        if(!control)return;
+        const id=control.getAttribute('data-guest-import')||control.id;
+        if(!['restore','native-restore'].includes(id))return;
+        events.push({type,id,tag:control.tagName,key:event.key??null,trusted:event.isTrusted,
+          focus:focused(),disabled:control.disabled,inputDisabled:document.getElementById(id)?.disabled,
+          activation:navigator.userActivation?.isActive??null});
+        if(events.length>24)events.shift();
+      },{capture:true,passive:true});
+    }
+  });
+}
+async function guestPickerTrace(page,id,reset=false){
+  return page.evaluate(({id,reset})=>{
+    const button=document.querySelector('button[data-guest-import="'+id+'"]'),input=document.getElementById(id);
+    const records=window.__studioGuestPickerTrace;
+    if(!Array.isArray(records))throw Error('missing passive picker diagnostics');
+    if(reset)records.length=0;
+    return {focus:document.activeElement?.getAttribute('data-guest-import')||document.activeElement?.id||document.activeElement?.tagName||null,
+      buttonDisabled:button?.disabled??null,inputDisabled:input?.disabled??null,activation:navigator.userActivation?.isActive??null,
+      trace:records.slice()};
+  },{id,reset});
+}
 // Called in the existing isolated locale/viewport matrix; no live identity or uploads.
-async function checkGuestProjects(page, viewport, language) {
+async function checkGuestProjects(page, viewport, language, chooserEvents) {
   const entry=page.locator('#page-projects');
   const tag=language+' '+viewport.width+'px';
   assert.ok(await entry.isVisible(),tag+' Projects open');
@@ -49,13 +85,29 @@ async function checkGuestProjects(page, viewport, language) {
     assert.ok(await button.isEnabled(),tag+' guest button enabled '+id);
     for(const key of ['Enter','Space']){
       assert.ok(await button.evaluate(el=>el===document.activeElement),tag+' keyboard focus before '+id+' '+key);
+      const beforeCount=chooserEvents.length;
+      const before=await guestPickerTrace(page,id,true);
+      assert.equal(before.focus,id,tag+' pre-key focused control');
+      assert.equal(before.buttonDisabled,false,tag+' pre-key button enabled');
+      assert.equal(before.inputDisabled,false,tag+' pre-key native input enabled');
       try{
         const [chooser]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.keyboard.press(key)]);
+        assert.equal(chooserEvents.length,beforeCount+1,tag+' exactly one observed chooser '+id+' '+key);
+        assert.equal(chooserEvents[beforeCount],chooser,tag+' observed chooser matches waited chooser');
         assert.equal(await chooser.element().getAttribute('id'),id,tag+' correct native chooser '+key);
         await chooser.setFiles([]); // Cancel with no file. Never read/import a fixture or user file here.
         assert.equal(await entry.locator('#'+id).evaluate(el=>el.files.length),0,tag+' no file supplied '+id+' '+key);
+        const {trace}=await guestPickerTrace(page,id);
+        const expectedKey=key==='Space'?' ':key;
+        const enabled=e=>e.id===id&&!e.disabled&&!e.inputDisabled;
+        const keyIndex=trace.findIndex(e=>e.type==='keydown'&&e.tag==='BUTTON'&&e.key===expectedKey&&e.trusted&&e.focus===id&&enabled(e));
+        const buttonIndex=trace.findIndex((e,i)=>i>keyIndex&&e.type==='click'&&e.tag==='BUTTON'&&e.trusted&&e.focus===id&&e.activation===true&&enabled(e));
+        const inputIndex=trace.findIndex((e,i)=>i>buttonIndex&&e.type==='click'&&e.tag==='INPUT'&&e.activation===true&&enabled(e));
+        assert.ok(keyIndex>=0&&buttonIndex>keyIndex&&inputIndex>buttonIndex,tag+' genuine keyboard → button → native input '+id+' '+key);
+        console.log('PASS trusted guest picker',tag,id,key,'chooser',beforeCount+1);
       }catch(error){
-        throw new Error(tag+' '+id+' '+key+' did not open/resolve the intended native file chooser',{cause:error});
+        const diagnostics=await guestPickerTrace(page,id).catch(()=>({traceUnavailable:true}));
+        throw new Error(tag+' '+id+' '+key+' did not open/resolve the intended native file chooser; '+JSON.stringify({before,diagnostics,choosersBefore:beforeCount,choosersAfter:chooserEvents.length}),{cause:error});
       }
     }
   }
@@ -68,7 +120,10 @@ try{
  const root=join(temp,'folder-project');await mkdir(join(root,'src'),{recursive:true});await writeFile(join(root,'src','a.txt'),'Салом');await writeFile(join(root,'README.md'),'folder');
  for(const viewport of [{width:1280,height:800},{width:768,height:1024},{width:390,height:844},{width:320,height:700}]){
   const context=await browser.newContext({viewport,acceptDownloads:true,hasTouch:viewport.width<=390});
-  const page=await context.newPage(),errors=[];
+  const page=await context.newPage(),errors=[],chooserEvents=[];
+  const observeChooser=chooser=>chooserEvents.push(chooser);
+  page.on('filechooser',observeChooser);
+  await observeGuestPickerEvents(page);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url());
@@ -93,8 +148,10 @@ try{
   for(const language of ['tg','ru','en']){
    await page.locator('#language').selectOption(language);
    assert.equal(await page.locator('html').getAttribute('lang'),language);
-   await checkGuestProjects(page,viewport,language);
+   await checkGuestProjects(page,viewport,language,chooserEvents);
   }
+  assert.equal(chooserEvents.length,12,'all three locales exercised both keys on both native guest pickers');
+  page.off('filechooser',observeChooser);
   if(viewport.width<=390){
    for(const selector of ['#menu','#account-nav','#language']){
     const bounds=await page.locator(selector).boundingBox();
