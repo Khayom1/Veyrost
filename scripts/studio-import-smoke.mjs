@@ -37,17 +37,30 @@ async function checkGuestProjects(page, viewport, language) {
   await projectsTab.click();
   const summary=entry.locator('#backup-options > summary');
   await summary.click();
+  const nameBefore=await entry.locator('#project-stat').textContent();
+  const countBefore=await entry.locator('#file-stat').textContent();
   await entry.locator('#zip').focus();
   for(const id of ['restore','native-restore']){
     await page.keyboard.press('Tab');
-    const field=entry.locator('#'+id),bounds=await field.boundingBox();
-    assert.ok(await field.evaluate(el=>el===document.activeElement),tag+' Tab focuses '+id);
-    assert.ok(await field.evaluate(el=>{const style=getComputedStyle(el.parentElement);return style.outlineStyle==='solid'&&parseFloat(style.outlineWidth)>=2}),tag+' visible native input focus');
-    assert.ok(bounds&&bounds.width>=44&&bounds.height>=44&&bounds.width<=viewport.width,tag+' native input hit area');
-    const [chooser]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.keyboard.press('Enter')]);
-    assert.equal(await chooser.element().getAttribute('id'),id,tag+' correct native chooser');
-    await chooser.setFiles([]); // Cancel with no file. Never read/import the fixture or a user file here.
+    const button=entry.locator('button[data-guest-import="'+id+'"]'),bounds=await button.boundingBox();
+    assert.ok(await button.evaluate(el=>el===document.activeElement),tag+' Tab focuses '+id);
+    assert.ok(await button.evaluate(el=>{const style=getComputedStyle(el);return style.outlineStyle==='solid'&&parseFloat(style.outlineWidth)>=2}),tag+' visible focus '+id);
+    assert.ok(bounds&&bounds.width>=44&&bounds.height>=44&&bounds.width<=viewport.width,tag+' native button hit area '+id);
+    assert.ok(await button.isEnabled(),tag+' guest button enabled '+id);
+    for(const key of ['Enter','Space']){
+      assert.ok(await button.evaluate(el=>el===document.activeElement),tag+' keyboard focus before '+id+' '+key);
+      try{
+        const [chooser]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.keyboard.press(key)]);
+        assert.equal(await chooser.element().getAttribute('id'),id,tag+' correct native chooser '+key);
+        await chooser.setFiles([]); // Cancel with no file. Never read/import a fixture or user file here.
+        assert.equal(await entry.locator('#'+id).evaluate(el=>el.files.length),0,tag+' no file supplied '+id+' '+key);
+      }catch(error){
+        throw new Error(tag+' '+id+' '+key+' did not open/resolve the intended native file chooser',{cause:error});
+      }
+    }
   }
+  assert.equal(await entry.locator('#project-stat').textContent(),nameBefore,tag+' cancelled picker changed project name');
+  assert.equal(await entry.locator('#file-stat').textContent(),countBefore,tag+' cancelled picker changed file count');
   assert.ok(await fits(),tag+' expanded entry reflows');
   await summary.click();
 }

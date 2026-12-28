@@ -26,20 +26,53 @@ test('the guest opens the current project before setup, statistics and library t
   assert.match(active, /<dl[^>]*>[\s\S]*<dt[^>]+data-t="files"[\s\S]*<dd id="file-stat"[\s\S]*<dt[^>]+data-t="cloud"[\s\S]*<dd id="cloud-stat"/);
 });
 
-test('existing backup imports are labelled, keyboard-focusable native file pickers', () => {
+test('both existing file pickers have translated native keyboard buttons', () => {
   for (const [id, key] of [['restore','import'], ['native-restore','nativeRestore']]) {
-    const wrapper = [...active.matchAll(/<span class="guest-import">([\s\S]+?)<\/span>/g)].map(m => m[1])
-      .find(markup => markup.includes('id="' + id + '"'));
-    assert.ok(wrapper, id);
-    const input = wrapper.match(/<input\b[^>]*>/)?.[0] ?? '';
-    const label = wrapper.match(/<label\b[^>]*>/)?.[0] ?? '';
-    assert.ok(label.includes('for="' + id + '"') && label.includes('data-t="' + key + '"'), id);
-    assert.ok(input.includes('type="file"') && input.includes('accept=".json,application/json"'), id);
-    assert.doesNotMatch(input, /\bhidden\b|\btabindex="-1"|aria-hidden="true"/);
+    const button = [...active.matchAll(/<button\b[^>]*>[^<]+<\/button>/g)].map(m => m[0])
+      .find(markup => markup.includes('data-guest-import="' + id + '"'));
+    assert.ok(button, id);
+    assert.match(button, /type="button"/);
+    assert.ok(button.includes('data-t="' + key + '"'), id);
+    assert.doesNotMatch(button, /\bhidden\b|\btabindex="-1"|aria-hidden="true"/);
+    const input = [...active.matchAll(/<input\b[^>]*>/g)].map(m => m[0]).find(markup => markup.includes('id="' + id + '"'));
+    assert.ok(input && input.includes('type="file"') && input.includes('accept=".json,application/json"') && /\bhidden\b/.test(input), id);
     assert.ok(js.includes('$("' + id + '").onchange='), id + ' still handles native selection');
   }
-  assert.match(guestProjectsCSS, /\.guest-import:focus-within\s*\{[^}]*outline:\s*2px solid/);
-  assert.match(guestProjectsCSS, /@media \(forced-colors: active\)[\s\S]*\.guest-import:focus-within/);
+  assert.match(guestProjectsCSS, /button\.guest-import:focus-visible\s*\{[^}]*outline:\s*2px solid/);
+  assert.match(guestProjectsCSS, /@media \(forced-colors: active\)[\s\S]*button\.guest-import:focus-visible/);
+  assert.doesNotMatch(guestProjectsCSS, /\.guest-import > input\[type=file\][^}]*opacity:\s*0/);
+});
+test('the two real buttons dispatch only to their exact enabled native inputs and mirror disabled state', () => {
+  const ids=['restore','native-restore'];
+  const inputs=Object.fromEntries(ids.map(id=>[id,{disabled:false, clicks:0,click(){this.clicks++}}]));
+  const buttons=Object.fromEntries(ids.map(id=>[id,{disabled:false}]));
+  const document={querySelector(selector){
+    const id=ids.find(id=>selector==='#backup-options [data-guest-import="'+id+'"]');
+    assert.ok(id,'only the two existing backup controls may be resolved');
+    return buttons[id];
+  }};
+  const $=id=>{assert.ok(ids.includes(id),id);return inputs[id]};
+  const start=js.indexOf('function guestImportButton('), end=js.indexOf('function status(){',start);
+  assert.ok(start>=0&&end>start);
+  const controls=new Function('document','$', js.slice(start,end)+';return {bindGuestImportButtons,updateGuestImportButtons}')(document,$);
+  controls.bindGuestImportButtons();
+  buttons.restore.onclick();
+  assert.equal(inputs.restore.clicks,1);
+  assert.equal(inputs['native-restore'].clicks,0);
+  buttons['native-restore'].onclick();
+  assert.equal(inputs['native-restore'].clicks,1);
+  inputs['native-restore'].disabled=true;
+  controls.updateGuestImportButtons();
+  assert.equal(buttons['native-restore'].disabled,true);
+  assert.equal(buttons.restore.disabled,false);
+  buttons['native-restore'].onclick(); // Guard even an already delivered stale action.
+  assert.equal(inputs['native-restore'].clicks,1);
+  inputs['native-restore'].disabled=false;
+  controls.updateGuestImportButtons();
+  assert.equal(buttons['native-restore'].disabled,false);
+  buttons['native-restore'].onclick();
+  assert.equal(inputs['native-restore'].clicks,2);
+  assert.match(js, /\$\("native-restore"\)\.disabled=!!user\|\|busy\|\|deviceBusy\|\|authBusy;updateGuestImportButtons\(\);/);
 });
 
 test('all active-project controls remain singular and connected to the existing client', () => {
