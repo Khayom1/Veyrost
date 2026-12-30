@@ -14,6 +14,8 @@ on:
       - 'studio/identity-enrollment.sql'
       - 'studio/account-gateway.mjs'
       - 'studio/cloud-repository-store.mjs'
+      - 'scripts/studio-account-pair*.mjs'
+      - 'scripts/studio-git-read-smoke.mjs'
       - 'scripts/studio-restricted-postgres.*'
       - 'scripts/studio-standalone-postgres-plan.mjs'
       - '.github/workflows/studio-restricted-postgres.yml'

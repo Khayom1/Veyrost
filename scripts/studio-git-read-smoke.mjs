@@ -11,10 +11,10 @@ import {createGitGrants} from '../studio/git-grants.mjs';
 import {createGitReader} from '../studio/git-read-service.mjs';
 
 const exec=promisify(execFile);
-export async function gitReadSmoke(makeStore,identity,repositoryId,advance){
+export async function gitReadSmoke(makeStore,identity,repositoryId,advance,revokeFromAccount){
  const dir=await mkdtemp(join(tmpdir(),'git-acceptance-'));
  const cert=join(dir,'cert.pem'),key=join(dir,'key.pem'),ask=join(dir,'ask');
- let server;
+ let server,lastReply;
  try{
   await exec('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1',
     '-addext','subjectAltName=IP:127.0.0.1','-keyout',key,'-out',cert]);
@@ -27,7 +27,9 @@ export async function gitReadSmoke(makeStore,identity,repositoryId,advance){
      ...(req.method==='POST'?{body:Readable.toWeb(req),duplex:'half'}:{})});
     const result=await handle(request);
     res.writeHead(result.status,Object.fromEntries(result.headers));
-    res.end(Buffer.from(await result.arrayBuffer()));
+    const body=Buffer.from(await result.arrayBuffer());
+    lastReply={status:result.status,bytes:body.length,authenticated:req.headers.authorization?.startsWith('Basic ')===true};
+    res.end(body);
    }catch{res.writeHead(500);res.end()}
   });
   server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -50,8 +52,18 @@ export async function gitReadSmoke(makeStore,identity,repositoryId,advance){
   await git('-C','repo','fsck','--strict');
   await assert.rejects(git('-C','repo','push','origin','main'));
   await assert.rejects(git('ls-remote',origin+'/git/'+crypto.randomUUID()+'.git'));
-  assert.ok((await store.execute(identity,{action:'git_revoke',repositoryId})).ok);
-  await assert.rejects(git('ls-remote',url));
+  // The old Git token, server and repository URL must all stay the same. No
+  // Git grant revoke may mask a failure to enforce upstream Account revocation.
+  assert.match(await git('ls-remote',url),/refs\/heads\/main/);
+  if(revokeFromAccount){
+   await revokeFromAccount();
+   assert.ok(await authorize(token),'Git credential remains issued; Account must deny it');
+  }else assert.ok((await store.execute(identity,{action:'git_revoke',repositoryId})).ok);
+  for(const args of [['ls-remote',url],['-C','repo','fetch']]){
+   lastReply=undefined;
+   await assert.rejects(git(...args));
+   assert.deepEqual(lastReply,{status:revokeFromAccount?404:401,bytes:0,authenticated:true});
+  }
   console.log('PASS TLS Git clone, fetch, fast-forward pull, fsck, wrong scope, push denial and revocation');
  }finally{server?.close();await rm(dir,{recursive:true,force:true})}
 }
