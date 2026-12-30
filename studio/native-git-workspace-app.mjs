@@ -9,7 +9,7 @@ export function nativeGitWorkspaceRoute(req){
  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
   '<title>Git workspace · VEYROST Studio</title><link rel="stylesheet" href="/native-git-workspace.css"></head><body>'+
   '<header><a id="ws-back" href="/git-repositories">Repositories</a><select id="ws-language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></header>'+
-  '<main><h1 id="ws-title"></h1><p id="ws-description"></p><p id="ws-status" role="status" aria-live="polite"></p>'+
+  '<main><h1 id="ws-title"></h1><p id="ws-description"></p><p id="ws-status" tabindex="-1" role="status" aria-live="polite"></p>'+
   '<fieldset id="ws-controls"><legend id="ws-selection"></legend><label id="ws-repository-label" for="ws-repository"></label><select id="ws-repository"></select>'+
   '<label id="ws-branch-label" for="ws-branch"></label><select id="ws-branch"></select><button id="ws-refresh" type="button"></button>'+
   '<button id="ws-files" type="button"></button><button id="ws-history" type="button"></button>'+
@@ -17,7 +17,7 @@ export function nativeGitWorkspaceRoute(req){
   '<p id="ws-pin"></p><div id="ws-content"></div></main><script src="/native-git-workspace.js" defer></script></body></html>',
   {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
 }
-const workspaceCss=":root{color-scheme:light dark;font:1rem/1.5 system-ui,sans-serif}body{margin:0}header,main{max-width:72rem;margin:auto;padding:1rem}header{display:flex;align-items:center;justify-content:space-between;gap:1rem}h1,h2,h3,p,li{overflow-wrap:anywhere}fieldset,article,section{min-width:0;border:1px solid GrayText;border-radius:.5rem;padding:1rem;margin:.75rem 0}button,input,select{font:inherit;min-height:2.75rem;max-width:100%;box-sizing:border-box;margin:.25rem}button{cursor:pointer;padding:.4rem .7rem}label{display:inline-block;margin:.25rem}pre{white-space:pre;overflow:auto;max-width:100%;padding:.75rem;background:color-mix(in srgb,CanvasText 7%,Canvas)}ul{padding-left:1.25rem}#ws-status{min-height:1.5rem}#ws-pin{font-family:monospace}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible{outline:3px solid Highlight;outline-offset:3px}.markdown{overflow-wrap:anywhere}.markdown pre{white-space:pre-wrap}@media(max-width:40rem){header,main{padding:.75rem}fieldset,article,section{padding:.75rem}label{display:block}button{display:block;width:100%;margin:.3rem 0}select,input{width:100%;min-width:0}pre{font-size:.8rem}}";
+const workspaceCss=":root{color-scheme:light dark;font:1rem/1.5 system-ui,sans-serif}body{margin:0}header,main{max-width:72rem;margin:auto;padding:1rem}header{display:flex;align-items:center;justify-content:space-between;gap:1rem}h1,h2,h3,p,li{overflow-wrap:anywhere}fieldset,article,section{min-width:0;border:1px solid GrayText;border-radius:.5rem;padding:1rem;margin:.75rem 0}button,input,select{font:inherit;min-height:2.75rem;max-width:100%;box-sizing:border-box;margin:.25rem}button{cursor:pointer;padding:.4rem .7rem}label{display:inline-block;margin:.25rem}pre{white-space:pre;overflow:auto;max-width:100%;padding:.75rem;background:color-mix(in srgb,CanvasText 7%,Canvas)}ul{padding-left:1.25rem}#ws-status{min-height:1.5rem}#ws-pin{font-family:monospace}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible,#ws-content h2:focus-visible,#ws-status:focus-visible{outline:3px solid Highlight;outline-offset:3px}.markdown{overflow-wrap:anywhere}.markdown pre{white-space:pre-wrap}@media(max-width:40rem){header,main{padding:.75rem}fieldset,article,section{padding:.75rem}label{display:block}button{display:block;width:100%;margin:.3rem 0}select,input{width:100%;min-width:0}pre{font-size:.8rem}}";
 function workspaceClient(){
  'use strict';
  const $=id=>document.getElementById('ws-'+id),lang=$('language');
@@ -42,11 +42,13 @@ function workspaceClient(){
   if(raw)return response;
   const value=await response.json();if(!live(start))throw Error('cancel');return value;
  }
- async function task(fn){
+ async function task(fn,moveFocus=false){
   if(busy||!visible)return;busy=true;controller=new AbortController();const start=epoch;
+  const origin=document.activeElement,previous=content.firstElementChild;
+  let completed=false;
   const timer=setTimeout(()=>controller.abort(),45000);
   $('controls').disabled=true;content.inert=true;lang.disabled=true;$('status').textContent='…';
-  try{await fn();if(live(start))$('status').textContent=''}
+  try{await fn();if(live(start)){completed=true;$('status').textContent=''}}
   catch(error){
    if(!visible||start!==epoch)return;
    if(error.message==='signin')clear();
@@ -54,9 +56,25 @@ function workspaceClient(){
     error.message==='conflict'?t('Repository changed. Refresh before continuing.','Репозиторий изменился. Обновите его.','Репозиторий тағйир ёфт. Онро навсозӣ кунед.'):
     error.message==='quota'?t('This view exceeds its safe resource limit. Use the verified Git bundle.','Этот просмотр превышает безопасный лимит. Используйте проверенный Git bundle.','Ин намоиш аз маҳдудияти бехатар гузашт. Git bundle-и санҷидашударо истифода баред.'):
     t('Request failed or this Git object cannot be displayed safely.','Ошибка запроса или объект Git нельзя безопасно показать.','Дархост иҷро нашуд ё ин объекти Git бехатар намоиш дода намешавад.');
-  }finally{clearTimeout(timer);if(start===epoch){busy=false;$('controls').disabled=false;content.inert=false;lang.disabled=false}}
+  }finally{
+   clearTimeout(timer);
+   if(start===epoch){
+    busy=false;$('controls').disabled=false;content.inert=false;lang.disabled=false;
+    const current=document.activeElement;
+    // Never steal focus if the user already moved to an available control.
+    if(origin instanceof HTMLElement&&origin!==document.body&&(current===document.body||current===origin)){
+     const heading=content.firstElementChild;
+     if(completed&&moveFocus&&heading!==previous&&heading?.tagName==='H2'){
+      heading.tabIndex=-1;heading.focus();
+     }else if(current===document.body){
+      if(origin.isConnected)origin.focus({preventScroll:true});
+      else if($('status').textContent)$('status').focus();
+     }
+    }
+   }
+  }
  }
- const button=(label,fn)=>el('button',label,{type:'button',onclick:()=>task(fn)});
+ const button=(label,fn)=>el('button',label,{type:'button',onclick:()=>task(fn,true)});
  const args=(operation,extra={})=>({action:'workspaceRead',repositoryId:repo.repositoryId,revision:repo.revision,ref,oid,operation,...extra});
  const read=(operation,extra)=>request(args(operation,extra));
  function pin(){$('pin').textContent=repo?repo.name+' · '+ref+' · r'+repo.revision+' · '+oid:''}
@@ -191,10 +209,10 @@ function workspaceClient(){
  $('repository').onchange=()=>task(selectRepository);
  $('branch').onchange=()=>task(async()=>{ref=$('branch').value;oid=repo.refs[ref];pin();await tree('')});
  $('refresh').onclick=()=>task(load);
- $('files').onclick=()=>{if(repo)task(()=>tree(''))};
- $('history').onclick=()=>{if(repo)task(()=>history())};
- $('search').onclick=()=>{if(repo)task(search)};
- $('query').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();if(repo)task(search)}};
+ $('files').onclick=()=>{if(repo)task(()=>tree(''),true)};
+ $('history').onclick=()=>{if(repo)task(()=>history(),true)};
+ $('search').onclick=()=>{if(repo)task(search,true)};
+ $('query').onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229){event.preventDefault();if(repo)task(search,true)}};
  lang.onchange=()=>{labels();task(load)};
  labels();task(load);
 }
