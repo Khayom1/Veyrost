@@ -20,7 +20,7 @@ export function createNativeGitApp(options={}){
   if(url.pathname==='/native-git.css')return new Response(nativeGitCss,{headers:{...headers,'Content-Type':'text/css; charset=utf-8'}});
   return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
    '<title>Git · VEYROST Studio</title><link rel="stylesheet" href="/native-git.css"><body><header><a href="/">VEYROST Studio</a> <select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option><option value="tg">Тоҷикӣ</option></select></header>'+
-   '<main><h1>Git</h1><p id="description"></p><p id="status" role="status" aria-live="polite"></p><fieldset id="controls"><legend id="create-label"></legend><label id="name-label" for="name"></label> <input id="name" maxlength="60" autocomplete="off"><button id="create" type="button"></button><label id="search-label" for="search"></label><input id="search" type="search" maxlength="60" autocomplete="off"><button id="refresh" type="button"></button></fieldset><div id="repositories"></div></main><script src="/native-git.js" defer></script></body></html>',
+   '<main><h1>Git</h1><p id="description"></p><p id="status" role="status" aria-live="polite"></p><fieldset id="controls"><legend id="create-label"></legend><label id="name-label" for="name"></label> <input id="name" maxlength="60" autocomplete="off"><fieldset id="visibility" hidden><legend id="visibility-label"></legend><label><input type="radio" id="private-choice" name="visibility" value="private" checked><span id="private-label"></span></label><label><input type="radio" id="public-choice" name="visibility" value="public"><span id="public-label"></span></label><p id="visibility-note"></p><span id="public-profile"></span></fieldset><button id="create" type="button"></button><label id="search-label" for="search"></label><input id="search" type="search" maxlength="60" autocomplete="off"><button id="refresh" type="button"></button></fieldset><div id="repositories"></div></main><script src="/native-git.js" defer></script></body></html>',
    {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  };
 }
@@ -30,7 +30,7 @@ body{margin:0}header,main{max-width:64rem;margin:auto;padding:1rem}header{displa
 h1,h2,h3,h4{line-height:1.25;overflow-wrap:anywhere}section,article,fieldset{min-width:0;padding:1rem;margin:1rem 0;border:1px solid GrayText;border-radius:.5rem}
 button,input,select{font:inherit;min-height:2.75rem;max-width:100%;box-sizing:border-box;margin:.25rem}button{cursor:pointer;padding:.4rem .7rem}
 label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.3rem}pre{padding:.75rem;max-width:100%;overflow:auto;background:color-mix(in srgb,CanvasText 6%,Canvas)}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible{outline:3px solid Highlight;outline-offset:3px}
+[hidden]{display:none!important}#visibility input{min-height:1.25rem}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible{outline:3px solid Highlight;outline-offset:3px}
 #status{min-height:1.5em}p{overflow-wrap:anywhere}@media(max-width:40rem){header,main{padding:.75rem}section,article,fieldset{padding:.7rem}button{width:100%;margin:.3rem 0}label{display:flex}input,select{min-width:0}pre{font-size:.8rem}}`;
 
 function nativeGitClient(){
@@ -39,14 +39,15 @@ function nativeGitClient(){
  select.value=['ru','tg'].includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
  const t=(en,ru,tg)=>({en,ru,tg}[select.value]||en);
  const el=(name,text,props={})=>Object.assign(document.createElement(name),{textContent:text,...props});
- let busy=false,epoch=0,visible=true,exportAbort;const exportUrls=new Set();
+ const repositoryId=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
+ let busy=false,epoch=0,visible=true,exportAbort,publishing,publicationAbort;const exportUrls=new Set();
  const clearPanels=()=>{
   for(const node of document.querySelectorAll('input[type="password"]'))node.value='';
   for(const url of exportUrls)URL.revokeObjectURL(url);exportUrls.clear();
   $('repositories').replaceChildren();
  };
- const clearPrivate=()=>{clearPanels();$('name').value='';$('search').value=''};
- window.addEventListener('pagehide',()=>{epoch++;visible=false;busy=false;exportAbort?.abort();clearPrivate()});
+ const clearPrivate=()=>{clearPanels();$('name').value='';$('search').value='';setPublication(null)};
+ window.addEventListener('pagehide',()=>{epoch++;visible=false;busy=false;exportAbort?.abort();publicationAbort?.abort();clearPrivate()});
  window.addEventListener('pageshow',event=>{visible=true;if(event.persisted)task(load)});
  async function send(data,signal){
   const response=await fetch('/api/native-git',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal});
@@ -54,6 +55,30 @@ function nativeGitClient(){
   return response;
  }
  async function call(data){return (await send(data)).json()}
+ function setPublication(value){
+  publishing=value;
+  $('visibility').hidden=publishing?.publishingEnabled!==true;
+  $('public-choice').disabled=!publishing?.namespace;
+  if($('visibility').hidden||$('public-choice').disabled)$('private-choice').checked=true;
+  $('public-profile').replaceChildren(...(!$('visibility').hidden&&!publishing?.namespace?
+   [el('a',t('Set up your public developer profile first.','Сначала настройте публичный профиль разработчика.','Аввал профили оммавии барномасозии худро омода кунед.'),{href:'/profile'})]:[]));
+  createLabel();
+ }
+ function createLabel(){ $('create').textContent=$('public-choice').checked?
+  t('Create and review publication','Создать и проверить публикацию','Сохтан ва баррасии нашр'):
+  t('Create private repository','Создать приватный репозиторий','Сохтани репозиторийи хусусӣ'); }
+ async function publicationOptions(){
+  const c=new AbortController();publicationAbort=c;
+  const timer=setTimeout(()=>c.abort(),4000);
+  try{
+   const response=await fetch('/api/git-publication',{method:'POST',redirect:'error',credentials:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'}),signal:c.signal});
+   if(!response.ok){try{await response.body?.cancel()}catch{}return null}
+   const value=await response.json();
+   return value?.publishingEnabled===true?value:null;
+  }catch{return null}
+  finally{clearTimeout(timer);if(publicationAbort===c)publicationAbort=null}
+ }
  async function downloadBundle(repo,area){
   const start=epoch,controller=new AbortController();exportAbort=controller;
   const timer=setTimeout(()=>controller.abort(),15000);let reader;
@@ -109,6 +134,9 @@ function nativeGitClient(){
   const start=epoch;
   const {repositories}=await call({action:'list',query:$('search').value});
   if(start!==epoch||!visible)return;
+  const capability=await publicationOptions();
+  if(start!==epoch||!visible)return;
+  setPublication(capability);
   clearPanels();
   if(!repositories.length)$('repositories').append(el('p',t('No repositories match this view.','В этом списке нет репозиториев.','Дар ин рӯйхат репозиторий вуҷуд надорад.')));
   for(const repo of repositories){
@@ -123,7 +151,9 @@ function nativeGitClient(){
     clearTokens();tokenArea.replaceChildren(el('p',t('Username: studio. Copy the temporary password.','Логин: studio. Скопируйте временный пароль.','Номи корбар: studio. Рамзи муваққатиро нусха гиред.')),token);
     setTimeout(()=>{token.value='';if(token.parentNode===tokenArea)tokenArea.replaceChildren()},Math.max(0,grant.expiresAt-Date.now()));
    };
-   panel.append(el('h2',repo.name),el('a',t('Browse files and history','Файлы и история','Файлҳо ва таърих'),{href:'/git-workspace#'+repo.repositoryId}),el('p',repo.archived?t('Archived · read only','В архиве · только чтение','Дар бойгонӣ · танҳо хондан'):t('Private · main is protected','Приватный · main защищена','Хусусӣ · main ҳифз шудааст')),
+   panel.append(el('h2',repo.name),el('a',t('Browse files and history','Файлы и история','Файлҳо ва таърих'),{href:'/git-workspace#'+repo.repositoryId}));
+   if(!repo.archived&&(!repo.permissions||repo.permissions.includes('write')))panel.append(el('a',t('Open Git editor','Открыть редактор Git','Кушодани муҳаррири Git'),{href:'/git-editor#'+repo.repositoryId}));
+   panel.append(el('p',repo.archived?t('Archived · read only','В архиве · только чтение','Дар бойгонӣ · танҳо хондан'):t('Private · main is protected','Приватный · main защищена','Хусусӣ · main ҳифз шудааст')),
     el('pre','git -c credential.helper= clone '+repo.cloneUrl),
     button(t('Read password · 2 min','Пароль чтения · 2 мин','Рамзи хондан · 2 дақ'),issue('read')));
    if(repo.authority!==undefined)panel.append(el('a',t('Access, reviewers and conversations','Доступ, рецензенты и обсуждения','Дастрасӣ, баррасон ва муҳокимаҳо'),{href:'/git-collaboration#'+repo.repositoryId}));
@@ -204,13 +234,29 @@ function nativeGitClient(){
   $('create-label').textContent=t('New Git repository','Новый Git-репозиторий','Репозиторийи нави Git');
   $('name-label').textContent=t('Name','Название','Ном');
   $('search-label').textContent=t('Search your repositories','Поиск ваших репозиториев','Ҷустуҷӯи репозиторийҳои шумо');
-  $('create').textContent=t('Create private repository','Создать приватный репозиторий','Сохтани репозиторийи хусусӣ');
+  $('visibility-label').textContent=t('Repository visibility','Видимость репозитория','Дастрасии репозиторий');
+  $('private-label').textContent=t('Private','Приватный','Хусусӣ');
+  $('public-label').textContent=t('Public snapshot','Публичный снимок','Нусхаи оммавӣ');
+  $('visibility-note').textContent=t('Public choice creates the repository privately first. Review and confirm to publish a read-only snapshot. Future edits are not published automatically.',
+   'Публичный выбор сначала создаёт приватный репозиторий. Проверьте и подтвердите публикацию снимка только для чтения. Следующие правки не публикуются автоматически.',
+   'Бо интихоби оммавӣ репозиторий аввал хусусӣ сохта мешавад. Нусхаи танҳо барои хонданро баррасӣ ва барои нашр тасдиқ кунед. Тағйироти баъдӣ худкор нашр намешаванд.');
+  createLabel();
   $('refresh').textContent=t('Refresh','Обновить','Навсозӣ');
  }
  select.onchange=()=>{labels();task(load)};
  $('refresh').onclick=()=>task(load);
  $('search').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();task(load)}};
  $('search').onsearch=()=>task(load);
- $('create').onclick=()=>task(async()=>{await call({action:'create',name:$('name').value});$('name').value='';$('search').value='';await load()});
+ $('private-choice').onchange=createLabel;$('public-choice').onchange=createLabel;
+ $('create').onclick=()=>task(async()=>{
+  const start=epoch,publicChoice=$('public-choice').checked;
+  if(publicChoice&&(!publishing?.namespace||publishing?.publishingEnabled!==true))throw Error('failed');
+  const result=await call({action:'create',name:$('name').value});
+  if(start!==epoch||!visible)return;
+  if(!repositoryId(result?.repositoryId))throw Error('failed');
+  $('name').value='';$('search').value='';
+  location.assign((publicChoice?'/git-publication#':'/git-editor#')+result.repositoryId);
+ });
+ $('name').onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();$('create').click()}};
  labels();task(load);
 }

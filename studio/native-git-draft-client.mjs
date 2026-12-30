@@ -101,7 +101,9 @@ export function draftClient(){
  };
  let repos=[],drafts=[],current=null,changes=[],entries=[],dir='',nextOffset=null,selected=null,preview='',committed='';
  let dirty=false,paused=false,busy=false,conflicted=false,epoch=0,serial=0,localVersion=0,controller=null,autosave=null,statusKey='saved';
- let repoChoice='',refChoice='';const form={};
+ const routeHash=globalThis.location?.hash?.slice(1)||'';
+ const routeRepository=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(routeHash)?routeHash:'';
+ let repoChoice=routeRepository,refChoice='';const form={};
  let branchCapability=null,branchView=null,branchRef='',branchPending=null,branchConfirmation=null,branchLastOutcome=null;
  let branchMessage={key:'branchReady',text:''};
  const languageIndex=()=>Math.max(0,['en','ru','tg'].indexOf(lang.value)),t=key=>words[key]?.[languageIndex()]||key;
@@ -158,7 +160,7 @@ export function draftClient(){
   branchView=null;branchConfirmation=null;branchLastOutcome=null;form['branch-confirm-name']='';form['branch-confirm-ack']=false;
   if(!branchPending)branchMessageSet('branchReady');
   if(branchPending)repoChoice=branchPending.request.repositoryId;
-  else if(!repos.some(r=>r.repositoryId===repoChoice))repoChoice=repos[0]?.repositoryId||'';
+  else if(!repos.some(r=>r.repositoryId===repoChoice))repoChoice=routeRepository?(repos.some(r=>r.repositoryId===routeRepository)?routeRepository:''):(repos[0]?.repositoryId||'');
  }
  async function tree(c,g,offset=0){
   const reply=await api({action:'tree',draftId:current.draft.draftId,path:dir,offset},c,g);
