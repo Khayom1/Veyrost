@@ -59,3 +59,34 @@ test('API returns bounded generic errors without database contents and safe stat
   assert.equal(response.headers.get('referrer-policy'),'no-referrer');
  }
 });
+
+test('membership actor assertion can only deny and does not reach the store',async()=>{
+ const calls=[];
+ const app=createCollaborationApp({enabled:true,admit:async()=>true,verifyBrowserSession:async()=>identity(),
+  store:{async run(verified,p){calls.push([verified.ownerId,p]);return {}}}});
+ const actions=[
+  {action:'leave',orgId:b,revision:1},
+  {action:'member_role',orgId:b,revision:1,subjectId:b,role:'owner',confirmation:'alpha-org'},
+  {action:'remove_member',orgId:b,revision:1,subjectId:b},
+  valid,
+  {action:'revoke_invitation',orgId:b,revision:1,inviteId:a}
+ ];
+ for(const plain of actions){
+  for(const expectedSubject of [b,null,[a]])assert.equal((await app(request({...plain,expectedSubject}))).status,403);
+ }
+ assert.deepEqual(calls,[]);
+ for(const plain of actions)assert.equal((await app(request({...plain,expectedSubject:a}))).status,200);
+ assert.deepEqual(calls,actions.map(action=>[a,action]));
+ assert.equal((await app(request({action:'accept',token:b+'.'+'x'.repeat(43),expectedSubject:a}))).status,400);
+});
+
+test('each organization read is bound to the verified Account independently',async()=>{
+ let actor=identity();
+ const app=createCollaborationApp({enabled:true,admit:async()=>true,verifyBrowserSession:async()=>actor,
+  store:{async run(){return {subjectId:'ignored-store-actor',synthetic:true}}}});
+ for(const value of [{action:'list'},{action:'inbox'},{action:'get',orgId:b}]){
+  assert.deepEqual(await (await app(request(value))).json(),{subjectId:a,synthetic:true});
+ }
+ actor={...actor,ownerId:b};
+ assert.deepEqual(await (await app(request({action:'inbox'}))).json(),{subjectId:b,synthetic:true});
+});

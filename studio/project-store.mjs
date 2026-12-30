@@ -19,6 +19,7 @@ export function validProjectAction(v){
   nullable(v.assignee)&&nullable(v.milestoneId)&&Array.isArray(v.labelIds)&&v.labelIds.length<=8&&v.labelIds.every(uuid)&&new Set(v.labelIds).size===v.labelIds.length;
  switch(v.action){
   case 'list':return shape();
+  case 'create_first':
   case 'create':return shape('name','description')&&text(v.name,1,80)&&text(v.description,0,500);
   case 'board':return shape('projectId','after','query','status')&&scope()&&integer(v.after,0,128)&&text(v.query,0,80)&&['',...projectStatus].includes(v.status);
   case 'issue':return shape('projectId','issueId','after')&&scope()&&uuid(v.issueId)&&integer(v.after,0,64);

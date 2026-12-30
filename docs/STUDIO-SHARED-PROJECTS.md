@@ -8,6 +8,10 @@ The candidate adds shared projects, archived read-only projects, issues, four bo
 
 It does not implement repository/commit/PR links, mentions, per-team project visibility, arbitrary board columns, notifications, attachments or realtime delivery. Native Git authorization and canonical data remain separate. Those capabilities must not be described as enabled by this change.
 
+## Ask for help
+
+In an active shared project, anyone who can create an issue can use **Ask for help** to post a problem and what they already tried. The form names the current organization and project; only current authorized members can see it. It saves an ordinary unassigned backlog issue with a small `[Help] ` title marker, rendered as a localized badge. The same issue permissions, limits, concurrency checks, comments and board statuses apply. One unsaved draft stays in page memory across Refresh and language selection for the same verified member and active project. Confirmation, switching project, lost access, or leaving the page clears it. An Account cookie switched by another tab cannot post a draft for the old actor. No notification, URL, Web Storage, access grant, public feed or new schema is created.
+
 ## Components and installation order
 
 1. Retain the dedicated PostgreSQL 17 Studio schema and identity linkage.

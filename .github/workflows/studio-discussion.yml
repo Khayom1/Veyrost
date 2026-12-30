@@ -12,6 +12,9 @@ on:
       - 'scripts/studio-discussion-*'
       - 'scripts/studio-standalone-postgres-plan.mjs'
       - 'tests/studio-discussion.test.mjs'
+      - 'tests/studio-account-admission.test.mjs'
+      - 'studio/team-runtime.mjs'
+      - 'hosting/account-product-client.mjs'
       - '.github/workflows/studio-discussion.yml'
   workflow_dispatch:
 permissions:
@@ -32,7 +35,7 @@ jobs:
         with:
           node-version: 22
       - name: Validate strict discussion API and session admission
-        run: node --test tests/studio-discussion.test.mjs
+        run: node --test tests/studio-discussion.test.mjs tests/studio-account-admission.test.mjs
       - name: Prepare disposable PostgreSQL 17 and Chromium
         run: |
           set -euo pipefail

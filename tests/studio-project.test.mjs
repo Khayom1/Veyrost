@@ -67,3 +67,18 @@ test('quota and provider admission failures never fall through to persistence',a
  const response=await failed(req());assert.equal(response.status,503);assert.equal((await response.text()).includes('private secret'),false);
  assert.equal(writes,0);
 });
+
+test('stale draft actor assertion denies before any persistence, and never selects the actor',async()=>{
+ const actor=identity(),other=identity(),seen=[];
+ const origin='https://studio.veyrost.com';
+ const app=createProjectApp({enabled:true,store:{run:async(i,value)=>{seen.push([i.ownerId,value]);return {}}},verifyBrowserSession:async()=>actor,admit:async()=>true});
+ const req=value=>new Request(origin+'/api/projects',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(value)});
+ for(const draftSubject of [other.ownerId,null,[actor.ownerId]]){
+  const response=await app(req({...issue(),draftSubject}));
+  assert.equal(response.status,403);assert.deepEqual(await response.json(),{error:'ACCESS_DENIED'});
+ }
+ assert.equal(seen.length,0);
+ assert.equal((await app(req({...issue(),draftSubject:actor.ownerId}))).status,200);
+ assert.deepEqual(seen,[[actor.ownerId,issue()]]);
+ assert.equal((await app(req({action:'list',orgId,draftSubject:actor.ownerId}))).status,400);
+});

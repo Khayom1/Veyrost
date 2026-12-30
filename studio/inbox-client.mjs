@@ -34,7 +34,8 @@ export function inboxClient(){
  };
  const $=id=>document.getElementById(id);
  const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
- let lang='en',epoch=0,visible=true,busy=false,controller=null;
+ const requestedLanguage=()=>/^#lang=(en|ru|tg)$/.exec(location.hash)?.[1];
+ let lang=requestedLanguage()||'en',epoch=0,visible=true,busy=false,controller=null;
  const state={subject:null,org:null,organizations:[],items:[],next:null,cursor:null,kind:'all',query:'',unreadOnly:false};
  const t=key=>copy[lang][key]||key;
  const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node};
@@ -47,7 +48,7 @@ export function inboxClient(){
   $('status').textContent='';$('refresh').disabled=false;
  }
  function labels(){
-  document.documentElement.lang=lang;document.title=t('title')+' · VEYROST Studio';
+  document.documentElement.lang=$('language').value=lang;document.title=t('title')+' · VEYROST Studio';
   $('heading').textContent=t('title');$('description').textContent=t('description');$('refresh').textContent=t('refresh');$('limits').textContent=t('limits');
   $('organizations').setAttribute('aria-label',t('organizations'));$('filters').setAttribute('aria-label',t('filters'));
   $('items').setAttribute('aria-label',t('all'));$('pagination').setAttribute('aria-label',t('more'));
@@ -124,7 +125,10 @@ export function inboxClient(){
     const result=await request({action:'mark',orgId,kind:item.kind,sourceId:item.sourceId,position:item.position,expectedSubject:owner},token);
     assertSubject(result);await load(token,state.cursor);
    })));
-   const link=el('a',t(item.kind==='discussion'?'moduleDiscussion':'moduleProject'));link.href=item.kind==='discussion'?'/discussions':'/projects';article.append(link);items.append(article);
+   const link=el('a',t(item.kind==='discussion'?'moduleDiscussion':'moduleProject'));
+   const path=item.kind==='discussion'?'/discussions':'/projects';
+   // Handoff only the supported language. Keep identifiers, filters and cursor off the destination URL.
+   link.href=path+(requestedLanguage()?'#lang='+lang:'');article.append(link);items.append(article);
   }
   const nav=$('pagination');nav.replaceChildren();
   if(state.cursor)nav.append(button(t('first'),()=>operate(token=>load(token,null))));
@@ -152,7 +156,7 @@ export function inboxClient(){
   });
  }
  $('refresh').addEventListener('click',()=>void refresh());
- $('language').addEventListener('change',()=>{lang=Object.hasOwn(copy,$('language').value)?$('language').value:'en';wipe();labels();void refresh()});
+ $('language').addEventListener('change',()=>{lang=Object.hasOwn(copy,$('language').value)?$('language').value:'en';try{history.replaceState(history.state,'','#lang='+lang)}catch{}wipe();labels();void refresh()});
  window.addEventListener('pagehide',()=>{visible=false;wipe()});
  window.addEventListener('pageshow',event=>{if(event.persisted){visible=true;wipe();labels();void refresh()}});
  labels();void refresh();

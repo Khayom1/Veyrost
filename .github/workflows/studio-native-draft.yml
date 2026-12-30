@@ -74,3 +74,46 @@ jobs:
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
             --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
             studio-native-draft-fixture scripts/studio-native-draft-postgres.sh
+      # Review evidence only. Never invoke the operator from a fork, dispatch or push.
+      - name: Select the operator's exact Node release
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 261 && github.event.pull_request.draft == true && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/studio-104h'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verify the actual private operator company and personal journeys offline
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 261 && github.event.pull_request.draft == true && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/studio-104h'
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          # Install only during preparation, from the launcher's reviewed lockfile.
+          npm ci --prefix hosting/studio-synthetic-runtime --omit=dev --ignore-scripts --no-audit --no-fund
+          browser_root=/opt/studio-native-draft-browser
+          chromium=$(PLAYWRIGHT_BROWSERS_PATH="$browser_root" node -p 'require("playwright").chromium.executablePath()') || { echo "Operator preflight: cannot resolve the pinned browser" >&2; exit 1; }
+          case "$chromium" in "$browser_root"/*) ;; *) echo "Operator preflight: browser path outside the pinned mount" >&2; exit 1 ;; esac
+          test -x "$RUNNER_TEMP/studio-native-draft-browser/${chromium#"$browser_root"/}" || { echo "Operator preflight: pinned browser is not executable on the runner" >&2; exit 1; }
+          docker run --rm --network none --read-only --cpus 2 --memory 2g --memory-swap 2g \
+            --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,mode=1777,size=1g \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$(command -v node),dst=/usr/local/bin/node,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/studio-native-draft-browser,dst=$browser_root,readonly" \
+            --env HOME=/tmp --env PLAYWRIGHT_BROWSERS_PATH="$browser_root" --env STUDIO_CHROMIUM_PATH="$chromium" \
+            --env STUDIO_TEST_PERSONAL=1 --env STUDIO_QA_OPERATOR_COMPANY=1 --env STUDIO_QA_OPERATOR_READING_TIME=1 \
+            --env STUDIO_QA_TEAM_HELP=1 --env STUDIO_QA_EXPECT_LIVE_CHAT=1 \
+            studio-native-draft-fixture -euo pipefail -c '
+              uid=$(id -u)
+              test "$uid" -ne 0 || { echo "Operator preflight: fixture must not run as root" >&2; exit 1; }
+              node_version=$(node --version) || { echo "Operator preflight: Node executable failed" >&2; exit 1; }
+              test "$node_version" = v24.24.0 || { printf "Operator preflight: unexpected Node version [%s]\n" "$node_version" >&2; exit 1; }
+              pg_version=$(node -p "require(\"./hosting/studio-synthetic-runtime/node_modules/pg/package.json\").version") || { echo "Operator preflight: cannot read locked pg package" >&2; exit 1; }
+              test "$pg_version" = 8.23.1 || { printf "Operator preflight: unexpected pg version [%s]\n" "$pg_version" >&2; exit 1; }
+              # Chromium on Linux prints a channel field, which may be an empty trailing blank.
+              browser_version=$("$STUDIO_CHROMIUM_PATH" --version | sed -e "s/[[:blank:]]*$//") || { echo "Operator preflight: browser version command failed" >&2; exit 1; }
+              test "$browser_version" = "Google Chrome for Testing 160.0.8195.19" || { printf "Operator preflight: unexpected browser version [%s]\n" "$browser_version" >&2; exit 1; }
+              printf "Operator preflight passed: non-root, Node %s, pg %s, %s\n" "$node_version" "$pg_version" "$browser_version"
+              timeout --kill-after=10s 300s bash scripts/studio-node-deploy-smoke.sh | tee /tmp/operator.log
+              grep -Eq "^PASS [1-9][0-9]* cross-module company lifecycle checks; four Chromium contexts and actual PostgreSQL" /tmp/operator.log
+              grep -Fq "PASS native operator personal journey:" /tmp/operator.log
+              grep -Fq "PASS actual supervised Node subprocess" /tmp/operator.log
+            '

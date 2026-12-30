@@ -8,6 +8,7 @@ export PATH="${STUDIO_PG_BINDIR:-$(pg_config --bindir)}:$PATH"
 unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS PGPASSWORD PGPASSFILE PGSSLROOTCERT PGSSLMODE
 fixture_root=$(mktemp -d /tmp/studio-product-pg.XXXXXXXX)
 cleanup(){
+ if [[ -f "$fixture_root/recovery/data/PG_VERSION" ]]; then pg_ctl -D "$fixture_root/recovery/data" -m immediate stop >/dev/null 2>&1 || true; fi
  pg_ctl -D "$fixture_root/data" -m immediate stop >/dev/null 2>&1 || true
  rm -rf -- "$fixture_root"
 }
@@ -25,3 +26,6 @@ export XDG_CONFIG_HOME="$fixture_root/chromium-config"
 export XDG_CACHE_HOME="$fixture_root/chromium-cache"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 node scripts/studio-product-integration-postgres.mjs "$fixture_root" "$fixture_port"
+node scripts/studio-personal-keyboard-browser.mjs
+node scripts/studio-invite-choice-browser.mjs
+node scripts/studio-navigation-locale-browser.mjs

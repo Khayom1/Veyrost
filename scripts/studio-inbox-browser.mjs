@@ -116,6 +116,10 @@ export async function inboxBrowserAcceptance({store,discussions,users,active,alp
   for(const [lang,heading,ready] of [['ru','Личная лента активности','Обновлено.'],['tg','Паёмдони хусусии фаъолият','Нав карда шуд.'],['en','Private activity inbox','Up to date.']]){
    await a.locator('#language').selectOption(lang);await a.getByRole('heading',{level:1,name:heading,exact:true}).waitFor();await settle(a,ready);await selectAlpha(a,ready);
    assert.equal(await a.locator('html').getAttribute('lang'),lang);
+   const links=await a.locator('#items article a').evaluateAll(nodes=>nodes.map(node=>[node.pathname,node.getAttribute('href')]));
+   assert.ok(links.length>0);for(const [path,href] of links){
+    assert.ok(['/discussions','/projects'].includes(path));assert.equal(href,path+'#lang='+lang);
+   }
    for(const width of [320,390,768,1280]){await a.setViewportSize({width,height:900});assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)}
    const result=await a.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
    assert.deepEqual(result.violations.map(x=>({id:x.id,nodes:x.nodes.length})),[]);

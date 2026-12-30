@@ -837,7 +837,17 @@ async function consent(env,user,token,input,handle){
  const scopes=details.scope.split(" ");
  const permitted=email?["openid","email"]:["openid"];
  if(!scopes.includes("openid")||new Set(scopes).size!==scopes.length||!scopes.every(s=>permitted.includes(s)))return denied();
- if(input.action==="inspect")return json(200,{client,redirect,scopes});
+ if(input.action==="inspect"){
+  const result={client,redirect,scopes};
+  if(redirect===studioCallback){
+   if(email)return denied();
+   // Only the signed-in subject of this exact registered Studio approval can
+   // see this guidance. Inspection never grants consent or extends the flow.
+   result.studioMfa=studioAssurance(token,user)?"ready":env.ACCOUNT_TEST_MFA!=="true"?"unavailable":
+    user.factors?.some(f=>f.status==="verified"&&f.factor_type==="totp")?"reauthenticate":"enroll";
+  }
+  return json(200,result);
+ }
  if(input.subject!==user.id)return denied();
  const studio=redirect===studioCallback&&input.action==="approve";
  const mfaAt=studio?studioAssurance(token,user):null;

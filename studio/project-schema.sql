@@ -132,6 +132,7 @@ begin
  needed:=case act
  when 'list' then array['orgId']
  when 'create' then array['orgId','name','description']
+ when 'create_first' then array['orgId','name','description']
  when 'board' then array['orgId','projectId','after','query','status']
  when 'issue' then array['orgId','projectId','issueId','after']
  when 'settings' then array['orgId','projectId','revision','name','description','archived']
@@ -160,7 +161,7 @@ begin
    from studio_project_private.projects x where x.org_id=o),'[]'::jsonb));
  end if;
  if act not in ('list','board','issue') then
-  if (act in ('create','settings','label','milestone') and not manager)
+  if (act in ('create','create_first','settings','label','milestone') and not manager)
    or (act in ('create_issue','edit_issue') and not writer)
    or (act in ('comment','edit_comment') and not commenter)
   then raise exception 'Access denied' using errcode='42501'; end if;
@@ -169,7 +170,21 @@ begin
   -- budgets across backend replicas, before any project row lock.
   perform pg_advisory_xact_lock(87125905,1);
  end if;
- if act='create' then
+ if act in ('create','create_first') then
+  if act='create_first' then
+   -- The existing project mutation lock serializes first-project creation
+   -- with all other project writes across instances. Exact retries return the
+   -- same existing project without a new event, quota charge, or overwrite.
+   select * into r from studio_project_private.projects x
+    where x.org_id=o order by x.created_at,x.id limit 1;
+   if found then
+    if r.created_by=who and not r.archived
+     and r.name=studio_project_private.text_arg(p,'name',1,80)
+     and r.description=studio_project_private.text_arg(p,'description',0,500)
+    then return jsonb_build_object('projectId',r.id,'revision',r.revision); end if;
+    raise exception 'First project already exists' using errcode='40001';
+   end if;
+  end if;
   if not manager then raise exception 'Access denied' using errcode='42501'; end if;
   if (select count(*) from studio_project_private.projects where org_id=o)>=16
    or (select count(*) from studio_project_private.projects)>=128
@@ -179,7 +194,7 @@ begin
    values(o,studio_project_private.text_arg(p,'name',1,80),studio_project_private.text_arg(p,'description',0,500),who)
    returning id into project;
   if studio_project_private.stored_bytes()>8388608 then raise exception 'Capacity reached' using errcode='54000'; end if;
-  insert into studio_project_private.events(org_id,project_id,revision,actor,action) values(o,project,1,who,act);
+  insert into studio_project_private.events(org_id,project_id,revision,actor,action) values(o,project,1,who,'create');
   return jsonb_build_object('projectId',project,'revision',1);
  end if;
  project:=studio_collab_private.arg_uuid(p,'projectId');

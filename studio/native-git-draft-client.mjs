@@ -150,7 +150,7 @@ export function draftClient(){
    if(currentTask(g)){busy=false;controller=null;draw();if(dirty&&!paused&&!conflicted)schedule();}
   }
  }
- function setCurrent(reply){if(current?.draft?.draftId!==reply.draft.draftId)for(const key of Object.keys(form))delete form[key];current=reply;changes=structuredClone(reply.draft.changes);dirty=false;paused=false;conflicted=false;localVersion++;preview='';}
+ function setCurrent(reply){if(current?.draft?.draftId!==reply.draft.draftId){committed='';for(const key of Object.keys(form))delete form[key];}current=reply;changes=structuredClone(reply.draft.changes);dirty=false;paused=false;conflicted=false;localVersion++;preview='';}
  async function refresh(c,g){
   const [r,d]=await Promise.all([api({action:'repositories'},c,g),api({action:'list'},c,g)]);
   repos=r.repositories;drafts=d.drafts;
