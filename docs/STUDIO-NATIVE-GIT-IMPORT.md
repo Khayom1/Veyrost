@@ -28,6 +28,14 @@ If the source has tags, unsupported refs or a different HEAD, this command may p
 
 File extension and browser MIME are convenience hints. The security decision comes from binary envelope validation, full pack inspection and real Git object/connectivity verification.
 
+## Offline compatibility check
+
+Before uploading a bundle, run from a trusted Studio source checkout on the supported Linux Git host:
+
+    node scripts/studio-git-bundle-preflight.mjs /path/to/private.bundle
+
+This reads one bounded regular file and uses the same Git object validation as the private importer. No sign-in, external upload, checkout, stored receipt or repository creation occurs. It reports JSON with the exact source digest, sizes, original branch refs/OIDs, and categories outside the migration contract. Rejected bundles return a nonzero status and a bounded reason code; no paths or Git output are printed. Keep a receipt private if branch names or object IDs are sensitive. A compatible bundle is not evidence of account access, hosting capacity, or a successful upload. Compare its digest with the authenticated preview of the same bytes before confirming.
+
 ## Persistence and authorization
 
 studio/native-git-import.sql creates one FORCE RLS table in a separate studio_git_import_private schema. The existing NOLOGIN studio_git_collab_owner owns the schema, receipt table and three fixed functions. No new role or runtime is introduced. Runtime/backend have no direct table or column privileges. Only the fixed command function is executable by studio_git_runtime.
