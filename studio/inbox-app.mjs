@@ -25,16 +25,23 @@ export function createInboxApp({enabled=false,store,verifyBrowserSession,admit,o
    if(request.headers.has('content-encoding')||!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')||''))return json(400,{error:'INVALID_ARGUMENTS'});
    let release;
    try{
+    if(request.signal.aborted)return json(403,{error:'ACCESS_DENIED'});
     release=control.enter();
-    if(await control.work(()=>admit(request),3500)!==true)return json(429,{error:'CAPACITY'});
-    const identity=collaborationIdentity(await control.work(()=>verifyBrowserSession(request.headers.get('cookie')),3500));
+    const admitted=await control.work(()=>request.signal.aborted?false:admit(request),3500);
     if(!control.allowed())return json(503,{error:'UNAVAILABLE'});
+    if(request.signal.aborted)return json(403,{error:'ACCESS_DENIED'});
+    if(admitted!==true)return json(429,{error:'CAPACITY'});
+    const identity=collaborationIdentity(await control.work(()=>request.signal.aborted?null:verifyBrowserSession(request.headers.get('cookie')),3500));
+    if(!control.allowed())return json(503,{error:'UNAVAILABLE'});
+    if(request.signal.aborted)return json(403,{error:'ACCESS_DENIED'});
     if(!identity)return json(401,{error:'ACCESS_DENIED'});
     const body=await readBoundedUtf8Body(request,{maxBytes:2048,deadlineMs:3000});
     if(!body.ok)return json(body.status,{error:body.code});
     let value;try{value=JSON.parse(body.value)}catch{return json(400,{error:'INVALID_ARGUMENTS'})}
     if(!validInboxAction(value))return json(400,{error:'INVALID_ARGUMENTS'});
     if(!control.allowed())return json(503,{error:'UNAVAILABLE'});
+    // Reading a bounded body is asynchronous; do not start persistence under an expired identity.
+    if(request.signal.aborted||!collaborationIdentity(identity))return json(403,{error:'ACCESS_DENIED'});
     const expires=Date.now()+8000;let timer;
     try{return await Promise.race([
      store.run(identity,value,()=>control.allowed()&&!request.signal.aborted&&Date.now()<expires).then(result=>{
