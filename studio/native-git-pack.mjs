@@ -29,7 +29,7 @@ function variable(bytes,start){
 }
 export function inspectGitPack(pack){
  if(!Buffer.isBuffer(pack)||pack.length<32||pack.length>gitLimits.bundle||
-    pack.toString('ascii',0,4)!=='PACK'||![2,3].includes(pack.readUInt32BE(4))||
+    pack.toString('latin1',0,4)!=='PACK'||![2,3].includes(pack.readUInt32BE(4))||
     !sha1(pack.subarray(0,-20)).equals(pack.subarray(-20)))throw invalid();
  const count=pack.readUInt32BE(8);
  if(count>gitLimits.objects)throw invalid();
@@ -100,16 +100,18 @@ export function packetLine(value){
 }
 export function receiveCommand(input){
  if(!Buffer.isBuffer(input)||input.length>gitLimits.input||input.length<8)throw invalid();
- const prefix=input.toString('ascii',0,4);
+ // ASCII decoding masks the high bit; latin1 preserves every input byte.
+ const prefix=input.toString('latin1',0,4);
  if(!/^[0-9a-f]{4}$/.test(prefix))throw invalid();
  const length=parseInt(prefix,16);
- if(length<4||length>2048||length+4>input.length||input.toString('ascii',length,length+4)!=='0000')throw invalid();
+ if(length<4||length>2048||length+4>input.length||input.toString('latin1',length,length+4)!=='0000')throw invalid();
  const command=input.subarray(4,length).toString('utf8');
  const match=/^([0-9a-f]{40}) ([0-9a-f]{40}) (refs\/heads\/[a-z0-9._/-]+)\0([^\n]*)\n?$/.exec(command);
  if(!match||!gitBranch(match[3])||match[3]==='refs/heads/main'||match[2]==='0'.repeat(40)||match[1]===match[2])throw invalid();
  // No push options, signed-push side channel or multiple commands. Signatures
  // inside a commit remain exact Git bytes and do not require this capability.
- const capabilities=match[4].trim().split(' ').filter(Boolean);
+ // Capability separators are ASCII SP, not JavaScript Unicode whitespace.
+ const capabilities=match[4].split(' ').filter(Boolean);
  if(!capabilities.includes('report-status')&&!capabilities.includes('report-status-v2'))throw invalid();
  if(capabilities.some(x=>!['report-status','report-status-v2','side-band-64k','ofs-delta','atomic','quiet'].includes(x)&&
     !/^agent=[A-Za-z0-9./_-]{1,100}$/.test(x)&&x!=='object-format=sha1'))throw invalid();
